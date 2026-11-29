@@ -67,7 +67,7 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '');
 
 const indent = (l: string) => l.match(/^\s*/)![0].length;
-const skip = (l: string) => !l.trim() || /^(\/\/|#\s)/.test(l.trim());
+const skip = (l: string) => !l.trim();
 const CARD = /^[-*]\s+/;
 
 function parseKanban(body: string[], _props: Props, warn: (i: number, msg: string) => void): Column[] {

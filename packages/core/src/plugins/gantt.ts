@@ -107,7 +107,7 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
   const sectionTones: (string | undefined)[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     const sec = line.match(SECTION_RE);
     if (sec) {
       const name = (sec[1] ?? sec[2]).trim();

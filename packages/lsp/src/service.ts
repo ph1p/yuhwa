@@ -95,6 +95,8 @@ interface Analysis {
   opaque: boolean[];
   /** `{` nesting depth at the start of each line */
   depth: number[];
+  /** line of the innermost `{` still open at the start of each line, -1 at the top */
+  open: number[];
   /** `{ ... }` blocks as inclusive line ranges */
   blocks: [number, number][];
   /** name (classes with their dot) → what it is */
@@ -173,13 +175,10 @@ function themeValues(key: string, d: Diagram): string[] {
   return k.kind === 'color' ? [...(k.values ?? []), ...TONES] : [...(k.values ?? [])];
 }
 
-/** true when `line` sits inside a `theme name {` block */
-function inThemeBlock(lines: string[], line: number): boolean {
-  for (let i = line - 1; i >= 0; i--) {
-    if (/^\s*(?:export\s+)?theme\s+[\p{L}_][\w-]*.*\{\s*(?:\/\/.*)?$/u.test(lines[i])) return true;
-    if (/[{}]/.test(lines[i].replace(/"[^"]*"/g, ''))) return false;
-  }
-  return false;
+/** true when `line` sits directly inside a `theme name {` block, closed or not */
+function inThemeBlock(a: Analysis, line: number): boolean {
+  const t = a.toks[a.open[line]] ?? [];
+  return t[t[0]?.value === 'export' ? 1 : 0]?.value === 'theme';
 }
 
 function propValues(key: string, panel?: string, d?: Diagram): string[] {
@@ -243,10 +242,12 @@ export class YuhwaService {
     const toks = lines.map((l, i) => (opaque[i] ? [] : lex(l).tokens));
 
     const depth: number[] = [];
+    const open: number[] = [];
     const blocks: [number, number][] = [];
     const stack: number[] = [];
     for (let i = 0; i < lines.length; i++) {
       depth.push(stack.length);
+      open.push(stack.at(-1) ?? -1);
       for (const b of blockBraces(toks[i]))
         if (b === '{') stack.push(i);
         else if (stack.length) blocks.push([stack.pop()!, i]);
@@ -304,7 +305,7 @@ export class YuhwaService {
     for (const p of diagram.panels) declare(p.id, p.lines?.[0]);
     for (const [c, line] of Object.entries(diagram.classLines ?? {})) declare('.' + c, line);
 
-    const a: Analysis = { diagram, file, lines, toks, opaque, depth, blocks, kinds, occ, decl };
+    const a: Analysis = { diagram, file, lines, toks, opaque, depth, open, blocks, kinds, occ, decl };
     if (this.cache.size > 16) this.cache.delete(this.cache.keys().next().value!);
     this.cache.set(cacheKey, a);
     return a;
@@ -448,7 +449,7 @@ export class YuhwaService {
     if (kv && !toks.some((t) => t.kind === 'arrow')) {
       const key = kv[2].toLowerCase();
       if (!kv[1] && a.depth[p.line] === 0) return values(settingValues(key, d));
-      if (inThemeBlock(a.lines, p.line)) return values(themeValues(key, d));
+      if (inThemeBlock(a, p.line)) return values(themeValues(key, d));
       return values(propValues(key, undefined, d));
     }
 
@@ -471,7 +472,7 @@ export class YuhwaService {
       return (edge ? ['via', 'ports', 'label'] : ['at', 'size']).map((k) => item(k, ITEM.Keyword));
     }
 
-    if (lineStart && inThemeBlock(a.lines, p.line)) return themeKeyItems();
+    if (lineStart && inThemeBlock(a, p.line)) return themeKeyItems();
     if (lineStart) {
       const out = nodes();
       if (a.depth[p.line] === 0) {

@@ -15,7 +15,6 @@ import {
   TONES,
   THEME_NAMES,
   themeNames,
-  getTheme,
   ramp,
   canvasMeasure,
   toSource,
@@ -127,8 +126,7 @@ function toSvg(e: { clientX: number; clientY: number }): Point {
 
 function rebuild(reparse = true) {
   if (reparse) diagram = parse(source, { file: current, resolve: (p) => (p === current ? source : files[p]) });
-  const theme = getTheme(diagram.settings.theme, diagram.themes);
-  L = layout(diagram, { measure: canvasMeasure(theme.font) });
+  L = layout(diagram, { measureFor: (t) => canvasMeasure(t.font) });
   stage.innerHTML = renderSvg(diagram, L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
   const empty = !diagram.nodes.size && !diagram.panels.length && !diagram.settings.title;
   stage.classList.toggle('is-empty', empty);
@@ -1570,8 +1568,7 @@ $('#reset').onclick = () => {
 };
 
 function exportSvg(): string {
-  const theme = getTheme(diagram.settings.theme, diagram.themes);
-  return renderSvg(diagram, layout(diagram, { measure: canvasMeasure(theme.font) }), { idPrefix: 'yuhwa' });
+  return renderSvg(diagram, layout(diagram, { measureFor: (t) => canvasMeasure(t.font) }), { idPrefix: 'yuhwa' });
 }
 async function copy(text: string, what: string) {
   try {

@@ -54,7 +54,7 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
   const stack: { indent: number; node: MNode }[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     let indent = raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;
     const m = line.match(NODE_RE)!;
     const p = readProps(m[2]);

@@ -23,6 +23,11 @@ import { AFTER_LAYOUT } from './extend.ts';
 
 export interface LayoutOptions {
   measure?: Measure;
+  /**
+   * builds `measure` from the resolved theme (custom themes and the `font:`
+   * setting applied), e.g. `(t) => canvasMeasure(t.font)`; `measure` wins
+   */
+  measureFor?: (theme: Theme) => Measure;
   /** override the theme named in the source */
   theme?: string;
 }
@@ -310,7 +315,7 @@ const isHorizontal = (dir: Direction) => dir === 'right' || dir === 'left';
 
 export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
   const theme = applySettings(getTheme(opts.theme ?? d.settings.theme, d.themes), d.settings);
-  const measure = opts.measure ?? approxMeasure;
+  const measure = opts.measure ?? opts.measureFor?.(theme) ?? approxMeasure;
   const dir = (
     ['right', 'down', 'left', 'up'].includes(d.settings.direction) ? d.settings.direction : 'right'
   ) as Direction;

@@ -42,7 +42,7 @@ function parseChart(body: string[], props: Record<string, string>, warn: (i: num
   const items: Item[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const m = core.match(ITEM_RE);
     if (m)

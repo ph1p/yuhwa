@@ -35,7 +35,7 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
   const out: Event[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     const det = line.match(/^[-*]\s+(.*)$/);
     if (det) {
       if (out.length) out[out.length - 1].details.push(det[1]);

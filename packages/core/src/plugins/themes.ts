@@ -4,41 +4,25 @@
  * as the default.
  */
 import type { YuhwaPlugin } from '../core/plugin.ts';
-import {
-  RAMPS,
-  ramp,
-  SANS,
-  MONO,
-  darkTone,
-  darkGroupTone,
-  lightTone,
-  lightGroupTone,
-  type Theme,
-} from '../core/theme.ts';
+import { RAMPS, ramp, SANS, MONO, createTheme, type Theme } from '../core/theme.ts';
 
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
 
-const midnight: Theme = {
-  name: 'midnight',
-  dark: true,
+const midnight = createTheme('midnight', {
+  dark: 'true',
   background: '#0d1117',
-  font: SANS,
-  mono: false,
-  fontSize: 14,
-  node: { fill: '#161b26', stroke: '#2b3445', text: '#e6edf3', sub: '#8b96a8' },
-  group: { fill: '#121722', stroke: '#222a38', text: '#8b96a8', dash: null },
-  edge: { stroke: '#5d6a80', text: '#aab4c3', labelBg: '#0d1117', ink: '#aab4c3' },
-  title: '#e6edf3',
+  'node-fill': '#161b26',
+  'node-stroke': '#2b3445',
+  'node-text': '#e6edf3',
+  'node-sub': '#8b96a8',
+  'group-fill': '#121722',
+  'group-stroke': '#222a38',
+  'group-text': '#8b96a8',
+  'edge-color': '#5d6a80',
+  'edge-text': '#aab4c3',
+  'title-color': '#e6edf3',
   accent: '#60a5fa',
-  strokeWidth: 1.25,
-  edgeWidth: 1.5,
-  radius: 10,
-  shadow: 'rgba(0, 0, 0, 0.45)',
-  grid: null,
-  tone: darkTone,
-  groupTone: darkGroupTone,
-  edgeTone: (t) => ramp(t, 400),
-};
+});
 const blueprint: Theme = {
   name: 'blueprint',
   dark: true,
@@ -147,27 +131,23 @@ const sepia: Theme = {
   edgeTone: (t) => ramp(t, 600),
 };
 /** cool white and blue-grey, no shadows: a clean product look */
-const frost: Theme = {
-  name: 'frost',
-  dark: false,
+const frost = createTheme('frost', {
   background: '#f5f8fc',
-  font: SANS,
-  mono: false,
-  fontSize: 14,
-  node: { fill: '#ffffff', stroke: '#c7d4e5', text: '#1b2a41', sub: '#64748b' },
-  group: { fill: '#eaf0f8', stroke: '#eaf0f8', text: '#5b6b82', dash: null },
-  edge: { stroke: '#8ea3bf', text: '#3b4a61', labelBg: '#f5f8fc', ink: '#3b4a61' },
-  title: '#1b2a41',
+  'node-fill': '#ffffff',
+  'node-stroke': '#c7d4e5',
+  'node-text': '#1b2a41',
+  'node-sub': '#64748b',
+  'group-fill': '#eaf0f8',
+  'group-stroke': '#eaf0f8',
+  'group-text': '#5b6b82',
+  'edge-color': '#8ea3bf',
+  'edge-text': '#3b4a61',
+  'title-color': '#1b2a41',
   accent: '#0284c7',
-  strokeWidth: 1,
-  edgeWidth: 1.5,
-  radius: 12,
-  shadow: null,
-  grid: null,
-  tone: lightTone,
-  groupTone: lightGroupTone,
-  edgeTone: (t) => ramp(t, 500),
-};
+  'stroke-width': '1',
+  radius: '12',
+  shadow: 'none',
+});
 /** black on white, thick lines, strong colours: for projectors and low vision */
 const contrast: Theme = {
   name: 'contrast',
@@ -191,49 +171,40 @@ const contrast: Theme = {
   edgeTone: (t) => ramp(t, 700),
 };
 /** deep blue-green water with cyan lines */
-const ocean: Theme = {
-  name: 'ocean',
-  dark: true,
+const ocean = createTheme('ocean', {
+  dark: 'true',
   background: '#0b1d2a',
-  font: SANS,
-  mono: false,
-  fontSize: 14,
-  node: { fill: '#0f2a3b', stroke: '#1f4a63', text: '#e0f2fe', sub: '#7fa6bd' },
-  group: { fill: '#0d2433', stroke: '#173a4f', text: '#7fa6bd', dash: null },
-  edge: { stroke: '#22b8cf', text: '#a5e4ef', labelBg: '#0b1d2a', ink: '#a5e4ef' },
-  title: '#e0f2fe',
+  'node-fill': '#0f2a3b',
+  'node-stroke': '#1f4a63',
+  'node-text': '#e0f2fe',
+  'node-sub': '#7fa6bd',
+  'group-fill': '#0d2433',
+  'group-stroke': '#173a4f',
+  'group-text': '#7fa6bd',
+  'edge-color': '#22b8cf',
+  'edge-text': '#a5e4ef',
+  'title-color': '#e0f2fe',
   accent: '#2dd4bf',
-  strokeWidth: 1.25,
-  edgeWidth: 1.5,
-  radius: 10,
   shadow: 'rgba(0, 10, 20, 0.5)',
-  grid: null,
-  tone: darkTone,
-  groupTone: darkGroupTone,
-  edgeTone: (t) => ramp(t, 400),
-};
+});
 /** charcoal with warm orange lines */
-const ember: Theme = {
-  name: 'ember',
-  dark: true,
+const ember = createTheme('ember', {
+  dark: 'true',
   background: '#1a1412',
-  font: SANS,
-  mono: false,
-  fontSize: 14,
-  node: { fill: '#241c19', stroke: '#45342c', text: '#fbeee6', sub: '#b09a8c' },
-  group: { fill: '#201916', stroke: '#352823', text: '#b09a8c', dash: null },
-  edge: { stroke: '#f97316', text: '#fdba74', labelBg: '#1a1412', ink: '#fdba74' },
-  title: '#fbeee6',
+  'node-fill': '#241c19',
+  'node-stroke': '#45342c',
+  'node-text': '#fbeee6',
+  'node-sub': '#b09a8c',
+  'group-fill': '#201916',
+  'group-stroke': '#352823',
+  'group-text': '#b09a8c',
+  'edge-color': '#f97316',
+  'edge-text': '#fdba74',
+  'title-color': '#fbeee6',
   accent: '#fb923c',
-  strokeWidth: 1.25,
-  edgeWidth: 1.5,
-  radius: 8,
+  radius: '8',
   shadow: 'rgba(0, 0, 0, 0.5)',
-  grid: null,
-  tone: darkTone,
-  groupTone: darkGroupTone,
-  edgeTone: (t) => ramp(t, 400),
-};
+});
 /** violet dusk, soft pink lines, round boxes */
 const dusk: Theme = {
   name: 'dusk',

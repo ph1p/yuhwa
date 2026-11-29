@@ -28,8 +28,7 @@ export function render(source: string, opts: Options = {}): Result {
     const m = source.match(/^\s*theme\s*:\s*(\S+)/m);
     if (!m || m[1] === 'auto') theme = prefersDark() ? 'midnight' : 'paper';
   }
-  const t = getTheme(theme ?? 'paper');
-  return renderCore(source, { measure: canvasMeasure(t.font), ...opts, theme });
+  return renderCore(source, { measureFor: (t) => canvasMeasure(t.font), ...opts, theme });
 }
 
 // `import "x"` and `import { a, b } from "x"`

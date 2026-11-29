@@ -113,7 +113,7 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
   };
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     let m: RegExpMatchArray | null;
     if ((m = line.match(BRANCH_RE))) {
       if (find(m[1])) return warn(i, `git: branch "${m[1]}" already exists (use "checkout ${m[1]}")`);

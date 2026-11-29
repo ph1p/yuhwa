@@ -66,7 +66,7 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
   const raw: { name: string; x: number; y: number; tone?: string; line: number }[] = [];
   body.forEach((line0, i) => {
     const line = line0.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     const ax = line.match(AXIS_RE);
     if (ax) {
       const [lo, hi = ''] = ax[2].split(/\s*-+>\s*/);

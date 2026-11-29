@@ -229,6 +229,11 @@ test('theme definitions: keys, values and custom names', () => {
   assert.ok(keys.includes('node-fill') && keys.includes('base'), keys.join());
   const base = labels(svc().completion('theme brand {\n  base: \n}\n', { line: 1, character: 8 }));
   assert.ok(base.includes('midnight'), base.join());
+  // still typing: an exported block with no closing brace yet
+  const open = labels(svc().completion('export theme brand {\n  base: midnight\n  ', { line: 2, character: 2 }));
+  assert.ok(open.includes('node-fill'), open.join());
+  const nested = labels(svc().completion('theme brand {\n}\ngroup g {\n  \n}\n', { line: 3, character: 2 }));
+  assert.ok(!nested.includes('node-fill'), nested.join());
   const inline = labels(svc().completion('theme brand [', { line: 0, character: 13 }));
   assert.ok(inline.includes('accent'), inline.join());
   const src = 'theme brand [accent: red]\ntheme: ';

@@ -41,17 +41,12 @@
   (#eq? @_export "export")
   (#any-of? @keyword "theme" "def"))
 
-((line . (identifier) @_kw . (identifier) @type)
+; group api / theme brand / def card, each also after `export`
+((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @type)
+  (#eq? @_export "export")
   (#any-of? @_kw "group" "theme"))
 
-((line . (identifier) @_kw . (identifier) @function)
-  (#eq? @_kw "def"))
-
-((line . (identifier) @_export . (identifier) @_kw . (identifier) @type)
-  (#eq? @_export "export")
-  (#eq? @_kw "theme"))
-
-((line . (identifier) @_export . (identifier) @_kw . (identifier) @function)
+((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @function)
   (#eq? @_export "export")
   (#eq? @_kw "def"))
 

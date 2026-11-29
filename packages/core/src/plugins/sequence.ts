@@ -102,7 +102,7 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
   body.forEach((raw, at) => {
     i = at;
     const line = raw.trim();
-    if (!line || line.startsWith('//')) return;
+    if (!line) return;
     let m: RegExpMatchArray | null;
     if ((m = line.match(PART_RE))) {
       const p = part(m[2]);

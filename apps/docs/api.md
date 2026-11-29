@@ -203,6 +203,14 @@ specific font:
 type Measure = (text: string, fontSize: number, weight: number, mono: boolean) => number;
 ```
 
+The font usually comes from the theme, which is only known after parsing.
+`measureFor` builds the measure from the resolved theme, with custom themes
+and the `font:` setting applied:
+
+```ts
+render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
+```
+
 ## Constants
 
 | export | contents |

@@ -106,9 +106,6 @@
         },
         {
           "include": "#number"
-        },
-        {
-          "include": "#inline"
         }
       ]
     },
@@ -191,16 +188,7 @@
               "name": "string.unquoted.value.yuhwa",
               "patterns": [
                 {
-                  "include": "#string"
-                },
-                {
-                  "include": "#color"
-                },
-                {
-                  "include": "#variable"
-                },
-                {
-                  "include": "#number"
+                  "include": "#value"
                 }
               ]
             }
@@ -230,16 +218,7 @@
                   "include": "#link"
                 },
                 {
-                  "include": "#string"
-                },
-                {
-                  "include": "#color"
-                },
-                {
-                  "include": "#variable"
-                },
-                {
-                  "include": "#number"
+                  "include": "#value"
                 },
                 {
                   "include": "#inline"
@@ -436,9 +415,6 @@
       "name": "meta.props.yuhwa",
       "patterns": [
         {
-          "include": "#string"
-        },
-        {
           "include": "#link"
         },
         {
@@ -453,13 +429,7 @@
           }
         },
         {
-          "include": "#color"
-        },
-        {
-          "include": "#variable"
-        },
-        {
-          "include": "#number"
+          "include": "#value"
         },
         {
           "match": "[,;]",
@@ -512,6 +482,23 @@
         {
           "match": "(?<![\\p{L}\\p{N}_.])-?\\d+(?:\\.\\d+)?(?:%|px|ms|[smhdw])?(?![\\p{L}\\p{N}_.])",
           "name": "constant.numeric.yuhwa"
+        }
+      ]
+    },
+    "value": {
+      "comment": "a value: string, colour, variable or number",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#color"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "include": "#number"
         }
       ]
     },
@@ -583,16 +570,10 @@
           "include": "#inline"
         },
         {
-          "include": "#string"
-        },
-        {
           "include": "#link"
         },
         {
-          "include": "#color"
-        },
-        {
-          "include": "#variable"
+          "include": "#value"
         },
         {
           "match": "(?<=\\s)\\|(?=\\s)",
@@ -604,9 +585,6 @@
         },
         {
           "include": "#arrow"
-        },
-        {
-          "include": "#number"
         }
       ]
     },
