@@ -1,0 +1,73 @@
+{
+  "name": "yuhwa-lsp",
+  "version": "0.0.1",
+  "description": "Language server for yuhwa diagrams: diagnostics, completion, hover, rename and more, for any LSP editor or the browser.",
+  "keywords": [
+    "diagram",
+    "language-server",
+    "lsp",
+    "yuhwa"
+  ],
+  "homepage": "https://ph1p.github.io/yuhwa/guide/lsp",
+  "bugs": "https://github.com/ph1p/yuhwa/issues",
+  "license": "MIT",
+  "author": "ph1p <me@ph1p.dev>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ph1p/yuhwa.git",
+    "directory": "packages/lsp"
+  },
+  "bin": {
+    "yuhwa-lsp": "dist/node.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "yuhwa-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "yuhwa-source": "./src/server.ts",
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./browser": {
+      "yuhwa-source": "./src/browser.ts",
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./client": {
+      "yuhwa-source": "./src/client.ts",
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "node --conditions=yuhwa-source --test test/",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "yuhwa": "workspace:*",
+    "vscode-languageserver": "11.0.0",
+    "vscode-languageserver-types": "3.18.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

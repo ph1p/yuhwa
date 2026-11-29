@@ -51,6 +51,7 @@ stdout:
 
 ```json
 {
+  "file": "diagram.yuhwa",
   "ok": true,
   "format": "yuhwa",
   "nodes": 2,
@@ -62,8 +63,7 @@ stdout:
 }
 ```
 
-With several files, `--json` prints an array of these reports, each with a
-`file` field.
+With several files, `--json` prints an array of these reports.
 
 `render` and `check` exit with status 1 when the source has errors.
 Warnings do not change the exit status, but they point at real mistakes: a

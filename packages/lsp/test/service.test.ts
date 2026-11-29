@@ -1,0 +1,238 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { YuhwaService, SEMANTIC_LEGEND } from '../src/service.ts';
+
+const SRC = `theme: midnight
+direction: right
+
+.svc [color: blue]
+
+group backend "Backend" {
+  api "API" .svc
+  db "Database" [shape: cylinder]
+}
+
+user -> api: request
+api -> db
+api [colr: red]
+
+layout {
+  api at 10 20
+  api->db via 5 5
+}
+`;
+
+const at = (src: string, needle: string, offset = 0) => {
+  const i = src.indexOf(needle);
+  assert.ok(i >= 0, `"${needle}" not in source`);
+  const before = src.slice(0, i + offset).split('\n');
+  return { line: before.length - 1, character: before[before.length - 1].length };
+};
+const labels = (items: { label: string }[]) => items.map((i) => i.label);
+const svc = () => new YuhwaService();
+
+test('diagnostics point at the quoted word and offer a fix', () => {
+  const s = svc();
+  const ds = s.diagnostics(SRC, '/main.yuhwa');
+  const d = ds.find((x) => String(x.message).includes('colr'));
+  assert.ok(d, JSON.stringify(ds));
+  assert.equal(d.severity, 2);
+  assert.deepEqual(d.range.start, at(SRC, 'colr'));
+  const [fix] = s.fixes(SRC, [d]);
+  assert.equal(fix.title, 'Change "colr" to "color"');
+  assert.equal(fix.edits[0].newText, 'color');
+});
+
+test('completes node ids at line start, settings and keywords at top level', () => {
+  const src = SRC + 'a';
+  const items = labels(svc().completion(src, { line: src.split('\n').length - 1, character: 1 }));
+  for (const x of ['api', 'db', 'user', 'theme', 'group', 'layout']) assert.ok(items.includes(x), x);
+});
+
+test('completes setting values', () => {
+  const src = 'theme: ';
+  assert.ok(labels(svc().completion(src, { line: 0, character: 7 })).includes('midnight'));
+});
+
+test('completes prop keys and values inside brackets', () => {
+  const keys = labels(svc().completion('a [', { line: 0, character: 3 }));
+  assert.ok(keys.includes('shape') && keys.includes('color') && !keys.includes('tone'));
+  const vals = labels(svc().completion('a [shape: ', { line: 0, character: 10 }));
+  assert.ok(vals.includes('cylinder'));
+  const edge = labels(svc().completion('a -> b: [', { line: 0, character: 9 }));
+  assert.ok(edge.includes('head'), edge.join());
+});
+
+test('completes classes after a dot and nodes after an arrow', () => {
+  const src = SRC + 'x .';
+  const line = src.split('\n').length - 1;
+  assert.deepEqual(labels(svc().completion(src, { line, character: 3 })), ['svc']);
+  const src2 = SRC + 'user -> ';
+  assert.ok(labels(svc().completion(src2, { line, character: 8 })).includes('db'));
+});
+
+test('no completion inside an edge label', () => {
+  const src = 'a -> b: hello w';
+  assert.deepEqual(svc().completion(src, { line: 0, character: 15 }), []);
+});
+
+test('layout completions', () => {
+  const src = 'a -> b\nlayout {\n  a \n}\n';
+  assert.ok(labels(svc().completion(src, { line: 2, character: 4 })).includes('at'));
+  const src2 = 'a -> b\nlayout {\n  a->b ports \n}\n';
+  assert.ok(labels(svc().completion(src2, { line: 2, character: 13 })).includes('top'));
+});
+
+test('hover describes nodes, classes and settings', () => {
+  const s = svc();
+  const h = s.hover(SRC, at(SRC, 'api ->'), '/main.yuhwa');
+  assert.match((h!.contents as { value: string }).value, /\*\*node\*\* `api` "API"/);
+  const c = s.hover(SRC, at(SRC, '.svc [', 1), '/main.yuhwa');
+  assert.match((c!.contents as { value: string }).value, /class.*(color: )?blue/s);
+  const t = s.hover(SRC, at(SRC, 'theme'), '/main.yuhwa');
+  assert.match((t!.contents as { value: string }).value, /setting/);
+});
+
+test('definition and references find every mention', () => {
+  const s = svc();
+  const def = s.definition(SRC, at(SRC, 'api -> db'));
+  assert.deepEqual(def!.range.start, at(SRC, 'api "API"'));
+  const refs = s.references(SRC, at(SRC, 'api -> db'));
+  // declaration, two edges, the props line, two layout lines
+  assert.equal(refs.length, 6, JSON.stringify(refs));
+});
+
+test('rename touches ids, edges and layout but not labels', () => {
+  const r = svc().rename(SRC, at(SRC, 'api -> db'), 'gateway');
+  assert.ok(Array.isArray(r));
+  const lines = SRC.split('\n');
+  for (const e of [...r].sort(
+    (a, b) => b.range.start.line - a.range.start.line || b.range.start.character - a.range.start.character,
+  )) {
+    const l = lines[e.range.start.line];
+    lines[e.range.start.line] = l.slice(0, e.range.start.character) + e.newText + l.slice(e.range.end.character);
+  }
+  const out = lines.join('\n');
+  assert.match(out, /gateway "API"/);
+  assert.match(out, /user -> gateway: request/);
+  assert.match(out, /gateway->db via/);
+  assert.ok(!/\bapi\b/.test(out.replace('"API"', '')), out);
+});
+
+test('rename refuses bad names and clashes', () => {
+  const s = svc();
+  assert.deepEqual(s.rename(SRC, at(SRC, 'api -> db'), 'db'), { error: '"db" already exists' });
+  assert.ok('error' in (s.rename(SRC, at(SRC, 'api -> db'), 'a b') as object));
+  assert.ok('error' in s.prepareRename(SRC, at(SRC, 'request')));
+});
+
+test('rename a class', () => {
+  const r = svc().rename(SRC, at(SRC, '.svc [', 1), 'service');
+  assert.ok(Array.isArray(r) && r.length === 2 && r.every((e) => e.newText === '.service'));
+});
+
+test('symbols nest nodes in their group', () => {
+  const syms = svc().symbols(SRC);
+  const g = syms.find((s) => s.name === 'backend');
+  assert.deepEqual(
+    g?.children?.map((c) => c.name),
+    ['api', 'db'],
+  );
+  assert.ok(syms.some((s) => s.name === 'theme'));
+  assert.ok(syms.some((s) => s.name === 'layout'));
+});
+
+test('folding covers blocks', () => {
+  const f = svc().folding(SRC);
+  assert.ok(f.some((r) => r.startLine === 5));
+  assert.ok(f.some((r) => r.startLine === 14));
+});
+
+test('imports: diagnostics, definition and path completion', () => {
+  const files: Record<string, string> = { '/lib/shared.yuhwa': 'cache "Cache"\n' };
+  const s = new YuhwaService({ resolve: (p) => files[p], files: () => Object.keys(files) });
+  const src = 'import "./lib/shared.yuhwa"\napi -> cache\n';
+  assert.deepEqual(s.diagnostics(src, '/main.yuhwa'), []);
+  const def = s.definition(src, { line: 0, character: 10 }, '/main.yuhwa');
+  assert.equal(def?.file, '/lib/shared.yuhwa');
+  assert.ok('error' in s.prepareRename(src, { line: 1, character: 8 }, '/main.yuhwa'));
+  const items = s.completion('import "', { line: 0, character: 8 }, '/main.yuhwa');
+  assert.deepEqual(labels(items), ['./lib/shared.yuhwa']);
+  const missing = s.diagnostics('import "./nope.yuhwa"\n', '/main.yuhwa');
+  assert.equal(missing.length, 1);
+});
+
+const tokens = (src: string) => {
+  const { data } = new YuhwaService().semanticTokens(src);
+  const lines = src.split('\n');
+  const got: string[] = [];
+  for (let i = 0, l = 0, c = 0; i < data.length; i += 5) {
+    l += data[i];
+    c = data[i] ? data[i + 1] : c + data[i + 1];
+    got.push(
+      `${lines[l].slice(c, c + data[i + 2])}:${SEMANTIC_LEGEND.tokenTypes[data[i + 3]]}${data[i + 4] ? '*' : ''}`,
+    );
+  }
+  return got;
+};
+
+test('semantic tokens: names, keys, values, labels and comments', () => {
+  const got = tokens(
+    'theme: paper // t\n.svc [fill: #fff, link: https://x.y]\ngroup g {\n  a .svc\n}\na -> b: two words\n',
+  );
+  assert.deepEqual(got, [
+    'theme:property',
+    'paper:enumMember',
+    '// t:comment',
+    '.svc:class*',
+    'fill:property',
+    '#fff:number',
+    'link:property',
+    'https://x.y:enumMember',
+    'group:keyword',
+    'g:namespace*',
+    'a:variable*',
+    '.svc:class',
+    'a:variable',
+    '->:operator',
+    'b:variable',
+    'two:string',
+    'words:string',
+  ]);
+});
+
+test('semantic tokens colour panel bodies', () => {
+  const got = tokens(
+    'git g {\n  commit "init" [tag: v1]\n  branch feature/login  // b\n}\nsequence s {\n  a -> b: hi\n  --- part ---\n}\ntimeline t {\n  Jan [blue]: Design\n}\n',
+  );
+  for (const t of [
+    'commit:keyword',
+    '"init":string',
+    'tag:property',
+    'branch:keyword',
+    'feature/login:variable',
+    '// b:comment',
+    'a:variable',
+    '->:operator',
+    'hi:string',
+    'part:string',
+    'Jan:property',
+    'blue:enumMember',
+    'Design:string',
+  ])
+    assert.ok(got.includes(t), `missing ${t} in ${got.join(' ')}`);
+});
+
+test('theme definitions: keys, values and custom names', () => {
+  const block = 'theme brand {\n  \n}\n';
+  const keys = labels(svc().completion(block, { line: 1, character: 2 }));
+  assert.ok(keys.includes('node-fill') && keys.includes('base'), keys.join());
+  const base = labels(svc().completion('theme brand {\n  base: \n}\n', { line: 1, character: 8 }));
+  assert.ok(base.includes('midnight'), base.join());
+  const inline = labels(svc().completion('theme brand [', { line: 0, character: 13 }));
+  assert.ok(inline.includes('accent'), inline.join());
+  const src = 'theme brand [accent: red]\ntheme: ';
+  assert.ok(labels(svc().completion(src, { line: 1, character: 7 })).includes('brand'));
+  const panel = 'theme brand [accent: red]\nchart c [theme: ] {\n  a: 1\n}\n';
+  assert.ok(labels(svc().completion(panel, { line: 1, character: 16 })).includes('brand'));
+});

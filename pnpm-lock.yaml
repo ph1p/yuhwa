@@ -226,7 +226,7 @@ importers:
     dependencies:
       'yuhwa':
         specifier: workspace:*
-        version: link:../../packages/yuhwa
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -245,10 +245,10 @@ importers:
     dependencies:
       'yuhwa':
         specifier: workspace:*
-        version: link:../../packages/yuhwa
+        version: link:../../packages/core
       'yuhwa-lsp':
         specifier: workspace:*
-        version: link:../../packages/yuhwa-lsp
+        version: link:../../packages/lsp
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -260,7 +260,7 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)
 
-  packages/yuhwa:
+  packages/core:
     devDependencies:
       '@mdx-js/mdx':
         specifier: ^3.1.1
@@ -290,11 +290,11 @@ importers:
         specifier: ^11.0.5
         version: 11.0.5
 
-  packages/yuhwa-lsp:
+  packages/lsp:
     dependencies:
       'yuhwa':
         specifier: workspace:*
-        version: link:../yuhwa
+        version: link:../core
       vscode-languageserver:
         specifier: 11.0.0
         version: 11.0.0
@@ -312,14 +312,14 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/yuhwa-vscode:
+  packages/vscode:
     devDependencies:
       'yuhwa':
         specifier: workspace:*
-        version: link:../yuhwa
+        version: link:../core
       'yuhwa-lsp':
         specifier: workspace:*
-        version: link:../yuhwa-lsp
+        version: link:../lsp
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

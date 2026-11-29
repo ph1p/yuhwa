@@ -4,4 +4,11 @@ dist/
 apps/docs/.vitepress/dist
 apps/docs/.vitepress/cache
 # copied from the repo root by `prepack`
-packages/yuhwa/README.md
+packages/core/README.md
+*.vsix
+# tarballs packed by scripts/release.mjs
+/release/
+
+# zed extension build output
+/packages/zed/target/
+/packages/zed/extension.wasm

@@ -1,0 +1,108 @@
+{
+  "name": "yuhwa",
+  "displayName": "yuhwa",
+  "version": "0.0.1",
+  "private": true,
+  "description": "yuhwa diagrams in VS Code: highlighting, diagnostics, completion, hover, rename and formatting.",
+  "categories": [
+    "Formatters",
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "diagram",
+    "yuhwa"
+  ],
+  "homepage": "https://ph1p.github.io/yuhwa/guide/lsp",
+  "bugs": "https://github.com/ph1p/yuhwa/issues",
+  "license": "MIT",
+  "author": "ph1p <me@ph1p.dev>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ph1p/yuhwa.git",
+    "directory": "packages/vscode"
+  },
+  "publisher": "ph1p",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "scripts": {
+    "build": "tsdown",
+    "package": "tsdown && pnpm dlx @vscode/vsce@3 package --no-dependencies --skip-license -o yuhwa.vsix",
+    "test": "node --conditions=yuhwa-source --test test/",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "yuhwa": "workspace:*",
+    "yuhwa-lsp": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/vscode": "1.91.0",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2",
+    "vscode-languageclient": "11.0.0",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.3.2"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "yuhwa",
+        "aliases": [
+          "yuhwa"
+        ],
+        "extensions": [
+          ".yuhwa"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "yuhwa",
+        "scopeName": "source.yuhwa",
+        "path": "./syntaxes/yuhwa.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.yuhwa.codeblock",
+        "path": "./syntaxes/yuhwa-markdown.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.yuhwa": "yuhwa"
+        }
+      }
+    ],
+    "configuration": {
+      "title": "yuhwa",
+      "properties": {
+        "yuhwa.server.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to a `yuhwa-lsp` executable. Empty: use the server bundled with the extension."
+        },
+        "yuhwa.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the messages between VS Code and the yuhwa language server."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "yuhwa.restartServer",
+        "title": "yuhwa: Restart language server"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onLanguage:yuhwa"
+  ],
+  "engines": {
+    "vscode": "^1.91.0"
+  }
+}

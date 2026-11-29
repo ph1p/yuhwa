@@ -1,6 +1,6 @@
-// semantic-release: every push to main that holds a feat, fix, perf, refactor or revert commit publishes a new version
-// to npm from packages/yuhwa. npm builds the package itself (prepublishOnly).
-// See .github/workflows/release.yml.
+// semantic-release: every push to main that holds a feat, fix, perf, refactor or revert commit releases a new version.
+// All three packages share it: yuhwa and yuhwa-lsp go to npm, the VS Code extension to the VS Code
+// Marketplace. scripts/release.mjs does the work. See .github/workflows/release.yml.
 module.exports = {
   branches: ['main'],
   tagFormat: 'v${version}',
@@ -40,20 +40,33 @@ module.exports = {
       },
     ],
     // npm trusted publishing (OIDC): no token. It adds provenance by itself when the repository is public.
-    ['@semantic-release/npm', { pkgRoot: 'packages/yuhwa' }],
-    [
-      '@semantic-release/git',
-      {
-        assets: ['packages/yuhwa/package.json'],
-        message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
-      },
-    ],
-    '@semantic-release/github',
+    // `pnpm pack` in the script rewrites `workspace:*`, which a plain `npm publish` would ship as is.
     [
       '@semantic-release/exec',
       {
+        prepareCmd: 'node scripts/release.mjs prepare ${nextRelease.version}',
+        publishCmd: 'node scripts/release.mjs publish',
         successCmd:
           'echo "published=true" >> "$GITHUB_OUTPUT" && echo "version=${nextRelease.version}" >> "$GITHUB_OUTPUT"',
+      },
+    ],
+    [
+      '@semantic-release/git',
+      {
+        assets: ['packages/core/package.json', 'packages/lsp/package.json', 'packages/vscode/package.json'],
+        message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
+      },
+    ],
+    [
+      '@semantic-release/github',
+      {
+        assets: [
+          {
+            path: 'packages/vscode/yuhwa.vsix',
+            name: 'yuhwa-${nextRelease.version}.vsix',
+            label: 'VS Code extension (.vsix)',
+          },
+        ],
       },
     ],
   ],

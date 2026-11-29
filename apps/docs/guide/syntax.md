@@ -35,8 +35,9 @@ For a large diagram, name the look once with [classes](#classes) and
 [components](#components), and split the file with
 [imports](./panels#imports).
 
-Lines starting with `#` are comments, and `//` starts a comment anywhere
-outside a string.
+`//` starts a comment at the start of a line or after a space, so the `//`
+in `https://example.com` stays text. There is no other comment syntax: a line
+starting with `#` is an error.
 
 The statements:
 
@@ -57,7 +58,7 @@ A setting is `key: value` on its own line, usually at the top of the file.
 | `title` | text, with [inline markup](#cards) | none |
 | `subtitle` | muted line under the title | none |
 | `footer` | `a \| b \| c`: a strip under the diagram, items spread edge to edge ([plugin](./plugins#footer)) | none |
-| `theme` | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` (`auto` in the browser) | `paper` |
+| `theme` | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk`, or [your own](./themes#your-own-theme) (`auto` in the browser) | `paper` |
 | `direction` | `right` `down` `left` `up`; Mermaid's `LR` `RL` `TB` `TD` `BT` work too | `right` |
 | `curve` | `smooth` `orthogonal` `straight` | `smooth` |
 | `gap` | space between nodes in a rank, px | `36` |

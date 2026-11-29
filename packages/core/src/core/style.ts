@@ -1,0 +1,203 @@
+import type {
+  Diagram,
+  EdgeDecl,
+  GroupDecl,
+  NodeDecl,
+  Props,
+  ResolvedEdgeStyle,
+  ResolvedNodeStyle,
+  Curve,
+} from './types.ts';
+import { f } from './inline.ts';
+import {
+  THEMES,
+  LINE_STYLES,
+  bool,
+  getTheme,
+  groupDash,
+  isColor,
+  resolveColor,
+  type LineStyle,
+  type Theme,
+} from './theme.ts';
+
+export { LINE_STYLES, bool, type LineStyle };
+
+export const num = (v: string | undefined, d: number): number => {
+  const n = v === undefined ? NaN : parseFloat(v);
+  return Number.isFinite(n) ? n : d;
+};
+
+/**
+ * The line style props ask for: `key` (`style` on edges, `border-style` on
+ * boxes) wins over the `dashed` / `dotted` shorthand flags. Undefined when
+ * nothing is set, so the caller's default applies.
+ */
+export function lineStyle(p: Props, key = 'border-style'): LineStyle | undefined {
+  const v = p[key];
+  if (v && LINE_STYLES.includes(v)) return v as LineStyle;
+  return bool(p.dashed, false) ? 'dashed' : bool(p.dotted, false) ? 'dotted' : undefined;
+}
+
+/**
+ * `edge-color` and `edge-width` as a diagram setting or on a panel: the ink
+ * every line takes unless it has its own colour. Returns `t` itself when
+ * neither is set.
+ */
+export function withEdgeInk(t: Theme, p: Props): Theme {
+  const color = resolveColor(p['edge-color'], t, t.dark ? 400 : 500);
+  const width = num(p['edge-width'], NaN);
+  if (!color && !(width > 0)) return t;
+  const out: Theme = Object.create(t);
+  if (color) out.edge = { ...t.edge, stroke: color, ink: color };
+  if (width > 0) out.edgeWidth = width;
+  return out;
+}
+
+/** Merge class props then own props (own wins). */
+export function effectiveProps(d: Diagram, decl: { props: Props; classes?: string[] }): Props {
+  const out: Props = {};
+  for (const c of decl.classes ?? []) Object.assign(out, d.classes[c]);
+  return Object.assign(out, decl.props);
+}
+
+/** the `stroke-dasharray` of a line style at a stroke width; null for solid */
+export function dashFor(style: string | undefined, width: number): string | null {
+  switch (style) {
+    case 'dashed':
+      return `${f(width * 4)} ${f(width * 3)}`;
+    case 'dotted':
+      return `${f(width * 0.1)} ${f(width * 2.6)}`;
+    default:
+      return null;
+  }
+}
+
+export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme): ResolvedNodeStyle {
+  const s = d.settings;
+  const tone = p.color ? theme.tone(p.color) : undefined;
+  const strokeWidth = num(p.border ?? p['stroke-width'], num(s['stroke-width'], theme.strokeWidth));
+  const fill = resolveColor(p.fill, theme, theme.dark ? 900 : 100) ?? tone?.fill ?? theme.node.fill;
+  const stroke = resolveColor(p.stroke, theme, 500) ?? tone?.stroke ?? theme.node.stroke;
+  const text = resolveColor(p.text, theme, theme.dark ? 100 : 800) ?? tone?.text ?? theme.node.text;
+  void n;
+  return {
+    fill,
+    stroke,
+    text,
+    sub: resolveColor(p['sub-color'], theme, 500) ?? (tone ? text : theme.node.sub),
+    strokeWidth,
+    dash: dashFor(lineStyle(p), strokeWidth),
+    radius: num(p.radius, num(s.radius, theme.radius)),
+    fontSize: num(p['font-size'], num(s['font-size'], theme.fontSize)),
+    fontWeight: bool(p.bold, false) ? 650 : num(p['font-weight'], 500),
+    italic: bool(p.italic, false),
+    shadow: bool(p.shadow, bool(s.shadow, theme.shadow !== null)),
+    opacity: num(p.opacity, 1),
+  };
+}
+
+export function resolveGroupStyle(
+  g: GroupDecl,
+  theme: Theme,
+): { fill: string; stroke: string; text: string; dash: string | null } {
+  const p = g.props;
+  const tone = p.color ? theme.groupTone(p.color) : undefined;
+  return {
+    fill: resolveColor(p.fill, theme, theme.dark ? 950 : 50) ?? tone?.fill ?? theme.group.fill,
+    stroke: resolveColor(p.stroke, theme, 300) ?? tone?.stroke ?? theme.group.stroke,
+    text: resolveColor(p.text, theme, 700) ?? tone?.text ?? theme.group.text,
+    dash: borderDash(p, theme.group.dash),
+  };
+}
+
+/** `border-style: dashed|dotted|solid` (or `dashed`/`dotted` flags) as a dash array */
+function borderDash(p: Props, fallback: string | null): string | null {
+  return groupDash(lineStyle(p), fallback);
+}
+
+/**
+ * The theme a panel draws with: `theme: <name>` swaps colours for that
+ * theme's, while font and size stay the diagram's; `edge-color` and
+ * `edge-width` restyle its lines.
+ */
+export function panelTheme(base: Theme, p: Props, custom?: Record<string, Props>): Theme {
+  const name = p.theme;
+  if (!name || !(THEMES[name] || custom?.[name]) || name === base.name) return withEdgeInk(base, p);
+  const t: Theme = Object.create(getTheme(name, custom));
+  t.font = base.font;
+  t.mono = base.mono;
+  t.fontSize = base.fontSize;
+  return withEdgeInk(t, p);
+}
+
+export interface PanelStyle {
+  /** false for `frame: none` or `border: none` with no background */
+  framed: boolean;
+  fill: string;
+  stroke: string;
+  text: string;
+  width: number;
+  dash: string | null;
+  radius: number;
+  shadow: boolean;
+}
+
+/**
+ * Frame of a panel. `background`/`fill` and `border`/`stroke` take any
+ * colour; `border` also takes a width (`border: 2`) or `none`. A panel with
+ * its own theme gets that theme's page colour as background.
+ */
+export function resolvePanelStyle(p: Props, T: Theme, base: Theme): PanelStyle {
+  const tone = p.color ? T.groupTone(p.color) : undefined;
+  const themed = T.name !== base.name;
+  const border = p.border?.trim();
+  const noBorder = border === 'none' || border === 'false' || p['border-width'] === '0';
+  const borderColor = border && isColor(border) ? border : undefined;
+  const bg = p.background ?? p.fill;
+  const fill =
+    bg === 'none' || bg === 'transparent'
+      ? 'none'
+      : (resolveColor(bg, T, T.dark ? 950 : 50) ??
+        tone?.fill ??
+        (themed && T.background !== 'none' ? T.background : T.group.fill));
+  return {
+    framed: p.frame !== 'false' && p.frame !== 'none',
+    fill,
+    stroke: noBorder ? 'none' : (resolveColor(p.stroke ?? borderColor, T, 300) ?? tone?.stroke ?? T.group.stroke),
+    text: resolveColor(p.text, T, T.dark ? 200 : 700) ?? tone?.text ?? T.title,
+    width: num(p['border-width'], border && !borderColor && !noBorder ? num(border, 1) : 1),
+    dash: borderDash(p, null),
+    radius: num(p.radius, Math.min(14, T.radius + 4)),
+    shadow: bool(p.shadow, false),
+  };
+}
+
+export function resolveEdgeStyle(
+  d: Diagram,
+  e: EdgeDecl,
+  p: Props,
+  theme: Theme,
+  defaultCurve: Curve,
+): ResolvedEdgeStyle {
+  // `color` takes the palette's edge shade; `stroke` is taken as written
+  const toneColor = p.color ? (theme.edgeTone(p.color) ?? resolveColor(p.color, theme, 500)) : undefined;
+  const stroke = resolveColor(p.stroke, theme, theme.dark ? 400 : 500) ?? toneColor ?? theme.edge.stroke;
+  const base = e.line === 'thick' || bool(p.thick, false) ? theme.edgeWidth * 2 : theme.edgeWidth;
+  const width = num(p.width, base);
+  const line = lineStyle(p, 'style') ?? (e.line === 'dashed' || e.line === 'dotted' ? e.line : undefined);
+  const curve = (['smooth', 'orthogonal', 'straight'].includes(p.curve) ? p.curve : defaultCurve) as Curve;
+  const flow = bool(p.flow ?? p.animate, false);
+  return {
+    stroke,
+    width,
+    dash: dashFor(line, width) ?? (flow ? `${width * 4} ${width * 3}` : null),
+    curve,
+    text:
+      resolveColor(p['label-color'], theme, 700) ??
+      (toneColor && !theme.dark ? resolveColor(p.color, theme, 700)! : theme.edge.text),
+    labelBg: resolveColor(p['label-bg'], theme, theme.dark ? 900 : 50) ?? theme.edge.labelBg,
+    flow,
+    opacity: num(p.opacity, 1),
+  };
+}

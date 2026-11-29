@@ -3,5 +3,6 @@
   "rules": {
     "no-unused-expressions": "off",
     "unicorn/no-new-array": "off"
-  }
+  },
+  "ignorePatterns": ["packages/tree-sitter/src/**"]
 }

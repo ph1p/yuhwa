@@ -1,4 +1,4 @@
-# shared by every checkout diagram in these docs
+// shared by every checkout diagram in these docs
 .svc [blue]
 .store [amber, cylinder]
 

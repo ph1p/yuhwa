@@ -104,7 +104,7 @@ export default defineConfig({
           { text: 'Markdown and GitHub', link: '/guide/markdown' },
           { text: 'Embedding', link: '/guide/embedding' },
           { text: 'CLI', link: '/guide/cli' },
-          { text: 'Language server', link: '/guide/lsp' },
+          { text: 'Editor setup (LSP)', link: '/guide/lsp' },
           { text: 'AI agents', link: '/guide/ai' },
           { text: 'From Mermaid or JSON', link: '/guide/mermaid' },
         ],
@@ -113,7 +113,7 @@ export default defineConfig({
     ],
     socialLinks: repo ? [{ icon: 'github', link: repo }] : [],
     search: { provider: 'local' },
-    editLink: repo ? { pattern: `${repo}/edit/main/docs/:path` } : undefined,
+    editLink: repo ? { pattern: `${repo}/edit/main/apps/docs/:path` } : undefined,
     outline: [2, 3],
     footer: { message: 'Released under the MIT License.' },
   },
@@ -122,7 +122,7 @@ export default defineConfig({
     writeFileSync(join(outDir, 'llms.txt'), GUIDE);
     const editor = editorDist;
     if (!existsSync(editor))
-      throw new Error('packages/yuhwa/dist/editor missing: run `pnpm build` before building the docs');
+      throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');
     cpSync(editor, join(outDir, 'editor'), { recursive: true });
   },
 }) as UserConfig;

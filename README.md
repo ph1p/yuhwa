@@ -29,7 +29,7 @@ orders -> pay: [flow]
 cart, orders -> db "Postgres" .store
 ```
 
-- **Readable by default.** Clean auto-layout, soft colours, six themes.
+- **Readable by default.** Clean auto-layout, soft colours, twelve themes, or define your own.
 - **More than flowcharts.** Sequence diagrams, timelines, charts and git
   branch histories sit next to the graph in one file. `import` splits a
   diagram over files.
@@ -49,12 +49,19 @@ cart, orders -> db "Postgres" .store
 
 ## Quick start
 
+Node.js 20 or later.
+
 ```sh
-npm install yuhwa
-npx yuhwa render diagram.yuhwa -o diagram.svg
-npx yuhwa edit diagram.yuhwa     # visual editor
-npx yuhwa md README.md            # render the diagrams in a Markdown file
+npm install -g yuhwa
+echo 'web -> api -> db [cylinder]' > hello.yuhwa
+yuhwa render hello.yuhwa -o hello.svg  # SVG
+yuhwa check hello.yuhwa                # diagnostics, exit 1 on errors
+yuhwa edit hello.yuhwa                 # visual editor, saves back to the file
+yuhwa md README.md                      # render the diagrams in a Markdown file
 ```
+
+Or skip the install: `npx yuhwa <command>`. Step by step:
+[getting started](apps/docs/guide/getting-started.md).
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/yuhwa/dist/yuhwa.iife.js"></script>
@@ -96,15 +103,22 @@ Quick reference: [cheatsheet](apps/docs/guide/cheatsheet.md).
 
 ## Editors
 
-`yuhwa-lsp` is a language server: diagnostics, completion, hover,
-rename and colouring in Neovim, Helix or any LSP client.
+`yuhwa-lsp` is a language server: diagnostics, quick fixes,
+completion, hover, rename, formatting and colouring.
+
+- **VS Code, Cursor, VSCodium:** `pnpm --filter ./packages/vscode package`, then
+  `code --install-extension packages/vscode/yuhwa.vsix`. The server is
+  bundled.
+- **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** install the
+  server, then point the editor at `yuhwa-lsp --stdio` for `.yuhwa` files.
 
 ```sh
 npm install -g yuhwa-lsp
-yuhwa-lsp --stdio
+yuhwa-lsp --version
 ```
 
-Setup per editor: [language server](apps/docs/guide/lsp.md).
+Config snippet per editor and troubleshooting:
+[editor setup](apps/docs/guide/lsp.md).
 
 ## Development
 
@@ -116,20 +130,20 @@ pnpm check         # typecheck, tests, build
 pnpm docs:build    # library, editor and docs into apps/docs/.vitepress/dist
 ```
 
-A pnpm workspace. `packages/yuhwa` and `packages/yuhwa-lsp` are published.
+A pnpm workspace. `packages/core` and `packages/lsp` are published.
 The apps import them and read their `src` through the `yuhwa-source` export
 condition, so changes show up without a package build.
 
 | path | contents |
 | --- | --- |
-| `packages/yuhwa/src/core` | parser, linter, layout, router, SVG renderer |
-| `packages/yuhwa/src/plugins` | built-in plugins: themes, card rows, tables, frames, footer, and the sequence, timeline, chart and git panels |
-| `packages/yuhwa/src/convert` | Mermaid and JSON input |
-| `packages/yuhwa/src/integrations` | docs-site plugins (markdown-it, remark, Astro, VuePress, Vite, ironmark) |
-| `packages/yuhwa/src/cli` | CLI and HTTP render service |
-| `packages/yuhwa/src/browser.ts` | script build and `<yuhwa-diagram>` |
-| `packages/yuhwa-lsp` | language server, for editors and the browser |
-| `apps/editor` | visual editor (Vite); builds into `packages/yuhwa/dist/editor` |
+| `packages/core/src/core` | parser, linter, layout, router, SVG renderer |
+| `packages/core/src/plugins` | built-in plugins: themes, card rows, tables, frames, footer, and the sequence, timeline, chart and git panels |
+| `packages/core/src/convert` | Mermaid and JSON input |
+| `packages/core/src/integrations` | docs-site plugins (markdown-it, remark, Astro, VuePress, Vite, ironmark) |
+| `packages/core/src/cli` | CLI and HTTP render service |
+| `packages/core/src/browser.ts` | script build and `<yuhwa-diagram>` |
+| `packages/lsp` | language server, for editors and the browser |
+| `apps/editor` | visual editor (Vite); builds into `packages/core/dist/editor` |
 | `apps/docs` | documentation site (VitePress) |
 
 ### Releases
@@ -141,12 +155,16 @@ condition, so changes show up without a package build.
 - `feat!:` or a `BREAKING CHANGE:` footer publishes a major version.
 - `docs:`, `chore:`, `test:` and `ci:` publish nothing.
 
-Each push to `main` runs CI first. When a commit warrants a release, the release job:
+All three packages share one version. Each push to `main` runs CI first. When a commit warrants a release, the release job:
 
-1. publishes the package to npm through trusted publishing (no token),
-2. tags `vX.Y.Z` and writes a GitHub release,
-3. commits the new version back to `packages/yuhwa/package.json`,
-4. redeploys the docs.
+1. sets the version in `packages/core`, `packages/lsp` and `packages/vscode`, and builds,
+2. publishes `yuhwa` and `yuhwa-lsp` to npm through trusted publishing (no token),
+3. publishes the extension to the VS Code Marketplace (skipped while `VSCE_PAT` is unset),
+4. tags `vX.Y.Z` and writes a GitHub release with the `.vsix` attached,
+5. commits the new version back to the three `package.json` files,
+6. redeploys the docs.
+
+`scripts/release.mjs` does steps 1 to 3.
 
 `pnpm release:dry` previews the next version.
 

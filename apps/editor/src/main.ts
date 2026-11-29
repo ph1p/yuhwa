@@ -14,6 +14,7 @@ import {
   SHAPES,
   TONES,
   THEME_NAMES,
+  themeNames,
   getTheme,
   ramp,
   canvasMeasure,
@@ -126,7 +127,7 @@ function toSvg(e: { clientX: number; clientY: number }): Point {
 
 function rebuild(reparse = true) {
   if (reparse) diagram = parse(source, { file: current, resolve: (p) => (p === current ? source : files[p]) });
-  const theme = getTheme(diagram.settings.theme);
+  const theme = getTheme(diagram.settings.theme, diagram.themes);
   L = layout(diagram, { measure: canvasMeasure(theme.font) });
   stage.innerHTML = renderSvg(diagram, L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
   const empty = !diagram.nodes.size && !diagram.panels.length && !diagram.settings.title;
@@ -467,7 +468,13 @@ function showDiagnostics() {
 }
 
 function syncToolbar() {
-  themeSel.value = THEME_NAMES.includes(diagram.settings.theme) ? diagram.settings.theme : 'paper';
+  // the file's own `theme name { … }` definitions join the built-in ones
+  const names = themeNames(diagram.themes);
+  if ([...themeSel.options].map((o) => o.value).join() !== names.join()) {
+    themeSel.replaceChildren();
+    for (const t of names) themeSel.append(new Option(t, t));
+  }
+  themeSel.value = names.includes(diagram.settings.theme) ? diagram.settings.theme : 'paper';
   dirSel.value = diagram.settings.direction || 'right';
   curveSel.value = diagram.settings.curve || 'smooth';
 }
@@ -839,7 +846,7 @@ function renderSettings() {
   );
   section(
     'Style',
-    select('theme', ['', ...THEME_NAMES], s.theme ?? '', set('theme')),
+    select('theme', ['', ...themeNames(diagram.themes)], s.theme ?? '', set('theme')),
     colorField('accent', s.accent ?? '', set('accent'), 'theme'),
     colorField('background', s.background ?? '', set('background'), 'theme'),
     numberField('radius', s.radius ?? '', set('radius'), 'theme'),
@@ -915,7 +922,7 @@ function renderInspector() {
       section(
         'Style',
         toneField('color', p.props.color ?? '', set('color')),
-        select('theme', ['', ...THEME_NAMES], p.props.theme ?? '', set('theme')),
+        select('theme', ['', ...themeNames(diagram.themes)], p.props.theme ?? '', set('theme')),
         colorField('background', p.props.background ?? p.props.fill ?? '', set('background'), 'theme'),
         colorField('border', p.props.border ?? p.props.stroke ?? '', set('border'), 'theme'),
         select('border style', ['', 'solid', 'dashed', 'dotted'], lineStyle(p.props) ?? '', set('border-style')),
@@ -1563,7 +1570,7 @@ $('#reset').onclick = () => {
 };
 
 function exportSvg(): string {
-  const theme = getTheme(diagram.settings.theme);
+  const theme = getTheme(diagram.settings.theme, diagram.themes);
   return renderSvg(diagram, layout(diagram, { measure: canvasMeasure(theme.font) }), { idPrefix: 'yuhwa' });
 }
 async function copy(text: string, what: string) {

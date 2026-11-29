@@ -1,23 +1,88 @@
 # Getting started
 
-yuhwa turns a few lines of text into an SVG diagram. This page covers the
-first diagram, then the ways to put it into your docs.
+yuhwa turns a few lines of text into an SVG diagram. This page takes you from
+nothing to a rendered diagram, editor support and diagrams in your docs in
+about five minutes.
+
+## Try it in the browser
+
+No install needed: open the [visual editor](/editor/){target="_self"}, type on
+the left and the diagram updates on the right. Your diagrams stay in local
+storage. **Import** converts Mermaid or JSON, **Share** copies a link with the
+source in the URL.
+
+Every diagram on this site has an **Open in editor** link in its corner.
+
+## Install
+
+yuhwa needs [Node.js](https://nodejs.org) 20 or later.
+
+```sh
+npm install -g yuhwa
+yuhwa --version
+```
+
+Prefer not to install globally? Put `npx yuhwa` in front of every
+command instead of `yuhwa`, or add it to a project with
+`npm install -D yuhwa`.
 
 ## Your first diagram
+
+Create a file `hello.yuhwa`:
 
 ```yuhwa
 web "Web app" -> api "API" -> db "Postgres" [cylinder]
 api -> cache "Redis": read-through [dashed]
 ```
 
-- Each line is one statement.
-- `web "Web app"` declares a node with an id and a label.
-- `->` draws an edge. Chains like `a -> b -> c` make two edges.
-- Props go in square brackets. Edge labels and edge props go after a colon.
+Render it:
 
-Add colour with `color` (or just `[blue]`), group related nodes and pick a direction:
+```sh
+yuhwa render hello.yuhwa -o hello.svg
+```
+
+Open `hello.svg` in a browser. That's it.
+
+What the two lines mean:
+
+- Each line is one statement.
+- `web "Web app"` declares a node: an id (`web`) and a label (`"Web app"`).
+  A one-word node needs no label: `web -> api`.
+- `->` draws an edge. `a -> b -> c` makes two.
+- Props go in square brackets: `[cylinder]`. A bare value names its key, so
+  `[cylinder]` means `[shape: cylinder]`.
+- Edge labels and edge props go after a colon: `: read-through [dashed]`.
+
+## Check for mistakes
+
+`yuhwa check` validates a file without rendering it. Misspell a colour, say
+`db "Postgres" [cylinder, color: bleu]`, and check:
+
+```sh
+$ yuhwa check hello.yuhwa
+hello.yuhwa:1: warning: Unknown color "bleu" (did you mean "blue"?)
+hello.yuhwa: ok (yuhwa, 1 diagnostic(s))
+```
+
+Errors exit with status 1, so `check` works in CI and pre-commit hooks.
+Warnings do not fail, but they point at real mistakes: fix them too.
+
+## Edit it visually
+
+```sh
+yuhwa edit hello.yuhwa
+```
+
+This opens the editor on your file. Drag boxes, bend edges, move labels.
+<kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd>) saves back to `hello.yuhwa`; hand-placed positions go into a small
+`layout { }` block at the end. See [Visual editor](./editor).
+
+## Grow the diagram
+
+Add colour, groups and a direction. Classes (`.svc`) name a look once:
 
 ```yuhwa
+title: Orders
 direction: down
 
 .svc [blue]
@@ -32,12 +97,20 @@ api -> worker: enqueue
 api, worker -> db "Postgres" [cylinder, amber]
 ```
 
-The [syntax page](./syntax) lists every statement and prop.
+- `title:` and `direction:` are settings, one per line.
+- `group id "Label" { … }` draws a box around nodes.
+- An indented line under a node adds a prop: `sub: jobs` is a second line of
+  text.
+- `a, b -> c` draws an edge from each.
+
+The [cheatsheet](./cheatsheet) fits the whole language on one page.
+[Syntax](./syntax) has every statement and prop.
 
 ## More than boxes and arrows
 
-Sequence diagrams, timelines, charts and git histories are panels. They go in
-the same file and line up next to the graph:
+Sequence diagrams, timelines, charts, git histories, mind maps, Gantt charts,
+quadrants and kanban boards are **panels**. They go in the same file and line
+up next to the graph:
 
 ```yuhwa
 title: Release 1.1
@@ -52,36 +125,50 @@ git release "Branches" {
 }
 ```
 
-[Combining diagrams](./panels) covers every panel kind and `import`, which
+[Combining diagrams](./panels) covers every panel kind, and `import`, which
 splits a diagram over several files. The [examples](./examples) show them in
 use.
 
-## Try it without installing
+## Set up your editor
 
-Open the [visual editor](/editor/){target="_self"}. It runs in the browser and
-keeps your diagrams in local storage, as file tabs. **Import** converts
-Mermaid or JSON. **Share** puts the source into the URL.
+Get diagnostics, completion, hover and rename while you type:
 
-## Install
+- **VS Code, Cursor, VSCodium:** install the yuhwa extension. It bundles the
+  language server. See [VS Code](./lsp#vs-code).
+- **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** install the
+  language server and add a few lines of config:
 
-```sh
-npm install yuhwa        # library + CLI
-npx yuhwa --help
-```
+  ```sh
+  npm install -g yuhwa-lsp
+  ```
 
-Or load the browser build from a CDN:
+  Then follow the snippet for your editor in [Language server](./lsp).
 
-```html
-<script src="https://cdn.jsdelivr.net/npm/yuhwa/dist/yuhwa.iife.js"></script>
-```
-
-## Pick an integration
+## Put diagrams where you need them
 
 | you want | use |
 | --- | --- |
-| diagrams on GitHub, GitLab or any Markdown host | [`yuhwa md`](./markdown) writes SVGs next to the file |
-| diagrams on your own site | the [script tag or web component](./embedding) |
-| diagrams in a docs site (VitePress, VuePress, Starlight, Docusaurus, Vocs, Nextra ...) | a [build plugin](./integrations), one line of config |
+| diagrams in a GitHub or GitLab README | [`yuhwa md`](./markdown) writes SVGs next to the file |
+| diagrams in a docs site (VitePress, VuePress, Starlight, Docusaurus, Vocs, Nextra …) | a [build plugin](./integrations), one line of config |
+| diagrams on any web page | the [script tag or web component](./embedding) |
 | `.yuhwa` files in a React, Vue or Svelte app | the [Vite plugin](./integrations#vite-apps) |
 | diagrams in wikis, chat or issue trackers | the [render service](./embedding#image-urls) and plain image URLs |
-| an AI agent writing diagrams | [`yuhwa guide` and `yuhwa check --json`](./ai) |
+| SVG from JavaScript | [`render()`](../api) |
+| an AI agent that writes diagrams | [`yuhwa guide` and `yuhwa check --json`](./ai) |
+| to move off Mermaid | [`yuhwa convert`](./mermaid) |
+
+The fastest of these, for a README:
+
+````md
+```yuhwa
+client "Client" -> server "Server": HTTPS
+```
+````
+
+```sh
+yuhwa md README.md
+```
+
+The block becomes a hidden comment and an image link to
+`diagrams/readme-1.svg`, which GitHub shows like any picture. Edit the comment
+and run `yuhwa md` again to update it.

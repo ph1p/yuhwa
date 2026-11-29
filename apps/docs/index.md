@@ -20,7 +20,7 @@ hero:
 features:
   - icon: ✨
     title: Readable by default
-    details: Clean auto-layout, calm spacing, soft colours and six themes. No styling needed for a good first result.
+    details: Clean auto-layout, calm spacing, soft colours and twelve themes, or your own. No styling needed for a good first result.
   - icon: 🎨
     title: Styleable everywhere
     details: Tones, shapes, borders, icons, line styles, arrow heads, animation. Reusable classes keep the source short.
@@ -74,3 +74,15 @@ queue ..> orders: notify
 
 The diagram follows the site's light or dark mode. Hover it and choose
 **Open in editor** to drag it around.
+
+## Start in a minute
+
+```sh
+npm install -g yuhwa
+echo 'web -> api -> db [cylinder]' > hello.yuhwa
+yuhwa render hello.yuhwa -o hello.svg   # or: yuhwa edit hello.yuhwa
+```
+
+Then [set up your editor](/guide/lsp) for completion and diagnostics, or
+[add yuhwa to your docs site](/guide/integrations). The
+[getting started guide](/guide/getting-started) walks through it all.

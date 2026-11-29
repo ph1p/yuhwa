@@ -1,7 +1,8 @@
 name: Release
 
-# Every push to main runs CI, then semantic-release: feat, fix, perf, refactor and revert commits publish a new npm
-# version, tag it, write a GitHub release and commit the version back to package.json.
+# Every push to main runs CI, then semantic-release: feat, fix, perf, refactor and revert commits release a new version
+# of yuhwa and yuhwa-lsp (npm) and the VS Code extension (Marketplace), tag it, write a GitHub
+# release with the .vsix and commit the version back to the three package.json files.
 
 on:
   push:
@@ -44,10 +45,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - id: semantic
         run: pnpm release
-        # npm publishes through trusted publishing (OIDC, id-token above): npmjs.com → yuhwa → Settings →
-        # Trusted publishing must name ph1p/yuhwa, workflow release.yml, no environment. No NPM_TOKEN.
+        # npm publishes through trusted publishing (OIDC, id-token above): on npmjs.com, Settings → Trusted publishing
+        # of both yuhwa and yuhwa-lsp must name ph1p/yuhwa, workflow release.yml, no environment.
+        # No NPM_TOKEN. The extension is skipped while VSCE_PAT is unset.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
   docs:
     name: Docs

@@ -1,0 +1,17 @@
+{
+  "grammars": [
+    {
+      "name": "yuhwa",
+      "camelcase": "Yuhwa",
+      "scope": "source.yuhwa",
+      "path": ".",
+      "file-types": ["yuhwa"]
+    }
+  ],
+  "metadata": {
+    "version": "0.0.1",
+    "license": "MIT",
+    "description": "Minimal tree-sitter grammar for yuhwa, for syntax highlighting",
+    "links": { "repository": "https://github.com/ph1p/yuhwa" }
+  }
+}

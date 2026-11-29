@@ -1,0 +1,139 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+yuhwa is a text diagram language: a few lines of text become an SVG. This repo
+is a pnpm workspace holding the library and CLI, the language server, the VS
+Code extension, the visual editor and the docs site.
+
+## Commands
+
+```sh
+pnpm install
+pnpm check         # lint + fmt:check + typecheck + test + build (what CI runs)
+pnpm test          # tests for core, lsp and vscode
+pnpm lint          # oxlint
+pnpm fmt           # oxfmt (fmt:check to verify only)
+pnpm typecheck     # tsc in every package
+pnpm dev           # editor with hot reload
+pnpm docs:dev      # docs site (builds packages first)
+pnpm docs:build    # CI also runs this on Node 26
+```
+
+Tests use `node:test` and run the TypeScript directly (Node type stripping, Node 24+). There is no test runner config.
+
+To run a single test file:
+
+```sh
+cd packages/core && node --test test/themes.test.ts
+cd packages/core && node --test --test-name-pattern="theme block" test/themes.test.ts
+cd packages/lsp && node --conditions=yuhwa-source --test test/service.test.ts
+```
+
+The LSP tests need `--conditions=yuhwa-source`. Without it they import the
+built `dist` of `yuhwa` and miss source changes.
+
+## Source vs dist: the `yuhwa-source` condition
+
+`yuhwa` exports `./src/index.ts` under the custom `yuhwa-source`
+condition. The following resolve through it, so they see core changes without
+a package build:
+
+- `tsconfig.base.json` (`customConditions`)
+- the editor's Vite config
+- the vscode tsdown config
+- the LSP test script
+
+Anything that resolves the plain package, such as the docs build or `node` without the flag, needs `pnpm build` first.
+
+## Architecture (packages/core/src)
+
+### Pipeline
+
+`render()` in `index.ts` runs these steps in order:
+
+1. `toSource`: detects Mermaid or JSON input and converts it with `convert/`.
+2. `parse`: `core/parse.ts` turns the source into a `Diagram`.
+3. `layout`: `core/layout.ts` produces a `Layout`, and `core/route.ts` routes the edges.
+4. `renderSvg`: `core/render.ts` draws the SVG.
+
+It never throws. Every problem becomes an entry in `diagnostics` with a line,
+message and severity. Errors fail `yuhwa check`, warnings do not.
+
+### Parser
+
+- `parse()` is a line-based state machine with a context stack: groups, node bodies, panels, `layout { }`, `theme { }`.
+- Imports go through a caller-supplied `resolve(path)`. The parser does no I/O itself.
+- Imported diagrams are folded in by `mergeDiagram`. `narrow` handles `import { a, b } from "…"`.
+- Settings stay in their own file unless written as `export key: value` (tracked in `sharedSettings`).
+- Classes and custom themes travel with every import.
+- Checks that need the whole file run at the end of `parse()`: the `theme:` setting, theme `base:` references and exports. This lets a definition come after its use.
+
+### Lint, props and themes
+
+- `core/lint.ts` holds the prop tables: `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`, `PANEL_PROPS`, `ENUMS`, `BOOLS`, `NUMBERS`.
+- `core/parse.ts` holds `KNOWN_SETTINGS` and `SETTING_VALUES`.
+- These constants are the single source of truth. The linter, the LSP completion and hover, and `core/guide.ts` (the AI reference served by `yuhwa guide` and written to `llms.txt`) all read them. Add a prop or setting there rather than hard-coding it elsewhere.
+- `core/theme.ts` holds:
+  - the `Theme` interface and the colour ramps (`RAMPS`, `TONES`);
+  - `resolveColor`, which takes a palette name plus a shade level, or any CSS colour;
+  - `createTheme`, which builds a theme from the flat keys in `THEME_KEYS`.
+- `getTheme(name, diagram.themes)` resolves custom themes first. Always pass `diagram.themes` when resolving a theme name.
+
+### Plugins
+
+`core/plugin.ts` defines `YuhwaPlugin` and `use()`. A plugin can register:
+
+- themes and card body rows;
+- node frames and decorations;
+- panels (sequence, timeline, chart, git, gantt, kanban, mindmap, quadrant, …);
+- statements, shapes, markers and transforms;
+- after-layout and post-render hooks.
+
+The built-in plugins live in `plugins/`. `setup.ts` registers them and is imported for its side effect by every entry point. `use()` also extends the lint tables, so a plugin's props are known to the linter and the LSP.
+
+### Other entry points
+
+- `browser.ts`: the script-tag build and the `<yuhwa-diagram>` element.
+- `markdown.ts`: `yuhwa md`, which rewrites fenced blocks into image links.
+- `integrations/`: markdown-it, remark, Astro, VuePress, Vite and ironmark plugins.
+- `cli/`: the `yuhwa` CLI and the HTTP render service.
+- `core/edit.ts`: source-preserving edits (`setProp`, `setSetting`, `editPart`, `writeLayout`, …). The visual editor uses these to write drags back into the text.
+
+## Other packages
+
+- `packages/lsp`:
+  - `service.ts` is a pure language service with no I/O or transport. The same code runs in the Node server (`server.ts`), in a Web Worker (the editor's `lsp.worker.ts`) and in the page.
+  - `format.ts` is the formatter.
+- `packages/zed`: a minimal Zed extension (Rust, compiled to WASM by Zed). It registers the `yuhwa` language, highlights it with `packages/tree-sitter` (queries in `languages/yuhwa/highlights.scm`) and starts `yuhwa-lsp`. Check it with `cargo build --target wasm32-wasip1` in that folder. It is not part of the pnpm workspace or the release.
+- `packages/vscode`: the extension client, plus the TextMate grammar in `syntaxes/yuhwa.tmLanguage.json`. Update the grammar when adding a statement keyword.
+- `apps/editor`: the Vite visual editor. It builds into `packages/core/dist/editor`, which `yuhwa edit` serves.
+- `apps/docs`: the VitePress site.
+  - Fenced ` ```yuhwa ` blocks are rendered at build time (`.vitepress/yuhwa.ts`). The `no-code` flag shows only the diagram; `no-render` shows only the source.
+  - `packages/core/test/docs.test.ts` renders every docs block and fails on errors. Docs examples must be valid.
+
+## Adding a language feature usually touches
+
+1. The parser or lint constants, and a plugin if the feature is a panel, row or theme.
+2. Tests in `packages/core/test/`.
+3. LSP completion and hover in `packages/lsp/src/service.ts`, and its tests.
+4. The TextMate grammar and the Zed `highlights.scm`, if there is new syntax. After editing `packages/tree-sitter/grammar.js`, run `npx tree-sitter-cli@0.25.10 generate` there and commit `src/`.
+5. The editor's toolbars and selects, if the feature is user-pickable (themes, settings).
+6. The docs: `guide/syntax.md` (settings and props tables), the topic page, and `api.md` for new exports.
+
+## Commits and releases
+
+semantic-release releases from `main` using conventional commits. All three packages share one version:
+
+- `yuhwa` and `yuhwa-lsp` go to npm.
+- the VS Code extension (`packages/vscode`) goes to the VS Code Marketplace.
+
+`scripts/release.mjs` sets the version, builds, packs and publishes. It packs with `pnpm pack`, so `workspace:*` becomes the real version. Never use a plain `npm publish` from a package folder.
+
+| commit type | release |
+| --- | --- |
+| `feat` | minor |
+| `fix`, `perf`, `refactor`, `revert` | patch |
+| `docs`, `chore`, `test`, `ci` | none |
+
+`pnpm release:dry` previews the next version.

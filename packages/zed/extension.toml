@@ -1,0 +1,19 @@
+id = "yuhwa"
+name = "yuhwa"
+version = "0.0.1"
+schema_version = 1
+authors = ["ph1p <me@ph1p.dev>"]
+description = "yuhwa diagrams: diagnostics, completion, hover, rename and formatting through yuhwa-lsp."
+repository = "https://github.com/ph1p/yuhwa"
+
+# The grammar lives in this repository. Zed fetches it by commit: after a
+# change to packages/tree-sitter, commit and push it, then set `rev`
+# to that commit.
+[grammars.yuhwa]
+repository = "https://github.com/ph1p/yuhwa"
+path = "packages/tree-sitter"
+rev = "main"
+
+[language_servers.yuhwa-lsp]
+name = "yuhwa-lsp"
+languages = ["yuhwa"]

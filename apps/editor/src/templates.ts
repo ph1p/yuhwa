@@ -209,12 +209,12 @@ mindmap ideas "Launch plan" [layout: both] {
 subtitle: three files, one diagram
 legend: .svc Service | .store Datastore | .ext External | --> async
 
-# the shared look: only what styles.yuhwa exports
+// the shared look: only what styles.yuhwa exports
 import { theme, .svc, .store, .ext, .async, $brand } from "./shared/styles.yuhwa"
 accent: $brand
-# the orders group (with its members) and payments, renamed
+// the orders group (with its members) and payments, renamed
 import { orders, payments as billing } from "./services.yuhwa"
-# the release history panel
+// the release history panel
 import "./release.yuhwa"
 
 user "Shopper" [circle, purple]
@@ -228,8 +228,8 @@ orders-api -> billing: charge
 billing -> stripe: API .async
 `,
     files: {
-      'shared/styles.yuhwa': `# shared classes, imported by every diagram
-# one theme for every file that imports it (a plain theme: line would stay here)
+      'shared/styles.yuhwa': `// shared classes, imported by every diagram
+// one theme for every file that imports it (a plain theme: line would stay here)
 export theme: pastel
 export $brand: blue
 .svc
@@ -242,12 +242,12 @@ export $brand: blue
   flow: true
 .internal [red]
 
-# .internal stays private to this file
+// .internal stays private to this file
 export .svc, .store, .ext, .async
 `,
       'services.yuhwa': `import { theme, .svc, .store } from "./shared/styles.yuhwa"
 
-# one service: its API, its database and the line between them
+// one service: its API, its database and the line between them
 def service(id, label, store, lang = Go) {
   $id "$label" .svc
     sub: $lang

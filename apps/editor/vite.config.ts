@@ -8,5 +8,5 @@ export default defineConfig({
   // the language server worker imports modules
   worker: { format: 'es' },
   // the editor ships inside the npm package, next to the CLI that serves it
-  build: { outDir: '../../packages/yuhwa/dist/editor', emptyOutDir: true },
+  build: { outDir: '../../packages/core/dist/editor', emptyOutDir: true },
 }) as UserConfig;

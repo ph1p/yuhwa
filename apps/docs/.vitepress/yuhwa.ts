@@ -75,57 +75,7 @@ export function yuhwaFigure(
   return `<div class="yuhwa-example${code ? '' : ' no-code'}"><figure class="yuhwa-figure">${imgs}${editable ? `<a class="yuhwa-open" href="${href}" target="_blank" rel="noopener" title="Open this diagram in the yuhwa editor"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7 9M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Edit</span></a>` : ''}</figure>${code}</div>`;
 }
 
-/** TextMate grammar so Shiki can highlight yuhwa source */
-export const yuhwaGrammar: { name: string; scopeName: string; patterns: object[]; repository: object } = {
-  name: 'yuhwa',
-  scopeName: 'source.yuhwa',
-  patterns: [
-    { include: '#comment' },
-    { include: '#string' },
-    { match: '^\\s*(layout|group|import|sequence|timeline|chart|git)\\b', name: 'keyword.control.yuhwa' },
-    {
-      match: '^\\s*([a-z][\\w-]*)\\s*(:)(?=\\s)',
-      captures: { 1: { name: 'variable.other.setting.yuhwa' }, 2: { name: 'punctuation.separator.yuhwa' } },
-    },
-    { match: '<->|==>|=>|-->|->|\\.\\.>|--', name: 'keyword.operator.arrow.yuhwa' },
-    {
-      begin: '\\[',
-      end: '\\]',
-      name: 'meta.props.yuhwa',
-      patterns: [
-        { include: '#string' },
-        { include: '#value' },
-        { match: '([\\w-]+)\\s*(?=:)', name: 'entity.other.attribute-name.yuhwa' },
-      ],
-    },
-    { match: '(?<=^|\\s)\\.[A-Za-z][\\w-]*', name: 'entity.name.type.class.yuhwa' },
-    { match: '\\b(at|size|via|ports|label)\\b(?=\\s+[\\w-])', name: 'keyword.other.yuhwa' },
-    { include: '#value' },
-  ],
-  repository: {
-    comment: {
-      patterns: [
-        { match: '^\\s*#.*$', name: 'comment.line.number-sign.yuhwa' },
-        { match: '//.*$', name: 'comment.line.double-slash.yuhwa' },
-      ],
-    },
-    string: {
-      patterns: [
-        {
-          begin: '"',
-          end: '"',
-          name: 'string.quoted.double.yuhwa',
-          patterns: [{ match: '\\\\.', name: 'constant.character.escape.yuhwa' }],
-        },
-        { begin: "'", end: "'", name: 'string.quoted.single.yuhwa' },
-      ],
-    },
-    value: {
-      patterns: [
-        { match: '#[0-9a-fA-F]{3,8}\\b', name: 'constant.other.color.yuhwa' },
-        { match: '\\b-?\\d+(\\.\\d+)?\\b', name: 'constant.numeric.yuhwa' },
-        { match: '\\b(true|false|none|auto)\\b', name: 'constant.language.yuhwa' },
-      ],
-    },
-  },
-};
+/** the VS Code extension's TextMate grammar, so the docs highlight like the editor */
+export const yuhwaGrammar: { name: string; scopeName: string } = JSON.parse(
+  readFileSync(new URL('../../../packages/vscode/syntaxes/yuhwa.tmLanguage.json', import.meta.url), 'utf8'),
+);

@@ -1,0 +1,245 @@
+/**
+ * Semantic checks after parsing: unknown props, tones, shapes and enum values.
+ * Every message names the valid choices or a close match, so a human or an AI
+ * tool can fix the source from the diagnostic alone.
+ */
+import type { Diagram, Props } from './types.ts';
+import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
+import { TONES, isColor, themeNames } from './theme.ts';
+import { LINE_STYLES } from './style.ts';
+
+const CURVES = ['smooth', 'orthogonal', 'straight'];
+const HEADS = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
+const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
+
+export const NODE_PROPS: string[] = [
+  'shape',
+  'color',
+  'fill',
+  'stroke',
+  'text',
+  'sub',
+  'sub-color',
+  'icon',
+  'border',
+  'stroke-width',
+  'border-style',
+  'dashed',
+  'dotted',
+  'radius',
+  'bold',
+  'italic',
+  'font-size',
+  'font-weight',
+  'shadow',
+  'opacity',
+  'width',
+  'height',
+  'link',
+  'tooltip',
+  'meta',
+  'caps',
+  'mono',
+  'max-width',
+];
+export const EDGE_PROPS: string[] = [
+  'style',
+  'width',
+  'color',
+  'stroke',
+  'curve',
+  'head',
+  'tail',
+  'flow',
+  'animate',
+  'opacity',
+  'label-color',
+  'label-bg',
+  'dashed',
+  'dotted',
+  'thick',
+  'exit',
+  'from-side',
+  'enter',
+  'to-side',
+  'constraint',
+  'caption',
+  'rotate',
+  'length',
+];
+export const GROUP_PROPS: string[] = [
+  'color',
+  'fill',
+  'stroke',
+  'text',
+  'border-style',
+  'dashed',
+  'dotted',
+  'meta',
+  'caps',
+];
+
+/** frame props every panel takes, next to the plugin's own */
+export const PANEL_PROPS: string[] = [
+  'color',
+  'theme',
+  'background',
+  'fill',
+  'border',
+  'stroke',
+  'text',
+  'border-width',
+  'border-style',
+  'radius',
+  'shadow',
+  'frame',
+  'edge-color',
+  'edge-width',
+];
+
+/** allowed values for enum-like props */
+export const ENUMS: Record<string, string[]> = {
+  shape: [...SHAPES, ...Object.keys(SHAPE_ALIASES)],
+  'border-style': LINE_STYLES,
+  style: LINE_STYLES,
+  curve: CURVES,
+  head: HEADS,
+  tail: HEADS,
+  exit: SIDES,
+  'from-side': SIDES,
+  enter: SIDES,
+  'to-side': SIDES,
+};
+/** props whose value must be a colour */
+const COLOR_PROPS = ['color'];
+export const BOOLS: string[] = [
+  'dashed',
+  'dotted',
+  'thick',
+  'bold',
+  'italic',
+  'shadow',
+  'flow',
+  'animate',
+  'constraint',
+  'caps',
+  'mono',
+  'rotate',
+];
+export const NUMBERS: string[] = [
+  'border',
+  'stroke-width',
+  'radius',
+  'font-size',
+  'font-weight',
+  'opacity',
+  'width',
+  'height',
+  'max-width',
+  'length',
+];
+
+function distance(a: string, b: string): number {
+  const dp = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+}
+
+/** " (did you mean "x"?)" for a close match, else "" */
+export function didYouMean(v: string, options: string[]): string {
+  let best = '';
+  let bestD = Infinity;
+  for (const o of options) {
+    const dd = distance(v.toLowerCase(), o);
+    if (dd < bestD) [best, bestD] = [o, dd];
+  }
+  return bestD <= (v.length <= 3 ? 1 : Math.max(2, Math.floor(v.length / 3))) ? ` (did you mean "${best}"?)` : '';
+}
+
+function checkProps(
+  props: Props,
+  allowed: string[],
+  what: string,
+  line0: number,
+  warn: (l: number, m: string) => void,
+  propLines?: Record<string, number>,
+) {
+  for (const [k, v] of Object.entries(props)) {
+    // a prop on its own indented line is reported there
+    const line = propLines?.[k] ?? line0;
+    if (!allowed.includes(k)) {
+      // `a -> b [dashed]` styles node b: say where edge props go
+      if (what === 'node' && EDGE_PROPS.includes(k))
+        warn(
+          line,
+          `"${k}" is an edge prop, but here it is on a node. On an edge line, edge props go after a colon: a -> b: [${k}]`,
+        );
+      else
+        warn(line, `Unknown ${what} prop "${k}"${didYouMean(k, allowed) || ` (${what} props: ${allowed.join(', ')})`}`);
+      continue;
+    }
+    const opts = ENUMS[k];
+    // free text may follow an enum word: `frame: browser example.com`
+    const word = k === 'frame' ? v.trim().split(/\s+/)[0].toLowerCase() : v.toLowerCase();
+    if (COLOR_PROPS.includes(k) && !isColor(v))
+      warn(
+        line,
+        `Unknown ${k} "${v}"${didYouMean(v, TONES) || `: use a palette name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`}`,
+      );
+    else if (opts && !opts.includes(word)) {
+      const shown = k === 'shape' ? SHAPES : opts;
+      warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || ` (use one of: ${shown.join(', ')})`}`);
+    } else if (BOOLS.includes(k) && !['true', 'false'].includes(v))
+      warn(line, `${k} expects true or false, got "${v}"`);
+    else if (NUMBERS.includes(k) && !Number.isFinite(parseFloat(v))) warn(line, `${k} expects a number, got "${v}"`);
+  }
+}
+
+export function lint(d: Diagram): void {
+  const warn = (line: number, message: string) => d.diagnostics.push({ line: line + 1, message, severity: 'warning' });
+  for (const n of d.nodes.values())
+    if (n.ref) checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, n.ref.propLines);
+  const seen = new Set<number>();
+  for (const e of d.edges) {
+    if (!e.ref) continue; // imported: checked in its own file
+    const line = e.ref.line;
+    if (seen.has(line)) continue; // edges on one line share one prop list
+    seen.add(line);
+    checkProps(e.props, EDGE_PROPS, 'edge', line, warn, e.ref.propLines);
+  }
+  for (const g of d.groups.values())
+    if (g.ref) checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, g.ref.propLines);
+  const names = themeNames(d.themes);
+  for (const p of d.panels) {
+    if (!p.ref) continue;
+    const line = p.lines?.[0] ?? p.ref.line;
+    const pp = p.props;
+    if (pp.theme && !names.includes(pp.theme))
+      warn(line, `Unknown theme "${pp.theme}"${didYouMean(pp.theme, names) || ` (themes: ${names.join(', ')})`}`);
+    for (const k of ['background', 'fill', 'stroke', 'text', 'edge-color'])
+      if (pp[k] && !['none', 'transparent'].includes(pp[k]) && !isColor(pp[k]))
+        warn(
+          line,
+          `Unknown ${k} "${pp[k]}"${didYouMean(pp[k], TONES) || ': use a palette name, #hex, rgb(), hsl() or a CSS colour name'}`,
+        );
+    const b = pp.border;
+    if (b && !['none', 'false'].includes(b) && !isColor(b) && !Number.isFinite(parseFloat(b)))
+      warn(line, `border takes a colour, a width or none, got "${b}"`);
+    if (pp['border-style'] && !LINE_STYLES.includes(pp['border-style']))
+      warn(line, `Unknown border-style "${pp['border-style']}" (use one of: ${LINE_STYLES.join(', ')})`);
+  }
+  const any = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
+  for (const [c, props] of Object.entries(d.classes)) {
+    const line = d.classLines?.[c];
+    if (line !== undefined) checkProps(props, any, `class .${c}`, line, warn);
+  }
+  d.diagnostics.sort((a, b) => a.line - b.line);
+}

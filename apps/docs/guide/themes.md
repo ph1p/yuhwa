@@ -6,6 +6,9 @@ Pick a theme with the `theme:` setting or `--theme` on the command line. The
 command line wins. In the browser, `theme: auto` (or no theme) follows the
 reader's colour scheme: `paper` in light mode, `midnight` in dark mode.
 
+yuhwa ships twelve themes, shown below. You can also
+[define your own](#your-own-theme).
+
 A theme belongs to the file that sets it: importing a file does not take its
 theme. For one theme across many files, put `export theme: midnight` in a
 shared kit file and import that. See
@@ -61,6 +64,72 @@ Soft fills, borderless boxes, round corners.
 
 ```yuhwa no-code
 theme: pastel
+.svc [blue]
+user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
+api -> queue "Events" [hexagon, pink]: [flow]
+```
+
+### sepia
+
+Warm paper and a serif face, like a printed book.
+
+```yuhwa no-code
+theme: sepia
+.svc [blue]
+user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
+api -> queue "Events" [hexagon, pink]: [flow]
+```
+
+### frost
+
+Cool blue-grey and flat boxes with no shadow.
+
+```yuhwa no-code
+theme: frost
+.svc [blue]
+user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
+api -> queue "Events" [hexagon, pink]: [flow]
+```
+
+### contrast
+
+Black on white with heavier lines. Easy to read on a projector or in print.
+
+```yuhwa no-code
+theme: contrast
+.svc [blue]
+user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
+api -> queue "Events" [hexagon, pink]: [flow]
+```
+
+### ocean
+
+Dark navy with cyan lines.
+
+```yuhwa no-code
+theme: ocean
+.svc [blue]
+user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
+api -> queue "Events" [hexagon, pink]: [flow]
+```
+
+### ember
+
+Warm charcoal with orange lines.
+
+```yuhwa no-code
+theme: ember
+.svc [blue]
+user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
+api -> queue "Events" [hexagon, pink]: [flow]
+```
+
+### dusk
+
+Deep violet with pink lines.
+
+```yuhwa no-code
+theme: dusk
 .svc [blue]
 user "User" [circle, purple] -> api "API" .svc -> db "Postgres" [cylinder, amber]
 api -> queue "Events" [hexagon, pink]: [flow]
@@ -155,6 +224,100 @@ api -> d3
 d3 -> dns: [dotted, head: none]
 d1 -> traffic: [dotted, head: none]
 ```
+
+## Your own theme
+
+Define a theme in the file with a `theme` block, then pick it like any other:
+
+```yuhwa
+theme brand {
+  base: paper
+  background: #fffaf0
+  node-fill: amber
+  node-stroke: orange
+  edge-color: orange
+  title-color: #7c2d12
+  radius: 4
+}
+
+theme: brand
+title: Checkout
+cart "Cart" -> pay "Payment" -> done "Done" [green]
+```
+
+Short themes fit on one line:
+
+```yuhwa
+theme brand [base: midnight, accent: orange, edge-color: orange]
+theme: brand
+a "Build" -> b "Ship"
+```
+
+A theme starts from its `base`, `paper` unless set, and changes only the keys
+you give. The base can be a built-in theme or another theme of your own. A
+theme named like a built-in one (`theme midnight [radius: 0]`) adjusts that
+theme in place.
+
+Colours take a palette name (`orange`), which picks a shade that suits the
+role, or any CSS colour. `yuhwa check` warns on unknown keys and colours.
+
+| key | sets |
+| --- | --- |
+| `base` | the theme to start from (default `paper`) |
+| `dark` | `true` for a dark theme: palette colours pick dark shades |
+| `background` | page colour, or `none` |
+| `font` | font family; `mono` and `sans` are shortcuts, a name with "mono" in it switches to monospace |
+| `font-size` | base text size in px |
+| `node-fill` `node-stroke` `node-text` `node-sub` | box fill, border, label and second line |
+| `group-fill` `group-stroke` `group-text` | group background (or `none`), border and label |
+| `group-border` | group border style: `solid`, `dashed` or `dotted` |
+| `edge-color` `edge-text` `label-bg` | lines, edge labels, the background behind edge labels |
+| `title-color` | title and panel headings |
+| `accent` | code spans, chips and highlights |
+| `radius` `stroke-width` `edge-width` | corner radius, box border and line width in px |
+| `shadow` | box shadow colour, or `none` |
+| `grid` | background grid colour, or `none` |
+
+### Sharing a theme
+
+Themes travel with imports, like classes. Keep your themes in a kit file and
+import it wherever you need them:
+
+```yuhwa no-render
+// brand.yuhwa
+theme brand [base: paper, accent: orange, edge-color: orange]
+export theme: brand
+```
+
+```yuhwa no-render
+import "./brand.yuhwa"
+a -> b
+```
+
+`export theme: brand` also makes it the theme of every file that imports the
+kit. Leave it out to only make `brand` available. Pick one theme with
+`import { brand } from "./brand.yuhwa"`.
+
+A panel can use a custom theme too: `chart sales [theme: brand] { … }`.
+
+### From JavaScript
+
+To use a theme in every diagram without defining it in each file, register it
+as a [plugin](./plugins#writing-a-plugin). `createTheme` builds a theme from
+the same keys:
+
+```ts
+import { use, createTheme } from 'yuhwa';
+
+use({
+  name: 'brand-theme',
+  themes: [createTheme('brand', { base: 'midnight', accent: 'orange', 'edge-color': 'orange' })],
+});
+```
+
+`theme: brand` then works in every diagram that script renders.
+`--theme` on the command line also accepts a theme defined in the file:
+`yuhwa render diagram.yuhwa --theme brand`.
 
 ## Tones
 

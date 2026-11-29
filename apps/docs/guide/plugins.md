@@ -9,7 +9,7 @@ small, and you can add your own pieces the same way.
 
 | plugin | adds |
 | --- | --- |
-| `themes` | `midnight` `blueprint` `mono` `pastel` `terminal` |
+| `themes` | `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk` |
 | `charts` | `bars`, `spark`, `progress` and `stat` card rows |
 | `tables` | Markdown tables in cards |
 | `frames` | the `frame` node prop: `browser`, `window`, `terminal` |

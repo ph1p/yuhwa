@@ -42,7 +42,7 @@ jobs:
         if: matrix.node == 26
         with:
           name: dist
-          path: packages/yuhwa/dist/
+          path: packages/core/dist/
           if-no-files-found: error
 
   runtime-floor:

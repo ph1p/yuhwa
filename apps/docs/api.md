@@ -189,6 +189,7 @@ registry.rows.map((r) => r.kind); // every registered row kind
 | `renderHead`, `dashFor`, `lineStyle` | edge ends and dash patterns, shared with graph edges |
 | `joinPath(from, rel)` | how import paths are resolved, for custom resolvers |
 | `parseInline`, `segsW`, `renderSegs`, `tspans` | inline markup helpers for rows |
+| `createTheme(name, keys, base?)` | builds a `Theme` from the [theme keys](./guide/themes#your-own-theme), for `use({ themes: [...] })` |
 | `registerTheme`, `ramp`, `RAMPS`, `ThemeInput` | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out |
 
 ## Text measuring
@@ -206,7 +207,9 @@ type Measure = (text: string, fontSize: number, weight: number, mono: boolean) =
 
 | export | contents |
 | --- | --- |
-| `THEMES`, `THEME_NAMES`, `getTheme(name)` | theme objects and names |
+| `THEMES`, `THEME_NAMES`, `getTheme(name, custom?)` | theme objects and names; pass `diagram.themes` to resolve themes defined in the file |
+| `themeNames(custom?)` | built-in names plus the given custom ones |
+| `THEME_KEYS` | the keys a `theme` block takes, with descriptions |
 | `TONES` | tone names |
 | `SHAPES` | node shape names |
 | `KNOWN_SETTINGS` | setting keys |
