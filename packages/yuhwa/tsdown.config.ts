@@ -17,6 +17,8 @@ export default defineConfig([
     },
     format: 'esm',
     platform: 'neutral',
+    // the node-only integrations (vite, markdown-it, …) read imports from disk
+    deps: { neverBundle: [/^node:/] },
     dts: true,
     // language reference for AI tools, generated from the same lists as the linter
     hooks: {
