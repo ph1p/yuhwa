@@ -12,3 +12,6 @@ packages/core/README.md
 # zed extension build output
 /packages/zed/target/
 /packages/zed/extension.wasm
+
+# node --cpu-prof output
+*.cpuprofile
