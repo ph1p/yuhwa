@@ -1,11 +1,18 @@
 /**
- * Mermaid flowchart → yuhwa source.
+ * Mermaid → yuhwa source.
  *
  * Language models write Mermaid by habit, and many docs already contain it.
- * This converter covers the flowchart subset: node shapes, all link kinds,
- * link text, chains, `&` fan-out, subgraphs, classDef/class/:::, style.
- * Everything else is reported, never silently dropped.
+ * Flowcharts convert to nodes and edges (shapes, all link kinds, link text,
+ * chains, `&` fan-out, subgraphs, classDef/class/:::, style). State, class and
+ * ER diagrams convert to nodes, cards and groups; sequence, timeline, gitGraph,
+ * pie, xychart, journey, mindmap, gantt, quadrantChart and kanban convert to
+ * the matching yuhwa panel (see `mermaid/`). Everything that does not carry
+ * over is reported, never silently dropped.
  */
+import { classDiagram, erDiagram } from './mermaid/class.ts';
+import { gantt, git, journey, kanban, mindmap, pie, quadrant, sequence, timeline, xychart } from './mermaid/panels.ts';
+import { state } from './mermaid/state.ts';
+import { type Converter, type Line, RESERVED, cleanLabel, cssProps, q } from './mermaid/util.ts';
 
 export interface ConvertResult {
   source: string;
@@ -15,6 +22,30 @@ export interface ConvertResult {
 const HEADER_RE = /^\s*(graph|flowchart)\b\s*(TD|TB|BT|RL|LR)?\s*;?\s*$/i;
 const DIRECTIONS: Record<string, string> = { TD: 'down', TB: 'down', BT: 'up', LR: 'right', RL: 'left' };
 
+/** Mermaid diagram keywords yuhwa converts, besides flowcharts */
+const CONVERTERS: Record<string, Converter> = {
+  sequenceDiagram: sequence,
+  timeline,
+  gitGraph: git,
+  pie,
+  'xychart-beta': xychart,
+  xychart,
+  journey,
+  mindmap,
+  gantt,
+  quadrantChart: quadrant,
+  kanban,
+  stateDiagram: state,
+  'stateDiagram-v2': state,
+  classDiagram,
+  'classDiagram-v2': classDiagram,
+  erDiagram,
+};
+
+/** Mermaid diagram keywords with no yuhwa equivalent */
+const UNSUPPORTED =
+  /^(requirementDiagram|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|sankey(?:-beta)?|block(?:-beta)?|architecture(?:-beta)?|packet(?:-beta)?|radar(?:-beta)?|treemap(?:-beta)?|zenuml)$/;
+
 /** number of lines taken by a leading `---` ... `---` front matter block (0 when none) */
 function frontMatterLines(lines: string[]): number {
   const first = lines.findIndex((l) => l.trim());
@@ -23,32 +54,81 @@ function frontMatterLines(lines: string[]): number {
   return end < 0 ? 0 : end + 1;
 }
 
-/** first line that is not blank, a `%%` comment or front matter */
-function firstStatement(source: string): string | undefined {
-  const lines = source.split('\n');
-  return lines
-    .slice(frontMatterLines(lines))
-    .map((l) => l.trim())
-    .find((l) => l && !l.startsWith('%%'));
-}
-
-/** true when the source looks like a Mermaid flowchart */
-export function isMermaid(source: string): boolean {
-  return HEADER_RE.test(firstStatement(source) ?? '');
+/** index of the first line that is not blank, a `%%` comment or front matter */
+function firstStatementIndex(lines: string[]): number {
+  for (let i = frontMatterLines(lines); i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t && !t.startsWith('%%')) return i;
+  }
+  return -1;
 }
 
 /**
- * The Mermaid diagram type when the source starts with an unsupported one.
- * The keyword must stand alone (plus Mermaid's own header words), so a yuhwa
- * `timeline plan "Roadmap" {` panel or a node named `pie` is not mistaken for it.
+ * The diagram keyword and the rest of its header line. The keyword must stand
+ * alone (plus Mermaid's own header words), so a yuhwa `timeline plan "Roadmap" {`
+ * panel or a `pie -> chart` edge is not mistaken for Mermaid.
  */
-export function isOtherMermaid(source: string): string | undefined {
-  const m = firstStatement(source)?.match(
-    /^(sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|quadrantChart|requirementDiagram|C4Context|sankey-beta|xychart-beta|block-beta|architecture-beta)\b(.*)$/,
-  );
+function mermaidHeader(source: string): { type: string; rest: string; index: number } | undefined {
+  const lines = source.split('\n');
+  const index = firstStatementIndex(lines);
+  if (index < 0) return undefined;
+  const m = lines[index].trim().match(/^([A-Za-z][\w-]*)(.*)$/);
   if (!m) return undefined;
-  if (/[{"]|->|=>|\.\.>|^\s*[,:.[]/.test(m[2])) return undefined;
-  return m[1];
+  const [, type, rest] = m;
+  if (!(type in CONVERTERS) && !UNSUPPORTED.test(type)) return undefined;
+  if (/^[\w-]/.test(rest)) return undefined;
+  const quoted = type === 'pie' && /^\s*(showData\b|title\b)/.test(rest);
+  if ((!quoted && /"/.test(rest)) || /[{]|->|=>|\.\.>|^\s*[,:.[]/.test(rest)) return undefined;
+  return { type, rest, index };
+}
+
+/** true when the source is Mermaid that yuhwa converts (a flowchart or one of the types above) */
+export function isMermaid(source: string): boolean {
+  const lines = source.split('\n');
+  const i = firstStatementIndex(lines);
+  if (i >= 0 && HEADER_RE.test(lines[i])) return true;
+  const h = mermaidHeader(source);
+  return !!h && h.type in CONVERTERS;
+}
+
+/** The Mermaid diagram type when the source starts with one yuhwa does not convert. */
+export function isOtherMermaid(source: string): string | undefined {
+  const h = mermaidHeader(source);
+  return h && !(h.type in CONVERTERS) ? h.type : undefined;
+}
+
+export function fromMermaid(source: string): ConvertResult {
+  const h = mermaidHeader(source);
+  const convert = h && CONVERTERS[h.type];
+  if (!h || !convert) return fromFlowchart(source);
+
+  const warnings: ConvertResult['warnings'] = [];
+  const once = new Set<string>();
+  const raw = source.split('\n');
+  let title: string | undefined;
+  for (let i = 0; i < frontMatterLines(raw); i++) {
+    const t = raw[i].match(/^\s*title\s*:\s*(.+)$/);
+    if (t) title = cleanLabel(t[1]);
+  }
+  const lines: Line[] = [];
+  for (let i = h.index + 1; i < raw.length; i++) {
+    const noComment = raw[i].replace(/%%.*$/, '').replace(/\s+$/, '');
+    const text = noComment.trim();
+    if (!text) continue;
+    const lead = noComment.match(/^\s*/)![0];
+    lines.push({ text, line: i + 1, indent: lead.replace(/\t/g, '    ').length });
+  }
+  const out = convert(lines, {
+    header: h.rest.replace(/%%.*$/, '').trim(),
+    title,
+    warn: (line, message) => warnings.push({ line, message }),
+    warnOnce(key, line, message) {
+      if (once.has(key)) return;
+      once.add(key);
+      warnings.push({ line, message });
+    },
+  });
+  return { source: out.join('\n').replace(/^\n+/, '') + '\n', warnings };
 }
 
 // opening bracket → [closing bracket, yuhwa shape or '' for default]
@@ -80,25 +160,8 @@ interface MNode {
   classes: string[];
 }
 
-function cleanLabel(s: string): string {
-  let t = s.trim();
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) t = t.slice(1, -1);
-  return t
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?(b|i|em|strong|span|code)[^>]*>/gi, '')
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&')
-    .replace(/#quot;/g, '"')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/\bfa[bsr]?:fa-[\w-]+\s*/g, '')
-    .replace(/^`(.*)`$/s, '$1')
-    .trim();
-}
-
-const q = (s: string) => JSON.stringify(s);
-const RESERVED = new Set(['group', 'layout']);
-
-export function fromMermaid(source: string): ConvertResult {
+/** Mermaid flowchart → yuhwa nodes, edges and groups */
+function fromFlowchart(source: string): ConvertResult {
   const warnings: ConvertResult['warnings'] = [];
   const out: string[] = [];
   const settings: string[] = [];
@@ -250,41 +313,6 @@ function splitStatements(line: string): string[] {
   }
   out.push(line.slice(start));
   return out;
-}
-
-const CSS_MAP: Record<string, string> = {
-  fill: 'fill',
-  stroke: 'stroke',
-  color: 'color',
-  'stroke-width': 'stroke-width',
-  'stroke-dasharray': 'border-style',
-  'font-weight': 'font-weight',
-  'font-size': 'font-size',
-  rx: 'radius',
-  opacity: 'opacity',
-};
-
-function cssProps(css: string, warn: (m: string) => void): string {
-  const parts: string[] = [];
-  for (const decl of css.replace(/;$/, '').split(',')) {
-    const [k0, ...rest] = decl.split(':');
-    const k = k0?.trim();
-    let v = rest.join(':').trim();
-    if (!k) continue;
-    const prop = CSS_MAP[k];
-    if (!prop) {
-      warn(`style "${k}" is not supported and was skipped`);
-      continue;
-    }
-    if (prop === 'border-style') v = 'dashed';
-    else v = v.replace(/px$/, '');
-    if (prop === 'font-weight' && v === 'bold') {
-      parts.push('bold');
-      continue;
-    }
-    parts.push(`${prop}: ${v}`);
-  }
-  return parts.join(', ');
 }
 
 interface FlowResult {

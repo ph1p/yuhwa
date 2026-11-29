@@ -15,7 +15,7 @@ subtitle: the flow and the conversation behind it
 web "Web" [blue] -> api "API" [blue] -> db "Postgres" [cylinder, amber]
 
 sequence login "Sign in" [numbered] {
-  actor user "Customer" [tone: purple]
+  actor user "Customer" [purple]
   participant web, api, db
   user -> web: open /login
   web -> api: POST /login
@@ -41,6 +41,7 @@ The block ends at a line that is only `}`.
 | `panels: row` | side by side (default) |
 | `panels: column` | stacked |
 | `panels: grid` | a near-square grid |
+| `panels: wrap` | graph on top, panels in rows as wide as the graph |
 
 A file without nodes is fine. It is then just its panels:
 
@@ -72,19 +73,57 @@ chart users "Users" [type: line] {
 }
 ```
 
-Every panel takes `tone` to colour its box and `frame: false` to drop it.
+### Panel style
+
+Every panel takes these props for its box, next to its own:
+
+| prop | result |
+| --- | --- |
+| `color: teal` | tints the box, the border and the title |
+| `theme: midnight` | draws this panel in another theme |
+| `background: #0f172a` | box fill (`none` for no fill) |
+| `border: orange` | border colour, a width (`border: 2`) or `none` |
+| `border-width: 2` | border width |
+| `border-style: dashed` | `solid`, `dashed` or `dotted` |
+| `radius: 4` | corner radius |
+| `shadow` | a drop shadow |
+| `frame: false` | no box at all |
+| `edge-color: slate` | colour of the panel's lines: sequence messages, Gantt arrows |
+| `edge-width: 2` | width of those lines |
+
+```yuhwa
+panels: row
+
+chart night "Night shift" [theme: midnight, shadow] {
+  api: 42
+  jobs: 18
+}
+chart draft "Draft numbers" [background: lightyellow, border: orange, border-style: dashed, radius: 4] {
+  api: 30
+  jobs: 12
+}
+```
+
+Every panel takes `color` to colour its box and `frame: false` to drop it.
+Parts take a colour too: a timeline event (`Q2 [green]: Launch`), a chart item
+(`"Search" [teal]: 48`), a sequence participant, message or note, and a git
+branch or commit (`[pink]`). Any colour may be a palette name, `#hex`, `rgb()`, `hsl()` or a CSS name. The
+[visual editor](./editor#styling) lists every part of a selected panel with a
+colour picker.
 
 ## Sequence
 
 ```yuhwa no-render
 sequence id "Title" [numbered] {
-  participant api "API" [tone: blue]   // declare to set label, tone or order
+  participant api "API" [blue]   // declare to set label, colour or order
   actor user "Customer"                // rounded, for people
   participant web, db                  // order only
   user -> web: message                 // solid
   web --> user: reply                  // dashed
   web ..> db: async                    // dotted
   web => api: important                // thick
+  api -> db: write [amber]              // a colour tints one message
+  db --> api: rows [width: 2, head: open] // edge props style one message
   api -> api: self call
   note api: text over one participant
   note web, db: text across several
@@ -93,8 +132,29 @@ sequence id "Title" [numbered] {
 ```
 
 Participants appear in order of first use unless declared. `numbered` puts a
-number in front of every message. Message text takes the inline markup:
-`**bold**`, `*muted*`, `` `code` ``.
+number in front of every message. A colour in brackets at the end of a message
+or note colours it: `a -> b: retry [red]`, `note api: slow [amber]`, or
+`a -> b: [red]` without text. Messages take the edge props `width`,
+`style: solid | dashed | dotted` (or `dashed`, `dotted`), `thick` and
+`head: arrow | open | none` next to the colour:
+`a -> b: audit [red, dotted, head: open]`. Message text takes the inline
+markup: `**bold**`, `*muted*`, `` `code` ``.
+
+The header styles the lifelines: `lifeline: <colour>` and
+`lifeline-style: dashed | dotted | solid` (`dashed` by default).
+`edge-color` and `edge-width` set the ink of every message.
+
+To make room, nudge a part in the `layout` block or drag its handle in the
+[visual editor](./editor#moving-things). A participant name widens the gap to
+its left; `m3`, `note1` and `d1` (the third message, first note, first
+`---` divider) add space above that row:
+
+```yuhwa no-render
+layout {
+  login:api 40
+  login:m3 24
+}
+```
 
 ## Timeline
 
@@ -118,22 +178,28 @@ timeline day "Release day" [direction: down] {
 }
 ```
 
-Each event is `when [tone]: title`, with `- detail` lines below. The colon
+Each event is `when [color]: title`, with `- detail` lines below. The colon
 needs a space after it, so times like `12:30` work. `direction: down` runs
 top to bottom (`vertical` is the old spelling).
 
+Nudge an event to add space before it: `roadmap:Q2 40` names the event by its
+`when` when that is one unique word, else by position (`e3` is the third).
+
 ## Chart
 
-Each line is `label [tone]: number`.
+Each line is `label [color]: number`.
 
 | prop | values |
 | --- | --- |
 | `type` | `bar` (default), `column`, `line`, `pie`, `donut` |
 | `unit` | appended to every value, e.g. `ms` or `%` |
 
-Bars, columns and lines use the theme accent unless a line sets a tone. Pie and
-donut slices cycle through the tones. For small charts inside a node, use the
+Bars, columns and lines use the theme accent unless a line sets a colour. Pie and
+donut slices cycle through the palette. For small charts inside a node, use the
 [card rows](./syntax#cards) `bars`, `spark` and `progress` instead.
+
+A chart has one handle, `size`, at its bottom-right corner. `stats:size 80 40`
+makes the plot 80 wider and 40 taller.
 
 ## Git
 
@@ -174,9 +240,9 @@ Commit and merge props:
 | `id: a1b2c3` | names the commit for `from` and `cherry-pick`; shown with `direction: down` |
 | `type: highlight` / `[highlight]` | a filled square, for the commit that matters |
 | `type: reverse` / `[reverse]` | a crossed circle, for a revert |
-| a tone, like `[red]` | colour of this commit |
+| a colour, like `[red]` | colour of this commit |
 
-Branch props: a tone, `label: "1.x"` (shown instead of the name) and
+Branch props: a colour, `label: "1.x"` (shown instead of the name) and
 `order: 2` (moves the lane; lanes otherwise follow creation order).
 
 A cherry-picked commit is drawn as a dashed circle, with a dashed line back to
@@ -259,6 +325,144 @@ its content decides that. Older files may write `flow:c3 offset 36`; the
 word `offset` is optional. Delete the lines to go back to the automatic
 drawing.
 
+## Mind map
+
+```yuhwa
+mindmap ideas "Launch plan" [layout: both] {
+  **Launch**
+    Marketing [pink]
+      Blog posts
+      Newsletter
+    Product
+      Beta [#16a34a]
+      - Pricing page
+    Sales [shape: pill]
+}
+```
+
+Indentation is the tree: the first line is the root, each deeper line a child
+of the last shallower one. `- ` and `* ` bullets are optional, so a Markdown
+outline pastes as is. A trailing colour tints a node and its subtree; branches
+without one take the next palette colour. `[shape: box | pill | plain | circle]`
+changes one node's look.
+
+| header prop | result |
+| --- | --- |
+| `layout: both` | branches on both sides of the root (default) |
+| `layout: right` / `left` | all branches on one side |
+| `layout: down` | an org-chart style tree |
+| `colors: mono` | no automatic branch colours |
+
+## Gantt
+
+```yuhwa
+gantt plan "Q1 plan" [today: 2025-01-20] {
+  --- Design ---
+  research "User research": 2025-01-06, 5d
+  wireframes [blue, done]: after research, 4d
+  review [milestone]: after wireframes
+  --- Build ---
+  api "Build API" [green, active]: 2025-01-15, 2w
+  ui [crit]: after wireframes api, 10d
+  launch [milestone]: 2025-02-14
+}
+```
+
+A task is `id "Label" [props]: start, length`. The start is a date
+(`2025-01-06`, `2025-01-06 14:00`) or `after a b`, the latest end of those
+tasks. Leave it out and the task starts where the one above ends. The length
+is `3h`, `5d`, `2w` or an end date. Dependency arrows are drawn for you, and a
+cycle or an unknown task gets a warning instead of a wrong chart.
+
+| task prop | result |
+| --- | --- |
+| a colour, like `[green]` | bar colour |
+| `done` | muted bar and a ✓ |
+| `active` | the open work is striped |
+| `crit` | red outline |
+| `milestone` | a diamond, no length |
+| `progress: 60%` | fills that share of the bar |
+| `owner: ana` | a note after the bar |
+
+`--- Section ---` (or `section Name`) starts a group of rows, with a summary
+bar over its tasks. `--- Build [teal] ---` colours the section and every task
+in it that has no colour of its own.
+
+| header prop | values |
+| --- | --- |
+| `today` | a date or `now`: a marker line with a tag |
+| `scale` | `day`, `week` or `month` (default: fits the range) |
+| `bars` | `soft` (default), `solid`, `outline` or `thin` |
+| `labels` | `left` (a label column, default) or `bar` (names on the bars) |
+| `notes` | `length` (default), `dates` or `none`: what a bar says |
+| `density` | `compact`, `normal` or `loose` row height |
+| `arrows` | `elbow` (default), `curved` or `hide` |
+| `rows` | `striped` (default) or `plain` |
+| `grid` | `show` (default) or `none`: the tick lines |
+| `summary` | `show` (default) or `hide`: the section bars |
+| `weekends` | `show` shades Saturdays and Sundays |
+
+Elbow arrows run along the gap between rows, so they never cross a label.
+A label that does not fit on its bar goes after it.
+
+```yuhwa
+gantt release "Release 2.0" [today: 2025-01-20, bars: solid, labels: bar, notes: dates, density: compact] {
+  --- Design [violet] ---
+  research "User research" [progress: 100%]: 2025-01-06, 5d
+  wireframes [done]: after research, 4d
+  --- Build [teal] ---
+  api "Build API" [active, progress: 60%, owner: ana]: 2025-01-15, 2w
+  ui "UI" [crit]: after wireframes api, 10d
+  launch [milestone]: after ui
+}
+```
+
+## Quadrant
+
+```yuhwa
+quadrant prio "Priorities" {
+  x-axis Low effort -> High effort
+  y-axis Low value -> High value
+  q1 [green]: Quick wins
+  q2: Big bets
+  q3: Fill-ins
+  q4 [red]: Money pit
+  Search [teal]: 0.25, 0.8
+  Billing: 0.7, 0.65
+  Exports: 0.3, 0.3
+}
+```
+
+`q1` is top right, `q2` top left, `q3` bottom left and `q4` bottom right, as
+in Mermaid. A point is `Name [color]: x, y` with values from 0 to 1, or 0 to
+100 when any value is above 1. Labels move aside so they never overlap the
+points or each other.
+
+## Kanban
+
+```yuhwa
+kanban sprint "Sprint 12" {
+  Todo [gray]
+    - Write docs [owner: ana, priority: high]
+    - **Fix** login [red]
+  Doing [blue, limit: 2]
+    - API v2 [ticket: MER-12]
+      needs the new auth flow
+  Done [green]
+    - Ship 1.0
+}
+```
+
+A line at the outer indent starts a column, `- text` adds a card and deeper
+lines are the card's details. Card props: a colour, `owner`, `ticket`,
+`priority: low | medium | high`; any other `key: value` shows as a chip.
+`limit: n` on a column is its WIP limit: the count turns red above it.
+
+In the [visual editor](./editor#styling), select the board to edit it: open a
+column or a card in the Parts list to set its colour, text, WIP limit, owner,
+ticket or priority, move a card to another column, reorder with ↑ ↓, remove
+it with ✕, or add cards and columns.
+
 ## Imports
 
 `import` pulls another file into this one: its classes, nodes, groups, edges,
@@ -335,7 +539,7 @@ For a large deck, keep one kit file with the shared look and building blocks:
 ```yuhwa no-render
 // kit.yuhwa
 export $brand: violet
-export .svc [tone: $brand, rounded]
+export .svc [color: $brand, rounded]
 export .store [amber, cylinder]
 
 export def service(id, label) {

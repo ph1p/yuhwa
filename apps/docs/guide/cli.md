@@ -57,7 +57,7 @@ stdout:
   "edges": 1,
   "groups": 0,
   "diagnostics": [
-    { "line": 1, "severity": "warning", "message": "Unknown tone \"bleu\" (did you mean \"blue\"?)" }
+    { "line": 1, "severity": "warning", "message": "Unknown color \"bleu\" (did you mean \"blue\"?)" }
   ]
 }
 ```

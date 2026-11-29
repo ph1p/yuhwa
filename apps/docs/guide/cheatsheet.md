@@ -28,7 +28,7 @@ worker ..> db: [dashed]
 | --- | --- |
 | `title: Checkout` | setting (`direction`, `theme`, `curve`, `legend` ...) |
 | `api "API Gateway"` | node with id `api` and a label |
-| `api "API" [tone: blue, shape: hexagon]` | node with props |
+| `api "API" [color: blue, shape: hexagon]` | node with props |
 | `api "API" [blue, hexagon]` | same: a bare value names its key |
 | `a, b, c` | several nodes |
 | `a -> b -> c` | chain |
@@ -36,7 +36,7 @@ worker ..> db: [dashed]
 | `a -> b: label` | edge label |
 | `a -> b: label [dashed]` | edge label and edge props |
 | `a -> b: [dashed]` | edge props, no label |
-| `.svc [tone: blue]` | define a class |
+| `.svc [blue]` | define a class |
 | `api "API" .svc` | apply a class |
 | `group core "Core" { ... }` | group, may nest |
 | `$brand: #2563eb` then `[fill: $brand]` | variable |
@@ -60,12 +60,13 @@ worker ..> db: [dashed]
 
 | prop | on | values |
 | --- | --- | --- |
-| `tone` | node, group, edge | fill, border and text colour in one |
+| `color` | node, group, edge | fill, border and text in one: `blue`, `#e11d48`, `rgb(…)`, `tomato` |
 | `shape` | node | rounded, box, pill, circle, diamond, hexagon, cylinder, document, note, text ... |
 | `sub` | node | second, smaller line |
 | `icon` | node | an emoji before the label |
 | `link` | node | URL; the node becomes clickable |
-| `style` | edge | solid, dashed, dotted |
+| `style` | edge, sequence message | solid, dashed, dotted |
+| `edge-color`, `edge-width` | setting, panel | default ink and width of edges, messages, Gantt arrows |
 | `flow` | edge | `true` animates the edge |
 | `curve` | edge, setting | smooth, orthogonal, straight |
 | `exit`, `enter` | edge | top, right, bottom, left, auto |
@@ -84,7 +85,7 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 | `git id "Title" { ... }` | git history |
 
 Panel bodies hold one statement per line.
-`panels: row|column|grid` arranges them next to the graph. See
+`panels: row|column|grid|wrap` arranges them next to the graph. See
 [Combining diagrams](./panels).
 
 ## Common mistakes

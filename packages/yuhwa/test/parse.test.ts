@@ -9,7 +9,7 @@ test('nodes, labels, props and classes', () => {
   assert.deepEqual(n.classes, ['svc']);
   assert.equal(n.props.shape, 'hexagon');
   assert.equal(n.props.sub, 'v2');
-  assert.deepEqual(d.classes.svc, { tone: 'blue' });
+  assert.deepEqual(d.classes.svc, { color: 'blue' });
   assert.equal(d.diagnostics.length, 0);
 });
 

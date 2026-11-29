@@ -14,7 +14,7 @@ import type {
 import { getTheme, resolveColor, type Theme } from './theme.ts';
 import { approxMeasure, type Measure } from './measure.ts';
 import { normalizeShape, sizeForShape } from './shapes.ts';
-import { effectiveProps, num, resolveGroupStyle, resolveNodeStyle } from './style.ts';
+import { effectiveProps, num, panelTheme, resolveGroupStyle, resolveNodeStyle, withEdgeInk } from './style.ts';
 import { routeEdges } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
 import { parseInline, segsW } from './inline.ts';
@@ -308,7 +308,7 @@ function applySettings(base: Theme, s: Record<string, string>): Theme {
   }
   if (s.shadow !== undefined && ['false', 'off', 'no', 'none'].includes(s.shadow)) t.shadow = null;
   else if (s.shadow !== undefined && !t.shadow) t.shadow = base.dark ? 'rgba(0,0,0,.5)' : 'rgba(15,23,42,.12)';
-  return t;
+  return withEdgeInk(t, s);
 }
 
 const isHorizontal = (dir: Direction) => dir === 'right' || dir === 'left';
@@ -1020,7 +1020,8 @@ export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: T
 
 /**
  * Size every panel and place it next to the graph: `panels: row` (default,
- * left to right), `column` (stacked below) or `grid` (graph is the first cell).
+ * left to right), `column` (stacked below), `grid` (graph is the first cell)
+ * or `wrap` (graph on top, panels in rows as wide as the graph).
  */
 function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | null): LaidPanel[] {
   const out: LaidPanel[] = [];
@@ -1028,7 +1029,8 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
     const kind = registry.panels.get(decl.kind);
     if (!kind) continue;
     const offsets = d.layout.panels?.[decl.id]?.parts ?? {};
-    const c = kind.measure(decl.data, panelCtx(decl, offsets, theme, measure));
+    const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props), measure);
+    const c = kind.measure(decl.data, ctx);
     const head = panelHead(decl.label, theme);
     const tw = decl.label ? measure(decl.label, theme.fontSize * 1.05, 650, theme.mono) : 0;
     // even sizes, so a centre snapped to the grid is still a whole number
@@ -1042,8 +1044,9 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
       box: { x: 0, y: 0, w, h },
       inner,
       offsets,
+      ctx,
       get handles() {
-        return (handles ??= kind.handles?.(decl.data, inner, panelCtx(decl, offsets, theme, measure)) ?? []);
+        return (handles ??= kind.handles?.(decl.data, inner, ctx) ?? []);
       },
     });
   }
@@ -1053,6 +1056,24 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
   const cells: Box[] = [...(graph ? [graph] : []), ...out.map((p) => p.box)];
   const ox = graph?.x ?? 0;
   const oy = graph?.y ?? 0;
+  if (mode === 'wrap') {
+    // graph on top, panels in source order filling rows as wide as the graph
+    const limit = Math.max(graph?.w ?? 0, ...out.map((p) => p.box.w), 1200);
+    let x = 0;
+    let y = graph ? graph.h + gap : 0;
+    let rowH = 0;
+    for (const p of out) {
+      if (x > 0 && x + p.box.w > limit) {
+        x = 0;
+        y += rowH + gap;
+        rowH = 0;
+      }
+      p.box.x = Math.round(ox + x);
+      p.box.y = Math.round(oy + y);
+      x += p.box.w + gap;
+      rowH = Math.max(rowH, p.box.h);
+    }
+  }
   const cols = mode === 'column' ? 1 : mode === 'grid' ? Math.ceil(Math.sqrt(cells.length)) : cells.length;
   const colW: number[] = [];
   const rowH: number[] = [];
@@ -1064,7 +1085,7 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
   });
   const sum = (xs: number[], n: number) => xs.slice(0, n).reduce((a, b) => a + b, 0) + n * gap;
   cells.forEach((c, i) => {
-    if (graph && i === 0) return;
+    if ((graph && i === 0) || mode === 'wrap') return;
     c.x = Math.round(ox + sum(colW, i % cols));
     c.y = Math.round(oy + sum(rowH, Math.floor(i / cols)));
   });

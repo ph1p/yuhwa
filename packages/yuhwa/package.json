@@ -31,6 +31,7 @@
     "./dist/browser.js",
     "./dist/yuhwa.iife.js",
     "./dist/src-*.js",
+    "./src/index.ts",
     "./src/setup.ts"
   ],
   "types": "./dist/index.d.ts",

@@ -13,8 +13,27 @@ import { sequence } from './sequence.ts';
 import { timeline } from './timeline.ts';
 import { chart } from './chart.ts';
 import { git } from './git.ts';
+import { mindmap } from './mindmap.ts';
+import { gantt } from './gantt.ts';
+import { quadrant } from './quadrant.ts';
+import { kanban } from './kanban.ts';
 
-export { themes, charts, tables, frames, legend, footer, sequence, timeline, chart, git };
+export {
+  themes,
+  charts,
+  tables,
+  frames,
+  legend,
+  footer,
+  sequence,
+  timeline,
+  chart,
+  git,
+  mindmap,
+  gantt,
+  quadrant,
+  kanban,
+};
 
 export const builtins: YuhwaPlugin[] = [
   themes,
@@ -27,4 +46,8 @@ export const builtins: YuhwaPlugin[] = [
   timeline,
   chart,
   git,
+  mindmap,
+  gantt,
+  quadrant,
+  kanban,
 ];

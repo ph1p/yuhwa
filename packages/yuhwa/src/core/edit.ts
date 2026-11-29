@@ -2,8 +2,9 @@
  * Helpers that rewrite yuhwa source text in place. Editors use them so that
  * drags and inspector changes end up as small, readable diffs in the source.
  */
-import type { Diagram, LayoutOverrides, Props, SourceRef } from './types.ts';
-import { parse, parseProps, serializeProps } from './parse.ts';
+import type { Diagram, LayoutOverrides, PanelDecl, PartEdit, Props, SourceRef } from './types.ts';
+import type { PanelKind } from './plugin.ts';
+import { PANELS, parse, parseProps, propKey, serializeProps } from './parse.ts';
 
 const r = (n: number) => Math.round(n);
 
@@ -138,10 +139,17 @@ export function setLabel(source: string, target: Target, text: string, d: Diagra
 }
 
 /**
+ * Shorthand flags a prop replaces: setting `style: solid` on a `[dotted]`
+ * edge must drop `dotted`, or the flag keeps winning on the next read.
+ */
+const REPLACES: Record<string, string[]> = { style: ['dashed', 'dotted'], 'border-style': ['dashed', 'dotted'] };
+
+/**
  * Set (value = string) or remove (value = null) one prop on a node, edge, group
  * or panel header.
  * Implicit nodes (only mentioned in edges) get a declaration line appended.
  */
+
 export function setProp(
   source: string,
   target: Target,
@@ -149,8 +157,22 @@ export function setProp(
   value: string | null,
   d: Diagram = parse(source),
 ): string {
+  key = propKey(key);
   const decl = findDecl(d, target);
   if (!decl) return source;
+  let out = writeProp(source, target, key, value, d, decl);
+  for (const k of (REPLACES[key] ?? []).filter((k) => k in decl.props)) out = setProp(out, target, k, null);
+  return out;
+}
+
+function writeProp(
+  source: string,
+  target: Target,
+  key: string,
+  value: string | null,
+  d: Diagram,
+  decl: NonNullable<ReturnType<typeof findDecl>>,
+): string {
   const lines = source.split('\n');
   const ref = decl.ref?.generated ? undefined : decl.ref;
   if (!ref) {
@@ -198,5 +220,65 @@ export function setSetting(source: string, key: string, value: string | null): s
   )
     at++;
   lines.splice(at, 0, `${key}: ${value}`);
+  return lines.join('\n');
+}
+
+/**
+ * Colour one part of a panel (a participant, message, event, bar, branch, …).
+ * `tone` is a tone name or `#hex`; null removes the colour. Returns the source
+ * unchanged when the panel or part cannot be edited in place.
+ */
+export function setPartTone(
+  source: string,
+  panelId: string,
+  partId: string,
+  tone: string | null,
+  d: Diagram = parse(source),
+): string {
+  return editPart(source, panelId, { op: 'set', id: partId, key: 'color', value: tone }, d).source;
+}
+
+/**
+ * Apply one part edit (set a field, move, add, remove) through the panel
+ * kind's `editPart`. `id` is the edited part's id afterwards (it can change
+ * when the part moves or is renamed); the source comes back unchanged when
+ * the edit does not apply.
+ */
+export function editPart(
+  source: string,
+  panelId: string,
+  edit: PartEdit,
+  d: Diagram = parse(source),
+): { source: string; id?: string } {
+  let id: string | undefined;
+  const out = editBody(source, panelId, d, (kind, decl) => {
+    const r = kind.editPart?.(decl.body, edit, decl.data);
+    id = r?.id;
+    return r?.body ?? null;
+  });
+  return { source: out, id: out === source ? undefined : id };
+}
+
+/** rewrite a panel's body lines, re-indented like the old ones */
+function editBody(
+  source: string,
+  panelId: string,
+  d: Diagram,
+  fn: (kind: PanelKind, decl: PanelDecl) => string[] | null,
+): string {
+  const decl = d.panels.find((p) => p.id === panelId);
+  const kind = decl && PANELS.get(decl.kind);
+  if (!decl?.lines || !kind || (decl.ref && decl.ref.generated)) return source;
+  const [start, end] = decl.lines;
+  // only a block whose body lines map one to one onto the source
+  if (end - start - 1 !== decl.body.length) return source;
+  const body = fn(kind, decl);
+  if (!body) return source;
+  const lines = source.split('\n');
+  const old = lines.slice(start + 1, end).filter((l) => l.trim());
+  const indent = old.length
+    ? old.map((l) => l.match(/^\s*/)![0]).reduce((a, b) => (b.length < a.length ? b : a))
+    : lines[start].match(/^\s*/)![0] + '  ';
+  lines.splice(start + 1, end - start - 1, ...body.map((l) => (l.trim() ? indent + l : '')));
   return lines.join('\n');
 }

@@ -2,7 +2,7 @@
  * Sequence diagrams as a panel:
  *
  *   sequence login "Sign in" [numbered] {
- *     participant user "Customer" [tone: purple]
+ *     participant user "Customer" [purple]
  *     user -> api: POST /login
  *     api -> db: find user
  *     db --> api: row
@@ -14,21 +14,49 @@
  * Participants appear in order of first use unless declared;
  * `participant a, b, c` fixes the order in one line. Arrows: `->`
  * solid, `-->` dashed reply, `..>` dotted, `=>` thick. `a -> a` loops back.
+ * A message takes edge props at its end: `a -> b: ok [green, width: 2,
+ * style: dotted, head: open]`. Header props: `lifeline: <colour>`,
+ * `lifeline-style: dashed|dotted|solid`, and the frame's `edge-color` /
+ * `edge-width` for every message.
+ *
+ * Draggable parts (`layout { login:api 40 }`): a participant by its id moves
+ * its lifeline and every one after it sideways; `m3` (the third message),
+ * `note2` and `d1` (the first `---` divider) add room above that row.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import type { Box } from '../core/types.ts';
-import { esc, f, parseInline, segsW, tspans } from '../core/inline.ts';
+import { perPass, recolor } from '../core/plugin.ts';
+import type { Box, PanelHandle, Props } from '../core/types.ts';
+import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { parseProps, serializeProps, setTrailingProp, splitTrailingProps } from '../core/parse.ts';
+import { isColor, resolveColor } from '../core/theme.ts';
+import { bool, dashFor, lineStyle, num } from '../core/style.ts';
+import { renderHead } from '../core/extend.ts';
 
 interface Part {
   id: string;
   label: string;
   tone?: string;
   actor: boolean;
+  /** body index of its `participant` line, of a `participant a, b` list, of its first use */
+  decl?: number;
+  list?: number;
+  first: number;
 }
 
 type Step =
-  | { kind: 'msg'; from: string; to: string; text: string; line: 'solid' | 'dashed' | 'dotted' | 'thick'; n: number }
-  | { kind: 'note'; over: string[]; text: string }
+  | {
+      kind: 'msg';
+      from: string;
+      to: string;
+      text: string;
+      line: 'solid' | 'dashed' | 'dotted' | 'thick';
+      n: number;
+      tone?: string;
+      /** `width`, `style`, `head` and the other props written after it */
+      props: Props;
+      at: number;
+    }
+  | { kind: 'note'; over: string[]; text: string; tone?: string; at: number }
   | { kind: 'divider'; text: string };
 
 interface Seq {
@@ -43,44 +71,68 @@ const LIST_RE = new RegExp(String.raw`^(participant|actor)\s+(${ID}(?:\s*,\s*${I
 const NOTE_RE = new RegExp(String.raw`^note\s+(${ID}(?:\s*,\s*${ID})*)\s*:\s*(.*)$`, 'u');
 const DIV_RE = /^(?:-{3,}|={2,})\s*(.*?)\s*(?:-{3,}|={2,})?$/;
 
+/**
+ * Trailing props on a message or note: `[red]`, `[#f80]`, `[color: red,
+ * width: 2, dotted, head: open]`. A bracket with any other key stays text.
+ */
+const TAIL_KEYS = ['color', 'width', 'style', 'dashed', 'dotted', 'thick', 'head'];
+const isTail = (p: Props): boolean => {
+  const keys = Object.keys(p);
+  return keys.length > 0 && keys.every((k) => TAIL_KEYS.includes(k)) && (!p.color || isColor(p.color));
+};
+const splitTail = (text: string): [string, Props] => splitTrailingProps(text, isTail);
+
 const LINES = { '->': 'solid', '-->': 'dashed', '..>': 'dotted', '=>': 'thick' } as const;
 
 function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Seq {
   const parts: Part[] = [];
   const steps: Step[] = [];
+  let i = 0;
   const part = (id: string) => {
     let p = parts.find((x) => x.id === id);
-    if (!p) parts.push((p = { id, label: id, actor: false }));
+    if (!p) parts.push((p = { id, label: id, actor: false, first: i }));
     return p;
   };
   let n = 0;
-  body.forEach((raw, i) => {
+  body.forEach((raw, at) => {
+    i = at;
     const line = raw.trim();
     if (!line || line.startsWith('//') || line.startsWith('#')) return;
     let m: RegExpMatchArray | null;
     if ((m = line.match(PART_RE))) {
       const p = part(m[2]);
+      p.decl = i;
       p.actor = m[1] === 'actor';
       if (m[3] !== undefined) p.label = m[3];
-      const tone = m[4]?.match(/tone\s*:\s*([#\w-]+)/)?.[1];
-      if (tone) p.tone = tone;
+      const color = m[4] && parseProps(m[4]).color;
+      if (color) p.tone = color;
     } else if ((m = line.match(LIST_RE))) {
       // `participant a, b, c` fixes the order without labels
-      for (const id of m[2].split(',')) part(id.trim()).actor = m[1] === 'actor';
+      for (const id of m[2].split(',')) {
+        const p = part(id.trim());
+        p.actor = m[1] === 'actor';
+        p.list ??= i;
+      }
     } else if ((m = line.match(NOTE_RE))) {
       const over = m[1].split(',').map((s) => s.trim());
       over.forEach(part);
-      steps.push({ kind: 'note', over, text: m[2] });
+      const [text, p] = splitTail(m[2]);
+      steps.push({ kind: 'note', over, text, tone: p.color, at: i });
     } else if ((m = line.match(MSG_RE))) {
       part(m[1]);
       part(m[3]);
+      const [text, props] = splitTail(m[4] ?? '');
+      const { color: tone, ...rest } = props;
       steps.push({
         kind: 'msg',
         from: m[1],
         to: m[3],
-        text: (m[4] ?? '').replace(/^"(.*)"$/, '$1'),
+        text: text.trim().replace(/^"(.*)"$/, '$1'),
         line: LINES[m[2] as keyof typeof LINES],
         n: ++n,
+        tone,
+        props: rest,
+        at: i,
       });
     } else if ((m = line.match(DIV_RE))) steps.push({ kind: 'divider', text: m[1] });
     else
@@ -92,8 +144,16 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
   return { parts, steps };
 }
 
-/** everything measured once, shared by measure and render */
-function geometry(s: Seq, ctx: PanelCtx) {
+/** part names of the rows: `m<n>` for message n, `note<n>`, `d<n>` for dividers */
+function stepParts(s: Seq): string[] {
+  const count = { note: 0, divider: 0 };
+  return s.steps.map((st) =>
+    st.kind === 'msg' ? `m${st.n}` : st.kind === 'note' ? `note${++count.note}` : `d${++count.divider}`,
+  );
+}
+
+/** everything measured once, shared by measure, render and handles */
+const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.88;
   const numbered = props.numbered !== undefined && props.numbered !== 'false';
@@ -124,6 +184,11 @@ function geometry(s: Seq, ctx: PanelCtx) {
       if (ii[0] !== ii[ii.length - 1]) need(ii[0], ii[ii.length - 1], w - 40);
     }
   }
+  // a dragged lifeline adds room before it, never less than its box needs
+  const nudge = (k: string) => ctx.offsets[k]?.x ?? 0;
+  gaps.forEach((gap, i) => {
+    gaps[i] = Math.max((widths[i] + widths[i + 1]) / 2 + 8, gap + nudge(s.parts[i + 1].id));
+  });
   const xs: number[] = [widths[0] / 2];
   gaps.forEach((g, i) => xs.push(xs[i] + g));
   let w = s.parts.length ? xs[xs.length - 1] + widths[widths.length - 1] / 2 + Math.max(0, tail) : 0;
@@ -132,15 +197,22 @@ function geometry(s: Seq, ctx: PanelCtx) {
     if (st.kind === 'note' && st.over.length === 1) w = Math.max(w, xs[idx(st.over[0])] + (textW(st.text) + 24) / 2);
   const rowH = (st: Step) =>
     st.kind === 'msg' ? (st.from === st.to ? fs * 3.6 : fs * 2.6) : st.kind === 'note' ? fs * 2.6 : fs * 2.4;
-  const h = boxH * 2 + fs * 1.4 + s.steps.reduce((a, st) => a + rowH(st), 0);
-  return { fs, boxH, widths, xs, w, h, rowH, idx, num, textW };
-}
+  const parts = stepParts(s);
+  // room a drag added above each row; a row can give back a little of its own
+  const extra = s.steps.map((st, i) => Math.max(-rowH(st) * 0.3, nudge(parts[i])));
+  const h = boxH * 2 + fs * 1.4 + s.steps.reduce((a, st, i) => a + rowH(st) + extra[i], 0);
+  /** left edge of a note, relative to the box */
+  const noteX = (st: Step & { kind: 'note' }) => {
+    const x = xs[Math.min(...st.over.map(idx))];
+    return Math.min(x - (textW(st.text) + 24) / 2, x - 20);
+  };
+  return { fs, boxH, widths, xs, w, h, rowH, extra, parts, idx, num, textW, noteX };
+});
 
-function arrowHead(x: number, y: number, dir: number, size: number, color: string, open: boolean): string {
-  const d = `M${f(x - dir * size)},${f(y - size * 0.55)}L${f(x)},${f(y)}L${f(x - dir * size)},${f(y + size * 0.55)}`;
-  return open
-    ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.4"/>`
-    : `<path d="${d}Z" fill="${color}"/>`;
+/** ` stroke-dasharray` for a line style at a stroke width, or "" */
+function dashArray(style: string | undefined, w: number): string {
+  const dash = dashFor(style, w);
+  return dash ? ` stroke-dasharray="${dash}"${style === 'dotted' ? ' stroke-linecap="round"' : ''}` : '';
 }
 
 function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
@@ -149,15 +221,20 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
   const g = geometry(s, ctx);
   const { fs, boxH, xs } = g;
   const X = (i: number) => box.x + xs[i];
-  const stroke = T.edge.stroke;
-  const ink = { text: T.edge.text, sub: T.node.sub, stroke: T.node.stroke };
+  // messages carry their own text, so they take the label ink, not the
+  // lighter graph-edge grey, unless `edge-color` set one
+  const edgeStroke = T.edge.ink;
+  const inkBase = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const P = ctx.props;
+  const lifeStroke = resolveColor(P.lifeline, T, T.dark ? 600 : 300) ?? T.node.stroke;
+  const lifeDash = dashArray(lineStyle(P, 'lifeline-style') ?? 'dashed', 1);
   const out: string[] = [];
   const top = box.y;
   const bottom = box.y + g.h - boxH;
   // lifelines
   s.parts.forEach((_, i) =>
     out.push(
-      `<path d="M${f(X(i))},${f(top + boxH)}V${f(bottom)}" stroke="${T.node.stroke}" stroke-width="1" stroke-dasharray="3 4" opacity="0.7"/>`,
+      `<path d="M${f(X(i))},${f(top + boxH)}V${f(bottom)}" stroke="${lifeStroke}" stroke-width="1"${lifeDash}/>`,
     ),
   );
   // participant boxes, top and bottom
@@ -175,19 +252,20 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
       .join('');
   out.push(head(top), head(bottom));
   let y = top + boxH + fs * 0.7;
-  for (const st of s.steps) {
+  for (const [i, st] of s.steps.entries()) {
+    y += g.extra[i];
     const rh = g.rowH(st);
     if (st.kind === 'msg') {
       const a = g.idx(st.from);
       const b = g.idx(st.to);
-      const dash =
-        st.line === 'dashed'
-          ? ' stroke-dasharray="6 4"'
-          : st.line === 'dotted'
-            ? ' stroke-dasharray="1.5 3.5" stroke-linecap="round"'
-            : '';
-      const sw = st.line === 'thick' ? T.edgeWidth * 2 : T.edgeWidth;
+      const p = st.props;
+      const style = lineStyle(p, 'style') ?? (st.line === 'thick' ? 'solid' : st.line);
+      const sw = num(p.width, st.line === 'thick' || bool(p.thick, false) ? T.edgeWidth * 2 : T.edgeWidth);
+      const dash = dashArray(style, sw);
+      const head = p.head ?? (st.line === 'dashed' ? 'open' : 'arrow');
       const label = parseInline(g.num(st) + st.text);
+      const stroke = st.tone ? inkColor(st.tone, T, edgeStroke) : edgeStroke;
+      const ink = st.tone ? { ...inkBase, text: stroke } : inkBase;
       if (a === b) {
         const x = X(a);
         const y0 = y + fs * 1.6;
@@ -196,7 +274,7 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
         out.push(
           `<path d="M${f(x)},${f(y0)}H${f(x + 26 - r)}Q${f(x + 26)},${f(y0)} ${f(x + 26)},${f(y0 + r)}V${f(y1 - r)}Q${f(x + 26)},${f(y1)} ${f(x + 26 - r)},${f(y1)}H${f(x + 2)}" fill="none" stroke="${stroke}" stroke-width="${f(sw)}"${dash}/>`,
         );
-        out.push(arrowHead(x + 1, y1, -1, 7, stroke, st.line === 'dashed'));
+        out.push(renderHead({ x: x + 1, y: y1 }, Math.PI, head, stroke, sw, 5 + sw * 1.4));
         out.push(
           `<text x="${f(x + 34)}" y="${f((y0 + y1) / 2)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, T)}</text>`,
         );
@@ -206,7 +284,7 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
         out.push(
           `<path d="M${f(X(a))},${f(ly)}H${f(X(b) - dir * 2)}" stroke="${stroke}" stroke-width="${f(sw)}"${dash}/>`,
         );
-        out.push(arrowHead(X(b) - dir, ly, dir, 7, stroke, st.line === 'dashed'));
+        out.push(renderHead({ x: X(b) - dir, y: ly }, dir > 0 ? 0 : Math.PI, head, stroke, sw, 5 + sw * 1.4));
         if (st.text || g.num(st))
           out.push(
             `<text x="${f((X(a) + X(b)) / 2)}" y="${f(ly - fs * 0.85)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, T)}</text>`,
@@ -215,9 +293,9 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
     } else if (st.kind === 'note') {
       const ii = st.over.map(g.idx).sort((p, q) => p - q);
       const tw = g.textW(st.text) + 24;
-      const x0 = Math.min(X(ii[0]) - tw / 2, X(ii[0]) - 20);
+      const x0 = box.x + g.noteX(st);
       const x1 = ii.length > 1 ? Math.max(X(ii[ii.length - 1]) + 20, x0 + tw) : x0 + tw;
-      const tone = T.tone('amber')!;
+      const tone = (st.tone && T.tone(st.tone)) || T.tone('amber')!;
       const nh = fs * 1.9;
       const ny = y + (rh - nh) / 2;
       out.push(
@@ -247,6 +325,35 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
   return out.join('');
 }
 
+function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
+  if (!s.parts.length) return [];
+  const g = geometry(s, ctx);
+  const X = (i: number) => box.x + g.xs[i];
+  const out: PanelHandle[] = s.parts.slice(1).map((p, i) => ({
+    part: p.id,
+    x: X(i + 1),
+    y: box.y + g.boxH,
+    axis: 'x',
+    title: `move lifeline ${p.id}`,
+  }));
+  // the same row positions render uses
+  let y = box.y + g.boxH + g.fs * 0.7;
+  s.steps.forEach((st, i) => {
+    y += g.extra[i];
+    const rh = g.rowH(st);
+    const at =
+      st.kind === 'msg'
+        ? { x: X(g.idx(st.from)), y: y + g.fs * (st.from === st.to ? 1.6 : 1.85) }
+        : st.kind === 'note'
+          ? { x: g.noteX(st) - 9, y: y + rh / 2 }
+          : { x: box.x, y: y + rh / 2 };
+    const what = st.kind === 'msg' ? `message ${st.n}` : st.kind === 'note' ? 'note' : 'divider';
+    out.push({ part: g.parts[i], ...at, axis: 'y', title: `move ${what} down` });
+    y += rh;
+  });
+  return out;
+}
+
 export const sequenceKind: PanelKind<Seq> = {
   name: 'sequence',
   syntax: 'sequence id "Title" [numbered] { a -> b: message }',
@@ -256,6 +363,58 @@ export const sequenceKind: PanelKind<Seq> = {
     return { w: g.w, h: s.parts.length ? g.h : 0 };
   },
   render: renderSeq,
+  handles: seqHandles,
+  options: { numbered: ['true', 'false'], lifeline: [], 'lifeline-style': ['dashed', 'dotted', 'solid'] },
+  parts(s) {
+    const ids = stepParts(s);
+    return [
+      ...s.parts.map((p) => ({ id: p.id, label: p.label, kind: p.actor ? 'actor' : 'participant', tone: p.tone })),
+      ...s.steps.flatMap((st, i) =>
+        st.kind === 'divider'
+          ? []
+          : [
+              {
+                id: ids[i],
+                label: st.kind === 'msg' ? `${st.from} → ${st.to}${st.text ? `: ${st.text}` : ''}` : `note: ${st.text}`,
+                kind: st.kind === 'msg' ? 'message' : 'note',
+                tone: st.tone,
+              },
+            ],
+      ),
+    ];
+  },
+  editPart: recolor((body, id, tone, s) => {
+    const out = [...body];
+    const p = s.parts.find((x) => x.id === id);
+    if (p) {
+      if (p.decl !== undefined) {
+        out[p.decl] = setTrailingProp(body[p.decl], 'color', tone);
+        return out;
+      }
+      if (tone === null) return out;
+      // undeclared: declare it right after its list line, or before its first use
+      const decl = `${p.actor ? 'actor' : 'participant'} ${p.id} [${serializeProps({ color: tone })}]`;
+      if (p.list !== undefined) out.splice(p.list + 1, 0, decl);
+      else out.splice(p.first, 0, decl);
+      return out;
+    }
+    const k = stepParts(s).indexOf(id);
+    const st = s.steps[k];
+    if (!st || st.kind === 'divider') return null;
+    // keep the other props of the tail, swap its colour
+    const [head, rest] = splitTail(body[st.at]);
+    let line = head;
+    delete rest.color;
+    const tail = serializeProps(tone ? { color: tone, ...rest } : rest);
+    if (tail)
+      line =
+        /:/.test(line.replace(/^.*?(-->|->|\.\.>|=>)/, '')) || st.kind === 'note'
+          ? `${line} [${tail}]`
+          : `${line}: [${tail}]`;
+    else line = line.replace(/\s*:\s*$/, '');
+    out[st.at] = line;
+    return out;
+  }),
 };
 
 export const sequence: YuhwaPlugin = {

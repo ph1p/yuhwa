@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, joinPath } from '../src/index.ts';
+import { parse, render, joinPath, setPartTone } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
 
 const files: Record<string, string> = {
@@ -26,11 +26,11 @@ test('import merges classes, nodes and edges; the importer wins', () => {
   const d = parse('import "./lib/base.yuhwa"\ntitle: Mine\napi [tone: red]\n', { resolve, file: 'main.yuhwa' });
   assert.deepEqual(errors(d), []);
   assert.equal(d.settings.title, 'Mine');
-  assert.deepEqual(d.classes.svc, { tone: 'blue' });
+  assert.deepEqual(d.classes.svc, { color: 'blue' });
   const api = d.nodes.get('api')!;
   assert.equal(api.label, 'API');
   assert.deepEqual(api.classes, ['svc']);
-  assert.equal(api.props.tone, 'red');
+  assert.equal(api.props.color, 'red');
   assert.equal(d.edges.length, 1);
   assert.deepEqual(d.imports, ['lib/base.yuhwa']);
 });
@@ -133,7 +133,7 @@ test('panel ids default to kind + number, unknown kinds warn', () => {
     d.panels.map((p) => p.id),
     ['timeline1', 'timeline2'],
   );
-  assert.match(parse('gantt g {\n  x\n}\n').diagnostics[0].message, /not a panel kind/);
+  assert.match(parse('pert g {\n  x\n}\n').diagnostics[0].message, /not a panel kind/);
 });
 
 const boxes = (src: string) => render(src).layout.panels.map((p) => p.box);
@@ -274,4 +274,81 @@ test('git: part names and panel layout lines', async () => {
   const late = parse('layout {\n  flow at 12 24\n}\n' + src);
   assert.deepEqual(late.layout.panels?.flow?.at, { x: 12, y: 24 });
   assert.equal(late.layout.nodes.flow, undefined);
+});
+
+test('panel bodies drop trailing comments before the plugin reads them', () => {
+  const d = parse(
+    'sequence s {\n  participant api "API" [tone: blue]   // declare\n  actor user "Customer"  // people\n  user -> api: hi  // solid\n}\n',
+  );
+  assert.deepEqual(d.diagnostics, []);
+  assert.match(render('sequence s {\n  a -> b: hi  // note\n}\n').svg, />hi</);
+});
+
+test('sequence, timeline and chart: handles and layout offsets', () => {
+  const src =
+    'sequence s [numbered] {\n  user -> api: hi\n  api -> api: think\n  note api: x\n  --- part ---\n}\ntimeline t {\n  Q1: a\n  Q2: b\n  2025 Q3: c\n}\nchart c [type: column] {\n  a: 1\n  b: 2\n}\n';
+  type L = ReturnType<typeof render>['layout'];
+  const parts = (L: L) => L.panels.map((p) => p.handles.map((h) => h.part).join(' '));
+  const base = render(src).layout;
+  assert.deepEqual(parts(base), ['api m1 m2 note1 d1', 'Q2 e3', 'size']);
+  const moved = render(src + 'layout {\n  s:api 40\n  s:m2 30\n  t:Q2 50\n  c:size 40 20\n}\n').layout;
+  const size = (L: L, i: number) => [L.panels[i].box.w, L.panels[i].box.h];
+  assert.deepEqual(size(moved, 0), [size(base, 0)[0] + 40, size(base, 0)[1] + 30]);
+  assert.equal(size(moved, 1)[0], size(base, 1)[0] + 50);
+  assert.deepEqual(size(moved, 2), [size(base, 2)[0] + 40, size(base, 2)[1] + 20]);
+  // a lifeline never moves into its neighbour
+  const squeezed = render(src + 'layout {\n  s:api -500\n}\n').layout;
+  assert.ok(squeezed.panels[0].box.w > 100);
+});
+
+test('panels: wrap flows panels in rows under the graph', () => {
+  const body = (n: number) =>
+    Array.from(
+      { length: n },
+      (_, i) =>
+        `chart c${i} [type: bar] {\n  ${'abcdefghij'
+          .split('')
+          .map((k, j) => `${k}${i}: ${j + 1}`)
+          .join('\n  ')}\n}`,
+    ).join('\n');
+  const L = render(`panels: wrap\na -> b\n${body(6)}\n`).layout;
+  const graphBottom = Math.max(...[...L.nodes.values()].map((n) => n.y + n.h));
+  for (const p of L.panels) assert.ok(p.box.y > graphBottom);
+  // source order, left to right, then a new row
+  const ys = [...new Set(L.panels.map((p) => p.box.y))];
+  assert.ok(ys.length >= 2);
+  for (let i = 1; i < L.panels.length; i++) {
+    const [a, b] = [L.panels[i - 1].box, L.panels[i].box];
+    assert.ok(b.y > a.y || (b.y === a.y && b.x > a.x + a.w));
+  }
+});
+
+test('panels: own theme, background and border', () => {
+  const r = render(
+    'chart c "X" [theme: midnight, background: lightyellow, border: orange, border-style: dashed, radius: 4] {\n  a: 1\n}\n',
+  );
+  assert.deepEqual(r.diagnostics, []);
+  const frame = r.svg.match(/class="panel panel-chart"><rect [^>]*>/)?.[0] ?? '';
+  assert.match(frame, /fill="lightyellow"/);
+  assert.match(frame, /stroke-dasharray/);
+  assert.match(frame, /rx="4"/);
+  // midnight text colour
+  assert.match(r.svg, /fill="#e6edf3"/);
+  const bad = render('chart c [theme: midnite, border: wobbly] {\n  a: 1\n}\n').diagnostics.map((d) => d.message);
+  assert.ok(bad.some((m) => m.includes('Unknown theme "midnite"')));
+  assert.ok(bad.some((m) => m.includes('border takes a colour')));
+});
+
+test('sequence: message props, lifelines and restyle keep the rest', () => {
+  const src =
+    'sequence s [lifeline: #ff0000, lifeline-style: dotted] {\n  a -> b: hi [green, width: 3, style: dotted, head: open]\n  b -> a: ok [x]\n}\n';
+  const r = render(src);
+  assert.deepEqual(r.diagnostics, []);
+  assert.match(r.svg, /<path d="M[^"]*V[^"]*" stroke="#ff0000"[^>]*stroke-dasharray="0\.1 /);
+  assert.match(r.svg, /stroke-width="3" stroke-dasharray="0\.3 /);
+  // an open head is a polyline, not a filled triangle
+  assert.match(r.svg, /<path d="M[^"]*L[^"]*L[^"]*" fill="none"/);
+  // a bracket that is not message props stays text
+  assert.match(r.svg, />ok \[x\]</);
+  assert.match(setPartTone(src, 's', 'm1', 'blue'), /hi \[blue, width: 3, style: dotted, head: open\]/);
 });

@@ -1,0 +1,170 @@
+/** Helpers shared by the Mermaid converters. */
+
+/** one source line after the header, with its 1-based line number */
+export interface Line {
+  text: string;
+  line: number;
+  /** leading whitespace width, for indent-based types (mindmap, kanban) */
+  indent: number;
+}
+
+export interface Ctx {
+  /** what follows the diagram keyword on the header line */
+  header: string;
+  /** title from front matter, if any */
+  title?: string;
+  warn(line: number, message: string): void;
+  /** warn once per key: repeated unsupported statements give one message */
+  warnOnce(key: string, line: number, message: string): void;
+}
+
+export type Converter = (lines: Line[], ctx: Ctx) => string[];
+
+/** a quoted yuhwa string */
+export const q = (s: string): string => JSON.stringify(s);
+
+/** a prop value, quoted unless it is one plain word */
+export const pv = (s: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(s) ? s : q(s));
+
+/** Mermaid label text: quotes, `<br>`, entities and inline HTML removed */
+export function cleanLabel(s: string, keepMarkdown = false): string {
+  let t = s.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) t = t.slice(1, -1);
+  t = t
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(b|i|em|strong|span|code)[^>]*>/gi, '')
+    .replace(/&quot;|#quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/#59;/g, ';')
+    .replace(/\bfa[bsr]?:fa-[\w-]+\s*/g, '')
+    .replace(/^`(.*)`$/s, '$1');
+  if (!keepMarkdown) t = t.replace(/\*\*(.+?)\*\*/g, '$1');
+  return t.trim();
+}
+
+/** label text on one line, for panel bodies */
+export const oneLine = (s: string, keepMarkdown = false): string =>
+  cleanLabel(s, keepMarkdown).replace(/\s*\n\s*/g, ' ');
+
+/** a yuhwa id from any Mermaid name */
+export function toId(raw: string, reserved: Set<string> = RESERVED): string {
+  let id = raw
+    .trim()
+    .replace(/^"(.*)"$/, '$1')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '_')
+    .replace(/^[-_]+(?=.)|-+$/g, '');
+  if (!/^[\p{L}_]/u.test(id)) id = 'n' + id;
+  if (reserved.has(id)) id += '_';
+  return id;
+}
+
+export const RESERVED: Set<string> = new Set(['group', 'layout', 'import', 'export', 'def']);
+
+/** a panel id from its title, else the fallback */
+export function panelId(title: string | undefined, fallback: string): string {
+  const words = (title ?? '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 3);
+  const id = words.join('-');
+  return /^[\p{L}_]/u.test(id) ? id : fallback;
+}
+
+/** `kind id "Title" [props] {`, the body indented, `}` */
+export function panel(kind: string, id: string, title: string | undefined, props: string[], body: string[]): string[] {
+  const head = [kind, id];
+  if (title) head.push(q(title));
+  if (props.length) head.push(`[${props.join(', ')}]`);
+  head.push('{');
+  return [head.join(' '), ...body.map((l) => (l ? '  ' + l : l)), '}'];
+}
+
+/** `title x`, `title: x` or `title "x"` */
+export function titleOf(text: string): string | undefined {
+  const m = text.match(/^title\b\s*:?\s*(.*)$/i);
+  return m ? cleanLabel(m[1]) : undefined;
+}
+
+/** statements every diagram type shares; true when handled */
+export function common(l: Line, ctx: Ctx): boolean {
+  if (/^(accTitle|accDescr)\b/.test(l.text)) {
+    ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
+    return true;
+  }
+  return false;
+}
+
+/** `[a, "b c", 3]` → ['a', 'b c', '3'] */
+export function splitList(s: string): string[] {
+  const inner = s.trim().replace(/^\[|\]$/g, '');
+  const out: string[] = [];
+  let cur = '';
+  let quote = false;
+  for (const c of inner) {
+    if (c === '"') quote = !quote;
+    else if (c === ',' && !quote) {
+      out.push(cur.trim());
+      cur = '';
+    } else cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** an edge label: bare when it is plain words, else quoted */
+export const edgeLabel = (s: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(s) ? s : q(s));
+
+const CSS_MAP: Record<string, string> = {
+  fill: 'fill',
+  stroke: 'stroke',
+  // yuhwa's `color` is the palette colour; Mermaid's `color` is the text
+  color: 'text',
+  'stroke-width': 'stroke-width',
+  'stroke-dasharray': 'border-style',
+  'font-weight': 'font-weight',
+  'font-size': 'font-size',
+  rx: 'radius',
+  opacity: 'opacity',
+};
+
+/** Mermaid `fill:#f96,stroke:#333` → yuhwa props */
+export function cssProps(css: string, warn: (m: string) => void): string {
+  const parts: string[] = [];
+  for (const decl of css.replace(/;$/, '').split(',')) {
+    const [k0, ...rest] = decl.split(':');
+    const k = k0?.trim();
+    let v = rest.join(':').trim();
+    if (!k) continue;
+    const prop = CSS_MAP[k];
+    if (!prop) {
+      warn(`style "${k}" is not supported and was skipped`);
+      continue;
+    }
+    if (prop === 'border-style') v = 'dashed';
+    else v = v.replace(/px$/, '');
+    if (prop === 'font-weight' && v === 'bold') {
+      parts.push('bold');
+      continue;
+    }
+    parts.push(`${prop}: ${v}`);
+  }
+  return parts.join(', ');
+}
+
+/** tones that cycle through sections and series */
+export const PALETTE: string[] = [
+  'blue',
+  'purple',
+  'teal',
+  'amber',
+  'pink',
+  'lime',
+  'orange',
+  'cyan',
+  'indigo',
+  'red',
+  'green',
+];

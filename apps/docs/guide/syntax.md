@@ -20,7 +20,7 @@ When a line gets long, put the props on their own lines below it:
 title: Order pipeline
 
 api "Orders API"
-  tone: blue
+  color: blue
   sub: Kotlin · 3 pods
   link: https://example.com/orders
 
@@ -71,11 +71,13 @@ A setting is `key: value` on its own line, usually at the top of the file.
 | `shadow` | `true` / `false` | theme default |
 | `radius` | node corner radius, px | theme default |
 | `stroke-width` | node border width, px | theme default |
+| `edge-color` | default colour of every edge, sequence message and Gantt arrow | theme edge colour |
+| `edge-width` | their default width, px | theme default |
 | `accent` | colour of `` `code` ``, chips and bars in cards | theme accent |
 | `panels` | `row` `column` `grid`: how [panels](./panels#arranging) line up next to the graph | `row` |
 | `panel-gap` | space between the graph and panels, px | `48` |
 | `wrap` | wrap node labels wider than this, px | none |
-| `legend` | `.class Label \| tone Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend)) | none |
+| `legend` | `.class Label \| color Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend)) | none |
 
 An unknown setting gives a warning that suggests the closest known one
 (`titel` → `title`). The setting is kept, so typos stay visible.
@@ -229,7 +231,7 @@ $db: "Postgres 16"
 title: Shop
 accent: $brand
 
-.svc [tone: $brand]
+.svc [$brand]
 api "API" .svc -> orders-db "$db" [cylinder]
 ```
 
@@ -314,7 +316,7 @@ A bare value that only fits one key stands for that key:
 
 | written | means |
 | --- | --- |
-| `[blue]` | `[tone: blue]` |
+| `[blue]` | `[blue]` |
 | `[cylinder]` | `[shape: cylinder]` |
 | `[orthogonal]` | `[curve: orthogonal]` |
 | `[dashed]`, `[dotted]` | a dashed or dotted line or border |
@@ -329,11 +331,11 @@ reads better than a long `[...]` list:
 
 ```yuhwa
 .svc
-  tone: blue
+  color: blue
   shape: rounded
 
 group payments "Payments" {
-  tone: green
+  color: green
   pay "Payment API" .svc
     sub: Rust
     tooltip: "charges, refunds, payouts"
@@ -362,23 +364,30 @@ Any colour prop accepts:
 - a palette name: `blue`, `amber`, … The theme picks a fitting shade.
 - a palette name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
 
-### Tones
+### `color`
 
-`tone` sets fill, border and text colour together. It is the quickest way to
-colour something.
+`color` sets fill, border and text colour together. It is the quickest way to
+colour something. Write it bare, `[blue]`, or as `[color: blue]`.
 
-`slate` `gray` `red` `orange` `amber` `lime` `green` `teal` `cyan` `blue`
-`indigo` `purple` `pink`
+Palette names: `slate` `gray` `red` `orange` `amber` `lime` `green` `teal`
+`cyan` `blue` `indigo` `purple` `pink`. The theme picks shades that fit, so
+they look right in light and dark themes.
+
+Any CSS colour works too, bare or with the key: `[#e11d48]`, `[#e11d4880]`,
+`[rgb(225, 29, 72)]`, `[hsl(350 80% 50%)]`, `[tomato]`. Yuhwa derives the
+fill, border and text from it.
+
+`tone` is the old name of `color` and still works.
 
 ### Node props
 
 | prop | values |
 | --- | --- |
 | `shape` | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `text` |
-| `tone` | a tone name |
+| `color` | palette name or any CSS colour: fill, border and label in one |
 | `fill` | colour |
 | `stroke` | border colour |
-| `color` / `text` | label colour |
+| `text` | label colour |
 | `sub` | second, smaller line of text |
 | `sub-color` | colour of the `sub` line |
 | `icon` | emoji or short text shown before the label |
@@ -407,8 +416,8 @@ colour something.
 | --- | --- |
 | `style` | `solid` `dashed` `dotted` |
 | `width` | line width, px |
-| `color` / `stroke` | line colour |
-| `tone` | line and label colour from a tone |
+| `color` | line and label colour: palette name or any CSS colour |
+| `stroke` | line colour only |
 | `curve` | `smooth` `orthogonal` `straight` |
 | `head` | `arrow` `open` `dot` `diamond` `bar` `none` |
 | `tail` | same values as `head`, for the start |
@@ -429,10 +438,10 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 
 | prop | values |
 | --- | --- |
-| `tone` | a tone name |
+| `color` | palette name or any CSS colour |
 | `fill` | background colour |
 | `stroke` | border colour |
-| `color` / `text` | title colour |
+| `text` | title colour |
 | `border-style` | `solid` `dashed` `dotted` |
 | `dashed` | shorthand for `border-style: dashed` |
 | `meta` | muted text at the top right |
@@ -483,7 +492,7 @@ Body lines:
 | `\| a \| b \|` | a table row; a `\|---\|` row makes the row above a header |
 
 `bars`, `spark`, `progress`, `stat` and tables come from the built-in
-[plugins](./plugins). Each takes an optional tone after its keyword.
+[plugins](./plugins). Each takes an optional colour after its keyword.
 
 Inline markup inside a line:
 

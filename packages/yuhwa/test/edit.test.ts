@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, writeLayout, setProp, setLabel, setSetting } from '../src/index.ts';
+import {
+  parse,
+  render,
+  writeLayout,
+  setProp,
+  setLabel,
+  setSetting,
+  setPartTone,
+  setTrailingProp,
+  lineStyle,
+} from '../src/index.ts';
 
 test('writeLayout appends, round-trips and removes', () => {
   const src = 'a -> b\n';
@@ -23,11 +33,11 @@ test('writeLayout appends, round-trips and removes', () => {
 
 test('setProp adds, changes and removes props in place', () => {
   let s = 'api "API" // the api\n';
-  s = setProp(s, { kind: 'node', id: 'api' }, 'tone', 'blue');
-  assert.equal(s, 'api "API" [tone: blue] // the api\n');
+  s = setProp(s, { kind: 'node', id: 'api' }, 'color', 'blue');
+  assert.equal(s, 'api "API" [blue] // the api\n');
   s = setProp(s, { kind: 'node', id: 'api' }, 'shape', 'hexagon');
   assert.equal(parse(s).nodes.get('api')!.props.shape, 'hexagon');
-  s = setProp(s, { kind: 'node', id: 'api' }, 'tone', null);
+  s = setProp(s, { kind: 'node', id: 'api' }, 'color', null);
   s = setProp(s, { kind: 'node', id: 'api' }, 'shape', null);
   assert.equal(s, 'api "API" // the api\n');
 });
@@ -52,10 +62,10 @@ test('setSetting replaces or inserts', () => {
 });
 
 test('setProp edits inline-declared nodes', () => {
-  let s = setProp('user "You" -> app\n', { kind: 'node', id: 'user' }, 'tone', 'red');
-  assert.equal(s, 'user "You" [tone: red] -> app\n');
+  let s = setProp('user "You" -> app\n', { kind: 'node', id: 'user' }, 'color', 'red');
+  assert.equal(s, 'user "You" [red] -> app\n');
   s = setProp(s, { kind: 'node', id: 'user' }, 'shape', 'circle');
-  assert.equal(s, 'user "You" [tone: red, shape: circle] -> app\n');
+  assert.equal(s, 'user "You" [red, shape: circle] -> app\n');
   assert.equal(parse(s).edges.length, 1);
 });
 
@@ -65,8 +75,8 @@ test('setProp on colon-less edges adds and removes the colon', () => {
   assert.equal(parse(s).edges[0].props.style, 'dashed');
   s = setProp(s, { kind: 'edge', id: 'a->b' }, 'style', null);
   assert.equal(s, 'a -> b\n');
-  s = setProp('a -> b: go\n', { kind: 'edge', id: 'a->b' }, 'tone', 'red');
-  assert.equal(s, 'a -> b: go [tone: red]\n');
+  s = setProp('a -> b: go\n', { kind: 'edge', id: 'a->b' }, 'color', 'red');
+  assert.equal(s, 'a -> b: go [red]\n');
 });
 
 test('setLabel rewrites node labels in place', () => {
@@ -107,4 +117,91 @@ test('setLabel rewrites group and panel titles', () => {
     assert.equal(setLabel(src, { kind: 'panel', id: 's' }, 'Login'), 'sequence s "Login" {\n  a -> b: hi\n}\n');
     assert.equal(setLabel(src, { kind: 'panel', id: 's' }, ''), 'sequence s {\n  a -> b: hi\n}\n');
   }
+});
+
+test('setTrailingProp adds, replaces and removes one prop', () => {
+  assert.equal(setTrailingProp('branch feat', 'color', 'pink'), 'branch feat [pink]');
+  assert.equal(setTrailingProp('commit "a" [highlight]', 'color', 'red'), 'commit "a" [highlight, red]');
+  // `tone` is the old name of `color`
+  assert.equal(setTrailingProp('commit [tone: red]', 'color', '#00ff00'), 'commit [#00ff00]');
+  assert.equal(setTrailingProp('commit [red]', 'tone', null), 'commit');
+  assert.equal(setTrailingProp('x', 'color', 'rgb(1, 2, 3)'), 'x [rgb(1, 2, 3)]');
+});
+
+test('hex and css colours work as colors and pass lint', () => {
+  const d = parse('a [tone: #ff8800]\ng [tone: #123] {\n  b\n}\n');
+  assert.deepEqual(d.diagnostics, []);
+  assert.match(render('a [tone: #ff8800]\n').svg, /#ff8800/i);
+  const css = parse(
+    'a [rgb(255, 136, 0)]\nb [hsl(210 80% 50%), bold]\nc [rebeccapurple]\nd [color: #0f0a]\na -> b: go [color: tomato]\n',
+  );
+  assert.deepEqual(css.diagnostics, []);
+  assert.equal(css.nodes.get('a')!.props.color, 'rgb(255, 136, 0)');
+  assert.equal(css.nodes.get('b')!.props.color, 'hsl(210 80% 50%)');
+  assert.equal(css.nodes.get('c')!.props.color, 'rebeccapurple');
+  const svg = render('a [rgb(255, 136, 0)]\nc [rebeccapurple]\n').svg;
+  assert.match(svg, /#ff8800/i);
+  assert.match(svg, /#663399/i);
+  assert.match(
+    parse('a [colr: red]\nb [color: blurple]\n')
+      .diagnostics.map((x) => x.message)
+      .join('\n'),
+    /Unknown color "blurple"/,
+  );
+});
+
+test('setPartTone colours panel parts and leaves the rest alone', () => {
+  const tl = 'timeline t {\n  Jan: Design\n  Feb [blue]: Build\n  12:30: deploy\n}\n';
+  assert.match(setPartTone(tl, 't', 'Jan', 'red'), /Jan \[red\]: Design/);
+  assert.match(setPartTone(tl, 't', 'Feb', null), /\n  Feb: Build/);
+  assert.match(setPartTone(tl, 't', '12:30', '#123456'), /12:30 \[#123456\]: deploy/);
+  assert.equal(setPartTone(tl, 't', 'nope', 'red'), tl);
+  assert.equal(setPartTone('timeline t { Jan: A }\n', 't', 'Jan', 'red'), 'timeline t { Jan: A }\n');
+
+  const ch = 'chart c {\n  "A": 3\n  "B": 4%\n}\n';
+  assert.match(setPartTone(ch, 'c', 'i2', '#123456'), /"B" \[#123456\]: 4%/);
+
+  const seq = 'sequence s {\n  participant a, b\n  a -> b: hi\n  b -> a\n  note a: hm\n}\n';
+  let out = setPartTone(seq, 's', 'a', 'red');
+  assert.match(out, /participant a, b\n {2}participant a \[red\]/);
+  out = setPartTone(out, 's', 'm1', 'blue');
+  assert.match(out, /a -> b: hi \[blue\]/);
+  out = setPartTone(out, 's', 'm2', 'green');
+  assert.match(out, /b -> a: \[green\]/);
+  assert.match(setPartTone(out, 's', 'm2', null), /b -> a\n/);
+  assert.match(setPartTone(seq, 's', 'note1', 'purple'), /note a: hm \[purple\]/);
+  assert.deepEqual(parse(out).diagnostics, []);
+
+  const git = 'git g {\n  commit "init"\n  branch feat\n  commit\n}\n';
+  assert.match(setPartTone(git, 'g', 'feat', 'pink'), /branch feat \[pink\]/);
+});
+
+test('setProp drops the flags a style value replaces', () => {
+  const src = 'legacy <- orders: export [dotted, red, constraint: false]\n';
+  const id = parse(src).edges[0].key;
+  const s = setProp(src, { kind: 'edge', id }, 'style', 'dashed');
+  assert.equal(s, 'legacy <- orders: export [red, constraint: false, style: dashed]\n');
+  assert.equal(parse(setProp(s, { kind: 'edge', id }, 'curve', 'straight')).edges[0].props.curve, 'straight');
+  assert.equal(
+    setProp('a [dashed]\n', { kind: 'node', id: 'a' }, 'border-style', 'solid'),
+    'a [border-style: solid]\n',
+  );
+});
+
+test('lineStyle reads style values and flags alike', () => {
+  assert.equal(lineStyle({ dotted: 'true' }), 'dotted');
+  assert.equal(lineStyle({ 'border-style': 'dashed' }), 'dashed');
+  assert.equal(lineStyle({ style: 'solid', dashed: 'true' }, 'style'), 'solid');
+  assert.equal(lineStyle({}), undefined);
+});
+
+test('edge-color and edge-width as a setting and a panel prop', () => {
+  const strokes = (s: string) => new Set(s.match(/stroke="#[0-9a-f]+"/g));
+  const plain = render('a -> b\n').svg;
+  const inked = render('edge-color: #ff0000\nedge-width: 3\na -> b\n');
+  assert.deepEqual(inked.diagnostics, []);
+  assert.ok(strokes(inked.svg).has('stroke="#ff0000"') && !strokes(plain).has('stroke="#ff0000"'));
+  const seq = render('sequence s [edge-color: #ff0000] {\n  a -> b: hi\n}\n');
+  assert.deepEqual(seq.diagnostics, []);
+  assert.match(seq.svg, /<path d="M[^"]*H[^"]*" stroke="#ff0000"/);
 });

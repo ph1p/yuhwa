@@ -27,11 +27,11 @@ Workflow: write the source, run \`yuhwa check file.yuhwa\` (or read the
 title: Checkout
 direction: right
 
-.svc [tone: blue]
-.store [tone: amber, shape: cylinder]
+.svc [blue]
+.store [color: amber, shape: cylinder]
 
-user "Customer" [shape: circle, tone: purple]
-group core "Core services" [tone: blue] {
+user "Customer" [shape: circle, color: purple]
+group core "Core services" [blue] {
   api "API Gateway" .svc [sub: "auth + rate limit"]
   orders "Orders" .svc
 }
@@ -68,14 +68,14 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
   Edges connect nodes only, never groups.
 - Props: \`[key: value, key: "quoted", flag]\`. A bare flag means true.
   A bare value names its key: \`[cylinder, amber, orthogonal]\` is
-  \`[shape: cylinder, tone: amber, curve: orthogonal]\`. \`[dashed]\`, \`[dotted]\`,
+  \`[shape: cylinder, color: amber, curve: orthogonal]\`. \`[dashed]\`, \`[dotted]\`,
   \`[thick]\` style lines and borders.
 - Props on their own lines: a \`key: value\` line indented deeper than a node,
   edge, class or group line is a prop of it. Inside a group, a \`key: value\`
   line at member indent is a group prop. Prefer this over long \`[...]\` lists:
   \`\`\`
   .svc
-    tone: blue
+    color: blue
   api "Orders API" .svc
     sub: Kotlin, 3 pods
   api -> db: SQL
@@ -88,8 +88,10 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 
 ## Values
 
-- Tones (fill + border + text in one): ${list(TONES)}.
-- Colours: CSS colours (#2563eb, tomato), tone names, or shades like blue-600.
+- \`color\` sets fill + border + text in one. Write it bare (\`[blue]\`) or as
+  \`[color: blue]\`. Palette names: ${list(TONES)}. Any CSS colour also works:
+  #hex, rgb(), hsl(), names like tomato. Shades: blue-600.
+- \`fill\`, \`stroke\`, \`text\` take the same colours for one part only.
 - Shapes: ${list(SHAPES)}.
 - Themes: ${list(THEME_NAMES)}.
 - Line styles: solid, dashed, dotted. Heads: arrow, open, dot, diamond, bar, none.
@@ -99,7 +101,7 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 ## Legend
 
 \`legend: .svc Service | .store Datastore | --> async | red Deprecated\` draws a
-strip under the diagram. Each item starts with a class, a tone or colour, or an
+strip under the diagram. Each item starts with a class, a colour, or an
 arrow; the rest is its label.
 
 ## Props
@@ -155,7 +157,7 @@ panels: row
 web -> api -> db
 
 sequence login "Sign in" [numbered] {
-  actor user "Customer" [tone: purple]
+  actor user "Customer" [purple]
   participant web, api, db
   user -> web: open /login
   web -> api: POST /login
@@ -175,20 +177,31 @@ timeline plan "Roadmap" {
 }
 \`\`\`
 
-- Sequence: \`participant|actor id "Label" [tone: x]\`, \`a -> b: msg\` (\`-->\` reply,
+- Sequence: \`participant|actor id "Label" [x]\`, \`a -> b: msg\` (\`-->\` reply,
   \`..>\` dotted, \`=>\` thick, \`a -> a\` self call), \`note a, b: text\`,
-  \`--- section ---\`. Header flag \`numbered\` numbers messages.
-- Chart: \`label [tone]: number\` per line. \`type\`: bar (default), column, line,
+  \`--- section ---\`. Header flag \`numbered\` numbers messages. A trailing
+  \`[color]\` colours a message or note: \`a -> b: retry [red]\`.
+- Chart: \`label [color]: number\` per line. \`type\`: bar (default), column, line,
   pie, donut. \`unit\` is appended to values.
-- Timeline: \`when [tone]: title\`, then \`- detail\` lines. \`direction: down\` runs top to bottom.
-- Git: \`commit ["msg"] [tag: v1, id: a1b2, tone: red, highlight | reverse]\`,
+- Timeline: \`when [color]: title\`, then \`- detail\` lines. \`direction: down\` runs top to bottom.
+- Git: \`commit ["msg"] [tag: v1, id: a1b2, color: red, highlight | reverse]\`,
   \`branch name\` or \`branch name from <branch | commit id | tag>\` (creates and
-  checks out; props \`[tone, order: 2, label: "..."]\`), \`checkout name\` /
+  checks out; props \`[color, order: 2, label: "..."]\`), \`checkout name\` /
   \`switch name\`, \`merge name ["msg"] [tag: v2]\`, \`cherry-pick <id | tag | branch>\`,
   \`tag v1\`. Starts on \`main\` (\`[main: trunk]\` renames it). \`direction: down\`
   draws it like \`git log --graph\`; \`order\` moves a branch lane.
-- Settings: \`panels: row|column|grid\` arranges graph and panels (graph first),
-  \`panel-gap: 48\`. Panel prop \`frame: false\` drops the box, \`tone\` colours it.
+- Mindmap: indentation is the tree, first line the root, bullets optional.
+  \`[color]\` tints a subtree, \`[shape: box|pill|plain|circle]\`. Header
+  \`layout: both|right|left|down\`, \`colors: mono\`.
+- Gantt: \`id "Label" [color, done, active, crit, milestone]: start, length\`.
+  start: a date or \`after a b\` (empty: after the task above); length: 3h, 5d,
+  2w or an end date. \`--- Section ---\` groups rows. Header \`today: 2025-01-20\`.
+- Quadrant: \`x-axis Low -> High\`, \`y-axis Low -> High\`, \`q1..q4 [color]: label\`
+  (q1 top right, counter-clockwise), points \`Name [color]: x, y\` from 0 to 1.
+- Kanban: column lines \`Todo [color, limit: 3]\`, cards \`- text [owner: ana,
+  ticket: X-1, priority: high, color]\`, deeper lines are card details.
+- Settings: \`panels: row|column|grid|wrap\` arranges graph and panels (graph first),
+  \`panel-gap: 48\`. Panel prop \`frame: false\` drops the box, \`color\` colours it.
 - A file with only panels and no nodes is fine.
 
 ## Imports: split diagrams over files
@@ -227,7 +240,9 @@ layout {
 panel along its axis (\`panel:part DX DY\` for free parts); git parts are a
 branch name (its lane), a commit (id, first tag or \`c<n>\`; a branch name wins),
 \`<commit>^1\` / \`^2\` (the bend from its first / second parent) and
-\`<commit>^pick\`.
+\`<commit>^pick\`; sequence parts are a participant (gap to its left),
+\`m<n>\`, \`note<n>\`, \`d<n>\` (space above that row); timeline parts are an
+event's one-word \`when\` or \`e<n>\`; a chart has \`size DX DY\`.
 
 ## JSON input
 
@@ -236,7 +251,7 @@ Every API and the CLI also accept JSON. Non-structural keys are props.
 \`\`\`json
 {
   "title": "Checkout", "direction": "right",
-  "classes": { "svc": { "tone": "blue" } },
+  "classes": { "svc": { "color": "blue" } },
   "groups": [{ "id": "core", "label": "Core" }],
   "nodes": [{ "id": "api", "label": "API", "group": "core", "class": "svc" },
             { "id": "db", "label": "DB", "shape": "cylinder" }],
@@ -266,7 +281,7 @@ source. Other Mermaid diagram types are not supported.
 ## Tips for good diagrams
 
 - Keep labels short; put detail in \`sub\`.
-- Use one tone per kind of thing, defined once as a class.
+- Use one colour per kind of thing, defined once as a class.
 - 5 to 20 nodes per diagram reads best. Split larger systems.
 - Diagnostics are \`line: message\` and name a fix ("did you mean ...").
   Run \`yuhwa check file --json\` and fix every diagnostic (errors and

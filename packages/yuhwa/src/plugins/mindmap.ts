@@ -1,0 +1,358 @@
+/**
+ * Mind maps as a panel:
+ *
+ *   mindmap ideas "Launch" [layout: both] {
+ *     **Launch**
+ *       Marketing [pink]
+ *         Blog posts
+ *         Newsletter
+ *       Product
+ *         Beta [green]
+ *         - Pricing page
+ *   }
+ *
+ * Indentation is the tree: the first line is the root, each deeper line a
+ * child of the last shallower one. `- ` and `* ` bullets are optional, so a
+ * Markdown outline pastes as is. A trailing `[color]` colours a node and its
+ * subtree; branches without one take the next colour of the palette. A
+ * trailing `[shape: box | pill | plain | circle]` overrides the node's look.
+ *
+ * Header options: `layout: both | right | left | down` (default both),
+ * `colors: branches | mono`.
+ *
+ * Draggable parts (`layout { ideas:Blog 30 }`): a node, by its text when that
+ * is one word and unique, else `n<k>` in reading order, adds room before it
+ * among its siblings.
+ */
+import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
+import { perPass, recolor } from '../core/plugin.ts';
+import type { Box, PanelHandle } from '../core/types.ts';
+import { parseProps, serializeProps } from '../core/parse.ts';
+import { f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import type { Theme } from '../core/theme.ts';
+
+interface MNode {
+  text: string;
+  tone?: string;
+  shape?: string;
+  /** body line of the node */
+  line: number;
+  children: MNode[];
+}
+
+type Shape = 'box' | 'pill' | 'plain' | 'circle';
+const SHAPES = ['box', 'pill', 'plain', 'circle'];
+const PALETTE = ['blue', 'green', 'amber', 'purple', 'pink', 'teal', 'orange', 'indigo', 'cyan', 'red', 'lime'];
+const NODE_RE = /^(?:[-*+]\s+)?(.*?)(?:\s*\[([^\]]*)\])?$/;
+
+/** `[pink, shape: plain]`, `[#f80]`, `[color: rgb(0, 120, 200)]` */
+const readProps = (s: string | undefined): Record<string, string> => parseProps(s ?? '');
+
+function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: string) => void): MNode | null {
+  let root: MNode | null = null;
+  let rootIndent = 0;
+  const stack: { indent: number; node: MNode }[] = [];
+  body.forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('//')) return;
+    let indent = raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;
+    const m = line.match(NODE_RE)!;
+    const p = readProps(m[2]);
+    if (p.shape && !SHAPES.includes(p.shape))
+      warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
+    const node: MNode = { text: m[1].trim(), tone: p.color, shape: p.shape, line: i, children: [] };
+    if (!node.text) return warn(i, 'mindmap: a node needs some text');
+    if (!root) {
+      root = node;
+      rootIndent = indent;
+      stack.push({ indent, node });
+      return;
+    }
+    if (indent <= rootIndent) {
+      warn(i, `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`);
+      indent = rootIndent + 1;
+    }
+    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
+    stack[stack.length - 1].node.children.push(node);
+    stack.push({ indent, node });
+  });
+  return root;
+}
+
+/** every node in reading order */
+function walk(n: MNode, out: MNode[] = []): MNode[] {
+  out.push(n);
+  for (const c of n.children) walk(c, out);
+  return out;
+}
+
+function nodeParts(nodes: MNode[]): string[] {
+  const counts = new Map<string, number>();
+  for (const n of nodes) counts.set(n.text, (counts.get(n.text) ?? 0) + 1);
+  return nodes.map((n, i) =>
+    /^[\w-]+$/.test(n.text) && counts.get(n.text) === 1 && !/^n\d+$/.test(n.text) ? n.text : `n${i + 1}`,
+  );
+}
+
+interface Placed {
+  node: MNode;
+  part: string;
+  depth: number;
+  /** 1 right of the root, -1 left, 0 the root (or every node going down) */
+  side: number;
+  color: string | undefined;
+  shape: Shape;
+  font: number;
+  weight: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  parent?: Placed;
+}
+
+const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
+  const { theme, measure, props } = ctx;
+  const fs = ctx.fs * 0.9;
+  const mode = ['right', 'left', 'down'].includes(props.layout) ? props.layout : 'both';
+  const down = mode === 'down';
+  const mono = props.colors === 'mono';
+  const nodes = walk(root);
+  const parts = nodeParts(nodes);
+  const partOf = new Map(nodes.map((n, i) => [n, parts[i]]));
+
+  // sizes first
+  const placed = new Map<MNode, Placed>();
+  const size = (n: MNode, depth: number, color: string | undefined, parent?: Placed) => {
+    const shape = (
+      SHAPES.includes(n.shape ?? '') ? n.shape : depth === 0 ? 'pill' : depth === 1 ? 'box' : 'plain'
+    ) as Shape;
+    const font = depth === 0 ? fs * 1.2 : depth === 1 ? fs : fs * 0.92;
+    const weight = depth === 0 ? 700 : depth === 1 ? 600 : 400;
+    const tw = segsW(parseInline(n.text), font, theme.mono, measure, weight);
+    const pad = shape === 'plain' ? { x: fs * 0.15, y: fs * 0.3 } : { x: font * (depth ? 0.8 : 1.1), y: font * 0.5 };
+    let w = tw + pad.x * 2;
+    let h = font * 1.25 + pad.y * 2;
+    if (shape === 'circle') w = h = Math.max(w, h);
+    const p: Placed = {
+      node: n,
+      part: partOf.get(n)!,
+      depth,
+      side: 0,
+      color: n.tone ?? color,
+      shape,
+      font,
+      weight,
+      x: 0,
+      y: 0,
+      w,
+      h,
+      parent,
+    };
+    placed.set(n, p);
+    n.children.forEach((c, k) =>
+      size(c, depth + 1, c.tone ?? (depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : p.color), p),
+    );
+  };
+  size(root, 0, root.tone);
+
+  // room a drag added before a node among its siblings
+  const gapOf = (depth: number) => (down ? fs * 0.8 : depth <= 1 ? fs * 0.9 : fs * 0.35);
+  const extra = (n: MNode, k: number, depth: number) =>
+    k ? Math.max(-gapOf(depth) * 0.75, ctx.offsets[partOf.get(n)!]?.x ?? 0) : 0;
+  // extent of a subtree across the stacking axis
+  const across = (p: Placed) => (down ? p.w : p.h);
+  const ext = new Map<MNode, number>();
+  const extent = (n: MNode, list = n.children): number => {
+    const p = placed.get(n)!;
+    let sum = 0;
+    list.forEach((c, k) => {
+      sum += extent(c) + (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
+    });
+    const e = Math.max(across(p), sum);
+    if (list === n.children) ext.set(n, e);
+    return e;
+  };
+  extent(root);
+
+  // root children: split between the sides by extent so both halves balance
+  const kids = root.children;
+  let right = kids;
+  let left: MNode[] = [];
+  if (mode === 'left') [right, left] = [[], kids];
+  else if (mode === 'both' && kids.length > 1) {
+    const total = kids.reduce((s, c) => s + ext.get(c)!, 0);
+    let acc = 0;
+    let cut = 1;
+    let best = Infinity;
+    for (let k = 1; k < kids.length; k++) {
+      acc += ext.get(kids[k - 1])!;
+      const diff = Math.abs(total - 2 * acc);
+      if (diff < best) [best, cut] = [diff, k];
+    }
+    right = kids.slice(0, cut);
+    left = kids.slice(cut);
+  }
+
+  const reach = (depth: number) => (down ? fs * 1.9 : depth === 0 ? fs * 2.6 : fs * 1.7);
+  // lay out `list` below/next to parent `p`, centred on its middle
+  const place = (p: Placed, list: MNode[], side: number) => {
+    const total = extent(p.node, list);
+    const mid = down ? p.x + p.w / 2 : p.y + p.h / 2;
+    let at = mid - total / 2;
+    list.forEach((c, k) => {
+      at += (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
+      const q = placed.get(c)!;
+      const e = ext.get(c)!;
+      q.side = down ? 0 : side;
+      if (down) {
+        q.x = at + e / 2 - q.w / 2;
+        q.y = p.y + p.h + reach(p.depth);
+      } else {
+        q.y = at + e / 2 - q.h / 2;
+        q.x = side > 0 ? p.x + p.w + reach(p.depth) : p.x - reach(p.depth) - q.w;
+      }
+      at += e;
+      place(q, c.children, side);
+    });
+  };
+  const r = placed.get(root)!;
+  place(r, right, 1);
+  place(r, left, -1);
+
+  const all = nodes.map((n) => placed.get(n)!);
+  const x0 = Math.min(...all.map((p) => p.x));
+  const y0 = Math.min(...all.map((p) => p.y));
+  for (const p of all) {
+    p.x -= x0;
+    p.y -= y0;
+  }
+  return {
+    all,
+    down,
+    w: Math.max(...all.map((p) => p.x + p.w)),
+    h: Math.max(...all.map((p) => p.y + p.h)),
+  };
+});
+
+const ink = (T: Theme, c: string | undefined) => (c ? inkColor(c, T, T.accent) : T.accent);
+
+function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
+  if (!root) return '';
+  const T = ctx.theme;
+  const g = geometry(root, ctx);
+  const links: string[] = [];
+  const shapes: string[] = [];
+  const X = (v: number) => box.x + v;
+  const Y = (v: number) => box.y + v;
+  /** where a link meets a node: an edge's middle, or a plain node's underline end */
+  const anchor = (p: Placed, out: boolean): [number, number] => {
+    if (g.down) return [p.x + p.w / 2, out ? p.y + p.h : p.y];
+    const toRight = out ? p.side >= 0 : p.side < 0;
+    const x = toRight ? p.x + p.w : p.x;
+    return [x, p.shape === 'plain' ? p.y + p.h : p.y + p.h / 2];
+  };
+  for (const p of g.all) {
+    const c = ink(T, p.color);
+    if (p.parent) {
+      const out = anchor(p.parent, true);
+      // the root sends links from the side the child sits on
+      if (!g.down && p.parent.depth === 0) out[0] = p.side < 0 ? p.parent.x : p.parent.x + p.parent.w;
+      const [ax, ay] = out;
+      const [bx, by] = anchor(p, false);
+      const width = Math.max(1.4, 3.6 - p.depth * 0.7);
+      const d = g.down
+        ? `M${f(X(ax))},${f(Y(ay))}C${f(X(ax))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y(by))}`
+        : `M${f(X(ax))},${f(Y(ay))}C${f(X((ax + bx) / 2))},${f(Y(ay))} ${f(X((ax + bx) / 2))},${f(Y(by))} ${f(X(bx))},${f(Y(by))}`;
+      links.push(
+        `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(width)}" stroke-linecap="round" opacity="0.9"/>`,
+      );
+    }
+    const tc = p.color ? T.tone(p.color) : undefined;
+    const fill = p.depth === 0 && !tc ? T.node.fill : (tc?.fill ?? T.node.fill);
+    const stroke = p.depth === 0 && !tc ? T.accent : (tc?.stroke ?? T.node.stroke);
+    const text = p.shape === 'plain' ? T.node.text : (tc?.text ?? T.node.text);
+    const x = X(p.x);
+    const y = Y(p.y);
+    if (p.shape === 'plain')
+      shapes.push(
+        `<path d="M${f(x)},${f(y + p.h)}H${f(x + p.w)}" stroke="${c}" stroke-width="${f(Math.max(1.4, 3.6 - p.depth * 0.7))}" stroke-linecap="round"/>`,
+      );
+    else {
+      const rx = p.shape === 'pill' || p.shape === 'circle' ? p.h / 2 : Math.min(T.radius + 2, p.h / 2);
+      shapes.push(
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(p.w)}" height="${f(p.h)}" rx="${f(rx)}" fill="${fill}" stroke="${stroke}" stroke-width="${p.depth === 0 ? 2.5 : 1.5}"/>`,
+      );
+    }
+    const cy = p.shape === 'plain' ? y + p.h / 2 - ctx.fs * 0.05 : y + p.h / 2;
+    shapes.push(
+      `<text x="${f(x + p.w / 2)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(p.font)}"${p.weight !== 400 ? ` font-weight="${p.weight}"` : ''} xml:space="preserve">${tspans(parseInline(p.node.text), { text, sub: T.node.sub, stroke }, T)}</text>`,
+    );
+  }
+  return links.join('') + shapes.join('');
+}
+
+export const mindmapKind: PanelKind<MNode | null> = {
+  name: 'mindmap',
+  syntax: 'mindmap id "Title" [layout: both] { Root\\n  Branch [green]\\n    Leaf }',
+  options: { layout: ['both', 'right', 'left', 'down'], colors: ['branches', 'mono'] },
+  parse: parseMindmap,
+  measure(root, ctx) {
+    if (!root) return { w: 0, h: 0 };
+    const g = geometry(root, ctx);
+    return { w: g.w, h: g.h };
+  },
+  render: renderMindmap,
+  parts(root) {
+    if (!root) return [];
+    const nodes = walk(root);
+    const depth = new Map<MNode, number>([[root, 0]]);
+    for (const n of nodes) for (const c of n.children) depth.set(c, depth.get(n)! + 1);
+    return nodeParts(nodes).map((id, i) => ({
+      id,
+      label: nodes[i].text,
+      kind: depth.get(nodes[i]) === 0 ? 'root' : depth.get(nodes[i]) === 1 ? 'branch' : 'node',
+      tone: nodes[i].tone,
+    }));
+  },
+  editPart: recolor((body, id, tone, root) => {
+    if (!root) return null;
+    const nodes = walk(root);
+    const n = nodes[nodeParts(nodes).indexOf(id)];
+    if (!n) return null;
+    const out = [...body];
+    const line = body[n.line];
+    const m = line.match(/\s*\[([^\]]*)\]\s*$/);
+    const { color: _, ...rest } = readProps(m?.[1]);
+    const props = serializeProps(tone ? { color: tone, ...rest } : rest);
+    out[n.line] = (m ? line.slice(0, m.index) : line.trimEnd()) + (props ? ` [${props}]` : '');
+    return out;
+  }),
+  handles(root, box, ctx) {
+    if (!root) return [];
+    const g = geometry(root, ctx);
+    const out: PanelHandle[] = [];
+    for (const p of g.all) {
+      // the first child of each parent has nothing above it to make room from
+      if (!p.parent || p.parent.node.children[0] === p.node) continue;
+      if (p.parent.depth === 0 && p.parent.node.children.indexOf(p.node) > 0) {
+        const prev = g.all.find((q) => q.node === p.parent!.node.children[p.parent!.node.children.indexOf(p.node) - 1]);
+        // first node on the left side of a two-sided map
+        if (prev && prev.side !== p.side) continue;
+      }
+      out.push({
+        part: p.part,
+        x: box.x + (g.down ? p.x : p.side < 0 ? p.x + p.w : p.x),
+        y: box.y + p.y + p.h / 2,
+        axis: g.down ? 'x' : 'y',
+        title: `move ${p.node.text}`,
+      });
+    }
+    return out;
+  },
+};
+
+export const mindmap: YuhwaPlugin = {
+  name: 'mindmap',
+  panels: [mindmapKind],
+};

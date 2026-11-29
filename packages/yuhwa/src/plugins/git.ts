@@ -11,8 +11,8 @@
  *   }
  *
  * Commands:
- *   commit ["message"] [tag: v1, id: a1b2c3, tone: red, highlight | reverse]
- *   branch name [from <branch | commit id | tag>] [tone, order: 2, label: "…"]
+ *   commit ["message"] [tag: v1, id: a1b2c3, red, highlight | reverse]
+ *   branch name [from <branch | commit id | tag>] [color, order: 2, label: "…"]
  *   checkout name / switch name          (checkout -b name / switch -c name create)
  *   merge name ["message"] [tag: …]
  *   cherry-pick <commit id | tag | branch> ["message"] [tag: …]
@@ -23,8 +23,9 @@
  * moves one. Commits, lanes and bends can be dragged: see `commitParts`.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
+import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
-import { parseProps, unquote } from '../core/parse.ts';
+import { parseProps, setTrailingProp, unquote } from '../core/parse.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
 import { MONO, ramp } from '../core/theme.ts';
 
@@ -42,6 +43,8 @@ interface Commit {
   type?: CommitType;
   /** index of the commit this one was cherry-picked from */
   pick?: number;
+  /** body index of its line */
+  at: number;
 }
 
 interface Branch {
@@ -53,6 +56,8 @@ interface Branch {
   /** lane position; lanes without one keep creation order */
   order?: number;
   head: number; // last commit, -1 before the first
+  /** body index of its `branch` line; main has none */
+  at?: number;
 }
 
 interface Graph {
@@ -73,7 +78,7 @@ const MERGE_RE = new RegExp(String.raw`^merge\s+(${NAME})(?:\s+(.*?))?${PROPS}$`
 const PICK_RE = new RegExp(String.raw`^cherry-pick\s+(\S+?)(?:\s+(.*?))?${PROPS}$`, 'u');
 const TAG_RE = /^tag\s+(\S+)$/;
 
-/** `tag: v1, red, highlight` → { tag: 'v1', tone: 'red', type: 'highlight' }: the core prop reader plus commit types */
+/** `tag: v1, red, highlight` → { tag: 'v1', color: 'red', type: 'highlight' }: the core prop reader plus commit types */
 function readProps(s: string | undefined): Record<string, string> {
   const p = parseProps(s ?? '');
   for (const t of TYPES)
@@ -96,14 +101,14 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
     const i = commits.findIndex((c) => c.id === name || c.tags.includes(name));
     return i >= 0 ? i : undefined;
   };
-  const add = (c: Omit<Commit, 'lane' | 'tags'>, p: Record<string, string>, i: number) => {
+  const add = (c: Omit<Commit, 'lane' | 'tags' | 'at'>, p: Record<string, string>, i: number) => {
     let type = p.type as CommitType | undefined;
     if (type && !TYPES.includes(type)) {
       warn(i, `git: unknown commit type "${type}" (use ${TYPES.join(', ')})`);
       type = undefined;
     }
     if (p.id && commits.some((x) => x.id === p.id)) warn(i, `git: commit id "${p.id}" is used twice`);
-    commits.push({ ...c, lane: cur.lane, tags: p.tag ? [p.tag] : [], id: p.id, tone: p.tone, type });
+    commits.push({ ...c, lane: cur.lane, tags: p.tag ? [p.tag] : [], id: p.id, tone: p.color, type, at: i });
     cur.head = commits.length - 1;
   };
   body.forEach((raw, i) => {
@@ -125,9 +130,10 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
         name: m[1],
         lane: branches.length,
         head,
-        tone: p.tone,
+        tone: p.color,
         label: p.label,
         order: Number.isFinite(order) ? order : undefined,
+        at: i,
       };
       branches.push(b);
       cur = b;
@@ -195,14 +201,14 @@ function commitParts(g: Graph): string[] {
 /** measure, handles and render ask for the same geometry within one layout; keep the last one */
 const memo = new WeakMap<Graph, { key: string; theme: PanelCtx['theme']; measure: PanelCtx['measure']; G: Geo }>();
 
-function geometry(g: Graph, ctx: PanelCtx): Geo {
+const geometry = perPass(function geometry(g: Graph, ctx: PanelCtx): Geo {
   const key = JSON.stringify([ctx.fs, ctx.props, ctx.offsets]);
   const hit = memo.get(g);
   if (hit && hit.key === key && hit.theme === ctx.theme && hit.measure === ctx.measure) return hit.G;
   const G = computeGeometry(g, ctx);
   memo.set(g, { key, theme: ctx.theme, measure: ctx.measure, G });
   return G;
-}
+});
 
 /** everything measured once, shared by measure, render and handles; positions relative to the box */
 function computeGeometry(g: Graph, ctx: PanelCtx) {
@@ -384,7 +390,7 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
   const { fs, r } = G;
   // the panel's own fill, so dots and text halos blend in
   const bg =
-    (ctx.props.tone && T.groupTone(ctx.props.tone)?.fill) ||
+    (ctx.props.color && T.groupTone(ctx.props.color)?.fill) ||
     [T.group.fill, T.background, T.node.fill].find((c) => c && c !== 'none')!;
   const ink = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
   const out: string[] = [];
@@ -489,6 +495,24 @@ export const gitKind: PanelKind<Graph> = {
     'git id "Title" [direction: down] { commit "msg" [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
   parse: parseGit,
   options: { direction: ['right', 'down'] },
+  parts: (g) => [
+    ...g.branches
+      .filter((b) => b.at !== undefined)
+      .map((b) => ({ id: b.name, label: b.label ?? b.name, kind: 'branch', tone: b.tone })),
+    ...commitParts(g).map((id, i) => ({
+      id,
+      label: g.commits[i].msg || id,
+      kind: 'commit',
+      tone: g.commits[i].tone,
+    })),
+  ],
+  editPart: recolor((body, id, tone, g) => {
+    const at = g.branches.find((b) => b.name === id)?.at ?? g.commits[commitParts(g).indexOf(id)]?.at;
+    if (at === undefined) return null;
+    const out = [...body];
+    out[at] = setTrailingProp(body[at], 'color', tone);
+    return out;
+  }),
   measure(g, ctx) {
     if (!g.commits.length) return { w: 0, h: 0 };
     const G = geometry(g, ctx);

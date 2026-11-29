@@ -77,7 +77,7 @@ const HOME = (origin: string) => `<!doctype html><meta charset="utf-8"><title>yu
 <li><code>GET /llms.txt</code> language reference for AI tools</li>
 </ul>
 <p>Input may be yuhwa, a Mermaid flowchart or JSON.</p>
-<p><img src="/svg?src=${encodeURIComponent('user "You" [shape: circle, tone: purple] -> svc "yuhwa" [tone: blue] -> svg "SVG" [tone: green]: render')}" alt="example"></p>`;
+<p><img src="/svg?src=${encodeURIComponent('user "You" [shape: circle, color: purple] -> svc "yuhwa" [blue] -> svg "SVG" [green]: render')}" alt="example"></p>`;
 
 export function handler(req: IncomingMessage, res: ServerResponse): void {
   res.setHeader('access-control-allow-origin', '*');

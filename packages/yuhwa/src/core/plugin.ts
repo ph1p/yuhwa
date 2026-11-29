@@ -9,9 +9,9 @@
  *   use({ name: 'my-plugin', rows: [myRow], themes: [myTheme] });
  */
 import type { Measure } from './measure.ts';
-import type { Diagram, Box, Props, Layout, PanelHandle, Point } from './types.ts';
+import type { Diagram, Box, Props, Layout, PanelHandle, PanelPart, PartEdit, PartChange, Point } from './types.ts';
 import type { InkColors } from './inline.ts';
-import { registerTheme, type Theme } from './theme.ts';
+import { registerTheme, type Theme, type ThemeInput } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, ENUMS, BOOLS, NUMBERS } from './lint.ts';
 import { KNOWN_SETTINGS, PANELS, STATEMENTS, TRANSFORMS } from './parse.ts';
 import { SHAPE_KINDS, MARKER_KINDS, AFTER_LAYOUT, POST_RENDER, type ShapeKind, type MarkerKind } from './extend.ts';
@@ -108,8 +108,22 @@ export interface PanelKind<P = any> {
    * `render` get it back as `ctx.offsets[part]`.
    */
   handles?(data: P, box: Box, ctx: PanelCtx): PanelHandle[];
-  /** header props an editor offers as a select, e.g. `{ direction: ['right', 'down'] }` */
+  /**
+   * header props an editor offers, e.g. `{ direction: ['right', 'down'] }`:
+   * a select of the values, or a text field for an empty list
+   */
   options?: Record<string, string[]>;
+  /** the parts an editor lists with a colour picker */
+  parts?(data: P): PanelPart[];
+  /**
+   * the body after one edit to a part (see `PanelPart.fields` and
+   * `actions`; `color` is always a field), with the id the edited part has
+   * afterwards; null when the edit does not apply. `recolor` builds one for
+   * kinds whose parts only take a colour.
+   */
+  editPart?(body: string[], edit: PartEdit, data: P): PartChange | null;
+  /** names what `editPart({ op: 'add' })` adds at the top level, e.g. `column` */
+  adds?: string;
 }
 
 /**
@@ -131,7 +145,7 @@ export interface StatementKind {
 
 export interface YuhwaPlugin {
   name: string;
-  themes?: Theme[];
+  themes?: ThemeInput[];
   rows?: RowKind[];
   frames?: FrameKind[];
   decorations?: Decoration[];
@@ -163,6 +177,36 @@ export interface Registry {
   frames: Map<string, FrameKind>;
   decorations: Decoration[];
   panels: Map<string, PanelKind>;
+}
+
+/**
+ * `fn` computed once per panel per layout pass: `measure`, `render` and
+ * `handles` share one ctx, so a plugin's geometry wrapped in this is worked
+ * out (and its text measured) once instead of three times.
+ */
+export function perPass<D, G>(fn: (data: D, ctx: PanelCtx) => G): (data: D, ctx: PanelCtx) => G {
+  const cache = new WeakMap<PanelCtx, { data: D; g: G }>();
+  return (data, ctx) => {
+    const hit = cache.get(ctx);
+    if (hit?.data === data) return hit.g;
+    const g = fn(data, ctx);
+    cache.set(ctx, { data, g });
+    return g;
+  };
+}
+
+/**
+ * an `editPart` for kinds whose parts only take a colour: `fn` gets the part
+ * id and the tone (a tone name or `#hex`; null removes it)
+ */
+export function recolor<P>(
+  fn: (body: string[], id: string, tone: string | null, data: P) => string[] | null,
+): (body: string[], edit: PartEdit, data: P) => PartChange | null {
+  return (body, edit, data) => {
+    if (edit.op !== 'set' || edit.key !== 'color') return null;
+    const out = fn(body, edit.id, edit.value || null, data);
+    return out && { body: out, id: edit.id };
+  };
 }
 
 /** everything registered through `use` */

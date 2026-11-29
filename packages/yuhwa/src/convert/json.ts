@@ -7,8 +7,8 @@
  *
  * {
  *   "title": "Checkout", "direction": "right", "theme": "paper",
- *   "classes": { "svc": { "tone": "blue" } },
- *   "groups": [{ "id": "core", "label": "Core", "tone": "blue" }],
+ *   "classes": { "svc": { "color": "blue" } },
+ *   "groups": [{ "id": "core", "label": "Core", "color": "blue" }],
  *   "nodes": [{ "id": "api", "label": "API", "group": "core", "class": "svc", "shape": "pill" }],
  *   "edges": [{ "from": "api", "to": ["db", "cache"], "label": "SQL", "arrow": "-->", "flow": true }]
  * }

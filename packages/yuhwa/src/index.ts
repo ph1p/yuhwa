@@ -62,7 +62,7 @@ export function toSource(input: string | DiagramJSON): {
         {
           line: 1,
           severity: 'error',
-          message: `Mermaid "${other}" is not supported; yuhwa converts Mermaid flowcharts (graph/flowchart) only`,
+          message: `Mermaid "${other}" is not supported; yuhwa has no equivalent for it`,
         },
       ],
     };
@@ -91,17 +91,25 @@ export {
   parse,
   parseProps,
   serializeProps,
+  setTrailingProp,
+  splitTrailingProps,
   joinPath,
   isYuhwaPath,
   KNOWN_SETTINGS,
+  SETTING_VALUES,
   PANELS,
+  lex,
   type ParseOptions,
+  type Tok,
+  type TokKind,
+  type LexedLine,
 } from './core/parse.ts';
 export { layout, groupPath, GRID } from './core/layout.ts';
 export { renderSvg } from './core/render.ts';
-export { THEMES, THEME_NAMES, TONES, getTheme } from './core/theme.ts';
+export { THEMES, THEME_NAMES, TONES, getTheme, isToneOrHex } from './core/theme.ts';
 export { SHAPES } from './core/shapes.ts';
-export { formatLayout, writeLayout, setProp, setLabel, setSetting } from './core/edit.ts';
+export { dashFor, lineStyle, type LineStyle } from './core/style.ts';
+export { formatLayout, writeLayout, setProp, setLabel, setSetting, setPartTone, editPart } from './core/edit.ts';
 export { approxMeasure, canvasMeasure } from './core/measure.ts';
 export type * from './core/types.ts';
 export {
@@ -114,11 +122,13 @@ export {
 } from './markdown.ts';
 export { fromJSON, type DiagramJSON, type JsonResult } from './convert/json.ts';
 export { fromMermaid, isMermaid, type ConvertResult } from './convert/mermaid.ts';
-export { lint, NODE_PROPS, EDGE_PROPS, GROUP_PROPS } from './core/lint.ts';
+export { lint, NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, BOOLS, NUMBERS } from './core/lint.ts';
 export { GUIDE } from './core/guide.ts';
 export {
   use,
   registry,
+  perPass,
+  recolor,
   type YuhwaPlugin,
   type StatementKind,
   type ShapeKind,
@@ -145,4 +155,5 @@ export {
   git,
 } from './plugins/index.ts';
 export { parseInline, renderSegs, segsW, tspans, type Seg, type InkColors } from './core/inline.ts';
-export { registerTheme, ramp, RAMPS } from './core/theme.ts';
+export { registerTheme, ramp, RAMPS, type ThemeInput } from './core/theme.ts';
+export { renderHead } from './core/extend.ts';

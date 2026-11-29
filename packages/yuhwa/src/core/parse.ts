@@ -1,7 +1,7 @@
 import { lint, didYouMean } from './lint.ts';
 import { dedent } from './inline.ts';
 import type { PanelKind, StatementKind } from './plugin.ts';
-import { TONES, THEMES } from './theme.ts';
+import { TONES, THEMES, isColor } from './theme.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import type {
@@ -18,16 +18,16 @@ import type {
   LabelRef,
 } from './types.ts';
 
-type TokKind = 'ident' | 'string' | 'props' | 'arrow' | 'class' | 'number' | 'punct' | 'word';
+export type TokKind = 'ident' | 'string' | 'props' | 'arrow' | 'class' | 'number' | 'punct' | 'word';
 
-interface Tok {
+export interface Tok {
   kind: TokKind;
   value: string;
   start: number;
   end: number;
 }
 
-interface LexedLine {
+export interface LexedLine {
   tokens: Tok[];
   /** index where a trailing comment starts (or line length) */
   codeEnd: number;
@@ -54,6 +54,8 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'panels',
   'panel-gap',
   'wrap',
+  'edge-color',
+  'edge-width',
 ]);
 
 /** panel kinds by keyword, filled by `use` (see plugin.ts) */
@@ -65,10 +67,10 @@ export const TRANSFORMS: ((d: Diagram) => void)[] = [];
 
 /** Mermaid-style direction names are accepted too */
 /** settings with a fixed set of values; `theme` is checked against the registered themes */
-const SETTING_VALUES: Record<string, string[]> = {
+export const SETTING_VALUES: Record<string, string[]> = {
   direction: ['right', 'down', 'left', 'up'],
   curve: ['smooth', 'orthogonal', 'straight'],
-  panels: ['row', 'column', 'grid'],
+  panels: ['row', 'column', 'grid', 'wrap'],
 };
 const DIRECTION_ALIASES: Record<string, string> = { lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' };
 const TONE_SET = new Set([...TONES, 'violet']);
@@ -122,7 +124,8 @@ function unescape(s: string): string {
   return s.replace(/\\(n|t|"|'|\\)/g, (_, c: string) => (c === 'n' ? '\n' : c === 't' ? '\t' : c));
 }
 
-function lex(line: string): LexedLine {
+/** Split one source line into tokens (strings, `[...]` props, ids, classes, arrows, …). */
+export function lex(line: string): LexedLine {
   const tokens: Tok[] = [];
   let i = 0;
   const n = line.length;
@@ -212,11 +215,19 @@ function nodeProps(tok: Tok, id: string, li: number, warn: (line: number, msg: s
   return parseProps(tok.value);
 }
 
+/** a prop name as written → its canonical key: `tone` is the old name of `color` */
+export const propKey = (k: string): string => {
+  const key = k.trim().toLowerCase();
+  return key === 'tone' ? 'color' : key;
+};
+
 export function parseProps(raw: string): Props {
   const out: Props = {};
   const parts: string[] = [];
   let cur = '';
   let q: string | null = null;
+  // commas inside `rgb(…)` / `hsl(…)` do not split
+  let depth = 0;
   for (let i = 0; i < raw.length; i++) {
     const c = raw[i];
     if (q) {
@@ -226,7 +237,13 @@ export function parseProps(raw: string): Props {
     } else if (c === '"' || c === "'") {
       q = c;
       cur += c;
-    } else if (c === ',' || c === ';') {
+    } else if (c === '(') {
+      depth++;
+      cur += c;
+    } else if (c === ')') {
+      depth = Math.max(0, depth - 1);
+      cur += c;
+    } else if ((c === ',' || c === ';') && !depth) {
       parts.push(cur);
       cur = '';
     } else cur += c;
@@ -238,14 +255,15 @@ export function parseProps(raw: string): Props {
     const colon = p.indexOf(':');
     if (colon < 0) {
       const k = p.toLowerCase();
-      // a bare value names its key: [blue] == [tone: blue], [cylinder] == [shape: cylinder]
-      if (TONE_SET.has(k)) out.tone = k;
+      // a bare value names its key: [blue] == [color: blue], [cylinder] == [shape: cylinder]
+      if (TONE_SET.has(k)) out.color = k;
       else if (isShape(k)) out.shape = k;
       else if (CURVES.has(k)) out.curve = k;
+      else if (isColor(p)) out.color = p;
       else out[k] = 'true';
       continue;
     }
-    const key = p.slice(0, colon).trim().toLowerCase();
+    const key = propKey(p.slice(0, colon));
     let value = p.slice(colon + 1).trim();
     if (/^(["']).*\1$/s.test(value)) value = unescape(value.slice(1, -1));
     out[key] = value;
@@ -253,10 +271,40 @@ export function parseProps(raw: string): Props {
   return out;
 }
 
+/** a `[props]` group ending a line; `[[x]]` (an inline chip) is not one */
+const TRAILING_PROPS = /\s*(?<!\[)\[([^[\]]*)\]\s*$/;
+
+/**
+ * `text [props]` → the text before the bracket and its props. `accept` may
+ * refuse a bracket (it then stays part of the text), e.g. one whose keys
+ * the statement does not know.
+ */
+export function splitTrailingProps(text: string, accept?: (p: Props) => boolean): [string, Props] {
+  const m = text.match(TRAILING_PROPS);
+  const p = m ? parseProps(m[1]) : undefined;
+  return p && (!accept || accept(p)) ? [text.slice(0, m!.index), p] : [text, {}];
+}
+
+/**
+ * Set or remove one prop in the `[...]` at the end of a line, adding or
+ * dropping the brackets as needed: `commit "x" [tag: v1]` → `commit "x" [tag: v1, red]`.
+ */
+export function setTrailingProp(line: string, name: string, value: string | null): string {
+  const key = propKey(name);
+  const [rest, props] = splitTrailingProps(line);
+  if (value === null) delete props[key];
+  else props[key] = value;
+  const head = rest.replace(/\s+$/, '');
+  const s = serializeProps(props);
+  return s ? `${head} [${s}]` : head;
+}
+
 export function serializeProps(props: Props): string {
   return Object.entries(props)
     .map(([k, v]) => {
-      if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k)) return k;
+      if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k) && !isColor(k)) return k;
+      // a colour goes bare: [red], [#f80], [rgb(1, 2, 3)]
+      if (k === 'color' && isColor(v) && !isShape(v) && !CURVES.has(v.toLowerCase()) && !/[;[\]]/.test(v)) return v;
       const needsQuote = /[,;[\]]|^\s|\s$|^$/.test(v) || v.includes('\n');
       return `${k}: ${needsQuote ? JSON.stringify(v) : v}`;
     })
@@ -559,7 +607,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
         p.data = PANELS.get(p.kind)!.parse(p.body, p.props, (i, msg) =>
           warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
         );
-      } else top.lines!.push(raw);
+      } else top.lines!.push(raw.slice(0, lex(raw).codeEnd).trimEnd()); // plugins never see comments
       return;
     }
 
@@ -613,7 +661,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       return;
     }
 
-    // export api, .svc  |  export api "API" [tone: blue]  |  export group g { ... }
+    // export api, .svc  |  export api "API" [blue]  |  export group g { ... }
     if (
       t[0].kind === 'ident' &&
       t[0].value === 'export' &&
@@ -797,7 +845,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 
     // key: value
     if (t[0].kind === 'ident' && t[1]?.kind === 'punct' && t[1].value === ':') {
-      const key = t[0].value.toLowerCase();
+      const key = propKey(t[0].value);
       let value = raw.slice(t[1].end, codeEnd).trim();
       if (/^(["']).*\1$/.test(value)) value = unescape(value.slice(1, -1));
       // indented under a declaration: a prop of it; directly inside a group: a prop of the group

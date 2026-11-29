@@ -1,13 +1,12 @@
-import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout, Point } from './types.ts';
+import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout } from './types.ts';
 import { shapePath, shapeDetail, textOffset } from './shapes.ts';
-import { effectiveProps } from './style.ts';
-import { headSize } from './route.ts';
-import { MARKER_KINDS, POST_RENDER } from './extend.ts';
-import { GRID, GROUP_PAD, PANEL_PAD, panelCtx, panelHead, titleBlock } from './layout.ts';
+import { effectiveProps, resolvePanelStyle } from './style.ts';
+import { POST_RENDER, renderHead } from './extend.ts';
+import { GRID, GROUP_PAD, PANEL_PAD, panelHead, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
 import { parseInline, plain, tspans } from './inline.ts';
 import { registry } from './plugin.ts';
-import { approxMeasure, type Measure } from './measure.ts';
+import type { Measure } from './measure.ts';
 
 export interface RenderOptions {
   /** prefix for ids inside the SVG, so several diagrams can live on one page */
@@ -55,7 +54,10 @@ export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): stri
   const plainTitle = title && plain(parseInline(title));
   const desc = describe(d);
   const flows = L.edges.some((e) => e.style.flow);
-  const shadow = T.shadow && [...L.nodes.values()].some((n) => n.style.shadow);
+  const shadow =
+    T.shadow &&
+    ([...L.nodes.values()].some((n) => n.style.shadow) ||
+      !!L.panels?.some((p) => p.decl.props.shadow && p.decl.props.shadow !== 'false'));
 
   out.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(B.x)} ${f(B.y)} ${f(B.w)} ${f(B.h)}"` +
@@ -129,34 +131,34 @@ export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): stri
   for (const e of L.edges) if (e.label) out.push(renderEdgeLabel(e, L));
   out.push('</g>');
   if (L.panels?.length)
-    out.push(`<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure)).join('')}</g>`);
+    out.push(
+      `<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadow ? `${id}-sh` : null)).join('')}</g>`,
+    );
   out.push('</svg>');
   let svg = out.join('');
   for (const hook of POST_RENDER) svg = hook(svg, d, L);
   return svg;
 }
 
-function renderPanel(p: LaidPanel, L: Layout, measure: RenderOptions['measure']): string {
-  const T = L.theme;
+function renderPanel(p: LaidPanel, L: Layout, measure: RenderOptions['measure'], shadow: string | null): string {
+  const base = L.theme;
   const kind = registry.panels.get(p.decl.kind);
   if (!kind) return '';
+  const T = p.ctx.theme;
+  const s = resolvePanelStyle(p.decl.props, T, base);
   const { box } = p;
-  const props = p.decl.props;
-  const tone = props.tone ? T.groupTone(props.tone) : undefined;
-  const fill = tone?.fill ?? T.group.fill;
-  const stroke = tone?.stroke ?? T.group.stroke;
-  const framed = props.frame !== 'false' && props.frame !== 'none';
   const head = panelHead(p.decl.label, T);
   const out: string[] = [`<g${attr('data-panel', p.decl.id)}${attr('class', `panel panel-${p.decl.kind}`)}>`];
-  if (framed)
+  if (s.framed)
     out.push(
-      `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="${f(Math.min(14, T.radius + 4))}" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`,
+      `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="${f(s.radius)}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${f(s.width)}"${attr('stroke-dasharray', s.dash)}${s.shadow && shadow ? ` filter="url(#${shadow})"` : ''}/>`,
     );
   if (p.decl.label)
     out.push(
-      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(T.fontSize * 1.05)}" font-weight="650" fill="${tone?.text ?? T.title}" xml:space="preserve">${tspans(parseInline(p.decl.label), { text: tone?.text ?? T.title, sub: T.node.sub, stroke: T.node.stroke }, T)}</text>`,
+      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(T.fontSize * 1.05)}" font-weight="650" fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), { text: s.text, sub: T.node.sub, stroke: T.node.stroke }, T)}</text>`,
     );
-  out.push(kind.render(p.decl.data, p.inner, panelCtx(p.decl, p.offsets, T, measure ?? approxMeasure)));
+  // layout's ctx, so the plugin's per-pass geometry is reused
+  out.push(kind.render(p.decl.data, p.inner, !measure || measure === p.ctx.measure ? p.ctx : { ...p.ctx, measure }));
   out.push('</g>');
   return out.join('');
 }
@@ -217,32 +219,6 @@ function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
   for (const h of e.heads) parts.push(renderHead(h.at, h.angle, h.kind, s.stroke, s.width));
   parts.push('</g>');
   return parts.join('');
-}
-
-function renderHead(at: Point, angle: number, kind: string, color: string, w: number): string {
-  const L = headSize(w);
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  // local frame: x points along travel direction (towards tip), y perpendicular
-  const P = (x: number, y: number) => `${f(at.x + x * cos - y * sin)},${f(at.y + x * sin + y * cos)}`;
-  switch (kind) {
-    case 'arrow':
-      return `<path d="M${P(0, 0)}L${P(-L, L * 0.5)}Q${P(-L * 0.78, 0)} ${P(-L, -L * 0.5)}Z" fill="${color}" stroke="${color}" stroke-width="${f(w * 0.5)}" stroke-linejoin="round"/>`;
-    case 'open':
-      return `<path d="M${P(-L * 0.95, L * 0.55)}L${P(0, 0)}L${P(-L * 0.95, -L * 0.55)}" fill="none" stroke="${color}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    case 'dot': {
-      const r = L * 0.36;
-      return `<circle cx="${P(-r, 0).split(',')[0]}" cy="${P(-r, 0).split(',')[1]}" r="${f(r)}" fill="${color}"/>`;
-    }
-    case 'diamond':
-      return `<path d="M${P(0, 0)}L${P(-L * 0.8, L * 0.45)}L${P(-L * 1.6, 0)}L${P(-L * 0.8, -L * 0.45)}Z" fill="${color}"/>`;
-    case 'bar':
-      return `<path d="M${P(-4, L * 0.6)}L${P(-4, -L * 0.6)}" stroke="${color}" stroke-width="${f(w * 1.2)}" stroke-linecap="round"/>`;
-    default: {
-      const m = MARKER_KINDS.get(kind);
-      return m ? m.render(at, angle, { color, width: w, size: L }) : '';
-    }
-  }
 }
 
 function renderEdgeLabel(e: LaidEdge, L: Layout): string {

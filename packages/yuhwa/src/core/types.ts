@@ -1,3 +1,4 @@
+import type { PanelCtx } from './plugin.ts';
 import type { Theme } from './theme.ts';
 import type { TextBlock } from './layout.ts';
 export type Direction = 'right' | 'down' | 'left' | 'up';
@@ -186,6 +187,42 @@ export interface PanelDecl {
   labelRef?: LabelRef;
 }
 
+/** a part of a panel an editor offers a colour for */
+export interface PanelPart {
+  id: string;
+  label: string;
+  /** what it is, for grouping: `participant`, `message`, `event`, … */
+  kind: string;
+  tone?: string;
+  /**
+   * what an editor can set through the kind's `editPart`, by key: a select
+   * of the values, or a text field for an empty list. `text` is the part's
+   * own text.
+   */
+  fields?: Record<string, string[]>;
+  /** the current value of each field */
+  values?: Props;
+  /** the moves `editPart` takes for this part */
+  actions?: PartAction[];
+  /** what its `add` action adds, e.g. `card` */
+  adds?: string;
+}
+
+/** `add` on a part adds a child (a card to a column) */
+export type PartAction = 'up' | 'down' | 'remove' | 'add';
+
+/** one edit to a panel part; `add` without an id adds a top-level part */
+export type PartEdit =
+  | { op: 'set'; id: string; key: string; value: string | null }
+  | { op: 'up' | 'down' | 'remove'; id: string }
+  | { op: 'add'; id?: string };
+
+/** a panel body after a part edit, and the id the edited (or added) part has now */
+export interface PartChange {
+  body: string[];
+  id?: string;
+}
+
 export interface LaidPanel {
   decl: PanelDecl;
   /** outer box including the frame and title */
@@ -194,6 +231,8 @@ export interface LaidPanel {
   inner: Box;
   /** this panel's part offsets from the layout block */
   offsets: Record<string, Point>;
+  /** what the plugin got in `measure`; `render` and `handles` get the same one */
+  ctx: PanelCtx;
   /** draggable points reported by the panel plugin, in diagram coordinates; computed on first read */
   readonly handles: PanelHandle[];
 }

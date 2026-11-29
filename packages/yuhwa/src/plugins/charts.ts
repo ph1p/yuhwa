@@ -2,13 +2,14 @@
  * Chart rows for card bodies.
  *
  *   bars: 3 5 4 8 6               small bar chart
- *   bars green: 3 5 4 8 6         … in a tone
+ *   bars green: 3 5 4 8 6         … in a colour
  *   spark: 3 5 4 8 6              sparkline with a soft area
  *   progress: 72% Disk            labelled progress bar
  *   progress amber: 9/12 Tasks    fractions work too
  *   stat: 99.9% uptime | 42ms p95 KPI columns (value, then label)
  */
 import type { YuhwaPlugin, RowKind, RowPaint } from '../core/plugin.ts';
+import { COLOR_TOKEN } from '../core/theme.ts';
 import { esc, f, inkColor, parseInline, segsW, renderSegs, textEl, type Seg } from '../core/inline.ts';
 
 const nums = (s: string) =>
@@ -19,8 +20,8 @@ const nums = (s: string) =>
 
 const toneOf = (c: string | undefined, ctx: RowPaint) => inkColor(c, ctx.theme, ctx.theme.accent);
 
-/** `name [tone]: rest` */
-const head = (name: string, line: string) => line.match(new RegExp(`^${name}(?:\\s+([#\\w-]+))?:\\s*(.*)$`));
+/** `name [color]: rest`: a palette name, `#hex`, `rgb(…)`, `hsl(…)` or CSS name */
+const head = (name: string, line: string) => line.match(new RegExp(`^${name}(?:\\s+(${COLOR_TOKEN}))?:\\s*(.*)$`));
 
 // ---- bars ---------------------------------------------------------------------
 
@@ -32,7 +33,7 @@ interface BarsRow {
 
 const bars: RowKind<BarsRow> = {
   kind: 'bars',
-  syntax: 'bars [tone]: 3 5 4 8 6',
+  syntax: 'bars [color]: 3 5 4 8 6',
   parse(line) {
     const m = head('bars', line);
     return m ? { kind: 'bars', values: nums(m[2]), color: m[1] } : null;
@@ -63,7 +64,7 @@ interface SparkRow {
 
 const spark: RowKind<SparkRow> = {
   kind: 'spark',
-  syntax: 'spark [tone]: 3 5 4 8 6',
+  syntax: 'spark [color]: 3 5 4 8 6',
   parse(line) {
     const m = head('spark', line);
     return m ? { kind: 'spark', values: nums(m[2]), color: m[1] } : null;
@@ -104,7 +105,7 @@ interface ProgressRow {
 
 const progress: RowKind<ProgressRow> = {
   kind: 'progress',
-  syntax: 'progress [tone]: 72% Label',
+  syntax: 'progress [color]: 72% Label',
   parse(line) {
     const m = head('progress', line);
     if (!m) return null;
@@ -150,7 +151,7 @@ const STAT_BIG = 1.75;
 
 const stat: RowKind<StatRow> = {
   kind: 'stat',
-  syntax: 'stat [tone]: 99.9% uptime | 42ms p95',
+  syntax: 'stat [color]: 99.9% uptime | 42ms p95',
   parse(line) {
     const m = head('stat', line);
     if (!m) return null;

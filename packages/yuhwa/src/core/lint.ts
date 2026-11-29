@@ -5,19 +5,18 @@
  */
 import type { Diagram, Props } from './types.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
-import { TONES } from './theme.ts';
+import { THEME_NAMES, TONES, isColor } from './theme.ts';
+import { LINE_STYLES } from './style.ts';
 
-const LINE_STYLES = ['solid', 'dashed', 'dotted'];
 const CURVES = ['smooth', 'orthogonal', 'straight'];
 const HEADS = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
 const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
 
 export const NODE_PROPS: string[] = [
   'shape',
-  'tone',
+  'color',
   'fill',
   'stroke',
-  'color',
   'text',
   'sub',
   'sub-color',
@@ -48,7 +47,6 @@ export const EDGE_PROPS: string[] = [
   'width',
   'color',
   'stroke',
-  'tone',
   'curve',
   'head',
   'tail',
@@ -70,10 +68,9 @@ export const EDGE_PROPS: string[] = [
   'length',
 ];
 export const GROUP_PROPS: string[] = [
-  'tone',
+  'color',
   'fill',
   'stroke',
-  'color',
   'text',
   'border-style',
   'dashed',
@@ -82,9 +79,26 @@ export const GROUP_PROPS: string[] = [
   'caps',
 ];
 
+/** frame props every panel takes, next to the plugin's own */
+export const PANEL_PROPS: string[] = [
+  'color',
+  'theme',
+  'background',
+  'fill',
+  'border',
+  'stroke',
+  'text',
+  'border-width',
+  'border-style',
+  'radius',
+  'shadow',
+  'frame',
+  'edge-color',
+  'edge-width',
+];
+
 /** allowed values for enum-like props */
 export const ENUMS: Record<string, string[]> = {
-  tone: [...TONES, 'violet'],
   shape: [...SHAPES, ...Object.keys(SHAPE_ALIASES)],
   'border-style': LINE_STYLES,
   style: LINE_STYLES,
@@ -96,6 +110,8 @@ export const ENUMS: Record<string, string[]> = {
   enter: SIDES,
   'to-side': SIDES,
 };
+/** props whose value must be a colour */
+const COLOR_PROPS = ['color'];
 export const BOOLS: string[] = [
   'dashed',
   'dotted',
@@ -173,8 +189,13 @@ function checkProps(
     const opts = ENUMS[k];
     // free text may follow an enum word: `frame: browser example.com`
     const word = k === 'frame' ? v.trim().split(/\s+/)[0].toLowerCase() : v.toLowerCase();
-    if (opts && !opts.includes(word)) {
-      const shown = k === 'shape' ? SHAPES : k === 'tone' ? TONES : opts;
+    if (COLOR_PROPS.includes(k) && !isColor(v))
+      warn(
+        line,
+        `Unknown ${k} "${v}"${didYouMean(v, TONES) || `: use a palette name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`}`,
+      );
+    else if (opts && !opts.includes(word)) {
+      const shown = k === 'shape' ? SHAPES : opts;
       warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || ` (use one of: ${shown.join(', ')})`}`);
     } else if (BOOLS.includes(k) && !['true', 'false'].includes(v))
       warn(line, `${k} expects true or false, got "${v}"`);
@@ -196,6 +217,27 @@ export function lint(d: Diagram): void {
   }
   for (const g of d.groups.values())
     if (g.ref) checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, g.ref.propLines);
+  for (const p of d.panels) {
+    if (!p.ref) continue;
+    const line = p.lines?.[0] ?? p.ref.line;
+    const pp = p.props;
+    if (pp.theme && !THEME_NAMES.includes(pp.theme))
+      warn(
+        line,
+        `Unknown theme "${pp.theme}"${didYouMean(pp.theme, THEME_NAMES) || ` (themes: ${THEME_NAMES.join(', ')})`}`,
+      );
+    for (const k of ['background', 'fill', 'stroke', 'text', 'edge-color'])
+      if (pp[k] && !['none', 'transparent'].includes(pp[k]) && !isColor(pp[k]))
+        warn(
+          line,
+          `Unknown ${k} "${pp[k]}"${didYouMean(pp[k], TONES) || ': use a palette name, #hex, rgb(), hsl() or a CSS colour name'}`,
+        );
+    const b = pp.border;
+    if (b && !['none', 'false'].includes(b) && !isColor(b) && !Number.isFinite(parseFloat(b)))
+      warn(line, `border takes a colour, a width or none, got "${b}"`);
+    if (pp['border-style'] && !LINE_STYLES.includes(pp['border-style']))
+      warn(line, `Unknown border-style "${pp['border-style']}" (use one of: ${LINE_STYLES.join(', ')})`);
+  }
   const any = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
   for (const [c, props] of Object.entries(d.classes)) {
     const line = d.classLines?.[c];

@@ -8,7 +8,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "yuhwa": "workspace:*"
+    "yuhwa": "workspace:*",
+    "yuhwa-lsp": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

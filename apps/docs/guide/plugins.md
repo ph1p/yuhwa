@@ -22,7 +22,7 @@ small, and you can add your own pieces the same way.
 
 ## Charts
 
-Each row takes an optional tone after its keyword: `bars green: …`.
+Each row takes an optional colour after its keyword: `bars green: …`.
 
 ```yuhwa
 theme: midnight
@@ -77,7 +77,7 @@ app -> cli -> prefs
 | item | swatch |
 | --- | --- |
 | `.svc Service` | a small node styled like the class |
-| `red Deprecated` | a tone (or any colour) swatch |
+| `red Deprecated` | a colour swatch |
 | `--> async` | an arrow; any arrow from the [edge table](./syntax#arrows) |
 
 ```yuhwa
@@ -137,7 +137,7 @@ A plugin can provide any of these:
 
 | field | what it is |
 | --- | --- |
-| `themes` | `Theme` objects, selectable with `theme:` |
+| `themes` | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text` |
 | `rows` | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it |
 | `frames` | chrome for the `frame` prop: `inset` reserves space, `render` draws it |
 | `panels` | whole diagram types next to the graph, see below |
@@ -228,6 +228,76 @@ const steps: PanelKind<string[]> = {
 Keep part names stable when the data changes. Prefer names the user wrote
 (an id, a tag) over positions.
 
+#### Working out the geometry once
+
+`measure`, `render` and `handles` usually need the same positions. Layout
+hands all three the same `ctx` object, so wrap the function that works them
+out in `perPass` and it runs (and measures text) once per panel per render:
+
+```ts
+import { perPass, type PanelCtx } from 'yuhwa';
+
+const geometry = perPass((items: string[], { fs, measure }: PanelCtx) => {
+  const w = Math.max(...items.map((t) => measure(t, fs, 400, false)));
+  return { w, rowH: fs * 2 };
+});
+// measure: (items, ctx) => { const g = geometry(items, ctx); return { w: g.w, h: items.length * g.rowH }; }
+```
+
+The cache is keyed on the `ctx` and the parsed data, so a new parse or a new
+layout pass computes it again.
+
+#### Editable parts
+
+The editor lists a panel's parts and edits them in the source. Two fields
+drive this:
+
+- `parts(data)` returns `{ id, label, kind, tone?, fields?, values?, actions?, adds? }`
+  for each part. `fields` names what the part can set, by key: a list of
+  values becomes a select, an empty list a text field. `values` holds the
+  current ones. `actions` lists the moves it takes: `up`, `down`, `remove`
+  and `add` (a child, named by `adds`, such as a card in a column).
+- `editPart(body, edit, data)` applies one edit to the body lines and returns
+  `{ body, id }`, where `id` is the edited part's id afterwards (it may change
+  when the part moves or is renamed), or `null` when the edit does not apply.
+  An edit is `{ op: 'set', id, key, value }`, `{ op: 'up' | 'down' | 'remove', id }`
+  or `{ op: 'add', id? }`; `add` without an id adds a top-level part, named by
+  the kind's own `adds`.
+
+`color` is always a field. For a kind whose parts only take a colour,
+`recolor` builds `editPart` from a function that rewrites the body:
+
+```ts
+import { recolor, setTrailingProp } from 'yuhwa';
+
+editPart: recolor((body, id, tone) => {
+  const i = body.findIndex((l) => l.trim().startsWith(id));
+  if (i < 0) return null;
+  const out = [...body];
+  out[i] = setTrailingProp(body[i], 'color', tone); // tone null removes it
+  return out;
+}),
+```
+
+Code outside the editor calls `editPart(source, panelId, edit)` on the whole
+source, see [Editing source](../api#editing-source).
+
+#### Shared drawing helpers
+
+Panels draw lines and props the same way graph edges do with these:
+
+| helper | does |
+| --- | --- |
+| `renderHead(at, angle, kind, color, width, length?)` | an edge end (`arrow`, `open`, `dot`, `diamond`, `bar` or a plugin marker) with its tip at `at` |
+| `dashFor(style, width)` | the `stroke-dasharray` for `dashed` or `dotted` at a stroke width; `null` for solid |
+| `lineStyle(props)` | the line style a prop list asks for (`style: dotted`, bare `dashed`, …) |
+| `splitTrailingProps(text, accept?)` | `text [props]` into the text and its props; `accept` may refuse the bracket, which then stays text |
+| `setTrailingProp(line, key, value)` | set or remove one prop in a line's trailing bracket |
+
+`ctx.theme.edge.ink` is the line colour for panel lines that should read
+stronger than graph edges (sequence messages); `edge-color` on the panel sets
+it together with `edge.stroke`.
+
 ### Statements, shapes and markers
 
 These three extend the language itself. A statement owns a keyword at the start
@@ -246,7 +316,7 @@ const cloud: YuhwaPlugin = {
     parse(args, d, { warn }) {
       const m = args.match(/^([\w-]+)\s*(?:"([^"]*)")?$/);
       if (!m) return warn('lambda: expected lambda id "Label"');
-      d.nodes.set(m[1], { id: m[1], label: m[2] ?? m[1], props: { shape: 'cloud', tone: 'orange' }, classes: [], implicit: false });
+      d.nodes.set(m[1], { id: m[1], label: m[2] ?? m[1], props: { shape: 'cloud', color: 'orange' }, classes: [], implicit: false });
     },
   }],
   // a shape gets the node box and returns SVG path data
@@ -283,8 +353,8 @@ plugins were registered.
 ```ts
 use({
   name: 'stamp',
-  // every node without a tone gets one
-  transform: (d) => { for (const n of d.nodes.values()) n.props.tone ??= 'slate'; },
+  // every node without a colour gets one
+  transform: (d) => { for (const n of d.nodes.values()) n.props.color ??= 'slate'; },
   // nudge a node after the automatic layout
   afterLayout: (L) => { const n = L.nodes.get('db'); if (n) n.y += 20; },
   // add a watermark

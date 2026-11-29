@@ -104,6 +104,7 @@ export default defineConfig({
           { text: 'Markdown and GitHub', link: '/guide/markdown' },
           { text: 'Embedding', link: '/guide/embedding' },
           { text: 'CLI', link: '/guide/cli' },
+          { text: 'Language server', link: '/guide/lsp' },
           { text: 'AI agents', link: '/guide/ai' },
           { text: 'From Mermaid or JSON', link: '/guide/mermaid' },
         ],

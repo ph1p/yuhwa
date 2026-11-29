@@ -94,6 +94,18 @@ npx yuhwa check x.yuhwa --json # diagnostics that name the fix
 Rules-file and skill snippets: [ai](apps/docs/guide/ai.md).
 Quick reference: [cheatsheet](apps/docs/guide/cheatsheet.md).
 
+## Editors
+
+`yuhwa-lsp` is a language server: diagnostics, completion, hover,
+rename and colouring in Neovim, Helix or any LSP client.
+
+```sh
+npm install -g yuhwa-lsp
+yuhwa-lsp --stdio
+```
+
+Setup per editor: [language server](apps/docs/guide/lsp.md).
+
 ## Development
 
 ```sh
@@ -104,9 +116,9 @@ pnpm check         # typecheck, tests, build
 pnpm docs:build    # library, editor and docs into apps/docs/.vitepress/dist
 ```
 
-A pnpm workspace. Only `packages/yuhwa` is published; the apps import it as
-`yuhwa` and read its `src` through the `yuhwa-source` export condition,
-so core changes show up without a package build.
+A pnpm workspace. `packages/yuhwa` and `packages/yuhwa-lsp` are published.
+The apps import them and read their `src` through the `yuhwa-source` export
+condition, so changes show up without a package build.
 
 | path | contents |
 | --- | --- |
@@ -116,6 +128,7 @@ so core changes show up without a package build.
 | `packages/yuhwa/src/integrations` | docs-site plugins (markdown-it, remark, Astro, VuePress, Vite, ironmark) |
 | `packages/yuhwa/src/cli` | CLI and HTTP render service |
 | `packages/yuhwa/src/browser.ts` | script build and `<yuhwa-diagram>` |
+| `packages/yuhwa-lsp` | language server, for editors and the browser |
 | `apps/editor` | visual editor (Vite); builds into `packages/yuhwa/dist/editor` |
 | `apps/docs` | documentation site (VitePress) |
 

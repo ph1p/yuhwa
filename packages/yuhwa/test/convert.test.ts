@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, fromJSON, fromMermaid, toSource } from '../src/index.ts';
+import { parse, render, fromJSON, fromMermaid, toSource, use } from '../src/index.ts';
 import { GUIDE } from '../src/core/guide.ts';
 
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
@@ -8,7 +8,7 @@ const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 test('lint suggests close matches for props and values', () => {
   const w = warnings('a [tone: bleu, shpe: box]\na -> b: [sytle: dashed]\nc [bold: yes]\n');
   assert.ok(
-    w.some((m) => m.includes('Unknown tone "bleu" (did you mean "blue"?)')),
+    w.some((m) => m.includes('Unknown color "bleu" (did you mean "blue"?)')),
     w.join('\n'),
   );
   assert.ok(w.some((m) => m.includes('"shpe" (did you mean "shape"?)')));
@@ -74,8 +74,9 @@ test('render detects the input format', () => {
   assert.equal(render('a -> b').format, 'yuhwa');
   assert.equal(render('graph TD\n a-->b').format, 'mermaid');
   assert.equal(render({ edges: [{ from: 'a', to: 'b' }] }).format, 'json');
-  const seq = toSource('sequenceDiagram\n A->>B: hi');
-  assert.equal(seq.diagnostics[0].severity, 'error');
+  const other = toSource('sankey-beta\n a,b,1');
+  assert.equal(other.diagnostics[0].severity, 'error');
+  assert.equal(render('sequenceDiagram\n A->>B: hi').format, 'mermaid');
 });
 
 test('every yuhwa snippet in the AI guide parses cleanly', () => {
@@ -91,8 +92,183 @@ test('mermaid detection skips front matter and ignores yuhwa look-alikes', async
   assert.ok(isMermaid('---\ntitle: X\n---\nflowchart LR\n  a --> b\n'));
   assert.equal(isOtherMermaid('timeline x "T" {\n}\n'), undefined);
   assert.equal(isOtherMermaid('pie -> chart\n'), undefined);
-  assert.equal(isOtherMermaid('pie title Pets\n  "Dogs" : 3\n'), 'pie');
+  assert.equal(isOtherMermaid('pie title Pets\n  "Dogs" : 3\n'), undefined);
+  assert.ok(isMermaid('pie title Pets\n  "Dogs" : 3\n'));
+  assert.equal(isOtherMermaid('sankey-beta\n a,b,1\n'), 'sankey-beta');
+  assert.equal(isOtherMermaid('C4Context\n title x\n'), 'C4Context');
   const r = fromMermaid('---\ntitle: Flow\n---\nflowchart LR\n  a --> b\n');
   assert.match(r.source, /title: Flow/);
   assert.match(r.source, /a -> b/);
+});
+
+/** convert, parse, and fail on any yuhwa diagnostic */
+function convert(src: string) {
+  const r = fromMermaid(src);
+  const d = parse(r.source);
+  assert.deepEqual(
+    d.diagnostics.map((x) => x.message),
+    [],
+    r.source,
+  );
+  return { ...r, d, warned: r.warnings.map((w) => w.message).join('\n') };
+}
+
+test('mermaid sequence converts to a sequence panel', () => {
+  const { d, source, warned } = convert(`sequenceDiagram
+  autonumber
+  participant A as Alice
+  actor B as Bob
+  A->>+B: Hello<br/>Bob
+  B-->>-A: Fine
+  Note over A,B: both
+  loop Every minute
+    A-)B: ping
+  end`);
+  const p = d.panels[0];
+  assert.equal(p.kind, 'sequence');
+  assert.match(source, /\[numbered\]/);
+  assert.match(source, /participant A "Alice"/);
+  assert.match(source, /B --> A: Fine/);
+  assert.match(source, /note A, B: both/);
+  assert.match(warned, /loop/);
+});
+
+test('mermaid timeline, journey, pie and xychart convert to panels', () => {
+  const tl = convert(`---
+title: Social media
+---
+timeline
+  section 2002-2004
+    2002 : LinkedIn
+    2004 : Facebook : Google
+  section 2005
+    2005 : YouTube`);
+  assert.equal(tl.d.panels[0].kind, 'timeline');
+  assert.equal(tl.d.panels[0].label, 'Social media');
+  assert.match(tl.source, /- Google/);
+
+  const pie = convert('pie showData\n  title Pets\n  "Dogs" : 386\n  "Cats" : 85\n');
+  assert.equal(pie.d.panels[0].kind, 'chart');
+  assert.equal(pie.d.panels[0].props.type, 'pie');
+  assert.match(pie.source, /Dogs: 386/);
+
+  const xy = convert(`xychart-beta
+  title "Sales"
+  x-axis [jan, feb, mar]
+  bar [5000, 6000, 7500]
+  line [5000, 6000, 7500]`);
+  assert.equal(xy.d.panels[0].kind, 'chart');
+  assert.match(xy.source, /jan/);
+
+  const j = convert('journey\n  title Day\n  section Work\n    Make tea: 5: Me\n    Do work: 1: Me, Cat\n');
+  assert.ok(j.d.panels.length >= 1);
+});
+
+test('mermaid gitGraph converts to a git panel', () => {
+  const { d, source } = convert(`gitGraph TB:
+  commit id: "Alpha"
+  branch develop order: 2
+  checkout develop
+  commit msg: "feat: x" type: HIGHLIGHT
+  checkout main
+  merge develop tag: "v2"`);
+  assert.equal(d.panels[0].kind, 'git');
+  assert.match(source, /direction: down/);
+  assert.match(source, /branch develop \[order: 2\]/);
+  assert.match(source, /merge develop \[.*tag: v2/);
+});
+
+test('mermaid stateDiagram converts to nodes and groups', () => {
+  const { d, source } = convert(`stateDiagram-v2
+  [*] --> Still
+  Still --> Moving : push
+  Moving --> [*]
+  state fork_state <<fork>>
+  Moving --> fork_state
+  state Comp {
+    [*] --> inner
+    --
+    other
+  }
+  fork_state --> Comp
+  note right of Still : a note
+  classDef bad fill:#f00,color:white
+  class Moving bad`);
+  assert.deepEqual(d.nodes.get('start')!.classes, ['state-start']);
+  assert.ok(d.groups.has('Comp'));
+  assert.equal(d.nodes.get('other')!.group, 'Comp');
+  assert.ok(d.edges.some((e) => e.from === 'fork_state' && e.to === 'Comp_start'));
+  assert.ok(d.edges.some((e) => e.from === 'Still' && e.label === 'push'));
+  assert.match(source, /\.bad \[fill: #f00, text: white\]/);
+  assert.doesNotMatch(source, /tone:/);
+});
+
+test('mermaid classDiagram and erDiagram convert to cards and tables', () => {
+  const cls = convert(`classDiagram
+  class Animal {
+    <<interface>>
+    +String name
+    +eat(food) void
+  }
+  Animal <|-- Duck : extends
+  Animal "1" *-- "many" Leg
+  namespace Shapes {
+    class Triangle
+  }`);
+  assert.ok(cls.d.nodes.has('Animal'));
+  assert.equal(cls.d.nodes.get('Triangle')!.group, 'Shapes');
+  assert.ok(cls.d.edges.some((e) => e.from === 'Animal' && e.to === 'Duck' && e.props.tail === 'open'));
+
+  const er = convert(`erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  CUSTOMER {
+    string name PK "the name"
+    int age
+  }`);
+  assert.ok(er.d.nodes.has('CUSTOMER'));
+  assert.ok(er.d.edges.some((e) => e.from === 'CUSTOMER' && e.to === 'ORDER' && e.label === 'places'));
+  assert.match(er.source, /\| string \| name \| PK \| the name \|/);
+});
+
+test('mermaid mindmap, gantt, quadrant and kanban convert to plugin panels', async () => {
+  for (const n of ['gantt', 'quadrant', 'kanban']) use((await import(`../src/plugins/${n}.ts`))[n]);
+  const mind = convert('mindmap\n  root((Ideas))\n    Origins\n      History\n    Tools\n      id1[Pen]\n');
+  assert.equal(mind.d.panels[0].kind, 'mindmap');
+
+  const gantt = convert(`gantt
+  title Plan
+  dateFormat YYYY-MM-DD
+  section Build
+    Design   :a1, 2024-01-01, 10d
+    Code     :after a1, 20d
+    Ship     :milestone, m1, 2024-02-01, 0d`);
+  assert.equal(gantt.d.panels[0].kind, 'gantt');
+  assert.match(gantt.source, /--- Build ---/);
+  assert.match(gantt.source, /a1 "Design".*: 2024-01-01, 10d/);
+
+  const quad = convert(`quadrantChart
+  title Reach
+  x-axis Low Reach --> High Reach
+  y-axis Low --> High
+  quadrant-1 Expand
+  Campaign A: [0.3, 0.6]
+  Campaign B: [0.45, 0.23] color: #ff3300`);
+  assert.equal(quad.d.panels[0].kind, 'quadrant');
+  assert.match(quad.source, /x-axis Low Reach -> High Reach/);
+  assert.match(quad.source, /Campaign B \[#ff3300\]: 0.45, 0.23/);
+
+  const kan = convert(`kanban
+  Todo
+    [Write docs]
+  id9[Ready]
+    id8[Design grammar]@{ assigned: 'knsv', priority: 'High' }`);
+  assert.equal(kan.d.panels[0].kind, 'kanban');
+  assert.match(kan.source, /- Design grammar \[owner: knsv, priority: high\]/);
+});
+
+test('mermaid types yuhwa cannot draw stay errors', () => {
+  for (const src of ['sankey-beta\n a,b,1', 'requirementDiagram\n', 'block-beta\n a', 'packet-beta\n 0-7: "x"']) {
+    const r = toSource(src);
+    assert.equal(r.diagnostics[0]?.severity, 'error', src);
+  }
 });

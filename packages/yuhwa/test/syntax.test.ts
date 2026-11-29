@@ -52,7 +52,7 @@ test('export before a declaration', () => {
   assert.deepEqual(errors(d), []);
   assert.deepEqual(d.exports, ['a', '.x']);
   assert.equal(d.nodes.get('a')!.label, 'A');
-  assert.deepEqual(d.classes.x, { tone: 'green' });
+  assert.deepEqual(d.classes.x, { color: 'green' });
   const imp = parse('import "./prefix.yuhwa"\n', { resolve });
   assert.deepEqual([...imp.nodes.keys()], ['a']);
 });
@@ -71,7 +71,7 @@ test('selective then full import of one file is not deduped away', () => {
 test('tone shorthand, direction aliases and setting typos', () => {
   const d = parse('direction: TB\na [blue]\nb [tone: red, bold]\n');
   assert.equal(d.settings.direction, 'down');
-  assert.equal(d.nodes.get('a')!.props.tone, 'blue');
+  assert.equal(d.nodes.get('a')!.props.color, 'blue');
   assert.equal(d.nodes.get('b')!.props.bold, 'true');
   assert.match(parse('titel: x\n').diagnostics[0].message, /title/);
 });
@@ -207,7 +207,7 @@ test('variables substitute into labels, props and settings', () => {
   assert.deepEqual(d.diagnostics, []);
   assert.equal(d.settings.title, 'Shop violet');
   assert.equal(d.nodes.get('a')!.label, 'Postgres 16');
-  assert.equal(d.nodes.get('a')!.props.tone, 'violet');
+  assert.equal(d.nodes.get('a')!.props.color, 'violet');
   assert.equal(d.nodes.get('b')!.label, 'Postgres 16x');
   assert.equal(d.nodes.get('c')!.label, 'costs $5');
   // the line was rewritten, so edits must not splice into it
@@ -218,7 +218,7 @@ test('variables substitute into labels, props and settings', () => {
 test('a class built on other classes', () => {
   const d = parse('.svc [tone: blue, shape: rounded]\n.primary .svc [bold]\n.both .svc .primary\n');
   assert.deepEqual(d.diagnostics, []);
-  assert.deepEqual(d.classes.primary, { tone: 'blue', shape: 'rounded', bold: 'true' });
+  assert.deepEqual(d.classes.primary, { color: 'blue', shape: 'rounded', bold: 'true' });
   assert.deepEqual(d.classes.both, d.classes.primary);
   assert.match(parse('.a .nope [bold]\n').diagnostics[0].message, /Unknown class "\.nope"/);
 });
@@ -259,9 +259,9 @@ test('variables and components export and import', () => {
   });
   assert.deepEqual(d.diagnostics, []);
   // store() was not imported, but service() still sees it; .svc comes along
-  assert.equal(d.nodes.get('b_db')!.props.tone, 'violet');
-  assert.deepEqual(d.classes.svc, { tone: 'violet' });
-  assert.equal(d.nodes.get('y')!.props.tone, 'violet');
+  assert.equal(d.nodes.get('b_db')!.props.color, 'violet');
+  assert.deepEqual(d.classes.svc, { color: 'violet' });
+  assert.equal(d.nodes.get('y')!.props.color, 'violet');
   assert.match(errors(parse('import { $secret } from "./kit.yuhwa"\n', { resolve: r }))[0].message, /not exported/);
   assert.deepEqual(parse(kit['kit.yuhwa']).exports, ['service', '$brand', '.svc']);
 });
@@ -269,8 +269,8 @@ test('variables and components export and import', () => {
 test('setProp on a generated node adds a line instead of splicing', async () => {
   const { setProp } = await import('../src/index.ts');
   assert.equal(
-    setProp('def s(id) {\n  $id\n}\ns(a)\n', { kind: 'node', id: 'a' }, 'tone', 'red'),
-    'def s(id) {\n  $id\n}\ns(a)\na [tone: red]\n',
+    setProp('def s(id) {\n  $id\n}\ns(a)\n', { kind: 'node', id: 'a' }, 'color', 'red'),
+    'def s(id) {\n  $id\n}\ns(a)\na [red]\n',
   );
 });
 
@@ -280,18 +280,18 @@ test('indented key: value lines are props of the statement above', async () => {
     '.svc [blue]\n  shape: pill\ngroup "Order service" {\n  tone: green\n  api "API" .svc\n    sub: "Node 22, LTS"\n  db\n}\napi -> db: SQL\n  style: dashed\ntitle: T\n';
   const d = parse(src);
   assert.deepEqual(d.diagnostics, []);
-  assert.deepEqual(d.classes.svc, { tone: 'blue', shape: 'pill' });
-  assert.deepEqual(d.groups.get('order-service')!.props, { tone: 'green' });
+  assert.deepEqual(d.classes.svc, { color: 'blue', shape: 'pill' });
+  assert.deepEqual(d.groups.get('order-service')!.props, { color: 'green' });
   assert.equal(d.groups.get('order-service')!.label, 'Order service');
   assert.deepEqual(d.nodes.get('api')!.props, { sub: 'Node 22, LTS' });
   assert.deepEqual(d.edges[0].props, { style: 'dashed' });
   assert.equal(d.settings.title, 'T');
   // a class alone on its line, props below
-  assert.deepEqual(parse('.svc\n  tone: blue\n  shape: rounded\n').classes.svc, { tone: 'blue', shape: 'rounded' });
+  assert.deepEqual(parse('.svc\n  tone: blue\n  shape: rounded\n').classes.svc, { color: 'blue', shape: 'rounded' });
   // the editor edits the prop line, and adds new keys in the same style
   let s = setProp(src, { kind: 'node', id: 'api' }, 'sub', 'Bun');
-  s = setProp(s, { kind: 'node', id: 'api' }, 'tone', 'red');
-  assert.match(s, /  api "API" \.svc\n    sub: Bun\n    tone: red\n  db/);
+  s = setProp(s, { kind: 'node', id: 'api' }, 'color', 'red');
+  assert.match(s, /  api "API" \.svc\n    sub: Bun\n    color: red\n  db/);
   s = setProp(s, { kind: 'edge', id: 'api->db' }, 'style', null);
   assert.match(s, /api -> db: SQL\ntitle: T/);
   // warnings point at the prop line
@@ -300,7 +300,7 @@ test('indented key: value lines are props of the statement above', async () => {
 
 test('a bare value names its key', () => {
   const d = parse('db [cylinder, amber]\nx -> y: [dotted, thick, orthogonal]\n');
-  assert.deepEqual(d.nodes.get('db')!.props, { shape: 'cylinder', tone: 'amber' });
+  assert.deepEqual(d.nodes.get('db')!.props, { shape: 'cylinder', color: 'amber' });
   assert.deepEqual(d.edges[0].props, { dotted: 'true', thick: 'true', curve: 'orthogonal' });
   assert.deepEqual(d.diagnostics, []);
   // edge props on the target node: the warning says where they go

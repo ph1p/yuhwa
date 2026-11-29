@@ -1,0 +1,423 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "yuhwa",
+  "scopeName": "source.yuhwa",
+  "fileTypes": ["yuhwa"],
+  "patterns": [
+    {
+      "include": "#body"
+    },
+    {
+      "include": "#line"
+    }
+  ],
+  "repository": {
+    "body": {
+      "begin": "^(\\s*)(?!(?:export\\s+)?(?:group|def|layout)\\b)(?=[^#\\s])([^{}]*?)(\\{)\\s*((?://.*)?)$",
+      "beginCaptures": {
+        "2": {
+          "patterns": [
+            {
+              "include": "#line"
+            }
+          ]
+        },
+        "3": {
+          "name": "punctuation.section.block.begin.yuhwa"
+        },
+        "4": {
+          "name": "comment.line.double-slash.yuhwa"
+        }
+      },
+      "end": "^\\s*(\\})\\s*$",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.block.end.yuhwa"
+        }
+      },
+      "contentName": "meta.embedded.block.body.yuhwa",
+      "patterns": [
+        {
+          "include": "#body-line"
+        }
+      ]
+    },
+    "body-line": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#props"
+        },
+        {
+          "include": "#color"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "match": "^\\s*([-*+])\\s",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.list.begin.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s*([^:\\[]+?)(?=\\s*(?:\\[[^\\]]*\\])?:\\s)",
+          "captures": {
+            "1": {
+              "name": "entity.name.tag.yuhwa"
+            }
+          }
+        },
+        {
+          "include": "#arrow"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#inline"
+        }
+      ]
+    },
+    "line": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#import"
+        },
+        {
+          "include": "#def"
+        },
+        {
+          "match": "^\\s*(group)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.group.yuhwa"
+            },
+            "2": {
+              "name": "entity.name.namespace.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(layout)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.layout.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|table|legend|browser|terminal|footer)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.panel.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(title|subtitle|theme|accent|direction|curve|gap|rank-gap|font|font-size|background|padding|shadow|radius|stroke-width|shape|grid|panels|panel-gap|wrap)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.setting.yuhwa"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "variable.other.declaration.yuhwa"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(\\.[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.class.yuhwa"
+            }
+          }
+        },
+        {
+          "match": "^\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)(?=\\s|$)",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.yuhwa"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            }
+          }
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#props"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "match": "(?<=^|[\\s,])(\\.[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.class.yuhwa"
+            }
+          }
+        },
+        {
+          "include": "#arrow"
+        },
+        {
+          "match": "(:)\\s+(.*?)(?=\\s*(?:\\s//.*)?$)",
+          "captures": {
+            "1": {
+              "name": "punctuation.separator.label.yuhwa"
+            },
+            "2": {
+              "name": "string.unquoted.label.yuhwa",
+              "patterns": [
+                {
+                  "include": "#inline"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*",
+          "name": "entity.name.yuhwa"
+        },
+        {
+          "match": "[{}]",
+          "name": "punctuation.section.block.yuhwa"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.comma.yuhwa"
+        }
+      ]
+    },
+    "import": {
+      "begin": "^\\s*(import)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.import.yuhwa"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "match": "\\b(from|as)\\b",
+          "name": "keyword.control.import.yuhwa"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "match": "\\.[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*",
+          "name": "entity.name.type.class.yuhwa"
+        },
+        {
+          "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*",
+          "name": "entity.name.yuhwa"
+        }
+      ]
+    },
+    "def": {
+      "match": "^\\s*(?:(export)\\s+)?(def)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(?:\\(([^)]*)\\))?",
+      "captures": {
+        "1": {
+          "name": "keyword.control.export.yuhwa"
+        },
+        "2": {
+          "name": "keyword.control.def.yuhwa"
+        },
+        "3": {
+          "name": "entity.name.function.yuhwa"
+        },
+        "4": {
+          "patterns": [
+            {
+              "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*(?=\\s*(?:=|,|$))",
+              "name": "variable.parameter.yuhwa"
+            },
+            {
+              "match": "=",
+              "name": "keyword.operator.assignment.yuhwa"
+            }
+          ]
+        }
+      }
+    },
+    "comment": {
+      "patterns": [
+        {
+          "match": "^\\s*#.*$",
+          "name": "comment.line.number-sign.yuhwa"
+        },
+        {
+          "match": "(?:^|(?<=\\s))//.*$",
+          "name": "comment.line.double-slash.yuhwa"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "begin": "\"",
+          "end": "\"|$",
+          "name": "string.quoted.double.yuhwa",
+          "patterns": [
+            {
+              "match": "\\\\.",
+              "name": "constant.character.escape.yuhwa"
+            },
+            {
+              "include": "#variable"
+            },
+            {
+              "include": "#inline"
+            }
+          ]
+        },
+        {
+          "begin": "'",
+          "end": "'|$",
+          "name": "string.quoted.single.yuhwa",
+          "patterns": [
+            {
+              "match": "\\\\.",
+              "name": "constant.character.escape.yuhwa"
+            },
+            {
+              "include": "#variable"
+            }
+          ]
+        }
+      ]
+    },
+    "props": {
+      "begin": "\\[",
+      "end": "\\]|$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.props.begin.yuhwa"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.props.end.yuhwa"
+        }
+      },
+      "name": "meta.props.yuhwa",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "match": "([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.yuhwa"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            }
+          }
+        },
+        {
+          "include": "#color"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "match": "[,;]",
+          "name": "punctuation.separator.yuhwa"
+        },
+        {
+          "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*",
+          "name": "constant.language.yuhwa"
+        }
+      ]
+    },
+    "color": {
+      "patterns": [
+        {
+          "match": "#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\\b",
+          "name": "constant.other.color.rgb-value.yuhwa"
+        },
+        {
+          "match": "\\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\\([^)]*\\)",
+          "name": "constant.other.color.yuhwa"
+        }
+      ]
+    },
+    "variable": {
+      "patterns": [
+        {
+          "match": "\\$\\{[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*\\}",
+          "name": "variable.other.yuhwa"
+        },
+        {
+          "match": "\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*",
+          "name": "variable.other.yuhwa"
+        }
+      ]
+    },
+    "arrow": {
+      "match": "<?(?:--|-|\\.\\.|==|=)>?(?=\\s|$|[\\p{L}_\"])",
+      "name": "keyword.operator.arrow.yuhwa"
+    },
+    "number": {
+      "match": "(?<![\\p{L}\\p{N}_])-?\\d+(?:\\.\\d+)?(?:%|px)?\\b",
+      "name": "constant.numeric.yuhwa"
+    },
+    "inline": {
+      "patterns": [
+        {
+          "match": "\\*\\*[^*]+\\*\\*",
+          "name": "markup.bold.yuhwa"
+        },
+        {
+          "match": "(?<![*\\w])\\*[^*\\s][^*]*\\*(?!\\*)",
+          "name": "markup.italic.yuhwa"
+        },
+        {
+          "match": "`[^`]+`",
+          "name": "markup.inline.raw.yuhwa"
+        }
+      ]
+    }
+  }
+}

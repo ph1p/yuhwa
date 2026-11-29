@@ -9,6 +9,8 @@ import {
   setProp,
   setLabel,
   setSetting,
+  editPart,
+  lineStyle,
   SHAPES,
   TONES,
   THEME_NAMES,
@@ -22,9 +24,12 @@ import {
   type Point,
   type Side,
   type EdgeOverride,
+  type PanelPart,
+  type PartEdit,
 } from 'yuhwa';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
+import { attachLsp } from './lsp.ts';
 
 // ---- dom ----------------------------------------------------------------------
 
@@ -32,7 +37,7 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as
 const ta = $<HTMLTextAreaElement>('#source');
 const stage = $<HTMLDivElement>('#stage');
 const diagBox = $<HTMLDivElement>('#diagnostics');
-const inspector = $<HTMLDivElement>('#inspector');
+const inspector = $<HTMLElement>('#inspector');
 const statusEl = $<HTMLSpanElement>('#status');
 const themeSel = $<HTMLSelectElement>('#theme');
 const dirSel = $<HTMLSelectElement>('#direction');
@@ -47,15 +52,15 @@ const insertSel = $<HTMLSelectElement>('#insert');
 const SAMPLE = `title: Hello yuhwa
 direction: right
 
-.svc [tone: blue]
+.svc [blue]
 
-user "You" [shape: circle, tone: purple]
+user "You" [shape: circle, purple]
 
 group app "Your app" {
   web "Web app" .svc [sub: "Next.js"]
   api "API" .svc
 }
-db "Database" [shape: cylinder, tone: amber]
+db "Database" [shape: cylinder, amber]
 
 user -> web: visits
 web -> api
@@ -135,9 +140,137 @@ function rebuild(reparse = true) {
     stage.append(hint);
   }
   const svg = svgEl()!;
+  sizeSvg(svg);
+  if (selection && !exists(selection)) selection = null;
+  drawOverlay(svg);
+  if (reparse) {
+    lsp.sync();
+    showDiagnostics();
+    syncToolbar();
+  }
+  // the inspector only changes with the selection or its source, not while
+  // dragging or typing elsewhere
+  const shown = selKey(selection);
+  if (reparse || shown !== inspected) {
+    const lines = selLines(selection);
+    // shade the selection's source; scroll to it only when the selection changed
+    lsp.mark(lines, shown !== inspected);
+    const key = inspectorKey(lines);
+    if (shown !== inspected || !key || key !== inspectedSource) renderInspector();
+    inspected = shown;
+    inspectedSource = key;
+  }
+}
+let inspected = '';
+let inspectedSource = '';
+
+/** what the selection's inspector shows, as text; '' when it must always be rebuilt */
+function inspectorKey(lines: [number, number] | null): string {
+  if (!selection || !lines) return '';
+  const text = source
+    .split('\n')
+    .slice(lines[0], lines[1] + 1)
+    .join('\n');
+  return [text, JSON.stringify(diagram.layout), Object.keys(diagram.classes).join()].join('\n\0');
+}
+
+// ---- canvas <-> source ----------------------------------------------------------
+
+const selKey = (s: Sel) => (s ? `${s.kind}:${s.id}` : '');
+
+/** the 0-based line of the `}` closing a block opened on `line` (or `line` itself) */
+function blockEnd(line: number): number {
+  const ls = source.split('\n');
+  let depth = 0;
+  for (let i = line; i < ls.length; i++) {
+    for (const ch of ls[i].replace(/"[^"]*"/g, '')) {
+      if (ch === '{') depth++;
+      else if (ch === '}' && --depth === 0) return i;
+    }
+    if (!depth) return line;
+  }
+  return line;
+}
+
+/** 0-based source lines of an element of the open file, null when it has none (imported) */
+function selLines(s: Sel): [number, number] | null {
+  if (!s) return null;
+  if (s.kind === 'node') {
+    const n = diagram.nodes.get(s.id);
+    if (!n) return null;
+    if (!n.ref || n.implicit) {
+      // declared only by edges: point at the first edge that names it
+      const l = diagram.edges.find((e) => (e.from === s.id || e.to === s.id) && e.ref)?.ref!.line;
+      return l === undefined ? null : [l, l];
+    }
+    const end = Math.max(n.ref.line, n.bodyLines?.[1] ?? 0, ...Object.values(n.ref.propLines ?? {}));
+    return [n.ref.line, end];
+  }
+  if (s.kind === 'edge') {
+    const l = diagram.edges.find((e) => e.key === s.id)?.ref?.line;
+    return l === undefined ? null : [l, l];
+  }
+  if (s.kind === 'group') {
+    const l = diagram.groups.get(s.id)?.ref?.line;
+    return l === undefined ? null : [l, blockEnd(l)];
+  }
+  return diagram.panels.find((p) => p.id === s.id)?.lines ?? null;
+}
+
+/** the innermost element whose source covers 0-based `line`; nodes win ties */
+function elementAt(line: number): Sel {
+  let best: Sel = null;
+  let size = Infinity;
+  const consider = (s: NonNullable<Sel>) => {
+    const r = selLines(s);
+    if (r && line >= r[0] && line <= r[1] && r[1] - r[0] < size) {
+      best = s;
+      size = r[1] - r[0];
+    }
+  };
+  for (const n of diagram.nodes.values()) if (!n.implicit) consider({ kind: 'node', id: n.id });
+  for (const e of diagram.edges) consider({ kind: 'edge', id: e.key });
+  for (const id of diagram.groups.keys()) consider({ kind: 'group', id });
+  for (const p of diagram.panels) consider({ kind: 'panel', id: p.id });
+  return best && exists(best) ? best : null;
+}
+
+/** scroll the stage so the element is in view */
+function revealOnCanvas(s: NonNullable<Sel>) {
+  const attr = { node: 'data-node', edge: 'data-edge', group: 'data-group', panel: 'data-panel' }[s.kind];
+  const el = svgEl()?.querySelector(`[${attr}="${CSS.escape(s.id)}"]`);
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const b = stage.getBoundingClientRect();
+  if (r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom) return;
+  stage.scrollBy({
+    left: r.left + r.width / 2 - (b.left + b.width / 2),
+    top: r.top + r.height / 2 - (b.top + b.height / 2),
+    behavior: 'smooth',
+  });
+}
+
+/** the caret moved in the source: select what it sits on */
+function selectFromCaret() {
+  if (ta.value !== source) return; // still typing: the parse is stale
+  const next = elementAt(source.slice(0, ta.selectionStart).split('\n').length - 1);
+  if (selKey(next) === selKey(selection)) return;
+  selection = next;
+  rebuild(false);
+  if (next) revealOnCanvas(next);
+}
+
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 8;
+const fitScale = () => {
   const B = L.bounds;
-  const scale =
-    zoom || Math.min(1.5, Math.max(0.2, Math.min((stage.clientWidth - 48) / B.w, (stage.clientHeight - 48) / B.h)));
+  return Math.min(1.5, Math.max(0.2, Math.min((stage.clientWidth - 48) / B.w, (stage.clientHeight - 48) / B.h)));
+};
+
+/** the svg's on-screen size: the zoom, or fit; a drag keeps the size it started with */
+function sizeSvg(svg: SVGSVGElement) {
+  const B = L.bounds;
+  const scale = zoom || fitScale();
   if (frozen) {
     svg.setAttribute('viewBox', frozen.viewBox);
     svg.setAttribute('width', String(frozen.w));
@@ -147,20 +280,33 @@ function rebuild(reparse = true) {
     svg.setAttribute('height', String(Math.round(B.h * scale)));
   }
   zoomFit.textContent = `${Math.round((frozen ? frozen.w / B.w : scale) * 100)}%`;
-  if (selection && !exists(selection)) selection = null;
-  drawOverlay(svg);
-  if (reparse) {
-    showDiagnostics();
-    syncToolbar();
-  }
-  // the inspector only changes with the source or the selection, not while dragging
-  const shown = selection ? `${selection.kind}:${selection.id}` : '';
-  if (reparse || shown !== inspected) {
-    inspected = shown;
-    renderInspector();
-  }
+  zoomFit.title = zoom ? 'Fit to view (⌘0)' : 'Fitted to view';
 }
-let inspected = '';
+
+/**
+ * Zoom to `z` (0 = fit) keeping the diagram point under `at` (a pointer, or the
+ * stage's centre) where it is. Only resizes the svg: no re-layout per wheel tick.
+ */
+function setZoom(z: number, at?: { clientX: number; clientY: number }) {
+  const svg = svgEl();
+  if (!svg || frozen) return;
+  const next = z ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) : 0;
+  if (next === zoom) return;
+  const sr = stage.getBoundingClientRect();
+  const ax = at?.clientX ?? sr.left + sr.width / 2;
+  const ay = at?.clientY ?? sr.top + sr.height / 2;
+  const r = svg.getBoundingClientRect();
+  const fx = (ax - r.left) / r.width;
+  const fy = (ay - r.top) / r.height;
+  zoom = next;
+  sizeSvg(svg);
+  svg.querySelector(':scope > .overlay')?.remove();
+  drawOverlay(svg);
+  if (!zoom) return;
+  const r2 = svg.getBoundingClientRect();
+  stage.scrollLeft += r2.left + fx * r2.width - ax;
+  stage.scrollTop += r2.top + fy * r2.height - ay;
+}
 
 function exists(s: NonNullable<Sel>): boolean {
   if (s.kind === 'node') return L.nodes.has(s.id);
@@ -182,18 +328,22 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => (acc
 function drawOverlay(svg: SVGSVGElement) {
   if (!selection) return;
   const g = el('g', { class: 'overlay' });
+  // handles keep their on-screen size at any zoom
+  const k = L.bounds.w / (svg.width.baseVal.value || L.bounds.w);
   const accent = (accentColor ||=
     getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2563eb');
   const handle = (x: number, y: number, kind: string, i: number, shape: 'circle' | 'square' | 'ring' = 'circle') => {
-    const common = { 'data-handle': kind, 'data-i': i, stroke: accent, 'stroke-width': 1.5, style: 'cursor:move' };
+    const common = { 'data-handle': kind, 'data-i': i, stroke: accent, 'stroke-width': 1.5 * k, style: 'cursor:move' };
     if (shape === 'square')
-      g.append(el('rect', { x: x - 5, y: y - 5, width: 10, height: 10, rx: 2, fill: '#fff', ...common }));
+      g.append(
+        el('rect', { x: x - 5 * k, y: y - 5 * k, width: 10 * k, height: 10 * k, rx: 2 * k, fill: '#fff', ...common }),
+      );
     else
       g.append(
         el('circle', {
           cx: x,
           cy: y,
-          r: shape === 'ring' ? 4 : 5.5,
+          r: (shape === 'ring' ? 4 : 5.5) * k,
           fill: shape === 'ring' ? '#fff' : accent,
           ...common,
         }),
@@ -282,8 +432,10 @@ function drawOverlay(svg: SVGSVGElement) {
 
 function showDiagnostics() {
   diagBox.innerHTML = '';
-  const errors = diagram.diagnostics.filter((d) => d.severity === 'error').length;
-  const warnings = diagram.diagnostics.length - errors;
+  // the language server's diagnostics: exact ranges, and quick fixes
+  const diags = lsp.diagnostics(current);
+  const errors = diags.filter((d) => d.severity === 1).length;
+  const warnings = diags.length - errors;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   summaryEl.textContent = `${plural(diagram.nodes.size, 'node')} · ${plural(diagram.edges.length, 'edge')}`;
   if (errors || warnings) {
@@ -292,16 +444,24 @@ function showDiagnostics() {
     bad.textContent = ` · ${errors ? plural(errors, 'error') : plural(warnings, 'warning')}`;
     summaryEl.append(bad);
   }
-  for (const d of diagram.diagnostics) {
+  for (const d of diags) {
     const div = document.createElement('div');
-    div.className = d.severity;
-    div.textContent = `${d.line}: ${d.message}`;
-    div.onclick = () => {
-      const lines = source.split('\n');
-      const pos = lines.slice(0, d.line - 1).join('\n').length + (d.line > 1 ? 1 : 0);
-      ta.focus();
-      ta.setSelectionRange(pos, pos + (lines[d.line - 1]?.length ?? 0));
-    };
+    div.className = d.severity === 1 ? 'error' : 'warning';
+    const msg = typeof d.message === 'string' ? d.message : d.message.value;
+    div.textContent = `${d.range.start.line + 1}: ${msg}`;
+    div.onclick = () => lsp.reveal(d.range);
+    // the server offers a quick fix for every "did you mean" hint
+    const hint = msg.match(/did you mean "([^"\n]+)"/);
+    if (hint) {
+      const fix = document.createElement('button');
+      fix.className = 'fix';
+      fix.textContent = `use ${hint[1]}`;
+      fix.onclick = (e) => {
+        e.stopPropagation();
+        void lsp.fix(d);
+      };
+      div.append(fix);
+    }
     diagBox.append(div);
   }
 }
@@ -314,34 +474,164 @@ function syncToolbar() {
 
 // ---- inspector ----------------------------------------------------------------
 
-function select(label: string, options: string[], value: string, onChange: (v: string) => void): HTMLElement {
+/** a labelled row in the sidebar: name on the left, control on the right */
+function row(label: string, control: HTMLElement, unset = false, cls = ''): HTMLElement {
   const wrap = document.createElement('label');
-  wrap.className = 'field';
+  wrap.className = `field ${cls}`.trim();
+  wrap.classList.toggle('unset', unset);
   const name = document.createElement('span');
   name.textContent = label;
+  wrap.append(name, control);
+  return wrap;
+}
+
+function select(label: string, options: string[], value: string, onChange: (v: string) => void): HTMLElement {
   const s = document.createElement('select');
   for (const o of options) s.append(new Option(o || 'default', o));
+  // keep a value the list does not know (from a newer syntax, or a typo) visible
+  if (value && !options.includes(value)) s.append(new Option(value, value));
   s.value = value;
-  // tone fields show the colour next to the label
-  const swatch = label === 'tone' ? document.createElement('i') : null;
-  const paint = () => {
-    wrap.classList.toggle('unset', !s.value);
-    if (!swatch) return;
-    swatch.className = s.value ? 'swatch' : 'swatch none';
-    swatch.style.setProperty('--sw', ramp(s.value, 400) ?? 'transparent');
-  };
-  if (swatch) name.prepend(swatch);
-  paint();
-  s.onchange = () => {
-    paint();
-    onChange(s.value);
-  };
-  wrap.append(name, s);
-  return wrap;
+  s.onchange = () => onChange(s.value);
+  return row(label, s, !value);
 }
 /** labels show newlines as `\n`, the way the source spells them */
 const toField = (s: string) => s.replace(/\n/g, '\\n');
 const fromField = (s: string) => s.replace(/\\n/g, '\n');
+
+function input(value: string, onChange: (v: string) => void, type = 'text', placeholder = ''): HTMLInputElement {
+  const el = document.createElement('input');
+  el.type = type;
+  el.value = type === 'text' ? toField(value) : value;
+  el.placeholder = placeholder;
+  el.spellcheck = false;
+  if (type === 'number') el.step = 'any';
+  el.onchange = () => onChange(type === 'text' ? fromField(el.value.trim()) : el.value);
+  el.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') el.blur();
+    else if (e.key === 'Escape') {
+      el.value = type === 'text' ? toField(value) : value;
+      el.blur();
+    }
+  };
+  return el;
+}
+
+function textField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
+  return row(label, input(value, onChange, 'text', placeholder), !value, 'text');
+}
+
+function numberField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
+  return row(label, input(value, onChange, 'number', placeholder), !value, 'text');
+}
+
+function toggle(label: string, on: boolean, onChange: (on: boolean) => void): HTMLElement {
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = on;
+  box.onchange = () => onChange(box.checked);
+  return row(label, box, !on, 'toggle');
+}
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+/** what a colour value paints: a tone name (optionally `-200`), a #hex or any CSS colour */
+function cssColor(v: string, level = 400): string | undefined {
+  if (!v) return undefined;
+  const m = v.match(/^([a-z]+)(?:-(\d{2,3}))?$/);
+  const r = m && ramp(m[1], (m[2] ? Number(m[2]) : level) as Parameters<typeof ramp>[1]);
+  return r ?? (CSS.supports('color', v) ? v : undefined);
+}
+/** `<input type=color>` only takes #rrggbb */
+const hex6 = (c: string | undefined) => {
+  if (!c || !HEX.test(c)) return '#888888';
+  return c.length === 4
+    ? `#${c
+        .slice(1)
+        .split('')
+        .map((x) => x + x)
+        .join('')}`
+    : c.toLowerCase();
+};
+
+function swatch(v: string): HTMLElement {
+  const i = document.createElement('i');
+  i.className = v ? 'swatch' : 'swatch none';
+  if (v) i.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+  return i;
+}
+
+/** every palette colour as a dot, "default", and a custom colour that writes #hex */
+function palette(value: string, onChange: (v: string) => void): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'palette';
+  const dot = (v: string, title: string) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `dot${v ? '' : ' none'}${v === value ? ' on' : ''}`;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    if (v) b.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+    b.onclick = () => onChange(v);
+    return b;
+  };
+  box.append(dot('', 'default'), ...TONES.map((t) => dot(t, t)));
+  const custom = document.createElement('label');
+  const own = !!value && !TONES.includes(value);
+  custom.className = `dot custom${own ? ' on' : ''}`;
+  custom.title = 'custom colour';
+  if (own) custom.style.setProperty('--sw', cssColor(value) ?? 'transparent');
+  const pick = document.createElement('input');
+  pick.type = 'color';
+  pick.value = hex6(cssColor(value, 500));
+  pick.onchange = () => onChange(pick.value);
+  custom.append(pick);
+  box.append(custom);
+  return box;
+}
+
+/** a colour: the full palette under a heading that names the current one */
+function toneField(label: string, value: string, onChange: (v: string) => void, inherited = ''): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'color-field';
+  const head = document.createElement('div');
+  head.className = 'color-head';
+  const name = document.createElement('span');
+  name.textContent = label;
+  const cur = document.createElement('code');
+  cur.textContent = value || (inherited ? `${inherited} (class)` : 'default');
+  head.append(name, cur);
+  // the palette, plus a text box for any CSS colour: #hex, rgb(), hsl(), names
+  const text = input(value, onChange, 'text', inherited || '#hex, rgb(), hsl(), tomato');
+  text.classList.add('color-text');
+  wrap.append(
+    head,
+    palette(value, (v) => onChange(v)),
+    text,
+  );
+  return wrap;
+}
+
+/** any other colour: a picker dot, the value as text (palette names work too) and a clear button */
+function colorField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'field color';
+  wrap.classList.toggle('unset', !value);
+  const name = document.createElement('span');
+  name.textContent = label;
+  const dot = document.createElement('label');
+  dot.className = `dot${value ? '' : ' none'}`;
+  dot.style.setProperty('--sw', cssColor(value, 500) ?? 'transparent');
+  dot.title = 'pick a colour';
+  const pick = document.createElement('input');
+  pick.type = 'color';
+  pick.value = hex6(cssColor(value, 500));
+  pick.onchange = () => onChange(pick.value);
+  dot.append(pick);
+  const text = input(value, onChange, 'text', placeholder || 'none');
+  wrap.append(name, dot, text);
+  if (value) wrap.append(button('×', () => onChange(''), 'clear'));
+  return wrap;
+}
 
 type Target = NonNullable<Sel>;
 
@@ -362,26 +652,6 @@ function labelOf(t: Target): string | null {
 
 function commitLabel(t: Target, text: string) {
   if (text !== labelOf(t)) commit(setLabel(source, t, text, diagram));
-}
-
-function textField(label: string, value: string, onChange: (v: string) => void): HTMLElement {
-  const wrap = document.createElement('label');
-  wrap.className = 'field text';
-  const name = document.createElement('span');
-  name.textContent = label;
-  const input = document.createElement('input');
-  input.value = toField(value);
-  input.spellcheck = false;
-  input.onchange = () => onChange(fromField(input.value));
-  input.onkeydown = (e) => {
-    if (e.key === 'Enter') input.blur();
-    else if (e.key === 'Escape') {
-      input.value = toField(value);
-      input.blur();
-    }
-  };
-  wrap.append(name, input);
-  return wrap;
 }
 
 /** Edit a label in place: an input over the element, Enter saves, Esc cancels. */
@@ -417,86 +687,350 @@ function editLabelInline(t: Target, el: Element) {
   input.onblur = () => finish(true);
 }
 
-function button(text: string, onClick: () => void): HTMLElement {
+function button(text: string, onClick: () => void, cls = ''): HTMLElement {
   const b = document.createElement('button');
+  b.type = 'button';
   b.textContent = text;
+  if (cls) b.className = cls;
   b.onclick = onClick;
   return b;
 }
 
 /** A button that drops one layout override, shown only while it is set. */
-function resetButton(label: string, isSet: unknown, drop: () => void) {
-  if (isSet)
-    inspector.append(
-      button(label, () => {
+function resetButton(label: string, isSet: unknown, drop: () => void): HTMLElement | null {
+  return isSet
+    ? button(label, () => {
         drop();
         commitLayout();
-      }),
-    );
+      })
+    : null;
+}
+
+/** a titled block in the sidebar; empty ones are left out */
+function section(title: string, ...items: (HTMLElement | null | false | undefined)[]) {
+  const kids = items.filter((x): x is HTMLElement => !!x);
+  if (!kids.length) return;
+  const s = document.createElement('section');
+  const h = document.createElement('h3');
+  h.textContent = title;
+  const body = document.createElement('div');
+  body.className = 'rows';
+  body.append(...kids);
+  s.append(h, body);
+  inspector.append(s);
+}
+
+function hint(html: string): HTMLElement {
+  const p = document.createElement('p');
+  p.className = 'hint';
+  p.innerHTML = html;
+  return p;
+}
+
+/** the panel part whose palette is open, kept across re-renders */
+let openPart: string | null = null;
+
+const ACTION_ICON = { up: '↑', down: '↓', remove: '✕' } as const;
+
+/** an open part row: its palette, fields and moves */
+function partEditor(part: PanelPart, apply: (edit: PartEdit) => void): HTMLElement[] {
+  const set = (k: string) => (v: string) => apply({ op: 'set', id: part.id, key: k, value: v || null });
+  const out: HTMLElement[] = [palette(part.tone ?? '', set('color'))];
+  const v = part.values ?? {};
+  const fields = Object.entries(part.fields ?? {}).map(([k, opts]) =>
+    opts.length ? select(k, opts, v[k] ?? '', set(k)) : textField(k, v[k] ?? '', set(k)),
+  );
+  if (fields.length) {
+    const rows = document.createElement('div');
+    rows.className = 'rows';
+    rows.append(...fields);
+    out.push(rows);
+  }
+  if (part.actions?.length) {
+    const bar = document.createElement('div');
+    bar.className = 'part-actions';
+    for (const op of part.actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = op === 'add' ? `+ ${part.adds ?? 'add'}` : ACTION_ICON[op];
+      b.title = op === 'add' ? `add to ${part.label}` : `${op} ${part.id}`;
+      b.onclick = () => apply({ op, id: part.id });
+      bar.append(b);
+    }
+    out.push(bar);
+  }
+  return out;
+}
+
+/** one row per part: click to open its palette, fields and moves */
+function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElement {
+  const list = document.createElement('div');
+  list.className = 'parts';
+  /** apply one edit; `keep` leaves the edited part (wherever it is now) open */
+  const apply = (edit: PartEdit, keep = true) => {
+    const r = editPart(source, panelId, edit, diagram);
+    if (r.source === source) return status('this part cannot be changed here');
+    openPart = keep && r.id ? `${panelId}:${r.id}` : null;
+    commit(r.source);
+  };
+  let kind = '';
+  for (const part of parts) {
+    if (part.kind !== kind) {
+      kind = part.kind;
+      const h = document.createElement('div');
+      h.className = 'parts-kind';
+      h.textContent = kind;
+      list.append(h);
+    }
+    const key = `${panelId}:${part.id}`;
+    const item = document.createElement('div');
+    item.className = 'part';
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.title = `edit ${part.id}`;
+    const label = document.createElement('span');
+    label.textContent = part.label;
+    const id = document.createElement('code');
+    id.textContent = part.tone ?? '';
+    head.append(swatch(part.tone ?? ''), label, id);
+    // open in place: only this row's palette, fields and moves get built
+    const open = (on: boolean) => {
+      item.classList.toggle('open', on);
+      item.replaceChildren(head, ...(on ? partEditor(part, apply) : []));
+    };
+    head.onclick = () => {
+      const on = openPart !== key;
+      list.querySelector<HTMLElement>('.part.open')?.dispatchEvent(new Event('close'));
+      openPart = on ? key : null;
+      open(on);
+    };
+    item.addEventListener('close', () => open(false));
+    open(openPart === key);
+    list.append(item);
+  }
+  if (adds) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'part-add';
+    b.textContent = `+ ${adds}`;
+    b.onclick = () => apply({ op: 'add' });
+    list.append(b);
+  }
+  return list;
+}
+
+const SETTING_HINT =
+  "Click a box, edge, group or panel to style it · double-click to edit its text · drag to move · drag an edge to bend it · drag a panel's dots to adjust it · double-click a bend or dot to reset it · <kbd>alt</kbd> no snapping · <kbd>←</kbd><kbd>→</kbd> nudge";
+
+/** with nothing selected: the diagram's own settings */
+function renderSettings() {
+  const s = diagram.settings;
+  const set = (key: string) => (v: string) => commit(setSetting(source, key, v || null));
+  const head = document.createElement('div');
+  head.className = 'title';
+  head.innerHTML = '<small>diagram</small>settings';
+  inspector.append(head);
+  section(
+    'Text',
+    textField('title', s.title ?? '', set('title')),
+    textField('subtitle', s.subtitle ?? '', set('subtitle')),
+    textField('font', s.font ?? '', set('font'), 'theme font'),
+    numberField('font size', s['font-size'] ?? '', set('font-size'), '14'),
+  );
+  section(
+    'Style',
+    select('theme', ['', ...THEME_NAMES], s.theme ?? '', set('theme')),
+    colorField('accent', s.accent ?? '', set('accent'), 'theme'),
+    colorField('background', s.background ?? '', set('background'), 'theme'),
+    numberField('radius', s.radius ?? '', set('radius'), 'theme'),
+    numberField('stroke', s['stroke-width'] ?? '', set('stroke-width'), 'theme'),
+    colorField('edge color', s['edge-color'] ?? '', set('edge-color'), 'theme'),
+    numberField('edge width', s['edge-width'] ?? '', set('edge-width'), 'theme'),
+    toggle('shadow', !!s.shadow && s.shadow !== 'false', (on) => set('shadow')(on ? 'true' : '')),
+    select('shape', ['', ...SHAPES], s.shape ?? '', set('shape')),
+  );
+  section(
+    'Layout',
+    select('direction', ['', 'right', 'down', 'left', 'up'], s.direction ?? '', set('direction')),
+    select('curve', ['', 'smooth', 'orthogonal', 'straight'], s.curve ?? '', set('curve')),
+    numberField('gap', s.gap ?? '', set('gap'), '36'),
+    numberField('rank gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto'),
+    numberField('padding', s.padding ?? '', set('padding'), '24'),
+    numberField('wrap', s.wrap ?? '', set('wrap'), 'off'),
+    select('panels', ['', 'row', 'column', 'grid', 'wrap'], s.panels ?? '', set('panels')),
+    numberField('panel gap', s['panel-gap'] ?? '', set('panel-gap'), '48'),
+    toggle('grid', !!s.grid && s.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
+  );
+  inspector.append(hint(SETTING_HINT));
 }
 
 function renderInspector() {
   inspector.innerHTML = '';
-  if (!selection) {
-    inspector.innerHTML =
-      '<span class="hint">Click a box, edge, group or panel to style it · double-click it to edit its text · drag to move · drag an edge to bend it · drag a panel\'s dots to adjust it · double-click a bend or dot to reset it · <kbd>alt</kbd> no snapping · <kbd>←</kbd><kbd>→</kbd> nudge</span>';
-    return;
-  }
+  if (!selection) return renderSettings();
   const sel = selection;
-  const title = document.createElement('span');
+  const title = document.createElement('div');
   title.className = 'title';
   const kind = document.createElement('small');
   kind.textContent = sel.kind;
-  title.append(kind, sel.id);
+  const name = document.createElement('span');
+  name.textContent = sel.id;
+  title.append(
+    kind,
+    name,
+    button(
+      '×',
+      () => {
+        selection = null;
+        rebuild(false);
+      },
+      'clear',
+    ),
+  );
+  title.lastElementChild!.setAttribute('title', 'deselect (Esc)');
   inspector.append(title);
   const target = { kind: sel.kind, id: sel.id };
   const set = (key: string) => (v: string) => commit(setProp(source, target, key, v || null));
+  const flag = (key: string, props: Record<string, string>) =>
+    toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
   const label = labelOf(target);
-  if (label !== null)
-    inspector.append(textField(sel.kind === 'panel' ? 'title' : 'label', label, (v) => commitLabel(target, v)));
+  const labelField =
+    label !== null && textField(sel.kind === 'panel' ? 'title' : 'label', label, (v) => commitLabel(target, v));
   if (sel.kind === 'panel') {
     const p = diagram.panels.find((x) => x.id === sel.id)!;
+    const pk = registry.panels.get(p.kind);
     kind.textContent = p.kind;
-    const opts = registry.panels.get(p.kind)?.options ?? {};
-    if (p.ref)
-      for (const [key, values] of Object.entries(opts))
-        inspector.append(select(key, ['', ...values], p.props[key] ?? '', set(key)));
+    const opts = pk?.options ?? {};
+    const editable = !!p.ref && !p.ref.generated;
+    section('Text', labelField);
+    if (editable) {
+      section(
+        'Options',
+        ...Object.entries(opts).map(([key, values]) =>
+          values.length
+            ? select(key, ['', ...values], p.props[key] ?? '', set(key))
+            : textField(key, p.props[key] ?? '', set(key)),
+        ),
+      );
+      // every panel has a frame and can take a colour
+      section(
+        'Style',
+        toneField('color', p.props.color ?? '', set('color')),
+        select('theme', ['', ...THEME_NAMES], p.props.theme ?? '', set('theme')),
+        colorField('background', p.props.background ?? p.props.fill ?? '', set('background'), 'theme'),
+        colorField('border', p.props.border ?? p.props.stroke ?? '', set('border'), 'theme'),
+        select('border style', ['', 'solid', 'dashed', 'dotted'], lineStyle(p.props) ?? '', set('border-style')),
+        numberField('border width', p.props['border-width'] ?? '', set('border-width'), '1'),
+        colorField('edge color', p.props['edge-color'] ?? '', set('edge-color'), 'theme'),
+        numberField('edge width', p.props['edge-width'] ?? '', set('edge-width'), 'theme'),
+        numberField('radius', p.props.radius ?? '', set('radius'), '10'),
+        flag('shadow', p.props),
+        toggle('frame', p.props.frame !== 'false', (on) => set('frame')(on ? '' : 'false')),
+      );
+    }
+    const parts = pk?.parts?.(p.data as never) ?? [];
+    const canStyle = editable && !!pk?.editPart && !!p.lines && p.lines[1] - p.lines[0] - 1 === p.body.length;
+    if (parts.length)
+      section(
+        'Parts',
+        canStyle
+          ? partsList(sel.id, parts, pk?.adds)
+          : hint('Write the panel body on its own lines to colour its parts here.'),
+      );
     const o = diagram.layout.panels?.[sel.id];
-    resetButton('Unpin', o?.at, () => delete o!.at);
-    resetButton('Reset layout', o?.parts, () => delete o!.parts);
+    section(
+      'Layout',
+      resetButton('Unpin', o?.at, () => delete o!.at),
+      resetButton('Reset layout', o?.parts, () => delete o!.parts),
+    );
     return;
   }
   if (sel.kind === 'node') {
     const n = diagram.nodes.get(sel.id)!;
-    const p = { ...Object.assign({}, ...n.classes.map((c) => diagram.classes[c] ?? {})), ...n.props };
-    inspector.append(
-      select('shape', ['', ...SHAPES], n.props.shape ?? '', set('shape')),
-      select('tone', ['', ...TONES], n.props.tone ?? '', set('tone')),
-      select('border', ['', 'solid', 'dashed', 'dotted'], n.props['border-style'] ?? '', set('border-style')),
+    // values from classes show as placeholders
+    const c: Record<string, string> = Object.assign({}, ...n.classes.map((k) => diagram.classes[k] ?? {}));
+    const v = (k: string) => n.props[k] ?? '';
+    section(
+      'Text',
+      labelField,
+      textField('sub', v('sub'), set('sub'), c.sub),
+      colorField('text', v('text'), set('text'), c.text),
+      numberField('font size', v('font-size'), set('font-size'), c['font-size'] ?? 'auto'),
+      flag('bold', n.props),
+      flag('italic', n.props),
+      flag('mono', n.props),
+      textField('icon', v('icon'), set('icon'), c.icon),
+      textField('link', v('link'), set('link'), c.link),
+      textField('tooltip', v('tooltip'), set('tooltip'), c.tooltip),
     );
-    if (p.shape && !n.props.shape) title.title = `shape ${p.shape} from class`;
-    resetButton('Unpin', diagram.layout.nodes[sel.id], () => delete diagram.layout.nodes[sel.id]);
+    section(
+      'Colour',
+      toneField('color', v('color'), set('color'), c.color),
+      colorField('fill', v('fill'), set('fill'), c.fill ?? 'from color'),
+      colorField('stroke', v('stroke'), set('stroke'), c.stroke ?? 'from color'),
+    );
+    section(
+      'Shape',
+      select('shape', ['', ...SHAPES], v('shape') || '', set('shape')),
+      select('border', ['', 'solid', 'dashed', 'dotted'], lineStyle(n.props) ?? '', set('border-style')),
+      numberField('border width', v('stroke-width'), set('stroke-width'), c['stroke-width'] ?? 'theme'),
+      numberField('radius', v('radius'), set('radius'), c.radius ?? 'theme'),
+      numberField('opacity', v('opacity'), set('opacity'), '1'),
+      flag('shadow', n.props),
+    );
+    section(
+      'Size',
+      numberField('width', v('width'), set('width'), 'auto'),
+      numberField('height', v('height'), set('height'), 'auto'),
+      numberField('max width', v('max-width'), set('max-width'), 'auto'),
+      resetButton('Unpin', diagram.layout.nodes[sel.id], () => delete diagram.layout.nodes[sel.id]),
+    );
+    if (c.shape && !n.props.shape) title.title = `shape ${c.shape} from class`;
   } else if (sel.kind === 'edge') {
     const e = diagram.edges.find((x) => x.key === sel.id)!;
-    inspector.append(
-      select('curve', ['', 'smooth', 'orthogonal', 'straight'], e.props.curve ?? '', set('curve')),
-      select('line', ['', 'solid', 'dashed', 'dotted'], e.props.style ?? '', set('style')),
-      select('tone', ['', ...TONES], e.props.tone ?? '', set('tone')),
-      select('head', ['', 'arrow', 'open', 'dot', 'diamond', 'bar', 'none'], e.props.head ?? '', set('head')),
-      select('flow', ['', 'true'], e.props.flow ?? '', set('flow')),
+    const v = (k: string) => e.props[k] ?? '';
+    const heads = ['', 'arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
+    const sides = ['', 'top', 'right', 'bottom', 'left', 'auto'];
+    section(
+      'Text',
+      labelField,
+      colorField('label colour', v('label-color'), set('label-color')),
+      colorField('label bg', v('label-bg'), set('label-bg')),
     );
-    resetButton('Reset route', diagram.layout.edges[sel.id], () => delete diagram.layout.edges[sel.id]);
-    if (e.ref && diagram.edges.filter((x) => x.ref === e.ref).length > 1) {
-      const hint = document.createElement('span');
-      hint.className = 'hint';
-      hint.textContent = 'style applies to every edge on this line';
-      inspector.append(hint);
-    }
+    section(
+      'Line',
+      toneField('color', v('color'), set('color')),
+      colorField('stroke', v('stroke'), set('stroke'), 'from color'),
+      select('style', ['', 'solid', 'dashed', 'dotted'], lineStyle(e.props, 'style') ?? '', set('style')),
+      numberField('width', v('width'), set('width'), 'theme'),
+      numberField('opacity', v('opacity'), set('opacity'), '1'),
+      flag('flow', e.props),
+      flag('animate', e.props),
+    );
+    section(
+      'Ends',
+      select('head', heads, v('head'), set('head')),
+      select('tail', heads, v('tail'), set('tail')),
+      select('exit', sides, v('exit'), set('exit')),
+      select('enter', sides, v('enter'), set('enter')),
+    );
+    section(
+      'Route',
+      select('curve', ['', 'smooth', 'orthogonal', 'straight'], v('curve'), set('curve')),
+      flag('constraint', e.props),
+      resetButton('Reset route', diagram.layout.edges[sel.id], () => delete diagram.layout.edges[sel.id]),
+    );
+    if (e.ref && diagram.edges.filter((x) => x.ref === e.ref).length > 1)
+      inspector.append(hint('Style applies to every edge on this line.'));
   } else {
     const g = diagram.groups.get(sel.id)!;
-    inspector.append(
-      select('tone', ['', ...TONES], g.props.tone ?? '', set('tone')),
-      select('border', ['', 'solid', 'dashed'], g.props['border-style'] ?? '', set('border-style')),
+    const v = (k: string) => g.props[k] ?? '';
+    section('Text', labelField, colorField('text', v('text'), set('text')), flag('caps', g.props));
+    section(
+      'Colour',
+      toneField('color', v('color'), set('color')),
+      colorField('fill', v('fill'), set('fill'), 'from color'),
+      colorField('stroke', v('stroke'), set('stroke'), 'from color'),
+      select('border', ['', 'solid', 'dashed', 'dotted'], lineStyle(g.props) ?? '', set('border-style')),
     );
   }
 }
@@ -616,15 +1150,93 @@ function centreDrag(id: string, isNode: boolean): Drag['move'] {
 type Drag = { move: (p: Point, d: Point, e: PointerEvent) => void; moved: boolean; start: Point };
 let drag: Drag | null = null;
 
+// ---- pan and zoom -------------------------------------------------------------
+
+/** a pan in progress: the pointer and scroll it started from */
+let pan: { x: number; y: number; left: number; top: number; moved: boolean; clear: boolean } | null = null;
+let spaceDown = false;
+/** touch points on the stage, for pinch zoom */
+const touches = new Map<number, { x: number; y: number }>();
+let pinch: { d: number; z: number; mid: { x: number; y: number } } | null = null;
+
+function startPan(e: PointerEvent, clear: boolean) {
+  pan = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false, clear };
+  stage.setPointerCapture(e.pointerId);
+  stage.classList.add('panning');
+  e.preventDefault();
+}
+
+const touchMid = () => {
+  const [a, b] = [...touches.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+};
+
+stage.addEventListener(
+  'wheel',
+  (e) => {
+    // ⌘/ctrl + wheel and trackpad pinch zoom; a plain wheel scrolls
+    if (!(e.ctrlKey || e.metaKey) || drag || !svgEl()) return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    setZoom(currentScale() * Math.min(2, Math.max(0.5, Math.exp(-dy * 0.01))), e);
+  },
+  { passive: false },
+);
+
+stage.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    // a second finger: stop whatever the first one started and pinch instead
+    if (drag) {
+      const moved = drag.moved;
+      drag = null;
+      frozen = null;
+      stage.classList.remove('dragging');
+      moved ? commitLayout() : rebuild(false);
+    }
+    pan = null;
+    const m = touchMid();
+    pinch = { d: m.d, z: currentScale(), mid: m };
+    e.stopImmediatePropagation();
+  },
+  { capture: true },
+);
+
+stage.addEventListener(
+  'pointermove',
+  (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || touches.size !== 2) return;
+    const m = touchMid();
+    setZoom((pinch.z * m.d) / Math.max(1, pinch.d), { clientX: m.x, clientY: m.y });
+    stage.scrollLeft -= m.x - pinch.mid.x;
+    stage.scrollTop -= m.y - pinch.mid.y;
+    pinch.mid = m;
+    e.stopImmediatePropagation();
+  },
+  { capture: true },
+);
+
+const dropTouch = (e: PointerEvent) => {
+  touches.delete(e.pointerId);
+  if (touches.size < 2) pinch = null;
+};
+stage.addEventListener('pointerup', dropTouch, { capture: true });
+stage.addEventListener('pointercancel', dropTouch, { capture: true });
+
 stage.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !svgEl()) return;
+  if (!svgEl() || pinch) return;
+  // middle button or space + drag pans from anywhere
+  if (e.button === 1 || (e.button === 0 && spaceDown)) return startPan(e, false);
+  if (e.button !== 0) return;
   const t = e.target as Element;
   const hit = t.closest('[data-handle],[data-node],[data-edge-label],[data-edge],[data-group],[data-panel]');
-  if (!hit) {
-    selection = null;
-    rebuild(false);
-    return;
-  }
+  // empty canvas: drag pans, a click clears the selection
+  if (!hit) return startPan(e, true);
   const start = toSvg(e);
   const svg = svgEl()!;
   frozen = { viewBox: svg.getAttribute('viewBox')!, w: svg.width.baseVal.value, h: svg.height.baseVal.value };
@@ -750,6 +1362,15 @@ stage.addEventListener('pointerdown', (e) => {
 });
 
 stage.addEventListener('pointermove', (e) => {
+  if (pan) {
+    const dx = e.clientX - pan.x;
+    const dy = e.clientY - pan.y;
+    if (!pan.moved && Math.hypot(dx, dy) < 3) return;
+    pan.moved = true;
+    stage.scrollLeft = pan.left - dx;
+    stage.scrollTop = pan.top - dy;
+    return;
+  }
   if (!drag) return;
   const p = toSvg(e);
   const d = { x: p.x - drag.start.x, y: p.y - drag.start.y };
@@ -766,6 +1387,16 @@ stage.addEventListener('pointermove', (e) => {
 let frame = 0;
 
 function endDrag() {
+  if (pan) {
+    const { moved, clear } = pan;
+    pan = null;
+    stage.classList.remove('panning');
+    if (!moved && clear && selection) {
+      selection = null;
+      rebuild(false);
+    }
+    return;
+  }
   if (!drag) return;
   const moved = drag.moved;
   drag = null;
@@ -805,7 +1436,8 @@ stage.addEventListener('dblclick', (e) => {
     commitLayout();
   } else if (!h) {
     const hit = lbl ?? t.closest('[data-node],[data-edge],[data-group],[data-panel]');
-    if (!hit) return;
+    // double-click the empty canvas: back to fit
+    if (!hit) return setZoom(0);
     const [kind, id] = lbl
       ? (['edge', lbl.getAttribute('data-edge-label')!] as const)
       : (['node', 'edge', 'group', 'panel'] as const)
@@ -831,6 +1463,19 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (inField) return;
+  if (e.key === ' ' && !e.repeat) {
+    spaceDown = true;
+    stage.classList.add('can-pan');
+    e.preventDefault();
+    return;
+  }
+  // ⌘+ / ⌘- / ⌘0 fit / ⌘1 100%
+  const zoomKey = mod && { '=': 1.25, '+': 1.25, '-': 0.8, _: 0.8, '0': 0, '1': -1 }[e.key];
+  if (zoomKey !== undefined && zoomKey !== false) {
+    e.preventDefault();
+    setZoom(zoomKey === -1 ? 1 : zoomKey && currentScale() * zoomKey);
+    return;
+  }
   if (mod && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     e.shiftKey ? doRedo() : doUndo();
@@ -944,18 +1589,10 @@ $('#share').onclick = () => {
   history.replaceState(null, '', url);
   void copy(url, 'link');
 };
-$('#zoom-in').onclick = () => {
-  zoom = (zoom || currentScale()) * 1.25;
-  rebuild(false);
-};
-$('#zoom-out').onclick = () => {
-  zoom = (zoom || currentScale()) / 1.25;
-  rebuild(false);
-};
-$('#zoom-fit').onclick = () => {
-  zoom = 0;
-  rebuild(false);
-};
+$('#zoom-in').onclick = () => setZoom(currentScale() * 1.25);
+$('#zoom-out').onclick = () => setZoom(currentScale() / 1.25);
+// fit, or from fit to 100%
+$('#zoom-fit').onclick = () => setZoom(zoom ? 0 : 1);
 function currentScale(): number {
   const svg = svgEl();
   return svg ? svg.width.baseVal.value / L.bounds.w : 1;
@@ -966,6 +1603,15 @@ window.addEventListener('beforeunload', (e) => {
   if (serverMode && dirty) e.preventDefault();
 });
 window.addEventListener('resize', () => zoom || rebuild(false));
+document.addEventListener('keyup', (e) => {
+  if (e.key !== ' ') return;
+  spaceDown = false;
+  stage.classList.remove('can-pan');
+});
+window.addEventListener('blur', () => {
+  spaceDown = false;
+  stage.classList.remove('can-pan');
+});
 
 // ---- textarea -----------------------------------------------------------------
 
@@ -983,12 +1629,84 @@ ta.addEventListener('input', () => {
     rebuild(true);
   }, 150);
 });
+ta.addEventListener('click', selectFromCaret);
+ta.addEventListener('keyup', (e) => {
+  if (/^(Arrow|Page|Home|End)/.test(e.key)) selectFromCaret();
+});
 ta.addEventListener('keydown', (e) => {
   if (e.key === 'Tab') {
     e.preventDefault();
     ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
     ta.dispatchEvent(new Event('input'));
   }
+});
+
+// ---- pane sizes ---------------------------------------------------------------------
+
+/** a drag handle that reports the pointer's position; sizes survive a reload */
+function splitter(cls: string, place: (el: HTMLElement) => void, apply: (e: PointerEvent) => void) {
+  const el = document.createElement('div');
+  el.className = `split ${cls}`;
+  el.setAttribute('role', 'separator');
+  place(el);
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('dragging');
+    const move = (m: PointerEvent) => apply(m);
+    const up = () => {
+      el.classList.remove('dragging');
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      try {
+        localStorage.setItem('yuhwa-panes', JSON.stringify(panes));
+      } catch {}
+      if (!zoom) rebuild(false);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  });
+}
+const mainEl = $('main');
+const leftEl = $('#left');
+let panes: { left?: number; diag?: number } = {};
+try {
+  panes = JSON.parse(localStorage.getItem('yuhwa-panes') ?? '{}');
+} catch {}
+const sizePanes = () => {
+  if (panes.left) mainEl.style.gridTemplateColumns = `${panes.left}px 1fr var(--side)`;
+  if (panes.diag) Object.assign(diagBox.style, { height: `${panes.diag}px`, maxHeight: 'none' });
+};
+splitter(
+  'split-x',
+  (el) => leftEl.append(el),
+  (e) => {
+    panes.left = Math.round(Math.min(Math.max(e.clientX - mainEl.getBoundingClientRect().left, 240), innerWidth - 640));
+    sizePanes();
+  },
+);
+splitter(
+  'split-y',
+  (el) => diagBox.before(el),
+  (e) => {
+    const bottom = leftEl.getBoundingClientRect().bottom;
+    panes.diag = Math.round(Math.min(Math.max(bottom - e.clientY, 40), leftEl.clientHeight - 160));
+    sizePanes();
+  },
+);
+sizePanes();
+
+// completion, hover, F2 rename, F12 definition and quick fixes from the language server
+const lsp = attachLsp({
+  ta,
+  files: () => ({ ...files, [current]: ta.value }),
+  current: () => current,
+  commit,
+  open: switchTo,
+  status,
+  onDiagnostics: (file) => {
+    if (file === current) showDiagnostics();
+  },
 });
 
 // ---- files ----------------------------------------------------------------------
@@ -1107,7 +1825,7 @@ addFileBtn.onclick = () => {
   const from = current;
   const n = addFile(
     name,
-    `// Shared classes and nodes. Use them from ${from} with:\n//   import "${importPath(name).replace(/^(\.\.\/)+/, './')}"\n\n.svc [tone: blue]\n`,
+    `// Shared classes and nodes. Use them from ${from} with:\n//   import "${importPath(name).replace(/^(\.\.\/)+/, './')}"\n\n.svc [blue]\n`,
   );
   status(`${n} added`);
 };
@@ -1130,7 +1848,8 @@ function freeId(prefix: string): string {
 }
 
 function fillInsert() {
-  insertSel.length = 1;
+  // length = 1 drops options but keeps their (now empty) optgroups
+  insertSel.replaceChildren(insertSel.options[0]);
   const groups = new Map<string, HTMLOptGroupElement>();
   const opt = (group: string, label: string, value: string) => {
     let g = groups.get(group);

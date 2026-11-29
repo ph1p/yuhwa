@@ -1,0 +1,187 @@
+/**
+ * Formatting and text edits, without a parser of their own beyond `lex`.
+ *
+ * The formatter only touches whitespace: it re-indents blocks by two spaces,
+ * trims line ends, keeps one blank line between statements and ends the file
+ * with a newline. Panel and node bodies (`timeline t { … }`, `card { … }`)
+ * belong to their plugin and may give indentation meaning, so they are moved
+ * as a whole and keep their inner indentation. Lines of a `def` body are moved
+ * the same way, since they may hold such bodies.
+ */
+import { parse, lex } from 'yuhwa';
+import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
+
+const INDENT = '  ';
+const lead = (l: string) => l.match(/^\s*/)![0].length;
+const leadTabs = (l: string) => l.match(/^[ \t]*/)![0].length;
+
+/** line ranges `[open, close]` whose inner lines are kept as they are */
+function verbatimBlocks(text: string, lines: string[]): [number, number][] {
+  const d = parse(text);
+  const out: [number, number][] = [];
+  const add = (r?: [number, number]) => {
+    // generated panels (from a def) point at the call line: skip them
+    if (r && r[1] > r[0] && /\{\s*(\/\/.*)?$/.test(lines[r[0]] ?? '') && lines[r[1]]?.trim() === '}') out.push(r);
+  };
+  for (const p of d.panels) add(p.lines);
+  for (const n of d.nodes.values()) add(n.bodyLines);
+  return out;
+}
+
+/** Format yuhwa source. Returns the new text; whitespace is all that changes. */
+export function format(text: string): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  const verbatim = new Map<number, number>(); // inner line → its block's open line
+  for (const [s, e] of verbatimBlocks(text, lines)) for (let i = s + 1; i < e; i++) verbatim.set(i, s);
+
+  // brace depth and the line that opened the enclosing block
+  interface Frame {
+    open: number;
+    def: boolean;
+  }
+  const stack: Frame[] = [];
+  const parent: (Frame | undefined)[] = [];
+  const closes: boolean[] = [];
+  const code: boolean[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (verbatim.has(i)) {
+      parent.push(undefined);
+      closes.push(false);
+      code.push(false);
+      continue;
+    }
+    const toks = lex(lines[i]).tokens;
+    const first = toks[0];
+    const close = first?.kind === 'punct' && first.value === '}';
+    closes.push(close);
+    // a closing line belongs to the block it closes, and lines up with its opener
+    parent.push(stack[stack.length - 1]);
+    code.push(toks.length > 0);
+    for (const t of toks) {
+      if (t.kind !== 'punct') continue;
+      if (t.value === '{')
+        stack.push({ open: i, def: /^\s*(export\s+)?def\b/.test(lines[i]) || !!stack[stack.length - 1]?.def });
+      else if (t.value === '}') stack.pop();
+    }
+  }
+
+  // inside one block, an indented line (`  sub: x` under a node) stays deeper
+  // than the lines it sits under, one step of two spaces per level, the way
+  // Python reads indentation
+  const level: number[] = [];
+  const stacks = new Map<number, number[]>(); // block open line (-1: top) → open indents
+  lines.forEach((l, i) => {
+    level.push(0);
+    // after a closed block nothing above counts as a declaration any more
+    const closed = closes[i] && parent[i];
+    if (closed) stacks.delete(parent[closed.open]?.open ?? -1);
+    if (verbatim.has(i) || !l.trim() || closes[i] || parent[i]?.def) return;
+    const k = parent[i]?.open ?? -1;
+    const st = stacks.get(k) ?? [];
+    stacks.set(k, st);
+    const w = lead(l);
+    if (!code[i]) {
+      // a comment takes the level of the code it sits at or above
+      level[i] = Math.max(0, st.filter((x) => x <= w).length - 1);
+      return;
+    }
+    while (st.length && st[st.length - 1] > w) st.pop();
+    if (!st.length || st[st.length - 1] < w) st.push(w);
+    level[i] = st.length - 1;
+  });
+
+  const indentOf: number[] = []; // new indent width, per line
+  const out: string[] = [];
+  // the cut shared by all lines of a kept block, like `dedent` takes it
+  const cuts = new Map<number, number>();
+  const cutOf = (open: number, from: number) => {
+    let c = cuts.get(open);
+    if (c === undefined) {
+      c = Infinity;
+      for (let j = from; verbatim.get(j) === open; j++) if (lines[j].trim()) c = Math.min(c, leadTabs(lines[j]));
+      cuts.set(open, (c = Number.isFinite(c) ? c : 0));
+    }
+    return c;
+  };
+  // lines of a def body move with their block, keeping their own shape
+  const defCut = new Map<number, number>();
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].replace(/\s+$/, '');
+    const open = verbatim.get(i);
+    if (open !== undefined) {
+      const base = (indentOf[open] ?? 0) + INDENT.length;
+      indentOf.push(base);
+      out.push(raw ? ' '.repeat(base) + raw.slice(cutOf(open, i)) : '');
+      continue;
+    }
+    const p = parent[i];
+    const base = p ? indentOf[p.open] + (closes[i] ? 0 : INDENT.length) : 0;
+    let width = base;
+    if (raw && !closes[i]) {
+      if (p?.def) {
+        let c = defCut.get(p.open);
+        if (c === undefined) {
+          c = Infinity;
+          for (let j = i; j < lines.length; j++)
+            if (parent[j] === p && lines[j].trim() && !closes[j]) c = Math.min(c, lead(lines[j]));
+          defCut.set(p.open, (c = Number.isFinite(c) ? c : 0));
+        }
+        width = base + Math.max(0, lead(raw) - c);
+      } else {
+        width = base + level[i] * INDENT.length;
+      }
+    }
+    indentOf.push(width);
+    out.push(raw ? ' '.repeat(width) + raw.trimStart() : '');
+  }
+
+  // one blank line at most, none at the ends
+  const kept: string[] = [];
+  for (const [i, l] of out.entries()) {
+    const blank = !l;
+    const inBody = verbatim.has(i);
+    if (blank && !inBody && (!kept.length || kept[kept.length - 1] === '')) continue;
+    kept.push(l);
+  }
+  while (kept.length && kept[kept.length - 1] === '') kept.pop();
+  return kept.length ? kept.join(eol) + eol : '';
+}
+
+/** One edit that turns `a` into `b`, covering only what differs. */
+export function diffEdits(a: string, b: string): TextEdit[] {
+  if (a === b) return [];
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let q = 0;
+  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  return [{ range: { start: positionAt(a, p), end: positionAt(a, a.length - q) }, newText: b.slice(p, b.length - q) }];
+}
+
+/** LSP position of an offset. */
+export function positionAt(text: string, offset: number): Position {
+  const before = text.slice(0, offset).split('\n');
+  return { line: before.length - 1, character: before[before.length - 1].length };
+}
+
+/** Offset of an LSP position (UTF-16 code units, as JS strings count). */
+export function offsetAt(text: string, p: Position): number {
+  let off = 0;
+  for (let line = 0; line < p.line; line++) {
+    const nl = text.indexOf('\n', off);
+    if (nl < 0) return text.length;
+    off = nl + 1;
+  }
+  const end = text.indexOf('\n', off);
+  const lineEnd = end < 0 ? text.length : end;
+  return Math.min(off + Math.max(0, p.character), lineEnd);
+}
+
+/** Apply one `didChange` content change: a range edit, or the whole text when it has no range. */
+export function applyChange(text: string, change: { text: string; range?: Range }): string {
+  if (!change.range) return change.text;
+  const a = offsetAt(text, change.range.start);
+  const b = Math.max(a, offsetAt(text, change.range.end));
+  return text.slice(0, a) + change.text + text.slice(b);
+}

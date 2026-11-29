@@ -15,7 +15,7 @@ api -> cache "Redis": read-through [dashed]
 - `->` draws an edge. Chains like `a -> b -> c` make two edges.
 - Props go in square brackets. Edge labels and edge props go after a colon.
 
-Add colour with `tone`, group related nodes and pick a direction:
+Add colour with `color` (or just `[blue]`), group related nodes and pick a direction:
 
 ```yuhwa
 direction: down

@@ -8,13 +8,18 @@
  *     2025 Q4 [amber]: EU region
  *   }
  *
- * `when [tone]: title`, then indented `- detail` lines. A colon only splits
+ * `when [color]: title`, then indented `- detail` lines. A colon only splits
  * when a space follows it, so times like `12:30: deploy` work. Add
  * `[direction: down]` to the header to run top to bottom.
+ *
+ * Draggable parts (`layout { roadmap:e3 40 }`): an event, by its `when` when
+ * that is one word and unique, else `e<n>`, adds room before it along the axis.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import type { Box } from '../core/types.ts';
+import { perPass, recolor } from '../core/plugin.ts';
+import type { Box, PanelHandle } from '../core/types.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { parseProps, serializeProps } from '../core/parse.ts';
 
 interface Event {
   when: string;
@@ -23,7 +28,7 @@ interface Event {
   details: string[];
 }
 
-const EVENT_RE = /^(.+?)(?:\s*\[([#\w-]+)\])?:\s+(.*)$/;
+const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
 
 function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Event[] {
   const out: Event[] = [];
@@ -37,13 +42,32 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
       return;
     }
     const m = line.match(EVENT_RE);
-    if (m) out.push({ when: m[1].trim(), tone: m[2], title: m[3], details: [] });
+    if (m) out.push({ when: m[1].trim(), tone: m[2] && parseProps(m[2]).color, title: m[3], details: [] });
     else warn(i, `timeline: cannot read "${line}" (expected "when: title" or "- detail")`);
   });
   return out;
 }
 
-function geometry(ev: Event[], ctx: PanelCtx) {
+function eventParts(ev: Event[]): string[] {
+  const seen = new Set<string>();
+  return ev.map((e, i) => {
+    const k = !/\s/.test(e.when) && !seen.has(e.when) && !/^e\d+$/.test(e.when) ? e.when : `e${i + 1}`;
+    seen.add(k);
+    return k;
+  });
+}
+
+/** body index of each event's `when: title` line */
+function eventLines(body: string[]): number[] {
+  const out: number[] = [];
+  body.forEach((raw, i) => {
+    const line = raw.trim();
+    if (line && !/^(\/\/|#|[-*]\s)/.test(line) && EVENT_RE.test(line)) out.push(i);
+  });
+  return out;
+}
+
+const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.9;
   const vertical = props.direction === 'down';
@@ -51,23 +75,24 @@ function geometry(ev: Event[], ctx: PanelCtx) {
   const whenW = ev.map((e) => measure(e.when, fs * 0.9, 600, theme.mono));
   const bodyW = ev.map((e) => Math.max(tw(e.title, fs, 600), ...e.details.map((d) => tw(d, fs * 0.92))));
   const lines = ev.map((e) => 1 + e.details.length);
+  const parts = eventParts(ev);
+  // each event's step along the axis, plus the room a drag added before it
+  const steps = vertical
+    ? ev.map((_, i) => lines[i] * fs * 1.45 + fs * 1.2)
+    : ev.map((_, i) => Math.max(whenW[i], bodyW[i], fs * 7) + fs * 1.6);
+  const gap = fs * (vertical ? 1.2 : 1.6);
+  const at: number[] = [];
+  steps.forEach((_, i) => {
+    const e = i ? Math.max(-gap * 0.75, ctx.offsets[parts[i]]?.x ?? 0) : 0;
+    at.push(i ? at[i - 1] + steps[i - 1] + e : 0);
+  });
+  const end = ev.length ? at[at.length - 1] + steps[steps.length - 1] - gap : 0;
   if (vertical) {
     const left = Math.max(0, ...whenW) + 18;
-    const rows = ev.map((_, i) => lines[i] * fs * 1.45 + fs * 1.2);
-    return {
-      fs,
-      vertical,
-      left,
-      rows,
-      cols: [] as number[],
-      w: left + 22 + Math.max(0, ...bodyW),
-      h: rows.reduce((a, b) => a + b, 0) - fs * 0.6,
-    };
+    return { fs, vertical, left, at, parts, w: left + 22 + Math.max(0, ...bodyW), h: end + fs * 0.6 };
   }
-  const cols = ev.map((_, i) => Math.max(whenW[i], bodyW[i], fs * 7) + fs * 1.6);
-  const h = fs * 3.4 + Math.max(1, ...lines) * fs * 1.45;
-  return { fs, vertical, left: 0, rows: [] as number[], cols, w: cols.reduce((a, b) => a + b, 0) - fs * 1.6, h };
-}
+  return { fs, vertical, left: 0, at, parts, w: end, h: fs * 3.4 + Math.max(1, ...lines) * fs * 1.45 };
+});
 
 function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
   if (!ev.length) return '';
@@ -85,18 +110,17 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
     `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(s), ink, T, muted)}</text>`;
   if (g.vertical) {
     const ax = box.x + g.left;
-    let y = box.y + fs * 0.5;
     out.push(
-      `<path d="M${f(ax)},${f(y)}V${f(box.y + g.h - fs * 0.5)}" stroke="${axis}" stroke-width="2" stroke-linecap="round"/>`,
+      `<path d="M${f(ax)},${f(box.y + fs * 0.5)}V${f(box.y + g.h - fs * 0.5)}" stroke="${axis}" stroke-width="2" stroke-linecap="round"/>`,
     );
     ev.forEach((e, i) => {
+      const y = box.y + fs * 0.5 + g.at[i];
       out.push(
         `<text x="${f(ax - 16)}" y="${f(y)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.9)}" font-weight="600" fill="${inkColor(e.tone, T, T.node.sub)}">${esc(e.when)}</text>`,
       );
       out.push(dot(ax, y, e));
       out.push(text(ax + 20, y, e.title, fs, 600, 'start', false));
       e.details.forEach((d, k) => out.push(text(ax + 20, y + (k + 1) * fs * 1.45, d, fs * 0.92, 400, 'start', true)));
-      y += g.rows[i];
     });
     return out.join('');
   }
@@ -104,8 +128,8 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
   out.push(
     `<path d="M${f(box.x)},${f(ay)}H${f(box.x + box.w)}" stroke="${axis}" stroke-width="2" stroke-linecap="round"/>`,
   );
-  let x = box.x;
   ev.forEach((e, i) => {
+    const x = box.x + g.at[i];
     out.push(
       `<text x="${f(x)}" y="${f(box.y + fs * 0.5)}" dominant-baseline="central" font-size="${f(fs * 0.9)}" font-weight="600" fill="${inkColor(e.tone, T, T.node.sub)}">${esc(e.when)}</text>`,
     );
@@ -114,7 +138,6 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
     e.details.forEach((d, k) =>
       out.push(text(x, ay + fs * 1.55 + (k + 1) * fs * 1.45, d, fs * 0.92, 400, 'start', true)),
     );
-    x += g.cols[i];
   });
   return out.join('');
 }
@@ -130,6 +153,39 @@ export const timelineKind: PanelKind<Event[]> = {
     return { w: g.w, h: g.h };
   },
   render: renderTimeline,
+  parts: (ev) =>
+    eventParts(ev).map((id, i) => ({ id, label: `${ev[i].when}: ${ev[i].title}`, kind: 'event', tone: ev[i].tone })),
+  editPart: recolor((body, id, tone, ev) => {
+    const i = eventLines(body)[eventParts(ev).indexOf(id)];
+    if (i === undefined) return null;
+    const out = [...body];
+    out[i] = body[i].replace(
+      /^(\s*.+?)(?:\s*\[[^\]]+\])?(:\s+.*)$/,
+      (_, a, b) => `${a}${tone ? ` [${serializeProps({ color: tone })}]` : ''}${b}`,
+    );
+    return out;
+  }),
+  handles(ev, box, ctx) {
+    if (!ev.length) return [];
+    const g = geometry(ev, ctx);
+    return ev.slice(1).map((e, k): PanelHandle =>
+      g.vertical
+        ? {
+            part: g.parts[k + 1],
+            x: box.x + g.left,
+            y: box.y + ctx.fs * 0.45 + g.at[k + 1],
+            axis: 'y',
+            title: `move ${e.when}`,
+          }
+        : {
+            part: g.parts[k + 1],
+            x: box.x + g.at[k + 1] + g.fs * 0.42,
+            y: box.y + g.fs * 1.9,
+            axis: 'x',
+            title: `move ${e.when}`,
+          },
+    );
+  },
 };
 
 export const timeline: YuhwaPlugin = {

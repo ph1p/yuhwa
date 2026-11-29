@@ -12,7 +12,7 @@ server. The CLI is enough.
 2. The agent writes a `.yuhwa` file.
 3. `yuhwa check file.yuhwa --json` returns diagnostics with line numbers.
    Typos come with a suggestion and other errors list the valid values:
-   `Unknown tone "bleu" (did you mean "blue"?)`.
+   `Unknown color "bleu" (did you mean "blue"?)`.
 4. The agent fixes the file and checks again until `diagnostics` is empty.
    `ok` only means "no errors"; warnings point at real mistakes too, such as an
    edge that renamed a node.

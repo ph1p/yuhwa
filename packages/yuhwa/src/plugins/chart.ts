@@ -7,13 +7,18 @@
  *     APAC: 23
  *   }
  *
- * Types: bar (default, horizontal), column, line, pie, donut. `label [tone]:
+ * Types: bar (default, horizontal), column, line, pie, donut. `label [color]:
  * value` per line. Pie and donut slices cycle through tones unless given one.
+ *
+ * Draggable part (`layout { traffic:size 80 40 }`): the bottom right corner
+ * makes the plot wider and taller.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
+import { perPass, recolor } from '../core/plugin.ts';
 import type { Box } from '../core/types.ts';
 import { esc, f, inkColor } from '../core/inline.ts';
 import { ramp } from '../core/theme.ts';
+import { parseProps, serializeProps } from '../core/parse.ts';
 
 interface Item {
   label: string;
@@ -28,7 +33,7 @@ interface ChartData {
 
 const TYPES = ['bar', 'column', 'line', 'pie', 'donut'] as const;
 const PALETTE = ['blue', 'purple', 'teal', 'amber', 'pink', 'lime', 'orange', 'cyan', 'indigo', 'red', 'green'];
-const ITEM_RE = /^(.+?)(?:\s*\[([#\w-]+)\])?\s*:\s*(-?\d+(?:\.\d+)?)\s*%?$/;
+const ITEM_RE = /^(.+?)(?:\s*\[([^\]]+)\])?\s*:\s*(-?\d+(?:\.\d+)?)\s*%?$/;
 
 function parseChart(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): ChartData {
   const t = (props.type ?? 'bar') as ChartData['type'];
@@ -38,7 +43,12 @@ function parseChart(body: string[], props: Record<string, string>, warn: (i: num
     const line = raw.trim();
     if (!line || line.startsWith('//') || line.startsWith('#')) return;
     const m = line.match(ITEM_RE);
-    if (m) items.push({ label: m[1].trim().replace(/^"(.*)"$/, '$1'), tone: m[2], value: Number(m[3]) });
+    if (m)
+      items.push({
+        label: m[1].trim().replace(/^"(.*)"$/, '$1'),
+        tone: m[2] && parseProps(m[2]).color,
+        value: Number(m[3]),
+      });
     else warn(i, `chart: cannot read "${line}" (expected "label: number")`);
   });
   return { type: TYPES.includes(t) ? t : 'bar', items };
@@ -52,14 +62,16 @@ function colorOf(it: Item, i: number, ctx: PanelCtx, multi: boolean): string {
   return ramp(PALETTE[i % PALETTE.length], ctx.theme.dark ? 400 : 500)!;
 }
 
-function geometry(c: ChartData, ctx: PanelCtx) {
+const geometry = perPass(function geometry(c: ChartData, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.88;
   const unit = props.unit ?? '';
   const lw = Math.max(0, ...c.items.map((it) => measure(it.label, fs, 400, theme.mono)));
   const vw = Math.max(0, ...c.items.map((it) => measure(fmt(it.value, unit), fs, 600, theme.mono)));
   const total = c.items.reduce((a, it) => a + Math.max(0, it.value), 0);
-  const r = ctx.fs * 5.2;
+  const size = ctx.offsets.size ?? { x: 0, y: 0 };
+  const n = Math.max(1, c.items.length);
+  const r = Math.max(ctx.fs * 2, ctx.fs * 5.2 + (size.x + size.y) / 4);
   // a % unit already is the share, so skip the extra percent column
   const pctW = unit === '%' ? -10 : measure('100%', fs, 400, theme.mono);
   switch (c.type) {
@@ -78,7 +90,8 @@ function geometry(c: ChartData, ctx: PanelCtx) {
         h: Math.max(r * 2, c.items.length * fs * 1.75),
       };
     case 'bar': {
-      const barMax = ctx.fs * 14;
+      const barMax = Math.max(ctx.fs * 3, ctx.fs * 14 + size.x);
+      const pitch = Math.max(fs * 1.4, fs * 2 + size.y / n);
       return {
         fs,
         unit,
@@ -89,17 +102,18 @@ function geometry(c: ChartData, ctx: PanelCtx) {
         colW: 0,
         plotH: 0,
         barMax,
+        pitch,
         w: lw + 12 + barMax + 10 + vw,
-        h: c.items.length * fs * 2 - fs * 0.6,
+        h: c.items.length * pitch - fs * 0.6,
       };
     }
     default: {
-      const colW = Math.max(fs * 3, lw + 12, vw + 12);
-      const plotH = ctx.fs * 9;
+      const colW = Math.max(fs * 2.5, Math.max(fs * 3, lw + 12, vw + 12) + size.x / n);
+      const plotH = Math.max(ctx.fs * 3, ctx.fs * 9 + size.y);
       return { fs, unit, lw, vw, total, r, colW, plotH, w: colW * c.items.length, h: plotH + fs * 3.2 };
     }
   }
-}
+});
 
 function arc(cx: number, cy: number, r: number, a0: number, a1: number, ir: number): string {
   const p = (r: number, a: number) => `${f(cx + r * Math.sin(a))},${f(cy - r * Math.cos(a))}`;
@@ -161,9 +175,9 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
 
   if (c.type === 'bar') {
     const bx = box.x + g.lw + 12;
-    const barMax = (g as { barMax: number }).barMax;
+    const { barMax, pitch } = g as { barMax: number; pitch: number };
     c.items.forEach((it, i) => {
-      const cy = box.y + i * fs * 2 + fs * 0.7;
+      const cy = box.y + i * pitch + fs * 0.7;
       const len = Math.max(2, (Math.max(0, it.value) / max) * barMax);
       out.push(label(bx - 12, cy, it.label, 'end', T.node.sub));
       out.push(
@@ -227,6 +241,25 @@ export const chartKind: PanelKind<ChartData> = {
     return { w: g.w, h: g.h };
   },
   render: renderChart,
+  options: { type: [...TYPES], unit: [] },
+  parts: (c) => c.items.map((it, i) => ({ id: `i${i + 1}`, label: it.label, kind: 'item', tone: it.tone })),
+  editPart: recolor((body, id, tone) => {
+    const n = Number(id.slice(1)) - 1;
+    const at = body.flatMap((raw, i) => (ITEM_RE.test(raw.trim()) && !/^(\/\/|#)/.test(raw.trim()) ? [i] : []));
+    const i = at[n];
+    if (!/^i\d+$/.test(id) || i === undefined) return null;
+    const out = [...body];
+    out[i] = body[i].replace(
+      /^(\s*.+?)(?:\s*\[[^\]]+\])?(\s*:\s*-?\d+(?:\.\d+)?\s*%?\s*)$/,
+      (_, a, b) => `${a}${tone ? ` [${serializeProps({ color: tone })}]` : ''}${b}`,
+    );
+    return out;
+  }),
+  handles(c, box, ctx) {
+    if (!c.items.length) return [];
+    const g = geometry(c, ctx);
+    return [{ part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'resize chart' }];
+  },
 };
 
 export const chart: YuhwaPlugin = {

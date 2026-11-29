@@ -18,7 +18,7 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'seq',
     text: `sequence {id} "Checkout" [numbered] {
-  actor user "Customer" [tone: purple]
+  actor user "Customer" [purple]
   participant web, api, db
   user -> web: add to cart
   web -> api: POST /orders
@@ -87,7 +87,62 @@ export const SNIPPETS: Snippet[] = [
   cherry-pick fix
 }`,
   },
-  { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [tone: blue]` },
+  {
+    label: 'Mind map',
+    group: 'Panels',
+    id: 'ideas',
+    text: `mindmap {id} "Launch plan" {
+  **Launch**
+    Marketing [pink]
+      Blog posts
+      Newsletter
+    Product
+      Beta [green]
+    Sales
+}`,
+  },
+  {
+    label: 'Gantt chart',
+    group: 'Panels',
+    id: 'plan',
+    text: `gantt {id} "Q1 plan" {
+  --- Design ---
+  research "User research": 2026-01-05, 5d
+  wireframes [blue]: after research, 4d
+  --- Build ---
+  api "Build API" [green, active]: after wireframes, 2w
+  launch [milestone]: after api
+}`,
+  },
+  {
+    label: 'Quadrant',
+    group: 'Panels',
+    id: 'prio',
+    text: `quadrant {id} "Priorities" {
+  x-axis Low effort -> High effort
+  y-axis Low value -> High value
+  q1: Quick wins
+  q2: Big bets
+  q3: Fill-ins
+  q4: Money pit
+  Search [teal]: 0.25, 0.8
+  Billing: 0.7, 0.65
+}`,
+  },
+  {
+    label: 'Kanban board',
+    group: 'Panels',
+    id: 'board',
+    text: `kanban {id} "Sprint" {
+  Todo [gray]
+    - Write docs [owner: ana]
+  Doing [blue, limit: 2]
+    - API v2 [ticket: MER-12]
+  Done [green]
+    - Ship 1.0
+}`,
+  },
+  { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',
     group: 'Graph',
@@ -98,15 +153,15 @@ export const SNIPPETS: Snippet[] = [
 }
 {id}_a -> {id}_b`,
   },
-  { label: 'Class (shared style)', group: 'Graph', id: 'style', text: `.{id} [tone: teal, shape: pill]` },
+  { label: 'Class (shared style)', group: 'Graph', id: 'style', text: `.{id} [color: teal, shape: pill]` },
   { label: 'Variable', group: 'Graph', id: 'color', text: `\${id}: teal` },
   {
     label: 'Component (reusable nodes)',
     group: 'Graph',
     id: 'service',
     text: `def {id}(id, label, lang = Go) {
-  $id "$label" [tone: blue, sub: $lang]
-  $id-db [shape: cylinder, tone: amber]
+  $id "$label" [color: blue, sub: $lang]
+  $id-db [shape: cylinder, color: amber]
   $id -> $id-db
 }
 {id}(first, "First")
@@ -116,7 +171,7 @@ export const SNIPPETS: Snippet[] = [
     label: 'Card with rows',
     group: 'Graph',
     id: 'card',
-    text: `{id} "orders" [meta: 12k/day, tone: amber] {
+    text: `{id} "orders" [meta: 12k/day, color: amber] {
   | field  | type  |
   |--------|-------|
   | id     | uuid  |

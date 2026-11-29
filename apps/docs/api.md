@@ -143,7 +143,11 @@ The visual editor uses them.
 | `setSetting(source, key, value)` | set or remove a top-level setting |
 | `writeLayout(source, overrides)` | replace the `layout { }` block |
 | `formatLayout(overrides)` | the `layout { }` block as text |
+| `setLabel(source, target, text)` | change the label of a node, edge or group |
+| `setPartTone(source, panelId, partId, tone)` | colour one panel part; `null` removes the colour |
+| `editPart(source, panelId, edit)` | set a field on a panel part, move, add or remove it; returns `{ source, id }` with the part's id afterwards |
 | `parseProps(text)` / `serializeProps(props)` | read and write `[key: value]` lists |
+| `splitTrailingProps(text)` / `setTrailingProp(line, key, value)` | read and change the `[props]` that end a line |
 
 ## Markdown
 
@@ -179,9 +183,12 @@ registry.rows.map((r) => r.kind); // every registered row kind
 | `registry` | `plugins`, `rows`, `frames` and `panels` (both `Map`s) and `decorations` |
 | `builtins`, `themes`, `charts`, `tables`, `frames`, `footer`, `sequence`, `timeline`, `chart`, `git` | the built-in plugins |
 | `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx` | plugin types |
+| `perPass(fn)` | caches a panel's geometry for one layout pass, see [Panel kinds](./guide/plugins#working-out-the-geometry-once) |
+| `recolor(fn)` | an `editPart` for panels whose parts only take a colour |
+| `renderHead`, `dashFor`, `lineStyle` | edge ends and dash patterns, shared with graph edges |
 | `joinPath(from, rel)` | how import paths are resolved, for custom resolvers |
 | `parseInline`, `segsW`, `renderSegs`, `tspans` | inline markup helpers for rows |
-| `registerTheme`, `ramp`, `RAMPS` | theme building blocks |
+| `registerTheme`, `ramp`, `RAMPS`, `ThemeInput` | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out |
 
 ## Text measuring
 

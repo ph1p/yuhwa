@@ -70,18 +70,20 @@ Conversion warnings show in the status bar. See
 - **Drag an edge** to bend it. This adds a waypoint. Double-click a waypoint
   to remove it.
 - **Drag an edge end** to another side of its box to change the port.
-- **Drag an edge label** to move it. **Reset route** in the inspector puts it
+- **Drag an edge label** to move it. **Reset route** in the sidebar puts it
   back.
 - **Select a panel** to see its handles, when its kind has any. A
   [git history](./panels#adjusting-the-layout) has one per lane, commit and
-  branch line. Drag a handle to move that part, double-click it to reset it.
-  The inspector sets panel options such as `direction`, and **Reset layout**
-  there clears every nudge of that panel.
+  branch line, a [sequence](./panels#sequence) one per participant and row, a
+  timeline one per event and a chart one to resize it. Drag a handle to move
+  that part, double-click it to reset it. The sidebar sets panel options
+  such as `direction`, `numbered` or `type`, plus `color` and `frame`, and
+  **Reset layout** there clears every nudge of that panel.
 
 ## Editing text
 
 Double-click a box, an edge, an edge label, a group or a panel to edit its
-label in place. <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels. The inspector
+label in place. <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels. The sidebar
 has the same text as a **label** field (**title** for panels). Write `\n` for
 a line break. An empty label removes it from the source: a box or group then
 shows its id again. The text is written into the source, quoted where needed.
@@ -89,9 +91,28 @@ Every edge of one line (`a -> b, c: label`) shares that line's label.
 
 ## Styling
 
-Select a node, edge or group. The inspector below the canvas edits tone,
-shape, line style, arrow heads and more. Each change is written into the
-source as a prop, so the source stays readable.
+The sidebar on the right shows every option for the current selection,
+grouped into sections. With nothing selected it edits the diagram settings:
+title, theme, accent, background, font, direction, gaps and panel
+arrangement.
+
+Select a node, edge or group to edit its text, colours, shape, line style,
+arrow heads, sides and size. Every colour has a picker: the palette dots, a
+striped dot for the default and a rainbow dot for any custom colour, written
+as `#hex`. Fill, stroke and text colours also take typed values such as
+`blue-600` or `tomato`.
+
+Select a panel to edit its title, options, colour and frame. **Parts** lists
+its events, items, participants, messages, notes, tasks, branches, commits,
+columns or cards. Click one to open it: a colour picker, plus the fields and
+actions its panel kind offers. A kanban card can change its text, column,
+owner, ticket and priority, and move up or down; a column can be renamed,
+take a WIP limit and get a new card with **+ card**. **+ column** under the
+list adds a column. The part stays open after a move or rename. This works
+when the panel body is on its own lines.
+
+Each change is written into the source as a prop, so the source stays
+readable.
 
 The toolbar sets the template, theme, direction and edge curve. It also has
 add, import, reset layout, copy SVG, download, copy as Markdown and share.
@@ -123,10 +144,10 @@ The rest of the file stays as you wrote it. Delete the block, or press
 
 - Long back edges (pointing against the flow) can loop around the diagram.
   Bend them by hand or set `exit` / `enter` ports.
-- Edge props in the inspector apply to every edge declared on the same source
+- Edge props in the sidebar apply to every edge declared on the same source
   line, because they share one prop list.
 - Nodes made by a [component](./syntax#components) call or a variable come
-  from one line. Styling one in the inspector adds an `id [props]` line below
+  from one line. Styling one in the sidebar adds an `id [props]` line below
   instead of editing the component.
 - The first drag pins every node, so the rest of the layout cannot shift.
   Press **Reset layout** to release them all.

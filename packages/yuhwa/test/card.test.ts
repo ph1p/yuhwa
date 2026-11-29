@@ -68,8 +68,8 @@ test('JSON node body becomes a { } block', () => {
 
 test('setting a prop on a card keeps its body', async () => {
   const { setProp } = await import('../src/core/edit.ts');
-  const out = setProp('a "A" {\n  x\n}\n', { kind: 'node', id: 'a' }, 'tone', 'green');
-  assert.equal(out, 'a "A" [tone: green] {\n  x\n}\n');
+  const out = setProp('a "A" {\n  x\n}\n', { kind: 'node', id: 'a' }, 'color', 'green');
+  assert.equal(out, 'a "A" [green] {\n  x\n}\n');
 });
 
 test('two-way flow animates both directions with seamless loops', () => {

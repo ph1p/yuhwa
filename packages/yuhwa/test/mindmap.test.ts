@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, render, setPartTone } from '../src/index.ts';
+
+type MNode = { text: string; tone?: string; children: MNode[] };
+
+const SRC = `mindmap m "Plan" {
+  **Launch**
+    Marketing [pink]
+      Blog
+      - Newsletter
+    Product
+      Beta [#16a34a]
+    Sales
+}
+`;
+
+test('mindmap: indentation builds one tree, bullets are optional', () => {
+  const d = parse(SRC);
+  assert.deepEqual(d.diagnostics, []);
+  const root = d.panels.find((x) => x.id === 'm')!.data as MNode;
+  assert.equal(root.text, '**Launch**');
+  assert.deepEqual(
+    root.children.map((c) => c.text),
+    ['Marketing', 'Product', 'Sales'],
+  );
+  assert.deepEqual(
+    root.children[0].children.map((c) => c.text),
+    ['Blog', 'Newsletter'],
+  );
+  assert.equal(root.children[0].tone, 'pink');
+  assert.equal(root.children[1].children[0].tone, '#16a34a');
+});
+
+test('mindmap: warns about a second root and a bad shape', () => {
+  const d = parse('mindmap m {\n  A\n  B\n    C [shape: blob]\n}\n');
+  const msgs = d.diagnostics.map((x) => x.message).join('\n');
+  assert.match(msgs, /not indented under the root "A"/);
+  assert.match(msgs, /unknown shape "blob"/);
+});
+
+test('mindmap: renders every layout with branch colours', () => {
+  for (const layout of ['both', 'right', 'left', 'down']) {
+    const r = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`));
+    assert.deepEqual(r.diagnostics, [], layout);
+    for (const t of ['Launch', 'Marketing', 'Newsletter', 'Beta', 'Sales'])
+      assert.ok(r.svg.includes(t), `${layout}: ${t}`);
+    assert.ok(r.layout.panels[0].box.w > 100);
+  }
+  // mono drops the palette for branches without a tone
+  assert.notEqual(render(SRC.replace('"Plan"', '"Plan" [colors: mono]')).svg, render(SRC).svg);
+});
+
+test('mindmap: parts, tones and drag handles', () => {
+  const r = render(SRC);
+  const p = r.layout.panels[0];
+  // a first child has nothing above it to make room from
+  assert.deepEqual(
+    p.handles.map((h) => h.part),
+    ['Newsletter', 'Sales'],
+  );
+  assert.match(setPartTone(SRC, 'm', 'Blog', 'red'), /Blog \[red\]/);
+  assert.match(setPartTone(SRC, 'm', 'Marketing', null), /\n {4}Marketing\n/);
+  assert.match(setPartTone(SRC, 'm', 'n1', 'blue'), /\*\*Launch\*\* \[blue\]/);
+  assert.match(setPartTone(SRC, 'm', 'Beta', 'red'), /Beta \[red\]\n/);
+  const moved = render(SRC + 'layout {\n  m:Newsletter 40\n}\n').layout.panels[0];
+  assert.ok(moved.box.h > p.box.h);
+});

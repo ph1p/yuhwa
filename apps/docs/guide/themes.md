@@ -158,8 +158,8 @@ d1 -> traffic: [dotted, head: none]
 
 ## Tones
 
-A tone sets fill, border and text colour in one prop. Each theme picks the
-shades, so a tone looks right in light and dark themes.
+`color` sets fill, border and text colour in one prop. Each theme picks the
+shades, so a palette colour looks right in light and dark themes.
 
 ```yuhwa
 direction: right
