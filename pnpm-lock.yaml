@@ -224,7 +224,7 @@ importers:
 
   apps/docs:
     dependencies:
-      'yuhwa':
+      yuhwa:
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
@@ -243,10 +243,10 @@ importers:
 
   apps/editor:
     dependencies:
-      'yuhwa':
+      yuhwa:
         specifier: workspace:*
         version: link:../../packages/core
-      'yuhwa-lsp':
+      yuhwa-lsp:
         specifier: workspace:*
         version: link:../../packages/lsp
     devDependencies:
@@ -292,7 +292,7 @@ importers:
 
   packages/lsp:
     dependencies:
-      'yuhwa':
+      yuhwa:
         specifier: workspace:*
         version: link:../core
       vscode-languageserver:
@@ -314,18 +314,18 @@ importers:
 
   packages/vscode:
     devDependencies:
-      'yuhwa':
-        specifier: workspace:*
-        version: link:../core
-      'yuhwa-lsp':
-        specifier: workspace:*
-        version: link:../lsp
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
       '@types/vscode':
         specifier: 1.91.0
         version: 1.91.0
+      yuhwa:
+        specifier: workspace:*
+        version: link:../core
+      yuhwa-lsp:
+        specifier: workspace:*
+        version: link:../lsp
       tsdown:
         specifier: ^0.23.7
         version: 0.23.7(typescript@7.0.2)

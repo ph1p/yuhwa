@@ -363,6 +363,10 @@ function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
 
 export const sequenceKind: PanelKind<Seq> = {
   name: 'sequence',
+  guide:
+    '`participant|actor id "Label" [color]` (`participant a, b, c` fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
+  layoutParts:
+    'a participant id moves its lifeline and the ones after it; `m<n>` (message), `note<n>`, `d<n>` (divider) add room above that row',
   syntax: 'sequence id "Title" [numbered] { a -> b: message }',
   parse: parseSeq,
   measure(s, ctx) {

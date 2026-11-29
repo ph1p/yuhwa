@@ -10,7 +10,6 @@
  */
 import { render as renderCore, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
-import { getTheme } from './core/theme.ts';
 
 // everything from the core API; `render` below adds browser defaults (canvas text
 // measuring, auto dark theme). The IIFE build exposes this module as `Yuhwa`.
@@ -163,9 +162,7 @@ export class YuhwaDiagram extends Base {
         else if (this.dataset.autoLabel) (this.removeAttribute('aria-label'), delete this.dataset.autoLabel);
       }
       for (const d of r.diagnostics) console.warn(`yuhwa:${d.line}: ${d.message}`);
-      this.dispatchEvent(
-        new CustomEvent('yuhwa:render', { detail: { diagnostics: r.diagnostics, format: r.format } }),
-      );
+      this.dispatchEvent(new CustomEvent('yuhwa:render', { detail: { diagnostics: r.diagnostics, format: r.format } }));
     } catch (e) {
       this.#fail((e as Error).message);
     }

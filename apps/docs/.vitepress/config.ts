@@ -5,6 +5,29 @@ import { createRequire } from 'node:module';
 import { GUIDE } from 'yuhwa';
 import { yuhwaFence, yuhwaFigure, yuhwaGrammar } from './yuhwa.ts';
 
+// llms-full.txt: the language pages as plain markdown, for tools that want more than llms.txt
+const FULL = [
+  'guide/syntax',
+  'guide/panels',
+  'guide/themes',
+  'guide/examples',
+  'guide/mermaid',
+  'guide/cli',
+  'guide/plugins',
+  'api',
+];
+const llmsFull = () =>
+  FULL.map((page) =>
+    readFileSync(join(import.meta.dirname, '..', page + '.md'), 'utf8')
+      .replace(/^---\n[\s\S]*?\n---\n/, '')
+      .replace(/^(```yuhwa)[^\n]*/gm, '$1')
+      .replace(/^::: \w+ ?(.*)$/gm, (_, title) => (title ? `**${title}**` : ''))
+      .replace(/^:::$/gm, '')
+      .replace(/\{target="\w+"\}/g, '')
+      .replace(/\[([^\]]+)\]\((?!https?:)[^)]*\)/g, '$1')
+      .trim(),
+  ).join('\n\n') + '\n';
+
 // GitHub Pages serves the site from /<repo>/
 const base = process.env.DOCS_BASE ?? '/yuhwa/';
 // no public repo yet: set DOCS_REPO to show the GitHub icon and "Edit this page"
@@ -24,8 +47,8 @@ export default defineConfig({
   description: 'Text diagrams that look good and stay where you put them. A friendlier alternative to Mermaid.',
   base,
   cleanUrls: true,
-  // the editor and llms.txt are copied in by buildEnd, not VitePress pages
-  ignoreDeadLinks: [(url: string) => /(^|\/)(editor\/|llms\.txt$)/.test(url)],
+  // the editor and the llms files are copied in by buildEnd, not VitePress pages
+  ignoreDeadLinks: [(url: string) => /(^|\/)(editor\/|llms(-full)?\.txt$)/.test(url)],
   lastUpdated: true,
   head: [['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }]],
   vite: {
@@ -45,10 +68,14 @@ export default defineConfig({
       {
         name: 'yuhwa-editor-dev',
         configureServer(server) {
-          server.middlewares.use(`${base}llms.txt`, (_req, res) => {
-            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-            res.end(GUIDE);
-          });
+          for (const [file, text] of [
+            ['llms.txt', () => GUIDE],
+            ['llms-full.txt', llmsFull],
+          ] as const)
+            server.middlewares.use(`${base}${file}`, (_req, res) => {
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.end(text());
+            });
           server.middlewares.use(`${base}editor`, (req, res, next) => {
             const path = (req.url ?? '/').split(/[?#]/)[0];
             const file = join(editorDist, path.endsWith('/') ? path + 'index.html' : path);
@@ -117,9 +144,10 @@ export default defineConfig({
     outline: [2, 3],
     footer: { message: 'Released under the MIT License.' },
   },
-  // the editor is a separate Vite app (pnpm build); ship it and llms.txt with the site
+  // the editor is a separate Vite app (pnpm build); ship it and the llms files with the site
   buildEnd({ outDir }) {
     writeFileSync(join(outDir, 'llms.txt'), GUIDE);
+    writeFileSync(join(outDir, 'llms-full.txt'), llmsFull());
     const editor = editorDist;
     if (!existsSync(editor))
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');

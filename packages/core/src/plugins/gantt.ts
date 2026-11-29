@@ -644,6 +644,9 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
 
 export const ganttKind: PanelKind<Gantt> = {
   name: 'gantt',
+  guide:
+    '`id "Label" [color, done, active, crit, milestone, progress: 60%, owner: ana]: start, length`. start: a date or `after a b` (empty: after the task above); length: 3h, 5d, 2w or an end date. `--- Section [color] ---` groups rows.',
+  layoutParts: 'a task id adds room above its row',
   syntax: 'gantt id "Title" [today: 2025-01-20] { api "Build API": 2025-01-06, 2w }',
   options: {
     today: [],

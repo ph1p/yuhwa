@@ -58,9 +58,9 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "yuhwa": "workspace:*",
     "vscode-languageserver": "11.0.0",
-    "vscode-languageserver-types": "3.18.5"
+    "vscode-languageserver-types": "3.18.5",
+    "yuhwa": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

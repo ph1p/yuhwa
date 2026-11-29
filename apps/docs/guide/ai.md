@@ -79,6 +79,8 @@ The [cheatsheet](./cheatsheet#common-mistakes) shows each with its fix.
   [`llms.txt`](/llms.txt){target="_self"}. It also ships in the package as
   `yuhwa/llms.txt`, is served by `yuhwa serve` at `GET /llms.txt` and is
   exported as `GUIDE`.
+- **llms-full.txt.** [`llms-full.txt`](/llms-full.txt){target="_self"} holds
+  the full language pages (syntax, panels, themes, examples, API) as one file.
 - **HTTP.** `POST /check` on the render service returns the same JSON
   diagnostics as `check --json`.
 - **JSON input.** Tool-calling models can send structured data instead of

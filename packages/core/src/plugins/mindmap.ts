@@ -294,6 +294,9 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
 
 export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
+  guide:
+    'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node.',
+  layoutParts: 'a node by its one-word text, else `n<k>`, adds room before it among its siblings',
   syntax: 'mindmap id "Title" [layout: both] { Root\\n  Branch [green]\\n    Leaf }',
   options: { layout: ['both', 'right', 'left', 'down'], colors: ['branches', 'mono'] },
   parse: parseMindmap,

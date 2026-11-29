@@ -346,6 +346,9 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
 
 export const kanbanKind: PanelKind<Column[]> = {
   name: 'kanban',
+  guide:
+    'a line at the outer indent is a column `Todo [color, limit: 3]`, `- text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
+  layoutParts: 'a column by its title (lower case, `-` for spaces), else `c<n>`, adds room before it',
   syntax: 'kanban id "Title" { Todo [gray]\n  - Write docs [owner: ana] }',
   parse: parseKanban,
   measure(cols, ctx) {

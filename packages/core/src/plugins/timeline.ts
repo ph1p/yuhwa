@@ -146,6 +146,9 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
 
 export const timelineKind: PanelKind<Event[]> = {
   name: 'timeline',
+  guide:
+    '`when [color]: title`, then indented `- detail` lines. The colon needs a space after it, so `12:30: deploy` works.',
+  layoutParts: 'an event by its one-word `when`, else `e<n>`, adds room before it',
   syntax: 'timeline id "Title" [direction: down] { 2025 Q1: Launch }',
   options: { direction: ['right', 'down'] },
   parse: parseTimeline,

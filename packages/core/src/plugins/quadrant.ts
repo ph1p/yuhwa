@@ -243,6 +243,10 @@ function renderQuadrant(q: Quadrant, box: Box, ctx: PanelCtx): string {
 
 export const quadrantKind: PanelKind<Quadrant> = {
   name: 'quadrant',
+  guide:
+    '`x-axis Low -> High`, `y-axis Low -> High`, `q1..q4 [color]: label` (q1 top right, counter-clockwise), points `Name [color]: x, y` from 0 to 1.',
+  layoutParts:
+    'a point by its name (lower case, `-` for spaces), else `p<n>`, moves by `DX DY`; `size DX DY` grows the plot',
   syntax: 'quadrant id "Title" { x-axis Low -> High; q1: Quick wins; Search: 0.3, 0.8 }',
   parse: parseQuadrant,
   measure(q, ctx) {

@@ -1,5 +1,5 @@
 {
-  "name": "yuhwa",
+  "name": "yuhwa-vscode",
   "displayName": "yuhwa",
   "version": "0.0.1",
   "private": true,
@@ -32,15 +32,15 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
-    "yuhwa": "workspace:*",
-    "yuhwa-lsp": "workspace:*",
     "@types/node": "^26.6.11",
     "@types/vscode": "1.91.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
     "vscode-languageclient": "11.0.0",
     "vscode-oniguruma": "2.0.1",
-    "vscode-textmate": "9.3.2"
+    "vscode-textmate": "9.3.2",
+    "yuhwa": "workspace:*",
+    "yuhwa-lsp": "workspace:*"
   },
   "contributes": {
     "languages": [

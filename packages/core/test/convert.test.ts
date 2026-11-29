@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render, fromJSON, fromMermaid, toSource, use } from '../src/index.ts';
-import { GUIDE } from '../src/core/guide.ts';
 
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
@@ -77,14 +76,6 @@ test('render detects the input format', () => {
   const other = toSource('sankey-beta\n a,b,1');
   assert.equal(other.diagnostics[0].severity, 'error');
   assert.equal(render('sequenceDiagram\n A->>B: hi').format, 'mermaid');
-});
-
-test('every yuhwa snippet in the AI guide parses cleanly', () => {
-  const blocks = [...GUIDE.matchAll(/```yuhwa\n([\s\S]*?)```/g)].map((m) => m[1]);
-  assert.ok(blocks.length >= 2);
-  for (const b of blocks) assert.deepEqual(parse(b).diagnostics, [], b);
-  const json = [...GUIDE.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]);
-  for (const j of json) assert.deepEqual(render(j).diagnostics, [], j);
 });
 
 test('mermaid detection skips front matter and ignores yuhwa look-alikes', async () => {

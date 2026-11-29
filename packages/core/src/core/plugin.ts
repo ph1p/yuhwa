@@ -99,6 +99,10 @@ export interface PanelKind<P = any> {
   name: string;
   /** a short syntax example for docs and the guide */
   syntax?: string;
+  /** the body lines in one short paragraph, for the AI guide (`yuhwa guide`); header props come from `options` */
+  guide?: string;
+  /** how `layout { id:part D }` names and moves this kind's parts, for the AI guide */
+  layoutParts?: string;
   parse(body: string[], props: Props, warn: (i: number, msg: string) => void): P;
   measure(data: P, ctx: PanelCtx): { w: number; h: number };
   render(data: P, box: Box, ctx: PanelCtx): string;

@@ -114,8 +114,7 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
       ref = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${b.name}" src="${lightPath}"></picture>`;
     }
     const replacement: string[] = [];
-    if (b.kind === 'fence' && !opts.keepFences)
-      replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');
+    if (b.kind === 'fence' && !opts.keepFences) replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');
     else replacement.push(...lines.slice(b.start, b.end + 1));
     replacement.push(ref);
     const end = b.image ? b.image[1] : b.end;

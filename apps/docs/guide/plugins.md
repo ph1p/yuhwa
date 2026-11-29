@@ -191,6 +191,10 @@ use({ name: 'checklist', panels: [checklist] });
 `render` get `{ theme, measure, fs, props, offsets }`, where `props` are the
 header props. The frame and title are drawn for you.
 
+`guide` describes the body lines in one sentence for [`yuhwa guide`](./ai)
+(the header props come from `options`). A kind with `handles` also sets
+`layoutParts`, naming its parts for the `layout` block.
+
 #### Letting users adjust the drawing
 
 Automatic placement is never right for every case. A panel kind can name its

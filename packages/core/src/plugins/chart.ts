@@ -235,6 +235,8 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
 
 export const chartKind: PanelKind<ChartData> = {
   name: 'chart',
+  guide: '`label [color]: number` per line; `unit` is appended to values.',
+  layoutParts: '`size DX DY` grows the plot',
   syntax: 'chart id "Title" [type: bar|column|line|pie|donut, unit: %] { label: 42 }',
   parse: parseChart,
   measure(c, ctx) {
