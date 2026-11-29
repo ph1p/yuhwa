@@ -58,6 +58,21 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'edge-width',
 ]);
 
+/** other tools' diagram names → the yuhwa panel header to write instead (`ID` is the panel id) */
+const PANEL_ALIASES: Record<string, string> = {
+  pie: 'chart ID [type: pie]',
+  donut: 'chart ID [type: donut]',
+  bar: 'chart ID',
+  line: 'chart ID [type: line]',
+  xychart: 'chart ID',
+  sequenceDiagram: 'sequence ID',
+  gitGraph: 'git ID',
+  quadrantChart: 'quadrant ID',
+  mindMap: 'mindmap ID',
+  roadmap: 'gantt ID',
+  board: 'kanban ID',
+};
+
 /** panel kinds by keyword, filled by `use` (see plugin.ts) */
 export const PANELS: Map<string, PanelKind> = new Map();
 /** plugin statements by keyword, filled by `use` */
@@ -221,7 +236,7 @@ export const propKey = (k: string): string => {
   return key === 'tone' ? 'color' : key;
 };
 
-export function parseProps(raw: string): Props {
+export function parseProps(raw = ''): Props {
   const out: Props = {};
   const parts: string[] = [];
   let cur = '';
@@ -297,6 +312,42 @@ export function setTrailingProp(line: string, name: string, value: string | null
   const head = rest.replace(/\s+$/, '');
   const s = serializeProps(props);
   return s ? `${head} [${s}]` : head;
+}
+
+/** accepts a `[props]` group that only sets a colour, so `Launch [beta]` stays text */
+export const onlyColor = (p: Props): boolean => {
+  const keys = Object.keys(p);
+  return keys.length === 1 && keys[0] === 'color' && isColor(p.color);
+};
+
+/**
+ * Set or remove one prop on a panel line that takes its `[props]` before the
+ * colon or at the end: `EU [red]: 46` and `EU: 46 [red]` both work. The end
+ * bracket wins when the line has one; otherwise the prop goes before the
+ * colon, first in the list. `head` splits the line into
+ * `(before)(?:\s*\[(props)\])?(colon and the rest)`; `accept` is the
+ * one the line's reader passes to `splitTrailingProps`.
+ */
+export function setLineProp(
+  line: string,
+  head: RegExp,
+  name: string,
+  value: string | null,
+  accept?: (p: Props) => boolean,
+): string {
+  const key = propKey(name);
+  const [rest, tail] = splitTrailingProps(line, accept);
+  const atEnd = Object.keys(tail).length > 0 && head.test(rest);
+  const out = (atEnd ? rest.trimEnd() : line).replace(head, (_, a: string, p: string | undefined, b: string) => {
+    const { [key]: _old, ...pr } = parseProps(p);
+    const s = serializeProps(atEnd || value === null ? pr : { [key]: value, ...pr });
+    return `${a}${s ? ` [${s}]` : ''}${b}`;
+  });
+  if (!atEnd) return out;
+  if (value === null) delete tail[key];
+  else tail[key] = value;
+  const s = serializeProps(tail);
+  return s ? `${out} [${s}]` : out;
 }
 
 export function serializeProps(props: Props): string {
@@ -711,7 +762,10 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     )
       warn(
         li,
-        `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind (${[...PANELS.keys()].join(', ')})`,
+        `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind (${[...PANELS.keys()].join(', ')})` +
+          (PANEL_ALIASES[t[0].value] && PANELS.has(PANEL_ALIASES[t[0].value].split(' ')[0])
+            ? `: write "${PANEL_ALIASES[t[0].value].replace('ID', t[1].value)} {"`
+            : ''),
       );
 
     // sequence id "Title" [props] {  — a panel drawn by a plugin

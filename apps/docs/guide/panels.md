@@ -107,7 +107,11 @@ chart draft "Draft numbers" [background: lightyellow, border: orange, border-sty
 Every panel takes `color` to colour its box and `frame: false` to drop it.
 Parts take a colour too: a timeline event (`Q2 [green]: Launch`), a chart item
 (`"Search" [teal]: 48`), a sequence participant, message or note, and a git
-branch or commit (`[pink]`). Any colour may be a palette name, `#hex`, `rgb()`, `hsl()` or a CSS name. The
+branch or commit (`[pink]`). Any colour may be a palette name, `#hex`, `rgb()`, `hsl()` or a CSS name.
+On timeline, chart, gantt and quadrant lines the bracket may also end the
+line: `Q2: Launch [green]`, `"Search": 48 [teal]`. A bracket at the end of
+free text counts only when it is a colour, so `Q2: Launch [beta]` keeps its
+text. The editor keeps a colour where you wrote it. The
 [visual editor](./editor#styling) lists every part of a selected panel with a
 colour picker.
 
@@ -368,7 +372,8 @@ gantt plan "Q1 plan" [today: 2025-01-20] {
 }
 ```
 
-A task is `id "Label" [props]: start, length`. The start is a date
+A task is `id "Label" [props]: start, length`, or with the props at the end,
+`id "Label": start, length [props]`. The start is a date
 (`2025-01-06`, `2025-01-06 14:00`) or `after a b`, the latest end of those
 tasks. Leave it out and the task starts where the one above ends. The length
 is `3h`, `5d`, `2w` or an end date. Dependency arrows are drawn for you, and a

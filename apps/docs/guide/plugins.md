@@ -292,6 +292,7 @@ Panels draw lines and props the same way graph edges do with these:
 | `dashFor(style, width)` | the `stroke-dasharray` for `dashed` or `dotted` at a stroke width; `null` for solid |
 | `lineStyle(props)` | the line style a prop list asks for (`style: dotted`, bare `dashed`, …) |
 | `splitTrailingProps(text, accept?)` | `text [props]` into the text and its props; `accept` may refuse the bracket, which then stays text |
+| `setLineProp(line, head, key, value, accept?)` | set or remove one prop on a `label [props]: value` line, keeping the bracket at the end when it was written there; `onlyColor` accepts only a colour bracket |
 | `setTrailingProp(line, key, value)` | set or remove one prop in a line's trailing bracket |
 
 `ctx.theme.edge.ink` is the line colour for panel lines that should read

@@ -67,6 +67,11 @@ interface Seq {
 const ID = String.raw`[\p{L}_][\p{L}\p{N}_-]*`;
 const PART_RE = new RegExp(String.raw`^(participant|actor)\s+(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?$`, 'u');
 const MSG_RE = new RegExp(String.raw`^(${ID})\s*(-->|->|\.\.>|=>)\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
+/** `a -> b [red]: hi`: props before the colon, which messages do not take */
+const MSG_PROPS_RE = new RegExp(
+  String.raw`^(${ID}\s*(?:-->|->|\.\.>|=>)\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`,
+  'u',
+);
 const LIST_RE = new RegExp(String.raw`^(participant|actor)\s+(${ID}(?:\s*,\s*${ID})+)$`, 'u');
 const NOTE_RE = new RegExp(String.raw`^note\s+(${ID}(?:\s*,\s*${ID})*)\s*:\s*(.*)$`, 'u');
 const DIV_RE = /^(?:-{3,}|={2,})\s*(.*?)\s*(?:-{3,}|={2,})?$/;
@@ -135,6 +140,8 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
         at: i,
       });
     } else if ((m = line.match(DIV_RE))) steps.push({ kind: 'divider', text: m[1] });
+    else if ((m = line.match(MSG_PROPS_RE)))
+      warn(i, `sequence: props go at the end of a message: "${m[1]}${m[3] ? `: ${m[3]}` : ''} [${m[2]}]"`);
     else
       warn(
         i,

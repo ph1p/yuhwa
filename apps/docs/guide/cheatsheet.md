@@ -83,8 +83,17 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 | `timeline id "Title" { ... }` | timeline |
 | `chart id "Title" [type: pie] { ... }` | bar, column, line, pie or donut chart |
 | `git id "Title" { ... }` | git history |
+| `gantt id "Title" { ... }` | gantt chart: tasks, dependencies, milestones |
+| `quadrant id "Title" { ... }` | 2x2 matrix with points |
+| `mindmap id "Title" { ... }` | mind map from an indented outline |
+| `kanban id "Title" { ... }` | board of columns and cards |
 
-Panel bodies hold one statement per line.
+Panel bodies hold one statement per line. A line's `[props]` go before its
+colon or at its end: `EU [green]: 46` and `EU: 46 [green]` are the same.
+Where the end is free text (timeline titles, quadrant labels), a bracket
+at the end counts only when it is a colour, so `2025: Launch [beta]` keeps
+its text. Sequence messages take their props at the end only:
+`a -> b: hi [red]`.
 `panels: row|column|grid|wrap` arranges them next to the graph. See
 [Combining diagrams](./panels).
 
@@ -99,6 +108,8 @@ Panel bodies hold one statement per line.
 | `a -->\|yes\| b` | `a --> b: yes` | Mermaid syntax |
 | `subgraph x ... end` | `group x "X" { ... }` | Mermaid syntax |
 | `%% note` | `# note` | Mermaid syntax |
+| `pie p { ... }` | `chart p [type: pie] { ... }` | Mermaid syntax |
+| `a -> b [red]: hi` (sequence) | `a -> b: hi [red]` | message props go at the end |
 | `core -> db` (group) | `api -> db` | edges connect nodes, not groups |
 
 Every one of these gets a diagnostic that names the fix. Run

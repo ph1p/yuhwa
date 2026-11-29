@@ -19,7 +19,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
-import { parseProps, serializeProps } from '../core/parse.ts';
+import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 
 interface Event {
   when: string;
@@ -29,6 +29,7 @@ interface Event {
 }
 
 const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
+const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(:\s+.*)$/;
 
 function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Event[] {
   const out: Event[] = [];
@@ -41,8 +42,9 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
       else warn(i, 'timeline: a "- detail" line needs an event above it');
       return;
     }
-    const m = line.match(EVENT_RE);
-    if (m) out.push({ when: m[1].trim(), tone: m[2] && parseProps(m[2]).color, title: m[3], details: [] });
+    const [core, tail] = splitTrailingProps(line, onlyColor);
+    const m = core.match(EVENT_RE);
+    if (m) out.push({ when: m[1].trim(), tone: tail.color ?? parseProps(m[2]).color, title: m[3], details: [] });
     else warn(i, `timeline: cannot read "${line}" (expected "when: title" or "- detail")`);
   });
   return out;
@@ -159,10 +161,7 @@ export const timelineKind: PanelKind<Event[]> = {
     const i = eventLines(body)[eventParts(ev).indexOf(id)];
     if (i === undefined) return null;
     const out = [...body];
-    out[i] = body[i].replace(
-      /^(\s*.+?)(?:\s*\[[^\]]+\])?(:\s+.*)$/,
-      (_, a, b) => `${a}${tone ? ` [${serializeProps({ color: tone })}]` : ''}${b}`,
-    );
+    out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
     return out;
   }),
   handles(ev, box, ctx) {

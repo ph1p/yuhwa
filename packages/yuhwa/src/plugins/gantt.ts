@@ -38,7 +38,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle, Props } from '../core/types.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
-import { parseProps, serializeProps } from '../core/parse.ts';
+import { parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 import { cssHex } from '../core/theme.ts';
 import { renderHead } from '../core/extend.ts';
 
@@ -74,15 +74,6 @@ interface Gantt {
 const TASK_RE = /^([\w.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/;
 const HEAD_RE = /^(\s*[\w.-]+(?:\s+"(?:[^"\\]|\\.)*")?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
 const SECTION_RE = /^(?:-{3,}\s*(.*?)\s*-{3,}|section\s+(.+))$/;
-
-/** `[...]` props; the colour lands in `color` (bare name, hex or legacy `tone:`) */
-const readProps = (raw: string | undefined): Props => parseProps(raw ?? '');
-
-/** the `[...]` text with the colour set (null removes it); it goes first, bare */
-export function propsWithTone(raw: string | undefined, tone: string | null): string {
-  const { color: _, ...rest } = readProps(raw);
-  return serializeProps(tone ? { color: tone, ...rest } : rest);
-}
 
 /** UTC ms of `2025-01-06` or `2025-01-06 14:00`, NaN when invalid */
 export function parseDate(s: string): number {
@@ -122,14 +113,15 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
       const name = (sec[1] ?? sec[2]).trim();
       const pm = name.match(/^(.*?)\s*\[([^\]]*)\]$/);
       sections.push(pm ? pm[1] : name);
-      sectionTones.push(pm ? (readProps(pm[2]).color ?? undefined) : undefined);
+      sectionTones.push(pm ? parseProps(pm[2]).color : undefined);
       return;
     }
-    const m = line.match(TASK_RE);
+    const [core, tail] = splitTrailingProps(line);
+    const m = core.match(TASK_RE);
     if (!m) return warn(i, `gantt: cannot read "${line}" (expected "id: 2025-01-06, 5d" or "--- Section ---")`);
     const [, id, label, rawProps, rest] = m;
     if (tasks.some((t) => t.id === id)) warn(i, `gantt: task "${id}" is defined twice`);
-    const p = readProps(rawProps);
+    const p = { ...parseProps(rawProps), ...tail };
     const milestone = p.milestone === 'true';
     const spec: Spec = { line: i, date: NaN, after: [], len: NaN, endDate: NaN };
     const parts = rest
@@ -229,7 +221,8 @@ function taskLines(body: string[]): number[] {
   const out: number[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (line && !/^(\/\/|#)/.test(line) && !SECTION_RE.test(line) && TASK_RE.test(line)) out.push(i);
+    if (line && !/^(\/\/|#)/.test(line) && !SECTION_RE.test(line) && TASK_RE.test(splitTrailingProps(line)[0]))
+      out.push(i);
   });
   return out;
 }
@@ -683,10 +676,7 @@ export const ganttKind: PanelKind<Gantt> = {
     const i = taskLines(body)[g.tasks.findIndex((t) => t.id === id)];
     if (i === undefined) return null;
     const out = [...body];
-    out[i] = body[i].replace(HEAD_RE, (_, a, p, b) => {
-      const s = propsWithTone(p, tone);
-      return `${a}${s ? ` [${s}]` : ''}${b}`;
-    });
+    out[i] = setLineProp(body[i], HEAD_RE, 'color', tone);
     return out;
   }),
   handles(g, box, ctx) {

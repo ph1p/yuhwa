@@ -91,6 +91,8 @@ export {
   parse,
   parseProps,
   serializeProps,
+  onlyColor,
+  setLineProp,
   setTrailingProp,
   splitTrailingProps,
   joinPath,

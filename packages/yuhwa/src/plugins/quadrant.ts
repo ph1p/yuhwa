@@ -25,7 +25,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle, Props } from '../core/types.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
-import { parseProps, serializeProps } from '../core/parse.ts';
+import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 import { ramp } from '../core/theme.ts';
 
 interface Point {
@@ -48,9 +48,6 @@ const Q_RE = /^q([1-4])(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/i;
 const POINT_RE = /^(.+?)(?:\s*\[([^\]]*)\])?\s*:\s*(-?\d*\.?\d+)\s*%?\s*,\s*(-?\d*\.?\d+)\s*%?$/;
 const HEAD_RE = /^(\s*(?:q[1-4]|.+?))(?:\s*\[([^\]]*)\])?(\s*:.*)$/i;
 const Q_TONES = ['teal', 'blue', 'slate', 'amber'];
-
-/** `[...]` props; the colour lands in `color` (bare name, hex or legacy `tone:`) */
-const readProps = (raw: string | undefined): Props => parseProps(raw ?? '');
 
 const slug = (s: string) =>
   s
@@ -76,15 +73,22 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
       out[ax[1].toLowerCase() as 'x' | 'y'] = [lo.trim(), hi.trim()];
       return;
     }
-    const q = line.match(Q_RE);
+    const [core, tail] = splitTrailingProps(line, onlyColor);
+    const q = core.match(Q_RE);
     if (q) {
-      out.q[+q[1] - 1] = { text: q[3].trim(), tone: readProps(q[2]).color };
+      out.q[+q[1] - 1] = { text: q[3].trim(), tone: tail.color ?? parseProps(q[2]).color };
       return;
     }
-    const m = line.match(POINT_RE);
+    const m = core.match(POINT_RE);
     if (!m)
       return warn(i, `quadrant: cannot read "${line}" (expected "Name: x, y", "q1: label" or "x-axis low -> high")`);
-    raw.push({ name: m[1].trim().replace(/^"(.*)"$/, '$1'), tone: readProps(m[2]).color, x: +m[3], y: +m[4], line: i });
+    raw.push({
+      name: m[1].trim().replace(/^"(.*)"$/, '$1'),
+      tone: tail.color ?? parseProps(m[2]).color,
+      x: +m[3],
+      y: +m[4],
+      line: i,
+    });
   });
   const scale = raw.some((p) => p.x > 1 || p.y > 1) ? 100 : 1;
   const seen = new Set<string>();
@@ -109,7 +113,14 @@ function pointLines(body: string[]): number[] {
   const out: number[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (line && !/^(\/\/|#)/.test(line) && !AXIS_RE.test(line) && !Q_RE.test(line) && POINT_RE.test(line)) out.push(i);
+    if (
+      line &&
+      !/^(\/\/|#)/.test(line) &&
+      !AXIS_RE.test(line) &&
+      !Q_RE.test(line) &&
+      POINT_RE.test(splitTrailingProps(line, onlyColor)[0])
+    )
+      out.push(i);
   });
   return out;
 }
@@ -256,12 +267,7 @@ export const quadrantKind: PanelKind<Quadrant> = {
     } else i = pointLines(body)[q.points.findIndex((p) => p.id === id)];
     if (i === undefined) return null;
     const out = [...body];
-    out[i] = body[i].replace(HEAD_RE, (_, a, p, b) => {
-      const pr = readProps(p);
-      delete pr.color;
-      const s = [tone ?? '', serializeProps(pr)].filter(Boolean).join(', ');
-      return `${a}${s ? ` [${s}]` : ''}${b}`;
-    });
+    out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
     return out;
   }),
   handles(q, box, ctx) {

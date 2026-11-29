@@ -18,7 +18,7 @@ import { perPass, recolor } from '../core/plugin.ts';
 import type { Box } from '../core/types.ts';
 import { esc, f, inkColor } from '../core/inline.ts';
 import { ramp } from '../core/theme.ts';
-import { parseProps, serializeProps } from '../core/parse.ts';
+import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 
 interface Item {
   label: string;
@@ -34,6 +34,7 @@ interface ChartData {
 const TYPES = ['bar', 'column', 'line', 'pie', 'donut'] as const;
 const PALETTE = ['blue', 'purple', 'teal', 'amber', 'pink', 'lime', 'orange', 'cyan', 'indigo', 'red', 'green'];
 const ITEM_RE = /^(.+?)(?:\s*\[([^\]]+)\])?\s*:\s*(-?\d+(?:\.\d+)?)\s*%?$/;
+const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
 
 function parseChart(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): ChartData {
   const t = (props.type ?? 'bar') as ChartData['type'];
@@ -42,11 +43,12 @@ function parseChart(body: string[], props: Record<string, string>, warn: (i: num
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || line.startsWith('//') || line.startsWith('#')) return;
-    const m = line.match(ITEM_RE);
+    const [core, tail] = splitTrailingProps(line, onlyColor);
+    const m = core.match(ITEM_RE);
     if (m)
       items.push({
         label: m[1].trim().replace(/^"(.*)"$/, '$1'),
-        tone: m[2] && parseProps(m[2]).color,
+        tone: tail.color ?? parseProps(m[2]).color,
         value: Number(m[3]),
       });
     else warn(i, `chart: cannot read "${line}" (expected "label: number")`);
@@ -245,14 +247,14 @@ export const chartKind: PanelKind<ChartData> = {
   parts: (c) => c.items.map((it, i) => ({ id: `i${i + 1}`, label: it.label, kind: 'item', tone: it.tone })),
   editPart: recolor((body, id, tone) => {
     const n = Number(id.slice(1)) - 1;
-    const at = body.flatMap((raw, i) => (ITEM_RE.test(raw.trim()) && !/^(\/\/|#)/.test(raw.trim()) ? [i] : []));
+    const at = body.flatMap((raw, i) => {
+      const line = raw.trim();
+      return !/^(\/\/|#)/.test(line) && ITEM_RE.test(splitTrailingProps(line, onlyColor)[0]) ? [i] : [];
+    });
     const i = at[n];
     if (!/^i\d+$/.test(id) || i === undefined) return null;
     const out = [...body];
-    out[i] = body[i].replace(
-      /^(\s*.+?)(?:\s*\[[^\]]+\])?(\s*:\s*-?\d+(?:\.\d+)?\s*%?\s*)$/,
-      (_, a, b) => `${a}${tone ? ` [${serializeProps({ color: tone })}]` : ''}${b}`,
-    );
+    out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
     return out;
   }),
   handles(c, box, ctx) {
