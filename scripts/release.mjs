@@ -12,9 +12,8 @@ import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUT = join(ROOT, 'release');
-// publish order: the language server depends on the library
-const NPM_PACKAGES = ['packages/core', 'packages/lsp'];
-const VERSIONED = [...NPM_PACKAGES, 'packages/vscode'];
+const NPM_PACKAGE = 'packages/core';
+const VERSIONED = [NPM_PACKAGE, 'packages/vscode'];
 const VSIX = join(ROOT, 'packages/vscode/yuhwa.vsix');
 
 const run = (cmd, args, cwd = ROOT) => execFileSync(cmd, args, { cwd, stdio: 'inherit' });
@@ -30,17 +29,15 @@ function prepare(version) {
   run('pnpm', ['build']);
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT);
-  for (const dir of NPM_PACKAGES) run('pnpm', ['pack', '--pack-destination', OUT], join(ROOT, dir));
+  run('pnpm', ['pack', '--pack-destination', OUT], join(ROOT, NPM_PACKAGE));
   run('pnpm', ['--filter', './packages/vscode', 'package']);
 }
 
 function publish() {
-  for (const dir of NPM_PACKAGES) {
-    const { name, version } = JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8'));
-    const tgz = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`;
-    if (!existsSync(join(OUT, tgz))) throw new Error(`missing ${tgz} in ${OUT}`);
-    run('npm', ['publish', join(OUT, tgz), '--access', 'public']);
-  }
+  const { name, version } = JSON.parse(readFileSync(join(ROOT, NPM_PACKAGE, 'package.json'), 'utf8'));
+  const tgz = join(OUT, `${name}-${version}.tgz`);
+  if (!existsSync(tgz)) throw new Error(`missing ${tgz}`);
+  run('npm', ['publish', tgz, '--access', 'public']);
   if (process.env.VSCE_PAT) run('pnpm', ['dlx', '@vscode/vsce@3', 'publish', '--packagePath', VSIX]);
   else console.warn('VSCE_PAT not set: skipping the VS Code Marketplace');
 }

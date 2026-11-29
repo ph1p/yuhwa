@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { YuhwaService, SEMANTIC_LEGEND } from '../src/service.ts';
+import { YuhwaService, SEMANTIC_LEGEND } from '../../src/lsp/service.ts';
 
 const SRC = `theme: midnight
 direction: right

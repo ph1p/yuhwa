@@ -13,7 +13,7 @@ import {
   type Position,
   type Range,
   type TextEdit,
-} from 'yuhwa-lsp/client';
+} from 'yuhwa/lsp/client';
 
 export interface LspHost {
   ta: HTMLTextAreaElement;

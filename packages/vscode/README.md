@@ -7,7 +7,7 @@
 - completion, hover, go to definition, references, rename
 - symbols, folding and formatting
 
-The language server ([`yuhwa-lsp`](../yuhwa-lsp)) is bundled.
+The language server (`yuhwa-lsp`, from the `yuhwa` package) is bundled.
 
 ## Settings
 

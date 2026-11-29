@@ -27,11 +27,8 @@ To run a single test file:
 ```sh
 cd packages/core && node --test test/themes.test.ts
 cd packages/core && node --test --test-name-pattern="theme block" test/themes.test.ts
-cd packages/lsp && node --conditions=yuhwa-source --test test/service.test.ts
+cd packages/core && node --test test/lsp/service.test.ts
 ```
-
-The LSP tests need `--conditions=yuhwa-source`. Without it they import the
-built `dist` of `yuhwa` and miss source changes.
 
 ## Source vs dist: the `yuhwa-source` condition
 
@@ -42,7 +39,6 @@ a package build:
 - `tsconfig.base.json` (`customConditions`)
 - the editor's Vite config
 - the vscode tsdown config
-- the LSP test script
 
 Anything that resolves the plain package, such as the docs build or `node` without the flag, needs `pnpm build` first.
 
@@ -98,14 +94,14 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 - `markdown.ts`: `yuhwa md`, which rewrites fenced blocks into image links.
 - `integrations/`: markdown-it, remark, Astro, VuePress, Vite and ironmark plugins.
 - `cli/`: the `yuhwa` CLI and the HTTP render service.
+- `lsp/`: the language server, exported as `yuhwa/lsp` and run by the `yuhwa-lsp` bin. vscode-languageserver is bundled into `dist`, so the package keeps no runtime dependencies.
+  - `service.ts` is a pure language service with no I/O or transport. The same code runs in the Node server (`server.ts`, started by `node.ts`), in a Web Worker (`browser.ts`, used by the editor's `lsp.worker.ts`) and in the page.
+  - `format.ts` is the formatter.
 - `core/edit.ts`: source-preserving edits (`setProp`, `setSetting`, `editPart`, `writeLayout`, …). The visual editor uses these to write drags back into the text.
 
 ## Other packages
 
-- `packages/lsp`:
-  - `service.ts` is a pure language service with no I/O or transport. The same code runs in the Node server (`server.ts`), in a Web Worker (the editor's `lsp.worker.ts`) and in the page.
-  - `format.ts` is the formatter.
-- `packages/zed`: a minimal Zed extension (Rust, compiled to WASM by Zed). It registers the `yuhwa` language, highlights it with `packages/tree-sitter` (queries in `languages/yuhwa/highlights.scm`) and starts `yuhwa-lsp`. Check it with `cargo build --target wasm32-wasip1` in that folder. It is not part of the pnpm workspace or the release.
+- `packages/zed`: a minimal Zed extension (Rust, compiled to WASM by Zed). It registers the `yuhwa` language, highlights it with `packages/tree-sitter` (queries in `languages/yuhwa/highlights.scm`) and starts `yuhwa-lsp`, installing the `yuhwa` npm package when it is not on the PATH. Check it with `cargo build --target wasm32-wasip1` in that folder. It is not part of the pnpm workspace or the release.
 - `packages/vscode`: the extension client, plus the TextMate grammar in `syntaxes/yuhwa.tmLanguage.json`. Update the grammar when adding a statement keyword.
 - `apps/editor`: the Vite visual editor. It builds into `packages/core/dist/editor`, which `yuhwa edit` serves.
 - `apps/docs`: the VitePress site.
@@ -116,16 +112,16 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 
 1. The parser or lint constants, and a plugin if the feature is a panel, row or theme.
 2. Tests in `packages/core/test/`.
-3. LSP completion and hover in `packages/lsp/src/service.ts`, and its tests.
+3. LSP completion and hover in `packages/core/src/lsp/service.ts`, and its tests in `test/lsp/`.
 4. The TextMate grammar and the Zed `highlights.scm`, if there is new syntax. After editing `packages/tree-sitter/grammar.js`, run `npx tree-sitter-cli@0.25.10 generate` there and commit `src/`.
 5. The editor's toolbars and selects, if the feature is user-pickable (themes, settings).
 6. The docs: `guide/syntax.md` (settings and props tables), the topic page, and `api.md` for new exports.
 
 ## Commits and releases
 
-semantic-release releases from `main` using conventional commits. All three packages share one version:
+semantic-release releases from `main` using conventional commits. Both packages share one version:
 
-- `yuhwa` and `yuhwa-lsp` go to npm.
+- `yuhwa` (library, CLI and language server) goes to npm.
 - the VS Code extension (`packages/vscode`) goes to the VS Code Marketplace.
 
 `scripts/release.mjs` sets the version, builds, packs and publishes. It packs with `pnpm pack`, so `workspace:*` becomes the real version. Never use a plain `npm publish` from a package folder.

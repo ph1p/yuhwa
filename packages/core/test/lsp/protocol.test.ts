@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const node = fileURLToPath(new URL('../src/node.ts', import.meta.url));
+const node = fileURLToPath(new URL('../../src/lsp/node.ts', import.meta.url));
 
 function start(args: string[] = ['--stdio']) {
-  const proc = spawn(process.execPath, ['--conditions=yuhwa-source', node, ...args], { stdio: 'pipe' });
+  const proc = spawn(process.execPath, [node, ...args], { stdio: 'pipe' });
   let buf = Buffer.alloc(0);
   let id = 0;
   const pending = new Map<number, (m: any) => void>();
@@ -132,7 +132,7 @@ test('pull diagnostics when the client asks for them', async () => {
 test('--version and --help', async () => {
   const run = (arg: string) =>
     new Promise<string>((res) => {
-      const p = spawn(process.execPath, ['--conditions=yuhwa-source', node, arg]);
+      const p = spawn(process.execPath, [node, arg]);
       let out = '';
       p.stdout.on('data', (c) => (out += c));
       p.on('exit', () => res(out));

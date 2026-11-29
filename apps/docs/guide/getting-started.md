@@ -139,7 +139,7 @@ Get diagnostics, completion, hover and rename while you type:
   language server and add a few lines of config:
 
   ```sh
-  npm install -g yuhwa-lsp
+  npm install -g yuhwa
   ```
 
   Then follow the snippet for your editor in [Language server](./lsp).

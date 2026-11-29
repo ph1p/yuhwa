@@ -39,8 +39,7 @@
     "vscode-languageclient": "11.0.0",
     "vscode-oniguruma": "2.0.1",
     "vscode-textmate": "9.3.2",
-    "yuhwa": "workspace:*",
-    "yuhwa-lsp": "workspace:*"
+    "yuhwa": "workspace:*"
   },
   "contributes": {
     "languages": [

@@ -2,8 +2,9 @@ import { copyFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, type UserConfig } from 'tsdown';
 
 export default defineConfig([
-  // ES modules + types: `yuhwa` (platform neutral), `yuhwa/browser` and the
-  // docs integrations; one build so they share the core (and its plugin registry)
+  // ES modules + types: `yuhwa` (platform neutral), `yuhwa/browser`, the docs
+  // integrations and the language server; one build so they share the core (and
+  // its plugin registry)
   {
     entry: {
       index: 'src/index.ts',
@@ -14,11 +15,19 @@ export default defineConfig([
       astro: 'src/integrations/astro.ts',
       vuepress: 'src/integrations/vuepress.ts',
       vite: 'src/integrations/vite.ts',
+      lsp: 'src/lsp/index.ts',
+      'lsp-server': 'src/lsp/server.ts',
+      'lsp-browser': 'src/lsp/browser.ts',
+      'lsp-client': 'src/lsp/client.ts',
     },
     format: 'esm',
     platform: 'neutral',
-    // the node-only integrations (vite, markdown-it, …) read imports from disk
-    deps: { neverBundle: [/^node:/] },
+    // the node-only integrations (vite, markdown-it, …) read imports from disk;
+    // vscode-languageserver is bundled, so the package has no runtime dependencies
+    deps: { neverBundle: [/^node:/], onlyBundle: false },
+    // `vscode-languageserver/browser` (and the protocol and jsonrpc packages under
+    // it) only resolve under the browser condition; nothing else is bundled here
+    inputOptions: { resolve: { conditionNames: ['browser', 'import', 'default'] } },
     dts: true,
     // language reference for AI tools, generated from the same lists as the linter
     hooks: {
@@ -39,11 +48,14 @@ export default defineConfig([
     clean: false,
   },
   {
-    entry: { cli: 'src/cli/index.ts' },
+    entry: { cli: 'src/cli/index.ts', 'lsp-node': 'src/lsp/node.ts' },
+    // the core both share
+    outputOptions: { chunkFileNames: 'shared-[hash].js' },
     format: 'esm',
     platform: 'node',
     fixedExtension: false,
     dts: false,
     clean: false,
+    deps: { onlyBundle: false },
   },
 ]) as UserConfig[];

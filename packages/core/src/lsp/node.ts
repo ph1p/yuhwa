@@ -4,15 +4,15 @@
  * arguments, `--stdio` (the default), `--node-ipc`, `--socket=<port>` or
  * `--pipe=<name>`.
  */
-import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 import { startServer } from './server.ts';
+import { VERSION } from '../version.ts';
+import { diskResolve } from '../integrations/node.ts';
 
 const args = process.argv.slice(2);
 if (args.includes('--version') || args.includes('-v')) {
-  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-  console.log(pkg.version);
+  console.log(VERSION);
   process.exit(0);
 }
 if (args.includes('--help') || args.includes('-h')) {
@@ -32,13 +32,7 @@ Usage: yuhwa-lsp [--stdio | --node-ipc | --socket=<port> | --pipe=<name>]
 if (!args.some((a) => /^--(stdio|node-ipc|socket|pipe)(=|$)/.test(a))) process.argv.push('--stdio');
 
 startServer(createConnection(ProposedFeatures.all), {
-  readFile: (p) => {
-    try {
-      return readFileSync(p, 'utf8');
-    } catch {
-      return undefined;
-    }
-  },
+  readFile: diskResolve,
   toPath: (uri) => (uri.startsWith('file:') ? fileURLToPath(uri) : uri),
   toUri: (p) => pathToFileURL(p).href,
 });

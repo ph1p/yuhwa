@@ -26,7 +26,7 @@ import {
   type Diagram,
   type NodeDecl,
   type Tok,
-} from 'yuhwa';
+} from '../index.ts';
 import type {
   CompletionItem,
   CompletionItemKind,

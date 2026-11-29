@@ -8,7 +8,7 @@
  * as a whole and keep their inner indentation. Lines of a `def` body are moved
  * the same way, since they may hold such bodies.
  */
-import { parse, lex, blockBraces, isMermaid } from 'yuhwa';
+import { parse, lex, blockBraces, isMermaid } from '../index.ts';
 import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
 
 const INDENT = '  ';

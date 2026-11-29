@@ -1,5 +1,5 @@
 // semantic-release: every push to main that holds a feat, fix, perf, refactor or revert commit releases a new version.
-// All three packages share it: yuhwa and yuhwa-lsp go to npm, the VS Code extension to the VS Code
+// Both packages share it: yuhwa goes to npm, the VS Code extension to the VS Code
 // Marketplace. scripts/release.mjs does the work. See .github/workflows/release.yml.
 module.exports = {
   branches: ['main'],
@@ -53,7 +53,7 @@ module.exports = {
     [
       '@semantic-release/git',
       {
-        assets: ['packages/core/package.json', 'packages/lsp/package.json', 'packages/vscode/package.json'],
+        assets: ['packages/core/package.json', 'packages/vscode/package.json'],
         message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
       },
     ],

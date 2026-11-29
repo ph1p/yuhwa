@@ -1,14 +1,14 @@
 //! Starts yuhwa-lsp for `.yuhwa` files. Lookup order:
 //! 1. `lsp.yuhwa-lsp.binary` in the Zed settings
 //! 2. `yuhwa-lsp` on the PATH
-//! 3. `yuhwa-lsp` installed from npm into the extension's folder, run with Zed's Node
+//! 3. `yuhwa` installed from npm into the extension's folder, run with Zed's Node
 
 use std::fs;
 use zed_extension_api::{self as zed, settings::LspSettings, LanguageServerId, Result};
 
 const SERVER: &str = "yuhwa-lsp";
-const PACKAGE: &str = "yuhwa-lsp";
-const SCRIPT: &str = "node_modules/yuhwa-lsp/dist/node.js";
+const PACKAGE: &str = "yuhwa";
+const SCRIPT: &str = "node_modules/yuhwa/dist/lsp-node.js";
 
 struct Yuhwa {
     /// npm was checked for an update in this session

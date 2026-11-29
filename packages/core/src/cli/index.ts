@@ -9,18 +9,8 @@ import { render, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, processMarkdown, replaceBlockSource } from '../markdown.ts';
 import { GUIDE } from '../core/guide.ts';
 import { serve, encodeSource } from './server.ts';
+import { VERSION } from '../version.ts';
 import { fetchImports } from '../browser.ts';
-
-/** package version: package.json sits one level up from dist/, two from src/cli/ */
-const VERSION: string = (() => {
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const up of ['..', '../..']) {
-    try {
-      return JSON.parse(readFileSync(join(here, up, 'package.json'), 'utf8')).version;
-    } catch {}
-  }
-  return 'unknown';
-})();
 
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 

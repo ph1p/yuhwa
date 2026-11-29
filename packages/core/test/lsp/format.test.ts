@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { parse } from 'yuhwa';
-import { format, diffEdits, applyChange, offsetAt, positionAt } from '../src/format.ts';
-import { YuhwaService } from '../src/service.ts';
+import { parse } from '../../src/index.ts';
+import { format, diffEdits, applyChange, offsetAt, positionAt } from '../../src/lsp/format.ts';
+import { YuhwaService } from '../../src/lsp/service.ts';
 
-const root = new URL('../../../', import.meta.url);
+const root = new URL('../../../../', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
 
 /** every yuhwa source in the repo: fixtures, docs blocks, editor templates */

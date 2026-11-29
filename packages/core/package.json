@@ -7,6 +7,8 @@
     "diagram",
     "docs",
     "flowchart",
+    "language-server",
+    "lsp",
     "markdown",
     "mermaid",
     "svg"
@@ -20,7 +22,8 @@
     "url": "git+https://github.com/ph1p/yuhwa.git"
   },
   "bin": {
-    "yuhwa": "dist/cli.js"
+    "yuhwa": "dist/cli.js",
+    "yuhwa-lsp": "dist/lsp-node.js"
   },
   "files": [
     "dist",
@@ -48,6 +51,26 @@
       "yuhwa-source": "./src/browser.ts",
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./lsp": {
+      "yuhwa-source": "./src/lsp/index.ts",
+      "types": "./dist/lsp.d.ts",
+      "default": "./dist/lsp.js"
+    },
+    "./lsp/server": {
+      "yuhwa-source": "./src/lsp/server.ts",
+      "types": "./dist/lsp-server.d.ts",
+      "default": "./dist/lsp-server.js"
+    },
+    "./lsp/browser": {
+      "yuhwa-source": "./src/lsp/browser.ts",
+      "types": "./dist/lsp-browser.d.ts",
+      "default": "./dist/lsp-browser.js"
+    },
+    "./lsp/client": {
+      "yuhwa-source": "./src/lsp/client.ts",
+      "types": "./dist/lsp-client.d.ts",
+      "default": "./dist/lsp-client.js"
     },
     "./markdown-it": {
       "yuhwa-source": "./src/integrations/markdown-it.ts",
@@ -110,7 +133,9 @@
     "remark-rehype": "^11.1.2",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
-    "unified": "^11.0.5"
+    "unified": "^11.0.5",
+    "vscode-languageserver": "11.0.0",
+    "vscode-languageserver-types": "3.18.5"
   },
   "engines": {
     "node": ">=20"

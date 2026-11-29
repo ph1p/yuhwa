@@ -12,10 +12,11 @@ the server, so skip the rest of this section. **Zed?** See [Zed](#zed).
 
 For every other editor:
 
-1. Install the server. It needs [Node.js](https://nodejs.org) 20 or later.
+1. Install the server. It comes with the `yuhwa` package and needs
+   [Node.js](https://nodejs.org) 20 or later.
 
    ```sh
-   npm install -g yuhwa-lsp
+   npm install -g yuhwa
    yuhwa-lsp --version   # prints the version: the server is on your PATH
    ```
 
@@ -32,7 +33,7 @@ For every other editor:
    fix *blue* should appear. If nothing happens, see
    [Troubleshooting](#troubleshooting).
 
-Without a global install, use `npx -y yuhwa-lsp --stdio` as the
+Without a global install, use `npx -y -p yuhwa yuhwa-lsp --stdio` as the
 command. It starts slower, since npx resolves the package on every launch.
 
 ## VS Code
@@ -124,7 +125,7 @@ The extension starts the first server it finds:
 
 1. `lsp.yuhwa-lsp.binary` from your settings;
 2. `yuhwa-lsp` on your `PATH`;
-3. `yuhwa-lsp` from npm, which it installs and runs with Zed's own
+3. the `yuhwa` package from npm, which it installs and runs with Zed's own
    Node.js.
 
 ```json
@@ -324,7 +325,7 @@ how the visual editor gets its diagnostics, completion and colouring.
 
 ```ts
 // yuhwa.worker.ts
-import { startWorkerServer } from 'yuhwa-lsp/browser';
+import { startWorkerServer } from 'yuhwa/lsp/browser';
 
 startWorkerServer({
   // optional: source of an imported file that is not open
@@ -334,7 +335,7 @@ startWorkerServer({
 
 ```ts
 // page
-import { LspClient } from 'yuhwa-lsp/client';
+import { LspClient } from 'yuhwa/lsp/client';
 
 const worker = new Worker(new URL('./yuhwa.worker.ts', import.meta.url), { type: 'module' });
 const lsp = new LspClient(worker);
@@ -358,12 +359,12 @@ const items = await lsp.request('textDocument/completion', {
 
 ## Without a protocol
 
-`YuhwaService` from `yuhwa-lsp` is the language service itself: plain
+`YuhwaService` from `yuhwa/lsp` is the language service itself: plain
 methods that take the source text and a position and return LSP-shaped
 results. Use it to build editor features without a connection.
 
 ```ts
-import { YuhwaService } from 'yuhwa-lsp';
+import { YuhwaService } from 'yuhwa/lsp';
 
 const service = new YuhwaService();
 service.diagnostics(source, '/main.yuhwa');

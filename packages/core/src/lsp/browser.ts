@@ -2,10 +2,10 @@
  * Run the server inside a Web Worker:
  *
  *   // yuhwa.worker.ts
- *   import { startWorkerServer } from 'yuhwa-lsp/browser';
+ *   import { startWorkerServer } from 'yuhwa/lsp/browser';
  *   startWorkerServer();
  *
- * and talk to it from the page with `yuhwa-lsp/client`.
+ * and talk to it from the page with `yuhwa/lsp/client`.
  */
 import { BrowserMessageReader, BrowserMessageWriter, createConnection } from 'vscode-languageserver/browser';
 import { startServer, type ServerOptions } from './server.ts';
