@@ -101,6 +101,7 @@
   "activationEvents": [
     "onLanguage:yuhwa"
   ],
+  "icon": "icon.png",
   "engines": {
     "vscode": "^1.91.0"
   }

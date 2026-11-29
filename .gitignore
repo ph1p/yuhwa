@@ -5,6 +5,7 @@ apps/docs/.vitepress/dist
 apps/docs/.vitepress/cache
 # copied from the repo root by `prepack`
 packages/core/README.md
+packages/core/LICENSE
 *.vsix
 # tarballs packed by scripts/release.mjs
 /release/

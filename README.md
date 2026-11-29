@@ -10,7 +10,7 @@ A few lines of text become a clean SVG. A friendlier alternative to Mermaid,
 with a visual editor that writes your tweaks back into the source.
 
 [![npm](https://img.shields.io/npm/v/yuhwa?color=2563eb)](https://www.npmjs.com/package/yuhwa)
-[![license](https://img.shields.io/npm/l/yuhwa?color=9333ea)](packages/core/package.json)
+[![license](https://img.shields.io/npm/l/yuhwa?color=9333ea)](LICENSE)
 ![dependencies](https://img.shields.io/badge/runtime%20deps-0-16a34a)
 
 [**Try it in the browser**](https://ph1p.github.io/yuhwa/editor/) ·
@@ -35,7 +35,7 @@ title: How **yuhwa** works
 subtitle: one text file: graphs, windows, charts, sequences and more
 direction: right
 panels: wrap
-legend: .tool yuhwa | .you You | --> async | ..> writes back
+legend: .tool yuhwa | .you You | --> live | ..> writes back
 footer: `npx yuhwa render` | 0 runtime deps | light + dark | {green: 0 diagnostics}
 
 .tool [blue]
@@ -48,7 +48,7 @@ src "1. Write text" .you [frame: window diagram.yuhwa] {
 }
 
 group yuhwa "yuhwa" [blue, dashed] {
-  cli "2. Render" .tool [frame: terminal ~/docs, meta: 18ms] {
+  cli "2. Render" .tool [frame: terminal ~/docs, meta: 1ms] {
     $$ yuhwa render diagram.yuhwa
     ✓ parse || [[green: ok]]
     ✓ layout || [[green: ok]]
@@ -83,9 +83,9 @@ sequence save "Saving a drag" [numbered] {
 }
 
 chart speed "Render time" [type: column, unit: ms] {
-  small: 4
-  medium [blue]: 11
-  showcase [purple]: 38
+  checkout [blue]: 0.6
+  this picture [purple]: 1.0
+  showcase [green]: 2.7
 }
 
 mindmap kinds "One language" {
@@ -98,12 +98,14 @@ mindmap kinds "One language" {
     cards
 }
 
-kanban plan "Your docs" {
+kanban plan "Docs to draw" {
   Todo
-    - architecture
+    - auth flow
+    - deploy pipeline
   Doing
-    - API flows
+    - login sequence
   Done
+    - architecture
     - README hero
 }
 
