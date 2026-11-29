@@ -1,0 +1,356 @@
+import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout, Point } from './types.ts';
+import { shapePath, shapeDetail, textOffset } from './shapes.ts';
+import { effectiveProps } from './style.ts';
+import { headSize } from './route.ts';
+import { MARKER_KINDS, POST_RENDER } from './extend.ts';
+import { GRID, GROUP_PAD, PANEL_PAD, panelCtx, panelHead, titleBlock } from './layout.ts';
+import { renderCard } from './card.ts';
+import { parseInline, plain, tspans } from './inline.ts';
+import { registry } from './plugin.ts';
+import { approxMeasure, type Measure } from './measure.ts';
+
+export interface RenderOptions {
+  /** prefix for ids inside the SVG, so several diagrams can live on one page */
+  idPrefix?: string;
+  /** add invisible wide strokes on edges and data attributes for editors */
+  interactive?: boolean;
+  /** fixed width attribute; default is the natural size */
+  width?: number | string;
+  /** drop the background rect */
+  transparent?: boolean;
+  /** text measuring for panels; the same one layout used */
+  measure?: Measure;
+  /** draw a dot every n units, from the origin: shows an editor's snap grid */
+  snapGrid?: number;
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const f = (n: number) => (Math.round(n * 100) / 100).toString();
+const attr = (name: string, v: string | number | null | undefined) =>
+  v === null || v === undefined || v === '' ? '' : ` ${name}="${typeof v === 'number' ? f(v) : esc(v)}"`;
+
+let counter = 0;
+
+/** text alternative for screen readers and search: subtitle, then who connects to whom */
+function describe(d: Diagram): string {
+  const name = (id: string) => plain(parseInline(d.nodes.get(id)?.label ?? id));
+  const MAX = 40;
+  const edges = d.edges
+    .slice(0, MAX)
+    .map((e) => `${name(e.from)} to ${name(e.to)}${e.label ? ` (${plain(parseInline(e.label))})` : ''}`);
+  if (d.edges.length > MAX) edges.push(`${d.edges.length - MAX} more`);
+  const sub = d.settings.subtitle && plain(parseInline(d.settings.subtitle));
+  const graph = d.nodes.size
+    ? `${d.nodes.size} nodes, ${d.edges.length} edges${edges.length ? `: ${edges.join('; ')}` : ''}.`
+    : '';
+  return [sub, graph].filter(Boolean).join('. ');
+}
+
+export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): string {
+  const T = L.theme;
+  const id = opts.idPrefix ?? `yuhwa${(counter++).toString(36)}`;
+  const B = L.bounds;
+  const out: string[] = [];
+  const title = d.settings.title;
+  const plainTitle = title && plain(parseInline(title));
+  const desc = describe(d);
+  const flows = L.edges.some((e) => e.style.flow);
+  const shadow = T.shadow && [...L.nodes.values()].some((n) => n.style.shadow);
+
+  out.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(B.x)} ${f(B.y)} ${f(B.w)} ${f(B.h)}"` +
+      attr('width', opts.width ?? B.w) +
+      (opts.width ? '' : attr('height', B.h)) +
+      ` role="img"${attr('aria-label', plainTitle || 'diagram')}${desc ? attr('aria-describedby', `${id}-desc`) : ''} class="yuhwa" font-family="${esc(T.font)}">`,
+  );
+  if (plainTitle) out.push(`<title>${esc(plainTitle)}</title>`);
+  if (desc) out.push(`<desc id="${id}-desc">${esc(desc)}</desc>`);
+
+  const defs: string[] = [];
+  if (shadow)
+    defs.push(
+      `<filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="${T.shadow}"/></filter>`,
+    );
+  if (T.grid)
+    defs.push(
+      `<pattern id="${id}-grid" width="${GRID * 2}" height="${GRID * 2}" patternUnits="userSpaceOnUse"><path d="M${GRID * 2} 0H0V${GRID * 2}" fill="none" stroke="${T.grid}" stroke-width="1"/></pattern>`,
+    );
+  const sg = opts.snapGrid;
+  if (sg)
+    defs.push(
+      // tiles shifted by half a step, so one dot in the middle of each lands on a grid point
+      `<pattern id="${id}-snap" x="${-sg / 2}" y="${-sg / 2}" width="${sg}" height="${sg}" patternUnits="userSpaceOnUse"><circle cx="${sg / 2}" cy="${sg / 2}" r="0.9" fill="${T.node.sub}" opacity="0.35"/></pattern>`,
+    );
+  if (defs.length) out.push(`<defs>${defs.join('')}</defs>`);
+  if (flows)
+    out.push(
+      `<style>@keyframes ${id}-flow{to{stroke-dashoffset:var(--mf,-40px)}}.${id}-flow{animation:${id}-flow 1.2s linear infinite}@media (prefers-reduced-motion:reduce){.${id}-flow{animation:none}}</style>`,
+    );
+
+  if (!opts.transparent) {
+    out.push(`<rect x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}" fill="${T.background}"/>`);
+    if (T.grid)
+      out.push(`<rect x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}" fill="url(#${id}-grid)"/>`);
+  }
+  if (sg)
+    out.push(
+      `<rect x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}" fill="url(#${id}-snap)" pointer-events="none"/>`,
+    );
+
+  const head = titleBlock(d, T);
+  if (head) {
+    const pad = parseFloat(d.settings.padding) || 24;
+    let y = B.y + pad;
+    // inline markup works in titles: **bold**, `accent`, {green: colour}, [[chip]]
+    const ink = { text: T.title, sub: T.node.sub, stroke: T.node.stroke };
+    if (title) {
+      out.push(
+        `<text x="${f(B.x + pad)}" y="${f(y + head.titleSize * 0.8)}" font-size="${f(head.titleSize)}" font-weight="650" xml:space="preserve">${tspans(parseInline(title), ink, T)}</text>`,
+      );
+      y += head.titleSize * 1.3;
+    }
+    if (d.settings.subtitle)
+      out.push(
+        `<text x="${f(B.x + pad)}" y="${f(y + head.subSize * 0.95)}" font-size="${f(head.subSize)}" xml:space="preserve">${tspans(parseInline(d.settings.subtitle), ink, T, true)}</text>`,
+      );
+  }
+  for (const dc of L.decor ?? []) {
+    const dec = registry.decorations.find((x) => x.name === dc.name);
+    if (dec) out.push(dec.render(dc.value, dc.area, T, { pad: parseFloat(d.settings.padding) || 24, bounds: B, d }));
+  }
+
+  out.push('<g class="groups">');
+  for (const g of [...L.groups].sort((a, b) => a.depth - b.depth)) out.push(renderGroup(g, L, !!opts.interactive));
+  out.push('</g><g class="edges">');
+  for (const e of L.edges) out.push(renderEdge(e, id, !!opts.interactive));
+  out.push('</g><g class="nodes">');
+  for (const n of L.nodes.values()) out.push(renderNode(d, n, L, shadow ? `${id}-sh` : null));
+  out.push('</g><g class="labels">');
+  for (const e of L.edges) if (e.label) out.push(renderEdgeLabel(e, L));
+  out.push('</g>');
+  if (L.panels?.length)
+    out.push(`<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure)).join('')}</g>`);
+  out.push('</svg>');
+  let svg = out.join('');
+  for (const hook of POST_RENDER) svg = hook(svg, d, L);
+  return svg;
+}
+
+function renderPanel(p: LaidPanel, L: Layout, measure: RenderOptions['measure']): string {
+  const T = L.theme;
+  const kind = registry.panels.get(p.decl.kind);
+  if (!kind) return '';
+  const { box } = p;
+  const props = p.decl.props;
+  const tone = props.tone ? T.groupTone(props.tone) : undefined;
+  const fill = tone?.fill ?? T.group.fill;
+  const stroke = tone?.stroke ?? T.group.stroke;
+  const framed = props.frame !== 'false' && props.frame !== 'none';
+  const head = panelHead(p.decl.label, T);
+  const out: string[] = [`<g${attr('data-panel', p.decl.id)}${attr('class', `panel panel-${p.decl.kind}`)}>`];
+  if (framed)
+    out.push(
+      `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="${f(Math.min(14, T.radius + 4))}" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`,
+    );
+  if (p.decl.label)
+    out.push(
+      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(T.fontSize * 1.05)}" font-weight="650" fill="${tone?.text ?? T.title}" xml:space="preserve">${tspans(parseInline(p.decl.label), { text: tone?.text ?? T.title, sub: T.node.sub, stroke: T.node.stroke }, T)}</text>`,
+    );
+  out.push(kind.render(p.decl.data, p.inner, panelCtx(p.decl, p.offsets, T, measure ?? approxMeasure)));
+  out.push('</g>');
+  return out.join('');
+}
+
+function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
+  const T = L.theme;
+  const s = g.style;
+  const fs = T.fontSize * 0.82;
+  const p = g.decl.props;
+  const caps = p.caps !== undefined && p.caps !== 'false';
+  const text = caps ? g.decl.label.toUpperCase() : g.decl.label;
+  const label = text
+    ? `<text x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17)}" font-size="${f(caps ? fs * 0.92 : fs)}" font-weight="600" letter-spacing="${caps ? '0.1em' : '0.02em'}" fill="${s.text}">${esc(text)}</text>`
+    : '';
+  const meta = p.meta
+    ? `<text x="${f(g.x + g.w - GROUP_PAD + 4)}" y="${f(g.y + 17)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}">${esc(p.meta)}</text>`
+    : '';
+  return (
+    `<g${attr('data-group', g.id)}${interactive ? ' cursor="move"' : ''}>` +
+    `<rect x="${f(g.x)}" y="${f(g.y)}" width="${f(g.w)}" height="${f(g.h)}" rx="${f(Math.min(14, T.radius + 4))}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1"${attr('stroke-dasharray', s.dash)}/>` +
+    label +
+    meta +
+    '</g>'
+  );
+}
+
+/**
+ * Flow animation: shift the dashes by a whole number of dash periods so the
+ * loop is seamless. Two-headed edges get two sparse strands moving in
+ * opposite directions over a faint base line.
+ */
+function flowAttrs(id: string, dash: string, reverse = false): string {
+  const period = dash.split(/[\s,]+/).reduce((a, b) => a + (parseFloat(b) || 0), 0) || 10;
+  const shift = period * Math.max(1, Math.round(40 / period));
+  // the reverse strand runs half a period out of phase so the strands interleave
+  const phase = reverse ? `;animation-direction:reverse;animation-delay:${f((-1.2 * period) / 2 / shift)}s` : '';
+  return ` class="${id}-flow" style="--mf:${f(-shift)}px${phase}"`;
+}
+
+function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
+  const s = e.style;
+  const parts: string[] = [];
+  parts.push(`<g${attr('data-edge', e.key)}${s.opacity < 1 ? attr('opacity', s.opacity) : ''}>`);
+  if (interactive)
+    parts.push(`<path d="${e.d}" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="round"/>`);
+  const line = `<path d="${e.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.width)}" stroke-linecap="round" stroke-linejoin="round"`;
+  if (s.flow && e.heads.length === 2) {
+    const w = s.width;
+    const dash = `${f(w * 3)} ${f(w * 9)}`;
+    parts.push(
+      line + ' opacity="0.35"' + attr('stroke-dasharray', s.dash === `${w * 4} ${w * 3}` ? null : s.dash) + '/>',
+      line + attr('stroke-dasharray', dash) + flowAttrs(id, dash) + '/>',
+      line + attr('stroke-dasharray', dash) + flowAttrs(id, dash, true) + '/>',
+    );
+  } else {
+    parts.push(line + attr('stroke-dasharray', s.dash) + (s.flow && s.dash ? flowAttrs(id, s.dash) : '') + '/>');
+  }
+  for (const h of e.heads) parts.push(renderHead(h.at, h.angle, h.kind, s.stroke, s.width));
+  parts.push('</g>');
+  return parts.join('');
+}
+
+function renderHead(at: Point, angle: number, kind: string, color: string, w: number): string {
+  const L = headSize(w);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // local frame: x points along travel direction (towards tip), y perpendicular
+  const P = (x: number, y: number) => `${f(at.x + x * cos - y * sin)},${f(at.y + x * sin + y * cos)}`;
+  switch (kind) {
+    case 'arrow':
+      return `<path d="M${P(0, 0)}L${P(-L, L * 0.5)}Q${P(-L * 0.78, 0)} ${P(-L, -L * 0.5)}Z" fill="${color}" stroke="${color}" stroke-width="${f(w * 0.5)}" stroke-linejoin="round"/>`;
+    case 'open':
+      return `<path d="M${P(-L * 0.95, L * 0.55)}L${P(0, 0)}L${P(-L * 0.95, -L * 0.55)}" fill="none" stroke="${color}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 'dot': {
+      const r = L * 0.36;
+      return `<circle cx="${P(-r, 0).split(',')[0]}" cy="${P(-r, 0).split(',')[1]}" r="${f(r)}" fill="${color}"/>`;
+    }
+    case 'diamond':
+      return `<path d="M${P(0, 0)}L${P(-L * 0.8, L * 0.45)}L${P(-L * 1.6, 0)}L${P(-L * 0.8, -L * 0.45)}Z" fill="${color}"/>`;
+    case 'bar':
+      return `<path d="M${P(-4, L * 0.6)}L${P(-4, -L * 0.6)}" stroke="${color}" stroke-width="${f(w * 1.2)}" stroke-linecap="round"/>`;
+    default: {
+      const m = MARKER_KINDS.get(kind);
+      return m ? m.render(at, angle, { color, width: w, size: L }) : '';
+    }
+  }
+}
+
+function renderEdgeLabel(e: LaidEdge, L: Layout): string {
+  const lb = e.label!;
+  const T = L.theme;
+  const fs = T.fontSize * 0.86;
+  const { x: ax, y: ay } = lb.anchor;
+  const parts: string[] = [];
+  const lines = lb.text ? lb.text.split('\n') : [];
+  if (lines.length) {
+    const { w, h } = lb.pill;
+    const lh = fs * 1.3;
+    const y0 = ay - ((lines.length - 1) * lh) / 2;
+    const text = lines.map((l, i) => `<tspan x="${f(ax)}" y="${f(y0 + i * lh)}">${esc(l)}</tspan>`).join('');
+    const stroke = T.edge.labelStroke;
+    parts.push(
+      `<rect x="${f(ax - w / 2)}" y="${f(ay - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${stroke ? f(h / 2) : 4}" fill="${e.style.labelBg}"` +
+        (stroke ? ` stroke="${stroke}" stroke-width="1"` : '') +
+        '/>',
+      `<text text-anchor="middle" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" fill="${e.style.text}">${text}</text>`,
+    );
+  }
+  if (lb.caption) {
+    const cs = fs * 0.88;
+    const cl = lb.caption.split('\n');
+    const top = ay + (lines.length ? lb.pill.h / 2 : 0) + 2;
+    const cw = Math.max(lb.pill.w, lb.w);
+    const bg = `<rect x="${f(ax - (lb.rotate ? lb.h : cw) / 2)}" y="${f(top)}" width="${f(lb.rotate ? lb.h : cw)}" height="${f(cl.length * cs * 1.3 + 2)}" fill="${T.background === 'none' ? 'none' : e.style.labelBg}" opacity="0.85"/>`;
+    const text = cl
+      .map((l, i) => `<tspan x="${f(ax)}" y="${f(top + cs * 1.3 * (i + 0.5) + 1)}">${esc(l)}</tspan>`)
+      .join('');
+    parts.push(
+      bg,
+      `<text text-anchor="middle" dominant-baseline="central" font-size="${f(cs)}" fill="${T.node.sub}">${text}</text>`,
+    );
+  }
+  const rot = lb.rotate ? ` transform="rotate(-90 ${f(ax)} ${f(ay)})"` : '';
+  return `<g${attr('data-edge-label', e.key)}${rot}>${parts.join('')}</g>`;
+}
+
+function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null): string {
+  const s = n.style;
+  const p = effectiveProps(d, n.decl);
+  const tb = L.blocks.get(n.id)!;
+  const parts: string[] = [];
+  const tip = p.tooltip ? `<title>${esc(p.tooltip)}</title>` : '';
+  parts.push(`<g${attr('data-node', n.id)}${s.opacity < 1 ? attr('opacity', s.opacity) : ''}>${tip}`);
+  if (n.shape !== 'text') {
+    parts.push(
+      `<path d="${shapePath(n.shape, n, s.radius)}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${f(s.strokeWidth)}"` +
+        attr('stroke-dasharray', s.dash) +
+        (s.shadow && shadowId ? ` filter="url(#${shadowId})"` : '') +
+        '/>',
+    );
+    const det = shapeDetail(n.shape, n);
+    if (det) parts.push(`<path d="${det}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.strokeWidth)}"/>`);
+  }
+
+  if (tb.card) {
+    const fr = tb.card.frame && registry.frames.get(tb.card.frame.name);
+    if (fr)
+      parts.push(
+        fr.render(n, {
+          theme: L.theme,
+          col: { text: s.text, sub: s.sub, stroke: s.stroke },
+          arg: tb.card.frame!.arg,
+          radius: s.radius,
+          fs: s.fontSize,
+        }),
+      );
+    parts.push(renderCard(tb.card, n.x, n.y, n.w, n.h, { text: s.text, sub: s.sub, stroke: s.stroke }, L.theme));
+    parts.push('</g>');
+    let g = parts.join('');
+    if (p.link)
+      g = `<a href="${esc(p.link)}"${p.link.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
+    return g;
+  }
+
+  // text block, vertically centred
+  const cx = n.x + n.w / 2;
+  let y = n.y + n.h / 2 + textOffset(n.shape) - tb.h / 2;
+  if (tb.icon) {
+    parts.push(
+      `<text x="${f(cx)}" y="${f(y + tb.iconSize / 2)}" text-anchor="middle" dominant-baseline="central" font-size="${f(tb.iconSize)}">${esc(tb.icon)}</text>`,
+    );
+    y += tb.iconSize + 4;
+  }
+  const textAttrs =
+    `text-anchor="middle" dominant-baseline="central" font-size="${f(s.fontSize)}" font-weight="${s.fontWeight}" fill="${s.text}"` +
+    (s.italic ? ' font-style="italic"' : '') +
+    (tb.letterSpacing ? ` letter-spacing="${f(tb.letterSpacing)}"` : '');
+  const spans = tb.lines
+    .map((l, i) => `<tspan x="${f(cx)}" y="${f(y + tb.lineHeight * (i + 0.5))}">${esc(l)}</tspan>`)
+    .join('');
+  parts.push(`<text ${textAttrs}>${spans}</text>`);
+  y += tb.lines.length * tb.lineHeight;
+  if (tb.sub.length) {
+    y += 3;
+    const subSpans = tb.sub
+      .map((l, i) => `<tspan x="${f(cx)}" y="${f(y + tb.subLineHeight * (i + 0.5))}">${esc(l)}</tspan>`)
+      .join('');
+    parts.push(
+      `<text text-anchor="middle" dominant-baseline="central" font-size="${f(tb.subSize)}" fill="${s.sub}">${subSpans}</text>`,
+    );
+  }
+  parts.push('</g>');
+  let g = parts.join('');
+  if (p.link)
+    g = `<a href="${esc(p.link)}"${p.link.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
+  return g;
+}

@@ -1,0 +1,40 @@
+title: How yuhwa works
+direction: right
+
+.in [pill, slate]
+.core [blue]
+.use [green]
+
+group inputs "Input" [slate, dashed] {
+  text "yuhwa text" .in
+  mermaid "Mermaid" .in
+  json "JSON" .in
+}
+
+group core "Core" [blue] {
+  parse "Parse" .core
+    sub: source → diagram
+  layout "Layout" .core
+    sub: rank, place, route
+  render "Render" .core
+    sub: themes + shapes
+}
+
+plugins "Plugins" [hexagon, purple]
+  sub: sequence · chart · git
+
+svg "SVG" [document, amber]
+
+group surfaces "Use it" [green, dashed] {
+  md "Markdown" .use
+  cli "CLI" .use
+  web "Web component" .use
+  editor "Editor" .use [icon: ✋]
+}
+
+text -> parse
+mermaid, json -> parse: convert
+parse -> layout -> render -> svg: [flow]
+plugins ..> parse, render
+svg -> md, cli, web, editor
+editor --> text: layout block

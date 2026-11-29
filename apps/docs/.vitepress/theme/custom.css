@@ -1,0 +1,125 @@
+:root {
+  --vp-c-brand-1: #2563eb;
+  --vp-c-brand-2: #3b82f6;
+  --vp-c-brand-3: #1d4ed8;
+  --vp-c-brand-soft: rgba(37, 99, 235, 0.12);
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+.dark {
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #3b82f6;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(96, 165, 250, 0.16);
+}
+
+/* rendered ```yuhwa blocks */
+.yuhwa-example {
+  margin: 16px 0;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.yuhwa-example .yuhwa-figure {
+  position: relative;
+  margin: 0;
+  padding: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--vp-c-bg-soft);
+}
+.yuhwa-example img.yuhwa-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.yuhwa-example .yuhwa-dark,
+.dark .yuhwa-example .yuhwa-light {
+  display: none;
+}
+.dark .yuhwa-example .yuhwa-dark {
+  display: block;
+}
+.yuhwa-example .yuhwa-open {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vp-c-bg) 88%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.yuhwa-example .yuhwa-open:hover {
+  color: var(--vp-c-brand-1);
+  border-color: var(--vp-c-brand-1);
+}
+.yuhwa-example:hover .yuhwa-open,
+.yuhwa-example .yuhwa-open:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+.vp-doc .yuhwa-example div[class*='language-'] {
+  margin: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+.yuhwa-example.no-code {
+  border: 0;
+}
+.yuhwa-example.no-code .yuhwa-figure {
+  background: transparent;
+  padding: 0;
+}
+.yuhwa-example.no-code .yuhwa-open {
+  top: 6px;
+  right: 6px;
+}
+@media (hover: none) {
+  .yuhwa-example .yuhwa-open {
+    opacity: 1;
+  }
+}
+
+/* home page: overview diagram under the hero */
+.VPHome .VPHero {
+  padding-bottom: 32px !important;
+}
+.hero-diagram {
+  padding: 0 24px;
+}
+.hero-diagram-inner {
+  max-width: 1152px;
+  margin: 0 auto;
+}
+.hero-diagram .yuhwa-example {
+  margin: 0 0 48px;
+}
+@media (min-width: 640px) {
+  .hero-diagram {
+    padding: 0 48px;
+  }
+}
+@media (min-width: 960px) {
+  .hero-diagram {
+    padding: 0 64px;
+  }
+}

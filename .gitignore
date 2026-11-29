@@ -1,0 +1,7 @@
+node_modules
+.DS_Store
+dist/
+apps/docs/.vitepress/dist
+apps/docs/.vitepress/cache
+# copied from the repo root by `prepack`
+packages/yuhwa/README.md

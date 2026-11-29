@@ -1,0 +1,576 @@
+import type {
+  Box,
+  Curve,
+  Diagram,
+  Direction,
+  EdgeDecl,
+  HeadKind,
+  LaidEdge,
+  LaidNode,
+  Point,
+  ResolvedEdgeStyle,
+  Side,
+} from './types.ts';
+import type { Theme } from './theme.ts';
+import type { Measure } from './measure.ts';
+import { portPoint, SIDE_NORMAL } from './shapes.ts';
+import { effectiveProps, resolveEdgeStyle } from './style.ts';
+import { MARKER_KINDS } from './extend.ts';
+
+export interface RouteCtx {
+  theme: Theme;
+  measure: Measure;
+  direction: Direction;
+  defaultCurve: Curve;
+  dummyVia: Map<string, Point[]>;
+  obstacles: Box[];
+  /** group boxes and their header strips: labels slide along the edge to stay off them */
+  groups?: { box: Box; header: Box }[];
+}
+
+const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
+const HEADS: HeadKind[] = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
+
+const center = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const add = (p: Point, q: Point, k = 1): Point => ({ x: p.x + q.x * k, y: p.y + q.y * k });
+const sub = (p: Point, q: Point): Point => ({ x: p.x - q.x, y: p.y - q.y });
+const len = (p: Point) => Math.hypot(p.x, p.y);
+const norm = (p: Point): Point => {
+  const l = len(p) || 1;
+  return { x: p.x / l, y: p.y / l };
+};
+const dist = (p: Point, q: Point) => len(sub(p, q));
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Choose the side of `box` facing `target`. */
+export function autoSide(box: Box, target: Point, other: Box | null, dir: Direction): Side {
+  const c = center(box);
+  const dx = target.x - c.x;
+  const dy = target.y - c.y;
+  let hgap = Math.abs(dx) - (box.w + (other?.w ?? 0)) / 2;
+  let vgap = Math.abs(dy) - (box.h + (other?.h ?? 0)) / 2;
+  if (dir === 'right' || dir === 'left') hgap += 24;
+  else vgap += 24;
+  if (hgap >= vgap) return dx >= 0 ? 'right' : 'left';
+  return dy >= 0 ? 'bottom' : 'top';
+}
+
+/** Facing side on the other axis, e.g. right -> top/bottom towards the target. */
+function altSide(box: Box, target: Point, s: Side): Side {
+  const c = center(box);
+  if (s === 'left' || s === 'right') return target.y >= c.y ? 'bottom' : 'top';
+  return target.x >= c.x ? 'right' : 'left';
+}
+
+/** Pick the side combination whose provisional curve crosses the fewest other nodes. */
+function avoidObstacles(
+  a: LaidNode,
+  b: LaidNode,
+  s0: Side,
+  s1: Side,
+  free0: boolean,
+  free1: boolean,
+  obstacles: Box[],
+): [Side, Side] {
+  // a curve between a and b stays near their joint box: skip far obstacles
+  const m = 80;
+  const x = Math.min(a.x, b.x) - m;
+  const y = Math.min(a.y, b.y) - m;
+  const near = { x, y, w: Math.max(a.x + a.w, b.x + b.w) + m - x, h: Math.max(a.y + a.h, b.y + b.h) + m - y };
+  const others = obstacles.filter((o) => o !== a && o !== b && hits(o, near));
+  if (!others.length) return [s0, s1];
+  const c0 = free0 ? [s0, altSide(a, center(b), s0)] : [s0];
+  const c1 = free1 ? [s1, altSide(b, center(a), s1)] : [s1];
+  let best: [Side, Side] = [s0, s1];
+  let bestCost = Infinity;
+  for (const x of c0)
+    for (const y of c1) {
+      const S = portPoint(a.shape, a, x, 0);
+      const E = portPoint(b.shape, b, y, 0);
+      const pts = sample({ kind: 'cubic', segs: smoothRoute(S, SIDE_NORMAL[x], E, SIDE_NORMAL[y], []) });
+      let hits = 0;
+      for (const o of others)
+        if (pts.some((p) => p.x > o.x + 2 && p.x < o.x + o.w - 2 && p.y > o.y + 2 && p.y < o.y + o.h - 2)) hits++;
+      const cost = hits * 1000 + (x !== s0 ? 40 : 0) + (y !== s1 ? 40 : 0);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = [x, y];
+      }
+    }
+  return best;
+}
+
+interface Item {
+  e: EdgeDecl;
+  a: LaidNode;
+  b: LaidNode;
+  via: Point[];
+  manualVia: boolean;
+  sides: [Side, Side];
+  t: [number, number];
+  style: ResolvedEdgeStyle;
+  headKind: HeadKind;
+  tailKind: HeadKind;
+  labelOff?: Point;
+}
+
+const headKind = (v: string | undefined, dflt: HeadKind): HeadKind =>
+  v && ((HEADS as string[]).includes(v) || MARKER_KINDS.has(v)) ? (v as HeadKind) : dflt;
+
+export function routeEdges(d: Diagram, nodes: Map<string, LaidNode>, ctx: RouteCtx): LaidEdge[] {
+  const items: Item[] = [];
+  // parallel edges (same pair of nodes, either way round) fan out around the
+  // straight line, so their lines and labels do not sit on top of each other
+  const pairKey = (x: string, y: string) => (x < y ? `${x}\u0000${y}` : `${y}\u0000${x}`);
+  const bundles = new Map<string, string[]>();
+  for (const e of d.edges) {
+    if (e.from === e.to || d.layout.edges[e.key]?.via?.length || ctx.dummyVia.get(e.key)?.length) continue;
+    const k = pairKey(e.from, e.to);
+    if (!bundles.has(k)) bundles.set(k, []);
+    bundles.get(k)!.push(e.key);
+  }
+  const fanGap = ctx.theme.fontSize * 2.1;
+  for (const e of d.edges) {
+    const a = nodes.get(e.from);
+    const b = nodes.get(e.to);
+    if (!a || !b) continue;
+    const p = effectiveProps(d, e);
+    const style = resolveEdgeStyle(d, e, p, ctx.theme, ctx.defaultCurve);
+    const o = d.layout.edges[e.key];
+    const manualVia = !!o?.via?.length;
+    const via = (manualVia ? o!.via! : (ctx.dummyVia.get(e.key) ?? [])).map((q) => ({ ...q }));
+    const bundle = a !== b && !via.length ? bundles.get(pairKey(e.from, e.to)) : undefined;
+    if (bundle && bundle.length > 1) {
+      // perpendicular of the canonical direction, so a->b and b->a fan the same way
+      const [lo, hi] = e.from < e.to ? [a, b] : [b, a];
+      const dir = norm(sub(center(hi), center(lo)));
+      // each edge takes a lane as wide as its label across the fan direction
+      const lfs = ctx.theme.fontSize * 0.86;
+      const lane = (k: string) => {
+        const l = d.edges.find((x) => x.key === k)?.label;
+        const w = l ? Math.max(...l.split('\n').map((t) => ctx.measure(t, lfs, 500, ctx.theme.mono))) + 18 : 0;
+        return Math.max(fanGap, Math.abs(dir.y) * w + Math.abs(dir.x) * fanGap + 6);
+      };
+      const lanes = bundle.map(lane);
+      const total = lanes.reduce((x, y) => x + y, 0);
+      const i = bundle.indexOf(e.key);
+      const off = lanes.slice(0, i).reduce((x, y) => x + y, 0) + lanes[i] / 2 - total / 2;
+      const ca = center(a);
+      const cb = center(b);
+      if (off) via.push(add({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, { x: -dir.y, y: dir.x }, off));
+    }
+    const wantFrom = o?.ports?.[0] ?? p.exit ?? p['from-side'];
+    const wantTo = o?.ports?.[1] ?? p.enter ?? p['to-side'];
+    const fixed0 = (SIDES as string[]).includes(wantFrom) ? (wantFrom as Side) : null;
+    const fixed1 = (SIDES as string[]).includes(wantTo) ? (wantTo as Side) : null;
+    let s0 = fixed0 ?? autoSide(a, via[0] ?? center(b), via.length ? null : b, ctx.direction);
+    let s1 = fixed1 ?? autoSide(b, via[via.length - 1] ?? center(a), via.length ? null : a, ctx.direction);
+    if (!via.length && a !== b && (!fixed0 || !fixed1))
+      [s0, s1] = avoidObstacles(a, b, s0, s1, !fixed0, !fixed1, ctx.obstacles);
+    items.push({
+      e,
+      a,
+      b,
+      via,
+      manualVia,
+      sides: a === b ? ['right', 'top'] : [s0, s1],
+      t: [0, 0],
+      style,
+      headKind: e.endHead || p.head ? headKind(p.head, 'arrow') : 'none',
+      tailKind: e.startHead || p.tail ? headKind(p.tail, 'arrow') : 'none',
+      labelOff: o?.label,
+    });
+  }
+
+  // spread endpoints that share a side of the same node
+  const slots = new Map<string, { it: Item; end: 0 | 1; other: Point }[]>();
+  for (const it of items) {
+    if (it.a === it.b) continue;
+    for (const end of [0, 1] as const) {
+      const node = end === 0 ? it.a : it.b;
+      const other = end === 0 ? (it.via[0] ?? center(it.b)) : (it.via[it.via.length - 1] ?? center(it.a));
+      const k = `${node.id}\u0000${it.sides[end]}`;
+      if (!slots.has(k)) slots.set(k, []);
+      slots.get(k)!.push({ it, end, other });
+    }
+  }
+  for (const [k, list] of slots) {
+    const side = k.split('\u0000')[1] as Side;
+    const horizSide = side === 'top' || side === 'bottom';
+    list.sort(
+      (p, q) =>
+        (horizSide ? p.other.x - q.other.x : p.other.y - q.other.y) || items.indexOf(p.it) - items.indexOf(q.it),
+    );
+    const n = list.length;
+    list.forEach((s, i) => (s.it.t[s.end] = n === 1 ? 0 : ((i + 1) / (n + 1)) * 2 - 1));
+  }
+
+  return items.map((it) => buildEdge(it, ctx));
+}
+
+type Geo = { kind: 'poly'; pts: Point[]; radius: number } | { kind: 'cubic'; segs: [Point, Point, Point, Point][] };
+
+function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
+  const { a, b, style } = it;
+  let geo: Geo;
+  let S: Point;
+  let E: Point;
+  if (a === b) {
+    S = { x: a.x + a.w, y: a.y + a.h * 0.32 };
+    E = { x: a.x + a.w * 0.68, y: a.y };
+    geo = { kind: 'cubic', segs: [[S, add(S, { x: 52, y: 0 }), add(E, { x: 0, y: -52 }), E]] };
+  } else {
+    S = portPoint(a.shape, a, it.sides[0], it.t[0]);
+    E = portPoint(b.shape, b, it.sides[1], it.t[1]);
+    const n0 = SIDE_NORMAL[it.sides[0]];
+    const n1 = SIDE_NORMAL[it.sides[1]];
+    if (style.curve === 'orthogonal') {
+      geo = { kind: 'poly', pts: orthoRoute(S, n0, E, n1, it.via, a, b, ctx.obstacles), radius: 10 };
+    } else if (style.curve === 'straight') {
+      geo = { kind: 'poly', pts: [S, ...it.via, E], radius: it.via.length ? 6 : 0 };
+    } else {
+      geo = { kind: 'cubic', segs: smoothRoute(S, n0, E, n1, it.via) };
+    }
+  }
+
+  const samples = sample(geo);
+  // label at the middle of the path
+  let label: LaidEdge['label'];
+  const caption = it.e.props.caption;
+  if (it.e.label || caption) {
+    const fs = ctx.theme.fontSize * 0.86;
+    const lines = it.e.label ? it.e.label.split('\n') : [];
+    const pw = lines.length
+      ? Math.max(...lines.map((l) => ctx.measure(l, fs, 500, ctx.theme.mono))) + (ctx.theme.edge.labelStroke ? 18 : 12)
+      : 0;
+    const ph = lines.length ? lines.length * fs * 1.3 + 6 : 0;
+    const cs = fs * 0.88;
+    const capLines = caption ? caption.split('\n') : [];
+    const cw = capLines.length ? Math.max(...capLines.map((l) => ctx.measure(l, cs, 400, ctx.theme.mono))) + 8 : 0;
+    const chh = capLines.length * cs * 1.3 + (capLines.length ? 4 : 0);
+    // box around the anchor before rotation: the pill is centred, the caption hangs below it
+    const dx = Math.max(pw, cw) / 2;
+    const dy0 = ph ? -ph / 2 : 0;
+    const dy1 = (ph ? ph / 2 : 0) + chh;
+    const rotate = it.e.props.rotate === 'true' || it.e.props.rotate === '';
+    const boxAt = (p: Point): Box =>
+      rotate
+        ? { x: p.x + dy0, y: p.y - dx, w: dy1 - dy0, h: dx * 2 }
+        : { x: p.x - dx, y: p.y + dy0, w: dx * 2, h: dy1 - dy0 };
+    const anchor = it.labelOff ? add(pointAtHalf(samples), it.labelOff) : labelSpot(samples, boxAt, it, ctx);
+    const box = boxAt(anchor);
+    label = { text: it.e.label ?? '', caption, ...box, anchor, pill: { w: pw, h: ph }, rotate };
+  }
+
+  // arrow heads: trim the line so it ends at the base of the head
+  const heads: LaidEdge['heads'] = [];
+  const hl = headSize(style.width);
+  const endDir = endDirection(geo, 'end');
+  const startDir = endDirection(geo, 'start');
+  if (it.headKind !== 'none') {
+    heads.push({ at: E, angle: Math.atan2(endDir.y, endDir.x), kind: it.headKind });
+    trim(geo, 'end', trimFor(it.headKind, hl, style.width));
+  }
+  if (it.tailKind !== 'none') {
+    heads.push({ at: S, angle: Math.atan2(startDir.y, startDir.x), kind: it.tailKind });
+    trim(geo, 'start', trimFor(it.tailKind, hl, style.width));
+  }
+
+  return {
+    key: it.e.key,
+    decl: it.e,
+    d: pathData(geo),
+    samples,
+    start: S,
+    end: E,
+    sides: it.sides,
+    via: it.via,
+    manualVia: it.manualVia,
+    label,
+    heads,
+    style,
+  };
+}
+
+const LABEL_TRIES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
+
+const hits = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+
+/**
+ * Where along the edge the label goes: the middle, unless that lands on a
+ * node, a group header or straddles a group border; then the nearest clear spot.
+ */
+function labelSpot(samples: Point[], boxAt: (p: Point) => Box, it: Item, ctx: RouteCtx): Point {
+  let best = pointAt(samples, 0.5);
+  let bestCost = Infinity;
+  for (const t of LABEL_TRIES) {
+    const p = pointAt(samples, t);
+    const b = boxAt(p);
+    let cost = Math.abs(t - 0.5);
+    for (const o of ctx.obstacles) if (hits(b, o)) cost += 4;
+    for (const g of ctx.groups ?? []) {
+      if (hits(b, g.header)) cost += 3;
+      else if (hits(b, g.box) && !inside(b, g.box)) cost += 2;
+    }
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = p;
+    }
+    if (cost < 1) break;
+  }
+  return best;
+}
+
+export const headSize = (w: number): number => 7 + w * 2;
+
+function trimFor(kind: HeadKind, hl: number, w: number): number {
+  const custom = MARKER_KINDS.get(kind);
+  if (custom) return typeof custom.inset === 'function' ? custom.inset(hl, w) : (custom.inset ?? 0);
+  switch (kind) {
+    case 'arrow':
+      return hl * 0.8;
+    case 'open':
+      return w * 0.8;
+    case 'dot':
+      return hl * 0.7;
+    case 'diamond':
+      return hl * 1.6;
+    case 'bar':
+      return 0;
+    default:
+      return 0;
+  }
+}
+
+/** Unit direction the path travels at its start or end (pointing outwards at the end, inwards at the start reversed). */
+function endDirection(g: Geo, which: 'start' | 'end'): Point {
+  if (g.kind === 'poly') {
+    const p = g.pts;
+    if (which === 'end') {
+      for (let i = p.length - 2; i >= 0; i--)
+        if (dist(p[i], p[p.length - 1]) > 0.5) return norm(sub(p[p.length - 1], p[i]));
+    } else for (let i = 1; i < p.length; i++) if (dist(p[i], p[0]) > 0.5) return norm(sub(p[0], p[i]));
+    return { x: 1, y: 0 };
+  }
+  if (which === 'end') {
+    const [p0, , c2, p1] = g.segs[g.segs.length - 1];
+    return norm(sub(p1, dist(c2, p1) > 0.5 ? c2 : p0));
+  }
+  const [p0, c1, , p1] = g.segs[0];
+  return norm(sub(p0, dist(c1, p0) > 0.5 ? c1 : p1));
+}
+
+function trim(g: Geo, which: 'start' | 'end', amount: number) {
+  if (amount <= 0) return;
+  if (g.kind === 'poly') {
+    const p = g.pts;
+    const [i, j] = which === 'end' ? [p.length - 1, p.length - 2] : [0, 1];
+    const seg = dist(p[i], p[j]);
+    if (seg < 0.5) return;
+    p[i] = add(p[i], norm(sub(p[j], p[i])), Math.min(amount, seg * 0.9));
+    return;
+  }
+  if (which === 'end') {
+    const s = g.segs[g.segs.length - 1];
+    const dir = norm(sub(dist(s[2], s[3]) > 0.5 ? s[2] : s[0], s[3]));
+    s[3] = add(s[3], dir, amount);
+    if (dist(s[2], s[3]) < amount) s[2] = add(s[3], dir, amount);
+  } else {
+    const s = g.segs[0];
+    const dir = norm(sub(dist(s[1], s[0]) > 0.5 ? s[1] : s[3], s[0]));
+    s[0] = add(s[0], dir, amount);
+  }
+}
+
+function smoothRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[]): [Point, Point, Point, Point][] {
+  if (!via.length) {
+    const dd = dist(S, E);
+    // facing away from each other? give the curve more room to turn
+    const facing = n0.x * (E.x - S.x) + n0.y * (E.y - S.y) > 0;
+    const k = Math.max(28, Math.min(facing ? 160 : 220, dd * (facing ? 0.42 : 0.6)));
+    return [[S, add(S, n0, k), add(E, n1, k), E]];
+  }
+  const P = [S, ...via, E];
+  const T: Point[] = P.map((_, i) => {
+    if (i === 0) return n0;
+    if (i === P.length - 1) return { x: -n1.x, y: -n1.y };
+    return norm(sub(P[i + 1], P[i - 1]));
+  });
+  const segs: [Point, Point, Point, Point][] = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const l = dist(P[i], P[i + 1]);
+    const k0 = i === 0 ? l * 0.45 : l / 3;
+    const k1 = i === P.length - 2 ? l * 0.45 : l / 3;
+    segs.push([P[i], add(P[i], T[i], k0), add(P[i + 1], T[i + 1], -k1), P[i + 1]]);
+  }
+  return segs;
+}
+
+// ---- orthogonal routing ------------------------------------------------------
+
+const STUB = 18;
+
+function orthoRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[], a: Box, b: Box, obstacles: Box[]): Point[] {
+  const A = add(S, n0, STUB);
+  const B = add(E, n1, STUB);
+  const pts: Point[] = [S, A];
+  let cur = A;
+  let heading: 'h' | 'v' = n0.x !== 0 ? 'h' : 'v';
+  for (const T of via) {
+    if (Math.abs(T.x - cur.x) < 0.5 || Math.abs(T.y - cur.y) < 0.5) pts.push(T);
+    else if (heading === 'h') {
+      pts.push({ x: T.x, y: cur.y }, T);
+      heading = 'v';
+    } else {
+      pts.push({ x: cur.x, y: T.y }, T);
+      heading = 'h';
+    }
+    cur = T;
+  }
+  const xs = [(cur.x + B.x) / 2, Math.min(a.x, b.x) - 24, Math.max(a.x + a.w, b.x + b.w) + 24];
+  const ys = [(cur.y + B.y) / 2, Math.min(a.y, b.y) - 24, Math.max(a.y + a.h, b.y + b.h) + 24];
+  const candidates: Point[][] = [[{ x: B.x, y: cur.y }], [{ x: cur.x, y: B.y }]];
+  for (const mx of xs)
+    candidates.push([
+      { x: mx, y: cur.y },
+      { x: mx, y: B.y },
+    ]);
+  for (const my of ys)
+    candidates.push([
+      { x: cur.x, y: my },
+      { x: B.x, y: my },
+    ]);
+  let best: Point[] | null = null;
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const full = simplify([...pts, ...c, B, E]);
+    const s = scoreOrtho(full, obstacles);
+    if (s < bestScore) {
+      bestScore = s;
+      best = full;
+    }
+  }
+  return best!;
+}
+
+function dedupe(p: Point[]): Point[] {
+  const out: Point[] = [];
+  for (const q of p) if (!out.length || dist(out[out.length - 1], q) > 0.5) out.push(q);
+  return out;
+}
+
+function simplify(p: Point[]): Point[] {
+  const d = dedupe(p);
+  const out: Point[] = [];
+  for (let i = 0; i < d.length; i++) {
+    if (out.length >= 1 && i < d.length - 1) {
+      const prev = out[out.length - 1];
+      const next = d[i + 1];
+      const v1 = norm(sub(d[i], prev));
+      const v2 = norm(sub(next, d[i]));
+      // drop straight-through points but keep reversals so they get penalised
+      if (Math.abs(v1.x * v2.y - v1.y * v2.x) < 1e-6 && v1.x * v2.x + v1.y * v2.y > 0) continue;
+    }
+    out.push(d[i]);
+  }
+  return out;
+}
+
+function segHitsBox(p: Point, q: Point, b: Box): boolean {
+  const m = 2;
+  const x0 = b.x + m;
+  const x1 = b.x + b.w - m;
+  const y0 = b.y + m;
+  const y1 = b.y + b.h - m;
+  if (Math.abs(p.y - q.y) < 0.5) {
+    if (p.y <= y0 || p.y >= y1) return false;
+    return Math.max(p.x, q.x) > x0 && Math.min(p.x, q.x) < x1;
+  }
+  if (Math.abs(p.x - q.x) < 0.5) {
+    if (p.x <= x0 || p.x >= x1) return false;
+    return Math.max(p.y, q.y) > y0 && Math.min(p.y, q.y) < y1;
+  }
+  return false;
+}
+
+function scoreOrtho(p: Point[], obstacles: Box[]): number {
+  let length = 0;
+  let reversals = 0;
+  let hits = 0;
+  for (let i = 1; i < p.length; i++) {
+    length += dist(p[i - 1], p[i]);
+    if (i >= 2) {
+      const v1 = norm(sub(p[i - 1], p[i - 2]));
+      const v2 = norm(sub(p[i], p[i - 1]));
+      if (v1.x * v2.x + v1.y * v2.y < -0.5) reversals++;
+    }
+    for (const o of obstacles) if (segHitsBox(p[i - 1], p[i], o)) hits++;
+  }
+  return length + (p.length - 2) * 18 + reversals * 600 + hits * 400;
+}
+
+// ---- geometry helpers --------------------------------------------------------
+
+function sample(g: Geo): Point[] {
+  if (g.kind === 'poly') return g.pts.map((p) => ({ ...p }));
+  const out: Point[] = [];
+  for (const [p0, c1, c2, p1] of g.segs) {
+    for (let i = out.length ? 1 : 0; i <= 16; i++) out.push(bezier(p0, c1, c2, p1, i / 16));
+  }
+  return out;
+}
+
+function bezier(p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p1.x,
+    y: u * u * u * p0.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p1.y,
+  };
+}
+
+export function pointAtHalf(pts: Point[]): Point {
+  return pointAt(pts, 0.5);
+}
+
+/** the point at fraction `t` of the polyline's length */
+export function pointAt(pts: Point[], t: number): Point {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1], pts[i]);
+  let half = total * t;
+  for (let i = 1; i < pts.length; i++) {
+    const l = dist(pts[i - 1], pts[i]);
+    if (half <= l && l > 0) {
+      const t = half / l;
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t };
+    }
+    half -= l;
+  }
+  return pts[0] ?? { x: 0, y: 0 };
+}
+
+function pathData(g: Geo): string {
+  if (g.kind === 'cubic') {
+    let s = `M${r2(g.segs[0][0].x)},${r2(g.segs[0][0].y)}`;
+    for (const [, c1, c2, p1] of g.segs)
+      s += `C${r2(c1.x)},${r2(c1.y)} ${r2(c2.x)},${r2(c2.y)} ${r2(p1.x)},${r2(p1.y)}`;
+    return s;
+  }
+  const p = dedupe(g.pts);
+  let s = `M${r2(p[0].x)},${r2(p[0].y)}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const prev = p[i - 1];
+    const c = p[i];
+    const next = p[i + 1];
+    const r = Math.min(g.radius, dist(prev, c) / 2, dist(c, next) / 2);
+    if (r < 0.5) {
+      s += `L${r2(c.x)},${r2(c.y)}`;
+      continue;
+    }
+    const a = add(c, norm(sub(prev, c)), r);
+    const b = add(c, norm(sub(next, c)), r);
+    s += `L${r2(a.x)},${r2(a.y)}Q${r2(c.x)},${r2(c.y)} ${r2(b.x)},${r2(b.y)}`;
+  }
+  const last = p[p.length - 1];
+  return s + `L${r2(last.x)},${r2(last.y)}`;
+}

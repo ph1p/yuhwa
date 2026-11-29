@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>yuhwa editor</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='9' width='11' height='14' rx='3' fill='%233b82f6'/%3E%3Crect x='19' y='9' width='11' height='14' rx='3' fill='%2360a5fa'/%3E%3Cpath d='M13 16h5' stroke='%233b82f6' stroke-width='2.5'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-undo" viewBox="0 0 16 16">
+        <path
+          d="M5.5 3.5 2.5 6.5l3 3M3 6.5h6.5a4 4 0 0 1 0 8H7"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-redo" viewBox="0 0 16 16">
+        <path
+          d="m10.5 3.5 3 3-3 3M13 6.5H6.5a4 4 0 0 0 0 8H9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-reset" viewBox="0 0 16 16">
+        <path
+          d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 16 16">
+        <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path
+          d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 16 16">
+        <path
+          d="M8 2.5v8m-3.5-3.5L8 10.5 11.5 7M2.5 13.5h11"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-md" viewBox="0 0 16 16">
+        <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path
+          d="M4 10V6l1.75 2L7.5 6v4M10.5 6v4m-1.5-1.5 1.5 1.5L12 8.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 16 16">
+        <path
+          d="M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.8.8M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.8-.8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 16 16">
+        <path
+          d="M2.5 3.5c2-1 4-1 5.5.5 1.5-1.5 3.5-1.5 5.5-.5v9c-2-1-4-1-5.5.5-1.5-1.5-3.5-1.5-5.5-.5zM8 4v9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-import" viewBox="0 0 16 16">
+        <path
+          d="M8 1.5v8m-3-3 3 3 3-3M3 10.5v2A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 16 16">
+        <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      </symbol>
+    </svg>
+    <header>
+      <a class="brand" href="../" title="yuhwa docs">
+        <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+          <rect x="2" y="9" width="11" height="14" rx="3" fill="var(--accent)" />
+          <rect x="19" y="9" width="11" height="14" rx="3" fill="var(--accent)" opacity=".55" />
+          <path d="M13 16h5" stroke="var(--accent)" stroke-width="2.5" />
+        </svg>
+        yuhwa
+      </a>
+      <div class="toolbar">
+        <label class="field unset"
+          ><span>Template</span
+          ><select id="template">
+            <option value="">Start from…</option>
+          </select></label
+        >
+        <label class="field unset"
+          ><span>Insert</span
+          ><select id="insert">
+            <option value="">Add…</option>
+          </select></label
+        >
+        <label class="field"
+          ><span>Theme</span
+          ><select id="theme"></select
+        ></label>
+        <label class="field"
+          ><span>Direction</span
+          ><select id="direction">
+            <option>right</option>
+            <option>down</option>
+            <option>left</option>
+            <option>up</option>
+          </select></label
+        >
+        <label class="field"
+          ><span>Edges</span
+          ><select id="curve">
+            <option>smooth</option>
+            <option>orthogonal</option>
+            <option>straight</option>
+          </select></label
+        >
+      </div>
+      <div class="group">
+        <button id="undo" class="icon" title="Undo (⌘Z)" aria-label="Undo">
+          <svg><use href="#i-undo" /></svg>
+        </button>
+        <button id="redo" class="icon" title="Redo (⇧⌘Z)" aria-label="Redo">
+          <svg><use href="#i-redo" /></svg>
+        </button>
+        <button id="reset" class="icon" title="Reset layout: remove all manual positions" aria-label="Reset layout">
+          <svg><use href="#i-reset" /></svg>
+        </button>
+      </div>
+      <button id="import" title="Import a Mermaid flowchart, JSON or a .yuhwa file">
+        <svg><use href="#i-import" /></svg><span class="wide">Import</span>
+      </button>
+      <div class="spacer"></div>
+      <span id="status" role="status"></span>
+      <div class="group">
+        <button id="copy-svg" title="Copy SVG">
+          <svg><use href="#i-copy" /></svg>SVG
+        </button>
+        <button id="download" title="Download SVG">
+          <svg><use href="#i-download" /></svg><span class="wide">Download</span>
+        </button>
+        <button id="copy-md" title="Copy as Markdown">
+          <svg><use href="#i-md" /></svg><span class="wide">Markdown</span>
+        </button>
+      </div>
+      <button id="share" class="primary" title="Copy a link to this diagram">
+        <svg><use href="#i-link" /></svg>Share
+      </button>
+      <button id="save" class="primary" hidden>Save</button>
+      <a id="docs" class="icon button" href="../" title="Documentation" aria-label="Documentation"
+        ><svg><use href="#i-book" /></svg
+      ></a>
+    </header>
+    <main>
+      <section id="left">
+        <div class="pane-head">
+          <div id="tabs" role="tablist" aria-label="Files"></div>
+          <button
+            id="add-file"
+            class="icon ghost"
+            title='New file (import it with import "./name.yuhwa")'
+            aria-label="New file"
+          >
+            <svg><use href="#i-plus" /></svg>
+          </button>
+          <span id="summary"></span>
+        </div>
+        <textarea id="source" spellcheck="false" autocomplete="off" aria-label="Diagram source"></textarea>
+        <div id="diagnostics"></div>
+      </section>
+      <section id="right">
+        <div id="stage"></div>
+        <div id="zoom" class="group float">
+          <button id="zoom-out" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
+          <button id="zoom-fit" title="Fit to view">fit</button>
+          <button id="zoom-in" class="icon" title="Zoom in" aria-label="Zoom in">+</button>
+        </div>
+        <div id="inspector"></div>
+      </section>
+    </main>
+    <dialog id="import-dlg">
+      <form method="dialog">
+        <h2>Import</h2>
+        <p>
+          Paste a Mermaid flowchart, yuhwa JSON or yuhwa source, or open a file. It is converted to yuhwa source.
+        </p>
+        <textarea
+          id="import-text"
+          spellcheck="false"
+          placeholder="graph LR&#10;  A[Client] --> B{Auth?}&#10;  B -->|yes| C[(DB)]"
+        ></textarea>
+        <div id="import-msg" role="status"></div>
+        <div class="row">
+          <label class="button"
+            ><input id="import-file" type="file" accept=".mmd,.mermaid,.json,.yuhwa,.txt,.md" hidden />Open
+            file…</label
+          >
+          <label class="check"><input id="import-new" type="checkbox" checked /> as a new file</label>
+          <span class="spacer"></span>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button id="import-go" class="primary" value="ok">Import</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

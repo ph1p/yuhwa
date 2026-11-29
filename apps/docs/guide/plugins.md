@@ -1,0 +1,300 @@
+# Plugins
+
+Everything beyond plain boxes and arrows is a plugin: the extra themes, chart
+and table rows in cards, window frames, the legend and footer strips and the
+sequence, timeline, chart and git panels. The core stays
+small, and you can add your own pieces the same way.
+
+`yuhwa` registers the built-in plugins on import. Nothing to set up.
+
+| plugin | adds |
+| --- | --- |
+| `themes` | `midnight` `blueprint` `mono` `pastel` `terminal` |
+| `charts` | `bars`, `spark`, `progress` and `stat` card rows |
+| `tables` | Markdown tables in cards |
+| `frames` | the `frame` node prop: `browser`, `window`, `terminal` |
+| `legend` | the `legend` setting |
+| `footer` | the `footer` setting |
+| `sequence` | `sequence { }` panels, see [Combining diagrams](./panels) |
+| `timeline` | `timeline { }` panels |
+| `chart` | `chart { }` panels: bar, column, line, pie, donut |
+| `git` | `git { }` panels: branches, merges, tags and cherry-picks |
+
+## Charts
+
+Each row takes an optional tone after its keyword: `bars green: …`.
+
+```yuhwa
+theme: midnight
+
+api "API" [meta: 24h] {
+  stat: 99.9% uptime | 42ms p95 | 1.2k rps
+  ---
+  spark blue: 3 5 4 6 8 7 9 12 10 14
+}
+ci "CI" [meta: main] {
+  progress green: 72% tests
+  progress amber: 9/12 deploys
+  ---
+  bars purple: 3 5 4 8 6 9
+}
+api -> ci
+```
+
+| row | values |
+| --- | --- |
+| `bars: 3 5 4` | numbers, drawn as bars |
+| `spark: 3 5 4` | numbers, drawn as a line with a soft area |
+| `progress: 72% label` | a percentage, or `done/total` like `9/12` |
+| `stat: value label \| value label` | big numbers with a muted label each |
+
+## Frames
+
+`frame` wraps a card in window chrome. The word after the kind is shown in
+the bar: a URL for `browser`, a title for `window`, a path for `terminal`.
+
+```yuhwa
+app "Storefront" [frame: browser shop.example.com, blue] {
+  **Checkout** is live
+  *since 09:12*
+}
+cli "Deploy" [frame: terminal ~/shop] {
+  ✓ build || [[green: 42s]]
+  ✓ push  || [[green: 8s]]
+}
+prefs "Flags" [frame: window Settings] {
+  new-checkout || [[green: on]]
+  dark-mode    || [[off]]
+}
+app -> cli -> prefs
+```
+
+## Legend
+
+`legend` adds a key under the diagram, above the footer. Split items with
+`|`. Each item starts with what it explains:
+
+| item | swatch |
+| --- | --- |
+| `.svc Service` | a small node styled like the class |
+| `red Deprecated` | a tone (or any colour) swatch |
+| `--> async` | an arrow; any arrow from the [edge table](./syntax#arrows) |
+
+```yuhwa
+legend: .svc Service | .store Datastore | --> async | red Deprecated
+
+.svc [blue]
+.store [amber, cylinder]
+web "Web" .svc -> api "API" .svc -> db "Orders" .store
+api --> queue "Queue" [red]
+```
+
+## Footer
+
+`footer` adds a strip under the diagram. Split items with `|`: the first sits
+left, the last right, the rest in between. Items take inline markup.
+
+```yuhwa
+title: Shop release **v2.4**
+footer: **landfall** v2.4 | `eu-central-1` | updated {green: 2 min ago}
+
+web "Web" -> api "API" -> db "DB" [cylinder]
+```
+
+## Writing a plugin
+
+A plugin is a plain object passed to `use`. Registering the same `name` twice
+does nothing, so `use` is safe to call from several modules.
+
+```ts
+import { use, render, type YuhwaPlugin, type RowKind } from 'yuhwa';
+
+// `dots: 3/5` in a card body draws five dots, three filled
+const dots: RowKind<{ kind: 'dots'; on: number; of: number }> = {
+  kind: 'dots',
+  syntax: 'dots: 3/5',
+  parse(line) {
+    const m = line.match(/^dots:\s*(\d+)\s*\/\s*(\d+)$/);
+    return m ? { kind: 'dots', on: +m[1], of: +m[2] } : null;
+  },
+  measure: (r, { fs }) => ({ w: r.of * fs, h: fs * 1.2 }),
+  render(r, box, { fs, col }) {
+    let out = '';
+    for (let i = 0; i < r.of; i++)
+      out += `<circle cx="${box.x + fs * (i + 0.5)}" cy="${box.y + fs * 0.6}" r="${fs * 0.3}"
+        fill="${i < r.on ? col.text : 'none'}" stroke="${col.stroke}"/>`;
+    return out;
+  },
+};
+
+const plugin: YuhwaPlugin = { name: 'dots', rows: [dots] };
+use(plugin);
+
+render('x "Rating" {\n  dots: 3/5\n}');
+```
+
+A plugin can provide any of these:
+
+| field | what it is |
+| --- | --- |
+| `themes` | `Theme` objects, selectable with `theme:` |
+| `rows` | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it |
+| `frames` | chrome for the `frame` prop: `inset` reserves space, `render` draws it |
+| `panels` | whole diagram types next to the graph, see below |
+| `decorations` | strips around the diagram, switched on by a setting |
+| `settings` | extra settings accepted without a warning |
+| `props` | extra `node`, `edge` and `group` props accepted without a warning |
+| `enums` / `bools` / `numbers` | value checks for those props |
+| `statements` | new top-level keywords, like `service api "API"` |
+| `shapes` | new node shapes for the `shape` prop |
+| `markers` | new edge ends for `head` and `tail` |
+| `transform(d)` | change the parsed diagram before layout |
+| `afterLayout(L, d)` | move or resize things after automatic layout |
+| `postRender(svg, d, L)` | return a changed SVG string |
+
+Row `parse` gets every trimmed body line in order. Return a row object to claim
+the line, `true` when you merged it into the previous row (as tables do), or
+`null` to let the next row kind try. Plain text is the fallback.
+
+### Panel kinds
+
+A panel kind owns a block `kind id "Title" [props] { ... }`. The parser hands
+it the body lines verbatim (dedented); layout places the box; you draw inside it.
+
+```ts
+import { use, type PanelKind } from 'yuhwa';
+
+// checklist done "Launch" { [x] docs \n [ ] pricing }
+const checklist: PanelKind<{ done: boolean; text: string }[]> = {
+  name: 'checklist',
+  syntax: 'checklist id "Title" { [x] item }',
+  parse(body, props, warn) {
+    return body.flatMap((line, i) => {
+      const m = line.trim().match(/^\[( |x)\]\s+(.*)$/);
+      if (!m) { if (line.trim()) warn(i, 'checklist: expected "[x] item"'); return []; }
+      return [{ done: m[1] === 'x', text: m[2] }];
+    });
+  },
+  measure: (items, { fs }) => ({ w: fs * 14, h: items.length * fs * 1.8 }),
+  render(items, box, { fs, theme }) {
+    return items.map((it, i) =>
+      `<text x="${box.x}" y="${box.y + (i + 0.6) * fs * 1.8}" font-size="${fs}"
+        fill="${it.done ? theme.node.sub : theme.node.text}">${it.done ? '✓' : '○'} ${it.text}</text>`).join('');
+  },
+};
+
+use({ name: 'checklist', panels: [checklist] });
+```
+
+`warn(i, message)` reports a problem on body line `i` (or the header with
+`-1`); the diagnostic points at the right line of the file. `measure` and
+`render` get `{ theme, measure, fs, props, offsets }`, where `props` are the
+header props. The frame and title are drawn for you.
+
+#### Letting users adjust the drawing
+
+Automatic placement is never right for every case. A panel kind can name its
+parts and let the user nudge each one:
+
+- `ctx.offsets` holds the offsets the user set, by part name. They come from
+  `panel:part D` (or `panel:part DX DY`) lines in the
+  [`layout` block](./syntax#the-layout-block). Add them where you place that
+  part, in `measure` and in `render`.
+- `handles(data, box, ctx)` returns the draggable points the visual editor
+  shows when the panel is selected: `{ part, x, y, axis?, title? }`, in
+  diagram units. `axis: 'x'` or `'y'` limits a drag to one direction; the
+  editor then writes a single number, which your code reads from `.x`. Name
+  axes by meaning (along time, across lanes), not by screen direction, and the
+  user's nudges survive a layout switch.
+- `options` lists header props with fixed values. The editor shows each as a
+  select: `options: { direction: ['right', 'down'] }`.
+
+```ts
+const steps: PanelKind<string[]> = {
+  name: 'steps',
+  parse: (body) => body.map((l) => l.trim()).filter(Boolean),
+  measure: (items, { fs }) => ({ w: fs * 12, h: items.length * fs * 2 }),
+  render(items, box, { fs, offsets }) {
+    return items.map((t, i) => {
+      const dx = offsets[`s${i + 1}`]?.x ?? 0;  // the user's nudge for this step
+      return `<text x="${box.x + dx}" y="${box.y + (i + 0.7) * fs * 2}">${t}</text>`;
+    }).join('');
+  },
+  handles: (items, box, { fs, offsets }) =>
+    items.map((_, i) => ({ part: `s${i + 1}`, axis: 'x', x: box.x + (offsets[`s${i + 1}`]?.x ?? 0), y: box.y + (i + 0.5) * fs * 2 })),
+};
+```
+
+Keep part names stable when the data changes. Prefer names the user wrote
+(an id, a tag) over positions.
+
+### Statements, shapes and markers
+
+These three extend the language itself. A statement owns a keyword at the start
+of a line. A line whose keyword is followed by an arrow, `:` or `,` is still an
+edge, a setting or a node list, so a node named like a keyword keeps working.
+
+```ts
+import { use, type YuhwaPlugin } from 'yuhwa';
+
+const cloud: YuhwaPlugin = {
+  name: 'cloud',
+  // `lambda resize "Resize images"` → a node with the cloud shape
+  statements: [{
+    keyword: 'lambda',
+    syntax: 'lambda id "Label"',
+    parse(args, d, { warn }) {
+      const m = args.match(/^([\w-]+)\s*(?:"([^"]*)")?$/);
+      if (!m) return warn('lambda: expected lambda id "Label"');
+      d.nodes.set(m[1], { id: m[1], label: m[2] ?? m[1], props: { shape: 'cloud', tone: 'orange' }, classes: [], implicit: false });
+    },
+  }],
+  // a shape gets the node box and returns SVG path data
+  shapes: [{
+    name: 'cloud',
+    size: (w, h) => ({ w: w + 48, h: h + 32 }),
+    path: (b) => {
+      const r = b.h / 2;
+      return `M${b.x + r} ${b.y + b.h} a${r} ${r} 0 0 1 0 ${-b.h} h${b.w - 2 * r} a${r} ${r} 0 0 1 0 ${b.h} Z`;
+    },
+  }],
+  // `head: chevron` on an edge; inset pulls the line back from the node
+  markers: [{
+    name: 'chevron',
+    inset: 6,
+    render: (at, angle, { color, width }) =>
+      `<path d="M-8 -5 L0 0 L-8 5" fill="none" stroke="${color}" stroke-width="${width}"
+        transform="translate(${at.x} ${at.y}) rotate(${(angle * 180) / Math.PI})"/>`,
+  }],
+};
+use(cloud);
+```
+
+`parse` gets the text after the keyword, the diagram being built, the line
+number and a `warn` that reports on that line. Keep what you parsed on
+`d.data[pluginName]` when it is not a node, edge or group. Registered shape and
+marker names are accepted by `shape`, `head` and `tail` without a warning.
+
+### Hooks
+
+`transform`, `afterLayout` and `postRender` run on every render, in the order
+plugins were registered.
+
+```ts
+use({
+  name: 'stamp',
+  // every node without a tone gets one
+  transform: (d) => { for (const n of d.nodes.values()) n.props.tone ??= 'slate'; },
+  // nudge a node after the automatic layout
+  afterLayout: (L) => { const n = L.nodes.get('db'); if (n) n.y += 20; },
+  // add a watermark
+  postRender: (svg) => svg.replace('</svg>', '<text x="4" y="12" font-size="9" opacity=".4">draft</text></svg>'),
+});
+```
+
+`transform` runs after the parser's own checks, so props it adds are not
+linted. `afterLayout` runs after edges are routed: edges keep their path when
+a node moves there, so use it for extra marks, not for moving connected nodes.
+
+The exported helpers `parseInline`, `segsW`, `renderSegs` and `tspans` give a row the same
+inline markup as text lines. `registry` lists what is registered.

@@ -1,0 +1,127 @@
+import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, extname, join, resolve } from 'node:path';
+import { defineConfig, type UserConfig } from 'vitepress';
+import { createRequire } from 'node:module';
+import { GUIDE } from 'yuhwa';
+import { yuhwaFence, yuhwaFigure, yuhwaGrammar } from './yuhwa.ts';
+
+// GitHub Pages serves the site from /<repo>/
+const base = process.env.DOCS_BASE ?? '/yuhwa/';
+// no public repo yet: set DOCS_REPO to show the GitHub icon and "Edit this page"
+const repo = process.env.DOCS_REPO;
+// the editor build ships inside the package (`yuhwa edit` serves it)
+const editorDist = join(dirname(createRequire(import.meta.url).resolve('yuhwa/package.json')), 'dist/editor');
+const overview = resolve(import.meta.dirname, 'theme/overview.yuhwa');
+const MIME: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+};
+
+export default defineConfig({
+  title: 'yuhwa',
+  description: 'Text diagrams that look good and stay where you put them. A friendlier alternative to Mermaid.',
+  base,
+  cleanUrls: true,
+  // the editor and llms.txt are copied in by buildEnd, not VitePress pages
+  ignoreDeadLinks: [(url: string) => /(^|\/)(editor\/|llms\.txt$)/.test(url)],
+  lastUpdated: true,
+  head: [['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }]],
+  vite: {
+    // `vitepress dev` only knows markdown pages; serve the built editor so
+    // "Open in editor" links work in dev as well (pnpm docs:dev builds it first)
+    plugins: [
+      // the home page hero diagram, rendered at build time like a ```yuhwa block
+      {
+        name: 'yuhwa-overview',
+        resolveId: (id) => (id === 'virtual:yuhwa-overview' ? '\0virtual:yuhwa-overview' : undefined),
+        load(id) {
+          if (id !== '\0virtual:yuhwa-overview') return;
+          this.addWatchFile(overview);
+          return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yuhwa' }))};`;
+        },
+      },
+      {
+        name: 'yuhwa-editor-dev',
+        configureServer(server) {
+          server.middlewares.use(`${base}llms.txt`, (_req, res) => {
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            res.end(GUIDE);
+          });
+          server.middlewares.use(`${base}editor`, (req, res, next) => {
+            const path = (req.url ?? '/').split(/[?#]/)[0];
+            const file = join(editorDist, path.endsWith('/') ? path + 'index.html' : path);
+            if (!file.startsWith(editorDist) || !existsSync(file) || !statSync(file).isFile()) return next();
+            res.setHeader('Content-Type', MIME[extname(file)] ?? 'application/octet-stream');
+            res.end(readFileSync(file));
+          });
+        },
+      },
+    ],
+  },
+  markdown: {
+    languages: [yuhwaGrammar as never],
+    config: (md) => {
+      yuhwaFence(md, base);
+      // `target="_self"` links bypass the router, so they need the base themselves
+      const open = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.renderToken(t, i, o));
+      md.renderer.rules.link_open = (t, i, o, e, self) => {
+        const href = t[i].attrGet('href');
+        if (t[i].attrGet('target') === '_self' && href?.startsWith('/') && !href.startsWith(base))
+          t[i].attrSet('href', base + href.slice(1));
+        return open(t, i, o, e, self);
+      };
+    },
+  },
+  themeConfig: {
+    logo: '/logo.svg',
+    nav: [
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
+      { text: 'Syntax', link: '/guide/syntax' },
+      { text: 'Examples', link: '/guide/examples' },
+      { text: 'API', link: '/api' },
+      { text: 'Editor', link: '/editor/', target: '_self' },
+    ],
+    sidebar: [
+      {
+        text: 'Guide',
+        items: [
+          { text: 'Getting started', link: '/guide/getting-started' },
+          { text: 'Syntax', link: '/guide/syntax' },
+          { text: 'Cheatsheet', link: '/guide/cheatsheet' },
+          { text: 'Combining diagrams', link: '/guide/panels' },
+          { text: 'Themes and styling', link: '/guide/themes' },
+          { text: 'Plugins', link: '/guide/plugins' },
+          { text: 'Examples', link: '/guide/examples' },
+          { text: 'Visual editor', link: '/guide/editor' },
+        ],
+      },
+      {
+        text: 'Use it',
+        items: [
+          { text: 'Docs sites and frameworks', link: '/guide/integrations' },
+          { text: 'Markdown and GitHub', link: '/guide/markdown' },
+          { text: 'Embedding', link: '/guide/embedding' },
+          { text: 'CLI', link: '/guide/cli' },
+          { text: 'AI agents', link: '/guide/ai' },
+          { text: 'From Mermaid or JSON', link: '/guide/mermaid' },
+        ],
+      },
+      { text: 'Reference', items: [{ text: 'JavaScript API', link: '/api' }] },
+    ],
+    socialLinks: repo ? [{ icon: 'github', link: repo }] : [],
+    search: { provider: 'local' },
+    editLink: repo ? { pattern: `${repo}/edit/main/docs/:path` } : undefined,
+    outline: [2, 3],
+    footer: { message: 'Released under the MIT License.' },
+  },
+  // the editor is a separate Vite app (pnpm build); ship it and llms.txt with the site
+  buildEnd({ outDir }) {
+    writeFileSync(join(outDir, 'llms.txt'), GUIDE);
+    const editor = editorDist;
+    if (!existsSync(editor))
+      throw new Error('packages/yuhwa/dist/editor missing: run `pnpm build` before building the docs');
+    cpSync(editor, join(outDir, 'editor'), { recursive: true });
+  },
+}) as UserConfig;

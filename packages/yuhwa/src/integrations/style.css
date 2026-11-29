@@ -1,0 +1,48 @@
+/*
+ * yuhwa/style.css: layout and light/dark switch for diagrams rendered
+ * by the markdown-it, remark, Astro and VuePress integrations.
+ * Dark mode follows the usual site toggles: `.dark` (VitePress, VuePress,
+ * Vocs, Nextra), `[data-theme="dark"]` (Docusaurus, Starlight) and
+ * `[data-mode="dark"]`, `.theme-dark`. Without a toggle it follows the OS.
+ */
+figure.yuhwa {
+  margin: 1.5em 0;
+  text-align: center;
+}
+figure.yuhwa .yuhwa-svg {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: top;
+}
+figure.yuhwa div.yuhwa-svg > svg {
+  max-width: 100%;
+  height: auto;
+}
+figure.yuhwa .yuhwa-dark {
+  display: none;
+}
+:is(.dark, [data-theme='dark'], [data-mode='dark'], .theme-dark) figure.yuhwa .yuhwa-light {
+  display: none;
+}
+:is(.dark, [data-theme='dark'], [data-mode='dark'], .theme-dark) figure.yuhwa .yuhwa-dark {
+  display: inline-block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not(.dark):not([data-theme]):not([data-mode]) figure.yuhwa .yuhwa-light {
+    display: none;
+  }
+  :root:not(.light):not(.dark):not([data-theme]):not([data-mode]) figure.yuhwa .yuhwa-dark {
+    display: inline-block;
+  }
+}
+figure.yuhwa .yuhwa-error {
+  margin: 0.5em 0 0;
+  padding: 0.5em 0.75em;
+  text-align: left;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.08);
+  border-radius: 6px;
+}

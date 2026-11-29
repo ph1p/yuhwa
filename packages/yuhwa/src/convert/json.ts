@@ -1,0 +1,139 @@
+/**
+ * JSON → yuhwa source.
+ *
+ * For programs and tool-calling models that prefer structured data. The JSON
+ * is turned into regular yuhwa text, so the editor, the layout block and
+ * all diagnostics work the same way.
+ *
+ * {
+ *   "title": "Checkout", "direction": "right", "theme": "paper",
+ *   "classes": { "svc": { "tone": "blue" } },
+ *   "groups": [{ "id": "core", "label": "Core", "tone": "blue" }],
+ *   "nodes": [{ "id": "api", "label": "API", "group": "core", "class": "svc", "shape": "pill" }],
+ *   "edges": [{ "from": "api", "to": ["db", "cache"], "label": "SQL", "arrow": "-->", "flow": true }]
+ * }
+ *
+ * Any key that is not structural is a prop. Settings may also go in "settings".
+ */
+import { serializeProps } from '../core/parse.ts';
+
+type Scalar = string | number | boolean;
+type PropBag = Record<string, unknown>;
+
+export interface DiagramJSON {
+  title?: string;
+  direction?: 'right' | 'down' | 'left' | 'up';
+  theme?: string;
+  settings?: Record<string, Scalar>;
+  classes?: Record<string, Record<string, Scalar>>;
+  groups?: ({ id: string; label?: string; parent?: string; class?: string | string[] } & PropBag)[];
+  nodes?: ({
+    id: string;
+    label?: string;
+    group?: string;
+    class?: string | string[];
+    body?: string | string[];
+  } & PropBag)[];
+  edges?: ({
+    from: string | string[];
+    to: string | string[];
+    label?: string;
+    arrow?: string;
+    class?: string | string[];
+  } & PropBag)[];
+}
+
+export interface JsonResult {
+  source: string;
+  errors: string[];
+}
+
+const ARROWS = new Set(['->', '-->', '..>', '=>', '==>', '<->', '--', '-']);
+const ID_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*$/u;
+const q = (s: string) => JSON.stringify(s);
+
+function props(bag: PropBag, skip: string[]): string {
+  const p: Record<string, string> = {};
+  for (const [k, v] of Object.entries(bag)) {
+    if (skip.includes(k) || v === undefined || v === null) continue;
+    p[k] = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  }
+  const s = serializeProps(p);
+  return s ? ` [${s}]` : '';
+}
+
+const classes = (c: unknown) => (Array.isArray(c) ? c : c ? [c] : []).map((x) => ` .${x}`).join('');
+const list = (v: string | string[]) => (Array.isArray(v) ? v : [v]);
+
+export function fromJSON(input: DiagramJSON | string): JsonResult {
+  const errors: string[] = [];
+  let j: DiagramJSON;
+  try {
+    j = typeof input === 'string' ? JSON.parse(input) : input;
+  } catch (e) {
+    return { source: '', errors: [`Invalid JSON: ${(e as Error).message}`] };
+  }
+  if (!j || typeof j !== 'object' || Array.isArray(j))
+    return { source: '', errors: ['JSON diagram must be an object'] };
+
+  const out: string[] = [];
+  const settings: Record<string, unknown> = { ...j.settings };
+  for (const k of ['title', 'direction', 'theme'] as const) if (j[k] !== undefined) settings[k] = j[k];
+  for (const [k, v] of Object.entries(settings)) out.push(`${k}: ${String(v)}`);
+  if (out.length) out.push('');
+
+  for (const [name, p] of Object.entries(j.classes ?? {})) out.push(`.${name}${props(p, [])}`);
+  if (j.classes && Object.keys(j.classes).length) out.push('');
+
+  const checkId = (id: unknown, what: string): id is string => {
+    if (typeof id === 'string' && ID_RE.test(id)) return true;
+    errors.push(`${what} id ${JSON.stringify(id)} must start with a letter and use only letters, digits, "_" and "-"`);
+    return false;
+  };
+
+  const nodeLine = (n: NonNullable<DiagramJSON['nodes']>[number], pad: string) => {
+    const head = `${n.id}${n.label !== undefined ? ' ' + q(String(n.label)) : ''}${classes(n.class)}${props(n, ['id', 'label', 'group', 'class', 'body'])}`;
+    const body = n.body === undefined ? [] : Array.isArray(n.body) ? n.body.map(String) : String(n.body).split('\n');
+    if (!body.length) return pad + head;
+    if (body.some((l) => l.trim() === '}')) errors.push(`node "${n.id}" body must not contain a line that is only "}"`);
+    return [`${pad}${head} {`, ...body.filter((l) => l.trim() !== '}').map((l) => `${pad}  ${l}`), `${pad}}`].join(
+      '\n',
+    );
+  };
+
+  const groups = (j.groups ?? []).filter((g) => checkId(g.id, 'group'));
+  const groupIds = new Set(groups.map((g) => g.id));
+  const nodes = (j.nodes ?? []).filter((n) => checkId(n.id, 'node'));
+  for (const n of nodes) if (n.group && !groupIds.has(n.group)) (groups.push({ id: n.group }), groupIds.add(n.group));
+
+  const emitGroup = (gid: string | undefined, depth: number) => {
+    const pad = '  '.repeat(depth);
+    for (const n of nodes.filter((x) => (x.group || undefined) === gid)) out.push(nodeLine(n, pad));
+    for (const g of groups.filter((x) => (x.parent || undefined) === gid)) {
+      out.push(
+        `${pad}group ${g.id}${g.label !== undefined ? ' ' + q(String(g.label)) : ''}${classes(g.class)}${props(g, ['id', 'label', 'parent', 'class'])} {`,
+      );
+      emitGroup(g.id, depth + 1);
+      out.push(`${pad}}`);
+    }
+  };
+  for (const g of groups)
+    if (g.parent && !groupIds.has(g.parent)) errors.push(`group "${g.id}" has unknown parent "${g.parent}"`);
+  emitGroup(undefined, 0);
+  if (nodes.length || groups.length) out.push('');
+
+  for (const e of j.edges ?? []) {
+    if (e.from === undefined || e.to === undefined) {
+      errors.push(`edge ${JSON.stringify(e)} needs "from" and "to"`);
+      continue;
+    }
+    const from = list(e.from).filter((x) => checkId(x, 'edge.from'));
+    const to = list(e.to).filter((x) => checkId(x, 'edge.to'));
+    if (!from.length || !to.length) continue;
+    const arrow = e.arrow ?? '->';
+    if (!ARROWS.has(arrow)) errors.push(`edge arrow "${arrow}" must be one of ${[...ARROWS].join(' ')}`);
+    const tail = `${e.label !== undefined ? ' ' + q(String(e.label)) : ''}${classes(e.class)}${props(e, ['from', 'to', 'label', 'arrow', 'class'])}`;
+    out.push(`${from.join(', ')} ${ARROWS.has(arrow) ? arrow : '->'} ${to.join(', ')}${tail ? ':' + tail : ''}`);
+  }
+  return { source: out.join('\n').replace(/\n+$/, '') + '\n', errors };
+}

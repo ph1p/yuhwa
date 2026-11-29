@@ -1,0 +1,48 @@
+/**
+ * markdown-it plugin: renders ```yuhwa fences at build time.
+ * Works in VitePress, VuePress, Eleventy, Slidev, Marp and any markdown-it setup.
+ *
+ *   import yuhwa from 'yuhwa/markdown-it';
+ *   md.use(yuhwa, { darkTheme: 'midnight' });
+ *
+ * Add `yuhwa/style.css` to the site for the light/dark switch.
+ * A fence with `no-render` (```yuhwa no-render) stays a code block.
+ */
+import { renderFigure, wantsRender, type YuhwaDocsOptions } from './figure.ts';
+import { diskResolve } from './node.ts';
+
+export type { YuhwaDocsOptions } from './figure.ts';
+
+// structural types, so the package does not depend on markdown-it
+interface Token {
+  info: string;
+  content: string;
+  map: [number, number] | null;
+}
+type Rule = (tokens: any[], idx: number, options: any, env: any, self: any) => string;
+interface MarkdownIt {
+  renderer: { rules: { fence?: Rule } };
+}
+
+/** the markdown file being rendered, as the known hosts pass it in `env` */
+function fileOf(env: any): string | undefined {
+  // VitePress: path; VuePress: filePath; Eleventy: page.inputPath
+  return env?.path ?? env?.filePath ?? env?.page?.inputPath ?? undefined;
+}
+
+export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions = {}): void {
+  const fence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const token: Token = tokens[idx];
+    const [lang, ...meta] = token.info.trim().split(/\s+/);
+    if (!wantsRender(lang, meta.join(' '), opts.languages)) {
+      if (lang && (opts.languages ?? ['yuhwa']).includes(lang)) token.info = lang; // drop the flags for the highlighter
+      return fence(tokens, idx, options, env, self);
+    }
+    const file = fileOf(env);
+    return renderFigure(token.content, { resolve: diskResolve, ...opts }, { file, line: (token.map?.[0] ?? 0) + 1 })
+      .html;
+  };
+}
+
+export { yuhwaMarkdownIt };

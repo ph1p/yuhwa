@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // the Vue theme is checked by VitePress itself
+  "include": [".vitepress/*.ts"]
+}

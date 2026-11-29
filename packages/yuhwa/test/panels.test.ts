@@ -1,0 +1,277 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, render, joinPath } from '../src/index.ts';
+import type { Diagnostic } from '../src/core/types.ts';
+
+const files: Record<string, string> = {
+  'lib/base.yuhwa': '.svc [tone: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
+  'lib/a.yuhwa': 'import "./base.yuhwa"\na "A"\n',
+  'lib/b.yuhwa': 'import "./base.yuhwa"\nb "B"\n',
+  'lib/loop1.yuhwa': 'import "./loop2.yuhwa"\n',
+  'lib/loop2.yuhwa': 'import "./loop1.yuhwa"\n',
+  'lib/bad.yuhwa': 'x [shape: nope\n',
+};
+const resolve = (p: string) => files[p];
+const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
+
+test('joinPath resolves relative to the importing file', () => {
+  assert.equal(joinPath('docs/a.yuhwa', './b.yuhwa'), 'docs/b.yuhwa');
+  assert.equal(joinPath('docs/sub/a.yuhwa', '../b.yuhwa'), 'docs/b.yuhwa');
+  assert.equal(joinPath('/abs/a.yuhwa', 'b.yuhwa'), '/abs/b.yuhwa');
+  assert.equal(joinPath(undefined, './b.yuhwa'), 'b.yuhwa');
+  assert.equal(joinPath('docs/a.yuhwa', 'https://x.dev/s.yuhwa'), 'https://x.dev/s.yuhwa');
+});
+
+test('import merges classes, nodes and edges; the importer wins', () => {
+  const d = parse('import "./lib/base.yuhwa"\ntitle: Mine\napi [tone: red]\n', { resolve, file: 'main.yuhwa' });
+  assert.deepEqual(errors(d), []);
+  assert.equal(d.settings.title, 'Mine');
+  assert.deepEqual(d.classes.svc, { tone: 'blue' });
+  const api = d.nodes.get('api')!;
+  assert.equal(api.label, 'API');
+  assert.deepEqual(api.classes, ['svc']);
+  assert.equal(api.props.tone, 'red');
+  assert.equal(d.edges.length, 1);
+  assert.deepEqual(d.imports, ['lib/base.yuhwa']);
+});
+
+test('settings stay in their file unless exported', async () => {
+  const { setSetting } = await import('../src/index.ts');
+  const fs: Record<string, string> = {
+    'kit.yuhwa': 'export theme: midnight\nexport accent: violet\ntitle: Kit\ndirection: down\n.svc [blue]\nkit-node\n',
+    'part.yuhwa': 'theme: pastel\ntitle: Part\nimport "./kit.yuhwa"\np "P"\n',
+  };
+  const res = (p: string) => fs[p];
+  // a plain import takes only the shared settings; the kit's nodes stay importable
+  let d = parse('import "./kit.yuhwa"\n', { resolve: res, file: 'main.yuhwa' });
+  assert.deepEqual(errors(d), []);
+  assert.deepEqual(d.settings, { theme: 'midnight', accent: 'violet' });
+  assert.ok(d.nodes.has('kit-node'));
+  // the importer's own setting wins
+  d = parse('import "./kit.yuhwa"\ntheme: terminal\n', { resolve: res, file: 'main.yuhwa' });
+  assert.equal(d.settings.theme, 'terminal');
+  // a file's own theme never leaks, and kit settings do not pass through it
+  d = parse('import "./part.yuhwa"\n', { resolve: res, file: 'main.yuhwa' });
+  assert.deepEqual(d.settings, {});
+  assert.ok(d.nodes.has('p'));
+  // the file itself still sees its own theme
+  assert.equal(parse(fs['part.yuhwa'], { resolve: res, file: 'part.yuhwa' }).settings.theme, 'pastel');
+  // pick one setting
+  d = parse('import { theme, .svc } from "./kit.yuhwa"\n', { resolve: res, file: 'main.yuhwa' });
+  assert.deepEqual(errors(d), []);
+  assert.deepEqual(d.settings, { theme: 'midnight' });
+  assert.ok(!d.nodes.has('kit-node'));
+  assert.match(
+    errors(parse('import { theme as t } from "./kit.yuhwa"\n', { resolve: res, file: 'm.yuhwa' }))[0].message,
+    /keeps its name/,
+  );
+  // the editor changes an exported setting in place and keeps the export
+  assert.match(setSetting(fs['kit.yuhwa'], 'theme', 'paper'), /^export theme: paper$/m);
+  assert.equal(setSetting('a\n  curve: straight\n', 'curve', 'smooth').split('\n')[0], 'curve: smooth');
+});
+
+test('a file imported twice through different paths merges once', () => {
+  const d = parse('import "lib/a.yuhwa"\nimport "lib/b.yuhwa"\n', { resolve });
+  assert.deepEqual(errors(d), []);
+  assert.equal(d.edges.length, 1);
+  assert.deepEqual([...d.nodes.keys()].sort(), ['a', 'api', 'b', 'db']);
+});
+
+test('import errors: no resolver, missing file, cycle, nested error', () => {
+  assert.match(errors(parse('import "x.yuhwa"\n'))[0].message, /no resolver/);
+  const missing = errors(parse('a\nimport "nope.yuhwa"\n', { resolve }));
+  assert.equal(missing[0].line, 2);
+  assert.match(missing[0].message, /nope\.yuhwa/);
+  assert.match(errors(parse('import "lib/loop1.yuhwa"\n', { resolve }))[0].message, /cycle|circular/i);
+  const nested = parse('import "lib/bad.yuhwa"\n', { resolve });
+  assert.ok(
+    nested.diagnostics.some((x) => x.line === 1 && x.message.includes('bad.yuhwa:1')),
+    JSON.stringify(nested.diagnostics),
+  );
+});
+
+test('import is top level only', () => {
+  const d = parse('group g {\n  import "lib/base.yuhwa"\n}\n', { resolve });
+  assert.equal(errors(d)[0].line, 2);
+});
+
+test('panels parse their body and report on the right line', () => {
+  const d = parse('a -> b\n\nchart c "Load" [type: column] {\n  x: 1\n  oops\n  y: 2\n}\n');
+  assert.equal(d.panels.length, 1);
+  const p = d.panels[0];
+  assert.equal(p.kind, 'chart');
+  assert.equal(p.label, 'Load');
+  assert.equal(p.props.type, 'column');
+  assert.deepEqual(p.lines, [2, 6]);
+  assert.equal((p.data as { items: unknown[] }).items.length, 2);
+  const w = d.diagnostics.find((x) => x.message.includes('oops'))!;
+  assert.equal(w.line, 5);
+  const head = parse('chart c [type: radar] {\n  x: 1\n}\n').diagnostics.find((x) => x.message.includes('radar'))!;
+  assert.equal(head.line, 1);
+});
+
+test('sequence: participants, lists, messages, notes', () => {
+  const d = parse(
+    'sequence s [numbered] {\n  actor u "User"\n  participant a, b\n  u -> a: hi\n  a --> u: ok\n  note a, b: both\n  --- part ---\n}\n',
+  );
+  assert.deepEqual(d.diagnostics, []);
+  const seq = d.panels[0].data as { parts: { id: string; actor: boolean }[]; steps: { kind: string }[] };
+  assert.deepEqual(
+    seq.parts.map((p) => p.id),
+    ['u', 'a', 'b'],
+  );
+  assert.equal(seq.parts[0].actor, true);
+  assert.deepEqual(
+    seq.steps.map((s) => s.kind),
+    ['msg', 'msg', 'note', 'divider'],
+  );
+});
+
+test('panel ids default to kind + number, unknown kinds warn', () => {
+  const d = parse('timeline {\n  2025: a\n}\ntimeline {\n  2026: b\n}\n');
+  assert.deepEqual(
+    d.panels.map((p) => p.id),
+    ['timeline1', 'timeline2'],
+  );
+  assert.match(parse('gantt g {\n  x\n}\n').diagnostics[0].message, /not a panel kind/);
+});
+
+const boxes = (src: string) => render(src).layout.panels.map((p) => p.box);
+
+test('panels lay out as row, column and grid', () => {
+  const body = (n: number) => Array.from({ length: n }, (_, i) => `chart c${i} {\n  x: ${i + 1}\n}`).join('\n');
+  const row = render(`a -> b\n${body(2)}\n`).layout;
+  assert.equal(row.panels.length, 2);
+  for (const p of row.panels) assert.ok(p.box.x > 0);
+  assert.ok(row.panels[1].box.x > row.panels[0].box.x + row.panels[0].box.w);
+
+  const col = boxes(`panels: column\na -> b\n${body(2)}\n`);
+  assert.ok(col[1].y > col[0].y + col[0].h);
+  assert.equal(col[0].x, col[1].x);
+
+  // graph + 3 panels: 2x2 grid, panel 2 starts the second row under the graph
+  const grid = boxes(`panels: grid\na -> b\n${body(3)}\n`);
+  assert.ok(grid[1].y > grid[0].y);
+  assert.equal(grid[0].y, render(`panels: grid\na -> b\n${body(3)}\n`).layout.panels[0].box.y);
+  assert.ok(grid[2].x === grid[1].x || grid[2].y === grid[1].y);
+});
+
+test('panels without a graph render without errors', () => {
+  const r = render('chart c "Mix" [type: donut] {\n  a: 1\n  b: 2\n}\n');
+  assert.deepEqual(errors(r), []);
+  assert.match(r.svg, /class="panels"/);
+  assert.ok(r.layout.panels[0].box.x < 60);
+});
+
+test('git: branches, merges, tags and warnings', () => {
+  const d = parse(
+    'git g [main: trunk] {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout trunk\n  merge feat [tag: v2]\n  tag v2.1\n  checkout nope\n  merge trunk\n}\n',
+  );
+  const g = d.panels[0].data as {
+    branches: { name: string }[];
+    commits: { lane: number; msg: string; parents: number[]; merge: boolean; tags: string[] }[];
+  };
+  assert.deepEqual(
+    g.branches.map((b) => b.name),
+    ['trunk', 'feat'],
+  );
+  assert.deepEqual(
+    g.commits.map((c) => c.msg),
+    ['a', 'b', 'Merge feat'],
+  );
+  assert.deepEqual(g.commits[1].parents, [0]);
+  assert.equal(g.commits[1].lane, 1);
+  assert.deepEqual(g.commits[2].parents, [0, 1]);
+  assert.deepEqual(g.commits[2].tags, ['v2', 'v2.1']);
+  const w = d.diagnostics.map((x) => [x.line, x.message]);
+  assert.equal(w.length, 2, JSON.stringify(w));
+  assert.equal(w[0][0], 8);
+  assert.match(String(w[1][1]), /into itself/);
+  for (const flag of ['', ' [vertical]']) {
+    const r = render(`git g${flag} {\n  commit\n  branch x\n  commit\n  checkout main\n  merge x\n}\n`);
+    assert.deepEqual(errors(r), []);
+    assert.match(r.svg, /panel-git/);
+  }
+});
+
+test('fetchImports loads nested imports once and skips missing files', async () => {
+  const { fetchImports } = await import('../src/browser.ts');
+  const web: Record<string, string> = {
+    '/d/base.yuhwa': 'import "./lib/x.yuhwa"\nimport "../gone.yuhwa"\n.svc [tone: blue]\n',
+    '/d/lib/x.yuhwa': 'import "../../d/lib/y.yuhwa"\nx "X"\n',
+    '/d/lib/y.yuhwa': '.y [tone: red]\n',
+  };
+  const loads: string[] = [];
+  const files = await fetchImports('import "./base.yuhwa"\na -> x\n', '/d/main.yuhwa', async (p) => {
+    loads.push(p);
+    if (!(p in web)) throw new Error('404');
+    return web[p];
+  });
+  assert.deepEqual(Object.keys(files).sort(), ['/d/base.yuhwa', '/d/lib/x.yuhwa', '/d/lib/y.yuhwa']);
+  assert.deepEqual(loads.sort(), ['/d/base.yuhwa', '/d/lib/x.yuhwa', '/d/lib/y.yuhwa', '/gone.yuhwa']);
+  const d = parse('import "./base.yuhwa"\na -> x\n', { file: '/d/main.yuhwa', resolve: (p) => files[p] });
+  assert.equal(d.nodes.get('x')?.label, 'X');
+  assert.match(errors(d)[0].message, /gone\.yuhwa/);
+});
+
+test('git: layout offsets, handles, direction: down and a pinned panel', async () => {
+  const { layout } = await import('../src/core/layout.ts');
+  const { formatLayout, setProp } = await import('../src/core/edit.ts');
+  const src = 'git flow {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
+  const base = layout(parse(src)).panels[0];
+  const names = base.handles.map((h) => h.part);
+  assert.ok(names.includes('feat') && names.includes('v1') && names.includes('c2'), names.join(' '));
+
+  // one-axis parts take one number, kept in x; a lane is named by its branch; `offset` is optional
+  const nudges = '\nlayout {\n  flow at 100 50\n  flow:feat 30\n  flow:c2 offset 40\n}\n';
+  const moved = parse(src + nudges);
+  assert.deepEqual(moved.layout.panels, {
+    flow: { at: { x: 100, y: 50 }, parts: { feat: { x: 30, y: 0 }, c2: { x: 40, y: 0 } } },
+  });
+  assert.deepEqual(moved.layout.nodes, {});
+  assert.match(formatLayout(moved.layout), /flow at 100 50\n {2}flow:feat 30\n {2}flow:c2 40\n/);
+  const L = layout(moved).panels[0];
+  assert.deepEqual([L.box.x, L.box.y], [100, 50]);
+  const h = (p: typeof L, part: string) => p.handles.find((x) => x.part === part)!;
+  // offsets are relative to the box, so compare inside it
+  assert.equal(h(L, 'feat').y - L.box.y, h(base, 'feat').y - base.box.y + 30);
+  assert.equal(h(L, 'c2').x - L.box.x, h(base, 'c2').x - base.box.x + 40);
+
+  // the same nudge keeps its meaning when the graph turns: lanes now move sideways
+  const turned = src.replace('git flow {', 'git flow [direction: down] {');
+  const D0 = layout(parse(turned)).panels[0];
+  const D = layout(parse(turned + nudges)).panels[0];
+  assert.equal(h(D, 'feat').x - D.box.x, h(D0, 'feat').x - D0.box.x + 30);
+  assert.equal(h(D, 'c2').y - D.box.y, h(D0, 'c2').y - D0.box.y + 40);
+
+  // `vertical` is the old spelling of direction: down
+  const old = parse(src.replace('git flow {', 'git flow [vertical] {')).panels[0];
+  assert.deepEqual(old.props, { direction: 'down' });
+  assert.equal(render(turned).svg, render(src.replace('git flow {', 'git flow [vertical] {')).svg);
+
+  const target = { kind: 'panel' as const, id: 'flow' };
+  const edited = setProp(src, target, 'direction', 'down');
+  assert.match(edited, /^git flow \[direction: down\] \{/);
+  assert.match(setProp(edited, target, 'direction', null), /^git flow \{/);
+});
+
+test('git: part names and panel layout lines', async () => {
+  const { layout } = await import('../src/core/layout.ts');
+  // a branch name wins over a commit id or tag; ids with ":" keep their name
+  const src =
+    'git flow {\n  commit "a" [id: feat]\n  commit "b" [id: "x:1", red, highlight]\n  branch feat\n  commit c\n}\n';
+  const d = parse(src);
+  const parts = layout(d).panels[0].handles.map((h) => h.part);
+  assert.ok(parts.includes('feat') && parts.includes('c1') && parts.includes('x:1'), parts.join(' '));
+  // git reads props with the core reader: a bare tone and a commit type
+  const g = d.panels[0].data as { commits: { tone?: string; type?: string }[] };
+  assert.deepEqual([g.commits[1].tone, g.commits[1].type], ['red', 'highlight']);
+
+  // a panel takes no size in layout
+  const sized = parse(src + 'layout {\n  flow at 0 0 size 10 10\n  flow:c1\n}\n');
+  assert.equal(sized.diagnostics.filter((x) => /takes only "at x y"|Bad panel part/.test(x.message)).length, 2);
+  // a panel declared below the layout block still gets its pin
+  const late = parse('layout {\n  flow at 12 24\n}\n' + src);
+  assert.deepEqual(late.layout.panels?.flow?.at, { x: 12, y: 24 });
+  assert.equal(late.layout.nodes.flow, undefined);
+});

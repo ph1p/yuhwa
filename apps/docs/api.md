@@ -1,0 +1,206 @@
+# JavaScript API
+
+```sh
+npm install yuhwa
+```
+
+```ts
+import { render } from 'yuhwa';
+```
+
+The package is ESM with TypeScript types. The core has no DOM access and no
+dependencies.
+
+| import | contents |
+| --- | --- |
+| `yuhwa` | the core API below |
+| `yuhwa/browser` | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element |
+| `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa` |
+| `yuhwa/markdown-it` | markdown-it plugin (VitePress, Eleventy, Slidev) |
+| `yuhwa/remark` | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX) |
+| `yuhwa/astro` | Astro and Starlight integration |
+| `yuhwa/vuepress` | VuePress 2 plugin |
+| `yuhwa/vite` | Vite plugin: `import svg from './x.yuhwa'` |
+| `yuhwa/style.css` | light/dark switching for the docs plugins |
+| `yuhwa/llms.txt` | the language reference as text |
+
+The docs plugins are described in [Docs sites and frameworks](./guide/integrations).
+
+::: warning `yuhwa/browser` runs on import
+Importing the browser entry renders every yuhwa block on the page once the
+DOM is ready, like the script tag. To render only on demand, import from
+`yuhwa` and call `render` yourself.
+:::
+
+## render
+
+```ts
+function render(input: string | DiagramJSON, opts?: Options): Result;
+```
+
+Parses, lays out and renders a diagram. `input` can be yuhwa source, a Mermaid
+flowchart, a JSON string or a JSON object. `render` never throws on bad input.
+
+```ts
+interface Options {
+  theme?: string;              // overrides the theme: setting
+  measure?: Measure;           // text width function, see below
+  idPrefix?: string;           // prefix for ids inside the SVG
+  interactive?: boolean;       // wide hit areas and data attributes for editors
+  width?: number | string;     // fixed width attribute
+  transparent?: boolean;       // no background rect
+  resolve?: (path: string) => string | undefined; // reads import "..." targets
+  file?: string;               // path of this source; imports resolve against it
+}
+
+interface Result {
+  svg: string;                 // self-contained SVG markup
+  source: string;              // yuhwa source (converted for Mermaid and JSON)
+  format: 'yuhwa' | 'mermaid' | 'json';
+  diagram: Diagram;            // parsed model
+  layout: Layout;              // positions of every node, group and edge
+  diagnostics: Diagnostic[];   // { line, severity: 'error' | 'warning', message }
+}
+```
+
+`import "./shared.yuhwa"` needs `resolve`. It gets the path joined to
+`file` and returns the source, or `undefined` when it does not exist. In Node:
+
+```ts
+const resolve = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : undefined);
+render(readFileSync('docs/checkout.yuhwa', 'utf8'), { file: 'docs/checkout.yuhwa', resolve });
+```
+
+In the browser, look the path up in a map you filled earlier.
+`fetchImports` from `yuhwa/browser` fills one: it fetches every
+import, and their imports, before the synchronous `render`.
+
+```ts
+import { fetchImports, render } from 'yuhwa/browser';
+
+const file = '/docs/checkout.yuhwa';
+const source = await (await fetch(file)).text();
+const files = await fetchImports(source, file);
+render(source, { file, resolve: (p) => files[p] });
+```
+`resolve` is synchronous. URLs are passed through unchanged, so a resolver can
+also serve prefetched remote files.
+
+Ids inside the SVG get a prefix derived from the source. Several diagrams
+can therefore share a page.
+
+### Browser render
+
+`render` from `yuhwa/browser` (and `Yuhwa.render` in the script build)
+measures text with a canvas for exact box sizes. When no theme is set, it
+picks `paper` or `midnight` to match the reader's colour scheme.
+
+`run(root?, opts?)` renders every yuhwa block under `root` (default
+`document`).
+
+## Lower-level steps
+
+```ts
+import { parse, layout, renderSvg } from 'yuhwa';
+
+const diagram = parse(source);          // Diagram, with diagnostics
+const positions = layout(diagram, opts); // Layout
+const svg = renderSvg(diagram, positions, opts);
+```
+
+The `Diagram` holds everything the source declared, after imports,
+variables and components are applied:
+
+| field | contents |
+| --- | --- |
+| `settings`, `classes` | top-level settings and class props |
+| `nodes`, `edges`, `groups`, `panels` | the declarations, each with a `ref` to its source line |
+| `layout` | the `layout { }` overrides |
+| `imports` | resolved paths of imported files, in order |
+| `vars` | `$name` values, by name without the `$` |
+| `defs` | components: `{ name, params: { name, default? }[], body }` |
+| `exports` | names after `export`, when the file has any |
+| `sharedSettings` | settings the file exports (`export theme: midnight`) |
+| `data` | what plugin statements parsed, keyed by plugin |
+| `diagnostics` | errors and warnings with line numbers |
+
+A `ref` with `generated: true` points at a line that a component call or a
+variable expanded. `setProp` does not edit such a line; it appends an
+`id [props]` line instead.
+
+`toSource(input)` converts Mermaid or JSON into yuhwa source without
+rendering. It returns `{ source, format, diagnostics }`. `fromMermaid` and
+`fromJSON` expose the converters directly.
+
+## Editing source
+
+These helpers change source text in place and keep the user's formatting.
+The visual editor uses them.
+
+| function | does |
+| --- | --- |
+| `setProp(source, { kind, id }, key, value)` | set or remove (`null`) a prop on a node, edge or group |
+| `setSetting(source, key, value)` | set or remove a top-level setting |
+| `writeLayout(source, overrides)` | replace the `layout { }` block |
+| `formatLayout(overrides)` | the `layout { }` block as text |
+| `parseProps(text)` / `serializeProps(props)` | read and write `[key: value]` lists |
+
+## Markdown
+
+`processMarkdown(markdown, opts)` is what `yuhwa md` runs. It renders every
+yuhwa block in a Markdown string and returns the new Markdown plus the SVG
+files to write:
+
+```ts
+const { markdown, files, diagnostics } = processMarkdown(text, { dark: true, file: mdPath, resolve });
+// f.path is relative to the Markdown file
+for (const f of files) writeFileSync(join(dirname(mdPath), f.path), f.svg);
+```
+
+`findBlocks(markdown)` lists the blocks with their line ranges, and
+`replaceBlockSource(markdown, index, source)` swaps the source of the block at `index`.
+
+## Plugins
+
+Themes, chart and table rows, frames and the footer are plugins. All built-in
+ones are registered on import. Add your own with `use`; see the
+[plugin guide](./guide/plugins#writing-a-plugin).
+
+```ts
+import { use, registry, type YuhwaPlugin } from 'yuhwa';
+
+use(myPlugin);
+registry.rows.map((r) => r.kind); // every registered row kind
+```
+
+| export | contents |
+| --- | --- |
+| `use(...plugins)` | registers plugins; a name already registered is skipped |
+| `registry` | `plugins`, `rows`, `frames` and `panels` (both `Map`s) and `decorations` |
+| `builtins`, `themes`, `charts`, `tables`, `frames`, `footer`, `sequence`, `timeline`, `chart`, `git` | the built-in plugins |
+| `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx` | plugin types |
+| `joinPath(from, rel)` | how import paths are resolved, for custom resolvers |
+| `parseInline`, `segsW`, `renderSegs`, `tspans` | inline markup helpers for rows |
+| `registerTheme`, `ramp`, `RAMPS` | theme building blocks |
+
+## Text measuring
+
+Box sizes depend on text width. Node has no fonts, so the core uses
+`approxMeasure`, a per-character width table. In browsers,
+`canvasMeasure(font)` measures exactly. Pass your own `measure` to match a
+specific font:
+
+```ts
+type Measure = (text: string, fontSize: number, weight: number, mono: boolean) => number;
+```
+
+## Constants
+
+| export | contents |
+| --- | --- |
+| `THEMES`, `THEME_NAMES`, `getTheme(name)` | theme objects and names |
+| `TONES` | tone names |
+| `SHAPES` | node shape names |
+| `KNOWN_SETTINGS` | setting keys |
+| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS` | known prop names per element |
+| `GUIDE` | the language reference (same as `yuhwa guide`) |

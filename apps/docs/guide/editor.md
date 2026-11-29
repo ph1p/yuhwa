@@ -1,0 +1,132 @@
+# Visual editor
+
+The editor shows the source and the diagram side by side. Changes in either
+one update the other.
+
+- **Online:** [open the editor](/editor/){target="_self"}. Diagrams are kept
+  in local storage. **Share** copies a link with the source in the URL, and
+  with every file when there are several.
+- **Local files:** `yuhwa edit diagram.yuhwa` starts a local server, opens the
+  editor and saves back into the file. `yuhwa edit README.md --block 1` edits
+  the second diagram in a Markdown file.
+
+Every diagram on this site has an **Open in editor** link in its corner.
+
+## Files
+
+The tabs above the source are files. One diagram can be split over them with
+`import`, exactly as on disk:
+
+- **+** adds a file. Double-click a tab to rename it. Imports in the other
+  files follow the new name.
+- **×** on a tab deletes the file. The last file can not be deleted.
+- Each file keeps its own undo history.
+- The canvas always shows the current tab, with its imports resolved from the
+  other tabs.
+- Each tab renders with its own settings. A `theme:` in one file does not
+  change the others; `export theme: ...` in a shared file does, for every file
+  that imports it. The toolbar's theme picker edits the current file.
+- **Templates** with several files open every file as a tab. The *Shop
+  platform* template splits styles, components and the page.
+- `yuhwa edit main.yuhwa` loads every file it imports as a tab. Saving writes
+  each changed tab back to its file on disk.
+
+```yuhwa no-render
+// shared.yuhwa
+.svc [blue]
+api "API" .svc
+
+// main.yuhwa
+import "./shared.yuhwa"
+web "Web" .svc -> api
+```
+
+## Insert
+
+The **Add…** menu inserts a ready block with a free id: sequence, timeline,
+charts, git history, a node, a group, a class or a card. Panel kinds from your
+own [plugins](./plugins#panel-kinds) are listed too. Under **Import a file**
+it adds an `import` line for each other tab. The new block is selected, so
+typing replaces it.
+
+Blocks go in before the `layout { }` block, imports at the top.
+
+## Import
+
+**Import** opens a dialog for Mermaid, JSON or yuhwa. Paste the text, pick a
+file, or drop a file anywhere on the editor. With **as a new file** checked,
+the result opens in a new tab. Otherwise it replaces the current file.
+Conversion warnings show in the status bar. See
+[From Mermaid or JSON](./mermaid) for what converts.
+
+## Moving things
+
+- **Drag a box, a group or a panel** to move it. Moves snap to the dot grid
+  on the canvas (12 units). A box snaps by its centre, so boxes on one grid
+  line share it and the edges between them run straight. Hold <kbd>Alt</kbd>
+  to move freely. Arrow keys nudge the selection by 1, with <kbd>Shift</kbd>
+  by one grid step.
+- **Drag the corner handle** of a selected box to resize it.
+- **Drag an edge** to bend it. This adds a waypoint. Double-click a waypoint
+  to remove it.
+- **Drag an edge end** to another side of its box to change the port.
+- **Drag an edge label** to move it. **Reset route** in the inspector puts it
+  back.
+- **Select a panel** to see its handles, when its kind has any. A
+  [git history](./panels#adjusting-the-layout) has one per lane, commit and
+  branch line. Drag a handle to move that part, double-click it to reset it.
+  The inspector sets panel options such as `direction`, and **Reset layout**
+  there clears every nudge of that panel.
+
+## Editing text
+
+Double-click a box, an edge, an edge label, a group or a panel to edit its
+label in place. <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels. The inspector
+has the same text as a **label** field (**title** for panels). Write `\n` for
+a line break. An empty label removes it from the source: a box or group then
+shows its id again. The text is written into the source, quoted where needed.
+Every edge of one line (`a -> b, c: label`) shares that line's label.
+
+## Styling
+
+Select a node, edge or group. The inspector below the canvas edits tone,
+shape, line style, arrow heads and more. Each change is written into the
+source as a prop, so the source stays readable.
+
+The toolbar sets the template, theme, direction and edge curve. It also has
+add, import, reset layout, copy SVG, download, copy as Markdown and share.
+
+| key | action |
+| --- | --- |
+| <kbd>⌘S</kbd> | save (local file mode) |
+| <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd> | undo / redo |
+| <kbd>Esc</kbd> | clear the selection |
+
+## Where positions go
+
+Manual positions are written into a `layout` block at the end of the source:
+
+```yuhwa
+a "Client" -> b "Server": HTTPS
+layout {
+  a at 40 40
+  b at 280 140 size 140 56
+  a->b via 200 168 ports right left label 0 -14
+}
+```
+
+The rest of the file stays as you wrote it. Delete the block, or press
+**Reset layout**, to go back to auto-layout. The
+[layout block reference](./syntax#the-layout-block) lists every option.
+
+## Known limitations
+
+- Long back edges (pointing against the flow) can loop around the diagram.
+  Bend them by hand or set `exit` / `enter` ports.
+- Edge props in the inspector apply to every edge declared on the same source
+  line, because they share one prop list.
+- Nodes made by a [component](./syntax#components) call or a variable come
+  from one line. Styling one in the inspector adds an `id [props]` line below
+  instead of editing the component.
+- The first drag pins every node, so the rest of the layout cannot shift.
+  Press **Reset layout** to release them all.

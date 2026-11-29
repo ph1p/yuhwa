@@ -1,0 +1,7 @@
+# shared by every checkout diagram in these docs
+.svc [tone: blue]
+.store [tone: amber, shape: cylinder]
+
+web "Web" .svc [sub: "Next.js"]
+api "API" .svc
+db "Postgres" .store

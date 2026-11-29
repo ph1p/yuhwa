@@ -1,0 +1,560 @@
+# Syntax
+
+A yuhwa file reads like notes: one thing per line, written the way you would
+say it. Start with arrows and add detail only where it helps.
+
+```yuhwa
+web -> api -> db
+```
+
+Name things, label the edges and add a little colour:
+
+```yuhwa
+web "Storefront" -> api "Orders API": place order
+api -> db "Postgres" [cylinder, amber]: SQL
+```
+
+When a line gets long, put the props on their own lines below it:
+
+```yuhwa
+title: Order pipeline
+
+api "Orders API"
+  tone: blue
+  sub: Kotlin · 3 pods
+  link: https://example.com/orders
+
+db "Postgres" [cylinder, amber]
+
+api -> db: SQL
+  style: dashed
+```
+
+For a large diagram, name the look once with [classes](#classes) and
+[variables](#variables), stamp out repeated parts with
+[components](#components), and split the file with
+[imports](./panels#imports).
+
+Lines starting with `#` are comments, and `//` starts a comment anywhere
+outside a string.
+
+The statements:
+
+1. Settings
+2. Nodes
+3. Edges
+4. Classes, variables and components
+5. Groups
+6. Props
+7. The `layout` block
+
+## Settings
+
+A setting is `key: value` on its own line, usually at the top of the file.
+
+| setting | values | default |
+| --- | --- | --- |
+| `title` | text, with [inline markup](#cards) | none |
+| `subtitle` | muted line under the title | none |
+| `footer` | `a \| b \| c`: a strip under the diagram, items spread edge to edge ([plugin](./plugins#footer)) | none |
+| `theme` | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` (`auto` in the browser) | `paper` |
+| `direction` | `right` `down` `left` `up`; Mermaid's `LR` `RL` `TB` `TD` `BT` work too | `right` |
+| `curve` | `smooth` `orthogonal` `straight` | `smooth` |
+| `gap` | space between nodes in a rank, px | `36` |
+| `rank-gap` | space between ranks, px | `72` (`96` with groups) |
+| `padding` | space around the diagram, px | `24` |
+| `shape` | default node shape | `rounded` |
+| `font` | font family, e.g. `Inter`, `JetBrains Mono` | theme font |
+| `font-size` | px | theme size |
+| `background` | colour, or `none` for transparent | theme background |
+| `grid` | `true`, `false` or a colour | theme default |
+| `shadow` | `true` / `false` | theme default |
+| `radius` | node corner radius, px | theme default |
+| `stroke-width` | node border width, px | theme default |
+| `accent` | colour of `` `code` ``, chips and bars in cards | theme accent |
+| `panels` | `row` `column` `grid`: how [panels](./panels#arranging) line up next to the graph | `row` |
+| `panel-gap` | space between the graph and panels, px | `48` |
+| `wrap` | wrap node labels wider than this, px | none |
+| `legend` | `.class Label \| tone Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend)) | none |
+
+An unknown setting gives a warning that suggests the closest known one
+(`titel` → `title`). The setting is kept, so typos stay visible.
+
+## Nodes
+
+```
+id ["Label"] [.class ...] [[props]]
+```
+
+```yuhwa
+web
+api "API Gateway"
+.store [amber]
+db "Orders DB" .store [cylinder]
+```
+
+- `id` is letters, digits, `_` and `-`. It is what edges refer to.
+- The label defaults to the id. Labels use `"double"` or `'single'` quotes.
+  `\n` inside a label makes a line break.
+- Declaring the same id twice merges the props. The later value wins.
+
+Several nodes can go on one line, separated by commas:
+
+```yuhwa
+a "Alpha", b "Beta", c "Gamma" [green]
+```
+
+A node does not have to be declared. Using an id in an edge creates it.
+
+## Edges
+
+```
+a -> b [-> c ...] [: label] [.class ...] [[props]]
+```
+
+```yuhwa
+user -> web -> api
+api -> db: SQL
+api -> cache: read-through [dashed]
+api -> audit: [flow]
+```
+
+### Arrows
+
+| arrow | line | heads |
+| --- | --- | --- |
+| `->` | solid | at the end |
+| `-->` | dashed | at the end |
+| `..>` | dotted | at the end |
+| `=>` `==>` | thick | at the end |
+| `<->` | solid | at both ends |
+| `--` `-` | solid | none |
+
+Props can override all of these: `style`, `width`, `head` and `tail`.
+
+### Labels and props after a colon
+
+Edge labels, classes and props always go after a colon. The colon keeps them
+apart from inline node declarations (see the next section).
+
+```yuhwa
+a -> b: add item
+.warn [red]
+a -> b: "label: with a colon"
+a -> b: retry .warn [width: 2]
+a -> b: [dotted]
+```
+
+A label without quotes runs to the first class or `[`. Use quotes when the
+label contains `:`, `[`, `.` at the start of a word, or leading spaces.
+
+### Inline nodes
+
+A label, classes or props written directly after an id in an edge declare that
+node, exactly like a node statement:
+
+```yuhwa
+web "Web" [blue] -> api "API" -> db "DB" [cylinder]: SQL
+```
+
+Here `[cylinder]` belongs to `db` and `SQL` labels every edge on the
+line.
+
+A quoted string after the last node without a colon is an error. The message
+shows the fix: `(edge labels go after a colon: a -> b: "label")`.
+
+In the same way, `a -> b [dashed]` dashes the border of `b`, not the edge.
+Write `a -> b: [dashed]`, or put `style: dashed` on the next line. An edge-only
+prop on a node, like `[thick]`, gives a warning that says so.
+
+### Chains and fan-out
+
+`a -> b -> c` creates two edges. Commas fan out:
+
+```yuhwa
+web, mobile -> api          // two edges
+api -> users, orders, cart  // three edges
+```
+
+The label, classes and props after the colon apply to every edge created by the
+statement.
+
+### Repeated edges
+
+Two edges between the same nodes are both drawn. In the `layout` block the
+second one is addressed as `a->b#2`.
+
+## Classes
+
+A class is a named set of props.
+
+```yuhwa
+.svc [blue, rounded]
+.store [amber, cylinder]
+.async [dashed, flow]
+
+orders "Orders" .svc
+db .store
+orders -> queue: publish .async
+```
+
+- A class can apply to nodes, edges and groups. Props that do not fit the
+  target are ignored.
+- Several classes apply left to right. Props written on the element override
+  all classes.
+- An unknown class gives a warning.
+
+A class can build on other classes. The new class gets their props, then its
+own:
+
+```yuhwa
+.svc [blue, rounded]
+.primary .svc [bold, stroke-width: 2]
+.legacy .svc [gray, dashed]
+
+api "API" .primary
+old "Old API" .legacy
+api -> old
+```
+
+## Variables
+
+A variable holds a value you use in many places. Define it with
+`$name: value`, then write `$name` in labels, props, settings and panel
+bodies.
+
+```yuhwa
+$brand: violet
+$db: "Postgres 16"
+title: Shop
+accent: $brand
+
+.svc [tone: $brand]
+api "API" .svc -> orders-db "$db" [cylinder]
+```
+
+- Define a variable before you use it. A later definition replaces the value
+  for the lines after it.
+- Write `${name}` when letters follow directly: `${id}_db`.
+- `$$` is a literal `$`. A `$` before a digit stays as it is: `"costs $5"`.
+- An unknown variable gives a warning and the text stays unchanged.
+
+## Components
+
+A component stamps out the same lines many times. Define it with `def`, then
+call it like a function:
+
+```yuhwa
+$db: Postgres
+.svc [blue, rounded]
+.store [amber, cylinder]
+
+def service(id, label, lang = Go) {
+  $id "$label" .svc [sub: $lang]
+  ${id}_db "$db" .store
+  $id -> ${id}_db
+}
+
+service(orders, "Orders")
+service(payments, "Payments", Rust)
+service(search, "Search", lang: Kotlin)
+gateway "Gateway" -> orders, payments, search
+```
+
+- Parameters are variables inside the body. `name = value` gives a default.
+- Arguments go by position or by name (`lang: Rust`). Quote an argument that
+  holds a comma.
+- A body can hold nodes, edges, groups, cards and calls to other components.
+- File variables are fixed when the component is defined, so a component
+  works the same after it is imported.
+- `def` is top-level only. Errors inside a call point at the call line.
+- The visual editor cannot edit a generated line in place. A prop you change
+  there is added as a new line for that node.
+
+## Groups
+
+```
+group id ["Label"] [.class ...] [[props]] {
+  members
+}
+```
+
+```yuhwa
+group backend "Backend" [blue] {
+  api "API"
+  worker "Worker"
+  group data "Data" {
+    db [cylinder]
+  }
+}
+
+group edge "Edge" { cdn, waf }
+```
+
+- The id is optional: `group "Order service" {` gets the id
+  `order-service`.
+- Nodes declared or referenced inside the braces become members.
+- Groups nest.
+- Edges can be written inside or outside a group. Where an edge is written
+  does not change membership of nodes that are already in a group.
+- Edges can not point at a group.
+
+## Props
+
+Props are a comma-separated list in square brackets:
+
+```
+[key: value, key: "quoted value", flag]
+```
+
+A key without a value means `true`. Values can be bare words, numbers, colours
+or quoted strings.
+
+A bare value that only fits one key stands for that key:
+
+| written | means |
+| --- | --- |
+| `[blue]` | `[tone: blue]` |
+| `[cylinder]` | `[shape: cylinder]` |
+| `[orthogonal]` | `[curve: orthogonal]` |
+| `[dashed]`, `[dotted]` | a dashed or dotted line or border |
+| `[thick]` | a line twice as wide (edges) |
+
+So `db "Postgres" [cylinder, amber, bold]` needs no keys at all.
+
+### One prop per line
+
+Props can also go on their own lines, indented below the statement. This
+reads better than a long `[...]` list:
+
+```yuhwa
+.svc
+  tone: blue
+  shape: rounded
+
+group payments "Payments" {
+  tone: green
+  pay "Payment API" .svc
+    sub: Rust
+    tooltip: "charges, refunds, payouts"
+  ledger [cylinder]
+}
+
+pay -> ledger: write
+  style: dashed
+  caption: append only
+```
+
+- A `key: value` line indented deeper than a node, edge, class or group line
+  belongs to that statement.
+- Inside a group, a `key: value` line at the members' indent belongs to the
+  group.
+- The value runs to the end of the line, so commas need no quotes.
+- Both styles can be mixed. A line below wins over the same key in `[...]`.
+- The visual editor keeps the style: it edits the prop line, and adds new
+  props as lines too.
+
+### Colours
+
+Any colour prop accepts:
+
+- a CSS colour: `#2563eb`, `rgb(…)`, `tomato`
+- a palette name: `blue`, `amber`, … The theme picks a fitting shade.
+- a palette name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
+
+### Tones
+
+`tone` sets fill, border and text colour together. It is the quickest way to
+colour something.
+
+`slate` `gray` `red` `orange` `amber` `lime` `green` `teal` `cyan` `blue`
+`indigo` `purple` `pink`
+
+### Node props
+
+| prop | values |
+| --- | --- |
+| `shape` | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `text` |
+| `tone` | a tone name |
+| `fill` | colour |
+| `stroke` | border colour |
+| `color` / `text` | label colour |
+| `sub` | second, smaller line of text |
+| `sub-color` | colour of the `sub` line |
+| `icon` | emoji or short text shown before the label |
+| `border` / `stroke-width` | border width, px |
+| `border-style` | `solid` `dashed` `dotted` |
+| `dashed` | shorthand for `border-style: dashed` |
+| `radius` | corner radius, px |
+| `bold` / `italic` | flags |
+| `font-size` / `font-weight` | numbers |
+| `shadow` | `true` / `false` |
+| `opacity` | 0 to 1 |
+| `width` / `height` | box size, px |
+| `max-width` | wrap the label at this width, px (overrides the `wrap` setting) |
+| `link` | URL; the node becomes a link in the SVG |
+| `tooltip` | text shown on hover |
+| `meta` | muted text at the top right of a card |
+| `caps` | small-caps header label |
+| `mono` | `false` sets a card body in the diagram font |
+| `frame` | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames)) |
+
+`shape: text` draws only the label, with no box. Use it for annotations.
+
+### Edge props
+
+| prop | values |
+| --- | --- |
+| `style` | `solid` `dashed` `dotted` |
+| `width` | line width, px |
+| `color` / `stroke` | line colour |
+| `tone` | line and label colour from a tone |
+| `curve` | `smooth` `orthogonal` `straight` |
+| `head` | `arrow` `open` `dot` `diamond` `bar` `none` |
+| `tail` | same values as `head`, for the start |
+| `flow` / `animate` | animated dashes along the edge |
+| `opacity` | 0 to 1 |
+| `label-color` | label text colour |
+| `label-bg` | label background colour |
+| `exit` / `from-side` | `top` `right` `bottom` `left` |
+| `enter` / `to-side` | `top` `right` `bottom` `left` |
+| `constraint` | `false` keeps the edge from affecting the layout |
+| `length` | ranks the edge spans, 1 to 12 (default 1): pushes the target further away |
+| `caption` | small muted text under the label |
+| `rotate` | `true` turns the label to run vertically |
+
+Use `constraint: false` for feedback edges that would pull the layout apart.
+
+### Group props
+
+| prop | values |
+| --- | --- |
+| `tone` | a tone name |
+| `fill` | background colour |
+| `stroke` | border colour |
+| `color` / `text` | title colour |
+| `border-style` | `solid` `dashed` `dotted` |
+| `dashed` | shorthand for `border-style: dashed` |
+| `meta` | muted text at the top right |
+| `caps` | small-caps title |
+
+## Cards
+
+A node with a `{ }` body becomes a card: a header with the label, a divider,
+and monospace lines below. A body opens with `{` at the end of the node line and
+closes with a line that is only `}`.
+
+```yuhwa
+theme: terminal
+
+checks "checks" [meta: 42s, caps] {
+  ✓ typecheck || [[green: pass]]
+  ✓ tests     || [[green: 128]]
+  *skipped: e2e*
+  ---
+  bars: 3 5 4 6 8 7 9
+}
+
+release "release" [meta: v0.1.0, caps] {
+  | type  | bump  |
+  |-------|-------|
+  | feat  | minor |
+  | fix   | patch |
+  ---
+  ~~manual tagging~~
+}
+
+checks -> release: green
+  caption: on main
+```
+
+Body lines:
+
+| line | result |
+| --- | --- |
+| text | a line of text |
+| `left \|\| right` | `right` is aligned to the right edge |
+| `---` | a divider |
+| empty line | a small gap |
+| `bars: 3 5 8` | a bar chart; `bars green: …` picks a colour |
+| `spark: 3 5 4 8` | a sparkline with a soft area |
+| `progress: 72% tests` | a labelled progress bar; `9/12 deploys` works too |
+| `stat: 99.9% uptime \| 42ms p95` | big numbers with labels, side by side |
+| `\| a \| b \|` | a table row; a `\|---\|` row makes the row above a header |
+
+`bars`, `spark`, `progress`, `stat` and tables come from the built-in
+[plugins](./plugins). Each takes an optional tone after its keyword.
+
+Inline markup inside a line:
+
+| markup | result |
+| --- | --- |
+| `**bold**` | bold |
+| `*muted*` | muted colour |
+| `~~text~~` | struck through |
+| `` `code` `` | accent colour |
+| `[[chip]]` / `[[green: chip]]` | a small outlined chip |
+| `{red: text}` / `{#f97316: text}` | coloured text |
+
+`meta` puts muted text at the top right, `caps` turns the header into small
+caps. With `shape: text` the card has no frame.
+
+## The `layout` block
+
+The visual editor writes manual positions into a `layout` block at the end of
+the file. It can also be written by hand.
+
+```yuhwa
+a -> b: HTTPS
+b -> c
+
+layout {
+  a at 40 40
+  b at 260 40 size 160 64
+  c at 40 200
+  a->b label 0 -14
+  b->c via 340 224 ports bottom right
+}
+```
+
+| line | meaning |
+| --- | --- |
+| `id at X Y` | pin a node or group at this top-left position |
+| `id ... size W H` | fixed size |
+| `a->b via X Y [X Y ...]` | waypoints the edge passes through |
+| `a->b ... ports S S` | start and end sides: `top` `right` `bottom` `left` (`auto` to let the router pick) |
+| `a->b ... label DX DY` | move the label from its default place |
+| `a->b#2 ...` | the second edge from `a` to `b`, when there are several |
+| `rank a b c` | keep these nodes in the same rank (row or column) |
+| `panel at X Y` | pin a [panel](./panels) at this top-left position (panels take no `size`) |
+| `panel:part D` | nudge one part of a panel along the axis it moves on; the panel kind names its parts (see [git](./panels#adjusting-the-layout)) |
+| `panel:part DX DY` | nudge a part that moves freely in both directions |
+
+Nodes without a position are still laid out automatically around the pinned
+ones. Delete the block to return to full auto-layout.
+
+`rank` lines are layout hints, not positions: the nodes still get placed
+automatically, but share one rank. Nothing in a rank set is pinned.
+
+## Panels, imports and exports
+
+Sequence diagrams, timelines, charts and git histories can sit next to the
+graph in the same file. A diagram can be split over files:
+
+```
+import "./styles.yuhwa"                       // everything the file exports
+import { api, .svc as .service } from "./x"    // only some things, renamed
+import { service, $brand } from "./kit"        // components and variables
+export api, data, .svc                         // what importers may take
+export db "Orders DB" .store                   // export in front of a declaration
+export $brand: violet                          // ... or a variable
+export def service(id) { ... }                 // ... or a component
+```
+
+See [Combining diagrams](./panels#imports).
+
+## Other input formats
+
+Every API and CLI command also accepts JSON and Mermaid flowcharts. See
+[From Mermaid or JSON](./mermaid). For the look of each theme, see
+[Themes and styling](./themes).

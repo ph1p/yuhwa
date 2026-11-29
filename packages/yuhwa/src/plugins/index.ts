@@ -1,0 +1,30 @@
+/**
+ * The plugins yuhwa ships with. `src/index.ts` registers all of them; a custom
+ * build can import the core and `use` only the ones it needs.
+ */
+import type { YuhwaPlugin } from '../core/plugin.ts';
+import { themes } from './themes.ts';
+import { charts } from './charts.ts';
+import { tables } from './table.ts';
+import { frames } from './frames.ts';
+import { footer } from './footer.ts';
+import { legend } from './legend.ts';
+import { sequence } from './sequence.ts';
+import { timeline } from './timeline.ts';
+import { chart } from './chart.ts';
+import { git } from './git.ts';
+
+export { themes, charts, tables, frames, legend, footer, sequence, timeline, chart, git };
+
+export const builtins: YuhwaPlugin[] = [
+  themes,
+  charts,
+  tables,
+  frames,
+  legend,
+  footer,
+  sequence,
+  timeline,
+  chart,
+  git,
+];

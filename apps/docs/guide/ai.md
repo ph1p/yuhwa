@@ -1,0 +1,92 @@
+# AI agents
+
+yuhwa is designed so that a language model writes it correctly on the first
+try, and fixes it from the error messages alone. Agents need no plugin or
+server. The CLI is enough.
+
+## The loop
+
+1. `yuhwa guide` prints a compact language reference: statements, every prop,
+   every allowed value, and an example. It is generated from the same lists the
+   linter uses, so it always matches the parser.
+2. The agent writes a `.yuhwa` file.
+3. `yuhwa check file.yuhwa --json` returns diagnostics with line numbers.
+   Typos come with a suggestion and other errors list the valid values:
+   `Unknown tone "bleu" (did you mean "blue"?)`.
+4. The agent fixes the file and checks again until `diagnostics` is empty.
+   `ok` only means "no errors"; warnings point at real mistakes too, such as an
+   edge that renamed a node.
+5. `yuhwa render file.yuhwa -o file.svg`, or `yuhwa md` for Markdown.
+
+## Tell your agent
+
+Add this to `AGENTS.md`, `CLAUDE.md`, `.cursorrules` or a similar rules file:
+
+```md
+## Diagrams
+
+Draw diagrams with yuhwa, not Mermaid.
+
+- Run `npx yuhwa guide` once to learn the syntax.
+- Write diagrams as ```yuhwa fenced blocks in Markdown, or as `.yuhwa` files.
+- After editing, run `npx yuhwa check <file> --json` and fix every
+  diagnostic, warnings included. Markdown files: `check` the `.yuhwa` files,
+  or run `yuhwa md`, which fails on errors.
+- Edge labels go after a colon: `a -> b: label`. Multi-word node labels need an
+  id and quotes: `web "Web Server"`.
+- For Markdown files, run `npx yuhwa md <file.md>` to render the SVGs.
+- Do not write a `layout { }` block. It holds hand-placed positions from the editor.
+```
+
+## As a skill
+
+Agents with skills (Claude Code, Codex and others) load a skill only when a
+task needs it. Save this as `.claude/skills/yuhwa/SKILL.md` (or your agent's
+skill folder):
+
+```md
+---
+name: yuhwa
+description: Draw diagrams (architecture, flows, sequences, timelines, charts, git history) as yuhwa text. Use when asked for a diagram or when editing ```yuhwa blocks or .yuhwa files.
+---
+
+1. Run `npx yuhwa guide` and read the whole reference.
+2. Write the diagram. Edge labels go after a colon: `a -> b: label`.
+3. Run `npx yuhwa check <file> --json`. Fix every diagnostic and run
+   it again until `diagnostics` is empty.
+4. Render: `npx yuhwa render <file> -o <file>.svg`, or
+   `npx yuhwa md <file.md>` for Markdown.
+5. Never write a `layout { }` block; keep any existing one unchanged.
+```
+
+## What the diagnostics catch
+
+Besides typos and unknown values, these mistakes get a warning or error that
+names the fix:
+
+- Mermaid syntax: `%%`, `-->|label|`, `subgraph`, `A[Label]`.
+- Multi-word labels without quotes: `Web Server -> db`.
+- `a -> b [dashed]`: edge props on a node.
+- `a -> b "calls"`: a second label renames node `b`.
+- A node declared in two groups.
+- A `layout` line for a node or group that no longer exists.
+
+The [cheatsheet](./cheatsheet#common-mistakes) shows each with its fix.
+
+## Without a shell
+
+- **llms.txt.** The same reference is published at
+  [`llms.txt`](/llms.txt){target="_self"}. It also ships in the package as
+  `yuhwa/llms.txt`, is served by `yuhwa serve` at `GET /llms.txt` and is
+  exported as `GUIDE`.
+- **HTTP.** `POST /check` on the render service returns the same JSON
+  diagnostics as `check --json`.
+- **JSON input.** Tool-calling models can send structured data instead of
+  text. See [From Mermaid or JSON](./mermaid#json).
+
+## Why no MCP server?
+
+An MCP server would wrap the same four operations: reference, validate,
+render and convert. Agents that can run commands already have them through the
+CLI, and every command is one line in a rules file. Agents without a shell can
+use the HTTP service. Fewer moving parts means less to install and configure.

@@ -1,0 +1,117 @@
+{
+  "name": "yuhwa",
+  "version": "0.0.1",
+  "description": "Beautiful, hand-tunable text diagrams for Markdown and docs. A friendlier alternative to Mermaid.",
+  "keywords": [
+    "architecture",
+    "diagram",
+    "docs",
+    "flowchart",
+    "markdown",
+    "mermaid",
+    "svg"
+  ],
+  "homepage": "https://ph1p.github.io/yuhwa/",
+  "bugs": "https://github.com/ph1p/yuhwa/issues",
+  "license": "MIT",
+  "author": "ph1p <me@ph1p.dev>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ph1p/yuhwa.git"
+  },
+  "bin": {
+    "yuhwa": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "client.d.ts"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./dist/browser.js",
+    "./dist/yuhwa.iife.js",
+    "./dist/src-*.js",
+    "./src/setup.ts"
+  ],
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/yuhwa.iife.js",
+  "jsdelivr": "./dist/yuhwa.iife.js",
+  "exports": {
+    ".": {
+      "yuhwa-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "yuhwa-source": "./src/browser.ts",
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./markdown-it": {
+      "yuhwa-source": "./src/integrations/markdown-it.ts",
+      "types": "./dist/markdown-it.d.ts",
+      "default": "./dist/markdown-it.js"
+    },
+    "./remark": {
+      "yuhwa-source": "./src/integrations/remark.ts",
+      "types": "./dist/remark.d.ts",
+      "default": "./dist/remark.js"
+    },
+    "./astro": {
+      "yuhwa-source": "./src/integrations/astro.ts",
+      "types": "./dist/astro.d.ts",
+      "default": "./dist/astro.js"
+    },
+    "./vuepress": {
+      "yuhwa-source": "./src/integrations/vuepress.ts",
+      "types": "./dist/vuepress.d.ts",
+      "default": "./dist/vuepress.js"
+    },
+    "./vite": {
+      "yuhwa-source": "./src/integrations/vite.ts",
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./ironmark": {
+      "yuhwa-source": "./src/integrations/ironmark.ts",
+      "types": "./dist/ironmark.d.ts",
+      "default": "./dist/ironmark.js"
+    },
+    "./style.css": {
+      "yuhwa-source": "./src/integrations/style.css",
+      "default": "./dist/style.css"
+    },
+    "./yuhwa.iife.js": "./dist/yuhwa.iife.js",
+    "./llms.txt": "./dist/llms.txt",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "node --test test/",
+    "typecheck": "tsc",
+    "prepublishOnly": "pnpm -w build",
+    "prepack": "cp ../../README.md README.md"
+  },
+  "devDependencies": {
+    "@mdx-js/mdx": "^3.1.1",
+    "@types/node": "^26.6.11",
+    "markdown-it": "^15.0.3",
+    "rehype-stringify": "^10.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2",
+    "unified": "^11.0.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

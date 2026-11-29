@@ -1,0 +1,1410 @@
+import { lint, didYouMean } from './lint.ts';
+import { dedent } from './inline.ts';
+import type { PanelKind, StatementKind } from './plugin.ts';
+import { TONES, THEMES } from './theme.ts';
+import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
+import { SHAPE_KINDS } from './extend.ts';
+import type {
+  Component,
+  Diagram,
+  PanelDecl,
+  EdgeDecl,
+  GroupDecl,
+  LineStyle,
+  NodeDecl,
+  Props,
+  Side,
+  SourceRef,
+  LabelRef,
+} from './types.ts';
+
+type TokKind = 'ident' | 'string' | 'props' | 'arrow' | 'class' | 'number' | 'punct' | 'word';
+
+interface Tok {
+  kind: TokKind;
+  value: string;
+  start: number;
+  end: number;
+}
+
+interface LexedLine {
+  tokens: Tok[];
+  /** index where a trailing comment starts (or line length) */
+  codeEnd: number;
+}
+
+export const KNOWN_SETTINGS: Set<string> = new Set([
+  'title',
+  'subtitle',
+  'theme',
+  'accent',
+  'direction',
+  'curve',
+  'gap',
+  'rank-gap',
+  'font',
+  'font-size',
+  'background',
+  'padding',
+  'shadow',
+  'radius',
+  'stroke-width',
+  'shape',
+  'grid',
+  'panels',
+  'panel-gap',
+  'wrap',
+]);
+
+/** panel kinds by keyword, filled by `use` (see plugin.ts) */
+export const PANELS: Map<string, PanelKind> = new Map();
+/** plugin statements by keyword, filled by `use` */
+export const STATEMENTS: Map<string, StatementKind> = new Map();
+/** diagram transforms, run in order at the end of `parse` */
+export const TRANSFORMS: ((d: Diagram) => void)[] = [];
+
+/** Mermaid-style direction names are accepted too */
+/** settings with a fixed set of values; `theme` is checked against the registered themes */
+const SETTING_VALUES: Record<string, string[]> = {
+  direction: ['right', 'down', 'left', 'up'],
+  curve: ['smooth', 'orthogonal', 'straight'],
+  panels: ['row', 'column', 'grid'],
+};
+const DIRECTION_ALIASES: Record<string, string> = { lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' };
+const TONE_SET = new Set([...TONES, 'violet']);
+const CURVES = new Set(['smooth', 'orthogonal', 'straight']);
+const isShape = (k: string) => (SHAPES as string[]).includes(k) || k in SHAPE_ALIASES || SHAPE_KINDS.has(k);
+
+export interface ParseOptions {
+  /**
+   * Reads a file named by `import "..."`. Gets the resolved path (relative
+   * imports are joined to `file`) and returns its source, or undefined when it
+   * does not exist. Without it, imports are an error.
+   */
+  resolve?: (path: string) => string | undefined;
+  /** path of this source; relative imports resolve against its folder */
+  file?: string;
+  /** @internal files on the current import chain, for cycle detection */
+  chain?: string[];
+  /** @internal files already merged anywhere in the import tree */
+  seen?: Set<string>;
+}
+
+/**
+ * Imports only read `.yuhwa` files: a diagram must not pull other files
+ * (keys, configs) into its output or errors, whatever the resolver.
+ */
+export const isYuhwaPath = (path: string): boolean => /\.yuhwa$/i.test(path);
+
+/** Join an import path to the importing file's folder and normalise `.`/`..`. */
+export function joinPath(from: string | undefined, rel: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(rel)) return rel;
+  const base = rel.startsWith('/') || !from ? '' : from.replace(/[^/]*$/, '');
+  const abs = (base + rel).startsWith('/');
+  const out: string[] = [];
+  for (const part of (base + rel).split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..' && out.length && out[out.length - 1] !== '..') out.pop();
+    else if (part === '..' && abs) continue;
+    else out.push(part);
+  }
+  return (abs ? '/' : '') + out.join('/');
+}
+
+const SIDES = new Set(['top', 'right', 'bottom', 'left', 'auto']);
+
+const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
+const ARROW_RE = /^(<)?(--|-|\.\.|==|=)(>)?/;
+const CLASS_RE = /^\.[\p{L}_][\p{L}\p{N}_-]*/u;
+const NUMBER_RE = /^-?\d+(?:\.\d+)?/;
+
+function unescape(s: string): string {
+  return s.replace(/\\(n|t|"|'|\\)/g, (_, c: string) => (c === 'n' ? '\n' : c === 't' ? '\t' : c));
+}
+
+function lex(line: string): LexedLine {
+  const tokens: Tok[] = [];
+  let i = 0;
+  const n = line.length;
+  // `#` at line start is a comment (hex colours only appear inside [...])
+  const firstNonWs = line.search(/\S/);
+  if (firstNonWs >= 0 && line[firstNonWs] === '#') return { tokens, codeEnd: firstNonWs };
+  while (i < n) {
+    const c = line[i];
+    // any whitespace: NBSP and em spaces come with text pasted from web pages
+    if (/\s/.test(c)) {
+      i++;
+      continue;
+    }
+    // `//` starts a comment only at a word boundary: `link: https://x` and `a//b` stay text
+    if (c === '/' && line[i + 1] === '/' && (i === 0 || /\s/.test(line[i - 1]))) return { tokens, codeEnd: i };
+    const rest = line.slice(i);
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n && line[j] !== c) j += line[j] === '\\' ? 2 : 1;
+      tokens.push({ kind: 'string', value: unescape(line.slice(i + 1, j)), start: i, end: Math.min(j + 1, n) });
+      i = j + 1;
+      continue;
+    }
+    if (c === '[') {
+      let j = i + 1;
+      let q: string | null = null;
+      while (j < n) {
+        const d = line[j];
+        if (q) {
+          if (d === '\\') j++;
+          else if (d === q) q = null;
+        } else if (d === '"' || d === "'") q = d;
+        else if (d === ']') break;
+        j++;
+      }
+      tokens.push({ kind: 'props', value: line.slice(i + 1, j), start: i, end: Math.min(j + 1, n) });
+      i = j + 1;
+      continue;
+    }
+    let m: RegExpMatchArray | null;
+    // `$name` only survives into tokens in export/import lists
+    if (c === '$' && (m = rest.match(/^\$[A-Za-z_]\w*/))) {
+      tokens.push({ kind: 'ident', value: m[0], start: i, end: i + m[0].length });
+      i += m[0].length;
+      continue;
+    }
+    if ((m = rest.match(CLASS_RE))) {
+      tokens.push({ kind: 'class', value: m[0].slice(1), start: i, end: i + m[0].length });
+      i += m[0].length;
+      continue;
+    }
+    if ((m = rest.match(IDENT_RE))) {
+      tokens.push({ kind: 'ident', value: m[0], start: i, end: i + m[0].length });
+      i += m[0].length;
+      continue;
+    }
+    if ((m = rest.match(NUMBER_RE))) {
+      tokens.push({ kind: 'number', value: m[0], start: i, end: i + m[0].length });
+      i += m[0].length;
+      continue;
+    }
+    if ((m = rest.match(ARROW_RE))) {
+      tokens.push({ kind: 'arrow', value: m[0], start: i, end: i + m[0].length });
+      i += m[0].length;
+      continue;
+    }
+    if ('{},:'.includes(c)) {
+      tokens.push({ kind: 'punct', value: c, start: i, end: i + 1 });
+      i++;
+      continue;
+    }
+    const w = rest.match(/^\S+/)!;
+    tokens.push({ kind: 'word', value: w[0], start: i, end: i + w[0].length });
+    i += w[0].length;
+  }
+  return { tokens, codeEnd: n };
+}
+
+/** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
+/** `[...]` after a node id. `A[Web Server]` is Mermaid for a label, not a prop list. */
+function nodeProps(tok: Tok, id: string, li: number, warn: (line: number, msg: string) => void): Props {
+  const v = tok.value.trim();
+  if (/\s/.test(v) && !/[:,;]/.test(v)) {
+    warn(li, `[${v}] looks like a Mermaid label. Write: ${id} "${v}" (props are separated by commas)`);
+    return {};
+  }
+  return parseProps(tok.value);
+}
+
+export function parseProps(raw: string): Props {
+  const out: Props = {};
+  const parts: string[] = [];
+  let cur = '';
+  let q: string | null = null;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (q) {
+      cur += c;
+      if (c === '\\') cur += raw[++i] ?? '';
+      else if (c === q) q = null;
+    } else if (c === '"' || c === "'") {
+      q = c;
+      cur += c;
+    } else if (c === ',' || c === ';') {
+      parts.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  parts.push(cur);
+  for (const part of parts) {
+    const p = part.trim();
+    if (!p) continue;
+    const colon = p.indexOf(':');
+    if (colon < 0) {
+      const k = p.toLowerCase();
+      // a bare value names its key: [blue] == [tone: blue], [cylinder] == [shape: cylinder]
+      if (TONE_SET.has(k)) out.tone = k;
+      else if (isShape(k)) out.shape = k;
+      else if (CURVES.has(k)) out.curve = k;
+      else out[k] = 'true';
+      continue;
+    }
+    const key = p.slice(0, colon).trim().toLowerCase();
+    let value = p.slice(colon + 1).trim();
+    if (/^(["']).*\1$/s.test(value)) value = unescape(value.slice(1, -1));
+    out[key] = value;
+  }
+  return out;
+}
+
+export function serializeProps(props: Props): string {
+  return Object.entries(props)
+    .map(([k, v]) => {
+      if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k)) return k;
+      const needsQuote = /[,;[\]]|^\s|\s$|^$/.test(v) || v.includes('\n');
+      return `${k}: ${needsQuote ? JSON.stringify(v) : v}`;
+    })
+    .join(', ');
+}
+
+function arrowInfo(a: string): { start: boolean; end: boolean; line: LineStyle } {
+  const m = a.match(ARROW_RE)!;
+  const start = !!m[1];
+  const end = !!m[3];
+  const body = m[2];
+  let line: LineStyle;
+  if (body.startsWith('=')) line = 'thick';
+  else if (body === '..') line = 'dotted';
+  else if (body === '--' && (start || end)) line = 'dashed';
+  else line = 'solid';
+  return { start, end, line };
+}
+
+const VAR_RE = /\$\$|\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
+const VAR_DEF_RE = /^\s*\$([A-Za-z_]\w*)\s*[:=]\s*(.*?)\s*$/;
+const DEF_RE = /^\s*def\s+([\p{L}_][\p{L}\p{N}_-]*)\s*\(([^)]*)\)\s*\{\s*$/u;
+const CALL_RE = /^\s*([\p{L}_][\p{L}\p{N}_-]*)\s*\((.*)\)\s*$/u;
+/** the components a component sees: those of the file it was defined in */
+const SCOPE = new WeakMap<object, Record<string, Component>>();
+
+/** `a, "b, c", [x: 1]` → three parts; commas inside quotes and brackets stay */
+function splitList(s: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let q: string | null = null;
+  let nest = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '\\') cur += c + (s[++i] ?? '');
+      else ((cur += c), c === q && (q = null));
+      continue;
+    }
+    if (c === '"' || c === "'") q = c;
+    else if ('[({'.includes(c)) nest++;
+    else if ('])}'.includes(c)) nest--;
+    else if (c === ',' && !nest) {
+      out.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim() || out.length) out.push(cur.trim());
+  return out;
+}
+
+export const unquote = (s: string): string =>
+  /^(["']).*\1$/s.test(s.trim()) ? unescape(s.trim().slice(1, -1)) : s.trim();
+
+interface Ctx {
+  kind: 'group' | 'layout' | 'body' | 'panel' | 'def';
+  id?: string;
+  /** def: open braces and parameters */
+  depth?: number;
+  params?: Component['params'];
+  start?: number;
+  lines?: string[];
+  panel?: PanelDecl;
+}
+
+export function parse(source: string, opts: ParseOptions = {}): Diagram {
+  const d: Diagram = {
+    settings: {},
+    nodes: new Map(),
+    edges: [],
+    groups: new Map(),
+    classes: {},
+    layout: { nodes: {}, edges: {} },
+    panels: [],
+    diagnostics: [],
+  };
+  const lines = source.split('\n');
+  const merged = (opts.seen ??= new Set());
+  if (opts.file) merged.add(opts.file);
+  /** names marked with `export` (filtered to what exists at the end) */
+  const exported = new Set<string>();
+  let hasExport = false;
+  const stack: Ctx[] = [];
+  const edgeCount = new Map<string, number>();
+
+  const warn = (line: number, message: string, severity: 'error' | 'warning' = 'warning') =>
+    d.diagnostics.push({ line: line + 1, message, severity });
+
+  const currentGroup = (): string | undefined => {
+    for (let i = stack.length - 1; i >= 0; i--) if (stack[i].kind === 'group') return stack[i].id;
+    return undefined;
+  };
+
+  const touchNode = (id: string): NodeDecl => {
+    let n = d.nodes.get(id);
+    if (!n) {
+      n = { id, label: id, props: {}, classes: [], implicit: true, group: currentGroup() };
+      d.nodes.set(id, n);
+    }
+    return n;
+  };
+
+  /** a second, different label in this file is almost always a misplaced edge label */
+  const labelled = new Map<string, number>();
+  const relabel = (n: NodeDecl, tok: Tok, lineNo: number, onEdge: boolean) => {
+    const label = tok.value;
+    n.labelRef = { line: lineNo, at: tok.start, range: [tok.start, tok.end], generated: gen || undefined };
+    const before = labelled.get(n.id);
+    if (before !== undefined && n.label !== label)
+      warn(
+        lineNo,
+        `"${n.id}" already has the label "${n.label}" (line ${before + 1}); this renames it to "${label}"` +
+          (onEdge ? `. For an edge label write: ... -> ${n.id}: ${label}` : ''),
+      );
+    n.label = label;
+    labelled.set(n.id, lineNo);
+  };
+  const layoutLines = new Map<string, number>();
+
+  /**
+   * Parse an imported file and merge it in; this file's own statements win.
+   * `names` ([name, alias] pairs) narrows a selective import.
+   */
+  const importFile = (rel: string, li: number, names?: [string, string][]) => {
+    if (!opts.resolve)
+      return warn(li, `Cannot import "${rel}": no resolver (pass { resolve } to render, or use the CLI)`, 'error');
+    const path = joinPath(opts.file, rel);
+    if (!isYuhwaPath(path)) return warn(li, `Cannot import "${rel}": imports must be .yuhwa files`, 'error');
+    const chain = [...(opts.chain ?? (opts.file ? [opts.file] : []))];
+    if (chain.includes(path)) return warn(li, `Import cycle: ${[...chain, path].join(' -> ')}`, 'error');
+    const key = names ? `${path}{${names.map((n) => n.join(' as ')).join(',')}}` : path;
+    if (merged.has(key)) return; // already merged through another import
+    let src: string | undefined;
+    try {
+      src = opts.resolve(path);
+    } catch {
+      src = undefined;
+    }
+    if (src === undefined) return warn(li, `Cannot import "${rel}": file not found (${path})`, 'error');
+    // the sub-parse records what it merges in its own copy: a filtered import
+    // must not hide those files from a later full import
+    const seen = new Set(merged);
+    const sub = parse(src, { resolve: opts.resolve, file: path, chain: [...chain, path], seen });
+    for (const x of sub.diagnostics) warn(li, `${rel}:${x.line}: ${x.message}`, x.severity);
+    const narrowed = narrow(sub, names, (msg) => warn(li, `${rel}: ${msg}`, 'error'));
+    if (narrowed === sub) for (const k of seen) merged.add(k);
+    merged.add(key);
+    mergeDiagram(d, narrowed, edgeCount);
+    (d.imports ??= []).push(path, ...(sub.imports ?? []));
+  };
+
+  const vars = (d.vars = {} as Record<string, string>);
+  const defs = (d.defs = {} as Record<string, Component>);
+  SCOPE.set(defs, defs);
+  /** set while a line comes from a variable or a component: refs then carry `generated` */
+  let gen = false;
+  let depth = 0;
+  /** the last declaration, so indented `key: value` lines below it become its props */
+  type Target = { props: Props; ref?: SourceRef };
+  let lastDecl: { indent: number; targets: Target[] } | null = null;
+  const indentOf = (line: string) => line.match(/^\s*/)![0].length;
+
+  /** `$name` → its value; params of a component call shadow the file's variables */
+  const substitute = (line: string, li: number, local?: Record<string, string>, quiet = false): string => {
+    const v = line.match(VAR_DEF_RE);
+    if (v) return line.slice(0, line.length - v[2].length) + substitute(v[2], li, local, quiet);
+    return line.replace(VAR_RE, (all, braced: string | undefined, bare: string | undefined) => {
+      const name = braced ?? bare;
+      if (!name) return '$';
+      const value = local?.[name] ?? vars[name];
+      if (value !== undefined) return value;
+      if (!quiet)
+        warn(li, `Unknown variable "$${name}"${didYouMean(name, [...Object.keys(local ?? {}), ...Object.keys(vars)])}`);
+      return all;
+    });
+  };
+
+  const expand = (def: Component, argText: string, li: number) => {
+    if (depth >= 16) return void warn(li, `${def.name}(): calls nest too deep`, 'error');
+    const args = splitList(argText);
+    const local: Record<string, string> = {};
+    let pos = 0;
+    for (const a of args) {
+      const named = a.match(/^([A-Za-z_]\w*)\s*[:=]\s*([\s\S]*)$/);
+      if (named && def.params.some((p) => p.name === named[1])) local[named[1]] = unquote(named[2]);
+      else if (pos < def.params.length) local[def.params[pos++].name] = unquote(a);
+      else return void warn(li, `${def.name}() takes ${def.params.length} argument(s), got ${args.length}`, 'error');
+    }
+    for (const p of def.params) {
+      if (p.name in local) continue;
+      if (p.default === undefined)
+        return void warn(
+          li,
+          `${def.name}(): missing argument "${p.name}" (${def.params.map((x) => x.name).join(', ')})`,
+          'error',
+        );
+      local[p.name] = p.default;
+    }
+    const open = stack.length;
+    const was = gen;
+    gen = true;
+    depth++;
+    const lines = def.body.map((l) => substitute(l, li, local));
+    const scope = SCOPE.get(def) ?? defs;
+    for (const l of lines) step(l, li, true, scope);
+    depth--;
+    gen = was;
+    if (stack.length > open) {
+      warn(li, `${def.name}(): a block inside the component is not closed`, 'error');
+      stack.length = open;
+    }
+  };
+
+  /** one source line: variables, components, then the statement itself */
+  const step = (raw0: string, li: number, done = false, scope: Record<string, Component> = defs): void => {
+    const top = stack[stack.length - 1];
+    // def body: kept raw until the brace that opened it closes
+    if (top?.kind === 'def') {
+      for (const x of lex(raw0).tokens)
+        if (x.kind === 'punct') top.depth! += x.value === '{' ? 1 : x.value === '}' ? -1 : 0;
+      if (top.depth! > 0) return void top.lines!.push(raw0);
+      stack.pop();
+      if (raw0.trim() !== '}') warn(li, `Expected "}" alone on the line that closes ${top.id}()`, 'error');
+      const params = top.params!;
+      // the file's variables are fixed now, so an exported component carries them along
+      const own = Object.fromEntries(params.map((p) => [p.name, `\${${p.name}}`]));
+      const def: Component = {
+        name: top.id!,
+        params,
+        body: dedent(top.lines!).map((l) => substitute(l, li, own, true)),
+      };
+      SCOPE.set(def, scope);
+      if (defs[def.name]) warn(top.start!, `Component "${def.name}" is defined twice`);
+      defs[def.name] = def;
+      return;
+    }
+    const verbatim = top?.kind === 'body' || top?.kind === 'panel';
+    if (!verbatim && top?.kind !== 'layout') {
+      // $name: value
+      const v = raw0.match(VAR_DEF_RE);
+      if (v) {
+        vars[v[1]] = unquote((done ? v[2] : substitute(v[2], li)).replace(/\s+\/\/.*$/, ''));
+        return;
+      }
+      // def name(a, b = "x") {
+      const h = raw0.match(DEF_RE);
+      if (h) {
+        if (stack.length) warn(li, 'def must be at the top level', 'error');
+        const params = splitList(h[2]).map((p) => {
+          const m = p.match(/^([A-Za-z_]\w*)\s*(?:[:=]\s*([\s\S]*))?$/);
+          if (!m) warn(li, `Bad parameter "${p}": def name(a, b = "default") {`, 'error');
+          return { name: m?.[1] ?? p, default: m?.[2] !== undefined ? unquote(m[2]) : undefined };
+        });
+        stack.push({ kind: 'def', id: h[1], start: li, lines: [], depth: 1, params });
+        return;
+      }
+      // name(args): a component call
+      const c = raw0.replace(/\s+\/\/.*$/, '').match(CALL_RE);
+      if (c) {
+        const def = scope[c[1]] ?? defs[c[1]];
+        if (def) return void expand(def, done ? c[2] : substitute(c[2], li), li);
+        if (!lex(raw0).tokens.some((x) => x.kind === 'arrow'))
+          return void warn(li, `Unknown component "${c[1]}"${didYouMean(c[1], Object.keys(defs))}`, 'error');
+      }
+    }
+    const raw =
+      done || top?.kind === 'layout' || (!verbatim && /^\s*(import|export)\b/.test(raw0))
+        ? raw0
+        : substitute(raw0, li, undefined, verbatim);
+    const was = gen;
+    gen ||= raw !== raw0;
+    statement(raw, li);
+    gen = was;
+  };
+
+  const statement = (raw: string, li: number): void => {
+    const top = stack[stack.length - 1];
+
+    // node body: verbatim lines until a line that is only "}"
+    if (top?.kind === 'body') {
+      if (raw.trim() === '}') {
+        stack.pop();
+        const n = d.nodes.get(top.id!)!;
+        n.body = dedent(top.lines!);
+        n.bodyLines = [top.start!, li];
+      } else top.lines!.push(raw);
+      return;
+    }
+
+    // panel body: verbatim too, handed to the panel plugin on close
+    if (top?.kind === 'panel') {
+      if (raw.trim() === '}') {
+        stack.pop();
+        const p = top.panel!;
+        const lead = top.lines!.findIndex((l) => l.trim());
+        p.body = dedent(top.lines!);
+        p.lines = [top.start!, li];
+        p.data = PANELS.get(p.kind)!.parse(p.body, p.props, (i, msg) =>
+          warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
+        );
+      } else top.lines!.push(raw);
+      return;
+    }
+
+    if (top?.kind === 'layout') {
+      const code = raw.slice(0, lex(raw).codeEnd).trim();
+      if (!code) return;
+      if (code.startsWith('}')) {
+        stack.pop();
+        d.layoutBlock![1] = li;
+        return;
+      }
+      layoutLines.set(code.split(/\s+/)[0], li);
+      parseLayoutLine(code, li, d, warn);
+      return;
+    }
+
+    const { tokens, codeEnd } = lex(raw);
+    if (!tokens.length) return;
+    const t = tokens;
+
+    // habits from Mermaid: say what to write instead of misreading the line
+    const foreign = /^\s*%%/.test(raw)
+      ? 'Comments start with # or //'
+      : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
+        ? 'Edge labels go after a colon: a -> b: label'
+        : undefined;
+    if (foreign) {
+      warn(li, foreign, 'error');
+      return;
+    }
+
+    if (t[0].kind === 'punct' && t[0].value === '}') {
+      if (!stack.length) warn(li, 'Unmatched "}"', 'error');
+      else stack.pop();
+      lastDecl = null;
+      return;
+    }
+
+    // import "./shared.yuhwa"  |  import { api, db as store, .svc } from "./shared.yuhwa"
+    const selective = t[1]?.value === '{' && t.some((x) => x.kind === 'ident' && x.value === 'from');
+    if (t[0].kind === 'ident' && t[0].value === 'import' && (t[1]?.kind === 'string' || t.length === 1 || selective)) {
+      if (stack.length) warn(li, 'import must be at the top level', 'error');
+      else if (!t[1]) warn(li, 'import needs a path: import "./shared.yuhwa"', 'error');
+      else if (!selective) {
+        if (t.length > 2) warn(li, `Unexpected "${t[2].value}" after import path`, 'error');
+        importFile(t[1].value, li);
+      } else {
+        const names = readImportList(t, li, warn);
+        if (names) importFile(names.path, li, names.names);
+      }
+      return;
+    }
+
+    // export api, .svc  |  export api "API" [tone: blue]  |  export group g { ... }
+    if (
+      t[0].kind === 'ident' &&
+      t[0].value === 'export' &&
+      t.length > 1 &&
+      t[1].kind !== 'arrow' &&
+      t[1].value !== ':'
+    ) {
+      if (stack.length) warn(li, 'export must be at the top level', 'error');
+      // export theme: midnight  — a setting for importers; the file's nodes stay open
+      if (t[1].kind === 'ident' && t[2]?.value === ':' && KNOWN_SETTINGS.has(t[1].value.toLowerCase())) {
+        const key = t[1].value.toLowerCase();
+        if (!d.sharedSettings?.includes(key)) (d.sharedSettings ??= []).push(key);
+        return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+      }
+      hasExport = true;
+      const list = t.slice(1).every((x) => x.kind === 'ident' || x.kind === 'class' || x.value === ',');
+      // `export def name(...) {` and `export $name: value` name one thing
+      if (t[1].value === 'def' && t[2]) exported.add(t[2].value);
+      else if (t[1].value.startsWith('$') && (t[2]?.value === ':' || t[2]?.value === '=')) exported.add(t[1].value);
+      else
+        for (const x of t.slice(1))
+          if (x.kind === 'ident' || x.kind === 'class') exported.add(x.kind === 'class' ? `.${x.value}` : x.value);
+      if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) return;
+      // a declaration: blank the keyword (offsets stay valid) and read the line again
+      return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+    }
+
+    // a statement a plugin registered: `legend …`, `note …`
+    const stmt = t[0].kind === 'ident' ? STATEMENTS.get(t[0].value) : undefined;
+    if (stmt && t[1]?.kind !== 'arrow' && t[1]?.value !== ':' && t[1]?.value !== ',') {
+      stmt.parse(raw.slice(t[0].end, codeEnd).trim(), d, {
+        line: li,
+        warn: (msg: string, sev?: 'error' | 'warning') => warn(li, msg, sev),
+      });
+      return;
+    }
+
+    // `gantt g {`: looks like a panel of a kind nobody registered
+    if (
+      t.length > 2 &&
+      t[0].kind === 'ident' &&
+      !PANELS.has(t[0].value) &&
+      t[1].kind === 'ident' &&
+      t[t.length - 1].value === '{' &&
+      t[0].value !== 'group' &&
+      t[0].value !== 'layout'
+    )
+      warn(
+        li,
+        `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind (${[...PANELS.keys()].join(', ')})`,
+      );
+
+    // sequence id "Title" [props] {  — a panel drawn by a plugin
+    if (
+      t[0].kind === 'ident' &&
+      PANELS.has(t[0].value) &&
+      t[t.length - 1].value === '{' &&
+      (t[1]?.kind === 'ident' || t[1]?.kind === 'string' || t[1]?.kind === 'props' || t[1]?.value === '{')
+    ) {
+      const kind = t[0].value;
+      let k = 1;
+      const id = t[k]?.kind === 'ident' ? t[k++].value : `${kind}${d.panels.length + 1}`;
+      const labelRef: LabelRef | undefined = gen
+        ? undefined
+        : t[k]?.kind === 'string'
+          ? { line: li, at: t[k].start, range: [t[k].start, t[k].end] }
+          : { line: li, at: t[k - 1].end };
+      const label = t[k]?.kind === 'string' ? t[k++].value : undefined;
+      const ref: SourceRef = { line: li, insertAt: t[k - 1].end };
+      let props: Props = {};
+      if (t[k]?.kind === 'props') {
+        props = parseProps(t[k].value);
+        ref.props = [t[k].start, t[k].end];
+        k++;
+      }
+      // the flag `vertical` is the old spelling of `direction: down`
+      if (props.vertical !== undefined && props.direction === undefined && props.vertical !== 'false')
+        props.direction = 'down';
+      delete props.vertical;
+      if (k !== t.length - 1) warn(li, `Unexpected "${t[k].value}" in ${kind} header`, 'error');
+      if (stack.length) warn(li, `${kind} must be at the top level`, 'error');
+      const panel: PanelDecl = {
+        kind,
+        id,
+        label,
+        props,
+        body: [],
+        data: undefined,
+        ref: gen ? undefined : ref,
+        labelRef,
+      };
+      d.panels.push(panel);
+      stack.push({ kind: 'panel', id, start: li, lines: [], panel });
+      return;
+    }
+
+    // layout { ... }
+    if (t[0].kind === 'ident' && t[0].value === 'layout' && t[1]?.value === '{') {
+      if (stack.length) warn(li, 'layout block must be at top level', 'error');
+      d.layoutBlock = [li, li];
+      if (t[2]?.value === '}') return;
+      stack.push({ kind: 'layout' });
+      return;
+    }
+
+    // group id "Label" [.class ...] [props] { ... }  |  group "Label" { ... }
+    if (
+      t[0].kind === 'ident' &&
+      t[0].value === 'group' &&
+      (t[1]?.kind === 'ident' || (t[1]?.kind === 'string' && t.some((x) => x.value === '{')))
+    ) {
+      let k = 2;
+      let id = t[1].value;
+      if (t[1].kind === 'string') {
+        // no id: derive one from the label
+        id =
+          t[1].value
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '') || 'group';
+        k = 1;
+      }
+      const g: GroupDecl = d.groups.get(id) ?? { id, label: id, props: {}, parent: currentGroup() };
+      if (t[k]?.kind === 'string') {
+        const s = t[k++];
+        g.label = s.value;
+        g.labelRef = { line: li, at: s.start, range: [s.start, s.end], id: k === 2 ? id : undefined };
+      } else g.labelRef ??= { line: li, at: t[1].end };
+      if (gen) g.labelRef.generated = true;
+      while (t[k]?.kind === 'class') (g.classes ??= []).push(t[k++].value);
+      const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
+      if (t[k]?.kind === 'props') {
+        Object.assign(g.props, parseProps(t[k].value));
+        ref.props = [t[k].start, t[k].end];
+        k++;
+      }
+      g.ref = ref;
+      lastDecl = { indent: indentOf(raw), targets: [g] };
+      d.groups.set(id, g);
+      if (t[k]?.value !== '{') {
+        warn(li, `Expected "{" after group ${id}`, 'error');
+        return;
+      }
+      k++;
+      // inline members: group g "G" { a, b, c }
+      const close = t.findIndex((x, idx) => idx >= k && x.value === '}');
+      if (close >= 0) {
+        for (let j = k; j < close; j++)
+          if (t[j].kind === 'ident') {
+            const n = touchNode(t[j].value);
+            n.group = id;
+          }
+        return;
+      }
+      stack.push({ kind: 'group', id });
+      return;
+    }
+
+    // .class [props]  |  .primary .svc [bold]: a class built on other classes  |  .class alone, props on lines below
+    const last = t[t.length - 1];
+    if (
+      t[0].kind === 'class' &&
+      t.slice(1, -1).every((x) => x.kind === 'class') &&
+      (last.kind === 'props' || last.kind === 'class')
+    ) {
+      const base: Props = {};
+      for (const x of t.slice(1)) {
+        if (x.kind !== 'class') continue;
+        if (!d.classes[x.value]) warn(li, `Unknown class ".${x.value}"${didYouMean(x.value, Object.keys(d.classes))}`);
+        else Object.assign(base, d.classes[x.value]);
+      }
+      d.classes[t[0].value] = {
+        ...d.classes[t[0].value],
+        ...base,
+        ...(last.kind === 'props' ? parseProps(last.value) : {}),
+      };
+      (d.classLines ??= {})[t[0].value] = li;
+      lastDecl = { indent: indentOf(raw), targets: [{ props: d.classes[t[0].value] }] };
+      return;
+    }
+
+    // key: value
+    if (t[0].kind === 'ident' && t[1]?.kind === 'punct' && t[1].value === ':') {
+      const key = t[0].value.toLowerCase();
+      let value = raw.slice(t[1].end, codeEnd).trim();
+      if (/^(["']).*\1$/.test(value)) value = unescape(value.slice(1, -1));
+      // indented under a declaration: a prop of it; directly inside a group: a prop of the group
+      const deeper = lastDecl && indentOf(raw) > lastDecl.indent ? lastDecl.targets : null;
+      const grp = top?.kind === 'group' ? d.groups.get(top.id!) : undefined;
+      const targets = deeper ?? (grp ? [grp] : null);
+      if (targets) {
+        for (const x of targets) {
+          x.props[key] = value || 'true';
+          if (x.ref && !gen) (x.ref.propLines ??= {})[key] = li;
+        }
+        return;
+      }
+      if (stack.length) warn(li, `Setting "${key}" should be at the top level`);
+      if (!KNOWN_SETTINGS.has(key)) {
+        // `api: "Orders"` / `db: {shape: cylinder}` is D2 for a node
+        const id = t[0].value;
+        const node = value.startsWith('{') ? `${id} [${value.slice(1, -1).trim()}]` : `${id} "${value}"`;
+        warn(li, `Unknown setting "${key}"${didYouMean(key, [...KNOWN_SETTINGS]) || `. For a node write ${node}`}`);
+        return;
+      }
+      if (key === 'direction') value = DIRECTION_ALIASES[value.toLowerCase()] ?? value;
+      const allowed = key === 'theme' ? Object.keys(THEMES) : SETTING_VALUES[key];
+      if (allowed && value && !value.includes('$') && !allowed.includes(value))
+        warn(li, `Unknown ${key} "${value}"${didYouMean(value, allowed) || ` (use one of: ${allowed.join(', ')})`}`);
+      d.settings[key] = value;
+      return;
+    }
+
+    if (t.some((x) => x.kind === 'arrow')) {
+      const ne = d.edges.length;
+      parseEdgeStatement(t, li, raw.slice(0, codeEnd), d, touchNode, edgeCount, warn, relabel);
+      lastDecl = { indent: indentOf(raw), targets: d.edges.slice(ne) };
+      if (gen) {
+        for (const e of d.edges.slice(ne)) {
+          if (e.ref) e.ref.generated = true;
+          if (e.labelRef) e.labelRef.generated = true;
+        }
+        for (const x of t)
+          if (x.kind === 'ident') {
+            const n = d.nodes.get(x.value);
+            if (n?.ref?.line === li) n.ref.generated = true;
+            if (n?.labelRef?.line === li) n.labelRef.generated = true;
+          }
+      }
+      return;
+    }
+
+    // node declarations: id "Label" .cls [props]  (several per line allowed)
+    let k = 0;
+    let sep = true;
+    while (k < t.length) {
+      const tk = t[k];
+      if (tk.kind === 'punct' && tk.value === ',') {
+        k++;
+        sep = true;
+        continue;
+      }
+      // `Web Server` / `subgraph X`: words without a comma are a label or a foreign keyword
+      if (!sep && tk.kind === 'ident') {
+        const words = [t[k - 1].value];
+        while (t[k]?.kind === 'ident') words.push(t[k++].value);
+        const lbl = words.join(' ');
+        const kw = words[0].toLowerCase();
+        warn(
+          li,
+          kw === 'subgraph' || kw === 'end'
+            ? `"${words[0]}" is Mermaid syntax: write group id "Label" { ... }`
+            : `"${lbl}" looks like a label: write ${words.join('_').toLowerCase()} "${lbl}" (or separate nodes with commas)`,
+          'error',
+        );
+        break;
+      }
+      if (tk.kind === 'punct' && tk.value === '{' && k === t.length - 1 && k > 0 && t[k - 1].kind !== 'punct') {
+        // `id "Label" [props] {` opens a body for the node before it
+        const prev = t
+          .slice(0, k)
+          .reverse()
+          .find((x) => x.kind === 'ident');
+        stack.push({ kind: 'body', id: prev!.value, start: li, lines: [] });
+        break;
+      }
+      if (tk.kind !== 'ident') {
+        warn(li, `Unexpected "${tk.value}"`, 'error');
+        break;
+      }
+      sep = false;
+      const n = touchNode(tk.value);
+      n.implicit = false;
+      const grp = currentGroup();
+      if (grp && n.group && n.group !== grp)
+        warn(li, `"${tk.value}" is already in group "${n.group}": a node lives in one group, so it moves to "${grp}"`);
+      if (grp) n.group = grp;
+      k++;
+      if (t[k]?.kind === 'string') relabel(n, t[k++], li, false);
+      else n.labelRef ??= { line: li, at: tk.end, generated: gen || undefined };
+      while (t[k]?.kind === 'class') {
+        const c = t[k++].value;
+        if (!n.classes.includes(c)) n.classes.push(c);
+      }
+      const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
+      if (t[k]?.kind === 'props') {
+        Object.assign(n.props, nodeProps(t[k], n.id, li, warn));
+        ref.props = [t[k].start, t[k].end];
+        k++;
+      }
+      n.ref = ref;
+      lastDecl = { indent: indentOf(raw), targets: [n] };
+    }
+  };
+
+  for (let li = 0; li < lines.length; li++) step(lines[li], li);
+
+  for (const ctx of stack) {
+    if (ctx.kind === 'group') warn(lines.length - 1, `Group "${ctx.id}" is missing "}"`, 'error');
+    else if (ctx.kind === 'body') warn(ctx.start!, `Body of "${ctx.id}" is missing a closing "}" line`, 'error');
+    else if (ctx.kind === 'panel')
+      warn(ctx.start!, `${ctx.panel!.kind} "${ctx.id}" is missing a closing "}" line`, 'error');
+    else if (ctx.kind === 'def') warn(ctx.start!, `def ${ctx.id}() is missing "}"`, 'error');
+    else warn(lines.length - 1, 'layout block is missing "}"', 'error');
+  }
+
+  for (const n of d.nodes.values())
+    for (const c of n.classes) if (!d.classes[c]) warn(n.ref?.line ?? 0, `Unknown class ".${c}"`);
+  const seen = new Set<string>();
+  for (const x of [...d.edges, ...d.groups.values()])
+    for (const c of x.classes ?? []) {
+      const line = x.ref?.line ?? 0;
+      if (d.classes[c] || seen.has(`${line}.${c}`)) continue;
+      seen.add(`${line}.${c}`);
+      warn(line, `Unknown class ".${c}"`);
+    }
+
+  if (hasExport) {
+    const panelIds = new Set(d.panels.map((p) => p.id));
+    d.exports = [...exported].filter((x) =>
+      x.startsWith('.')
+        ? x.slice(1) in d.classes
+        : x.startsWith('$')
+          ? x.slice(1) in vars
+          : d.nodes.has(x) || d.groups.has(x) || panelIds.has(x) || x in defs,
+    );
+    for (const x of exported)
+      if (!d.exports.includes(x) && !PANELS.has(x) && x !== 'group' && x !== 'def')
+        warn(0, `export: "${x}" is not declared in this file`);
+  }
+
+  // a panel declared below the layout block was read as a node entry: move its pin over
+  for (const p of d.panels) {
+    const o = d.layout.nodes[p.id];
+    if (!o) continue;
+    if (o.x !== undefined && o.y !== undefined) panelOverride(d, p.id).at = { x: o.x, y: o.y };
+    delete d.layout.nodes[p.id];
+  }
+
+  // a node and a group share a name: reported once, where an edge uses it
+  for (const [id, g] of d.groups)
+    if (d.nodes.has(id)) {
+      const at = d.edges.find((e) => e.ref && (e.from === id || e.to === id))?.ref?.line ?? g.ref?.line ?? 0;
+      warn(
+        at,
+        `"${id}" is both a node and a group. Edges connect nodes, not groups: use a node inside "${id}", or rename one of them`,
+      );
+    }
+  lint(d);
+  for (const t of TRANSFORMS) t(d);
+  // positions for nodes that no longer exist: usually left over after a rename
+  for (const id of Object.keys(d.layout.nodes)) {
+    const at = layoutLines.get(id);
+    if (at !== undefined && !d.nodes.has(id) && !d.groups.has(id))
+      warn(
+        at,
+        `layout: there is no node "${id}" (renamed or deleted?); remove this line${didYouMean(id, [...d.nodes.keys()])}`,
+      );
+  }
+  return d;
+}
+
+/** `import { a, b as c, .svc } from "path"` → names and path, or null after an error */
+function readImportList(
+  t: Tok[],
+  li: number,
+  warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
+): { path: string; names: [string, string][] } | null {
+  const close = t.findIndex((x) => x.value === '}');
+  const fail = (msg: string) => (warn(li, `${msg}: import { a, b as c, .style } from "./file.yuhwa"`, 'error'), null);
+  if (close < 0) return fail('import list is missing "}"');
+  const names: [string, string][] = [];
+  let k = 2;
+  while (k < close) {
+    const x = t[k];
+    if (x.value === ',') {
+      k++;
+      continue;
+    }
+    if (x.kind !== 'ident' && x.kind !== 'class') return fail(`Unexpected "${x.value}" in import list`);
+    const name = x.kind === 'class' ? `.${x.value}` : x.value;
+    let alias = name;
+    k++;
+    if (t[k]?.kind === 'ident' && t[k].value === 'as') {
+      const a = t[k + 1];
+      if (
+        !a ||
+        (a.kind !== 'ident' && a.kind !== 'class') ||
+        (a.kind === 'class') !== name.startsWith('.') ||
+        a.value.startsWith('$') !== name.startsWith('$')
+      )
+        return fail(
+          `"as" needs a new ${name.startsWith('.') ? 'class' : name.startsWith('$') ? 'variable' : 'name'} after "${name}"`,
+        );
+      alias = a.kind === 'class' ? `.${a.value}` : a.value;
+      k += 2;
+    }
+    names.push([name, alias]);
+  }
+  if (t[close + 1]?.value !== 'from' || t[close + 2]?.kind !== 'string')
+    return fail('Expected from "path" after the import list');
+  if (t.length > close + 3) return fail(`Unexpected "${t[close + 3].value}" after import path`);
+  if (!names.length) return fail('Empty import list');
+  return { path: t[close + 2].value, names };
+}
+
+/**
+ * What an importer gets from `sub`: everything, or only exported names, or the
+ * names a selective import asks for (renamed by `as`). Groups bring their
+ * members, edges come along when both ends do, classes when something uses them.
+ */
+function narrow(sub: Diagram, wanted: [string, string][] | undefined, fail: (msg: string) => void): Diagram {
+  const exp = sub.exports;
+  if (!wanted && !exp) return sub;
+  const isOpen = (name: string) => !exp || exp.includes(name);
+  const rename = new Map<string, string>();
+  const names = new Set<string>();
+  const panelIds = new Set(sub.panels.map((p) => p.id));
+  if (wanted)
+    for (const [name, alias] of wanted) {
+      const id = name.replace(/^\./, '');
+      // a shared setting: `import { theme } from "./kit.yuhwa"`
+      if (sub.sharedSettings?.includes(name) && !sub.nodes.has(name) && !sub.groups.has(name)) {
+        if (alias !== name) fail(`a setting keeps its name: import { ${name} }`);
+        else names.add(name);
+        continue;
+      }
+      const exists = name.startsWith('.')
+        ? id in sub.classes
+        : name.startsWith('$')
+          ? name.slice(1) in (sub.vars ?? {})
+          : sub.nodes.has(id) || sub.groups.has(id) || panelIds.has(id) || id in (sub.defs ?? {});
+      if (!exists) fail(`no "${name}" to import${exp?.length ? ` (exports: ${exp.join(', ')})` : ''}`);
+      else if (!isOpen(name)) fail(`"${name}" is not exported (exports: ${exp!.join(', ') || 'none'})`);
+      else {
+        names.add(name);
+        if (alias !== name) rename.set(name, alias);
+      }
+    }
+  else for (const x of exp!) names.add(x);
+
+  const inPicked = (group: string | undefined): boolean => {
+    for (let g = group; g; g = sub.groups.get(g)?.parent) if (names.has(g)) return true;
+    return false;
+  };
+  const out: Diagram = {
+    settings: {},
+    nodes: new Map(),
+    edges: [],
+    groups: new Map(),
+    classes: {},
+    layout: { nodes: {}, edges: {} },
+    panels: [],
+    diagnostics: [],
+  };
+  const id = (x: string) => rename.get(x)?.replace(/^\./, '') ?? x;
+  const cls = (c: string) => rename.get(`.${c}`)?.slice(1) ?? c;
+  const used = new Set<string>();
+  for (const g of sub.groups.values())
+    if (names.has(g.id) || inPicked(g.parent)) {
+      out.groups.set(id(g.id), {
+        ...g,
+        id: id(g.id),
+        parent: g.parent && out.groups.has(id(g.parent)) ? id(g.parent) : undefined,
+        classes: g.classes?.map(cls),
+      });
+      g.classes?.forEach((c) => used.add(c));
+    }
+  const picked = (node: string) => names.has(node) || inPicked(sub.nodes.get(node)?.group);
+  for (const n of sub.nodes.values())
+    if (picked(n.id)) {
+      const group = n.group && out.groups.has(id(n.group)) ? id(n.group) : undefined;
+      out.nodes.set(id(n.id), { ...n, id: id(n.id), group, classes: n.classes.map(cls) });
+      n.classes.forEach((c) => used.add(c));
+    }
+  for (const e of sub.edges)
+    if (picked(e.from) && picked(e.to)) {
+      // a renamed end renames the key too, so layout lines address the new ids
+      const key = id(e.from) + '->' + id(e.to) + (e.key.match(/#\d+$/)?.[0] ?? '');
+      out.edges.push({ ...e, key, from: id(e.from), to: id(e.to), classes: e.classes?.map(cls) });
+      e.classes?.forEach((c) => used.add(c));
+    }
+  for (const p of sub.panels) if (names.has(p.id)) out.panels.push({ ...p, id: id(p.id) });
+  // a picked component brings the classes its body names
+  for (const [k, def] of Object.entries(sub.defs ?? {}))
+    if (names.has(k))
+      for (const l of def.body) for (const x of lex(l).tokens) if (x.kind === 'class') used.add(x.value);
+  // shared settings: all of them for a plain import, the named ones otherwise
+  out.sharedSettings = (sub.sharedSettings ?? []).filter((k) => !wanted || names.has(k));
+  for (const k of out.sharedSettings) out.settings[k] = sub.settings[k];
+  for (const [c, props] of Object.entries(sub.classes))
+    if (names.has(`.${c}`) || used.has(c)) out.classes[cls(c)] = props;
+  out.vars = {};
+  for (const [k, v] of Object.entries(sub.vars ?? {}))
+    if (names.has(`$${k}`)) out.vars[(rename.get(`$${k}`) ?? `$${k}`).slice(1)] = v;
+  out.defs = {};
+  for (const [k, v] of Object.entries(sub.defs ?? {})) if (names.has(k)) out.defs[rename.get(k) ?? k] = v;
+  return out;
+}
+
+/**
+ * Merge an imported diagram into `d`. Things `d` already has keep their
+ * values; imported declarations carry no source refs, so editors write
+ * overrides into the importing file instead of the imported one.
+ */
+function mergeDiagram(d: Diagram, sub: Diagram, edgeCount: Map<string, number>): void {
+  // settings belong to their file; only shared ones (`export theme: …`) come along
+  for (const k of sub.sharedSettings ?? [])
+    if (!(k in d.settings) && k in sub.settings) d.settings[k] = sub.settings[k];
+  for (const [c, props] of Object.entries(sub.classes)) d.classes[c] = { ...props, ...d.classes[c] };
+  for (const g of sub.groups.values())
+    if (!d.groups.has(g.id)) d.groups.set(g.id, { ...g, props: { ...g.props }, ref: undefined, labelRef: undefined });
+  for (const n of sub.nodes.values()) {
+    const own = d.nodes.get(n.id);
+    if (!own) {
+      d.nodes.set(n.id, {
+        ...n,
+        props: { ...n.props },
+        classes: [...n.classes],
+        ref: undefined,
+        labelRef: undefined,
+        bodyLines: undefined,
+      });
+      continue;
+    }
+    if (own.implicit && !n.implicit) {
+      own.label = n.label;
+      own.implicit = false;
+    }
+    own.props = { ...n.props, ...own.props };
+    for (const c of n.classes) if (!own.classes.includes(c)) own.classes.push(c);
+    own.group ??= n.group;
+    if (!own.body && n.body) own.body = n.body;
+  }
+  for (const e of sub.edges) {
+    const base = `${e.from}->${e.to}`;
+    const n = (edgeCount.get(base) ?? 0) + 1;
+    edgeCount.set(base, n);
+    d.edges.push({ ...e, key: n === 1 ? base : `${base}#${n}`, ref: undefined, labelRef: undefined });
+  }
+  for (const p of sub.panels) d.panels.push({ ...p, lines: undefined, ref: undefined, labelRef: undefined });
+  for (const [k, v] of Object.entries(sub.data ?? {})) if (!(k in (d.data ??= {}))) d.data[k] = v;
+  if (sub.layout.ranks?.length) (d.layout.ranks ??= []).push(...sub.layout.ranks);
+  for (const [k, v] of Object.entries(sub.vars ?? {})) (d.vars ??= {})[k] ??= v;
+  for (const [k, v] of Object.entries(sub.defs ?? {})) (d.defs ??= {})[k] ??= v;
+}
+
+function parseEdgeStatement(
+  t: Tok[],
+  li: number,
+  raw: string,
+  d: Diagram,
+  touchNode: (id: string) => NodeDecl,
+  edgeCount: Map<string, number>,
+  warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
+  relabel: (n: NodeDecl, tok: Tok, line: number, onEdge: boolean) => void,
+) {
+  let k = 0;
+  let inlineLabel = false;
+  /** `a`, `a "Label" .cls [props]`, `a, b, c` — inline declarations bind to their node */
+  const readNodes = (target = false): string[] => {
+    const ids: string[] = [];
+    let sep = true;
+    while (k < t.length) {
+      if (t[k].kind === 'punct' && t[k].value === ',') {
+        k++;
+        sep = true;
+        continue;
+      }
+      if (t[k].kind !== 'ident') break;
+      // `Web Server -> DB`: two words with no comma are a label, not two nodes
+      if (!sep) {
+        const prev = ids.pop()!;
+        const words = [prev];
+        while (t[k]?.kind === 'ident') words.push(t[k++].value);
+        const lbl = words.join(' ');
+        warn(
+          li,
+          `"${lbl}" looks like a label: write ${words.join('_').toLowerCase()} "${lbl}" (or separate nodes with commas)`,
+          'error',
+        );
+        ids.push(prev);
+        continue;
+      }
+      sep = false;
+      const id = t[k++].value;
+      ids.push(id);
+      const startK = k;
+      const fresh = !d.nodes.has(id);
+      const n = touchNode(id);
+      if (t[k]?.kind === 'string') {
+        const tok = t[k++];
+        const lbl = tok.value;
+        // `a -> b "calls"` ends the line with a lowercase phrase: an edge label in the wrong place
+        // (not in `a "build" -> b "deploy"`, where every node is labelled)
+        if (target && fresh && k === t.length && !inlineLabel && /^[a-z][a-z ]*$/.test(lbl))
+          warn(li, `"${lbl}" becomes the label of node "${id}". For an edge label write: ... -> ${id}: ${lbl}`);
+        relabel(n, tok, li, true);
+        inlineLabel = true;
+      }
+      while (t[k]?.kind === 'class') {
+        const c = t[k++].value;
+        if (!n.classes.includes(c)) n.classes.push(c);
+      }
+      const own = !n.ref || n.implicit;
+      if (t[k]?.kind === 'props') {
+        Object.assign(n.props, nodeProps(t[k], id, li, warn));
+        if (own) n.ref = { line: li, props: [t[k].start, t[k].end], insertAt: t[k].start };
+        k++;
+      } else if (k > startK && own) n.ref = { line: li, insertAt: t[k - 1].end };
+      if (k > startK) n.implicit = false;
+      if (k > startK && own && !n.labelRef) n.labelRef = { line: li, at: t[startK - 1].end };
+    }
+    return ids;
+  };
+  let sources = readNodes();
+  if (!sources.length) {
+    warn(li, 'Edge needs a source node', 'error');
+    return;
+  }
+  const segs: { from: string[]; to: string[]; arrow: string }[] = [];
+  while (k < t.length && t[k].kind === 'arrow') {
+    const arrow = t[k++].value;
+    const targets = readNodes(true);
+    if (!targets.length) {
+      warn(li, `Edge "${arrow}" needs a target node`, 'error');
+      return;
+    }
+    segs.push({ from: sources, to: targets, arrow });
+    sources = targets;
+  }
+
+  // `: label .cls [props]` — applies to every edge of the statement
+  let label: string | undefined;
+  const classes: string[] = [];
+  let props: Props = {};
+  const ref: SourceRef = { line: li, insertAt: t[k - 1].end, prefix: ':' };
+  const labelRef: LabelRef = { line: li, at: t[k - 1].end, colon: false };
+  if (t[k]?.kind === 'punct' && t[k].value === ':') {
+    ref.insertAt = labelRef.at = t[k].end;
+    labelRef.colon = undefined;
+    ref.prefix = undefined;
+    k++;
+    const lblStart = k;
+    while (k < t.length && t[k].kind !== 'class' && t[k].kind !== 'props') k++;
+    if (k > lblStart) {
+      label =
+        k - lblStart === 1 && t[lblStart].kind === 'string'
+          ? t[lblStart].value
+          : raw.slice(t[lblStart].start, t[k - 1].end).trim();
+      ref.insertAt = t[k - 1].end;
+      labelRef.range = [t[lblStart].start, t[k - 1].end];
+    }
+    while (t[k]?.kind === 'class') {
+      classes.push(t[k].value);
+      ref.insertAt = t[k++].end;
+    }
+    if (t[k]?.kind === 'props') {
+      props = parseProps(t[k].value);
+      ref.props = [t[k].start, t[k].end];
+      k++;
+    }
+  }
+  if (k < t.length) {
+    const hint = t[k].kind === 'string' ? ' (edge labels go after a colon: a -> b: "label")' : '';
+    warn(li, `Unexpected "${t[k].value}" in edge${hint}`, 'error');
+  }
+
+  for (const seg of segs) {
+    const info = arrowInfo(seg.arrow);
+    for (const a of seg.from)
+      for (const b of seg.to) {
+        let from = a;
+        let to = b;
+        let startHead = info.start;
+        let endHead = info.end;
+        if (startHead && !endHead) {
+          [from, to] = [to, from];
+          [startHead, endHead] = [false, true];
+        }
+        const base = `${from}->${to}`;
+        const n = (edgeCount.get(base) ?? 0) + 1;
+        edgeCount.set(base, n);
+        const e: EdgeDecl = {
+          key: n === 1 ? base : `${base}#${n}`,
+          from,
+          to,
+          label,
+          startHead,
+          endHead,
+          line: info.line,
+          props: { ...props },
+          classes: [...classes],
+          ref,
+          labelRef,
+        };
+        d.edges.push(e);
+      }
+  }
+}
+
+const panelOverride = (d: Diagram, id: string) => ((d.layout.panels ??= {})[id] ??= {});
+
+function parseLayoutLine(
+  code: string,
+  li: number,
+  d: Diagram,
+  warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
+) {
+  const words = code.replace(/\s*->\s*/g, '->').split(/\s+/);
+  const head = words[0];
+  const nums = (from: number, count: number): number[] | null => {
+    const out: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const v = Number(words[from + i]);
+      if (!Number.isFinite(v)) return null;
+      out.push(v);
+    }
+    return out;
+  };
+  let i = 1;
+  // rank a b c: keep these nodes in one rank (a node called "rank" still takes at/size)
+  if (head === 'rank' && words[1] !== 'at' && words[1] !== 'size') {
+    const ids = words.slice(1).filter(Boolean);
+    if (ids.length < 2) return warn(li, 'rank needs two or more node ids: rank a b c');
+    (d.layout.ranks ??= []).push(ids);
+    return;
+  }
+  if (head.includes('->')) {
+    const m = head.match(/^(.+?)->(.+?)(?:#(\d+))?$/);
+    if (!m) return warn(li, `Bad edge key "${head}"`);
+    const key = `${m[1]}->${m[2]}${m[3] && m[3] !== '1' ? '#' + m[3] : ''}`;
+    const o = (d.layout.edges[key] ??= {});
+    while (i < words.length) {
+      const kw = words[i++];
+      if (kw === 'via') {
+        o.via = [];
+        while (i + 1 < words.length && Number.isFinite(Number(words[i])) && Number.isFinite(Number(words[i + 1]))) {
+          o.via.push({ x: Number(words[i]), y: Number(words[i + 1]) });
+          i += 2;
+        }
+      } else if (kw === 'label') {
+        const v = nums(i, 2);
+        if (!v) return warn(li, 'label expects two numbers: dx dy');
+        o.label = { x: v[0], y: v[1] };
+        i += 2;
+      } else if (kw === 'ports') {
+        const a = words[i];
+        const b = words[i + 1];
+        if (!SIDES.has(a) || !SIDES.has(b)) return warn(li, 'ports expects two sides: top|right|bottom|left|auto');
+        o.ports = [a as Side, b as Side];
+        i += 2;
+      } else return warn(li, `Unknown layout keyword "${kw}"`);
+    }
+    return;
+  }
+  // flow:c3 24 (or 24 -6): nudge one part of a panel (the plugin names the parts); `offset` is optional
+  const colon = head.indexOf(':');
+  if (colon > 0) {
+    const panel = head.slice(0, colon);
+    const part = head.slice(colon + 1);
+    const from = words[1] === 'offset' ? 2 : 1;
+    const count = words.length - from;
+    // one number for a part that moves along one line, two for a free one
+    const v = part && (count === 1 || count === 2) ? nums(from, count) : null;
+    if (!v) return warn(li, `Bad panel part "${code.trim()}" (expected panel:part d, or panel:part dx dy)`);
+    (panelOverride(d, panel).parts ??= {})[part] = { x: v[0], y: v[1] ?? 0 };
+    return;
+  }
+  // flow at x y: pin a panel; panels take no size, their content decides it
+  if (d.panels.some((p) => p.id === head)) {
+    const v = words[1] === 'at' && words.length === 4 ? nums(2, 2) : null;
+    if (!v) return warn(li, `panel "${head}" takes only "at x y" in layout (its content sets the size)`);
+    panelOverride(d, head).at = { x: v[0], y: v[1] };
+    return;
+  }
+  const o = (d.layout.nodes[head] ??= {});
+  while (i < words.length) {
+    const kw = words[i++];
+    if (kw === 'at') {
+      const v = nums(i, 2);
+      if (!v) return warn(li, 'at expects two numbers: x y');
+      o.x = v[0];
+      o.y = v[1];
+      i += 2;
+    } else if (kw === 'size') {
+      const v = nums(i, 2);
+      if (!v) return warn(li, 'size expects two numbers: width height');
+      o.w = v[0];
+      o.h = v[1];
+      i += 2;
+    } else return warn(li, `Unknown layout keyword "${kw}"`);
+  }
+}
