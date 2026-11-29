@@ -1,172 +1,283 @@
+<div align="center">
+
+<img src=".github/assets/logo.svg" width="72" alt="" />
+
 # yuhwa
 
-Diagrams that look good and stay where you put them.
+**Text diagrams that look good and stay where you put them.**
 
-yuhwa is a text diagram language for Markdown and documentation, built as a
-friendlier alternative to Mermaid.
+A few lines of text become a clean SVG. A friendlier alternative to Mermaid,
+with a visual editor that writes your tweaks back into the source.
 
-**[Documentation](apps/docs/index.md)** ·
-**[Editor](apps/docs/guide/editor.md)** ·
-**[Syntax](apps/docs/guide/syntax.md)**
+[![npm](https://img.shields.io/npm/v/yuhwa?color=2563eb)](https://www.npmjs.com/package/yuhwa)
+[![license](https://img.shields.io/npm/l/yuhwa?color=9333ea)](packages/core/package.json)
+![dependencies](https://img.shields.io/badge/runtime%20deps-0-16a34a)
+
+[**Try it in the browser**](https://ph1p.github.io/yuhwa/editor/) ·
+[Docs](https://ph1p.github.io/yuhwa/) ·
+[Syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
+[Examples](https://ph1p.github.io/yuhwa/guide/examples)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg" />
+  <img src=".github/assets/hero-light.svg" alt="How yuhwa works: write text in a window, render it in the terminal, ship the SVG to the browser, tweak it in the visual editor; below it sequence, chart, mindmap, kanban and timeline panels from the same file" width="820" />
+</picture>
+
+</div>
+
+<details>
+<summary><b>The source of this picture</b>: one <code>.yuhwa</code> file</summary>
 
 ```yuhwa
-title: Checkout flow
+title: How **yuhwa** works
+subtitle: one text file: graphs, windows, charts, sequences and more
+direction: right
+panels: wrap
+legend: .tool yuhwa | .you You | --> async | ..> writes back
+footer: `npx yuhwa render` | 0 runtime deps | light + dark | {green: 0 diagnostics}
 
-.svc [blue]
-.store [cylinder, amber]
+.tool [blue]
+.you [purple]
 
-user "Customer" [circle, purple]
-
-group core "Core services" [blue] {
-  cart "Cart" .svc
-  orders "Orders" .svc
-  pay "Payments" .svc [green]
+src "1. Write text" .you [frame: window diagram.yuhwa] {
+  web -> api -> db
+  db [cylinder, amber]
+  api -> cache: read [dashed]
 }
 
-user -> cart: add item
-user -> orders: checkout
-orders -> pay: [flow]
-cart, orders -> db "Postgres" .store
+group yuhwa "yuhwa" [blue, dashed] {
+  cli "2. Render" .tool [frame: terminal ~/docs, meta: 18ms] {
+    $$ yuhwa render diagram.yuhwa
+    ✓ parse || [[green: ok]]
+    ✓ layout || [[green: ok]]
+    ✓ route || [[green: ok]]
+  }
+  lsp "Language server" .tool [hexagon, sub: "check, hover, format"]
+}
+
+site "3. Ship the SVG" [frame: browser docs.example.com, green] {
+  stat: 0 deps | 12 themes | 100% text
+  ---
+  spark green: 3 5 4 6 8 7 9 12
+}
+
+edit "Tweak visually" [frame: window yuhwa edit, amber] {
+  drag boxes || [[green: on]]
+  bend edges || [[green: on]]
+  recolour || [[green: on]]
+}
+
+src -> cli
+src -> lsp: as you type
+cli -> site: SVG [flow]
+cli --> edit: live preview
+edit ..> src: "writes layout { }"
+
+sequence save "Saving a drag" [numbered] {
+  actor you "You" [purple]
+  you -> editor: drag a box
+  editor -> file: write layout { }
+  file --> editor: re-render
+}
+
+chart speed "Render time" [type: column, unit: ms] {
+  small: 4
+  medium [blue]: 11
+  showcase [purple]: 38
+}
+
+mindmap kinds "One language" {
+  yuhwa
+    graphs
+    panels
+      sequence
+      gantt
+      kanban
+    cards
+}
+
+kanban plan "Your docs" {
+  Todo
+    - architecture
+  Doing
+    - API flows
+  Done
+    - README hero
+}
+
+timeline ship "Ship it" [direction: right] {
+  write [purple]: source
+  check [blue]: 0 errors
+  tweak [amber]: drag
+  render [green]: SVG
+}
 ```
 
-- **Readable by default.** Clean auto-layout, soft colours, twelve themes, or define your own.
-- **More than flowcharts.** Sequence diagrams, timelines, charts and git
-  branch histories sit next to the graph in one file. `import` splits a
-  diagram over files.
-- **Presentation-ready.** Cards with charts, stats, progress bars and tables,
-  browser and terminal window frames, footers. All of it as plugins.
-- **Styleable everywhere.** Tones, shapes, borders, icons, line styles, arrow
-  heads and animation, with reusable classes.
-- **Hand-tunable.** Drag boxes and bend edges in the visual editor. Positions
-  are written back into the source as a small `layout {}` block. The editor
-  also imports Mermaid and JSON and holds several files as tabs.
-- **Made for AI agents.** `yuhwa guide` prints the language reference and
+</details>
+
+## Get started
+
+**1. Try it without installing.** Open the
+[visual editor](https://ph1p.github.io/yuhwa/editor/), paste the source of the picture
+above and change something. Drag a box and watch the source update.
+
+**2. Render your first diagram.** No install needed: `npx` or `pnpm dlx`
+fetch the CLI (Node.js 20+):
+
+```bash
+echo 'web "Web app" -> api "API" -> db "Postgres" [cylinder]' > hello.yuhwa
+
+npx yuhwa render hello.yuhwa -o hello.svg       # npm
+pnpm dlx yuhwa render hello.yuhwa -o hello.svg  # pnpm
+```
+
+**3. Edit it visually and check it:**
+
+```bash
+npx yuhwa edit hello.yuhwa    # visual editor, saves back to the file
+npx yuhwa check hello.yuhwa   # diagnostics, exit 1 on errors
+```
+
+**4. Keep it around.** Install globally to drop the `npx`, or add it to a
+project:
+
+```bash
+npm install -g yuhwa     # or: pnpm add -g yuhwa
+pnpm add -D yuhwa        # or: npm install -D yuhwa
+```
+
+### The syntax in 30 seconds
+
+```yuhwa
+direction: right                  // a setting
+.svc [blue]                       // a class
+api "Orders API" .svc             // a node: id, label, class
+db [cylinder, amber]              // props in brackets
+api -> db: SQL [dashed]           // an edge with a label and props
+group core "Core" { api }         // a group
+```
+
+Arrows: `->` solid, `-->` dashed, `..>` dotted, `=>` thick, `<->` both ways.
+Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
+[cheatsheet](https://ph1p.github.io/yuhwa/guide/cheatsheet).
+
+## Why yuhwa
+
+- **Looks good with zero styling.** Clean auto-layout, curved routing, soft
+  colours. Twelve built-in themes, or define your own in a `theme { }` block.
+- **Layout you control.** Drag boxes and bend edges in the visual editor.
+  Positions land in the source as a small `layout { }` block, so the diagram
+  stays put on every re-render and in every diff.
+- **One language, every diagram.** Flowcharts, sequence, timeline, gantt,
+  kanban, mindmap, quadrant, git history and charts, side by side in one file.
+- **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, MDX
+  and more. Light and dark variants, and a broken diagram fails the build.
+- **Built for AI agents.** `yuhwa guide` prints the language reference.
   `yuhwa check --json` returns diagnostics that name the fix.
-- **Embeds anywhere.** A script tag, a web component, an ES module, an image
-  URL service, or static SVGs for GitHub via `yuhwa md`.
 - **Speaks Mermaid.** Mermaid flowcharts render as-is and convert to yuhwa.
-- **No runtime dependencies.** TypeScript, deterministic output.
+- **Small and deterministic.** TypeScript, no runtime dependencies, same
+  input gives the same SVG.
 
-## Quick start
+<details>
+<summary><b>See everything in one file</b> (the editor's <i>Everything</i> template)</summary>
+<br />
+<img src=".github/assets/showcase.svg" alt="yuhwa showcase: a service graph with cards, plus sequence, chart, quadrant, gantt, timeline, kanban, git and mindmap panels" />
+</details>
 
-Node.js 20 or later.
+## Use it anywhere
 
-```sh
-npm install -g yuhwa
-echo 'web -> api -> db [cylinder]' > hello.yuhwa
-yuhwa render hello.yuhwa -o hello.svg  # SVG
-yuhwa check hello.yuhwa                # diagnostics, exit 1 on errors
-yuhwa edit hello.yuhwa                 # visual editor, saves back to the file
-yuhwa md README.md                      # render the diagrams in a Markdown file
-```
-
-Or skip the install: `npx yuhwa <command>`. Step by step:
-[getting started](apps/docs/guide/getting-started.md).
+**In the browser**
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/yuhwa/dist/yuhwa.iife.js"></script>
 <yuhwa-diagram>web -> api -> db [shape: cylinder]</yuhwa-diagram>
 ```
 
+**From JavaScript**
+
 ```js
 import { render } from 'yuhwa';
+
 const { svg, diagnostics } = render('a -> b -> c', { theme: 'midnight' });
 ```
 
-## Docs sites
+`render()` never throws. Problems come back as `diagnostics` with line, message and severity.
 
-Write ` ```yuhwa ` blocks in Markdown. A build plugin turns them into SVG
-figures with light and dark variants, and a broken diagram fails the build.
+**In Markdown on GitHub or GitLab**: `npx yuhwa md README.md` renders every
+` ```yuhwa ` block to an SVG file and links it in ([details](https://ph1p.github.io/yuhwa/guide/markdown)).
 
-| site generator | plugin |
-| --- | --- |
-| VitePress, Eleventy, any markdown-it | `yuhwa/markdown-it` |
-| VuePress 2 | `yuhwa/vuepress` |
-| Astro, Starlight | `yuhwa/astro` |
-| Docusaurus, Vocs, Nextra, Fumadocs, Rspress, any MDX | `yuhwa/remark` |
-| ironmark (`.md`, `.mdx`, runtime) | `yuhwa/ironmark` |
-| Vite apps (React, Vue, Svelte, Solid) | `yuhwa/vite` |
-| Docsify, Hugo, Jekyll | the script tag |
-| GitHub, GitLab | `yuhwa md` writes SVG files |
+**In docs sites**: `pnpm add -D yuhwa`, write ` ```yuhwa ` blocks, get SVG
+figures at build time.
 
-Setup for each: [integrations](apps/docs/guide/integrations.md).
+| site generator                                                                                                                                                                                                                                                                                                                                              | plugin              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| [VitePress](https://ph1p.github.io/yuhwa/guide/integrations#vitepress), [Eleventy](https://ph1p.github.io/yuhwa/guide/integrations#eleventy), any markdown-it                                                                                                                                                                                               | `yuhwa/markdown-it` |
+| [VuePress 2](https://ph1p.github.io/yuhwa/guide/integrations#vuepress)                                                                                                                                                                                                                                                                                      | `yuhwa/vuepress`    |
+| [Astro, Starlight](https://ph1p.github.io/yuhwa/guide/integrations#astro-and-starlight)                                                                                                                                                                                                                                                                     | `yuhwa/astro`       |
+| [Docusaurus](https://ph1p.github.io/yuhwa/guide/integrations#docusaurus), [Vocs](https://ph1p.github.io/yuhwa/guide/integrations#vocs), [Nextra](https://ph1p.github.io/yuhwa/guide/integrations#nextra), [Fumadocs](https://ph1p.github.io/yuhwa/guide/integrations#fumadocs), [Rspress](https://ph1p.github.io/yuhwa/guide/integrations#rspress), any MDX | `yuhwa/remark`      |
+| [ironmark](https://ph1p.github.io/yuhwa/guide/integrations#ironmark)                                                                                                                                                                                                                                                                                        | `yuhwa/ironmark`    |
+| [Vite apps](https://ph1p.github.io/yuhwa/guide/integrations#vite-apps) (React, Vue, Svelte, Solid)                                                                                                                                                                                                                                                          | `yuhwa/vite`        |
+| [Docsify](https://ph1p.github.io/yuhwa/guide/integrations#docsify), [Hugo](https://ph1p.github.io/yuhwa/guide/integrations#hugo), [Jekyll, plain HTML](https://ph1p.github.io/yuhwa/guide/integrations#jekyll-and-plain-html)                                                                                                                               | the script tag      |
 
-## AI agents
+VitePress, for example:
 
-```sh
-npx yuhwa guide                 # language reference, written for agents
-npx yuhwa check x.yuhwa --json # diagnostics that name the fix
+```ts
+// .vitepress/config.ts
+import { defineConfig } from 'vitepress';
+import yuhwa from 'yuhwa/markdown-it';
+
+export default defineConfig({
+  markdown: { config: (md) => md.use(yuhwa) },
+});
 ```
 
-Rules-file and skill snippets: [ai](apps/docs/guide/ai.md).
-Quick reference: [cheatsheet](apps/docs/guide/cheatsheet.md).
+Add `import 'yuhwa/style.css'` to `.vitepress/theme/index.ts`. Other tools:
+[how the plugins work](https://ph1p.github.io/yuhwa/guide/integrations#what-the-plugins-do) and
+[anything else](https://ph1p.github.io/yuhwa/guide/integrations#something-else).
 
-## Editors
+Also: an [HTTP render service](https://ph1p.github.io/yuhwa/guide/embedding) for `<img src>` URLs.
 
-`yuhwa-lsp` is a language server: diagnostics, quick fixes,
-completion, hover, rename, formatting and colouring.
+## For AI agents
 
-- **VS Code, Cursor, VSCodium:** `pnpm --filter ./packages/vscode package`, then
-  `code --install-extension packages/vscode/yuhwa.vsix`. The server is
-  bundled.
-- **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** install the
-  server, then point the editor at `yuhwa-lsp --stdio` for `.yuhwa` files.
-
-```sh
-npm install -g yuhwa-lsp
-yuhwa-lsp --version
+```bash
+npx yuhwa guide                  # language reference, written for agents
+npx yuhwa check x.yuhwa --json   # diagnostics that name the fix
 ```
 
-Config snippet per editor and troubleshooting:
-[editor setup](apps/docs/guide/lsp.md).
+Point your agent at `yuhwa guide`, let it write source, loop on `check --json`
+until clean. The docs site also serves `llms.txt` and `llms-full.txt`.
+Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai).
 
-## Development
+## Editor support
 
-```sh
+`yuhwa-lsp` ships with the `yuhwa` package: diagnostics, quick fixes,
+completion, hover, rename, formatting and semantic colouring.
+
+- **VS Code, Cursor, VSCodium:** the extension in [`packages/vscode`](packages/vscode) bundles the server.
+- **Zed:** extension in [`packages/zed`](packages/zed).
+- **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** point the editor at `yuhwa-lsp --stdio` for `.yuhwa` files.
+
+Per-editor config: [editor setup](https://ph1p.github.io/yuhwa/guide/lsp).
+
+## Contributing
+
+```bash
 pnpm install
-pnpm dev           # editor with hot reload
-pnpm docs:dev      # documentation site
-pnpm check         # typecheck, tests, build
-pnpm docs:build    # library, editor and docs into apps/docs/.vitepress/dist
+pnpm dev          # visual editor with hot reload
+pnpm docs:dev     # docs site
+pnpm check        # lint, format, typecheck, tests, build (what CI runs)
 ```
 
-A pnpm workspace. `packages/core` and `packages/lsp` are published.
-The apps import them and read their `src` through the `yuhwa-source` export
-condition, so changes show up without a package build.
-
-| path | contents |
-| --- | --- |
-| `packages/core/src/core` | parser, linter, layout, router, SVG renderer |
-| `packages/core/src/plugins` | built-in plugins: themes, card rows, tables, frames, footer, and the sequence, timeline, chart and git panels |
-| `packages/core/src/convert` | Mermaid and JSON input |
-| `packages/core/src/integrations` | docs-site plugins (markdown-it, remark, Astro, VuePress, Vite, ironmark) |
-| `packages/core/src/cli` | CLI and HTTP render service |
-| `packages/core/src/browser.ts` | script build and `<yuhwa-diagram>` |
-| `packages/lsp` | language server, for editors and the browser |
-| `apps/editor` | visual editor (Vite); builds into `packages/core/dist/editor` |
-| `apps/docs` | documentation site (VitePress) |
-
-### Releases
-
-[semantic-release](https://semantic-release.gitbook.io/) publishes from `main`. Write [conventional commits](https://www.conventionalcommits.org/):
-
-- `feat:` publishes a minor version.
-- `fix:`, `perf:`, `refactor:` and `revert:` publish a patch version.
-- `feat!:` or a `BREAKING CHANGE:` footer publishes a major version.
-- `docs:`, `chore:`, `test:` and `ci:` publish nothing.
-
-All three packages share one version. Each push to `main` runs CI first. When a commit warrants a release, the release job:
-
-1. sets the version in `packages/core`, `packages/lsp` and `packages/vscode`, and builds,
-2. publishes `yuhwa` and `yuhwa-lsp` to npm through trusted publishing (no token),
-3. publishes the extension to the VS Code Marketplace (skipped while `VSCE_PAT` is unset),
-4. tags `vX.Y.Z` and writes a GitHub release with the `.vsix` attached,
-5. commits the new version back to the three `package.json` files,
-6. redeploys the docs.
-
-`scripts/release.mjs` does steps 1 to 3.
-
-`pnpm release:dry` previews the next version.
+| path                   | contents                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| `packages/core`        | library, CLI, language server: parser, layout, router, SVG renderer, plugins, integrations |
+| `packages/vscode`      | VS Code extension and TextMate grammar                                                     |
+| `packages/tree-sitter` | tree-sitter grammar                                                                        |
+| `packages/zed`         | Zed extension                                                                              |
+| `apps/editor`          | visual editor (Vite), served by `yuhwa edit`                                               |
+| `apps/docs`            | docs site (VitePress)                                                                      |
 
 ## License
 

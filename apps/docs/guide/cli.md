@@ -4,18 +4,18 @@
 npm install -g yuhwa   # or run: npx yuhwa <command>
 ```
 
-| command | does |
-| --- | --- |
-| `yuhwa <file>` | same as `yuhwa render <file>` |
-| `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG |
-| `yuhwa check <file...> [--json]` | validate without rendering |
-| `yuhwa convert <file\|-> [-o out.yuhwa]` | Mermaid or JSON to yuhwa |
-| `yuhwa md <file.md...>` | render blocks in Markdown |
-| `yuhwa edit <file> [--block n]` | open the visual editor |
-| `yuhwa serve`, `yuhwa url <file>` | HTTP render service and its URLs |
-| `yuhwa guide` (alias `llms`) | language reference for AI agents |
-| `yuhwa themes` | list themes |
-| `yuhwa -v`, `yuhwa -h` | version, help |
+| command                                              | does                             |
+| ---------------------------------------------------- | -------------------------------- |
+| `yuhwa <file>`                                       | same as `yuhwa render <file>`    |
+| `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG                    |
+| `yuhwa check <file...> [--json]`                     | validate without rendering       |
+| `yuhwa convert <file\|-> [-o out.yuhwa]`             | Mermaid or JSON to yuhwa         |
+| `yuhwa md <file.md...>`                              | render blocks in Markdown        |
+| `yuhwa edit <file> [--block n]`                      | open the visual editor           |
+| `yuhwa serve`, `yuhwa url <file>`                    | HTTP render service and its URLs |
+| `yuhwa guide` (alias `llms`)                         | language reference for AI agents |
+| `yuhwa themes`                                       | list themes                      |
+| `yuhwa -v`, `yuhwa -h`                               | version, help                    |
 
 Every command that reads a diagram accepts yuhwa, a Mermaid flowchart or JSON.
 The format is detected from the content. Pass `-` to read from stdin.
@@ -57,9 +57,7 @@ stdout:
   "nodes": 2,
   "edges": 1,
   "groups": 0,
-  "diagnostics": [
-    { "line": 1, "severity": "warning", "message": "Unknown color \"bleu\" (did you mean \"blue\"?)" }
-  ]
+  "diagnostics": [{ "line": 1, "severity": "warning", "message": "Unknown color \"bleu\" (did you mean \"blue\"?)" }]
 }
 ```
 

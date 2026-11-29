@@ -33,8 +33,8 @@ function items(v: string): Item[] {
     .map((s) => {
       const [key, ...rest] = s.split(/\s+/);
       const label = rest.join(' ');
-      if (key.startsWith('.')) return { kind: 'class', key: key.slice(1), label: label || key.slice(1) };
       if (ARROW.test(key)) return { kind: 'arrow', key, label };
+      if (key.startsWith('.')) return { kind: 'class', key: key.slice(1), label: label || key.slice(1) };
       return { kind: 'color', key, label: label || key };
     });
 }

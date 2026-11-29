@@ -146,16 +146,16 @@ Get diagnostics, completion, hover and rename while you type:
 
 ## Put diagrams where you need them
 
-| you want | use |
-| --- | --- |
-| diagrams in a GitHub or GitLab README | [`yuhwa md`](./markdown) writes SVGs next to the file |
-| diagrams in a docs site (VitePress, VuePress, Starlight, Docusaurus, Vocs, Nextra …) | a [build plugin](./integrations), one line of config |
-| diagrams on any web page | the [script tag or web component](./embedding) |
-| `.yuhwa` files in a React, Vue or Svelte app | the [Vite plugin](./integrations#vite-apps) |
-| diagrams in wikis, chat or issue trackers | the [render service](./embedding#image-urls) and plain image URLs |
-| SVG from JavaScript | [`render()`](../api) |
-| an AI agent that writes diagrams | [`yuhwa guide` and `yuhwa check --json`](./ai) |
-| to move off Mermaid | [`yuhwa convert`](./mermaid) |
+| you want                                                                             | use                                                               |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| diagrams in a GitHub or GitLab README                                                | [`yuhwa md`](./markdown) writes SVGs next to the file             |
+| diagrams in a docs site (VitePress, VuePress, Starlight, Docusaurus, Vocs, Nextra …) | a [build plugin](./integrations), one line of config              |
+| diagrams on any web page                                                             | the [script tag or web component](./embedding)                    |
+| `.yuhwa` files in a React, Vue or Svelte app                                         | the [Vite plugin](./integrations#vite-apps)                       |
+| diagrams in wikis, chat or issue trackers                                            | the [render service](./embedding#image-urls) and plain image URLs |
+| SVG from JavaScript                                                                  | [`render()`](../api)                                              |
+| an AI agent that writes diagrams                                                     | [`yuhwa guide` and `yuhwa check --json`](./ai)                    |
+| to move off Mermaid                                                                  | [`yuhwa convert`](./mermaid)                                      |
 
 The fastest of these, for a README:
 

@@ -22,7 +22,7 @@ server. The CLI is enough.
 
 Add this to `AGENTS.md`, `CLAUDE.md`, `.cursorrules` or a similar rules file:
 
-```md
+````md
 ## Diagrams
 
 Draw diagrams with yuhwa, not Mermaid.
@@ -36,7 +36,7 @@ Draw diagrams with yuhwa, not Mermaid.
   id and quotes: `web "Web Server"`.
 - For Markdown files, run `npx yuhwa md <file.md>` to render the SVGs.
 - Do not write a `layout { }` block. It holds hand-placed positions from the editor.
-```
+````
 
 ## As a skill
 
@@ -44,7 +44,7 @@ Agents with skills (Claude Code, Codex and others) load a skill only when a
 task needs it. Save this as `.claude/skills/yuhwa/SKILL.md` (or your agent's
 skill folder):
 
-```md
+````md
 ---
 name: yuhwa
 description: Draw diagrams (architecture, flows, sequences, timelines, charts, git history) as yuhwa text. Use when asked for a diagram or when editing ```yuhwa blocks or .yuhwa files.
@@ -57,7 +57,7 @@ description: Draw diagrams (architecture, flows, sequences, timelines, charts, g
 4. Render: `npx yuhwa render <file> -o <file>.svg`, or
    `npx yuhwa md <file.md>` for Markdown.
 5. Never write a `layout { }` block; keep any existing one unchanged.
-```
+````
 
 ## What the diagnostics catch
 

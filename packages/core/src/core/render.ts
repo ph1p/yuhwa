@@ -221,6 +221,19 @@ function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
   return parts.join('');
 }
 
+/**
+ * Group fills under a label chip that uses the page colour, outermost first:
+ * painted over the chip they make it match the (often translucent) group
+ * behind it instead of punching a page-coloured hole into it.
+ */
+function groupTint(x: number, y: number, e: LaidEdge, L: Layout): string[] {
+  if (e.style.labelBg !== L.theme.background || L.theme.edge.labelStroke) return [];
+  return L.groups
+    .filter((g) => g.style.fill !== 'none' && x >= g.x && x <= g.x + g.w && y >= g.y && y <= g.y + g.h)
+    .sort((a, b) => a.depth - b.depth)
+    .map((g) => g.style.fill);
+}
+
 function renderEdgeLabel(e: LaidEdge, L: Layout): string {
   const lb = e.label!;
   const T = L.theme;
@@ -234,10 +247,10 @@ function renderEdgeLabel(e: LaidEdge, L: Layout): string {
     const y0 = ay - ((lines.length - 1) * lh) / 2;
     const text = lines.map((l, i) => `<tspan x="${f(ax)}" y="${f(y0 + i * lh)}">${esc(l)}</tspan>`).join('');
     const stroke = T.edge.labelStroke;
+    const box = `x="${f(ax - w / 2)}" y="${f(ay - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${stroke ? f(h / 2) : 4}"`;
     parts.push(
-      `<rect x="${f(ax - w / 2)}" y="${f(ay - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${stroke ? f(h / 2) : 4}" fill="${e.style.labelBg}"` +
-        (stroke ? ` stroke="${stroke}" stroke-width="1"` : '') +
-        '/>',
+      `<rect ${box} fill="${e.style.labelBg}"` + (stroke ? ` stroke="${stroke}" stroke-width="1"` : '') + '/>',
+      ...groupTint(ax, ay, e, L).map((fill) => `<rect ${box} fill="${fill}"/>`),
       `<text text-anchor="middle" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" fill="${e.style.text}">${text}</text>`,
     );
   }

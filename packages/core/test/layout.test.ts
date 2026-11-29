@@ -80,3 +80,11 @@ test('interleaved groups with cross edges stay bounded and apart', () => {
   for (let i = 0; i < gs.length; i++)
     for (let j = i + 1; j < gs.length; j++) assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
 });
+
+test('an edge label inside a filled group keeps the group tint behind it', () => {
+  const { svg, layout } = render('group g "G" [blue] {\n  a -> b: calls\n}', { theme: 'midnight' });
+  const fill = layout.groups[0].style.fill;
+  const chip = svg.match(/<rect [^>]*fill="#0d1117"\/>\s*<rect [^>]*fill="([^"]+)"\/>\s*<text[^>]*><tspan[^>]*>calls/);
+  assert.ok(chip, 'label chip followed by a tint rect');
+  assert.equal(chip[1], fill);
+});

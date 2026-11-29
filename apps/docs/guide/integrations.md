@@ -4,20 +4,20 @@ Write diagrams as ` ```yuhwa ` fenced blocks in your Markdown. A build-time
 plugin turns each block into an SVG figure. Readers download no JavaScript, and
 a broken diagram fails the build instead of shipping.
 
-| site generator | setup |
-| --- | --- |
-| [VitePress](#vitepress) | `yuhwa/markdown-it` |
-| [VuePress 2](#vuepress) | `yuhwa/vuepress` |
-| [Astro](#astro-and-starlight), [Starlight](#astro-and-starlight) | `yuhwa/astro` |
-| [Docusaurus](#docusaurus) | `yuhwa/remark` |
-| [Vocs](#vocs) | `yuhwa/remark` |
-| [Nextra](#nextra), [Fumadocs](#fumadocs), any MDX | `yuhwa/remark` |
-| [Rspress](#rspress) | `yuhwa/remark` |
-| [Eleventy](#eleventy), any markdown-it | `yuhwa/markdown-it` |
-| [ironmark](#ironmark) (`.md`, `.mdx`, runtime) | `yuhwa/ironmark` |
-| [Vite apps](#vite-apps) (React, Vue, Svelte, Solid) | `yuhwa/vite` |
+| site generator                                                       | setup                                    |
+| -------------------------------------------------------------------- | ---------------------------------------- |
+| [VitePress](#vitepress)                                              | `yuhwa/markdown-it`                      |
+| [VuePress 2](#vuepress)                                              | `yuhwa/vuepress`                         |
+| [Astro](#astro-and-starlight), [Starlight](#astro-and-starlight)     | `yuhwa/astro`                            |
+| [Docusaurus](#docusaurus)                                            | `yuhwa/remark`                           |
+| [Vocs](#vocs)                                                        | `yuhwa/remark`                           |
+| [Nextra](#nextra), [Fumadocs](#fumadocs), any MDX                    | `yuhwa/remark`                           |
+| [Rspress](#rspress)                                                  | `yuhwa/remark`                           |
+| [Eleventy](#eleventy), any markdown-it                               | `yuhwa/markdown-it`                      |
+| [ironmark](#ironmark) (`.md`, `.mdx`, runtime)                       | `yuhwa/ironmark`                         |
+| [Vite apps](#vite-apps) (React, Vue, Svelte, Solid)                  | `yuhwa/vite`                             |
 | [Docsify](#docsify), [Hugo](#hugo), [Jekyll](#jekyll-and-plain-html) | the [script tag](./embedding#script-tag) |
-| GitHub, GitLab, npm READMEs | [`yuhwa md`](./markdown) |
+| GitHub, GitLab, npm READMEs                                          | [`yuhwa md`](./markdown)                 |
 
 Install once for all of them:
 
@@ -31,8 +31,8 @@ Each ` ```yuhwa ` block becomes:
 
 ```html
 <figure class="yuhwa" data-yuhwa>
-  <img class="yuhwa-svg yuhwa-light" src="data:image/svg+xml,…" alt="Title">
-  <img class="yuhwa-svg yuhwa-dark" src="data:image/svg+xml,…" alt="Title">
+  <img class="yuhwa-svg yuhwa-light" src="data:image/svg+xml,…" alt="Title" />
+  <img class="yuhwa-svg yuhwa-dark" src="data:image/svg+xml,…" alt="Title" />
 </figure>
 ```
 
@@ -53,15 +53,15 @@ Each ` ```yuhwa ` block becomes:
 
 All integrations take the same options:
 
-| option | default | effect |
-| --- | --- | --- |
-| `theme` | `'paper'` | theme for light mode |
-| `darkTheme` | `'midnight'` | theme for dark mode; `false` renders one image |
-| `darkMode` | `'class'` | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS |
-| `output` | `'img'` | `'svg'` inlines the SVG (markdown-it only; not for Vue-based sites) |
-| `strict` | `true` | `false` shows errors under the diagram instead of failing the build |
-| `languages` | `['yuhwa']` | fence languages to render |
-| `snapGrid`, `measure` | | passed to [`render`](../api#render) |
+| option                | default      | effect                                                                                                                |
+| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `theme`               | `'paper'`    | theme for light mode                                                                                                  |
+| `darkTheme`           | `'midnight'` | theme for dark mode; `false` renders one image                                                                        |
+| `darkMode`            | `'class'`    | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS |
+| `output`              | `'img'`      | `'svg'` inlines the SVG (markdown-it only; not for Vue-based sites)                                                   |
+| `strict`              | `true`       | `false` shows errors under the diagram instead of failing the build                                                   |
+| `languages`           | `['yuhwa']`  | fence languages to render                                                                                             |
+| `snapGrid`, `measure` |              | passed to [`render`](../api#render)                                                                                   |
 
 `style.css` switches to dark mode under `.dark`, `[data-theme="dark"]`,
 `[data-mode="dark"]` or `.theme-dark` on any ancestor. That covers the toggles

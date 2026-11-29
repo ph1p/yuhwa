@@ -126,10 +126,10 @@ semantic-release releases from `main` using conventional commits. Both packages 
 
 `scripts/release.mjs` sets the version, builds, packs and publishes. It packs with `pnpm pack`, so `workspace:*` becomes the real version. Never use a plain `npm publish` from a package folder.
 
-| commit type | release |
-| --- | --- |
-| `feat` | minor |
-| `fix`, `perf`, `refactor`, `revert` | patch |
-| `docs`, `chore`, `test`, `ci` | none |
+| commit type                         | release |
+| ----------------------------------- | ------- |
+| `feat`                              | minor   |
+| `fix`, `perf`, `refactor`, `revert` | patch   |
+| `docs`, `chore`, `test`, `ci`       | none    |
 
 `pnpm release:dry` previews the next version.

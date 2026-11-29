@@ -200,6 +200,12 @@ test('legend lists classes, tones and arrows under the diagram', () => {
   assert.ok(legend.area.y >= bottom);
 });
 
+test('a dotted arrow in the legend is an arrow, not a class', () => {
+  const { svg } = render('legend: ..> writes back\na\n');
+  const g = svg.slice(svg.indexOf('class="legend"'));
+  assert.match(g, /^[^>]*>\s*<path [^>]*stroke-dasharray/);
+});
+
 test('variables substitute into labels, props and settings', () => {
   const d = parse(
     '$brand: violet\n$db: "Postgres 16"\ntitle: Shop $brand\na "$db" [tone: $brand]\nb "${db}x"\nc "costs $$5"\n',

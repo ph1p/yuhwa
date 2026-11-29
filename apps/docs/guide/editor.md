@@ -26,8 +26,8 @@ The tabs above the source are files. One diagram can be split over them with
 - Each tab renders with its own settings. A `theme:` in one file does not
   change the others; `export theme: ...` in a shared file does, for every file
   that imports it. The toolbar's theme picker edits the current file.
-- **Templates** with several files open every file as a tab. The *Shop
-  platform* template splits styles, components and the page.
+- **Templates** with several files open every file as a tab. The _Shop
+  platform_ template splits styles, components and the page.
 - `yuhwa edit main.yuhwa` loads every file it imports as a tab. Saving writes
   each changed tab back to its file on disk.
 
@@ -117,11 +117,11 @@ readable.
 The toolbar sets the template, theme, direction and edge curve. It also has
 add, import, reset layout, copy SVG, download, copy as Markdown and share.
 
-| key | action |
-| --- | --- |
-| <kbd>⌘S</kbd> | save (local file mode) |
-| <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd> | undo / redo |
-| <kbd>Esc</kbd> | clear the selection |
+| key                            | action                 |
+| ------------------------------ | ---------------------- |
+| <kbd>⌘S</kbd>                  | save (local file mode) |
+| <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd> | undo / redo            |
+| <kbd>Esc</kbd>                 | clear the selection    |
 
 ## Where positions go
 

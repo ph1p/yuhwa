@@ -36,12 +36,12 @@ The block ends at a line that is only `}`.
 `panels` sets how the graph and the panels line up. The graph comes first.
 `panel-gap` sets the space between them (default 48).
 
-| setting | result |
-| --- | --- |
-| `panels: row` | side by side (default) |
-| `panels: column` | stacked |
-| `panels: grid` | a near-square grid |
-| `panels: wrap` | graph on top, panels in rows as wide as the graph |
+| setting          | result                                            |
+| ---------------- | ------------------------------------------------- |
+| `panels: row`    | side by side (default)                            |
+| `panels: column` | stacked                                           |
+| `panels: grid`   | a near-square grid                                |
+| `panels: wrap`   | graph on top, panels in rows as wide as the graph |
 
 A file without nodes is fine. It is then just its panels:
 
@@ -77,19 +77,19 @@ chart users "Users" [type: line] {
 
 Every panel takes these props for its box, next to its own:
 
-| prop | result |
-| --- | --- |
-| `color: teal` | tints the box, the border and the title |
-| `theme: midnight` | draws this panel in another theme |
-| `background: #0f172a` | box fill (`none` for no fill) |
-| `border: orange` | border colour, a width (`border: 2`) or `none` |
-| `border-width: 2` | border width |
-| `border-style: dashed` | `solid`, `dashed` or `dotted` |
-| `radius: 4` | corner radius |
-| `shadow` | a drop shadow |
-| `frame: false` | no box at all |
-| `edge-color: slate` | colour of the panel's lines: sequence messages, Gantt arrows |
-| `edge-width: 2` | width of those lines |
+| prop                   | result                                                       |
+| ---------------------- | ------------------------------------------------------------ |
+| `color: teal`          | tints the box, the border and the title                      |
+| `theme: midnight`      | draws this panel in another theme                            |
+| `background: #0f172a`  | box fill (`none` for no fill)                                |
+| `border: orange`       | border colour, a width (`border: 2`) or `none`               |
+| `border-width: 2`      | border width                                                 |
+| `border-style: dashed` | `solid`, `dashed` or `dotted`                                |
+| `radius: 4`            | corner radius                                                |
+| `shadow`               | a drop shadow                                                |
+| `frame: false`         | no box at all                                                |
+| `edge-color: slate`    | colour of the panel's lines: sequence messages, Gantt arrows |
+| `edge-width: 2`        | width of those lines                                         |
 
 ```yuhwa
 panels: row
@@ -193,10 +193,10 @@ Nudge an event to add space before it: `roadmap:Q2 40` names the event by its
 
 Each line is `label [color]: number`.
 
-| prop | values |
-| --- | --- |
+| prop   | values                                            |
+| ------ | ------------------------------------------------- |
 | `type` | `bar` (default), `column`, `line`, `pie`, `donut` |
-| `unit` | appended to every value, e.g. `ms` or `%` |
+| `unit` | appended to every value, e.g. `ms` or `%`         |
 
 Bars, columns and lines use the theme accent unless a line sets a colour. Pie and
 donut slices cycle through the palette. For small charts inside a node, use the
@@ -226,25 +226,25 @@ git flow "Release flow" {
 }
 ```
 
-| line | meaning |
-| --- | --- |
-| `commit ["message"] [props]` | a commit on the current branch |
-| `branch name [from X] [props]` | create a branch and switch to it; `X` is a branch, a commit id or a tag (default: the current commit) |
-| `checkout -b name` / `switch -c name` | the same as `branch name` |
-| `checkout name` / `switch name` | switch to an existing branch |
-| `merge name ["message"] [props]` | a merge commit with two parents; the message defaults to `Merge name` |
-| `cherry-pick X ["message"] [props]` | copy commit `X` (id, tag or branch head) onto the current branch |
-| `tag v1` | tag the current commit |
+| line                                  | meaning                                                                                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `commit ["message"] [props]`          | a commit on the current branch                                                                        |
+| `branch name [from X] [props]`        | create a branch and switch to it; `X` is a branch, a commit id or a tag (default: the current commit) |
+| `checkout -b name` / `switch -c name` | the same as `branch name`                                                                             |
+| `checkout name` / `switch name`       | switch to an existing branch                                                                          |
+| `merge name ["message"] [props]`      | a merge commit with two parents; the message defaults to `Merge name`                                 |
+| `cherry-pick X ["message"] [props]`   | copy commit `X` (id, tag or branch head) onto the current branch                                      |
+| `tag v1`                              | tag the current commit                                                                                |
 
 Commit and merge props:
 
-| prop | result |
-| --- | --- |
-| `tag: v1` | a tag pill above the commit |
-| `id: a1b2c3` | names the commit for `from` and `cherry-pick`; shown with `direction: down` |
-| `type: highlight` / `[highlight]` | a filled square, for the commit that matters |
-| `type: reverse` / `[reverse]` | a crossed circle, for a revert |
-| a colour, like `[red]` | colour of this commit |
+| prop                              | result                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| `tag: v1`                         | a tag pill above the commit                                                 |
+| `id: a1b2c3`                      | names the commit for `from` and `cherry-pick`; shown with `direction: down` |
+| `type: highlight` / `[highlight]` | a filled square, for the commit that matters                                |
+| `type: reverse` / `[reverse]`     | a crossed circle, for a revert                                              |
+| a colour, like `[red]`            | colour of this commit                                                       |
 
 Branch props: a colour, `label: "1.x"` (shown instead of the name) and
 `order: 2` (moves the lane; lanes otherwise follow creation order).
@@ -267,11 +267,11 @@ git hotfix "Hotfix on a release branch" {
 }
 ```
 
-| header prop | result |
-| --- | --- |
-| `main: trunk` | name of the first branch |
-| `direction: down` | top to bottom like `git log --graph`, with branch names at their heads (`vertical` is the old spelling) |
-| `direction: right` | left to right (default) |
+| header prop        | result                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `main: trunk`      | name of the first branch                                                                                |
+| `direction: down`  | top to bottom like `git log --graph`, with branch names at their heads (`vertical` is the old spelling) |
+| `direction: right` | left to right (default)                                                                                 |
 
 ```yuhwa
 theme: midnight
@@ -298,13 +298,13 @@ history by a distance along the axis that part moves on, so a nudge keeps
 its meaning when you switch `direction`. Positive moves right on the time
 axis (down with `direction: down`) and away from `main` across it:
 
-| part | what moves |
-| --- | --- |
-| `feat` | the lane of branch `feat`, and every lane after it |
+| part                | what moves                                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feat`              | the lane of branch `feat`, and every lane after it                                                                                                                                                                    |
 | `v1.0`, `fix`, `c3` | one commit, and every commit after it, along the time axis; named by `id`, else its first tag, else its position (`c1` is the first). A branch name wins: a commit with the same id or tag falls back to its position |
-| `c5^1` | the bend into commit `c5` from its parent on another lane (where a branch starts), along the time axis |
-| `c5^2` | the bend into merge `c5` from the merged branch |
-| `c5^pick` | the dashed cherry-pick line to `c5`, in both directions: two numbers, `DX DY` |
+| `c5^1`              | the bend into commit `c5` from its parent on another lane (where a branch starts), along the time axis                                                                                                                |
+| `c5^2`              | the bend into merge `c5` from the merged branch                                                                                                                                                                       |
+| `c5^pick`           | the dashed cherry-pick line to `c5`, in both directions: two numbers, `DX DY`                                                                                                                                         |
 
 ```yuhwa
 git flow "Release flow" {
@@ -350,12 +350,12 @@ outline pastes as is. A trailing colour tints a node and its subtree; branches
 without one take the next palette colour. `[shape: box | pill | plain | circle]`
 changes one node's look.
 
-| header prop | result |
-| --- | --- |
-| `layout: both` | branches on both sides of the root (default) |
-| `layout: right` / `left` | all branches on one side |
-| `layout: down` | an org-chart style tree |
-| `colors: mono` | no automatic branch colours |
+| header prop              | result                                       |
+| ------------------------ | -------------------------------------------- |
+| `layout: both`           | branches on both sides of the root (default) |
+| `layout: right` / `left` | all branches on one side                     |
+| `layout: down`           | an org-chart style tree                      |
+| `colors: mono`           | no automatic branch colours                  |
 
 ## Gantt
 
@@ -379,33 +379,33 @@ tasks. Leave it out and the task starts where the one above ends. The length
 is `3h`, `5d`, `2w` or an end date. Dependency arrows are drawn for you, and a
 cycle or an unknown task gets a warning instead of a wrong chart.
 
-| task prop | result |
-| --- | --- |
-| a colour, like `[green]` | bar colour |
-| `done` | muted bar and a ✓ |
-| `active` | the open work is striped |
-| `crit` | red outline |
-| `milestone` | a diamond, no length |
-| `progress: 60%` | fills that share of the bar |
-| `owner: ana` | a note after the bar |
+| task prop                | result                      |
+| ------------------------ | --------------------------- |
+| a colour, like `[green]` | bar colour                  |
+| `done`                   | muted bar and a ✓           |
+| `active`                 | the open work is striped    |
+| `crit`                   | red outline                 |
+| `milestone`              | a diamond, no length        |
+| `progress: 60%`          | fills that share of the bar |
+| `owner: ana`             | a note after the bar        |
 
 `--- Section ---` (or `section Name`) starts a group of rows, with a summary
 bar over its tasks. `--- Build [teal] ---` colours the section and every task
 in it that has no colour of its own.
 
-| header prop | values |
-| --- | --- |
-| `today` | a date or `now`: a marker line with a tag |
-| `scale` | `day`, `week` or `month` (default: fits the range) |
-| `bars` | `soft` (default), `solid`, `outline` or `thin` |
-| `labels` | `left` (a label column, default) or `bar` (names on the bars) |
-| `notes` | `length` (default), `dates` or `none`: what a bar says |
-| `density` | `compact`, `normal` or `loose` row height |
-| `arrows` | `elbow` (default), `curved` or `hide` |
-| `rows` | `striped` (default) or `plain` |
-| `grid` | `show` (default) or `none`: the tick lines |
-| `summary` | `show` (default) or `hide`: the section bars |
-| `weekends` | `show` shades Saturdays and Sundays |
+| header prop | values                                                        |
+| ----------- | ------------------------------------------------------------- |
+| `today`     | a date or `now`: a marker line with a tag                     |
+| `scale`     | `day`, `week` or `month` (default: fits the range)            |
+| `bars`      | `soft` (default), `solid`, `outline` or `thin`                |
+| `labels`    | `left` (a label column, default) or `bar` (names on the bars) |
+| `notes`     | `length` (default), `dates` or `none`: what a bar says        |
+| `density`   | `compact`, `normal` or `loose` row height                     |
+| `arrows`    | `elbow` (default), `curved` or `hide`                         |
+| `rows`      | `striped` (default) or `plain`                                |
+| `grid`      | `show` (default) or `none`: the tick lines                    |
+| `summary`   | `show` (default) or `hide`: the section bars                  |
+| `weekends`  | `show` shades Saturdays and Sundays                           |
 
 Elbow arrows run along the gap between rows, so they never cross a label.
 A label that does not fit on its bar goes after it.
@@ -505,13 +505,13 @@ api -> db: SQL
 
 Where the files come from depends on where you render:
 
-| where | how |
-| --- | --- |
-| CLI, `yuhwa md` | from disk, relative to the input file |
-| VitePress fence (these docs) | from disk at build time |
-| `<yuhwa-diagram src="...">` | fetched next to the `src` file before rendering ([embedding](./embedding#imports)) |
-| visual editor | from the editor's other file tabs ([editor](./editor#files)) |
-| JavaScript | pass `resolve` and `file`, see the [API](../api#render) |
+| where                        | how                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| CLI, `yuhwa md`              | from disk, relative to the input file                                              |
+| VitePress fence (these docs) | from disk at build time                                                            |
+| `<yuhwa-diagram src="...">`  | fetched next to the `src` file before rendering ([embedding](./embedding#imports)) |
+| visual editor                | from the editor's other file tabs ([editor](./editor#files))                       |
+| JavaScript                   | pass `resolve` and `file`, see the [API](../api#render)                            |
 
 ### Exports and selective imports
 

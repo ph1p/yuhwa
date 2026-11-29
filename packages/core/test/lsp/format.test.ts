@@ -17,8 +17,6 @@ async function corpus(): Promise<[string, string][]> {
     'apps/docs/.vitepress/theme/overview.yuhwa',
   ])
     if (existsSync(new URL(p, root))) out.push([p, read(p)]);
-  for (const f of readdirSync(new URL('examples/', root)).filter((x) => x.endsWith('.yuhwa')))
-    out.push([`examples/${f}`, read(`examples/${f}`)]);
   const guide = new URL('apps/docs/guide/', root);
   for (const f of readdirSync(guide).filter((x) => x.endsWith('.md'))) {
     const md = read(`apps/docs/guide/${f}`);

@@ -34,9 +34,7 @@ holds the whole API:
 The same script defines `<yuhwa-diagram>`:
 
 ```html
-<yuhwa-diagram theme="pastel">
-  web "Web" -> api "API" -> db "DB" [shape: cylinder]
-</yuhwa-diagram>
+<yuhwa-diagram theme="pastel"> web "Web" -> api "API" -> db "DB" [shape: cylinder] </yuhwa-diagram>
 
 <yuhwa-diagram src="docs/architecture.yuhwa"></yuhwa-diagram>
 ```
@@ -87,8 +85,8 @@ setups for VitePress, VuePress, Astro, Starlight, Docusaurus, Vocs, Nextra and
 more. See [Docs sites and frameworks](./integrations).
 
 ```js
-import yuhwa from 'yuhwa/markdown-it';   // md.use(yuhwa)
-import remarkYuhwa from 'yuhwa/remark';   // remarkPlugins: [remarkYuhwa]
+import yuhwa from 'yuhwa/markdown-it'; // md.use(yuhwa)
+import remarkYuhwa from 'yuhwa/remark'; // remarkPlugins: [remarkYuhwa]
 ```
 
 ## Image URLs
@@ -106,15 +104,15 @@ npx yuhwa url diagram.yuhwa   # prints the image URL for a file
 ![flow](http://localhost:4749/yuhwa/svg/eNpLVNC1U0gCEckADtgCfQ)
 ```
 
-| route | input |
-| --- | --- |
-| `GET /svg?src=…&theme=…` | URL-encoded source |
-| `GET /svg/<base64url>` | base64url source, optional `.svg` suffix |
-| `GET /yuhwa/svg/<deflate+base64url>` | compressed source, [Kroki](https://kroki.io)-compatible |
-| `POST /svg` | source as the body |
-| `POST /check` | source as the body; returns `{ ok, format, diagnostics }` |
-| `GET /llms.txt`, `GET /guide` | language reference |
-| `GET /health` | `{ "ok": true }` |
+| route                                | input                                                     |
+| ------------------------------------ | --------------------------------------------------------- |
+| `GET /svg?src=…&theme=…`             | URL-encoded source                                        |
+| `GET /svg/<base64url>`               | base64url source, optional `.svg` suffix                  |
+| `GET /yuhwa/svg/<deflate+base64url>` | compressed source, [Kroki](https://kroki.io)-compatible   |
+| `POST /svg`                          | source as the body                                        |
+| `POST /check`                        | source as the body; returns `{ ok, format, diagnostics }` |
+| `GET /llms.txt`, `GET /guide`        | language reference                                        |
+| `GET /health`                        | `{ "ok": true }`                                          |
 
 A POST body is the raw source, a JSON object `{ "source": "…" }` (with
 `content-type: application/json`) or a form field `source=…`. `?theme=` works

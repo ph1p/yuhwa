@@ -261,22 +261,22 @@ theme in place.
 Colours take a palette name (`orange`), which picks a shade that suits the
 role, or any CSS colour. `yuhwa check` warns on unknown keys and colours.
 
-| key | sets |
-| --- | --- |
-| `base` | the theme to start from (default `paper`) |
-| `dark` | `true` for a dark theme: palette colours pick dark shades |
-| `background` | page colour, or `none` |
-| `font` | font family; `mono` and `sans` are shortcuts, a name with "mono" in it switches to monospace |
-| `font-size` | base text size in px |
-| `node-fill` `node-stroke` `node-text` `node-sub` | box fill, border, label and second line |
-| `group-fill` `group-stroke` `group-text` | group background (or `none`), border and label |
-| `group-border` | group border style: `solid`, `dashed` or `dotted` |
-| `edge-color` `edge-text` `label-bg` | lines, edge labels, the background behind edge labels |
-| `title-color` | title and panel headings |
-| `accent` | code spans, chips and highlights |
-| `radius` `stroke-width` `edge-width` | corner radius, box border and line width in px |
-| `shadow` | box shadow colour, or `none` |
-| `grid` | background grid colour, or `none` |
+| key                                              | sets                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `base`                                           | the theme to start from (default `paper`)                                                    |
+| `dark`                                           | `true` for a dark theme: palette colours pick dark shades                                    |
+| `background`                                     | page colour, or `none`                                                                       |
+| `font`                                           | font family; `mono` and `sans` are shortcuts, a name with "mono" in it switches to monospace |
+| `font-size`                                      | base text size in px                                                                         |
+| `node-fill` `node-stroke` `node-text` `node-sub` | box fill, border, label and second line                                                      |
+| `group-fill` `group-stroke` `group-text`         | group background (or `none`), border and label                                               |
+| `group-border`                                   | group border style: `solid`, `dashed` or `dotted`                                            |
+| `edge-color` `edge-text` `label-bg`              | lines, edge labels, the background behind edge labels                                        |
+| `title-color`                                    | title and panel headings                                                                     |
+| `accent`                                         | code spans, chips and highlights                                                             |
+| `radius` `stroke-width` `edge-width`             | corner radius, box border and line width in px                                               |
+| `shadow`                                         | box shadow colour, or `none`                                                                 |
+| `grid`                                           | background grid colour, or `none`                                                            |
 
 ### Sharing a theme
 

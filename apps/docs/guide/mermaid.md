@@ -26,37 +26,37 @@ yuhwa convert flow.mmd -o flow.yuhwa
 
 ### What converts
 
-| Mermaid | yuhwa |
-| --- | --- |
-| `graph`, `flowchart` | nodes, edges and groups |
-| `stateDiagram`, `stateDiagram-v2` | nodes and groups. `[*]`, fork, join and choice states get small classes such as `.state-start`. Composite states become groups |
-| `classDiagram` | card nodes (attributes, `---`, methods). Inheritance, composition and dependency become edges with `head`/`tail` markers. Cardinalities become the edge caption. Namespaces become groups |
-| `erDiagram` | an entity block becomes a node with a `type \| name \| keys \| comment` table. A relationship becomes an edge with the cardinality as caption |
-| `sequenceDiagram` | `sequence` panel |
-| `timeline` | `timeline` panel |
-| `gitGraph` | `git` panel |
-| `pie` | `chart` panel, `type: pie` |
-| `xychart-beta` | `chart` panel, bar or line |
-| `journey` | `chart` panel, one column per task score, coloured by score |
-| `mindmap` | `mindmap` panel |
-| `gantt` | `gantt` panel |
-| `quadrantChart` | `quadrant` panel |
-| `kanban` | `kanban` panel |
+| Mermaid                           | yuhwa                                                                                                                                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `graph`, `flowchart`              | nodes, edges and groups                                                                                                                                                                   |
+| `stateDiagram`, `stateDiagram-v2` | nodes and groups. `[*]`, fork, join and choice states get small classes such as `.state-start`. Composite states become groups                                                            |
+| `classDiagram`                    | card nodes (attributes, `---`, methods). Inheritance, composition and dependency become edges with `head`/`tail` markers. Cardinalities become the edge caption. Namespaces become groups |
+| `erDiagram`                       | an entity block becomes a node with a `type \| name \| keys \| comment` table. A relationship becomes an edge with the cardinality as caption                                             |
+| `sequenceDiagram`                 | `sequence` panel                                                                                                                                                                          |
+| `timeline`                        | `timeline` panel                                                                                                                                                                          |
+| `gitGraph`                        | `git` panel                                                                                                                                                                               |
+| `pie`                             | `chart` panel, `type: pie`                                                                                                                                                                |
+| `xychart-beta`                    | `chart` panel, bar or line                                                                                                                                                                |
+| `journey`                         | `chart` panel, one column per task score, coloured by score                                                                                                                               |
+| `mindmap`                         | `mindmap` panel                                                                                                                                                                           |
+| `gantt`                           | `gantt` panel                                                                                                                                                                             |
+| `quadrantChart`                   | `quadrant` panel                                                                                                                                                                          |
+| `kanban`                          | `kanban` panel                                                                                                                                                                            |
 
 The `gantt`, `quadrant` and `kanban` panels come from plugins. Register a
 plugin with `use()` before you render its panel.
 
 Flowchart details:
 
-| Mermaid | yuhwa |
-| --- | --- |
-| `TD` `TB` `LR` `RL` `BT` | `direction` |
-| `A[x]` `A(x)` | default shape |
+| Mermaid                                             | yuhwa                                                   |
+| --------------------------------------------------- | ------------------------------------------------------- |
+| `TD` `TB` `LR` `RL` `BT`                            | `direction`                                             |
+| `A[x]` `A(x)`                                       | default shape                                           |
 | `A{x}` `A{{x}}` `A[(x)]` `A((x))` `A([x])` `A[/x/]` | diamond, hexagon, cylinder, circle, pill, parallelogram |
-| `-->` `---` `-.->` `==>` `<-->` | `->` `--` `..>` `=>` `<->` |
-| `-->\|label\|` and `-- label -->` | edge label |
-| `subgraph id [Title] … end` | `group` |
-| `classDef`, `class`, `:::name`, `style` | classes and props |
+| `-->` `---` `-.->` `==>` `<-->`                     | `->` `--` `..>` `=>` `<->`                              |
+| `-->\|label\|` and `-- label -->`                   | edge label                                              |
+| `subgraph id [Title] … end`                         | `group`                                                 |
+| `classDef`, `class`, `:::name`, `style`             | classes and props                                       |
 
 Mermaid `style` and `classDef` colours pass through: `fill` and `stroke` keep
 their hex or `rgb()` value. Mermaid's `color` is the text colour, so it becomes
@@ -91,19 +91,19 @@ other C4 types, `requirementDiagram`, `packet-beta`, `block-beta`,
 
 ### What yuhwa does better
 
-| Mermaid | yuhwa |
-| --- | --- |
-| styles repeat on every node, or need `classDef` plus `class` lines | `.svc [blue]` once, `.primary .svc [bold]` to extend |
-| colours are CSS strings per diagram type | one palette everywhere: `[red]`, `[color: teal]`, or a hex, `rgb()` or `hsl()` value |
-| no variables | `$brand: violet`, then `color: $brand` anywhere |
-| no reuse of node patterns | `def service(id, label) { … }`, then `service(cart, "Cart")` |
-| one file per diagram | `import`, with `export` lists and `import { a as b }` |
-| one diagram type per block | a graph and any number of panels (sequence, chart, git, gantt, …) in one file |
-| positions cannot be fixed | drag in the editor; positions land in a `layout { }` block |
-| a gantt task needs an id and a date format | `design "Design": 2024-01-01, 10d`, and the next task follows on its own |
-| kanban metadata is a YAML-like `@{ }` block | chips: `- Fix login [owner: ana, priority: high]` |
-| a class or ER diagram is its own syntax | they are ordinary nodes, so classes, groups and themes apply |
-| errors stop the render | warnings with line numbers and *did you mean* hints; the rest still renders |
+| Mermaid                                                            | yuhwa                                                                                |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| styles repeat on every node, or need `classDef` plus `class` lines | `.svc [blue]` once, `.primary .svc [bold]` to extend                                 |
+| colours are CSS strings per diagram type                           | one palette everywhere: `[red]`, `[color: teal]`, or a hex, `rgb()` or `hsl()` value |
+| no variables                                                       | `$brand: violet`, then `color: $brand` anywhere                                      |
+| no reuse of node patterns                                          | `def service(id, label) { … }`, then `service(cart, "Cart")`                         |
+| one file per diagram                                               | `import`, with `export` lists and `import { a as b }`                                |
+| one diagram type per block                                         | a graph and any number of panels (sequence, chart, git, gantt, …) in one file        |
+| positions cannot be fixed                                          | drag in the editor; positions land in a `layout { }` block                           |
+| a gantt task needs an id and a date format                         | `design "Design": 2024-01-01, 10d`, and the next task follows on its own             |
+| kanban metadata is a YAML-like `@{ }` block                        | chips: `- Fix login [owner: ana, priority: high]`                                    |
+| a class or ER diagram is its own syntax                            | they are ordinary nodes, so classes, groups and themes apply                         |
+| errors stop the render                                             | warnings with line numbers and _did you mean_ hints; the rest still renders          |
 
 ## JSON
 
@@ -122,9 +122,7 @@ prop.
     { "id": "api", "label": "API", "group": "core", "class": "svc", "sub": "Node 22" },
     { "id": "db", "label": "Postgres", "shape": "cylinder" }
   ],
-  "edges": [
-    { "from": "api", "to": ["db", "cache"], "label": "read", "arrow": "-->" }
-  ]
+  "edges": [{ "from": "api", "to": ["db", "cache"], "label": "read", "arrow": "-->" }]
 }
 ```
 

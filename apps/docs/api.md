@@ -11,19 +11,19 @@ import { render } from 'yuhwa';
 The package is ESM with TypeScript types. The core has no DOM access and no
 dependencies.
 
-| import | contents |
-| --- | --- |
-| `yuhwa` | the core API below |
-| `yuhwa/browser` | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element |
-| `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa` |
-| `yuhwa/markdown-it` | markdown-it plugin (VitePress, Eleventy, Slidev) |
-| `yuhwa/remark` | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX) |
-| `yuhwa/astro` | Astro and Starlight integration |
-| `yuhwa/vuepress` | VuePress 2 plugin |
-| `yuhwa/vite` | Vite plugin: `import svg from './x.yuhwa'` |
-| `yuhwa/lsp` | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser) |
-| `yuhwa/style.css` | light/dark switching for the docs plugins |
-| `yuhwa/llms.txt` | the language reference as text |
+| import                | contents                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `yuhwa`               | the core API below                                                                                                        |
+| `yuhwa/browser`       | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element                                            |
+| `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa`                                                                    |
+| `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy, Slidev)                                                                          |
+| `yuhwa/remark`        | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX)                                                          |
+| `yuhwa/astro`         | Astro and Starlight integration                                                                                           |
+| `yuhwa/vuepress`      | VuePress 2 plugin                                                                                                         |
+| `yuhwa/vite`          | Vite plugin: `import svg from './x.yuhwa'`                                                                                |
+| `yuhwa/lsp`           | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser) |
+| `yuhwa/style.css`     | light/dark switching for the docs plugins                                                                                 |
+| `yuhwa/llms.txt`      | the language reference as text                                                                                            |
 
 The docs plugins are described in [Docs sites and frameworks](./guide/integrations).
 
@@ -44,23 +44,23 @@ flowchart, a JSON string or a JSON object. `render` never throws on bad input.
 
 ```ts
 interface Options {
-  theme?: string;              // overrides the theme: setting
-  measure?: Measure;           // text width function, see below
-  idPrefix?: string;           // prefix for ids inside the SVG
-  interactive?: boolean;       // wide hit areas and data attributes for editors
-  width?: number | string;     // fixed width attribute
-  transparent?: boolean;       // no background rect
+  theme?: string; // overrides the theme: setting
+  measure?: Measure; // text width function, see below
+  idPrefix?: string; // prefix for ids inside the SVG
+  interactive?: boolean; // wide hit areas and data attributes for editors
+  width?: number | string; // fixed width attribute
+  transparent?: boolean; // no background rect
   resolve?: (path: string) => string | undefined; // reads import "..." targets
-  file?: string;               // path of this source; imports resolve against it
+  file?: string; // path of this source; imports resolve against it
 }
 
 interface Result {
-  svg: string;                 // self-contained SVG markup
-  source: string;              // yuhwa source (converted for Mermaid and JSON)
+  svg: string; // self-contained SVG markup
+  source: string; // yuhwa source (converted for Mermaid and JSON)
   format: 'yuhwa' | 'mermaid' | 'json';
-  diagram: Diagram;            // parsed model
-  layout: Layout;              // positions of every node, group and edge
-  diagnostics: Diagnostic[];   // { line, severity: 'error' | 'warning', message }
+  diagram: Diagram; // parsed model
+  layout: Layout; // positions of every node, group and edge
+  diagnostics: Diagnostic[]; // { line, severity: 'error' | 'warning', message }
 }
 ```
 
@@ -84,6 +84,7 @@ const source = await (await fetch(file)).text();
 const files = await fetchImports(source, file);
 render(source, { file, resolve: (p) => files[p] });
 ```
+
 `resolve` is synchronous. URLs are passed through unchanged, so a resolver can
 also serve prefetched remote files.
 
@@ -104,7 +105,7 @@ picks `paper` or `midnight` to match the reader's colour scheme.
 ```ts
 import { parse, layout, renderSvg } from 'yuhwa';
 
-const diagram = parse(source);          // Diagram, with diagnostics
+const diagram = parse(source); // Diagram, with diagnostics
 const positions = layout(diagram, opts); // Layout
 const svg = renderSvg(diagram, positions, opts);
 ```
@@ -112,18 +113,18 @@ const svg = renderSvg(diagram, positions, opts);
 The `Diagram` holds everything the source declared, after imports,
 variables and components are applied:
 
-| field | contents |
-| --- | --- |
-| `settings`, `classes` | top-level settings and class props |
-| `nodes`, `edges`, `groups`, `panels` | the declarations, each with a `ref` to its source line |
-| `layout` | the `layout { }` overrides |
-| `imports` | resolved paths of imported files, in order |
-| `vars` | `$name` values, by name without the `$` |
-| `defs` | components: `{ name, params: { name, default? }[], body }` |
-| `exports` | names after `export`, when the file has any |
-| `sharedSettings` | settings the file exports (`export theme: midnight`) |
-| `data` | what plugin statements parsed, keyed by plugin |
-| `diagnostics` | errors and warnings with line numbers |
+| field                                | contents                                                   |
+| ------------------------------------ | ---------------------------------------------------------- |
+| `settings`, `classes`                | top-level settings and class props                         |
+| `nodes`, `edges`, `groups`, `panels` | the declarations, each with a `ref` to its source line     |
+| `layout`                             | the `layout { }` overrides                                 |
+| `imports`                            | resolved paths of imported files, in order                 |
+| `vars`                               | `$name` values, by name without the `$`                    |
+| `defs`                               | components: `{ name, params: { name, default? }[], body }` |
+| `exports`                            | names after `export`, when the file has any                |
+| `sharedSettings`                     | settings the file exports (`export theme: midnight`)       |
+| `data`                               | what plugin statements parsed, keyed by plugin             |
+| `diagnostics`                        | errors and warnings with line numbers                      |
 
 A `ref` with `generated: true` points at a line that a component call or a
 variable expanded. `setProp` does not edit such a line; it appends an
@@ -138,18 +139,18 @@ rendering. It returns `{ source, format, diagnostics }`. `fromMermaid` and
 These helpers change source text in place and keep the user's formatting.
 The visual editor uses them.
 
-| function | does |
-| --- | --- |
-| `setProp(source, { kind, id }, key, value)` | set or remove (`null`) a prop on a node, edge or group |
-| `setSetting(source, key, value)` | set or remove a top-level setting |
-| `writeLayout(source, overrides)` | replace the `layout { }` block |
-| `formatLayout(overrides)` | the `layout { }` block as text |
-| `setLabel(source, target, text)` | change the label of a node, edge or group |
-| `setPartTone(source, panelId, partId, tone)` | colour one panel part; `null` removes the colour |
-| `editPart(source, panelId, edit)` | set a field on a panel part, move, add or remove it; returns `{ source, id }` with the part's id afterwards |
-| `parseProps(text)` / `serializeProps(props)` | read and write `[key: value]` lists |
-| `splitTrailingProps(text)` / `setTrailingProp(line, key, value)` | read and change the `[props]` that end a line |
-| `setLineProp(line, head, key, value, accept?)` | change one prop on a panel line whose `[props]` sit before the colon or at the end; `onlyColor` is the `accept` for lines that end in free text |
+| function                                                         | does                                                                                                                                            |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setProp(source, { kind, id }, key, value)`                      | set or remove (`null`) a prop on a node, edge or group                                                                                          |
+| `setSetting(source, key, value)`                                 | set or remove a top-level setting                                                                                                               |
+| `writeLayout(source, overrides)`                                 | replace the `layout { }` block                                                                                                                  |
+| `formatLayout(overrides)`                                        | the `layout { }` block as text                                                                                                                  |
+| `setLabel(source, target, text)`                                 | change the label of a node, edge or group                                                                                                       |
+| `setPartTone(source, panelId, partId, tone)`                     | colour one panel part; `null` removes the colour                                                                                                |
+| `editPart(source, panelId, edit)`                                | set a field on a panel part, move, add or remove it; returns `{ source, id }` with the part's id afterwards                                     |
+| `parseProps(text)` / `serializeProps(props)`                     | read and write `[key: value]` lists                                                                                                             |
+| `splitTrailingProps(text)` / `setTrailingProp(line, key, value)` | read and change the `[props]` that end a line                                                                                                   |
+| `setLineProp(line, head, key, value, accept?)`                   | change one prop on a panel line whose `[props]` sit before the colon or at the end; `onlyColor` is the `accept` for lines that end in free text |
 
 ## Markdown
 
@@ -179,19 +180,19 @@ use(myPlugin);
 registry.rows.map((r) => r.kind); // every registered row kind
 ```
 
-| export | contents |
-| --- | --- |
-| `use(...plugins)` | registers plugins; a name already registered is skipped |
-| `registry` | `plugins`, `rows`, `frames` and `panels` (both `Map`s) and `decorations` |
-| `builtins`, `themes`, `charts`, `tables`, `frames`, `footer`, `sequence`, `timeline`, `chart`, `git` | the built-in plugins |
-| `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx` | plugin types |
-| `perPass(fn)` | caches a panel's geometry for one layout pass, see [Panel kinds](./guide/plugins#working-out-the-geometry-once) |
-| `recolor(fn)` | an `editPart` for panels whose parts only take a colour |
-| `renderHead`, `dashFor`, `lineStyle` | edge ends and dash patterns, shared with graph edges |
-| `joinPath(from, rel)` | how import paths are resolved, for custom resolvers |
-| `parseInline`, `segsW`, `renderSegs`, `tspans` | inline markup helpers for rows |
-| `createTheme(name, keys, base?)` | builds a `Theme` from the [theme keys](./guide/themes#your-own-theme), for `use({ themes: [...] })` |
-| `registerTheme`, `ramp`, `RAMPS`, `ThemeInput` | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out |
+| export                                                                                               | contents                                                                                                        |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `use(...plugins)`                                                                                    | registers plugins; a name already registered is skipped                                                         |
+| `registry`                                                                                           | `plugins`, `rows`, `frames` and `panels` (both `Map`s) and `decorations`                                        |
+| `builtins`, `themes`, `charts`, `tables`, `frames`, `footer`, `sequence`, `timeline`, `chart`, `git` | the built-in plugins                                                                                            |
+| `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx`   | plugin types                                                                                                    |
+| `perPass(fn)`                                                                                        | caches a panel's geometry for one layout pass, see [Panel kinds](./guide/plugins#working-out-the-geometry-once) |
+| `recolor(fn)`                                                                                        | an `editPart` for panels whose parts only take a colour                                                         |
+| `renderHead`, `dashFor`, `lineStyle`                                                                 | edge ends and dash patterns, shared with graph edges                                                            |
+| `joinPath(from, rel)`                                                                                | how import paths are resolved, for custom resolvers                                                             |
+| `parseInline`, `segsW`, `renderSegs`, `tspans`                                                       | inline markup helpers for rows                                                                                  |
+| `createTheme(name, keys, base?)`                                                                     | builds a `Theme` from the [theme keys](./guide/themes#your-own-theme), for `use({ themes: [...] })`             |
+| `registerTheme`, `ramp`, `RAMPS`, `ThemeInput`                                                       | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out                               |
 
 ## Text measuring
 
@@ -214,13 +215,13 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 
 ## Constants
 
-| export | contents |
-| --- | --- |
+| export                                             | contents                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `THEMES`, `THEME_NAMES`, `getTheme(name, custom?)` | theme objects and names; pass `diagram.themes` to resolve themes defined in the file |
-| `themeNames(custom?)` | built-in names plus the given custom ones |
-| `THEME_KEYS` | the keys a `theme` block takes, with descriptions |
-| `TONES` | tone names |
-| `SHAPES` | node shape names |
-| `KNOWN_SETTINGS` | setting keys |
-| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS` | known prop names per element |
-| `GUIDE` | the language reference (same as `yuhwa guide`) |
+| `themeNames(custom?)`                              | built-in names plus the given custom ones                                            |
+| `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                    |
+| `TONES`                                            | tone names                                                                           |
+| `SHAPES`                                           | node shape names                                                                     |
+| `KNOWN_SETTINGS`                                   | setting keys                                                                         |
+| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                         |
+| `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                       |

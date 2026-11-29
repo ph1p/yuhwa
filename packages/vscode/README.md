@@ -11,12 +11,12 @@ The language server (`yuhwa-lsp`, from the `yuhwa` package) is bundled.
 
 ## Settings
 
-| setting | what it does |
-| --- | --- |
-| `yuhwa.server.path` | a `yuhwa-lsp` to run instead of the bundled one |
-| `yuhwa.trace.server` | log the messages to and from the server |
+| setting              | what it does                                    |
+| -------------------- | ----------------------------------------------- |
+| `yuhwa.server.path`  | a `yuhwa-lsp` to run instead of the bundled one |
+| `yuhwa.trace.server` | log the messages to and from the server         |
 
-*yuhwa: Restart language server* restarts it.
+_yuhwa: Restart language server_ restarts it.
 
 ## Install from source
 
@@ -29,6 +29,6 @@ code --install-extension packages/vscode/yuhwa.vsix
 ```
 
 Cursor: `cursor --install-extension`. VSCodium: `codium --install-extension`.
-Or *Extensions › … › Install from VSIX…*.
+Or _Extensions › … › Install from VSIX…_.
 
 MIT

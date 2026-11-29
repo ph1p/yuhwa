@@ -27,6 +27,7 @@ renderers. An image reference follows it:
 <!--yuhwa readme-1
 a "Client" -> b "Server": HTTPS
 -->
+
 ![readme-1](diagrams/readme-1.svg)
 ```
 
@@ -35,11 +36,11 @@ again. Only the SVG and the image line change.
 
 ## Options
 
-| option | effect |
-| --- | --- |
-| `--dark` | also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
-| `--keep-fences` | keeps the fenced block visible and adds the image below it |
-| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`) |
+| option          | effect                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `--dark`        | also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
+| `--keep-fences` | keeps the fenced block visible and adds the image below it                              |
+| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                   |
 
 Name a block with `<!--yuhwa my-name` to get a stable file name.
 

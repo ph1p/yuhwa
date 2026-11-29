@@ -23,14 +23,14 @@ For every other editor:
 2. Add the snippet for your editor from below. They all say the same three
    things:
 
-   | what | value |
-   | --- | --- |
-   | command | `yuhwa-lsp --stdio` |
-   | file extension | `.yuhwa` |
-   | language id | `yuhwa` |
+   | what           | value               |
+   | -------------- | ------------------- |
+   | command        | `yuhwa-lsp --stdio` |
+   | file extension | `.yuhwa`            |
+   | language id    | `yuhwa`             |
 
 3. Open a `.yuhwa` file and type `a [color: bleu]`. A warning with the quick
-   fix *blue* should appear. If nothing happens, see
+   fix _blue_ should appear. If nothing happens, see
    [Troubleshooting](#troubleshooting).
 
 Without a global install, use `npx -y -p yuhwa yuhwa-lsp --stdio` as the
@@ -54,10 +54,10 @@ For Cursor use `cursor --install-extension`, for VSCodium `codium
 --install-extension`. Or open the Extensions view, choose **…** ›
 **Install from VSIX…** and pick the file.
 
-| setting | what it does |
-| --- | --- |
-| `yuhwa.server.path` | a `yuhwa-lsp` to run instead of the bundled one |
-| `yuhwa.trace.server` | `messages` or `verbose` logs the traffic to the *yuhwa* output channel |
+| setting              | what it does                                                           |
+| -------------------- | ---------------------------------------------------------------------- |
+| `yuhwa.server.path`  | a `yuhwa-lsp` to run instead of the bundled one                        |
+| `yuhwa.trace.server` | `messages` or `verbose` logs the traffic to the _yuhwa_ output channel |
 
 **yuhwa: Restart language server** in the command palette restarts it.
 
@@ -160,7 +160,7 @@ contexts:
       scope: comment.line.yuhwa
 ```
 
-Then in *Preferences › Package Settings › LSP › Settings*:
+Then in _Preferences › Package Settings › LSP › Settings_:
 
 ```json
 {
@@ -200,9 +200,9 @@ With lsp-mode, keep `yuhwa-mode` from above and add:
 
 ## Kate
 
-First give `.yuhwa` files a mode: *Settings › Configure Kate › Open/Save ›
-Modes & Filetypes*, add a filetype `yuhwa` with the extension `*.yuhwa`.
-Then add a server in *LSP Client › User Server Settings*:
+First give `.yuhwa` files a mode: _Settings › Configure Kate › Open/Save ›
+Modes & Filetypes_, add a filetype `yuhwa` with the extension `*.yuhwa`.
+Then add a server in _LSP Client › User Server Settings_:
 
 ```json
 {
@@ -218,7 +218,7 @@ Then add a server in *LSP Client › User Server Settings*:
 ## JetBrains IDEs
 
 Install the [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij)
-plugin. In *Settings › Languages & Frameworks › Language Servers*, add a server:
+plugin. In _Settings › Languages & Frameworks › Language Servers_, add a server:
 
 - **Command**: `yuhwa-lsp --stdio`
 - **Mappings › File name patterns**: `*.yuhwa`, language id `yuhwa`
@@ -262,18 +262,18 @@ language id is `yuhwa`.
 
 ## Features
 
-| feature | what you get |
-| --- | --- |
-| diagnostics | the same errors and warnings as `yuhwa check`, as you type |
-| quick fixes | one click for `did you mean "…"` suggestions |
-| completion | node names, classes, shapes, colours, prop keys and values, settings |
-| hover | what a name is, its label, group and classes |
-| go to definition, references | across imported files |
-| highlights | every use of the name under the caret |
-| rename | a node, group, class or `def`, everywhere it is used |
-| document symbols, folding | groups, panels and blocks |
-| semantic tokens | colouring that knows names from keywords and values |
-| formatting | two-space indents, trimmed lines, one blank line at most |
+| feature                      | what you get                                                         |
+| ---------------------------- | -------------------------------------------------------------------- |
+| diagnostics                  | the same errors and warnings as `yuhwa check`, as you type           |
+| quick fixes                  | one click for `did you mean "…"` suggestions                         |
+| completion                   | node names, classes, shapes, colours, prop keys and values, settings |
+| hover                        | what a name is, its label, group and classes                         |
+| go to definition, references | across imported files                                                |
+| highlights                   | every use of the name under the caret                                |
+| rename                       | a node, group, class or `def`, everywhere it is used                 |
+| document symbols, folding    | groups, panels and blocks                                            |
+| semantic tokens              | colouring that knows names from keywords and values                  |
+| formatting                   | two-space indents, trimmed lines, one blank line at most             |
 
 Files are matched by the `.yuhwa` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.
@@ -311,7 +311,7 @@ should wait silently for input; <kbd>Ctrl-C</kbd> quits. An error there is the
 error your editor sees. Check `node --version` too: 20 or later.
 
 **See the traffic.** VS Code: set `yuhwa.trace.server` to `verbose` and open
-the *yuhwa* output channel. Neovim: `:checkhealth vim.lsp` shows the attached
+the _yuhwa_ output channel. Neovim: `:checkhealth vim.lsp` shows the attached
 clients and the log file. Helix: `hx --health yuhwa`, then `:log-open`.
 
 **An import is not found.** Imports are read from disk relative to the

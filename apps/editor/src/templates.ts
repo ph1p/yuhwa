@@ -3,7 +3,6 @@
  * `files` replaces every tab; `source` is then the main file.
  */
 export const TEMPLATES: { name: string; source: string; files?: Record<string, string> }[] = [
-  // a copy of examples/showcase.yuhwa without its header comment (a test keeps them equal)
   {
     name: 'Everything (showcase)',
     source: `title: **Shopfront** platform

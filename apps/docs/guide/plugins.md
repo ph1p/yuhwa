@@ -7,18 +7,18 @@ small, and you can add your own pieces the same way.
 
 `yuhwa` registers the built-in plugins on import. Nothing to set up.
 
-| plugin | adds |
-| --- | --- |
-| `themes` | `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk` |
-| `charts` | `bars`, `spark`, `progress` and `stat` card rows |
-| `tables` | Markdown tables in cards |
-| `frames` | the `frame` node prop: `browser`, `window`, `terminal` |
-| `legend` | the `legend` setting |
-| `footer` | the `footer` setting |
-| `sequence` | `sequence { }` panels, see [Combining diagrams](./panels) |
-| `timeline` | `timeline { }` panels |
-| `chart` | `chart { }` panels: bar, column, line, pie, donut |
-| `git` | `git { }` panels: branches, merges, tags and cherry-picks |
+| plugin     | adds                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `themes`   | `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk` |
+| `charts`   | `bars`, `spark`, `progress` and `stat` card rows                                                    |
+| `tables`   | Markdown tables in cards                                                                            |
+| `frames`   | the `frame` node prop: `browser`, `window`, `terminal`                                              |
+| `legend`   | the `legend` setting                                                                                |
+| `footer`   | the `footer` setting                                                                                |
+| `sequence` | `sequence { }` panels, see [Combining diagrams](./panels)                                           |
+| `timeline` | `timeline { }` panels                                                                               |
+| `chart`    | `chart { }` panels: bar, column, line, pie, donut                                                   |
+| `git`      | `git { }` panels: branches, merges, tags and cherry-picks                                           |
 
 ## Charts
 
@@ -41,12 +41,12 @@ ci "CI" [meta: main] {
 api -> ci
 ```
 
-| row | values |
-| --- | --- |
-| `bars: 3 5 4` | numbers, drawn as bars |
-| `spark: 3 5 4` | numbers, drawn as a line with a soft area |
-| `progress: 72% label` | a percentage, or `done/total` like `9/12` |
-| `stat: value label \| value label` | big numbers with a muted label each |
+| row                                | values                                    |
+| ---------------------------------- | ----------------------------------------- |
+| `bars: 3 5 4`                      | numbers, drawn as bars                    |
+| `spark: 3 5 4`                     | numbers, drawn as a line with a soft area |
+| `progress: 72% label`              | a percentage, or `done/total` like `9/12` |
+| `stat: value label \| value label` | big numbers with a muted label each       |
 
 ## Frames
 
@@ -74,11 +74,11 @@ app -> cli -> prefs
 `legend` adds a key under the diagram, above the footer. Split items with
 `|`. Each item starts with what it explains:
 
-| item | swatch |
-| --- | --- |
-| `.svc Service` | a small node styled like the class |
-| `red Deprecated` | a colour swatch |
-| `--> async` | an arrow; any arrow from the [edge table](./syntax#arrows) |
+| item             | swatch                                                     |
+| ---------------- | ---------------------------------------------------------- |
+| `.svc Service`   | a small node styled like the class                         |
+| `red Deprecated` | a colour swatch                                            |
+| `--> async`      | an arrow; any arrow from the [edge table](./syntax#arrows) |
 
 ```yuhwa
 legend: .svc Service | .store Datastore | --> async | red Deprecated
@@ -135,22 +135,22 @@ render('x "Rating" {\n  dots: 3/5\n}');
 
 A plugin can provide any of these:
 
-| field | what it is |
-| --- | --- |
-| `themes` | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text` |
-| `rows` | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it |
-| `frames` | chrome for the `frame` prop: `inset` reserves space, `render` draws it |
-| `panels` | whole diagram types next to the graph, see below |
-| `decorations` | strips around the diagram, switched on by a setting |
-| `settings` | extra settings accepted without a warning |
-| `props` | extra `node`, `edge` and `group` props accepted without a warning |
-| `enums` / `bools` / `numbers` | value checks for those props |
-| `statements` | new top-level keywords, like `service api "API"` |
-| `shapes` | new node shapes for the `shape` prop |
-| `markers` | new edge ends for `head` and `tail` |
-| `transform(d)` | change the parsed diagram before layout |
-| `afterLayout(L, d)` | move or resize things after automatic layout |
-| `postRender(svg, d, L)` | return a changed SVG string |
+| field                         | what it is                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `themes`                      | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text` |
+| `rows`                        | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it  |
+| `frames`                      | chrome for the `frame` prop: `inset` reserves space, `render` draws it        |
+| `panels`                      | whole diagram types next to the graph, see below                              |
+| `decorations`                 | strips around the diagram, switched on by a setting                           |
+| `settings`                    | extra settings accepted without a warning                                     |
+| `props`                       | extra `node`, `edge` and `group` props accepted without a warning             |
+| `enums` / `bools` / `numbers` | value checks for those props                                                  |
+| `statements`                  | new top-level keywords, like `service api "API"`                              |
+| `shapes`                      | new node shapes for the `shape` prop                                          |
+| `markers`                     | new edge ends for `head` and `tail`                                           |
+| `transform(d)`                | change the parsed diagram before layout                                       |
+| `afterLayout(L, d)`           | move or resize things after automatic layout                                  |
+| `postRender(svg, d, L)`       | return a changed SVG string                                                   |
 
 Row `parse` gets every trimmed body line in order. Return a row object to claim
 the line, `true` when you merged it into the previous row (as tables do), or
@@ -171,15 +171,22 @@ const checklist: PanelKind<{ done: boolean; text: string }[]> = {
   parse(body, props, warn) {
     return body.flatMap((line, i) => {
       const m = line.trim().match(/^\[( |x)\]\s+(.*)$/);
-      if (!m) { if (line.trim()) warn(i, 'checklist: expected "[x] item"'); return []; }
+      if (!m) {
+        if (line.trim()) warn(i, 'checklist: expected "[x] item"');
+        return [];
+      }
       return [{ done: m[1] === 'x', text: m[2] }];
     });
   },
   measure: (items, { fs }) => ({ w: fs * 14, h: items.length * fs * 1.8 }),
   render(items, box, { fs, theme }) {
-    return items.map((it, i) =>
-      `<text x="${box.x}" y="${box.y + (i + 0.6) * fs * 1.8}" font-size="${fs}"
-        fill="${it.done ? theme.node.sub : theme.node.text}">${it.done ? '✓' : '○'} ${it.text}</text>`).join('');
+    return items
+      .map(
+        (it, i) =>
+          `<text x="${box.x}" y="${box.y + (i + 0.6) * fs * 1.8}" font-size="${fs}"
+        fill="${it.done ? theme.node.sub : theme.node.text}">${it.done ? '✓' : '○'} ${it.text}</text>`,
+      )
+      .join('');
   },
 };
 
@@ -219,13 +226,20 @@ const steps: PanelKind<string[]> = {
   parse: (body) => body.map((l) => l.trim()).filter(Boolean),
   measure: (items, { fs }) => ({ w: fs * 12, h: items.length * fs * 2 }),
   render(items, box, { fs, offsets }) {
-    return items.map((t, i) => {
-      const dx = offsets[`s${i + 1}`]?.x ?? 0;  // the user's nudge for this step
-      return `<text x="${box.x + dx}" y="${box.y + (i + 0.7) * fs * 2}">${t}</text>`;
-    }).join('');
+    return items
+      .map((t, i) => {
+        const dx = offsets[`s${i + 1}`]?.x ?? 0; // the user's nudge for this step
+        return `<text x="${box.x + dx}" y="${box.y + (i + 0.7) * fs * 2}">${t}</text>`;
+      })
+      .join('');
   },
   handles: (items, box, { fs, offsets }) =>
-    items.map((_, i) => ({ part: `s${i + 1}`, axis: 'x', x: box.x + (offsets[`s${i + 1}`]?.x ?? 0), y: box.y + (i + 0.5) * fs * 2 })),
+    items.map((_, i) => ({
+      part: `s${i + 1}`,
+      axis: 'x',
+      x: box.x + (offsets[`s${i + 1}`]?.x ?? 0),
+      y: box.y + (i + 0.5) * fs * 2,
+    })),
 };
 ```
 
@@ -290,14 +304,14 @@ source, see [Editing source](../api#editing-source).
 
 Panels draw lines and props the same way graph edges do with these:
 
-| helper | does |
-| --- | --- |
-| `renderHead(at, angle, kind, color, width, length?)` | an edge end (`arrow`, `open`, `dot`, `diamond`, `bar` or a plugin marker) with its tip at `at` |
-| `dashFor(style, width)` | the `stroke-dasharray` for `dashed` or `dotted` at a stroke width; `null` for solid |
-| `lineStyle(props)` | the line style a prop list asks for (`style: dotted`, bare `dashed`, …) |
-| `splitTrailingProps(text, accept?)` | `text [props]` into the text and its props; `accept` may refuse the bracket, which then stays text |
-| `setLineProp(line, head, key, value, accept?)` | set or remove one prop on a `label [props]: value` line, keeping the bracket at the end when it was written there; `onlyColor` accepts only a colour bracket |
-| `setTrailingProp(line, key, value)` | set or remove one prop in a line's trailing bracket |
+| helper                                               | does                                                                                                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `renderHead(at, angle, kind, color, width, length?)` | an edge end (`arrow`, `open`, `dot`, `diamond`, `bar` or a plugin marker) with its tip at `at`                                                               |
+| `dashFor(style, width)`                              | the `stroke-dasharray` for `dashed` or `dotted` at a stroke width; `null` for solid                                                                          |
+| `lineStyle(props)`                                   | the line style a prop list asks for (`style: dotted`, bare `dashed`, …)                                                                                      |
+| `splitTrailingProps(text, accept?)`                  | `text [props]` into the text and its props; `accept` may refuse the bracket, which then stays text                                                           |
+| `setLineProp(line, head, key, value, accept?)`       | set or remove one prop on a `label [props]: value` line, keeping the bracket at the end when it was written there; `onlyColor` accepts only a colour bracket |
+| `setTrailingProp(line, key, value)`                  | set or remove one prop in a line's trailing bracket                                                                                                          |
 
 `ctx.theme.edge.ink` is the line colour for panel lines that should read
 stronger than graph edges (sequence messages); `edge-color` on the panel sets
@@ -315,32 +329,44 @@ import { use, type YuhwaPlugin } from 'yuhwa';
 const cloud: YuhwaPlugin = {
   name: 'cloud',
   // `lambda resize "Resize images"` → a node with the cloud shape
-  statements: [{
-    keyword: 'lambda',
-    syntax: 'lambda id "Label"',
-    parse(args, d, { warn }) {
-      const m = args.match(/^([\w-]+)\s*(?:"([^"]*)")?$/);
-      if (!m) return warn('lambda: expected lambda id "Label"');
-      d.nodes.set(m[1], { id: m[1], label: m[2] ?? m[1], props: { shape: 'cloud', color: 'orange' }, classes: [], implicit: false });
+  statements: [
+    {
+      keyword: 'lambda',
+      syntax: 'lambda id "Label"',
+      parse(args, d, { warn }) {
+        const m = args.match(/^([\w-]+)\s*(?:"([^"]*)")?$/);
+        if (!m) return warn('lambda: expected lambda id "Label"');
+        d.nodes.set(m[1], {
+          id: m[1],
+          label: m[2] ?? m[1],
+          props: { shape: 'cloud', color: 'orange' },
+          classes: [],
+          implicit: false,
+        });
+      },
     },
-  }],
+  ],
   // a shape gets the node box and returns SVG path data
-  shapes: [{
-    name: 'cloud',
-    size: (w, h) => ({ w: w + 48, h: h + 32 }),
-    path: (b) => {
-      const r = b.h / 2;
-      return `M${b.x + r} ${b.y + b.h} a${r} ${r} 0 0 1 0 ${-b.h} h${b.w - 2 * r} a${r} ${r} 0 0 1 0 ${b.h} Z`;
+  shapes: [
+    {
+      name: 'cloud',
+      size: (w, h) => ({ w: w + 48, h: h + 32 }),
+      path: (b) => {
+        const r = b.h / 2;
+        return `M${b.x + r} ${b.y + b.h} a${r} ${r} 0 0 1 0 ${-b.h} h${b.w - 2 * r} a${r} ${r} 0 0 1 0 ${b.h} Z`;
+      },
     },
-  }],
+  ],
   // `head: chevron` on an edge; inset pulls the line back from the node
-  markers: [{
-    name: 'chevron',
-    inset: 6,
-    render: (at, angle, { color, width }) =>
-      `<path d="M-8 -5 L0 0 L-8 5" fill="none" stroke="${color}" stroke-width="${width}"
+  markers: [
+    {
+      name: 'chevron',
+      inset: 6,
+      render: (at, angle, { color, width }) =>
+        `<path d="M-8 -5 L0 0 L-8 5" fill="none" stroke="${color}" stroke-width="${width}"
         transform="translate(${at.x} ${at.y}) rotate(${(angle * 180) / Math.PI})"/>`,
-  }],
+    },
+  ],
 };
 use(cloud);
 ```
@@ -359,9 +385,14 @@ plugins were registered.
 use({
   name: 'stamp',
   // every node without a colour gets one
-  transform: (d) => { for (const n of d.nodes.values()) n.props.color ??= 'slate'; },
+  transform: (d) => {
+    for (const n of d.nodes.values()) n.props.color ??= 'slate';
+  },
   // nudge a node after the automatic layout
-  afterLayout: (L) => { const n = L.nodes.get('db'); if (n) n.y += 20; },
+  afterLayout: (L) => {
+    const n = L.nodes.get('db');
+    if (n) n.y += 20;
+  },
   // add a watermark
   postRender: (svg) => svg.replace('</svg>', '<text x="4" y="12" font-size="9" opacity=".4">draft</text></svg>'),
 });
