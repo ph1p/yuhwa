@@ -4,7 +4,7 @@
  */
 import type { Diagram, LayoutOverrides, PanelHandle, PanelDecl, PartEdit, Props, SourceRef } from './types.ts';
 import type { PanelKind } from './plugin.ts';
-import { PANELS, lex, parse, parseProps, propKey, serializeProps } from './parse.ts';
+import { PANELS, blockBraces, lex, parse, parseProps, propKey, serializeProps } from './parse.ts';
 
 const r = (n: number) => Math.round(n);
 
@@ -212,9 +212,14 @@ function writeProp(
 /** Set or remove a top-level `key: value` setting. */
 export function setSetting(source: string, key: string, value: string | null): string {
   const lines = splitLines(source);
-  // top level only: an indented `key: value` line is a prop, not a setting
+  // top level only: an indented `key: value` line is a prop, and so is one inside a `{ }` body
   const re = new RegExp(`^(export\\s+)?${key.replace(/[-]/g, '\\-')}\\s*:`);
-  const idx = lines.findIndex((l) => re.test(l));
+  let depth = 0;
+  const idx = lines.findIndex((l) => {
+    if (depth === 0 && re.test(l)) return true;
+    for (const b of blockBraces(lex(l).tokens)) depth = Math.max(0, depth + (b === '{' ? 1 : -1));
+    return false;
+  });
   if (idx >= 0) {
     if (value === null) lines.splice(idx, 1);
     else lines[idx] = `${lines[idx].match(re)![1] ?? ''}${key}: ${value}`;

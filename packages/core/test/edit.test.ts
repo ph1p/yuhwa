@@ -228,3 +228,14 @@ test('edits keep CRLF line endings', () => {
   crlfOnly(setLabel(src, { kind: 'node', id: 'b' }, 'B'));
   crlfOnly(writeLayout(src, { nodes: { a: { x: 1, y: 2 } }, edges: {} }));
 });
+
+test('setSetting leaves `key: value` lines inside a { } body alone', () => {
+  assert.equal(
+    setSetting('a\nchart c {\ntitle: Sales\n}\n', 'title', 'New'),
+    'title: New\na\nchart c {\ntitle: Sales\n}\n',
+  );
+  assert.equal(
+    setSetting('theme t {\nbackground: red\n}\nbackground: white\n', 'background', 'blue'),
+    'theme t {\nbackground: red\n}\nbackground: blue\n',
+  );
+});
