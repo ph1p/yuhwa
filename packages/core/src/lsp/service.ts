@@ -251,6 +251,22 @@ function continuesDecl(a: Analysis, line: number): boolean {
   return false;
 }
 
+/**
+ * Where a name quoted in a diagnostic sits on its line: a whole word, so `shap`
+ * is not found inside `shape`, and with `props` the one inside `[...]`, so the
+ * value in `red [shape: red]` wins over the node id.
+ */
+function findQuoted(code: string, q: string, props: boolean): number {
+  const re = new RegExp(`(?<![\\w-])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g');
+  let first = -1;
+  for (const m of code.matchAll(re)) {
+    const depth = [...code.slice(0, m.index)].reduce((n, c) => n + (c === '[' ? 1 : c === ']' ? -1 : 0), 0);
+    if (props && depth > 0) return m.index;
+    if (first < 0) first = m.index;
+  }
+  return first >= 0 ? first : code.indexOf(q);
+}
+
 function relPath(from: string | undefined, to: string): string {
   const a = (from ?? '').split('/').slice(0, -1);
   const b = to.split('/');
@@ -399,8 +415,10 @@ export class YuhwaService {
     const end = Math.max(start, line.slice(0, codeEnd).trimEnd().length);
     // `./other.yu:3: …` describes a line of the imported file
     const quoted = /^\S+\.(yu|yuhwa):\d+:/i.test(message) ? undefined : message.match(/"([^"\n]+)"/)?.[1];
-    const at = quoted ? line.indexOf(quoted) : -1;
-    return at >= 0 && at < codeEnd ? range(li, at, at + quoted!.length) : range(li, start, end);
+    const at = quoted
+      ? findQuoted(line.slice(0, codeEnd), quoted, /prop|unknown|expects|did you mean/i.test(message))
+      : -1;
+    return at >= 0 ? range(li, at, at + quoted!.length) : range(li, start, end);
   }
 
   /** Quick fixes: apply a diagnostic's `did you mean "…"` suggestion. */

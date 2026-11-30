@@ -316,3 +316,17 @@ test('hover on an indented key line under a declaration describes a prop', () =>
   assert.equal(first('  theme: dark\na\n', 0, 4), '**setting** `theme`');
   assert.equal(first('g {\n  a\n}\n  theme: dark\n', 3, 4), '**setting** `theme`');
 });
+
+test('diagnostics point at the quoted word itself, not a longer word or the node id', () => {
+  const s = new YuhwaService();
+  const word = (src: string) => {
+    const d = s.diagnostics(src)[0];
+    return [d.range.start.character, src.slice(d.range.start.character, d.range.end.character)];
+  };
+  assert.deepEqual(word('red [shape: red]\n'), [12, 'red']);
+  assert.deepEqual(word('shape [shap: box]\n'), [7, 'shap']);
+  // the quick fix edits the prop, not the `shap` inside the id `shape`
+  const src = 'shape [shap: box]\n';
+  const [fix] = s.fixes(src, s.diagnostics(src));
+  assert.equal(fix.edits[0].range.start.character, 7);
+});
