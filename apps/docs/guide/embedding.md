@@ -13,8 +13,8 @@ web "Web" -> api "API" -> db "DB" [shape: cylinder]
 </code></pre>
 ```
 
-The script renders `pre > code.language-yuhwa`, `pre.yuhwa` and
-`div.yuhwa`. HTML generated from Markdown therefore works unchanged. Without
+The script renders `pre > code.language-yuhwa` (and `language-yu`), `pre.yuhwa`
+and `div.yuhwa`. HTML generated from Markdown therefore works unchanged. Without
 a `theme:` setting, each diagram uses `paper` or `midnight` to match the
 reader's colour scheme.
 
@@ -46,6 +46,15 @@ The same script defines `<yuhwa-diagram>`:
 - The diagram renders into light DOM, so page CSS can size it.
 - The element gets `role="img"` and an `aria-label` from the `title:` setting.
 - `zoom` makes it a pan and zoom viewer, see [Zoom and pan](#zoom-and-pan).
+- `render="png"` or `render="canvas"` shows the diagram as a PNG image or a
+  canvas instead of an inline SVG. The SVG shows first. Then the drawing,
+  with the page's web fonts embedded, replaces it. Script-tag blocks take
+  `data-render` in the same way.
+
+```html
+<yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>
+<pre class="yuhwa" data-render="png">a -> b</pre>
+```
 
 ### Imports
 
@@ -145,9 +154,17 @@ A README on GitHub cannot run scripts, so it cannot hold a viewer. It can link
 to one. `yuhwa md --view` links each rendered image to the hosted viewer, so a
 click opens the diagram full window:
 
-```sh
+::: code-group
+
+```sh [npm]
 npx yuhwa md README.md --view
 ```
+
+```sh [pnpm]
+pnpm dlx yuhwa md README.md --view
+```
+
+:::
 
 ```md
 [![architecture](diagrams/readme-1.svg)](https://ph1p.github.io/yuhwa/view/#z=eNpLVNC1U0gCEckADtgCfQ)
@@ -192,10 +209,19 @@ import remarkYuhwa from 'yuhwa/remark'; // remarkPlugins: [remarkYuhwa]
 `yuhwa serve` starts an HTTP render service. Anything that shows an image can
 then show a diagram: wikis, issue trackers, chat, email, slides.
 
-```sh
+::: code-group
+
+```sh [npm]
 npx yuhwa serve --port 4749
 npx yuhwa url diagram.yu   # prints the image URL for a file
 ```
+
+```sh [pnpm]
+pnpm dlx yuhwa serve --port 4749
+pnpm dlx yuhwa url diagram.yu   # prints the image URL for a file
+```
+
+:::
 
 ```md
 ![flow](http://localhost:4749/svg?src=a%20-%3E%20b%20-%3E%20c)

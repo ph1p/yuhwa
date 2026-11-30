@@ -140,9 +140,10 @@ pnpm dlx yuhwa render hello.yu -o hello.svg  # pnpm
 ```bash
 npx yuhwa edit hello.yu    # visual editor, saves back to the file
 npx yuhwa check hello.yu   # diagnostics, exit 1 on errors
+# pnpm: pnpm dlx yuhwa edit hello.yu, pnpm dlx yuhwa check hello.yu
 ```
 
-**4. Keep it around.** Install globally to drop the `npx`, or add it to a
+**4. Keep it around.** Install globally to drop the `npx` or `pnpm dlx`, or add it to a
 project:
 
 ```bash
@@ -208,8 +209,8 @@ const { svg, diagnostics } = render('a -> b -> c', { theme: 'midnight' });
 
 `render()` never throws. Problems come back as `diagnostics` with line, message and severity.
 
-**In Markdown on GitHub or GitLab**: `npx yuhwa md README.md` renders every
-` ```yuhwa ` block to an SVG file and links it in ([details](https://ph1p.github.io/yuhwa/guide/markdown)).
+**In Markdown on GitHub or GitLab**: `npx yuhwa md README.md` (or `pnpm dlx yuhwa md README.md`) renders every
+` ```yuhwa ` (or ` ```yu `) block to an SVG file and links it in ([details](https://ph1p.github.io/yuhwa/guide/markdown)).
 
 **In docs sites**: `pnpm add -D yuhwa`, write ` ```yuhwa ` blocks, get SVG
 figures at build time.
@@ -247,6 +248,7 @@ Also: an [HTTP render service](https://ph1p.github.io/yuhwa/guide/embedding) for
 ```bash
 npx yuhwa guide                  # language reference, written for agents
 npx yuhwa check x.yu --json   # diagnostics that name the fix
+# pnpm: pnpm dlx yuhwa guide, pnpm dlx yuhwa check x.yu --json
 ```
 
 Point your agent at `yuhwa guide`, let it write source, loop on `check --json`

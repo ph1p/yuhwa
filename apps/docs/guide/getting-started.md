@@ -17,14 +17,23 @@ Every diagram on this site has an **Open in editor** link in its corner.
 
 yuhwa needs [Node.js](https://nodejs.org) 22 or later.
 
-```sh
+::: code-group
+
+```sh [npm]
 npm install -g yuhwa
 yu --version   # `yuhwa` works too
 ```
 
-Prefer not to install globally? Put `npx yuhwa` in front of every
-command instead of `yuhwa`, or add it to a project with
-`npm install -D yuhwa`.
+```sh [pnpm]
+pnpm add -g yuhwa
+yu --version   # `yuhwa` works too
+```
+
+:::
+
+Prefer not to install globally? Put `npx yuhwa` (or `pnpm dlx yuhwa`) in
+front of every command instead of `yuhwa`, or add it to a project with
+`npm install -D yuhwa` (or `pnpm add -D yuhwa`).
 
 ## Your first diagram
 
@@ -139,9 +148,17 @@ Get diagnostics, completion, hover and rename while you type:
 - **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** install the
   language server and add a few lines of config:
 
-  ```sh
+  ::: code-group
+
+  ```sh [npm]
   npm install -g yuhwa
   ```
+
+  ```sh [pnpm]
+  pnpm add -g yuhwa
+  ```
+
+  :::
 
   Then follow the snippet for your editor in [Language server](./lsp).
 

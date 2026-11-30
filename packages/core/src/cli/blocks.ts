@@ -1,13 +1,10 @@
 /**
  * Finds the diagrams in a Markdown page for `yuhwa check` and `yuhwa render`:
- * fenced blocks in one of `languages` and the `<!--yuhwa name … -->` comments
+ * fenced blocks in one of `languages` and the `<!--yuhwa name … -->` (or `<!--yu`) comments
  * that `yuhwa md` writes. Fences in other languages are skipped whole, so a
  * ```markdown fence that shows a yuhwa block is not checked.
  */
-import { COMMENT_OPEN } from '../markdown.ts';
-
-/** fence languages read by default; `--lang` overrides them */
-export const MD_LANGUAGES: string[] = ['yuhwa', 'yu'];
+import { COMMENT_OPEN, MD_LANGUAGES } from '../markdown.ts';
 
 export const isMarkdown = (file: string): boolean => /\.(md|mdx|markdown)$/i.test(file);
 
@@ -20,6 +17,8 @@ export interface PageBlock {
   name?: string;
   /** 1-based line of the opening fence; source line n is page line `line + n` */
   line: number;
+  /** 1-based line of the closing fence or `-->` */
+  end: number;
   source: string;
 }
 
@@ -58,6 +57,7 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
         lang,
         ...(name ? { name } : {}),
         line: i + 1,
+        end: j + 1,
         source: lines.slice(i + 1, j).join('\n'),
       });
     }

@@ -15,10 +15,19 @@ For every other editor:
 1. Install the server. It comes with the `yuhwa` package and needs
    [Node.js](https://nodejs.org) 20 or later.
 
-   ```sh
+   ::: code-group
+
+   ```sh [npm]
    npm install -g yuhwa
    yuhwa-lsp --version   # prints the version: the server is on your PATH
    ```
+
+   ```sh [pnpm]
+   pnpm add -g yuhwa
+   yuhwa-lsp --version   # prints the version: the server is on your PATH
+   ```
+
+   :::
 
 2. Add the snippet for your editor from below. They all say the same three
    things:
@@ -33,13 +42,14 @@ For every other editor:
    fix _blue_ should appear. If nothing happens, see
    [Troubleshooting](#troubleshooting).
 
-Without a global install, use `npx -y -p yuhwa yuhwa-lsp --stdio` as the
-command. It starts slower, since npx resolves the package on every launch.
+Without a global install, use `npx -y -p yuhwa yuhwa-lsp --stdio` (or
+`pnpm --package=yuhwa dlx yuhwa-lsp --stdio`) as the command. It starts
+slower, since the package is resolved on every launch.
 
 ## VS Code
 
-The extension adds highlighting (also inside ` ```yuhwa ` blocks in
-Markdown), brackets, comments and the bundled language server. It is not on
+The extension adds highlighting (also inside ` ```yuhwa ` and ` ```yu `
+blocks in Markdown), brackets, comments and the bundled language server. It is not on
 the Marketplace yet. Build it from the repository and install the `.vsix`:
 
 ```sh
@@ -60,6 +70,17 @@ For Cursor use `cursor --install-extension`, for VSCodium `codium
 | `yuhwa.trace.server` | `messages` or `verbose` logs the traffic to the _yuhwa_ output channel |
 
 **yuhwa: Restart language server** in the command palette restarts it.
+
+**Format Document** in a Markdown file formats its ` ```yuhwa ` blocks and
+`<!--yuhwa` comments and leaves the rest of the page alone. When another
+extension formats Markdown too, VS Code asks which one to use. Pick
+**Format Document With…** to choose, or set it per language:
+
+```json
+{
+  "[markdown]": { "editor.defaultFormatter": "ph1p.yuhwa-vscode" }
+}
+```
 
 ## Neovim
 
@@ -143,7 +164,22 @@ Highlighting comes from a small tree-sitter grammar in
 extension's `extension.toml`, so a grammar change needs a pushed commit first.
 Zed reads a quoted string as one token, so it highlights
 [style spans](./syntax.md#text) only in unquoted text such as edge labels and
-card rows.
+card rows. Groups, themes, defs and panels show in the outline panel and the
+breadcrumbs.
+
+The extension also starts the server for Markdown, where it only formats the
+` ```yuhwa ` blocks. Zed formats Markdown with Prettier unless told otherwise,
+so pick the server in your settings:
+
+```json
+{
+  "languages": {
+    "Markdown": { "formatter": { "language_server": { "name": "yuhwa-lsp" } } }
+  }
+}
+```
+
+The rest of the page is then left as it is.
 
 ## Sublime Text
 
@@ -281,6 +317,12 @@ language id is `yuhwa`.
 
 Files are matched by the `.yu` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.
+
+Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting: the
+server formats their diagram blocks and offers no other feature for them.
+Clients that do not open Markdown files with the server can send the page
+text with the `yuhwa/formatMarkdown` request (`{ text }`); it returns the
+text edits.
 
 Formatting only changes whitespace. The lines inside a panel or node body
 (`timeline t { … }`, `api [card] { … }`) keep their own indentation, since

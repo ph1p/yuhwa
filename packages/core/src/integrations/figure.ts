@@ -12,6 +12,10 @@ import type { Diagnostic } from '../core/types.ts';
 import { zoomScript } from './zoom-script.ts';
 import { zoomHeight } from '../zoom.ts';
 import { table } from '../core/guard.ts';
+import { base64, svgSize } from '../raster.ts';
+import { svgDataUri } from '../svg-uri.ts';
+import { svgToPng, type PngOptions } from './png.ts';
+import { MD_LANGUAGES } from '../markdown.ts';
 
 export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
   /** theme for light mode (default `paper`) */
@@ -30,13 +34,22 @@ export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
    */
   darkMode?: 'class' | 'media';
   /**
-   * `svg` inlines the SVG instead of an `<img>` (markdown-it only; keeps
-   * diagram text selectable and links clickable). Not for Vue-based sites.
+   * What the page gets:
+   * - `img` (default): the SVG as an `<img>`
+   * - `svg`: the SVG inline (markdown-it only; keeps diagram text selectable
+   *   and links clickable). Not for Vue-based sites
+   * - `png`: a PNG drawn at build time, as an `<img>`. Needs the optional
+   *   `@resvg/resvg-js` package; `png` sets its scale and fonts
+   * - `canvas`: a `<canvas>` drawn in the browser with the page's web fonts.
+   *   The page gets the SVG `<img>`, and `yuhwa/canvas` swaps it for the
+   *   canvas (Astro and VuePress load it for you)
    */
-  output?: 'img' | 'svg';
+  output?: 'img' | 'svg' | 'png' | 'canvas';
+  /** scale and fonts for `output: 'png'` (default scale 2, system fonts) */
+  png?: PngOptions;
   /** throw on errors and fail the build (default `true`); `false` shows them under the diagram */
   strict?: boolean;
-  /** fence languages handled (default `['yuhwa']`) */
+  /** fence languages handled (default `['yuhwa', 'yu']`) */
   languages?: string[];
   /**
    * Folder that `file="..."` blocks and imports must stay inside. A `file`
@@ -97,8 +110,6 @@ const el = (
   children,
 });
 
-const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
-
 const where = (at: BlockInfo) =>
   `${at.file ?? 'markdown'}${at.line ? `:${at.line}` : ''}${at.diagram ? ` (${at.diagram})` : ''}`;
 
@@ -140,8 +151,26 @@ export function fenceZoom(
   return { zoom: opts.zoom || true, zoomHeight: m[2] ?? m[3] ?? m[4] ?? opts.zoomHeight };
 }
 
+/**
+ * `output=img`, `output=png` or `output=canvas` in a fence's meta, over the
+ * options. A fence cannot pick `svg`: MDX and Vue-based sites cannot take it.
+ */
+export function fenceOutput(meta: string | null | undefined, opts: YuhwaDocsOptions = {}): YuhwaDocsOptions['output'] {
+  return (/(?:^|\s)output=(img|png|canvas)(?=\s|$)/.exec(meta ?? '')?.[1] as YuhwaDocsOptions['output']) ?? opts.output;
+}
+
 /** the pan and zoom script as an inline `<script>`, once per page */
 export const zoomTag = (): HastElement => el('script', {}, [{ type: 'text', value: zoomScript }]);
+
+/**
+ * The modules a site loads in its client code for these options: the
+ * stylesheet, the pan and zoom script with `zoom`, and the canvas script,
+ * which any fence can ask for with `output=canvas` (it does nothing without
+ * such a figure).
+ */
+export function clientImports(opts: YuhwaDocsOptions = {}): string[] {
+  return ['yuhwa/style.css', ...(opts.zoom ? ['yuhwa/zoom'] : []), 'yuhwa/canvas'];
+}
 
 export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: BlockInfo = {}): Figure {
   const {
@@ -149,6 +178,7 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     darkTheme = 'midnight',
     darkMode = 'class',
     output = 'img',
+    png,
     strict = true,
     languages: _,
     root: __,
@@ -167,15 +197,25 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     darkTheme && !('theme' in light.diagram.settings) ? render(source, { ...base, theme: darkTheme }) : undefined;
 
   const children: HastElement['children'] = [];
+  const asPng = output === 'png';
+  // a PNG is drawn at `scale` times its size; width keeps it at the diagram's size
+  const src = (svg: string) => (asPng ? `data:image/png;base64,${base64(svgToPng(svg, png))}` : svgDataUri(svg));
   const img = (svg: string, cls: string[]) =>
-    el('img', { src: dataUri(svg), alt, className: cls, loading: 'lazy', decoding: 'async' });
+    el('img', {
+      src: src(svg),
+      alt,
+      width: asPng ? svgSize(svg).width : undefined,
+      className: cls,
+      loading: 'lazy',
+      decoding: 'async',
+    });
   const inline = (svg: string, cls: string[]) => el('div', { className: cls }, [{ type: 'text', value: svg }]);
   const one = output === 'svg' ? inline : img;
   if (!dark) children.push(one(light.svg, ['yuhwa-svg']));
-  else if (darkMode === 'media' && output === 'img')
+  else if (darkMode === 'media' && (output === 'img' || asPng))
     children.push(
       el('picture', {}, [
-        el('source', { media: '(prefers-color-scheme: dark)', srcSet: dataUri(dark.svg) }),
+        el('source', { media: '(prefers-color-scheme: dark)', srcSet: src(dark.svg) }),
         img(light.svg, ['yuhwa-svg']),
       ]),
     );
@@ -186,7 +226,11 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     children.push(el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: errorMessage(errors, at) }]));
 
   const height = zoom ? (zoomHeight(String(zoomHeightOpt ?? '')) ?? '') : undefined;
-  const hast = el('figure', { className: ['yuhwa'], dataYuhwa: '', dataZoom: height }, children);
+  const hast = el(
+    'figure',
+    { className: ['yuhwa'], dataYuhwa: '', dataZoom: height, dataRender: output === 'canvas' ? 'canvas' : undefined },
+    children,
+  );
   return { hast, html: toHtml(hast, output === 'svg'), result: light };
 }
 
@@ -195,6 +239,7 @@ const ATTR: Record<string, string> = table({
   srcSet: 'srcset',
   dataYuhwa: 'data-yuhwa',
   dataZoom: 'data-zoom',
+  dataRender: 'data-render',
 });
 const escape = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -219,7 +264,7 @@ export function toHtml(node: HastElement | HastText, raw = false, parent = ''): 
 export function wantsRender(
   lang: string | null | undefined,
   meta: string | null | undefined,
-  languages: string[] = ['yuhwa'],
+  languages: string[] = MD_LANGUAGES,
 ): boolean {
   return !!lang && languages.includes(lang) && !/(^|\s)no-render(\s|$)/.test(meta ?? '');
 }

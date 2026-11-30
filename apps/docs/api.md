@@ -1,8 +1,16 @@
 # JavaScript API
 
-```sh
+::: code-group
+
+```sh [npm]
 npm install yuhwa
 ```
+
+```sh [pnpm]
+pnpm add yuhwa
+```
+
+:::
 
 ```ts
 import { render } from 'yuhwa';
@@ -25,6 +33,7 @@ dependencies.
 | `yuhwa/lsp`           | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser)                               |
 | `yuhwa/style.css`     | light/dark switching for the docs plugins                                                                                                               |
 | `yuhwa/zoom`          | pan and zoom for the docs plugins; exports `zoomable`, `zoomHeight`, `zoomScript` and `installZoom`, see [Zoom and pan](./guide/embedding#zoom-and-pan) |
+| `yuhwa/canvas`        | `output: 'canvas'` for the docs plugins: draws each diagram into a canvas; exports `installCanvas`, see [Output](./guide/integrations#output)           |
 | `yuhwa/llms.txt`      | the language reference as text                                                                                                                          |
 
 The docs plugins are described in [Docs sites and frameworks](./guide/integrations).
@@ -101,6 +110,44 @@ picks `paper` or `midnight` to match the reader's colour scheme.
 
 `run(root?, opts?)` renders every yuhwa block under `root` (default
 `document`).
+
+### Canvas and image
+
+`renderCanvas` from `yuhwa/browser` renders a diagram and draws it into a
+canvas. It returns the usual `Result` plus `canvas`. To save an image, use
+the canvas's own `toBlob` or `toDataURL`:
+
+```ts
+import { renderCanvas } from 'yuhwa/browser';
+
+const { canvas } = await renderCanvas(source, { scale: 2 });
+document.body.append(canvas);
+canvas.toBlob((png) => upload(png), 'image/png');
+```
+
+| option       | default            | meaning                                                        |
+| ------------ | ------------------ | -------------------------------------------------------------- |
+| `scale`      | `devicePixelRatio` | pixels per SVG unit                                            |
+| `canvas`     | a new canvas       | canvas to draw into                                            |
+| `background` | none               | fill behind the diagram, e.g. for JPEG                         |
+| `fonts`      | `'page'`           | fonts to embed: `'page'`, a list of `{ family, url }`, `false` |
+
+`svgToCanvas(svg, opts)` does the same for an SVG string you already have.
+It is exported from `yuhwa` too, which has no side effects on import, so an
+app can use it without the script-tag runtime:
+
+```ts
+import { render, svgToCanvas } from 'yuhwa';
+
+const canvas = await svgToCanvas(render(source).svg, { scale: 2 });
+```
+
+The SVG is drawn as an image, which cannot reach the page's web fonts. By
+default yuhwa embeds the page's `@font-face` fonts that the diagram names.
+`embedFonts(svg, fonts?)` does only that step and returns the SVG.
+`loadFonts(svg)` loads the page's web fonts the SVG names and resolves `true`
+when one arrived, so a diagram measured with a fallback can be rendered again.
+See [Fonts](./guide/fonts.md#canvas-and-png-in-the-browser).
 
 ## Lower-level steps
 

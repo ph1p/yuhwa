@@ -9,6 +9,7 @@
  * the same way, since they may hold such bodies.
  */
 import { parse, lex, blockBraces, isMermaid } from '../index.ts';
+import { pageBlocks, type PageBlock } from '../cli/blocks.ts';
 import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
 
 const INDENT = '  ';
@@ -30,8 +31,8 @@ function verbatimBlocks(text: string, lines: string[]): [number, number][] {
 
 /** Format yuhwa source. Returns the new text; whitespace is all that changes. */
 export function format(text: string): string {
-  // Mermaid input is converted, not edited
-  if (isMermaid(text)) return text;
+  // Mermaid and JSON input is converted, not edited
+  if (isMermaid(text) || /^\s*\{/.test(text)) return text;
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text.split(/\r?\n/);
   const verbatim = new Map<number, number>(); // inner line → its block's open line
@@ -148,6 +149,30 @@ export function format(text: string): string {
   }
   while (kept.length && kept[kept.length - 1] === '') kept.pop();
   return kept.length ? kept.join(eol) + eol : '';
+}
+
+/**
+ * A Markdown page with its diagram blocks formatted like `.yu` files: fences
+ * in `languages` and `<!--yuhwa` comments. `only` limits it to some blocks.
+ * A fence indented by up to three spaces keeps that indent on every line.
+ */
+export function formatPage(md: string, languages?: string[]): { text: string; changed: PageBlock[] } {
+  const lines = md.split('\n');
+  const changed: PageBlock[] = [];
+  for (const b of pageBlocks(md, languages).reverse()) {
+    const body = lines.slice(b.line, b.end - 1);
+    const cr = body.some((l) => l.endsWith('\r')) ? '\r' : '';
+    const indent = lines[b.line - 1].match(/^ */)![0];
+    const inner = body.map((l) => l.replace(/\r$/, ''));
+    const strip = indent && inner.every((l) => !l.trim() || l.startsWith(indent)) ? indent.length : 0;
+    const source = inner.map((l) => l.slice(strip)).join('\n');
+    const out = format(source).replace(/\n+$/, '');
+    if (out === source) continue;
+    changed.unshift(b);
+    const next = out ? out.split('\n').map((l) => (l && strip ? indent + l : l) + cr) : [];
+    lines.splice(b.line, body.length, ...next);
+  }
+  return { text: lines.join('\n'), changed };
 }
 
 /** One edit that turns `a` into `b`, covering only what differs. */

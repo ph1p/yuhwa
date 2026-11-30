@@ -9,7 +9,8 @@
  *   -->
  *   ![checkout](diagrams/checkout.svg)
  *
- * Fenced ```yuhwa blocks are converted to that form on the first run.
+ * Fenced ```yuhwa (or ```yu) blocks are converted to that form on the first
+ * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
  */
 import { render } from './index.ts';
@@ -33,7 +34,7 @@ export interface MdOptions {
   baseName?: string;
   /** also write a dark variant and emit a <picture> element */
   dark?: boolean;
-  /** keep ```yuhwa fences instead of converting them to comments */
+  /** keep ```yuhwa and ```yu fences instead of converting them to comments */
   keepFences?: boolean;
   /** reads `import "..."` targets, see Options.resolve */
   resolve?: (path: string) => string | undefined;
@@ -53,8 +54,13 @@ export interface MdResult {
   diagnostics: { block: string; line: number; message: string; severity: string }[];
 }
 
-export const COMMENT_OPEN: RegExp = /^<!--\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
-const FENCE_OPEN = /^(```+|~~~+)\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
+/** fence languages that hold a diagram */
+export const MD_LANGUAGES: string[] = ['yuhwa', 'yu'];
+// longest first, so `yuhwa` is not read as `yu` plus a name
+const LANG = [...MD_LANGUAGES].sort((a, b) => b.length - a.length).join('|');
+/** `<!--yuhwa name` or `<!--yu name` */
+export const COMMENT_OPEN: RegExp = new RegExp(`^<!--\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
+const FENCE_OPEN = new RegExp(`^(\`\`\`+|~~~+)\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
 function imageRef(name: string, lightPath: string, darkPath?: string, href?: string): string {
   if (darkPath) {
     const pic = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;

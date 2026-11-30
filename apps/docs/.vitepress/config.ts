@@ -20,6 +20,7 @@ const FULL = [
   'diagrams/quadrant',
   'diagrams/kanban',
   'guide/themes',
+  'guide/fonts',
   'guide/examples',
   'guide/mermaid',
   'guide/cli',
@@ -30,7 +31,7 @@ const llmsFull = () =>
   FULL.map((page) =>
     readFileSync(join(import.meta.dirname, '..', page + '.md'), 'utf8')
       .replace(/^---\n[\s\S]*?\n---\n/, '')
-      .replace(/^(```yuhwa)[^\n]*/gm, '$1')
+      .replace(/^(```yu(?:hwa)?)[^\n]*/gm, '$1')
       .replace(/^::: \w+ ?(.*)$/gm, (_, title) => (title ? `**${title}**` : ''))
       .replace(/^:::$/gm, '')
       .replace(/\{target="\w+"\}/g, '')
@@ -143,6 +144,7 @@ export default defineConfig({
           { text: 'Cheatsheet', link: '/guide/cheatsheet' },
           { text: 'Combining diagrams', link: '/guide/panels' },
           { text: 'Themes and styling', link: '/guide/themes' },
+          { text: 'Fonts', link: '/guide/fonts' },
           { text: 'Plugins', link: '/guide/plugins' },
           { text: 'Examples', link: '/guide/examples' },
           { text: 'Visual editor', link: '/guide/editor' },

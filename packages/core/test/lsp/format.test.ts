@@ -13,6 +13,7 @@ import {
   closeIndent,
   enterEdit,
   shiftLines,
+  formatPage,
 } from '../../src/lsp/format.ts';
 import { YuhwaService } from '../../src/lsp/service.ts';
 
@@ -252,4 +253,62 @@ test('onType continues a bullet once', () => {
   assert.deepEqual(svc.onType('m {\n  - a\n', { line: 2, character: 0 }, '\n'), edit(2, 0, '  - '));
   assert.deepEqual(svc.onType('m {\n  - a\n  - ', { line: 2, character: 4 }, '\n'), []);
   assert.deepEqual(svc.onType('m {\n  - a\n- ', { line: 2, character: 2 }, '\n'), edit(2, 2, '  - '));
+});
+
+test('formatPage formats yuhwa blocks and leaves the rest of the page alone', () => {
+  const md = [
+    '# Title',
+    '',
+    '```yuhwa',
+    'group g {',
+    'a -> b',
+    '}',
+    '```',
+    '',
+    '- item',
+    '  ```yu',
+    '  group h {',
+    '  c',
+    '  }',
+    '  ```',
+    '',
+    '<!--yuhwa',
+    '   x -> y',
+    '-->',
+    '',
+    '```yuhwa no-render',
+    'group g {',
+    'a',
+    '}',
+    '```',
+    '',
+    '```yuhwa',
+    '{ "nodes": [] }',
+    '```',
+    '',
+    '```js',
+    'let  a',
+    '```',
+  ].join('\n');
+  const out = formatPage(md).text;
+  assert.match(out, /```yuhwa\ngroup g \{\n  a -> b\n\}\n```/);
+  assert.match(out, /  ```yu\n  group h \{\n    c\n  \}\n  ```/);
+  assert.match(out, /<!--yuhwa\nx -> y\n-->/);
+  // no-render, JSON and other languages stay as written
+  assert.match(out, /no-render\ngroup g \{\na\n\}/);
+  assert.match(out, /\{ "nodes": \[\] \}/);
+  assert.match(out, /let  a/);
+  assert.equal(formatPage(out).text, out);
+  // CRLF is kept
+  const crlf = '```yuhwa\r\n  a -> b\r\n```\r\n';
+  assert.equal(formatPage(crlf).text, '```yuhwa\r\na -> b\r\n```\r\n');
+  // reports the blocks it changed
+  const two = '```yuhwa\na\n```\n\n```yuhwa\n c\n```\n';
+  assert.deepEqual(
+    formatPage(two).changed.map((b) => b.index),
+    [1],
+  );
+  const svc = new YuhwaService();
+  assert.equal(svc.formatPage(out).length, 0);
+  assert.ok(svc.formatPage(md).length > 0);
 });

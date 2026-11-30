@@ -12,6 +12,15 @@ test('fences become comments with an image', () => {
   assert.doesNotMatch(r.markdown, /```/);
 });
 
+test('```yu fences and <!--yu comments work like the yuhwa ones', () => {
+  const r = processMarkdown('```yu checkout\na -> b\n```\n');
+  assert.match(r.markdown, /^<!--yuhwa checkout\na -> b\n-->\n!\[checkout\]/);
+  const short = '<!--yu saved\nx -> y\n-->\n';
+  const out = processMarkdown(short);
+  assert.equal(out.files[0].path, 'diagrams/saved.svg');
+  assert.ok(out.markdown.startsWith(short));
+});
+
 test('processing is idempotent', () => {
   const once = processMarkdown(MD).markdown;
   assert.equal(processMarkdown(once).markdown, once);

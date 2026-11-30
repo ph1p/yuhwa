@@ -14,11 +14,21 @@ a "Client" -> b "Server": HTTPS
 ```
 ````
 
+` ```yu ` works too.
+
 Run:
 
-```sh
+::: code-group
+
+```sh [npm]
 npx yuhwa md README.md docs/*.md
 ```
+
+```sh [pnpm]
+pnpm dlx yuhwa md README.md docs/*.md
+```
+
+:::
 
 The block becomes an HTML comment, which is invisible on GitHub and in most
 renderers. An image reference follows it:
@@ -43,7 +53,8 @@ again. Only the SVG and the image line change.
 | `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                   |
 | `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram       |
 
-Name a block with `<!--yuhwa my-name` to get a stable file name.
+Name a block with `<!--yuhwa my-name` to get a stable file name. `<!--yu my-name`
+works too.
 
 A block can `import "./shared.yu"`. The path is relative to the Markdown
 file, so several documents can share one set of classes and nodes. See
@@ -53,10 +64,19 @@ file, so several documents can share one set of classes and nodes. See
 
 `yuhwa md` is idempotent, so it fits a pre-commit hook or a CI step:
 
-```sh
+::: code-group
+
+```sh [npm]
 npx yuhwa md README.md docs/*.md
 git diff --exit-code   # fails when someone forgot to re-render
 ```
+
+```sh [pnpm]
+pnpm exec yuhwa md README.md docs/*.md
+git diff --exit-code   # fails when someone forgot to re-render
+```
+
+:::
 
 ## Edit visually
 

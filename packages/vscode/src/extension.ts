@@ -1,6 +1,7 @@
 /**
- * Starts the yuhwa language server for `.yu` files. Every language
- * feature comes from the server; this file only connects VS Code to it.
+ * Starts the yuhwa language server for `.yu` files. Every language feature
+ * comes from the server, including formatting the yuhwa blocks of Markdown
+ * files; this file only connects VS Code to it.
  */
 import * as vscode from 'vscode';
 import {
@@ -8,6 +9,7 @@ import {
   TransportKind,
   type LanguageClientOptions,
   type ServerOptions,
+  type TextEdit,
 } from 'vscode-languageclient/node';
 
 let client: LanguageClient | undefined;
@@ -30,6 +32,20 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   await client.start();
 }
 
+/**
+ * Formats the yuhwa blocks of a Markdown file. The server gets the text with
+ * `yuhwa/formatMarkdown`, so it never opens the file and adds no other
+ * feature to Markdown.
+ */
+const markdownFormatter: vscode.DocumentFormattingEditProvider = {
+  async provideDocumentFormattingEdits(doc, _options, token) {
+    const c = client;
+    if (!c) return [];
+    const edits = await c.sendRequest<TextEdit[]>('yuhwa/formatMarkdown', { text: doc.getText() }, token);
+    return c.protocol2CodeConverter.asTextEdits(edits);
+  },
+};
+
 async function stop(): Promise<void> {
   const c = client;
   client = undefined;
@@ -38,6 +54,7 @@ async function stop(): Promise<void> {
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   context.subscriptions.push(
+    vscode.languages.registerDocumentFormattingEditProvider({ language: 'markdown' }, markdownFormatter),
     vscode.commands.registerCommand('yuhwa.restartServer', async () => {
       await stop();
       await start(context);

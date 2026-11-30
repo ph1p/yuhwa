@@ -115,6 +115,33 @@ test('push diagnostics, incremental sync and formatting over stdio', async () =>
   assert.equal(await s.stop(), 0);
 });
 
+test('Markdown documents only get their yuhwa blocks formatted', async () => {
+  const s = start();
+  await s.request('initialize', { processId: null, rootUri: null, capabilities: {} });
+  s.notify('initialized', {});
+  const md = 'file:///tmp/page.md';
+  const text = '# Doc\n\n```yuhwa\ngroup g {\na [shape: nope]\n}\n```\n';
+  s.notify('textDocument/didOpen', { textDocument: { uri: md, languageId: 'markdown', version: 1, text } });
+  const f = await s.request('textDocument/formatting', {
+    textDocument: { uri: md },
+    options: { tabSize: 2, insertSpaces: true },
+  });
+  assert.equal(f.result.length, 1);
+  assert.equal(f.result[0].newText, '  ');
+  assert.deepEqual(f.result[0].range.start, { line: 4, character: 0 });
+  const c = await s.request('textDocument/completion', {
+    textDocument: { uri: md },
+    position: { line: 4, character: 0 },
+  });
+  assert.deepEqual(c.result, []);
+  const r = await s.request('yuhwa/formatMarkdown', { text });
+  assert.deepEqual(r.result, f.result);
+  // no diagnostics for Markdown: the next push is for the .yu file
+  s.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'yuhwa', version: 1, text: SRC } });
+  assert.equal((await s.next('textDocument/publishDiagnostics')).params.uri, uri);
+  assert.equal(await s.stop(), 0);
+});
+
 test('pull diagnostics when the client asks for them', async () => {
   const s = start([]); // no transport flag: stdio by default
   const init = await s.request('initialize', {

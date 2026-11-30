@@ -7,20 +7,21 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { render, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, processMarkdown } from '../markdown.ts';
-import { isMarkdown, pageBlocks, parseLanguages, type PageBlock } from './blocks.ts';
+import { isMarkdown, pageBlocks, parseLanguages } from './blocks.ts';
 import { GUIDE } from '../core/guide.ts';
 import { tidy } from '../core/tidy.ts';
-import { format } from '../lsp/format.ts';
+import { format, formatPage } from '../lsp/format.ts';
 import { serve, encodeSource, readBody, viewUrl } from './server.ts';
 import { viewerPage } from './view.ts';
 import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
+import { svgToPng } from '../integrations/png.ts';
 
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
-  yuhwa render <file|-> [-o out.svg|out.html] [--html] [--theme name] [--block n]
+  yuhwa render <file|-> [-o out.svg|out.html|out.png] [--html] [--png] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
   yuhwa check <file|-...> [--json] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|-> [-o out.yu]
@@ -39,13 +40,18 @@ Input can be yuhwa, a Mermaid flowchart or JSON; the format is detected.
 render   Render one diagram to SVG (stdout unless -o is given). From a
          Markdown file it renders block --block n (from 0, default 0).
          -o x.html or --html writes a page that pans and zooms instead.
+         -o x.png or --png writes a PNG, --scale times the natural size
+         (default 2). PNG needs the optional @resvg/resvg-js package and
+         uses system fonts; --font adds a font file or folder (repeatable),
+         --no-system-fonts uses only those, the same on every machine.
 check    Validate without rendering. --json prints machine-readable diagnostics.
          A .md/.mdx/.markdown file is checked block by block: every
          \`\`\`yuhwa and \`\`\`yu fence (--lang picks others) and every
          <!--yuhwa --> comment, with line numbers in the Markdown file.
 lint     Everything check reports, plus unused classes, variables and
-         components, edges drawn twice and unformatted files. Fails on any
-         finding, warnings included. --fix formats .yu files in place.
+         components, edges drawn twice and unformatted files or Markdown
+         blocks. Fails on any finding, warnings included. --fix formats
+         .yu files and the blocks of Markdown files in place.
 convert  Turn a Mermaid flowchart or JSON diagram into yuhwa source.
 md       Render every yuhwa block in Markdown files, write the SVGs and
          insert or update the image reference below each block. --view
@@ -66,6 +72,10 @@ interface Args {
   [k: string]: string | boolean | string[];
 }
 
+/** flags that take a value; repeatable ones collect every value in a list */
+const VALUE_FLAGS = new Set(['theme', 'out', 'out-dir', 'block', 'port', 'host', 'base', 'lang', 'scale', 'font']);
+const REPEATABLE = new Set(['font']);
+
 function parseArgs(argv: string[]): Args {
   const a: Args = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -75,20 +85,16 @@ function parseArgs(argv: string[]): Args {
     else if (s === '-v') a.version = true;
     else if (s.startsWith('--')) {
       const [k, v] = s.slice(2).split('=', 2);
-      if (v !== undefined) a[k] = v;
-      else if (
-        argv[i + 1] &&
-        !argv[i + 1].startsWith('-') &&
-        ['theme', 'out', 'out-dir', 'block', 'port', 'host', 'base', 'lang'].includes(k)
-      )
-        a[k] = argv[++i];
-      else a[k] = true;
+      const value = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') && VALUE_FLAGS.has(k) ? argv[++i] : true);
+      if (REPEATABLE.has(k) && typeof value === 'string') a[k] = [...list(a[k]), value];
+      else a[k] = value;
     } else a._.push(s);
   }
   return a;
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
 
 function printDiagnostics(file: string, ds: { line: number; message: string; severity: string }[], prefix = '') {
   for (const d of ds) process.stderr.write(`${file}:${d.line}: ${d.severity}: ${prefix}${d.message}\n`);
@@ -112,13 +118,16 @@ function cmdRender(a: Args) {
   const r = renderAs(a, file, source);
   printDiagnostics(file, shiftLines(r.diagnostics, at));
   const out = str(a.out);
-  const html = !!a.html || /\.html?$/i.test(out ?? '');
-  writeOut(
-    out,
-    html
-      ? viewerPage(r.svg, { title: r.diagram.settings.title ?? basename(file), background: r.layout.theme.background })
-      : r.svg + '\n',
-  );
+  const kind = a.html || /\.html?$/i.test(out ?? '') ? 'html' : a.png || /\.png$/i.test(out ?? '') ? 'png' : 'svg';
+  if (kind === 'png') {
+    writeOut(
+      out,
+      svgToPng(r.svg, { scale: Number(str(a.scale) ?? 2), fonts: list(a.font), systemFonts: !a['no-system-fonts'] }),
+    );
+  } else if (kind === 'html') {
+    const title = r.diagram.settings.title ?? basename(file);
+    writeOut(out, viewerPage(r.svg, { title, background: r.layout.theme.background }));
+  } else writeOut(out, r.svg + '\n');
   if (r.diagnostics.some((d) => d.severity === 'error')) process.exitCode = 1;
 }
 
@@ -126,7 +135,7 @@ const fileOpts = (file: string) => ({ resolve: diskResolve, file: file === '-' ?
 
 const readInput = (file: string) => (file === '-' ? readFileSync(0, 'utf8') : readFileSync(file, 'utf8'));
 
-function writeOut(out: string | undefined, text: string) {
+function writeOut(out: string | undefined, text: string | Uint8Array) {
   if (!out) return void process.stdout.write(text);
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, text);
@@ -148,7 +157,7 @@ function checkPage(file: string, a: Args) {
   const blocks = blocksOf(a, file);
   const diagnostics: { line: number; message: string; severity: string; block: number }[] = [];
   const counts = { nodes: 0, edges: 0, groups: 0 };
-  const entries = blocks.map((b: PageBlock) => {
+  const entries = blocks.map((b) => {
     const r = renderAs(a, file, b.source);
     for (const d of shiftLines(r.diagnostics, b.line)) diagnostics.push({ ...d, block: b.index });
     const { nodes, edges, groups } = r.diagram;
@@ -226,20 +235,28 @@ function cmdLint(a: Args) {
   perFile(a, 'lint', (file) => {
     let diagnostics: { line: number; message: string; severity: string; block?: number }[];
     let fixed = false;
-    if (isMarkdown(file))
-      diagnostics = blocksOf(a, file).flatMap((b: PageBlock) =>
-        lintOne(b.source, file, b.line).map((d) => ({ ...d, block: b.index })),
-      );
-    else {
-      const source = readInput(file);
+    const source = readInput(file);
+    // where an unformatted file or block gets its warning
+    let unformatted: { line: number; block?: number }[];
+    let formatted: string;
+    if (isMarkdown(file)) {
+      const blocks = blocksOf(a, file, source);
+      diagnostics = blocks.flatMap((b) => lintOne(b.source, file, b.line).map((d) => ({ ...d, block: b.index })));
+      const page = formatPage(source, parseLanguages(a.lang));
+      formatted = page.text;
+      unformatted = page.changed.map((b) => ({ line: b.line, block: b.index }));
+    } else {
       diagnostics = lintOne(source, file);
-      const formatted = format(source);
-      if (formatted !== source) {
-        if (a.fix && file !== '-') {
-          writeFileSync(file, formatted);
-          fixed = true;
-        } else diagnostics.push({ line: 1, message: 'Not formatted: run yuhwa lint --fix', severity: 'warning' });
-      }
+      formatted = format(source);
+      unformatted = [{ line: 1 }];
+    }
+    if (formatted !== source) {
+      if (a.fix && file !== '-') {
+        writeFileSync(file, formatted);
+        fixed = true;
+      } else
+        for (const at of unformatted)
+          diagnostics.push({ ...at, message: 'Not formatted: run yuhwa lint --fix', severity: 'warning' });
     }
     diagnostics.sort((x, y) => x.line - y.line);
     if (diagnostics.length) process.exitCode = 1;

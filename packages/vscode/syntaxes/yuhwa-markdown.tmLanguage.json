@@ -9,7 +9,7 @@
   ],
   "repository": {
     "yuhwa-block": {
-      "begin": "(^|\\G)(\\s*)(`{3,}|~{3,})\\s*(?i:(yuhwa)(\\s+[^`~]*)?$)",
+      "begin": "(^|\\G)(\\s*)(`{3,}|~{3,})\\s*(?i:(yuhwa|yu)(\\s+[^`~]*)?$)",
       "beginCaptures": {
         "3": {
           "name": "punctuation.definition.markdown"

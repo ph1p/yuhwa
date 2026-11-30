@@ -55,7 +55,7 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
 .yuhwa-zoom-stage{transform-origin:0 0}
 .yuhwa-zoom-stage.yuhwa-zoom-anim{transition:transform .18s ease-out}
 .yuhwa-zoom-fixed .yuhwa-zoom-stage,.yuhwa-zoom:fullscreen .yuhwa-zoom-stage{height:100%;display:flex;align-items:center;justify-content:center}
-.yuhwa-zoom-fixed .yuhwa-zoom-stage :is(svg,img),.yuhwa-zoom:fullscreen .yuhwa-zoom-stage :is(svg,img){max-width:100%;max-height:100%;width:auto;height:auto}
+.yuhwa-zoom-fixed .yuhwa-zoom-stage :is(svg,img,canvas),.yuhwa-zoom:fullscreen .yuhwa-zoom-stage :is(svg,img,canvas){max-width:100%;max-height:100%;width:auto;height:auto}
 .yuhwa-zoom:fullscreen{background:var(--yuhwa-zoom-bg,Canvas)}
 .yuhwa-zoom-stage img{-webkit-user-drag:none}
 .yuhwa-zoom-bar{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:2px;padding:3px;border-radius:8px;background:color-mix(in srgb,Canvas 86%,transparent);box-shadow:0 1px 4px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .15s;font:500 12px/1 system-ui,sans-serif;color:CanvasText;cursor:default}

@@ -101,7 +101,7 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 
 ## Other packages
 
-- `packages/zed`: a minimal Zed extension (Rust, compiled to WASM by Zed). It registers the `yuhwa` language, highlights it with `packages/tree-sitter` (queries in `languages/yuhwa/highlights.scm`) and starts `yuhwa-lsp`, installing the `yuhwa` npm package when it is not on the PATH. Check it with `cargo build --target wasm32-wasip1` in that folder. It is not part of the pnpm workspace or the release.
+- `packages/zed`: a minimal Zed extension (Rust, compiled to WASM by Zed). It registers the `yuhwa` language, highlights it with `packages/tree-sitter` (queries in `languages/yuhwa/`: `highlights.scm`, `outline.scm`, `brackets.scm`) and starts `yuhwa-lsp` for yuhwa and Markdown, installing the `yuhwa` npm package when it is not on the PATH. Check it with `cargo build --target wasm32-wasip1` in that folder. It is not part of the pnpm workspace or the release.
 - `packages/vscode`: the extension client, plus the TextMate grammar in `syntaxes/yuhwa.tmLanguage.json`. Update the grammar when adding a statement keyword.
 - `apps/editor`: the Vite visual editor. It builds into `packages/core/dist/editor`, which `yuhwa edit` serves.
 - `apps/docs`: the VitePress site.
@@ -113,7 +113,7 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 1. The parser or lint constants, and a plugin if the feature is a panel, row or theme.
 2. Tests in `packages/core/test/`.
 3. LSP completion and hover in `packages/core/src/lsp/service.ts`, and its tests in `test/lsp/`.
-4. The TextMate grammar and the Zed `highlights.scm`, if there is new syntax. After editing `packages/tree-sitter/grammar.js`, run `npx tree-sitter-cli@0.25.10 generate` there and commit `src/`.
+4. The TextMate grammar and the Zed `highlights.scm`, if there is new syntax. After editing `packages/tree-sitter/grammar.js`, run `pnpm dlx tree-sitter-cli@0.25.10 generate` there and commit `src/`.
 5. The editor's toolbars and selects, if the feature is user-pickable (themes, settings).
 6. The docs: `guide/syntax.md` (settings and props tables), the topic page, and `api.md` for new exports.
 

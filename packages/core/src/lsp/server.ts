@@ -5,6 +5,10 @@
  *
  * Diagnostics are pulled (`textDocument/diagnostic`) by clients that can, and
  * pushed (`publishDiagnostics`) to the rest, never both.
+ *
+ * Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting: the
+ * diagram blocks in them are formatted like `.yu` files. Every other feature
+ * sees them as empty. `yuhwa/formatMarkdown` formats a page sent as text.
  */
 import {
   DidChangeWatchedFilesNotification,
@@ -14,6 +18,7 @@ import {
 } from 'vscode-languageserver';
 import { YuhwaService, SEMANTIC_LEGEND } from './service.ts';
 import { applyChange } from './format.ts';
+import { isMarkdown } from '../cli/blocks.ts';
 
 export interface ServerOptions {
   /** Source of a file that is not open in the editor, for imports; undefined when missing. */
@@ -47,7 +52,10 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     files: () => [...docs.keys()],
   });
 
+  const pages = new Map<string, string>(); // path → text of open Markdown documents
   const text = (uri: string) => docs.get(toPath(uri)) ?? '';
+  const isPage = (uri: string) => isMarkdown(toPath(uri));
+  const pageText = (uri: string) => pages.get(toPath(uri));
   let pull = false; // the client asks for diagnostics itself
   let refresh = false; // … and can be told to ask again
   let watch = false; // the client watches files for us when asked
@@ -69,6 +77,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   // an edit can change what other files import: recheck every open file
   const changed = (uri: string, src: string | undefined) => {
     const path = toPath(uri);
+    if (isMarkdown(path)) return void (src === undefined ? pages.delete(path) : pages.set(path, src));
     if (src === undefined) {
       docs.delete(path);
       uris.delete(path);
@@ -120,7 +129,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     if (!p.contentChanges.length) return;
     changed(
       p.textDocument.uri,
-      p.contentChanges.reduce((t, ch) => applyChange(t, ch), text(p.textDocument.uri)),
+      p.contentChanges.reduce((t, ch) => applyChange(t, ch), pageText(p.textDocument.uri) ?? text(p.textDocument.uri)),
     );
   });
   connection.onDidCloseTextDocument((p) => changed(p.textDocument.uri, undefined));
@@ -134,12 +143,23 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
 
   connection.languages.diagnostics.on((p) => ({
     kind: 'full',
-    items: service.diagnostics(text(p.textDocument.uri), toPath(p.textDocument.uri)),
+    items: isPage(p.textDocument.uri) ? [] : service.diagnostics(text(p.textDocument.uri), toPath(p.textDocument.uri)),
   }));
-  connection.onDocumentFormatting((p) => service.format(text(p.textDocument.uri)));
-  connection.onDocumentOnTypeFormatting((p) => service.onType(text(p.textDocument.uri), p.position, p.ch));
+  connection.onDocumentFormatting((p) =>
+    isPage(p.textDocument.uri)
+      ? service.formatPage(pageText(p.textDocument.uri) ?? '')
+      : service.format(text(p.textDocument.uri)),
+  );
+  connection.onRequest('yuhwa/formatMarkdown', (p: { text: string }) => service.formatPage(p.text));
+  connection.onDocumentOnTypeFormatting((p) =>
+    isPage(p.textDocument.uri) ? [] : service.onType(text(p.textDocument.uri), p.position, p.ch),
+  );
 
-  connection.onCompletion((p) => service.completion(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)));
+  connection.onCompletion((p) =>
+    isPage(p.textDocument.uri)
+      ? []
+      : service.completion(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)),
+  );
   connection.onHover((p) => service.hover(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)));
   connection.onDefinition((p) => {
     const t = service.definition(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri));
@@ -159,6 +179,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   );
   connection.onFoldingRanges((p) => service.folding(text(p.textDocument.uri), toPath(p.textDocument.uri)));
   connection.onPrepareRename((p) => {
+    if (isPage(p.textDocument.uri)) return null;
     const r = service.prepareRename(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri));
     if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
     return r;
@@ -169,13 +190,15 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     return { changes: { [p.textDocument.uri]: r } };
   });
   connection.onCodeAction((p) =>
-    service.fixes(text(p.textDocument.uri), p.context.diagnostics as Diagnostic[]).map((f) => ({
-      title: f.title,
-      kind: 'quickfix',
-      diagnostics: [f.diagnostic],
-      isPreferred: true,
-      edit: { changes: { [p.textDocument.uri]: f.edits } },
-    })),
+    isPage(p.textDocument.uri)
+      ? []
+      : service.fixes(text(p.textDocument.uri), p.context.diagnostics as Diagnostic[]).map((f) => ({
+          title: f.title,
+          kind: 'quickfix',
+          diagnostics: [f.diagnostic],
+          isPreferred: true,
+          edit: { changes: { [p.textDocument.uri]: f.edits } },
+        })),
   );
 
   connection.listen();

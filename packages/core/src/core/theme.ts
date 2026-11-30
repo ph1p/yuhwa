@@ -239,6 +239,7 @@ export interface Theme {
 
 export const SANS = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 export const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+export const SERIF = "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif";
 
 export const lightTone = (t: string): ToneColors | undefined =>
   RAMPS[t] && { fill: ramp(t, 50)!, stroke: ramp(t, 300)!, text: ramp(t, 900)! };
@@ -419,11 +420,38 @@ export const LINE_STYLES: string[] = ['solid', 'dashed', 'dotted'];
 export const groupDash = (style: string | undefined, fallback: string | null): string | null =>
   style === 'dashed' ? '6 4' : style === 'dotted' ? '1.5 4' : style === 'solid' ? null : fallback;
 
-/** a font setting (`mono`, `sans` or a family name) as a CSS font stack */
+const FONT_KEYWORDS: Record<string, string> = { sans: SANS, serif: SERIF, mono: MONO };
+const GENERIC_FONT =
+  /^(serif|sans-serif|monospace|cursive|fantasy|math|emoji|system-ui|ui-(serif|sans-serif|monospace|rounded))$/i;
+
+/** whether `family` is a CSS generic family such as `serif` or `system-ui` */
+export const isGenericFont = (family: string): boolean => GENERIC_FONT.test(family);
+
+/** the family names of a CSS font stack, unquoted */
+export const fontFamilies = (stack: string): string[] =>
+  stack
+    .split(',')
+    .map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2'))
+    .filter(Boolean);
+
+/**
+ * a font setting as a CSS font stack: a family name or a fallback list such
+ * as `Lora, Georgia, serif`. `sans`, `serif` and `mono` expand to their
+ * stacks; a list that ends without a generic family gets one that matches
+ * the first font
+ */
 export function fontStack(font: string): { font: string; mono: boolean } {
-  const mono = font === 'mono' || /mono|code|courier/i.test(font);
-  if (font === 'mono' || font === 'sans') return { font: mono ? MONO : SANS, mono };
-  return { font: `${font}, ${mono ? 'ui-monospace, monospace' : 'ui-sans-serif, system-ui, sans-serif'}`, mono };
+  const names = font
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean);
+  const first = fontFamilies(font)[0] ?? 'sans';
+  const mono = first === 'mono' || /mono|code|courier/i.test(first);
+  const stack = names.map((f) => FONT_KEYWORDS[f] ?? f);
+  const last = names.at(-1) ?? '';
+  if (!FONT_KEYWORDS[last] && !isGenericFont(last))
+    stack.push(mono ? 'ui-monospace, monospace' : 'ui-sans-serif, system-ui, sans-serif');
+  return { font: stack.join(', '), mono };
 }
 
 /**

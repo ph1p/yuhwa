@@ -9,11 +9,14 @@ repository = "https://github.com/ph1p/yuhwa"
 # The grammar lives in this repository. Zed fetches it by commit: after a
 # change to packages/tree-sitter, commit and push it, then set `rev`
 # to that commit.
-[grammars.yu]
+[grammars.yuhwa]
 repository = "https://github.com/ph1p/yuhwa"
 path = "packages/tree-sitter"
 rev = "main"
 
+# For Markdown the server only formats the yuhwa blocks; every other request
+# gets an empty answer.
 [language_servers.yuhwa-lsp]
 name = "yuhwa-lsp"
-languages = ["yuhwa"]
+languages = ["yuhwa", "Markdown"]
+language_ids = { "yuhwa" = "yuhwa", "Markdown" = "markdown" }

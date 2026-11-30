@@ -5,10 +5,11 @@
  *   import { yuhwaPlugin } from 'yuhwa/vuepress';
  *   export default defineUserConfig({ plugins: [yuhwaPlugin()] });
  *
- * `yuhwaPlugin({ zoom: true })` also loads the pan and zoom script.
+ * `yuhwaPlugin({ zoom: true })` also loads the pan and zoom script. The
+ * canvas script always loads, for `output=canvas` fences.
  */
 import yuhwaMarkdownIt from './markdown-it.ts';
-import type { YuhwaDocsOptions } from './figure.ts';
+import { clientImports, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -32,7 +33,9 @@ export function yuhwaPlugin(opts: YuhwaDocsOptions = {}): VuePressPlugin {
     clientConfigFile: (app: App): Promise<string> =>
       app.writeTemp(
         'yuhwa/client.js',
-        `import 'yuhwa/style.css';\n${opts.zoom ? `import 'yuhwa/zoom';\n` : ''}export default {};\n`,
+        clientImports(opts)
+          .map((m) => `import '${m}';\n`)
+          .join('') + 'export default {};\n',
       ),
   };
 }

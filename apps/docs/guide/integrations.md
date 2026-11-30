@@ -21,9 +21,17 @@ a broken diagram fails the build instead of shipping.
 
 Install once for all of them:
 
-```sh
+::: code-group
+
+```sh [npm]
 npm install -D yuhwa
 ```
+
+```sh [pnpm]
+pnpm add -D yuhwa
+```
+
+:::
 
 ## What the plugins do
 
@@ -53,22 +61,68 @@ Each ` ```yuhwa ` block becomes:
 
 All integrations take the same options:
 
-| option                | default      | effect                                                                                                                |
-| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `theme`               | `'paper'`    | theme for light mode                                                                                                  |
-| `darkTheme`           | `'midnight'` | theme for dark mode; `false` renders one image                                                                        |
-| `darkMode`            | `'class'`    | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS |
-| `output`              | `'img'`      | `'svg'` inlines the SVG (markdown-it only; not for Vue-based sites)                                                   |
-| `strict`              | `true`       | `false` shows errors under the diagram instead of failing the build                                                   |
-| `languages`           | `['yuhwa']`  | fence languages to render                                                                                             |
-| `root`                |              | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                             |
-| `zoom`                | `false`      | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                         |
-| `zoomHeight`          |              | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                  |
-| `snapGrid`, `measure` |              | passed to [`render`](../api#render)                                                                                   |
+| option                | default           | effect                                                                                                                |
+| --------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `theme`               | `'paper'`         | theme for light mode                                                                                                  |
+| `darkTheme`           | `'midnight'`      | theme for dark mode; `false` renders one image                                                                        |
+| `darkMode`            | `'class'`         | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS |
+| `output`              | `'img'`           | what the page gets: `'img'`, `'svg'`, `'png'` or `'canvas'`, see [Output](#output)                                    |
+| `png`                 |                   | `{ scale, fonts, systemFonts }` for `output: 'png'`; scale 2 and system fonts by default                              |
+| `strict`              | `true`            | `false` shows errors under the diagram instead of failing the build                                                   |
+| `languages`           | `['yuhwa', 'yu']` | fence languages to render                                                                                             |
+| `root`                |                   | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                             |
+| `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                         |
+| `zoomHeight`          |                   | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                  |
+| `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                   |
 
 `style.css` switches to dark mode under `.dark`, `[data-theme="dark"]`,
 `[data-mode="dark"]` or `.theme-dark` on any ancestor. That covers the toggles
 of every generator on this page. On a page without a toggle it follows the OS.
+
+### Output
+
+`output` picks what the page shows for each diagram:
+
+| `output`          | the page gets                                    | fonts                                     | needs                                |
+| ----------------- | ------------------------------------------------ | ----------------------------------------- | ------------------------------------ |
+| `'img'` (default) | the SVG as an `<img>`                            | the reader's system fonts                 |                                      |
+| `'svg'`           | the SVG inline; text can be selected, links work | the page's web fonts and system fonts     | markdown-it; not for Vue-based sites |
+| `'png'`           | a PNG drawn at build time, as an `<img>`         | the build machine's fonts and `png.fonts` | `@resvg/resvg-js` at build time      |
+| `'canvas'`        | a `<canvas>` drawn in the reader's browser       | the page's web fonts and system fonts     | the `yuhwa/canvas` client script     |
+
+```ts
+remarkYuhwa({ output: 'png', png: { scale: 3, fonts: ['fonts/Inter.ttf'] } });
+```
+
+- **png** draws the diagram with [resvg](https://github.com/thx/resvg-js), the
+  same way as [`yuhwa render -o x.png`](./cli#render). Install it as a dev
+  dependency: `npm install -D @resvg/resvg-js` or `pnpm add -D @resvg/resvg-js`.
+  The image keeps the diagram's size and has `scale` times as many pixels, so
+  it stays sharp on high-density screens. `png.fonts` takes ttf, otf and ttc
+  files or folders, relative to where the build runs. Set
+  `png.systemFonts: false` for the same image on every machine. Builds with
+  many diagrams also run faster that way, since resvg then reads only
+  `png.fonts`, not every font installed.
+- **canvas** keeps the SVG `<img>` in the page, so the diagram shows without
+  JavaScript. `yuhwa/canvas` draws each one into a canvas, with the page's
+  web fonts embedded, and swaps it in as it comes near the viewport. Astro
+  and VuePress load the script for you. Elsewhere, import it once in the
+  site's client code:
+
+  ```ts
+  import 'yuhwa/canvas';
+  ```
+
+A fence can pick its own output with `output=img`, `output=png` or
+`output=canvas`:
+
+````md
+```yuhwa output=png
+a -> b
+```
+````
+
+A fence cannot pick `svg`, because MDX and Vue-based sites cannot take it.
 
 ### Diagrams from files
 
@@ -414,7 +468,8 @@ base layout:
 
 ## Jekyll and plain HTML
 
-Markdown renderers turn ` ```yuhwa ` into `<pre><code class="language-yuhwa">`.
+Markdown renderers turn ` ```yuhwa ` into `<pre><code class="language-yuhwa">`
+(and ` ```yu ` into `language-yu`).
 The script tag renders those in place:
 
 ```html

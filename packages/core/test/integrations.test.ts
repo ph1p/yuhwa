@@ -25,6 +25,22 @@ test('markdown-it: renders fences, keeps no-render as code', () => {
   assert.match(html, /<code class="language-yuhwa">broken -&gt;/);
 });
 
+test('markdown-it and remark: ```yu renders too; no-render names it yuhwa', () => {
+  const md = '```yu\na -> b\n```\n\n```yu no-render\nbroken ->\n```\n';
+  const html = new MarkdownIt().use(yuhwaMarkdownIt).render(md);
+  assert.match(html, /<figure class="yuhwa" data-yuhwa>/);
+  assert.match(html, /<code class="language-yuhwa">broken -&gt;/);
+  const out = String(
+    unified()
+      .use(remarkParse)
+      .use(remarkYuhwa)
+      .use(remarkRehype)
+      .use(rehypeStringify)
+      .processSync('```yu\na -> b\n```\n'),
+  );
+  assert.match(out, /<figure class="yuhwa"/);
+});
+
 test('markdown-it: inline svg, single theme, media mode', () => {
   const md = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'svg', darkTheme: false });
   const html = md.render('```yuhwa\na -> b\n```');
@@ -290,6 +306,8 @@ test('zoom: the client script is valid, dependency-free JS', async () => {
   assert.equal(typeof installZoom, 'function');
   // the viewer travels as an argument, not as a bundler-renamed name
   assert.match(zoomScript, /^\(function installZoom\(make[^]*\)\(function zoomable\(/);
+  // and so does the figure watcher
+  assert.match(zoomScript, /,\s*function watchFigures\(flag/);
 });
 
 test('zoom: Astro and VuePress load the client script', async () => {
@@ -300,7 +318,11 @@ test('zoom: Astro and VuePress load the client script', async () => {
     updateConfig: (c) => (plugins = c.markdown.remarkPlugins),
     injectScript: (stage, s) => scripts.push(`${stage}: ${s}`),
   });
-  assert.deepEqual(scripts, ["page-ssr: import 'yuhwa/style.css';", "page: import 'yuhwa/zoom';"]);
+  assert.deepEqual(scripts, [
+    "page-ssr: import 'yuhwa/style.css';",
+    "page: import 'yuhwa/zoom';",
+    "page: import 'yuhwa/canvas';",
+  ]);
   assert.equal((plugins[0] as [unknown, { zoom: unknown }])[1].zoom, true);
 
   const { yuhwaPlugin } = await import('../src/integrations/vuepress.ts');
@@ -374,4 +396,47 @@ test('file=: root follows symlinks, so a link cannot point out of it', () => {
   symlinkSync(dir, alias);
   const viaAlias = new MarkdownIt().use(yuhwaMarkdownIt, { root: alias });
   assert.match(text(viaAlias.render('```yuhwa file="/diagrams/arch.yu"\n```\n')), /Shared DB/);
+});
+
+test('output: png draws PNGs at build time, at the diagram size, light and dark', () => {
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'png', png: { scale: 1 } });
+  const html = md.render('```yuhwa\na -> b\n```');
+  const imgs = [...html.matchAll(/<img src="data:image\/png;base64,([^"]+)" alt="diagram" width="(\d+)"/g)];
+  assert.equal(imgs.length, 2);
+  const png = Buffer.from(imgs[0]![1]!, 'base64');
+  assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  assert.equal(png.readUInt32BE(16), Number(imgs[0]![2]));
+  const pic = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'png', darkMode: 'media' }).render('```yuhwa\na\n```');
+  assert.match(pic, /<source media="\(prefers-color-scheme: dark\)" srcset="data:image\/png;base64,/);
+});
+
+test('output: canvas marks the figure and keeps the SVG image as the fallback', async () => {
+  const html = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'canvas' }).render('```yuhwa\na -> b\n```');
+  assert.match(html, /<figure class="yuhwa" data-yuhwa data-render="canvas">/);
+  assert.match(html, /<img src="data:image\/svg\+xml,/);
+  const js = String(await compile(doc, { remarkPlugins: [[remarkYuhwa, { output: 'canvas' }]] }));
+  assert.match(js, /"data-render": "canvas"/);
+});
+
+test('output: a fence flag picks img, png or canvas, but not svg', () => {
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { darkTheme: false });
+  assert.match(md.render('```yuhwa output=png\na\n```'), /data:image\/png;base64,/);
+  assert.match(md.render('```yuhwa output=canvas\na\n```'), /data-render="canvas"/);
+  const inline = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'svg' });
+  assert.match(inline.render('```yuhwa output=img\na\n```'), /<img src="data:image\/svg/);
+  assert.match(md.render('```yuhwa output=svg\na\n```'), /<img src="data:image\/svg/);
+});
+
+test('output: Astro and VuePress always load the canvas script', async () => {
+  const { default: astro } = await import('../src/integrations/astro.ts');
+  const scripts: string[] = [];
+  astro().hooks['astro:config:setup']({
+    updateConfig: () => {},
+    injectScript: (stage, s) => scripts.push(`${stage}: ${s}`),
+  });
+  assert.ok(scripts.includes("page: import 'yuhwa/canvas';"));
+  const { yuhwaPlugin } = await import('../src/integrations/vuepress.ts');
+  const writeTemp = async (_: string, s: string) => s;
+  // a fence can ask for canvas output on its own, so the script always loads
+  assert.match(await yuhwaPlugin().clientConfigFile({ writeTemp }), /import 'yuhwa\/canvas';/);
 });

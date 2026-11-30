@@ -109,7 +109,16 @@ export {
 } from './core/parse.ts';
 export { layout, groupPath, GRID } from './core/layout.ts';
 export { renderSvg } from './core/render.ts';
-export { THEMES, THEME_NAMES, TONES, getTheme, isToneOrHex } from './core/theme.ts';
+export {
+  THEMES,
+  THEME_NAMES,
+  TONES,
+  getTheme,
+  isToneOrHex,
+  fontStack,
+  fontFamilies,
+  isGenericFont,
+} from './core/theme.ts';
 export { SHAPES, portOn } from './core/shapes.ts';
 export { dashFor, lineStyle, type LineStyle } from './core/style.ts';
 export {
@@ -123,6 +132,7 @@ export {
   editPart,
 } from './core/edit.ts';
 export { approxMeasure, canvasMeasure } from './core/measure.ts';
+export { svgToCanvas, embedFonts, loadFonts, type RasterOptions, type FontSource } from './raster.ts';
 export type * from './core/types.ts';
 export {
   findBlocks,

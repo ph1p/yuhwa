@@ -21,7 +21,7 @@ export function yuhwaFence(md: MarkdownRenderer, base: string): void {
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
     const [lang, ...flags] = token.info.trim().split(/\s+/);
-    if (lang !== 'yuhwa') return fence(tokens, idx, options, env, self);
+    if (lang !== 'yuhwa' && lang !== 'yu') return fence(tokens, idx, options, env, self);
     token.info = 'yuhwa';
     const code = flags.includes('no-code') ? '' : fence(tokens, idx, options, env, self);
     if (flags.includes('no-render')) return code;

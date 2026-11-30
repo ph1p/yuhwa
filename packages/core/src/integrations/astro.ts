@@ -6,10 +6,11 @@
  *   import yuhwa from 'yuhwa/astro';
  *   export default defineConfig({ integrations: [starlight({...}), yuhwa()] });
  *
- * `yuhwa({ zoom: true })` also loads the pan and zoom script.
+ * `yuhwa({ zoom: true })` also loads the pan and zoom script. The canvas
+ * script always loads, for `output=canvas` fences.
  */
 import remarkYuhwa from './remark.ts';
-import type { YuhwaDocsOptions } from './figure.ts';
+import { clientImports, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -30,9 +31,8 @@ export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
     hooks: {
       'astro:config:setup': ({ updateConfig, injectScript }: SetupParams) => {
         updateConfig({ markdown: { remarkPlugins: [[remarkYuhwa, docs]] } });
-        injectScript('page-ssr', `import 'yuhwa/style.css';`);
         // `zoom: 'inline'` cannot go into MDX: load the client script instead
-        if (opts.zoom) injectScript('page', `import 'yuhwa/zoom';`);
+        for (const m of clientImports(opts)) injectScript(m.endsWith('.css') ? 'page-ssr' : 'page', `import '${m}';`);
       },
     },
   };

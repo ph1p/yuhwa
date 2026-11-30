@@ -10,6 +10,7 @@
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
 import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { MD_LANGUAGES } from '../markdown.ts';
 import { renderBlock } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
@@ -33,11 +34,13 @@ function fileOf(env: any): string | undefined {
 
 export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions = {}): void {
   const fence = md.renderer.rules.fence!;
+  const languages = opts.languages ?? MD_LANGUAGES;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token: Token = tokens[idx];
     const [lang, ...meta] = token.info.trim().split(/\s+/);
-    if (!wantsRender(lang, meta.join(' '), opts.languages)) {
-      if (lang && (opts.languages ?? ['yuhwa']).includes(lang)) token.info = lang; // drop the flags for the highlighter
+    if (!wantsRender(lang, meta.join(' '), languages)) {
+      // drop the flags, and name the block `yuhwa` for the highlighter
+      if (lang && languages.includes(lang)) token.info = 'yuhwa';
       return fence(tokens, idx, options, env, self);
     }
     const file = fileOf(env);

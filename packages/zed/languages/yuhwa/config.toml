@@ -3,6 +3,10 @@ grammar = "yuhwa"
 path_suffixes = ["yu", "yuhwa"]
 line_comments = ["// "]
 tab_size = 2
+# The grammar has no blocks, only lines, so indents.scm cannot see a `{ }`
+# pair. These patterns indent after a line that ends in `{` and outdent `}`.
+increase_indent_pattern = "\\{\\s*(//.*)?$"
+decrease_indent_pattern = "^\\s*\\}"
 brackets = [
   { start = "{", end = "}", close = true, newline = true },
   { start = "[", end = "]", close = true, newline = false },

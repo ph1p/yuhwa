@@ -43,7 +43,7 @@ import type {
   SymbolKind,
   TextEdit,
 } from 'vscode-languageserver-types';
-import { format, diffEdits, onTypeEdits } from './format.ts';
+import { format, diffEdits, formatPage, onTypeEdits } from './format.ts';
 import { tidy } from '../core/tidy.ts';
 import { parseSpanStyle, SPAN_KEYS, spanKey } from '../core/inline.ts';
 import { table } from '../core/guard.ts';
@@ -1024,6 +1024,11 @@ export class YuhwaService {
   /** Edits that format the document: indentation, line ends, blank lines. */
   format(text: string): TextEdit[] {
     return diffEdits(text, format(text));
+  }
+
+  /** Edits that format the diagram blocks of a Markdown page. */
+  formatPage(text: string): TextEdit[] {
+    return diffEdits(text, formatPage(text).text);
   }
 
   /** Re-indent after a newline or `}` was typed at `pos`. */

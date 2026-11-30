@@ -20,6 +20,11 @@ import {
   toSource,
   registry,
   optionKind,
+  svgToCanvas,
+  loadFonts,
+  fontStack,
+  fontFamilies,
+  getTheme,
   type Diagram,
   type Layout,
   type Point,
@@ -32,6 +37,7 @@ import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
 import { enterEdit, closeIndent, shiftLines, type KeyEdit } from 'yuhwa/lsp';
 import { Drags, midHandles, type Move } from './drag.ts';
+import { FONT_SUGGESTIONS, available, shownFont } from './fonts.ts';
 
 // ---- dom ----------------------------------------------------------------------
 
@@ -129,7 +135,8 @@ function toSvg(e: { clientX: number; clientY: number }): Point {
 function rebuild(reparse = true) {
   if (reparse) diagram = parse(source, { file: current, resolve: (p) => (p === current ? source : files[p]) });
   L = layout(diagram, { measureFor: (t) => canvasMeasure(t.font) });
-  stage.innerHTML = renderSvg(diagram, L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
+  const drawn = renderSvg(diagram, L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
+  stage.innerHTML = drawn;
   const empty = !diagram.nodes.size && !diagram.panels.length && !diagram.settings.title;
   stage.classList.toggle('is-empty', empty);
   if (empty) {
@@ -145,6 +152,8 @@ function rebuild(reparse = true) {
   if (selection && !exists(selection)) selection = null;
   drawOverlay(svg);
   if (reparse) {
+    // web fonts the page declares load on first use; `loadingdone` redraws
+    void loadFonts(drawn);
     lsp.sync();
     showDiagnostics();
     syncToolbar();
@@ -559,6 +568,29 @@ function textField(label: string, value: string, onChange: (v: string) => void, 
   return row(label, input(value, onChange, 'text', placeholder), !value, 'text');
 }
 
+/** the font setting, with suggestions and a note on the font the editor really shows */
+function fontField(value: string, onChange: (v: string) => void): HTMLElement[] {
+  const field = textField('font', value, onChange, 'theme font');
+  let list = document.getElementById('font-list');
+  if (!list) {
+    list = document.createElement('datalist');
+    list.id = 'font-list';
+    document.body.append(list);
+  }
+  const web = [...document.fonts].flatMap((f) => fontFamilies(f.family));
+  const names = new Set([...FONT_SUGGESTIONS.filter((f, i) => i < 3 || available(f)), ...web]);
+  list.replaceChildren(...[...names].map((f) => Object.assign(document.createElement('option'), { value: f })));
+  field.querySelector('input')!.setAttribute('list', 'font-list');
+  const stack = value ? fontStack(value).font : getTheme(diagram.settings.theme, diagram.themes).font;
+  const { shown, missing } = shownFont(stack);
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.textContent =
+    value && missing.length
+      ? `${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} not on this computer, so the editor shows ${shown}. A viewer without the font sees the next one in the list.`
+      : `Shown as ${shown}.`;
+  return [field, note];
+}
 function numberField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
   return row(label, input(value, onChange, 'number', placeholder), !value, 'text');
 }
@@ -872,7 +904,7 @@ function renderSettings() {
     'Text',
     textField('title', s.title ?? '', set('title')),
     textField('subtitle', s.subtitle ?? '', set('subtitle')),
-    textField('font', s.font ?? '', set('font'), 'theme font'),
+    ...fontField(s.font ?? '', set('font')),
     numberField('font size', s['font-size'] ?? '', set('font-size'), '14'),
   );
   section(
@@ -1526,12 +1558,27 @@ async function copy(text: string, what: string) {
 }
 $('#copy-svg').onclick = () => copy(exportSvg(), 'SVG');
 $('#copy-md').onclick = () => copy('```yuhwa\n' + source.replace(/\s*$/, '') + '\n```\n', 'Markdown');
-$('#download').onclick = () => {
+function downloadBlob(blob: Blob, ext: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([exportSvg()], { type: 'image/svg+xml' }));
-  a.download = (diagram.settings.title || 'diagram').toLowerCase().replace(/[^\w]+/g, '-') + '.svg';
+  a.href = URL.createObjectURL(blob);
+  a.download = (diagram.settings.title || 'diagram').toLowerCase().replace(/[^\w]+/g, '-') + ext;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// a web font that finishes loading changes text widths: lay out again
+document.fonts?.addEventListener('loadingdone', () => {
+  rebuild(false);
+  if (!selection) renderInspector();
+});
+$('#download').onclick = () => downloadBlob(new Blob([exportSvg()], { type: 'image/svg+xml' }), '.svg');
+// twice the natural size, so the PNG stays sharp on high-density screens
+$('#download-png').onclick = async () => {
+  try {
+    const canvas = await svgToCanvas(exportSvg(), { scale: 2 });
+    canvas.toBlob((png) => (png ? downloadBlob(png, '.png') : status('PNG export failed')), 'image/png');
+  } catch {
+    status('PNG export failed');
+  }
 };
 $('#share').onclick = () => {
   const many = Object.keys(files).length > 1;

@@ -95,7 +95,9 @@ Every edge of one line (`a -> b, c: label`) shares that line's label.
 The sidebar on the right shows every option for the current selection,
 grouped into sections. With nothing selected it edits the diagram settings:
 title, theme, accent, background, font, direction, gaps and panel
-arrangement.
+arrangement. The font field suggests the fonts on your computer and says
+which font of a [fallback list](./fonts.md#fallback-fonts) it shows. The
+canvas lays out again when a web font finishes loading.
 
 Select a node, edge or group to edit its text, colours, shape, line style,
 arrow heads, sides and size. Nodes, edges, groups and panels share the same
@@ -120,7 +122,7 @@ Each change is written into the source as a prop, so the source stays
 readable.
 
 The toolbar sets the template, theme, direction and edge curve. It also has
-add, import, reset layout, copy SVG, download, copy as Markdown and share.
+add, import, reset layout, copy SVG, download SVG or PNG, copy as Markdown and share.
 
 | key                            | action                 |
 | ------------------------------ | ---------------------- |

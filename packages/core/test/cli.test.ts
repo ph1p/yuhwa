@@ -18,6 +18,30 @@ function withDir(fn: (dir: string) => void) {
   }
 }
 
+test('cli: -o x.png and --png write a PNG at --scale times the natural size', () => {
+  withDir((dir) => {
+    const out = join(dir, 'x.png');
+    assert.equal(run(['render', '-', '-o', out], 'a -> b\n').status, 0);
+    const png = readFileSync(out);
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    const svg = run(['render', '-'], 'a -> b\n').stdout;
+    const width = Number(svg.match(/ width="(\d+)"/)![1]);
+    assert.equal(png.readUInt32BE(16), width * 2);
+    const one = spawnSync(process.execPath, [CLI, 'render', '-', '--png', '--scale', '1'], { input: 'a -> b\n' });
+    assert.equal(one.stdout.readUInt32BE(16), width);
+    assert.match(run(['render', '-', '--png', '--scale', '0'], 'a -> b\n').stderr, /scale must be a number above 0/);
+    // --font takes files and folders, repeated
+    assert.equal(run(['render', '-', '--png', '--font', dir, '--font', dir, '-o', out], 'a -> b\n').status, 0);
+    assert.equal(run(['render', '-', '--png', '--font', dir, '--no-system-fonts', '-o', out], 'a -> b\n').status, 0);
+    assert.match(
+      run(['render', '-', '--png', '--font', join(dir, 'nope.ttf')], 'a -> b\n').stderr,
+      /no such font file/,
+    );
+    writeFileSync(join(dir, 'x.woff2'), '');
+    assert.match(run(['render', '-', '--png', '--font', join(dir, 'x.woff2')], 'a -> b\n').stderr, /not woff/);
+  });
+});
+
 test('cli: render from stdin, bare file is render', () => {
   const r = run(['render', '-'], 'a -> b\n');
   assert.equal(r.status, 0);
@@ -196,5 +220,19 @@ test('cli: lint reports hygiene and formatting, fails on warnings, --fix formats
     assert.match(run(['lint', f]).stderr, /Not formatted/);
     assert.equal(run(['lint', f, '--fix']).status, 0);
     assert.equal(readFileSync(f, 'utf8'), 'group g {\n  a -> b\n}\n');
+  });
+});
+
+test('cli: lint checks the formatting of Markdown blocks, --fix formats them in place', () => {
+  withDir((dir) => {
+    const f = join(dir, 'page.md');
+    writeFileSync(f, '# Doc\n\n```yuhwa\na -> b\n```\n\n```yu\ngroup g {\na -> b\n}\n```\n');
+    const r = run(['lint', f, '--json']);
+    assert.equal(r.status, 1);
+    const diags = JSON.parse(r.stdout).diagnostics.filter((d: { message: string }) => /Not formatted/.test(d.message));
+    assert.equal(diags.length, 1);
+    assert.equal(diags[0].line, 7);
+    assert.equal(run(['lint', f, '--fix']).status, 0);
+    assert.equal(readFileSync(f, 'utf8'), '# Doc\n\n```yuhwa\na -> b\n```\n\n```yu\ngroup g {\n  a -> b\n}\n```\n');
   });
 });

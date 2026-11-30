@@ -38,7 +38,9 @@
     "./src/index.ts",
     "./src/setup.ts",
     "./dist/zoom.js",
-    "./src/integrations/zoom.ts"
+    "./src/integrations/zoom.ts",
+    "./dist/canvas.js",
+    "./src/integrations/canvas.ts"
   ],
   "types": "./dist/index.d.ts",
   "unpkg": "./dist/yuhwa.iife.js",
@@ -118,6 +120,11 @@
       "types": "./dist/zoom.d.ts",
       "default": "./dist/zoom.js"
     },
+    "./canvas": {
+      "yuhwa-source": "./src/integrations/canvas.ts",
+      "types": "./dist/canvas.d.ts",
+      "default": "./dist/canvas.js"
+    },
     "./style.css": {
       "yuhwa-source": "./src/integrations/style.css",
       "default": "./dist/style.css"
@@ -139,6 +146,7 @@
   },
   "devDependencies": {
     "@mdx-js/mdx": "^3.1.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.11",
     "markdown-it": "^15.0.3",
     "rehype-stringify": "^10.0.1",
@@ -149,6 +157,14 @@
     "unified": "^11.0.5",
     "vscode-languageserver": "11.0.0",
     "vscode-languageserver-types": "3.18.5"
+  },
+  "peerDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  },
+  "peerDependenciesMeta": {
+    "@resvg/resvg-js": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22"

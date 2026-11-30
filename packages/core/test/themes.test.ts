@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, use, themes, createTheme, getTheme, themeNames, THEME_KEYS, THEMES } from '../src/index.ts';
+import {
+  parse,
+  render,
+  use,
+  themes,
+  createTheme,
+  getTheme,
+  themeNames,
+  THEME_KEYS,
+  THEMES,
+  fontStack,
+} from '../src/index.ts';
 
 const warnings = (src: string, opts = {}) => render(src, opts).diagnostics.map((d) => `${d.severity}: ${d.message}`);
 
@@ -118,4 +129,15 @@ test('createTheme builds a theme from the flat keys', () => {
   for (const k of ['base', 'background', 'node-fill', 'edge-color', 'accent']) assert.ok(k in THEME_KEYS, k);
   use({ name: 'brand-theme', themes: [t] });
   assert.deepEqual(render('theme: brand\na\n').diagnostics, []);
+});
+
+test('font takes a fallback list; sans, serif and mono expand; a generic ending stops the default one', () => {
+  assert.equal(fontStack('Lora, serif').font, "Lora, ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif");
+  assert.equal(fontStack('Lora, Georgia, cursive').font, 'Lora, Georgia, cursive');
+  assert.equal(fontStack('Inter').font, 'Inter, ui-sans-serif, system-ui, sans-serif');
+  assert.deepEqual(fontStack('"Fira Code", Menlo'), {
+    font: '"Fira Code", Menlo, ui-monospace, monospace',
+    mono: true,
+  });
+  assert.equal(fontStack('Inter, Fira Code').mono, false);
 });

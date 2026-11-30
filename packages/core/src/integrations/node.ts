@@ -6,6 +6,7 @@ import {
   blockMessage,
   errorFigure,
   fenceFile,
+  fenceOutput,
   fenceZoom,
   renderFigure,
   type BlockInfo,
@@ -85,7 +86,7 @@ export function renderBlock(
   }
 
   try {
-    return renderFigure(source, { ...opts, ...fenceZoom(meta, opts), resolve }, block);
+    return renderFigure(source, { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve }, block);
   } catch (e) {
     // an import outside the root reads as "not found"; say why
     if (outside.length)

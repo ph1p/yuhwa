@@ -1,8 +1,16 @@
 # CLI
 
-```sh
+::: code-group
+
+```sh [npm]
 npm install -g yuhwa   # or run: npx yuhwa <command>
 ```
+
+```sh [pnpm]
+pnpm add -g yuhwa     # or run: pnpm dlx yuhwa <command>
+```
+
+:::
 
 A global install adds two commands, `yu` and `yuhwa`, which are the same
 program.
@@ -14,7 +22,7 @@ version. `pnpm dlx yuhwa` always fetches the latest release. Use
 | command                                              | does                             |
 | ---------------------------------------------------- | -------------------------------- |
 | `yuhwa <file>`                                       | same as `yuhwa render <file>`    |
-| `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG                    |
+| `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG, HTML or PNG       |
 | `yuhwa check <file...> [--json] [--lang a,b]`        | validate without rendering       |
 | `yuhwa lint <file...> [--fix] [--json]`              | check plus hygiene and format    |
 | `yuhwa convert <file\|-> [-o out.yu]`                | Mermaid or JSON to yuhwa         |
@@ -50,6 +58,43 @@ diagram in a full-window pan and zoom viewer, with no files to load.
 ```sh
 yuhwa render big.yu -o big.html
 ```
+
+`--png`, or an `-o` path ending in `.png`, writes a PNG. `--scale n` sets
+the pixels per SVG unit (default 2). PNG output needs the optional
+`@resvg/resvg-js` package, since Node has no canvas:
+
+::: code-group
+
+```sh [npm]
+npm install -D @resvg/resvg-js
+yuhwa render diagram.yu -o diagram.png --scale 3
+```
+
+```sh [pnpm]
+pnpm add -D @resvg/resvg-js
+yuhwa render diagram.yu -o diagram.png --scale 3
+```
+
+:::
+
+The PNG uses fonts installed on the system. `--font` adds a font file or a
+folder of them, and can be repeated. `--no-system-fonts` uses only those
+fonts. See [Fonts](./fonts.md#png-from-the-command-line).
+
+Without installing anything, `npx` or `pnpm dlx` can fetch both packages
+for one run:
+
+::: code-group
+
+```sh [npm]
+npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png
+```
+
+```sh [pnpm]
+pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o diagram.png
+```
+
+:::
 
 From a Markdown file, `render` draws one block. `--block n` picks it,
 counting from 0. The default is the first block.
@@ -158,7 +203,7 @@ should not stay in the file:
 
 - a class, `$variable` or `def` component that is never used;
 - the same edge drawn twice;
-- a `.yu` file that is not formatted.
+- a `.yu` file, or a diagram block in Markdown, that is not formatted.
 
 A file that draws nothing is a library for imports, so its definitions count
 as used. So does anything it exports.
@@ -166,7 +211,9 @@ as used. So does anything it exports.
 `lint` exits with status 1 on any finding, warnings included, which makes it
 fit for CI and pre-commit hooks. `--fix` formats `.yu` files in place; the
 other findings name their fix. Markdown files are linted block by block, like
-`check`, but not formatted. `--json` prints `{ file, ok, diagnostics }`, with
+`check`, and `--fix` formats their ` ```yuhwa ` blocks and `<!--yuhwa`
+comments, leaving the rest of the page as it is. `no-render` blocks and JSON
+blocks are not touched. `--json` prints `{ file, ok, diagnostics }`, with
 `fixed: true` when the file was formatted.
 
 The language server shows the same findings as hints in the editor. Unused

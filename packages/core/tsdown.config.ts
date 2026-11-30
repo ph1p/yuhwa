@@ -17,6 +17,7 @@ export default defineConfig([
       vuepress: 'src/integrations/vuepress.ts',
       vite: 'src/integrations/vite.ts',
       zoom: 'src/integrations/zoom.ts',
+      canvas: 'src/integrations/canvas.ts',
       lsp: 'src/lsp/index.ts',
       'lsp-server': 'src/lsp/server.ts',
       'lsp-browser': 'src/lsp/browser.ts',
