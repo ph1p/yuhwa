@@ -214,3 +214,17 @@ test('edge-color and edge-width as a setting and a panel prop', () => {
   assert.deepEqual(seq.diagnostics, []);
   assert.match(seq.svg, /<path d="M[^"]*H[^"]*" stroke="#ff0000"/);
 });
+
+test('edits keep the last prop of an unclosed bracket', () => {
+  assert.equal(setProp('a [shape: cylinder', { kind: 'node', id: 'a' }, 'color', 'red'), 'a [shape: cylinder, red]');
+});
+
+test('edits keep CRLF line endings', () => {
+  const src = 'a\r\nb [shape: box]\r\n';
+  const crlfOnly = (s: string) => assert.ok(!/(^|[^\r])\n/.test(s), JSON.stringify(s));
+  crlfOnly(setProp(src, { kind: 'node', id: 'b' }, 'color', 'red'));
+  crlfOnly(setProp(src, { kind: 'node', id: 'a' }, 'color', 'red'));
+  crlfOnly(setSetting(src, 'title', 'x'));
+  crlfOnly(setLabel(src, { kind: 'node', id: 'b' }, 'B'));
+  crlfOnly(writeLayout(src, { nodes: { a: { x: 1, y: 2 } }, edges: {} }));
+});

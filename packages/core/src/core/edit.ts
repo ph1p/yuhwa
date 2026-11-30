@@ -8,6 +8,11 @@ import { PANELS, lex, parse, parseProps, propKey, serializeProps } from './parse
 
 const r = (n: number) => Math.round(n);
 
+/** the source's lines without their endings; `joinLines` writes them back with the source's own ending */
+const splitLines = (source: string) => source.split(/\r?\n/);
+const eol = (source: string) => (source.includes('\r\n') ? '\r\n' : '\n');
+const joinLines = (lines: string[], source: string) => lines.join(eol(source));
+
 /** Serialise layout overrides as a `layout { ... }` block (without trailing newline). */
 export function formatLayout(o: LayoutOverrides): string {
   const lines: string[] = [];
@@ -37,17 +42,18 @@ export function formatLayout(o: LayoutOverrides): string {
 /** Replace (or append, or remove) the layout block. */
 export function writeLayout(source: string, o: LayoutOverrides, d: Diagram = parse(source)): string {
   const block = formatLayout(o);
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   if (d.layoutBlock) {
     const [a, b] = d.layoutBlock;
     // also swallow one blank line before the block when removing it
     const start = !block && a > 0 && lines[a - 1].trim() === '' ? a - 1 : a;
     lines.splice(start, b - start + 1, ...(block ? block.split('\n') : []));
-    return lines.join('\n');
+    return joinLines(lines, source);
   }
   if (!block) return source;
   const trimmed = source.replace(/\s*$/, '');
-  return `${trimmed}\n\n${block}\n`;
+  const nl = eol(source);
+  return trimmed + nl + nl + block.split('\n').join(nl) + nl;
 }
 
 export type Target = { kind: 'node' | 'edge' | 'group' | 'panel'; id: string };
@@ -62,7 +68,8 @@ function editInline(lines: string[], ref: SourceRef, kind: Target['kind'], key: 
   let end = ref.insertAt;
   if (ref.props) {
     [start, end] = ref.props;
-    props = parseProps(text.slice(start + 1, end - 1));
+    // an unclosed `[` runs to the line end: there is no `]` to leave out
+    props = parseProps(text.slice(start + 1, text[end - 1] === ']' ? end - 1 : end));
   }
   if (value === null) delete props[key];
   else props[key] = value;
@@ -91,12 +98,12 @@ const findDecl = (d: Diagram, target: Target) =>
         : d.edges.find((e) => e.key === target.id);
 
 /** implicit node: declare it near the top-level statements */
-function declare(lines: string[], d: Diagram, line: string): string {
+function declare(source: string, lines: string[], d: Diagram, line: string): string {
   const at = d.layoutBlock ? d.layoutBlock[0] : lines.length;
   const insert = at > 0 && lines[at - 1].trim() !== '' && d.layoutBlock ? [line, ''] : [line];
   if (!d.layoutBlock && lines[lines.length - 1] === '') lines.splice(lines.length - 1, 0, ...insert);
   else lines.splice(at, 0, ...insert);
-  return lines.join('\n');
+  return joinLines(lines, source);
 }
 
 const quote = (s: string) =>
@@ -113,10 +120,12 @@ const bareEdgeLabel = (s: string) => s === s.trim() && !/["'[\]{}\n\t]|(^|\s)\/\
 export function setLabel(source: string, target: Target, text: string, d: Diagram = parse(source)): string {
   const decl = findDecl(d, target);
   if (!decl) return source;
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   const lr = decl.labelRef;
   if (!lr)
-    return target.kind === 'node' && text && !decl.ref ? declare(lines, d, `${target.id} ${quote(text)}`) : source;
+    return target.kind === 'node' && text && !decl.ref
+      ? declare(source, lines, d, `${target.id} ${quote(text)}`)
+      : source;
   if (lr.generated) return source;
   const line = lines[lr.line];
   const edge = target.kind === 'edge';
@@ -128,14 +137,14 @@ export function setLabel(source: string, target: Target, text: string, d: Diagra
     // the colon only introduced the label: drop it too
     if (edge && head.endsWith(':') && !after.trim()) head = head.slice(0, -1).replace(/\s+$/, '');
     lines[lr.line] = (head + after).replace(/\s+$/, '');
-    return lines.join('\n');
+    return joinLines(lines, source);
   }
   const wasQuoted = !!lr.range && /^["']/.test(line.slice(lr.range[0]));
   const value = (lr.id ? lr.id + ' ' : '') + (edge && !wasQuoted && bareEdgeLabel(text) ? text : quote(text));
   lines[lr.line] = lr.range
     ? line.slice(0, lr.range[0]) + value + line.slice(lr.range[1])
     : line.slice(0, lr.at) + (lr.colon === false ? ':' : '') + ' ' + value + line.slice(lr.at);
-  return lines.join('\n');
+  return joinLines(lines, source);
 }
 
 /**
@@ -173,11 +182,11 @@ function writeProp(
   d: Diagram,
   decl: NonNullable<ReturnType<typeof findDecl>>,
 ): string {
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   const ref = decl.ref?.generated ? undefined : decl.ref;
   if (!ref) {
     if (value === null || target.kind === 'panel') return source;
-    return declare(lines, d, `${target.id} [${serializeProps({ [key]: value })}]`);
+    return declare(source, lines, d, `${target.id} [${serializeProps({ [key]: value })}]`);
   }
   // props written one per line below the statement: edit them there
   const pl = ref.propLines;
@@ -188,28 +197,28 @@ function writeProp(
       else lines[pl[key]] = `${lines[pl[key]].match(/^\s*/)![0]}${key}: ${serializeValue(value)}`;
       // an inline copy of the key would now be stale: drop it
       if (key in inline) editInline(lines, ref, target.kind, key, null);
-      return lines.join('\n');
+      return joinLines(lines, source);
     }
     if (value !== null && !(key in inline)) {
       const at = Math.max(...Object.values(pl));
       lines.splice(at + 1, 0, `${lines[at].match(/^\s*/)![0]}${key}: ${serializeValue(value)}`);
-      return lines.join('\n');
+      return joinLines(lines, source);
     }
   }
   editInline(lines, ref, target.kind, key, value);
-  return lines.join('\n');
+  return joinLines(lines, source);
 }
 
 /** Set or remove a top-level `key: value` setting. */
 export function setSetting(source: string, key: string, value: string | null): string {
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   // top level only: an indented `key: value` line is a prop, not a setting
   const re = new RegExp(`^(export\\s+)?${key.replace(/[-]/g, '\\-')}\\s*:`);
   const idx = lines.findIndex((l) => re.test(l));
   if (idx >= 0) {
     if (value === null) lines.splice(idx, 1);
     else lines[idx] = `${lines[idx].match(re)![1] ?? ''}${key}: ${value}`;
-    return lines.join('\n');
+    return joinLines(lines, source);
   }
   if (value === null) return source;
   // insert after the last leading setting / comment line
@@ -220,7 +229,7 @@ export function setSetting(source: string, key: string, value: string | null): s
   )
     at++;
   lines.splice(at, 0, `${key}: ${value}`);
-  return lines.join('\n');
+  return joinLines(lines, source);
 }
 
 /**
@@ -265,7 +274,7 @@ export function writePanelDrag(source: string, d: Diagram, id: string, handle: P
   const offset = d.layout.panels?.[id]?.parts?.[handle.part];
   if (!offset || !handle.editPosition || !decl?.lines || decl.ref?.generated) return writeLayout(source, d.layout, d);
   const [start, end] = decl.lines;
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   const body = lines.slice(start + 1, end);
   const code = body.map((line) => line.slice(0, lex(line).codeEnd));
   const first = code.findIndex((line) => line.trim());
@@ -289,7 +298,7 @@ export function writePanelDrag(source: string, d: Diagram, id: string, handle: P
       }
     }
   }
-  return lines.join('\n');
+  return joinLines(lines, source);
 }
 
 /** rewrite a panel's body lines, re-indented like the old ones */
@@ -307,11 +316,11 @@ function editBody(
   if (end - start - 1 !== decl.body.length) return source;
   const body = fn(kind, decl);
   if (!body) return source;
-  const lines = source.split('\n');
+  const lines = splitLines(source);
   const old = lines.slice(start + 1, end).filter((l) => l.trim());
   const indent = old.length
     ? old.map((l) => l.match(/^\s*/)![0]).reduce((a, b) => (b.length < a.length ? b : a))
     : lines[start].match(/^\s*/)![0] + '  ';
   lines.splice(start + 1, end - start - 1, ...body.map((l) => (l.trim() ? indent + l : '')));
-  return lines.join('\n');
+  return joinLines(lines, source);
 }
