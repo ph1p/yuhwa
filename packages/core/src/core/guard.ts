@@ -43,3 +43,9 @@ export function guard<A extends any[], R>(
     }
   };
 }
+
+/**
+ * `o` without a prototype: a lookup by a name from the source (`theme:
+ * constructor`, `$toString`) then finds only the table's own keys.
+ */
+export const table = <T>(o: Record<string, T>): Record<string, T> => Object.setPrototypeOf(o, null);

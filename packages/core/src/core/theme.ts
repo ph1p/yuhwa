@@ -1,5 +1,6 @@
+import { table } from './guard.ts';
 /** Colour ramps: [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] */
-export const RAMPS: Record<string, string[]> = {
+export const RAMPS: Record<string, string[]> = table({
   slate: [
     '#f8fafc',
     '#f1f5f9',
@@ -169,7 +170,7 @@ export const RAMPS: Record<string, string[]> = {
     '#831843',
     '#500724',
   ],
-};
+});
 RAMPS.violet = RAMPS.purple;
 RAMPS.rose = RAMPS.red;
 RAMPS.emerald = RAMPS.green;
@@ -248,7 +249,7 @@ export const darkTone = (t: string): ToneColors | undefined =>
 export const darkGroupTone = (t: string): ToneColors | undefined =>
   RAMPS[t] && { fill: ramp(t, 950)! + '80', stroke: ramp(t, 800)!, text: ramp(t, 300)! };
 
-export const THEMES: Record<string, Theme> = {
+export const THEMES: Record<string, Theme> = table({
   paper: {
     name: 'paper',
     dark: false,
@@ -270,7 +271,7 @@ export const THEMES: Record<string, Theme> = {
     groupTone: lightGroupTone,
     edgeTone: (t) => ramp(t, 500),
   },
-};
+});
 
 export const THEME_NAMES: string[] = Object.keys(THEMES);
 
@@ -439,7 +440,7 @@ export interface ThemeKey {
  * The keys a `theme name { … }` block (or `createTheme`) takes. Colours take
  * palette names (`slate-800`) or any CSS colour.
  */
-export const THEME_KEYS: Record<string, ThemeKey> = {
+export const THEME_KEYS: Record<string, ThemeKey> = table({
   base: { info: 'the theme to start from (default: paper)', kind: 'word' },
   dark: { info: 'true for a dark theme: palette colours pick dark shades', kind: 'word', values: ['true', 'false'] },
   background: { info: 'page colour, or none', kind: 'color', values: ['none'] },
@@ -463,7 +464,7 @@ export const THEME_KEYS: Record<string, ThemeKey> = {
   'edge-width': { info: 'line width', kind: 'number' },
   shadow: { info: 'box shadow colour, or none', kind: 'color', values: ['none'] },
   grid: { info: 'background grid colour, or none', kind: 'color', values: ['none'] },
-};
+});
 
 /**
  * Build a theme from flat `key: value` props (see `THEME_KEYS`) on top of a

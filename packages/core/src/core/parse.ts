@@ -1,5 +1,5 @@
 import { lint, didYouMean } from './lint.ts';
-import { collecting } from './guard.ts';
+import { collecting, table } from './guard.ts';
 import { dedent } from './inline.ts';
 import type { PanelKind, StatementKind } from './plugin.ts';
 import { TONES, THEME_KEYS, isColor, themeNames } from './theme.ts';
@@ -63,7 +63,7 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
 ]);
 
 /** other tools' diagram names → the yuhwa panel header to write instead (`ID` is the panel id) */
-const PANEL_ALIASES: Record<string, string> = {
+const PANEL_ALIASES: Record<string, string> = table({
   pie: 'chart ID [type: pie]',
   donut: 'chart ID [type: donut]',
   bar: 'chart ID',
@@ -77,7 +77,7 @@ const PANEL_ALIASES: Record<string, string> = {
   board: 'kanban ID',
   tree: 'treeview ID',
   filetree: 'treeview ID',
-};
+});
 
 /** panel kinds by keyword, filled by `use` (see plugin.ts) */
 export const PANELS: Map<string, PanelKind> = new Map();
@@ -88,12 +88,12 @@ export const TRANSFORMS: ((d: Diagram) => void)[] = [];
 
 /** Mermaid-style direction names are accepted too */
 /** settings with a fixed set of values; `theme` is checked against the registered themes */
-export const SETTING_VALUES: Record<string, string[]> = {
+export const SETTING_VALUES: Record<string, string[]> = table({
   direction: ['right', 'down', 'left', 'up'],
   curve: ['smooth', 'orthogonal', 'straight'],
   panels: ['row', 'column', 'grid', 'wrap'],
-};
-const DIRECTION_ALIASES: Record<string, string> = { lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' };
+});
+const DIRECTION_ALIASES: Record<string, string> = table({ lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' });
 const TONE_SET = new Set([...TONES, 'violet']);
 const CURVES = new Set(['smooth', 'orthogonal', 'straight']);
 const isShape = (k: string) => (SHAPES as string[]).includes(k) || k in SHAPE_ALIASES || SHAPE_KINDS.has(k);
@@ -393,6 +393,9 @@ function arrowInfo(a: string): { start: boolean; end: boolean; line: LineStyle }
   return { start, end, line };
 }
 
+/** caps that keep a hostile source from hanging `render()` */
+const MAX_LINE = 100_000;
+const MAX_EXPANSION = 50_000;
 const VAR_RE = /\$\$|\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
 const VAR_DEF_RE = /^\s*\$([A-Za-z_]\w*)\s*[:=]\s*(.*?)\s*$/;
 const DEF_RE = /^\s*def\s+([\p{L}_][\p{L}\p{N}_-]*)\s*\(([^)]*)\)\s*\{\s*$/u;
@@ -449,7 +452,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     nodes: new Map(),
     edges: [],
     groups: new Map(),
-    classes: {},
+    classes: table({}),
     layout: { nodes: {}, edges: {} },
     panels: [],
     diagnostics: [],
@@ -487,7 +490,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
   const themeLines = new Map<string, number>();
   const defineTheme = (name: string, props: Props, li: number) => {
     if (themeLines.has(name)) warn(li, `Theme "${name}" is defined twice`);
-    (d.themes ??= {})[name] = props;
+    (d.themes ??= table({}))[name] = props;
     themeLines.set(name, li);
   };
 
@@ -554,13 +557,16 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     (d.imports ??= []).push(path, ...(sub.imports ?? []));
   };
 
-  const vars = (d.vars = {} as Record<string, string>);
-  const defs = (d.defs = {} as Record<string, Component>);
+  const vars = (d.vars = table<string>({}));
+  const defs = (d.defs = table<Component>({}));
   const used = (d.used = new Set<string>());
   SCOPE.set(defs, defs);
   /** set while a line comes from a variable or a component: refs then carry `generated` */
   let gen = false;
   let depth = 0;
+  /** lines stamped out by component calls so far: recursion that fans out stops at MAX_EXPANSION */
+  let expanded = 0;
+  const tooDeep = new Set<string>();
   /** the last declaration, so indented `key: value` lines below it become its props */
   type Target = { props: Props; ref?: SourceRef };
   let lastDecl: { indent: number; targets: Target[] } | null = null;
@@ -570,22 +576,34 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
   const substitute = (line: string, li: number, local?: Record<string, string>, quiet = false): string => {
     const v = line.match(VAR_DEF_RE);
     if (v) return line.slice(0, line.length - v[2].length) + substitute(v[2], li, local, quiet);
-    return line.replace(VAR_RE, (all, braced: string | undefined, bare: string | undefined) => {
+    let size = line.length;
+    const out = line.replace(VAR_RE, (all, braced: string | undefined, bare: string | undefined) => {
       const name = braced ?? bare;
       if (!name) return '$';
       const value = local?.[name] ?? vars[name];
       if (local?.[name] === undefined && value !== undefined) used.add('$' + name);
-      if (value !== undefined) return value;
+      if (value !== undefined) return (size += value.length) > MAX_LINE ? all : value;
       if (!quiet)
         warn(li, `Unknown variable "$${name}"${didYouMean(name, [...Object.keys(local ?? {}), ...Object.keys(vars)])}`);
       return all;
     });
+    if (size > MAX_LINE) warn(li, `Variables make this line longer than ${MAX_LINE} characters`, 'error');
+    return out;
   };
 
   const expand = (def: Component, argText: string, li: number) => {
-    if (depth >= 16) return void warn(li, `${def.name}(): calls nest too deep`, 'error');
+    // both limits report once: a runaway recursion would otherwise warn on every call
+    if (depth >= 16) {
+      if (!tooDeep.has(def.name)) warn(li, `${def.name}(): calls nest too deep`, 'error');
+      return void tooDeep.add(def.name);
+    }
+    if ((expanded += def.body.length) > MAX_EXPANSION) {
+      if (expanded - def.body.length <= MAX_EXPANSION)
+        warn(li, `${def.name}(): components expand to more than ${MAX_EXPANSION} lines`, 'error');
+      return;
+    }
     const args = splitList(argText);
-    const local: Record<string, string> = {};
+    const local: Record<string, string> = table({});
     let pos = 0;
     for (const a of args) {
       const named = a.match(/^([A-Za-z_]\w*)\s*[:=]\s*([\s\S]*)$/);
@@ -631,7 +649,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       if (raw0.trim() !== '}') warn(li, `Expected "}" alone on the line that closes ${top.id}()`, 'error');
       const params = top.params!;
       // the file's variables are fixed now, so an exported component carries them along
-      const own = Object.fromEntries(params.map((p) => [p.name, `\${${p.name}}`]));
+      const own = table(Object.fromEntries(params.map((p) => [p.name, `\${${p.name}}`])));
       const def: Component = {
         name: top.id!,
         params,
@@ -1309,7 +1327,7 @@ function narrow(sub: Diagram, wanted: [string, string][] | undefined, fail: (msg
     nodes: new Map(),
     edges: [],
     groups: new Map(),
-    classes: {},
+    classes: table({}),
     layout: { nodes: {}, edges: {} },
     panels: [],
     diagnostics: [],
@@ -1405,7 +1423,7 @@ function mergeDiagram(d: Diagram, sub: Diagram, edgeCount: Map<string, number>):
   if (sub.layout.ranks?.length) (d.layout.ranks ??= []).push(...sub.layout.ranks);
   for (const [k, v] of Object.entries(sub.vars ?? {})) (d.vars ??= {})[k] ??= v;
   for (const [k, v] of Object.entries(sub.defs ?? {})) (d.defs ??= {})[k] ??= v;
-  for (const [k, v] of Object.entries(sub.themes ?? {})) (d.themes ??= {})[k] ??= v;
+  for (const [k, v] of Object.entries(sub.themes ?? {})) (d.themes ??= table({}))[k] ??= v;
 }
 
 function parseEdgeStatement(

@@ -48,6 +48,7 @@ import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/i
 import type { Theme } from '../core/theme.ts';
 import { isSafeCss } from '../core/theme.ts';
 import { dashFor, edgeWidthOf } from '../core/style.ts';
+import { table } from '../core/guard.ts';
 
 export interface TreeEntry {
   /** the name as written, minus prefixes, note and props */
@@ -499,7 +500,7 @@ function glyph(name: string, fill: string, ink: string): string {
   }
 }
 
-const EMOJI: Record<string, string> = {
+const EMOJI: Record<string, string> = table({
   folder: '📁',
   'folder-open': '📂',
   image: '🖼️',
@@ -512,7 +513,7 @@ const EMOJI: Record<string, string> = {
   font: '🔤',
   media: '🎬',
   terminal: '💻',
-};
+});
 
 interface Row {
   node: TreeEntry;

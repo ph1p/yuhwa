@@ -8,6 +8,7 @@ import type { PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
 import { LINE_STYLES, effectiveProps } from './style.ts';
+import { table } from './guard.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
 const HEADS = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
@@ -116,7 +117,7 @@ export const PANEL_PROPS: string[] = [
 ];
 
 /** allowed values for enum-like props */
-export const ENUMS: Record<string, string[]> = {
+export const ENUMS: Record<string, string[]> = table({
   shape: [...SHAPES, ...Object.keys(SHAPE_ALIASES)],
   'border-style': LINE_STYLES,
   style: LINE_STYLES,
@@ -127,7 +128,7 @@ export const ENUMS: Record<string, string[]> = {
   'from-side': SIDES,
   enter: SIDES,
   'to-side': SIDES,
-};
+});
 /** props whose value must be a colour (or `none`/`transparent`), on nodes, edges, groups and panels */
 export const COLORS: string[] = [
   'color',

@@ -6,6 +6,7 @@
  * edges with yuhwa end markers, and cardinalities become the edge caption.
  */
 import { type Converter, cleanLabel, cssProps, edgeLabel, oneLine, q, toId } from './util.ts';
+import { table } from '../../core/guard.ts';
 
 const DIRECTIONS: Record<string, string> = { TD: 'down', TB: 'down', BT: 'up', LR: 'right', RL: 'left' };
 
@@ -82,14 +83,14 @@ function emit(
 // ---------------------------------------------------------------- class
 
 // Mermaid relation ends → yuhwa markers
-const MARK: Record<string, string> = {
+const MARK: Record<string, string> = table({
   '<|': 'open',
   '|>': 'open',
   '*': 'diamond',
   o: 'diamond',
   '<': 'arrow',
   '>': 'arrow',
-};
+});
 
 const REL_SPACED =
   /^(\S+?)\s+(?:"([^"]*)"\s+)?(<\||\*|o|<|)(--|\.\.)(\|>|\*|o|>|)\s+(?:"([^"]*)"\s+)?(\S+?)\s*(?::\s*(.*))?$/;

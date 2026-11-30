@@ -46,6 +46,7 @@ import type {
 import { format, diffEdits, onTypeEdits } from './format.ts';
 import { tidy } from '../core/tidy.ts';
 import { parseSpanStyle, SPAN_KEYS, spanKey } from '../core/inline.ts';
+import { table } from '../core/guard.ts';
 
 // numeric LSP enums, written out so the service needs no runtime dependency
 const SEVERITY = { error: 1, warning: 2 } as const;
@@ -116,13 +117,13 @@ const HEAD_KEYWORDS = new Set(['group', 'import', 'export', 'layout', 'def', 'th
 /** `tone` is the old name of `color`: still read, never offered */
 const DEPRECATED_PROPS = new Set(['tone']);
 const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
-const ARROWS: Record<string, string> = {
+const ARROWS: Record<string, string> = table({
   '-': 'solid line',
   '--': 'dashed line',
   '..': 'dotted line',
   '=': 'thick line',
   '==': 'thick line',
-};
+});
 const ALL_PROPS = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
 
 /** the token types `semanticTokens` reports, by index (standard LSP names, so editor themes colour them) */

@@ -6,6 +6,7 @@
  */
 import type { Measure } from './measure.ts';
 import { isColor, isTone, resolveColor, TONES, type Theme } from './theme.ts';
+import { table } from './guard.ts';
 
 export type SegKind = 'text' | 'bold' | 'muted' | 'strike' | 'accent' | 'chip' | 'color';
 export interface Seg {
@@ -55,7 +56,7 @@ export interface SpanKey {
 }
 
 /** the span keys: `parseSpanStyle` and the LSP completion and hover read this */
-export const SPAN_KEYS: Record<string, SpanKey> = {
+export const SPAN_KEYS: Record<string, SpanKey> = table({
   color: { aliases: ['text'], info: 'text colour: a palette name or any CSS colour', values: TONES },
   size: { aliases: ['font-size'], info: 'font size, px', values: [] },
   weight: {
@@ -65,7 +66,7 @@ export const SPAN_KEYS: Record<string, SpanKey> = {
   },
   italic: { aliases: [], info: 'italic text', values: ['true', 'false'], flag: true },
   bold: { aliases: [], info: 'bold text, weight 700', values: ['true', 'false'], flag: true },
-};
+});
 
 /** the span key a name or alias stands for */
 export const spanKey = (k: string): string | undefined =>

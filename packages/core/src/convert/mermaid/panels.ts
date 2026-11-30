@@ -18,6 +18,7 @@ import {
   titleOf,
   toId,
 } from './util.ts';
+import { table } from '../../core/guard.ts';
 
 /** a title line, else the front matter title */
 function takeTitle(l: Line, state: { title?: string }): boolean {
@@ -503,13 +504,13 @@ export const quadrant: Converter = (lines, ctx) => {
 
 // ---------------------------------------------------------------- kanban
 
-const PRIORITY: Record<string, string> = {
+const PRIORITY: Record<string, string> = table({
   'very high': 'high',
   high: 'high',
   medium: 'medium',
   low: 'low',
   'very low': 'low',
-};
+});
 
 function kanbanItem(t: string): { text: string; meta: Record<string, string> } {
   const meta: Record<string, string> = {};

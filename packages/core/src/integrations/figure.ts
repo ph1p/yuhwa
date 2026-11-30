@@ -11,6 +11,7 @@ import { render, type Options, type Result } from '../index.ts';
 import type { Diagnostic } from '../core/types.ts';
 import { zoomScript } from './zoom-script.ts';
 import { zoomHeight } from '../zoom.ts';
+import { table } from '../core/guard.ts';
 
 export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
   /** theme for light mode (default `paper`) */
@@ -189,12 +190,12 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
   return { hast, html: toHtml(hast, output === 'svg'), result: light };
 }
 
-const ATTR: Record<string, string> = {
+const ATTR: Record<string, string> = table({
   className: 'class',
   srcSet: 'srcset',
   dataYuhwa: 'data-yuhwa',
   dataZoom: 'data-zoom',
-};
+});
 const escape = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const VOID = new Set(['img', 'source']);

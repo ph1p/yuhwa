@@ -1,5 +1,6 @@
 import type { Box, Point, ShapeName, Side } from './types.ts';
 import { SHAPE_KINDS } from './extend.ts';
+import { table } from './guard.ts';
 
 export const SHAPES: ShapeName[] = [
   'rounded',
@@ -16,7 +17,7 @@ export const SHAPES: ShapeName[] = [
   'text',
 ];
 
-export const SHAPE_ALIASES: Record<string, ShapeName> = {
+export const SHAPE_ALIASES: Record<string, ShapeName> = table({
   rect: 'box',
   rectangle: 'box',
   square: 'box',
@@ -35,7 +36,7 @@ export const SHAPE_ALIASES: Record<string, ShapeName> = {
   label: 'text',
   plain: 'text',
   none: 'text',
-};
+});
 
 export function normalizeShape(s: string | undefined): ShapeName {
   if (!s) return 'rounded';

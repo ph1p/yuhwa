@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fromJSON, render } from '../src/index.ts';
+
+/** render() must neither throw nor stall on hostile input */
+const quick = (src: string, ms = 2000) => {
+  const t = performance.now();
+  const r = render(src);
+  assert.ok(performance.now() - t < ms, `took ${Math.round(performance.now() - t)}ms`);
+  return r;
+};
+const errors = (src: string) =>
+  quick(src)
+    .diagnostics.filter((d) => d.severity === 'error')
+    .map((d) => d.message);
+
+test('a component that calls itself fans out to a capped expansion, reported once', () => {
+  const e = errors('def a() {\n  a()\n  a()\n  a()\n  a()\n}\na()');
+  assert.equal(e.length, 2);
+  assert.ok(e.some((m) => /nest too deep/.test(m)));
+  assert.ok(e.some((m) => /expand to more than/.test(m)));
+});
+
+test('variables that double on every line stop at the line limit', () => {
+  const src = ['$v0: xx', ...Array.from({ length: 32 }, (_, i) => `$v${i + 1}: $v${i}$v${i}`), 'a "$v32"'].join('\n');
+  assert.ok(errors(src).some((m) => /longer than/.test(m)));
+});
+
+test('names of Object.prototype keys are plain names', () => {
+  for (const k of ['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
+    for (const src of [
+      `theme: ${k}\na -> b`,
+      `a [color: ${k}]`,
+      `a "$${k}"`,
+      `${k}\na -> b`,
+      `${k}()`,
+      `theme ${k} { accent: red }\ntheme: ${k}\na`,
+      `direction: ${k}\na -> b`,
+      `timeline [color: ${k}] {\n  2020: x\n}`,
+    ]) {
+      const r = quick(src);
+      assert.doesNotMatch(r.svg, /native code|undefined|NaN/, src);
+    }
+  }
+});
+
+test('fromJSON reports bad shapes instead of throwing', () => {
+  for (const j of [
+    '{"nodes":5}',
+    '{"nodes":[null]}',
+    '{"edges":{}}',
+    '{"classes":{"a":null}}',
+    '{"settings":"abc"}',
+    '{"groups":[1]}',
+    '{"classes":[1]}',
+  ]) {
+    const r = fromJSON(j);
+    assert.ok(r.errors.length, j);
+    quick(j);
+  }
+});

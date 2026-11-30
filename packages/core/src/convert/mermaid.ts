@@ -13,6 +13,7 @@ import { classDiagram, erDiagram } from './mermaid/class.ts';
 import { gantt, git, journey, kanban, mindmap, pie, quadrant, sequence, timeline, xychart } from './mermaid/panels.ts';
 import { state } from './mermaid/state.ts';
 import { type Converter, type Line, RESERVED, cleanLabel, cssProps, q } from './mermaid/util.ts';
+import { table } from '../core/guard.ts';
 
 export interface ConvertResult {
   source: string;
@@ -23,7 +24,7 @@ const HEADER_RE = /^\s*(graph|flowchart)\b\s*(TD|TB|BT|RL|LR)?\s*;?\s*$/i;
 const DIRECTIONS: Record<string, string> = { TD: 'down', TB: 'down', BT: 'up', LR: 'right', RL: 'left' };
 
 /** Mermaid diagram keywords yuhwa converts, besides flowcharts */
-const CONVERTERS: Record<string, Converter> = {
+const CONVERTERS: Record<string, Converter> = table({
   sequenceDiagram: sequence,
   timeline,
   gitGraph: git,
@@ -40,7 +41,7 @@ const CONVERTERS: Record<string, Converter> = {
   classDiagram,
   'classDiagram-v2': classDiagram,
   erDiagram,
-};
+});
 
 /** Mermaid diagram keywords with no yuhwa equivalent */
 const UNSUPPORTED =

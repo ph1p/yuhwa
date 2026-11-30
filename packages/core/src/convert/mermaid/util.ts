@@ -1,3 +1,4 @@
+import { table } from '../../core/guard.ts';
 /** Helpers shared by the Mermaid converters. */
 
 /** one source line after the header, with its 1-based line number */
@@ -117,7 +118,7 @@ export function splitList(s: string): string[] {
 /** an edge label: bare when it is plain words, else quoted */
 export const edgeLabel = (s: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(s) ? s : q(s));
 
-const CSS_MAP: Record<string, string> = {
+const CSS_MAP: Record<string, string> = table({
   fill: 'fill',
   stroke: 'stroke',
   // yuhwa's `color` is the palette colour; Mermaid's `color` is the text
@@ -128,7 +129,7 @@ const CSS_MAP: Record<string, string> = {
   'font-size': 'font-size',
   rx: 'radius',
   opacity: 'opacity',
-};
+});
 
 /** Mermaid `fill:#f96,stroke:#333` → yuhwa props */
 export function cssProps(css: string, warn: (m: string) => void): string {
