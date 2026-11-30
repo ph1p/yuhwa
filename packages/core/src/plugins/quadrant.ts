@@ -123,11 +123,11 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
   return out;
 }
 
-/** Replace just the numeric tokens, retaining labels, colour, spacing and percent signs. */
+/** replace just the numeric tokens, keeping labels, colour, spacing and percent signs */
 function movePoint(body: string[], q: Quadrant, point: Point, x: number, y: number): string[] | null {
   const out = [...body];
   const round = (v: number) => Number(v.toFixed(5));
-  // When the last value above 1 disappears, the parser reads the entire panel on a 0–1 scale.
+  // when the last value above 1 disappears, the parser reads the whole panel on a 0–1 scale
   const normalize =
     q.scale === 100 &&
     round(x * 100) <= 1 &&

@@ -74,7 +74,6 @@ export const posNum = (v: string | undefined): number | undefined => {
   return n > 0 ? n : undefined;
 };
 
-/** Merge class props then own props (own wins). */
 /** the shared text props (`font-size`, `font-weight`, `italic`) over an element's defaults */
 export const textFont = (
   p: Props,
@@ -90,6 +89,7 @@ export const textFont = (
 export const edgeFont = (p: Props, theme: Theme): { size: number; weight: number; italic: boolean } =>
   textFont(p, theme.fontSize * 0.86, 500);
 
+/** Merge class props then own props (own wins). */
 export function effectiveProps(d: Diagram, decl: { props: Props; classes?: string[] }): Props {
   const out: Props = {};
   for (const c of decl.classes ?? []) Object.assign(out, d.classes[c]);

@@ -115,7 +115,7 @@ test('unquoted multi-word labels are an error with a fix', () => {
 });
 
 test('foreign syntax gets a pointed hint', () => {
-  assert.match(parse('%% note\n').diagnostics[0].message, /# or \/\//);
+  assert.match(parse('%% note\n').diagnostics[0].message, /start with \/\//);
   assert.match(parse('a -->|yes| b\n').diagnostics[0].message, /colon/);
   assert.match(parse('subgraph x\n').diagnostics[0].message, /group/);
   assert.match(parse('A[Web Server] -> b\n').diagnostics[0].message, /Mermaid label. Write: A "Web Server"/);

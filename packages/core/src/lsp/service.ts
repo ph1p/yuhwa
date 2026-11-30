@@ -251,10 +251,9 @@ function propInfo(key: string, panel?: string): string {
   if (panel && key === 'frame') return '`false` drops the box';
   if (panel && key === 'theme') return 'a theme name';
   if (panel && key === 'border') return '`none`, a palette name or any CSS colour';
-  const values = propValues(key);
   if (BOOLS.includes(key)) return 'true or false';
   if (NUMBERS.includes(key)) return 'a number';
-  if (ENUMS[key]) return `one of: ${values.join(', ')}`;
+  if (ENUMS[key]) return `one of: ${ENUMS[key].join(', ')}`;
   if (DEPRECATED_PROPS.has(key)) return 'old name of `color`';
   if (COLORS.includes(key)) return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
   return 'text';
@@ -558,11 +557,12 @@ export class YuhwaService {
         .split(/[,;]/)
         .pop()!;
       const kind = this.statementKind(toks, inside);
+      const panel = kind.startsWith('panel:') ? kind.slice(6) : undefined;
       const colon = seg.indexOf(':');
       if (colon >= 0) {
         const key = seg.slice(0, colon).trim().toLowerCase();
         if (kind === 'theme') return values(themeValues(key, d));
-        return values(propValues(key, kind.startsWith('panel:') ? kind.slice(6) : undefined, d));
+        return values(propValues(key, panel, d));
       }
       if (kind === 'theme') return themeKeyItems();
       const keys =
@@ -572,10 +572,9 @@ export class YuhwaService {
             ? GROUP_PROPS
             : kind === 'class'
               ? ALL_PROPS
-              : kind.startsWith('panel:')
-                ? [...Object.keys(PANELS.get(kind.slice(6))?.options ?? {}), ...PANEL_PROPS]
+              : panel
+                ? [...Object.keys(PANELS.get(panel)?.options ?? {}), ...PANEL_PROPS]
                 : NODE_PROPS;
-      const panel = kind.startsWith('panel:') ? kind.slice(6) : undefined;
       return [...new Set(keys)]
         .filter((k) => !DEPRECATED_PROPS.has(k))
         .map((k) => item(k, ITEM.Property, propInfo(k, panel), `${k}: `));
@@ -848,7 +847,6 @@ export class YuhwaService {
     return { data };
   }
 
-  /** the parts of one `[...]` block */
   /**
    * Colours a line of a panel or node body. Plugins own that syntax, so this
    * reads the shapes they share: `keyword args`, `a -> b: text`, `key: value`.
@@ -885,6 +883,7 @@ export class YuhwaService {
     }
   }
 
+  /** the parts of one `[...]` block */
   private propTokens(li: number, x: Tok, push: (line: number, start: number, end: number, type: string) => void) {
     const base = x.start + 1;
     for (const m of x.value.matchAll(PROP_PART)) {

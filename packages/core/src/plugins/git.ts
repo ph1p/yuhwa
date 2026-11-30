@@ -217,19 +217,9 @@ function commitParts(g: Graph): string[] {
   });
 }
 
-/** measure, handles and render ask for the same geometry within one layout; keep the last one */
-const memo = new WeakMap<Graph, { key: string; theme: PanelCtx['theme']; measure: PanelCtx['measure']; G: Geo }>();
-
-const geometry = perPass(function geometry(g: Graph, ctx: PanelCtx): Geo {
-  const key = JSON.stringify([ctx.fs, ctx.props, ctx.offsets]);
-  const hit = memo.get(g);
-  if (hit && hit.key === key && hit.theme === ctx.theme && hit.measure === ctx.measure) return hit.G;
-  const G = computeGeometry(g, ctx);
-  memo.set(g, { key, theme: ctx.theme, measure: ctx.measure, G });
-  return G;
-});
-
 /** everything measured once, shared by measure, render and handles; positions relative to the box */
+const geometry = perPass(computeGeometry);
+
 function computeGeometry(g: Graph, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.86;
@@ -448,10 +438,9 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
       `<path d="${e.d}" fill="none" stroke="${stroke(e.i, e.k)}" stroke-width="${f(sw)}" stroke-linecap="round"${e.k ? ' opacity="0.85"' : ''}/>`,
     );
 
-  // commits
   g.commits.forEach((c, i) => {
     const { x, y } = pos[i];
-    const color = c.tone ? inkColor(c.tone, T, laneColor(g, c.lane, ctx)) : laneColor(g, c.lane, ctx);
+    const color = inkColor(c.tone, T, laneColor(g, c.lane, ctx));
     if (c.type === 'highlight') {
       const s = r * 1.1;
       out.push(

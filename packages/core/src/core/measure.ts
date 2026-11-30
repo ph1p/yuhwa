@@ -1,3 +1,5 @@
+import { MONO } from './theme.ts';
+
 export type Measure = (text: string, fontSize: number, weight: number, mono: boolean) => number;
 
 const NARROW = new Set('iljtfr.,;:\'!|()[]{} "`'.split(''));
@@ -19,8 +21,6 @@ export const approxMeasure: Measure = (text, fontSize, weight, mono) => {
   return w * fontSize * (weight >= 600 ? 1.05 : 1);
 };
 
-const MONO_STACK = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-
 let canvasCtx: CanvasRenderingContext2D | null | undefined;
 
 /** Accurate measurement using a canvas when running in a browser. */
@@ -35,7 +35,7 @@ export function canvasMeasure(fontFamily: string): Measure {
     }
     if (!canvasCtx) return approxMeasure(text, fontSize, weight, mono);
     // card bodies are always set in a monospace face, whatever the theme font
-    const family = mono && !/mono|courier|consolas|menlo/i.test(fontFamily) ? MONO_STACK : fontFamily;
+    const family = mono && !/mono|courier|consolas|menlo/i.test(fontFamily) ? MONO : fontFamily;
     canvasCtx.font = `${weight} ${fontSize}px ${family}`;
     return canvasCtx.measureText(text).width;
   };

@@ -602,7 +602,6 @@ const MARKS = ['letter', 'dot', 'none'] as const;
 const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.92;
-  // the first value of each list is the default
   const icons = pick(props.icons, ICONS, ICONS[0]);
   const sort = pick(props.sort, SORTS, SORTS[0]);
   const counts = props.counts === 'true' ? 'all' : pick(props.counts, COUNTS, COUNTS[0]);
@@ -759,7 +758,7 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   const guides: string[] = [];
   const out: string[] = [];
   const lines = pick(props.lines, LINES, LINES[0]);
-  const ink = (c: string | undefined, fallback: string) => (c ? inkColor(c, T, fallback) : fallback);
+  const ink = (c: string | undefined, fallback: string) => inkColor(c, T, fallback);
   const guide = ink(colorProp(props['line-color']), T.edge.stroke);
   const highlightTone = colorProp(props['highlight-color']);
   const badgeTone = colorProp(props['badge-color']) ?? 'blue';

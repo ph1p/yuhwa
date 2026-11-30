@@ -3,8 +3,6 @@ import { collecting, errorText, ownerOf, table } from './guard.ts';
 import { dedent } from './inline.ts';
 import type { PanelKind, StatementKind } from './plugin.ts';
 import { TONES, THEME_KEYS, isColor, themeNames } from './theme.ts';
-
-const THEME_KEY_NAMES = Object.keys(THEME_KEYS);
 import { SHAPE_ALIASES } from './shapes.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import type {
@@ -20,6 +18,8 @@ import type {
   SourceRef,
   LabelRef,
 } from './types.ts';
+
+const THEME_KEY_NAMES = Object.keys(THEME_KEYS);
 
 export type TokKind = 'ident' | 'string' | 'props' | 'arrow' | 'class' | 'number' | 'punct' | 'word';
 
@@ -86,16 +86,16 @@ export const STATEMENTS: Map<string, StatementKind> = new Map();
 /** diagram transforms, run in order at the end of `parse` */
 export const TRANSFORMS: ((d: Diagram) => void)[] = [];
 
-/** Mermaid-style direction names are accepted too */
 /** settings with a fixed set of values; `theme` is checked against the registered themes */
 export const SETTING_VALUES: Record<string, string[]> = table({
   direction: ['right', 'down', 'left', 'up'],
   curve: ['smooth', 'orthogonal', 'straight'],
   panels: ['row', 'column', 'grid', 'wrap'],
 });
+/** Mermaid-style direction names are accepted too */
 const DIRECTION_ALIASES: Record<string, string> = table({ lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' });
 const TONE_SET = new Set([...TONES, 'violet']);
-const CURVES = new Set(['smooth', 'orthogonal', 'straight']);
+const CURVES = new Set(SETTING_VALUES.curve);
 const isShape = (k: string) => SHAPE_KINDS.has(k) || k in SHAPE_ALIASES;
 
 export interface ParseOptions {
@@ -243,7 +243,6 @@ function addNodeProps(n: NodeDecl, props: Props, li: number): void {
   for (const k in props) (n.propAt ??= {})[k] = li;
 }
 
-/** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
 /** `[...]` after a node id. `A[Web Server]` is Mermaid for a label, not a prop list. */
 function nodeProps(tok: Tok, id: string, li: number, warn: (line: number, msg: string) => void): Props {
   const v = tok.value.trim();
@@ -260,6 +259,7 @@ export const propKey = (k: string): string => {
   return key === 'tone' ? 'color' : key;
 };
 
+/** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
 export function parseProps(raw = ''): Props {
   const out: Props = {};
   const parts: string[] = [];
@@ -469,21 +469,22 @@ interface Ctx {
   props?: Props;
 }
 
+const emptyDiagram = (): Diagram => ({
+  settings: {},
+  nodes: new Map(),
+  edges: [],
+  groups: new Map(),
+  classes: table({}),
+  layout: { nodes: {}, edges: {} },
+  panels: [],
+  diagnostics: [],
+});
+
 export function parse(source: string, opts: ParseOptions = {}): Diagram {
-  const d: Diagram = {
-    settings: {},
-    nodes: new Map(),
-    edges: [],
-    groups: new Map(),
-    classes: table({}),
-    layout: { nodes: {}, edges: {} },
-    panels: [],
-    diagnostics: [],
-  };
+  const d = emptyDiagram();
   const lines = source.split(/\r?\n/);
   const merged = (opts.seen ??= new Set());
   if (opts.file) merged.add(opts.file);
-  /** names marked with `export` (filtered to what exists at the end) */
   /** exported name to the line that exports it */
   const exported = new Map<string, number>();
   /** every `.class` written on a node, edge or group, with its line: checked once all classes are known */
@@ -817,6 +818,8 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 
   /** export api, .svc  |  export api "API" [blue]  |  export group g { ... } */
   const exportStmt = (t: Tok[], raw: string, li: number): void => {
+    // blank the keyword (offsets stay valid) and read the line again
+    const reread = () => step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
     if (stack.length) warn(li, 'export must be at the top level', 'error');
     // export theme: midnight  — a setting for importers; the file's nodes stay open
     const setting = t[1].kind === 'ident' && t[2]?.value === ':' && KNOWN_SETTINGS.has(t[1].value.toLowerCase());
@@ -824,7 +827,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     if (setting || (t[1].value === 'theme' && t[2]?.kind === 'ident')) {
       const key = t[1].value.toLowerCase();
       if (setting && !d.sharedSettings?.includes(key)) (d.sharedSettings ??= []).push(key);
-      return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+      return reread();
     }
     hasExport = true;
     const list = t.slice(1).every((x) => x.kind === 'ident' || x.kind === 'class' || x.value === ',');
@@ -836,8 +839,8 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       for (const x of t.slice(1))
         if (x.kind === 'ident' || x.kind === 'class') exp(x.kind === 'class' ? `.${x.value}` : x.value);
     if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) return;
-    // a declaration: blank the keyword (offsets stay valid) and read the line again
-    return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+    // a declaration
+    return reread();
   };
 
   /** theme brand [base: midnight] {   |   theme brand [base: midnight, accent: red] */
@@ -1111,7 +1114,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 
     // habits from Mermaid: say what to write instead of misreading the line
     const foreign = /^\s*%%/.test(raw)
-      ? 'Comments start with # or //'
+      ? 'Comments start with //'
       : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
         ? 'Edge labels go after a colon: a -> b: label'
         : undefined;
@@ -1199,10 +1202,8 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       warn(li, `Unknown base theme "${base}"${didYouMean(base, names)}`);
   }
   const theme = d.settings.theme;
-  if (themeLine !== undefined && theme && !theme.includes('$')) {
-    if (!names.includes(theme))
-      warn(themeLine, `Unknown theme "${theme}"${didYouMean(theme, names) || ` (use one of: ${names.join(', ')})`}`);
-  }
+  if (themeLine !== undefined && theme && !theme.includes('$') && !names.includes(theme))
+    warn(themeLine, `Unknown theme "${theme}"${didYouMean(theme, names) || ` (use one of: ${names.join(', ')})`}`);
 
   const seen = new Set<string>();
   for (const [c, line] of classUses) {
@@ -1356,16 +1357,7 @@ function narrow(sub: Diagram, wanted: [string, string][] | undefined, fail: (msg
     for (let g = group; g; g = sub.groups.get(g)?.parent) if (names.has(g)) return true;
     return false;
   };
-  const out: Diagram = {
-    settings: {},
-    nodes: new Map(),
-    edges: [],
-    groups: new Map(),
-    classes: table({}),
-    layout: { nodes: {}, edges: {} },
-    panels: [],
-    diagnostics: [],
-  };
+  const out = emptyDiagram();
   const id = (x: string) => rename.get(x)?.replace(/^\./, '') ?? x;
   const cls = (c: string) => rename.get(`.${c}`)?.slice(1) ?? c;
   const used = new Set<string>();
@@ -1412,6 +1404,14 @@ function narrow(sub: Diagram, wanted: [string, string][] | undefined, fail: (msg
   return out;
 }
 
+/** `a->b` for the first edge between two nodes, then `a->b#2`, `a->b#3`, … */
+function edgeKey(edgeCount: Map<string, number>, from: string, to: string): string {
+  const base = `${from}->${to}`;
+  const n = (edgeCount.get(base) ?? 0) + 1;
+  edgeCount.set(base, n);
+  return n === 1 ? base : `${base}#${n}`;
+}
+
 /**
  * Merge an imported diagram into `d`. Things `d` already has keep their
  * values; imported declarations carry no source refs, so editors write
@@ -1447,10 +1447,7 @@ function mergeDiagram(d: Diagram, sub: Diagram, edgeCount: Map<string, number>):
     if (!own.body && n.body) own.body = n.body;
   }
   for (const e of sub.edges) {
-    const base = `${e.from}->${e.to}`;
-    const n = (edgeCount.get(base) ?? 0) + 1;
-    edgeCount.set(base, n);
-    d.edges.push({ ...e, key: n === 1 ? base : `${base}#${n}`, ref: undefined, labelRef: undefined });
+    d.edges.push({ ...e, key: edgeKey(edgeCount, e.from, e.to), ref: undefined, labelRef: undefined });
   }
   for (const p of sub.panels) d.panels.push({ ...p, lines: undefined, ref: undefined, labelRef: undefined });
   for (const [k, v] of Object.entries(sub.data ?? {})) if (!(k in (d.data ??= {}))) d.data[k] = v;
@@ -1596,11 +1593,8 @@ function parseEdgeStatement(
           [from, to] = [to, from];
           [startHead, endHead] = [false, true];
         }
-        const base = `${from}->${to}`;
-        const n = (edgeCount.get(base) ?? 0) + 1;
-        edgeCount.set(base, n);
         const e: EdgeDecl = {
-          key: n === 1 ? base : `${base}#${n}`,
+          key: edgeKey(edgeCount, from, to),
           from,
           to,
           label,

@@ -59,6 +59,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   let pull = false; // the client asks for diagnostics itself
   let refresh = false; // … and can be told to ask again
   let watch = false; // the client watches files for us when asked
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const publish = () => {
     timer = undefined;
     if (pull) {
@@ -69,7 +70,6 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
       void connection.sendDiagnostics({ uri: uris.get(path)!, diagnostics: service.diagnostics(src, path) });
   };
   // typing sends a change per key: check once the burst settles, not after every key
-  let timer: ReturnType<typeof setTimeout> | undefined;
   const validate = () => {
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(publish, DEBOUNCE_MS);

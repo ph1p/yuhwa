@@ -374,7 +374,11 @@ export function attachLsp(host: LspHost): Lsp {
 
   function byLine(list: (Deco & { line: number })[]) {
     const m = new Map<number, Deco[]>();
-    for (const d of list) m.set(d.line, [...(m.get(d.line) ?? []), d]);
+    for (const d of list) {
+      const row = m.get(d.line);
+      if (row) row.push(d);
+      else m.set(d.line, [d]);
+    }
     return m;
   }
 
@@ -437,8 +441,7 @@ export function attachLsp(host: LspHost): Lsp {
   });
   ta.addEventListener('scroll', () => (paint.scrollTop = ta.scrollTop));
   ta.addEventListener('keyup', (e) => {
-    if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown')
-      remark();
+    if (/^(Arrow|Page|Home|End)/.test(e.key)) remark();
   });
   new ResizeObserver(() => draw()).observe(ta);
   draw();
@@ -474,14 +477,12 @@ export function attachLsp(host: LspHost): Lsp {
     },
     true,
   );
-  ta.addEventListener('blur', () => {
+  const dismiss = () => {
     close();
     hideHover();
-  });
-  ta.addEventListener('scroll', () => {
-    close();
-    hideHover();
-  });
+  };
+  ta.addEventListener('blur', dismiss);
+  ta.addEventListener('scroll', dismiss);
   ta.addEventListener('click', (e) => {
     close();
     hideHover();

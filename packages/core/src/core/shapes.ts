@@ -1,6 +1,7 @@
 import type { Box, Point, ShapeName, Side } from './types.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import { table } from './guard.ts';
+import { f } from './inline.ts';
 
 /**
  * The registered node shapes, in registration order. The built-in ones come
@@ -32,8 +33,6 @@ export function sizeForShape(shape: ShapeName, cw: number, ch: number): { w: num
 export function textOffset(shape: ShapeName): number {
   return SHAPE_KINDS.get(shape)?.textOffset ?? 0;
 }
-
-const f = (n: number): string => (Math.round(n * 100) / 100).toString();
 
 /** SVG path data for the outline of a shape; a rounded box when no plugin registered it. */
 export function shapePath(shape: ShapeName, b: Box, radius: number): string {

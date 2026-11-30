@@ -52,17 +52,17 @@ async function stop(): Promise<void> {
   if (c) await c.stop();
 }
 
+async function restart(context: vscode.ExtensionContext): Promise<void> {
+  await stop();
+  await start(context);
+}
+
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider({ language: 'markdown' }, markdownFormatter),
-    vscode.commands.registerCommand('yuhwa.restartServer', async () => {
-      await stop();
-      await start(context);
-    }),
+    vscode.commands.registerCommand('yuhwa.restartServer', () => restart(context)),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (!e.affectsConfiguration('yuhwa.server.path')) return;
-      await stop();
-      await start(context);
+      if (e.affectsConfiguration('yuhwa.server.path')) await restart(context);
     }),
   );
   await start(context);

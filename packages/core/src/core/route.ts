@@ -224,12 +224,12 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
       slots.get(k)!.push({ it, end, other });
     }
   }
+  const order = new Map(items.map((it, i) => [it, i]));
   for (const [k, list] of slots) {
     const side = k.split('\u0000')[1] as Side;
     const horizSide = side === 'top' || side === 'bottom';
     list.sort(
-      (p, q) =>
-        (horizSide ? p.other.x - q.other.x : p.other.y - q.other.y) || items.indexOf(p.it) - items.indexOf(q.it),
+      (p, q) => (horizSide ? p.other.x - q.other.x : p.other.y - q.other.y) || order.get(p.it)! - order.get(q.it)!,
     );
     const n = list.length;
     list.forEach((s, i) => (s.it.t[s.end] = n === 1 ? 0 : ((i + 1) / (n + 1)) * 2 - 1));
@@ -270,7 +270,7 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   }
 
   const samples = sample(geo);
-  // label at the middle of the path
+  // the label goes where it was dragged, else at a clear spot along the path
   let label: LaidEdge['label'];
   const caption = it.e.props.caption;
   if (it.e.label || caption) {

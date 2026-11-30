@@ -386,12 +386,16 @@ const rgb = (hex: string): number[] => {
 };
 
 /** `a` mixed into `b` by `t` (0..1), both hex */
-const mix = (a: string, b: string, t: number): string =>
-  '#' +
-  rgb(a)
-    .map((v, i) => Math.round(v * t + rgb(b)[i] * (1 - t)))
-    .map((v) => v.toString(16).padStart(2, '0'))
-    .join('');
+const mix = (a: string, b: string, t: number): string => {
+  const rb = rgb(b);
+  return (
+    '#' +
+    rgb(a)
+      .map((v, i) => Math.round(v * t + rb[i] * (1 - t)))
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+  );
+};
 
 /** colours for any CSS colour (not a palette name): a tint of it on the theme background */
 function hexTone(css: string, theme: Theme, group: boolean): ToneColors | undefined {
@@ -560,8 +564,8 @@ export function createTheme(name: string, props: Record<string, string>, base?: 
 }
 
 /**
- * The themes a diagram defines (`theme name { … }`), built on their bases.
- * A base may be another theme of the same diagram; cycles fall back to paper.
+ * A theme the diagram defines (`theme name { … }`), built on its base. The
+ * base may be another theme of the same diagram; cycles fall back to paper.
  */
 function customTheme(name: string, custom: Record<string, Record<string, string>>, seen: string[] = []): Theme {
   const props = custom[name];

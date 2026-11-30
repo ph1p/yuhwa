@@ -1,5 +1,5 @@
-import { table } from '../../core/guard.ts';
 /** Helpers shared by the Mermaid converters. */
+import { table } from '../../core/guard.ts';
 
 /** one source line after the header, with its 1-based line number */
 export interface Line {

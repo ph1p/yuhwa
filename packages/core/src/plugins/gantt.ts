@@ -152,11 +152,12 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
       .filter(Boolean);
     let k = 0;
     const first = parts[0] ?? '';
+    const date = parseDate(first);
     if (/^after\s/i.test(first)) {
       spec.after = first.slice(6).trim().split(/\s+/);
       k = 1;
-    } else if (!Number.isNaN(parseDate(first))) {
-      spec.date = parseDate(first);
+    } else if (!Number.isNaN(date)) {
+      spec.date = date;
       k = 1;
     } else if (first && Number.isNaN(parseLength(first)))
       warn(i, `gantt: "${first}" is not a date (YYYY-MM-DD), "after id" or a length`);
@@ -174,7 +175,7 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
     tasks.push({
       id,
       label: label?.replace(/\\(.)/g, '$1') ?? id,
-      tone: p.color ?? undefined,
+      tone: p.color,
       progress: Math.min(1, Math.max(0, progress)),
       owner: p.owner,
       done: p.done === 'true',
@@ -539,7 +540,7 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     if (r.section !== undefined) {
       const sy = box.y + r.y + G.secH / 2;
       const st = g.sectionTones[r.section];
-      const sc = st ? inkColor(st, T, T.node.sub) : T.node.sub;
+      const sc = inkColor(st, T, T.node.sub);
       out.push(
         `<path d="M${f(box.x)},${f(box.y + r.y + 1)}H${f(box.x + rowW)}" stroke="${grid}" stroke-width="1" opacity="0.6"/>`,
         text(box.x, sy, g.sections[r.section], 700, sc),

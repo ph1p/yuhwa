@@ -861,13 +861,6 @@ interface RankEdge {
 }
 
 /**
- * Placement props, turned into what the ranking understands. Along the rank
- * axis (`right-of` in a left-to-right diagram) a node goes one rank past its
- * anchor: a hidden edge. Across it (`below` there) the node shares the
- * anchor's rank and sits right after it (+1) or before it (-1). `rank` only
- * shares the rank. Unknown ids and self references are skipped; lint reports them.
- */
-/**
  * A placement that loses to the edges (`a -> b` and `b [left-of: a]` in a
  * left-to-right diagram) gets a warning instead of failing silently.
  */
@@ -888,6 +881,13 @@ function checkPlacements(d: Diagram, placed: ReturnType<typeof placements>, rank
   }
 }
 
+/**
+ * Placement props, turned into what the ranking understands. Along the rank
+ * axis (`right-of` in a left-to-right diagram) a node goes one rank past its
+ * anchor: a hidden edge. Across it (`below` there) the node shares the
+ * anchor's rank and sits right after it (+1) or before it (-1). `rank` only
+ * shares the rank. Unknown ids and self references are skipped; lint reports them.
+ */
 function placements(
   d: Diagram,
   nodes: Map<string, LaidNode>,

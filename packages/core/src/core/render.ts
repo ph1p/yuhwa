@@ -103,15 +103,12 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
       `<style>@keyframes ${id}-flow{to{stroke-dashoffset:var(--mf,-40px)}}.${id}-flow{animation:${id}-flow 1.2s linear infinite}@media (prefers-reduced-motion:reduce){.${id}-flow{animation:none}}</style>`,
     );
 
+  const bg = `x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}"`;
   if (!opts.transparent) {
-    out.push(`<rect x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}" fill="${T.background}"/>`);
-    if (T.grid)
-      out.push(`<rect x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}" fill="url(#${id}-grid)"/>`);
+    out.push(`<rect ${bg} fill="${T.background}"/>`);
+    if (T.grid) out.push(`<rect ${bg} fill="url(#${id}-grid)"/>`);
   }
-  if (sg)
-    out.push(
-      `<rect x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}" fill="url(#${id}-snap)" pointer-events="none"/>`,
-    );
+  if (sg) out.push(`<rect ${bg} fill="url(#${id}-snap)" pointer-events="none"/>`);
 
   const head = titleBlock(d, T);
   if (head) {
@@ -140,13 +137,12 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   out.push('</g><g class="edges">');
   for (const e of L.edges) out.push(renderEdge(e, id, !!opts.interactive));
   out.push('</g>');
+  const shadowId = shadow ? `${id}-sh` : null;
   // over the edges like nodes, under the labels so an edge into a panel keeps its label
   if (L.panels?.length)
-    out.push(
-      `<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadow ? `${id}-sh` : null, id)).join('')}</g>`,
-    );
+    out.push(`<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadowId, id)).join('')}</g>`);
   out.push('<g class="nodes">');
-  for (const n of L.nodes.values()) out.push(renderNode(d, n, L, shadow ? `${id}-sh` : null));
+  for (const n of L.nodes.values()) out.push(renderNode(d, n, L, shadowId));
   out.push('</g><g class="labels">');
   for (const e of L.edges) if (e.label) out.push(renderEdgeLabel(e, L));
   out.push('</g></svg>');
@@ -356,9 +352,7 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
     const col = { text: s.text, sub: s.sub, stroke: s.stroke, body: s.body };
     parts.push(renderCard(tb.card, n.x, n.y, n.w, n.h, col, L.theme));
     parts.push('</g>');
-    let g = parts.join('');
-    g = withLink(g, p.link);
-    return g;
+    return withLink(parts.join(''), p.link);
   }
 
   // text block, vertically centred
@@ -396,7 +390,5 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
     );
   }
   parts.push('</g>');
-  let g = parts.join('');
-  g = withLink(g, p.link);
-  return g;
+  return withLink(parts.join(''), p.link);
 }

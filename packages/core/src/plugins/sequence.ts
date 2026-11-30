@@ -229,21 +229,21 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   });
   const xs: number[] = [widths[0] / 2];
   gaps.forEach((g, i) => xs.push(xs[i] + g));
-  /** left edge of a note relative to the first lifeline at xs[0] = 0: centred over one participant, 20px out over several */
-  const noteLeft = (st: Step & { kind: 'note' }) => {
+  /** left edge of a note relative to the box (reads `xs`, so it includes the shift below): centred over one participant, 20px out over several */
+  const noteX = (st: Step & { kind: 'note' }) => {
     const x = xs[Math.min(...st.over.map(idx))];
     return st.over.length > 1 ? x - 20 : Math.min(x - (textW(st.text) + 24) / 2, x - 20);
   };
   // notes may stick out left of the first box: shift everything right so nothing starts below 0
   let shift = 0;
-  for (const st of s.steps) if (st.kind === 'note') shift = Math.max(shift, -noteLeft(st));
+  for (const st of s.steps) if (st.kind === 'note') shift = Math.max(shift, -noteX(st));
   for (let i = 0; i < xs.length; i++) xs[i] += shift;
   let w = s.parts.length ? xs[xs.length - 1] + widths[widths.length - 1] / 2 + Math.max(0, tail) : 0;
   // notes may stick out on the right
   for (const st of s.steps)
     if (st.kind === 'note') {
       const ii = st.over.map(idx);
-      const x0 = noteLeft(st);
+      const x0 = noteX(st);
       const tw = textW(st.text) + 24;
       w = Math.max(w, x0 + tw, st.over.length > 1 ? xs[Math.max(...ii)] + 20 : 0);
     }
@@ -253,8 +253,6 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   // room a drag added above each row; a row can give back a little of its own
   const extra = s.steps.map((st, i) => Math.max(-rowH(st) * 0.3, nudge(parts[i])));
   const h = boxH * 2 + fs * 1.4 + s.steps.reduce((a, st, i) => a + rowH(st) + extra[i], 0);
-  /** left edge of a note, relative to the box */
-  const noteX = noteLeft;
   return { fs, boxH, widths, xs, w, h, rowH, extra, parts, idx, num, textW, noteX };
 });
 
@@ -280,7 +278,6 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
   const out: string[] = [];
   const top = box.y;
   const bottom = box.y + g.h - boxH;
-  // lifelines
   s.parts.forEach((_, i) =>
     out.push(
       `<path d="M${f(X(i))},${f(top + boxH)}V${f(bottom)}" stroke="${lifeStroke}" stroke-width="1"${lifeDash}/>`,
@@ -313,7 +310,7 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
       const dash = dashArray(style, sw);
       const head = p.head ?? (st.line === 'dashed' ? 'open' : 'arrow');
       const label = parseInline(g.num(st) + st.text);
-      const stroke = st.tone ? inkColor(st.tone, T, edgeStroke) : edgeStroke;
+      const stroke = inkColor(st.tone, T, edgeStroke);
       const ink = st.tone ? { ...inkBase, text: stroke } : inkBase;
       if (a === b) {
         const x = X(a);

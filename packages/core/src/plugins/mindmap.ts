@@ -292,7 +292,7 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   };
 });
 
-const ink = (T: Theme, c: string | undefined) => (c ? inkColor(c, T, T.accent) : T.accent);
+const ink = (T: Theme, c: string | undefined) => inkColor(c, T, T.accent);
 
 function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
   if (!root) return '';

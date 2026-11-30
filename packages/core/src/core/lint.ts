@@ -276,14 +276,14 @@ function checkPanelOptions(
   }
 }
 
-/**
- * The placement prop a node uses (the first one written) and its anchor id.
- * Layout reads the same choice, so the warnings below describe what it does.
- */
 /** the 0-based line where a node's prop `key` was written: its own line below, its `[...]`, or the declaration */
 export const propLine = (n: NodeDecl, key: string): number | undefined =>
   n.ref?.propLines?.[key] ?? n.propAt?.[key] ?? n.ref?.line;
 
+/**
+ * The placement prop a node uses (the first one written) and its anchor id.
+ * Layout reads the same choice, so the warnings below describe what it does.
+ */
 export function placementOf(props: Props): [string, string] | undefined {
   for (const [k, v] of Object.entries(props)) if (PLACEMENT_PROPS.includes(k) && v) return [k, v.trim()];
 }

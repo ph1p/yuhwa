@@ -61,11 +61,7 @@ const LANG = [...MD_LANGUAGES].sort((a, b) => b.length - a.length).join('|');
 /** `<!--yuhwa name` or `<!--yu name` */
 const COMMENT_OPEN = new RegExp(`^<!--\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
 
-/**
- * The diagrams of a Markdown page: fenced blocks in one of `languages` and
- * `<!--yuhwa name … -->` (or `<!--yu`) comments. Fences in other languages are
- * skipped whole, so a ```markdown fence that shows a yuhwa block is left alone.
- */
+/** whether `file` is a Markdown page, by its extension */
 export const isMarkdown = (file: string): boolean => /\.(md|mdx|markdown)$/i.test(file);
 
 export interface PageBlock {
@@ -86,6 +82,11 @@ export interface PageBlock {
 const FLAGS = new Set(['no-code', 'zoom', 'no-zoom']);
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)(.*)$/;
 
+/**
+ * The diagrams of a Markdown page: fenced blocks in one of `languages` and
+ * `<!--yuhwa name … -->` (or `<!--yu`) comments. Fences in other languages are
+ * skipped whole, so a ```markdown fence that shows a yuhwa block is left alone.
+ */
 export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): PageBlock[] {
   const lines = md.split('\n');
   const blocks: PageBlock[] = [];

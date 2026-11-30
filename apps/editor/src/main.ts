@@ -25,6 +25,8 @@ import {
   fontStack,
   fontFamilies,
   getTheme,
+  ENUMS,
+  SETTING_VALUES,
   type Diagram,
   type Layout,
   type Point,
@@ -98,7 +100,6 @@ let files: Record<string, string> = { [MAIN]: '' };
 let current = MAIN;
 const histories = new Map<string, { undo: string[]; redo: string[] }>();
 const serverMode = new URLSearchParams(location.search).has('server');
-let serverFiles: Record<string, string> = {};
 
 // ---- helpers ------------------------------------------------------------------
 
@@ -362,6 +363,21 @@ function drawOverlay(svg: SVGSVGElement) {
   const k = L.bounds.w / (svg.width.baseVal.value || L.bounds.w);
   const accent = (accentColor ||=
     getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2563eb');
+  const outline = (b: { x: number; y: number; w: number; h: number }, pad: number, rx: number) =>
+    g.append(
+      el('rect', {
+        x: b.x - pad,
+        y: b.y - pad,
+        width: b.w + 2 * pad,
+        height: b.h + 2 * pad,
+        rx,
+        fill: 'none',
+        stroke: accent,
+        'stroke-width': 1.5,
+        'stroke-dasharray': '4 3',
+        'pointer-events': 'none',
+      }),
+    );
   const handle = (x: number, y: number, kind: string, i: number, shape: 'circle' | 'square' | 'ring' = 'circle') => {
     const common = { 'data-handle': kind, 'data-i': i, stroke: accent, 'stroke-width': 1.5 * k, style: 'cursor:move' };
     if (shape === 'square')
@@ -381,37 +397,11 @@ function drawOverlay(svg: SVGSVGElement) {
   };
   if (selection.kind === 'node') {
     const n = L.nodes.get(selection.id)!;
-    g.append(
-      el('rect', {
-        x: n.x - 4,
-        y: n.y - 4,
-        width: n.w + 8,
-        height: n.h + 8,
-        rx: 6,
-        fill: 'none',
-        stroke: accent,
-        'stroke-width': 1.5,
-        'stroke-dasharray': '4 3',
-        'pointer-events': 'none',
-      }),
-    );
+    outline(n, 4, 6);
     handle(n.x + n.w + 4, n.y + n.h + 4, 'resize', 0, 'square');
   } else if (selection.kind === 'panel') {
     const p = laidPanel(selection)!;
-    g.append(
-      el('rect', {
-        x: p.box.x - 3,
-        y: p.box.y - 3,
-        width: p.box.w + 6,
-        height: p.box.h + 6,
-        rx: 12,
-        fill: 'none',
-        stroke: accent,
-        'stroke-width': 1.5,
-        'stroke-dasharray': '4 3',
-        'pointer-events': 'none',
-      }),
-    );
+    outline(p.box, 3, 12);
     // the plugin's handles: drag one to nudge that part, double-click to reset it
     p.handles.forEach((h, i) => {
       const moved = !!diagram.layout.panels?.[p.decl.id]?.parts?.[h.part];
@@ -423,20 +413,10 @@ function drawOverlay(svg: SVGSVGElement) {
       last.setAttribute('style', `cursor:${h.axis === 'x' ? 'ew-resize' : h.axis === 'y' ? 'ns-resize' : 'move'}`);
     });
   } else if (selection.kind === 'group') {
-    const gr = L.groups.find((x) => x.id === selection!.id)!;
-    g.append(
-      el('rect', {
-        x: gr.x - 3,
-        y: gr.y - 3,
-        width: gr.w + 6,
-        height: gr.h + 6,
-        rx: 14,
-        fill: 'none',
-        stroke: accent,
-        'stroke-width': 1.5,
-        'stroke-dasharray': '4 3',
-        'pointer-events': 'none',
-      }),
+    outline(
+      L.groups.find((x) => x.id === selection!.id)!,
+      3,
+      14,
     );
   } else {
     const e = L.edges.find((x) => x.key === selection!.id)!;
@@ -673,11 +653,7 @@ function toneField(label: string, value: string, onChange: (v: string) => void, 
   // the palette, plus a text box for any CSS colour: #hex, rgb(), hsl(), names
   const text = input(value, onChange, 'text', inherited || '#hex, rgb(), hsl(), tomato');
   text.classList.add('color-text');
-  wrap.append(
-    head,
-    palette(value, (v) => onChange(v)),
-    text,
-  );
+  wrap.append(head, palette(value, onChange), text);
   return wrap;
 }
 
@@ -736,8 +712,9 @@ function editLabelInline(t: Target, el: Element) {
   input.className = 'label-edit';
   input.value = toField(current);
   input.spellcheck = false;
-  const top = title || (t.kind !== 'group' && t.kind !== 'panel') ? r.top + r.height / 2 - 15 : r.top + 6;
-  const left = title || (t.kind !== 'group' && t.kind !== 'panel') ? r.left + r.width / 2 - w / 2 : r.left + 6;
+  const centred = title || (t.kind !== 'group' && t.kind !== 'panel');
+  const top = centred ? r.top + r.height / 2 - 15 : r.top + 6;
+  const left = centred ? r.left + r.width / 2 - w / 2 : r.left + 6;
   Object.assign(input.style, { top: `${top}px`, left: `${Math.max(4, left)}px`, width: `${w}px` });
   document.body.append(input);
   input.focus();
@@ -889,6 +866,9 @@ function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElem
   return list;
 }
 
+const LINE_STYLES = ['', ...ENUMS.style];
+const CURVES = ['', ...SETTING_VALUES.curve];
+
 const SETTING_HINT =
   "Click a box, edge, group or panel to style it · double-click to edit its text · drag to move · drag an edge to bend it · drag a panel's dots to adjust it · double-click a bend or dot to reset it · <kbd>alt</kbd> no snapping · <kbd>←</kbd><kbd>→</kbd> nudge";
 
@@ -922,7 +902,7 @@ function renderSettings() {
   section(
     'Layout',
     select('direction', ['', 'right', 'down', 'left', 'up'], s.direction ?? '', set('direction')),
-    select('curve', ['', 'smooth', 'orthogonal', 'straight'], s.curve ?? '', set('curve')),
+    select('curve', CURVES, s.curve ?? '', set('curve')),
     numberField('gap', s.gap ?? '', set('gap'), '36'),
     numberField('rank gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto'),
     numberField('padding', s.padding ?? '', set('padding'), '24'),
@@ -1008,7 +988,7 @@ function renderInspector() {
         select('theme', ['', ...themeNames(diagram.themes)], p.props.theme ?? '', set('theme')),
         colorField('background', p.props.background ?? p.props.fill ?? '', set('background'), 'theme'),
         colorField('border', p.props.border ?? p.props.stroke ?? '', set('border'), 'theme'),
-        select('border style', ['', 'solid', 'dashed', 'dotted'], lineStyle(p.props) ?? '', set('border-style')),
+        select('border style', LINE_STYLES, lineStyle(p.props) ?? '', set('border-style')),
         numberField('border width', p.props['border-width'] ?? '', set('border-width'), '1'),
         colorField('edge color', p.props['edge-color'] ?? '', set('edge-color'), 'theme'),
         numberField('edge width', p.props['edge-width'] ?? '', set('edge-width'), 'theme'),
@@ -1060,8 +1040,8 @@ function renderInspector() {
     );
     section(
       'Shape',
-      select('shape', ['', ...SHAPES], v('shape') || '', set('shape')),
-      select('border', ['', 'solid', 'dashed', 'dotted'], lineStyle(n.props) ?? '', set('border-style')),
+      select('shape', ['', ...SHAPES], v('shape'), set('shape')),
+      select('border', LINE_STYLES, lineStyle(n.props) ?? '', set('border-style')),
       numberField('border width', v('stroke-width'), set('stroke-width'), c['stroke-width'] ?? 'theme'),
       numberField('radius', v('radius'), set('radius'), c.radius ?? 'theme'),
       numberField('opacity', v('opacity'), set('opacity'), '1'),
@@ -1085,7 +1065,7 @@ function renderInspector() {
       'Line',
       toneField('color', v('color'), set('color')),
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),
-      select('style', ['', 'solid', 'dashed', 'dotted'], lineStyle(e.props, 'style') ?? '', set('style')),
+      select('style', LINE_STYLES, lineStyle(e.props, 'style') ?? '', set('style')),
       numberField('width', v('width'), set('width'), 'theme'),
       numberField('opacity', v('opacity'), set('opacity'), '1'),
       flag('flow', e.props),
@@ -1100,7 +1080,7 @@ function renderInspector() {
     );
     section(
       'Route',
-      select('curve', ['', 'smooth', 'orthogonal', 'straight'], v('curve'), set('curve')),
+      select('curve', CURVES, v('curve'), set('curve')),
       flag('constraint', e.props),
       resetButton('Reset route', diagram.layout.edges[sel.id], () => delete diagram.layout.edges[sel.id]),
     );
@@ -1115,7 +1095,7 @@ function renderInspector() {
       toneField('color', v('color'), set('color')),
       colorField('fill', v('fill'), set('fill'), 'from color'),
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),
-      select('border', ['', 'solid', 'dashed', 'dotted'], lineStyle(g.props) ?? '', set('border-style')),
+      select('border', LINE_STYLES, lineStyle(g.props) ?? '', set('border-style')),
     );
   }
 }
@@ -1226,13 +1206,7 @@ stage.addEventListener(
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size !== 2) return;
     // a second finger: stop whatever the first one started and pinch instead
-    if (drag) {
-      const { moved, finish } = drag;
-      drag = null;
-      frozen = null;
-      stage.classList.remove('dragging');
-      moved ? finish() : rebuild();
-    }
+    stopDrag();
     pan = null;
     const m = touchMid();
     pinch = { d: m.d, z: currentScale(), mid: m };
@@ -1357,6 +1331,10 @@ function endDrag() {
     }
     return;
   }
+  stopDrag();
+}
+
+function stopDrag() {
   if (!drag) return;
   const { moved, finish } = drag;
   drag = null;
@@ -1600,15 +1578,14 @@ window.addEventListener('beforeunload', (e) => {
   if (serverMode && saves.dirty) e.preventDefault();
 });
 window.addEventListener('resize', () => zoom || rebuild(false));
+const releaseSpace = () => {
+  spaceDown = false;
+  stage.classList.remove('can-pan');
+};
 document.addEventListener('keyup', (e) => {
-  if (e.key !== ' ') return;
-  spaceDown = false;
-  stage.classList.remove('can-pan');
+  if (e.key === ' ') releaseSpace();
 });
-window.addEventListener('blur', () => {
-  spaceDown = false;
-  stage.classList.remove('can-pan');
-});
+window.addEventListener('blur', releaseSpace);
 
 // ---- textarea -----------------------------------------------------------------
 
@@ -1665,17 +1642,16 @@ function splitter(cls: string, place: (el: HTMLElement) => void, apply: (e: Poin
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
     el.classList.add('dragging');
-    const move = (m: PointerEvent) => apply(m);
     const up = () => {
       el.classList.remove('dragging');
-      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointermove', apply);
       el.removeEventListener('pointerup', up);
       try {
         localStorage.setItem('yuhwa-panes', JSON.stringify(panes));
       } catch {}
       if (!zoom) rebuild(false);
     };
-    el.addEventListener('pointermove', move);
+    el.addEventListener('pointermove', apply);
     el.addEventListener('pointerup', up);
   });
 }
@@ -1836,10 +1812,9 @@ const addFileBtn = $<HTMLButtonElement>('#add-file');
 addFileBtn.onclick = () => {
   const name = fileName(prompt('New file name', 'shared.yu') ?? '');
   if (!name) return;
-  const from = current;
   const n = addFile(
     name,
-    `// Shared classes and nodes. Use them from ${from} with:\n//   import "${importPath(name).replace(/^(\.\.\/)+/, './')}"\n\n.svc [blue]\n`,
+    `// Shared classes and nodes. Use them from ${current} with:\n//   import "${importPath(name).replace(/^(\.\.\/)+/, './')}"\n\n.svc [blue]\n`,
   );
   status(`${n} added`);
 };
@@ -1987,7 +1962,8 @@ async function boot() {
     const j = await res.json();
     source = j.source;
     current = String(j.name).split('/').pop() || MAIN;
-    serverFiles = j.files ?? {};
+    // main file first, then every imported file as its own tab
+    files = { [current]: source, ...j.files };
     document.title = `${j.name} — yuhwa`;
     status(j.name);
   } else {
@@ -2004,8 +1980,6 @@ async function boot() {
     }
     files[current] = source;
   }
-  // main file first, then every imported file as its own tab
-  if (serverMode) files = { [current]: source, ...serverFiles };
   ta.value = source;
   renderTabs();
   rebuild(true);
