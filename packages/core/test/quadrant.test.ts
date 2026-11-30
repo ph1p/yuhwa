@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { quadrant, quadrantKind } from '../src/plugins/quadrant.ts';
 
@@ -74,4 +74,49 @@ test('quadrant: renders end to end and drags points', () => {
   assert.match(r.svg, /^<svg/);
   assert.match(r.svg, /Quick wins/);
   assert.match(r.svg, /Billing/);
+});
+
+function dragPart(src: string, part: string, x: number, y: number): string {
+  const { diagram, layout } = render(src);
+  const panel = layout.panels[0];
+  const handle = panel.handles.find((h) => h.part === part)!;
+  const parts = (((diagram.layout.panels ??= {})[panel.decl.id] ??= {}).parts ??= {});
+  parts[part] = { x, y };
+  return writePanelDrag(src, diagram, panel.decl.id, handle);
+}
+
+test('drag updates the existing point and removes only its old layout override', () => {
+  const src =
+    SRC.replace('  x-axis', '  // axes\n\n  x-axis').replace('0.1, 0.1', '0.1, 0.1 [red] // duplicate name') +
+    'layout {\n  prio:p3 12 -8\n  prio:size 40 40\n}\n';
+  const edited = dragPart(src, 'p3', 10000, -10000);
+  assert.equal(edited, src.replace('0.1, 0.1', '1, 1').replace('  prio:p3 12 -8\n', ''));
+});
+
+test('point drags preserve the percent scale, and size drags still use layout', () => {
+  const src = 'quadrant q {\n  A [red]: 20%, 60%\n  B: 40, 30\n}\n';
+  assert.equal(dragPart(src, 'a', -10000, -10000), src.replace('20%, 60%', '0%, 100%'));
+  assert.match(dragPart(src, 'size', 20, 20), /q:size 20 20/);
+});
+
+test('dropping the last large percentage at zero preserves other points', () => {
+  const src = 'quadrant q {\n  A: 20, 60\n  B: 0.5, 1\n}\n';
+  const after = data(dragPart(src, 'a', -10000, 10000));
+  assert.deepEqual(
+    after.points.map((p: { x: number; y: number }) => [p.x, p.y]),
+    [
+      [0, 0],
+      [0.005, 0.01],
+    ],
+  );
+});
+
+test('moving a point on a resized plot reproduces the preview after reloading', () => {
+  const preview = SRC + 'layout {\n  prio:search 32 -18\n  prio:size 90 30\n}\n';
+  const position = (src: string) => render(src).layout.panels[0].handles.find((h) => h.part === 'search')!;
+  const edited = dragPart(preview, 'search', 32, -18);
+  const before = position(preview);
+  const after = position(edited);
+  assert.ok(Math.abs(before.x - after.x) < 0.01 && Math.abs(before.y - after.y) < 0.01);
+  assert.doesNotMatch(edited, /prio:search/);
 });

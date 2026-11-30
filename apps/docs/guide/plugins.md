@@ -216,7 +216,9 @@ parts and let the user nudge each one:
   diagram units. `axis: 'x'` or `'y'` limits a drag to one direction; the
   editor then writes a single number, which your code reads from `.x`. Name
   axes by meaning (along time, across lanes), not by screen direction, and the
-  user's nudges survive a layout switch.
+  user's nudges survive a layout switch. When a handle moves a value declared in
+  the panel body, provide `editPosition(body, offset)` to rewrite its existing line
+  on drop. Return the updated body with the same line count.
 - `options` lists header props with fixed values. The editor shows each as a
   select: `options: { direction: ['right', 'down'] }`.
 

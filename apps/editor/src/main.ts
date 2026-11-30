@@ -6,6 +6,7 @@ import {
   GRID,
   renderSvg,
   writeLayout,
+  writePanelDrag,
   setProp,
   setLabel,
   setSetting,
@@ -1154,7 +1155,7 @@ function centreDrag(id: string, isNode: boolean): Drag['move'] {
   };
 }
 
-type Drag = { move: (p: Point, d: Point, e: PointerEvent) => void; moved: boolean; start: Point };
+type Drag = { finish: () => void; move: (p: Point, d: Point, e: PointerEvent) => void; moved: boolean; start: Point };
 let drag: Drag | null = null;
 
 // ---- pan and zoom -------------------------------------------------------------
@@ -1198,11 +1199,11 @@ stage.addEventListener(
     if (touches.size !== 2) return;
     // a second finger: stop whatever the first one started and pinch instead
     if (drag) {
-      const moved = drag.moved;
+      const { moved, finish } = drag;
       drag = null;
       frozen = null;
       stage.classList.remove('dragging');
-      moved ? commitLayout() : rebuild(false);
+      moved ? finish() : rebuild();
     }
     pan = null;
     const m = touchMid();
@@ -1247,6 +1248,7 @@ stage.addEventListener('pointerdown', (e) => {
   const start = toSvg(e);
   const svg = svgEl()!;
   frozen = { viewBox: svg.getAttribute('viewBox')!, w: svg.width.baseVal.value, h: svg.height.baseVal.value };
+  let finish = commitLayout;
   let move: Drag['move'] = () => {};
 
   if (hit.hasAttribute('data-handle')) {
@@ -1255,6 +1257,7 @@ stage.addEventListener('pointerdown', (e) => {
     if (selection?.kind === 'panel' && kind === 'part') {
       const id = selection.id;
       const h = L.panels.find((x) => x.decl.id === id)!.handles[i];
+      finish = () => commit(writePanelDrag(source, diagram, id, h));
       const parts = (((diagram.layout.panels ??= {})[id] ??= {}).parts ??= {});
       const o0 = parts[h.part] ?? { x: 0, y: 0 };
       // the handle itself lands on the grid; the stored offset is whatever gets it there
@@ -1362,7 +1365,7 @@ stage.addEventListener('pointerdown', (e) => {
     };
   }
 
-  drag = { move, moved: false, start };
+  drag = { move, finish, moved: false, start };
   stage.setPointerCapture(e.pointerId);
   rebuild(false);
   e.preventDefault();
@@ -1405,11 +1408,11 @@ function endDrag() {
     return;
   }
   if (!drag) return;
-  const moved = drag.moved;
+  const { moved, finish } = drag;
   drag = null;
   frozen = null;
   stage.classList.remove('dragging');
-  if (moved) commitLayout();
+  if (moved) finish();
   else {
     // a click: discard pins/overrides that pinAll may have introduced
     rebuild();

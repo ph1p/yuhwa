@@ -108,7 +108,7 @@ export interface PanelKind<P = any> {
   render(data: P, box: Box, ctx: PanelCtx): string;
   /**
    * Draggable points, in the same coordinates as `render`'s box. Editors show
-   * them and write the drag into the layout block; the next `measure` and
+   * them and use layout offsets for previews and for purely visual edits. Both `measure` and
    * `render` get it back as `ctx.offsets[part]`.
    */
   handles?(data: P, box: Box, ctx: PanelCtx): PanelHandle[];

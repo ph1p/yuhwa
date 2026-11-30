@@ -253,6 +253,8 @@ export interface PanelHandle {
    * so it keeps meaning the same thing when the plugin turns its drawing.
    */
   axis?: 'x' | 'y' | 'xy';
+  /** Rewrite existing body values from the final pixel offset, when the handle represents data. */
+  editPosition?(body: string[], offset: Point): string[] | null;
   /** tooltip, e.g. "move commit" */
   title?: string;
 }

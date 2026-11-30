@@ -2,9 +2,9 @@
  * Helpers that rewrite yuhwa source text in place. Editors use them so that
  * drags and inspector changes end up as small, readable diffs in the source.
  */
-import type { Diagram, LayoutOverrides, PanelDecl, PartEdit, Props, SourceRef } from './types.ts';
+import type { Diagram, LayoutOverrides, PanelHandle, PanelDecl, PartEdit, Props, SourceRef } from './types.ts';
 import type { PanelKind } from './plugin.ts';
-import { PANELS, parse, parseProps, propKey, serializeProps } from './parse.ts';
+import { PANELS, lex, parse, parseProps, propKey, serializeProps } from './parse.ts';
 
 const r = (n: number) => Math.round(n);
 
@@ -257,6 +257,39 @@ export function editPart(
     return r?.body ?? null;
   });
   return { source: out, id: out === source ? undefined : id };
+}
+
+/** Finish a panel drag. Prefer the declaration; a purely visual handle uses layout. */
+export function writePanelDrag(source: string, d: Diagram, id: string, handle: PanelHandle): string {
+  const decl = d.panels.find((p) => p.id === id);
+  const offset = d.layout.panels?.[id]?.parts?.[handle.part];
+  if (!offset || !handle.editPosition || !decl?.lines || decl.ref?.generated) return writeLayout(source, d.layout, d);
+  const [start, end] = decl.lines;
+  const lines = source.split('\n');
+  const body = lines.slice(start + 1, end);
+  const code = body.map((line) => line.slice(0, lex(line).codeEnd));
+  const first = code.findIndex((line) => line.trim());
+  if (first < 0) return writeLayout(source, d.layout, d);
+  const editable = code.slice(first, first + decl.body.length);
+  const edited = handle.editPosition(editable, offset);
+  if (!edited || edited.length !== editable.length) return writeLayout(source, d.layout, d);
+  edited.forEach((line, i) => {
+    lines[start + 1 + first + i] = line + body[first + i].slice(editable[i].length);
+  });
+  if (d.layoutBlock) {
+    const [a, b] = d.layoutBlock;
+    const key = id + ':' + handle.part;
+    const entries = lines.slice(a + 1, b);
+    const keep = entries.filter((line) => line.trimStart().split(/\s+/, 1)[0] !== key);
+    if (keep.length !== entries.length) {
+      if (keep.some((line) => line.trim())) lines.splice(a + 1, entries.length, ...keep);
+      else {
+        const from = a > 0 && !lines[a - 1].trim() ? a - 1 : a;
+        lines.splice(from, b - from + 1);
+      }
+    }
+  }
+  return lines.join('\n');
 }
 
 /** rewrite a panel's body lines, re-indented like the old ones */

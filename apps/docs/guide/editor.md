@@ -76,7 +76,7 @@ Conversion warnings show in the status bar. See
   [git history](./panels#adjusting-the-layout) has one per lane, commit and
   branch line, a [sequence](./panels#sequence) one per participant and row, a
   timeline one per event and a chart one to resize it. Drag a handle to move
-  that part, double-click it to reset it. The sidebar sets panel options
+  that part. Dragging a quadrant point edits its coordinates on the existing point line; Undo restores the previous values. Double-click a layout handle to reset its offset. The sidebar sets panel options
   such as `direction`, `numbered` or `type`, plus `color` and `frame`, and
   **Reset layout** there clears every nudge of that panel.
 

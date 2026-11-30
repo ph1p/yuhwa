@@ -34,6 +34,7 @@ interface Point {
   x: number;
   y: number;
   tone?: string;
+  line: number;
 }
 
 interface Quadrant {
@@ -41,6 +42,7 @@ interface Quadrant {
   y: [string, string];
   q: { text: string; tone?: string }[];
   points: Point[];
+  scale: number;
 }
 
 const AXIS_RE = /^([xy])-axis\s*:?\s*(.*)$/i;
@@ -62,6 +64,7 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
     y: ['', ''],
     q: [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
     points: [],
+    scale: 1,
   };
   const raw: { name: string; x: number; y: number; tone?: string; line: number }[] = [];
   body.forEach((line0, i) => {
@@ -91,6 +94,7 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
     });
   });
   const scale = raw.some((p) => p.x > 1 || p.y > 1) ? 100 : 1;
+  out.scale = scale;
   const seen = new Set<string>();
   raw.forEach((p, k) => {
     let x = p.x / scale;
@@ -103,7 +107,7 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
     let id = slug(p.name);
     if (!id || seen.has(id) || /^(p\d+|size)$/.test(id)) id = `p${k + 1}`;
     seen.add(id);
-    out.points.push({ name: p.name, id, x, y, tone: p.tone });
+    out.points.push({ name: p.name, id, x, y, tone: p.tone, line: p.line });
   });
   return out;
 }
@@ -122,6 +126,32 @@ function pointLines(body: string[]): number[] {
     )
       out.push(i);
   });
+  return out;
+}
+
+/** Replace just the numeric tokens, retaining labels, colour, spacing and percent signs. */
+function movePoint(body: string[], q: Quadrant, point: Point, x: number, y: number): string[] | null {
+  const out = [...body];
+  const round = (v: number) => Number(v.toFixed(5));
+  // When the last value above 1 disappears, the parser reads the entire panel on a 0–1 scale.
+  const normalize =
+    q.scale === 100 &&
+    round(x * 100) <= 1 &&
+    round(y * 100) <= 1 &&
+    q.points.every((p) => p === point || (p.x <= 0.01 && p.y <= 0.01));
+  for (const p of q.points) {
+    if (p !== point && !normalize) continue;
+    const line = body[p.line];
+    const [core] = splitTrailingProps(line, onlyColor);
+    const match = new RegExp(POINT_RE, 'd').exec(core.trimEnd());
+    if (!match?.indices?.[3] || !match.indices[4]) return null;
+    const [a, b] = match.indices[3];
+    const [c, d] = match.indices[4];
+    const scale = normalize ? 1 : q.scale;
+    const nx = round((p === point ? x : p.x) * scale);
+    const ny = round((p === point ? y : p.y) * scale);
+    out[p.line] = line.slice(0, a) + nx + line.slice(b, c) + ny + line.slice(d);
+  }
   return out;
 }
 
@@ -283,6 +313,14 @@ export const quadrantKind: PanelKind<Quadrant> = {
         x: px + G.pts[i].x,
         y: box.y + G.pts[i].y,
         title: `move ${p.name}`,
+        editPosition: (body, offset) =>
+          movePoint(
+            body,
+            q,
+            p,
+            Math.min(1, Math.max(0, p.x + offset.x / G.S)),
+            Math.min(1, Math.max(0, p.y - offset.y / G.S)),
+          ),
       })),
       { part: 'size', x: px + G.S, y: box.y + G.S, title: 'resize' },
     ];

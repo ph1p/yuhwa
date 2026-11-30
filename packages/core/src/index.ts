@@ -112,7 +112,16 @@ export { renderSvg } from './core/render.ts';
 export { THEMES, THEME_NAMES, TONES, getTheme, isToneOrHex } from './core/theme.ts';
 export { SHAPES } from './core/shapes.ts';
 export { dashFor, lineStyle, type LineStyle } from './core/style.ts';
-export { formatLayout, writeLayout, setProp, setLabel, setSetting, setPartTone, editPart } from './core/edit.ts';
+export {
+  formatLayout,
+  writeLayout,
+  writePanelDrag,
+  setProp,
+  setLabel,
+  setSetting,
+  setPartTone,
+  editPart,
+} from './core/edit.ts';
 export { approxMeasure, canvasMeasure } from './core/measure.ts';
 export type * from './core/types.ts';
 export {
