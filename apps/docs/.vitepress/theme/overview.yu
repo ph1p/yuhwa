@@ -11,30 +11,52 @@ group inputs "Input" [slate, dashed] {
   json "JSON" .in
 }
 
-group core "Core" [blue] {
+group core "render()" [blue] {
   parse "Parse" .core
-    sub: source → diagram
+    sub: text → diagram
   layout "Layout" .core
-    sub: rank, place, route
-  render "Render" .core
-    sub: themes + shapes
+    sub: place + route
+  draw "Draw" .core
+    sub: theme → SVG
 }
 
 plugins "Plugins" [hexagon, purple]
-  sub: sequence · chart · git
+  sub: panels · shapes · themes
 
 svg "SVG" [document, amber]
+diag "Diagnostics" [document, red]
 
 group surfaces "Use it" [green, dashed] {
-  md "Markdown" .use
-  cli "CLI" .use
-  web "Web component" .use
-  editor "Editor" .use [icon: ✋]
+  docs "Docs + Markdown" .use
+  web "Web + zoom" .use
+  cli "CLI + server" .use
+  editor "Editor" .use
+  lsp "VS Code + Zed" .use
 }
 
-text -> parse
-mermaid, json -> parse: convert
-parse -> layout -> render -> svg: [flow]
-plugins ..> parse, render
-svg -> md, cli, web, editor
-editor --> text: layout block
+mermaid, json -> text: convert
+text -> parse -> layout -> draw: [flow]
+plugins ..> parse, layout, draw
+draw -> svg, diag
+svg -> docs, web, cli, editor
+diag -> lsp
+editor --> text: drags write text
+
+layout {
+  mermaid at 40 150
+  json at 40 250
+  text at 220 200
+  parse at 440 200
+  layout at 640 200
+  draw at 840 200
+  plugins at 640 340
+  svg at 1060 140
+  diag at 1060 260
+  editor at 1280 80 size 170 48
+  docs at 1280 150 size 170 48
+  web at 1280 220 size 170 48
+  cli at 1280 290 size 170 48
+  lsp at 1280 360 size 170 48
+  plugins->parse ports left bottom
+  plugins->draw ports right bottom
+}

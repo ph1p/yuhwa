@@ -78,7 +78,7 @@ export default defineConfig({
         load(id) {
           if (id !== '\0virtual:yuhwa-overview') return;
           this.addWatchFile(overview);
-          return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yu' }))};`;
+          return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yu', zoom: '' }))};`;
         },
       },
       {

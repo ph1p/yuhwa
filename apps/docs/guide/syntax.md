@@ -437,6 +437,21 @@ fill, border and text from it.
 | `caption`            | small muted text under the label                                          |
 | `rotate`             | `true` turns the label to run vertically                                  |
 
+The `curve:` setting picks the default for the whole diagram. An edge's own
+`curve` overrides it, so one diagram can mix all three. A class works too:
+
+```yuhwa
+direction: right
+curve: smooth
+
+.wire [orthogonal, dashed]
+
+api "API" -> db "DB" [shape: cylinder]: [orthogonal]
+api -> cache "Cache": [straight]
+api -> queue "Queue": .wire
+queue -> worker "Worker"
+```
+
 Use `constraint: false` for feedback edges that would pull the layout apart.
 
 ### Group props
