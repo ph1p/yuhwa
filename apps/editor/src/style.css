@@ -5,6 +5,7 @@
   --dot: #d6d3cb;
   --panel: #ffffff;
   --field: #ffffff;
+  --well: #f7f6f2;
   --hover: #f1efea;
   --line: #e3e0d8;
   --line-strong: #cfcbc1;
@@ -38,6 +39,7 @@
     --dot: #1f232c;
     --panel: #15181f;
     --field: #1b1f27;
+    --well: #191c23;
     --hover: #232833;
     --line: #262b35;
     --line-strong: #353c49;
@@ -107,11 +109,103 @@ header {
 }
 .toolbar {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 .spacer {
   flex: 1;
+}
+.divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--line);
+}
+.field > span svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* fields that sit together share their borders, like .group */
+.fields {
+  display: inline-flex;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.fields > .field {
+  border-radius: 0;
+  box-shadow: none;
+}
+.fields > .field + .field {
+  margin-left: -1px;
+}
+.fields > .field:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.fields > .field:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.fields > .field:is(:hover, :focus-within) {
+  position: relative;
+  z-index: 1;
+}
+
+/* a <details> dropdown: the export actions */
+.menu {
+  position: relative;
+}
+.menu > summary {
+  list-style: none;
+}
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+.menu > summary::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  margin-right: -3px;
+  background: var(--chevron) no-repeat center / 12px;
+}
+.menu[open] > summary {
+  background: var(--hover);
+  border-color: var(--line-strong);
+}
+.menu-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--float);
+}
+.menu-list > button {
+  justify-content: flex-start;
+  height: 30px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 6px;
+}
+.menu-list > button:hover {
+  background: var(--hover);
+}
+.menu-list small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.menu-list hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 #status {
   color: var(--muted);
@@ -246,12 +340,15 @@ button.primary:hover {
   font-weight: 500;
   user-select: none;
 }
+/* WebKit ignores a select's height for its text and draws it at the top: size
+   it by its padding instead, so the text and chevron sit in the middle */
 .field select {
   appearance: none;
   -webkit-appearance: none;
-  height: 100%;
+  align-self: center;
   margin: 0;
-  padding: 0 26px 0 4px;
+  padding: 6px 26px 6px 4px;
+  line-height: 16px;
   min-width: 64px;
   font: 500 12.5px var(--sans);
   color: var(--text);
@@ -266,6 +363,15 @@ button.primary:hover {
 }
 .field.unset select {
   color: var(--muted);
+}
+/* pickers that reset after use: size them to their prompt, not their longest option */
+#template,
+#insert {
+  width: 10em;
+  text-overflow: ellipsis;
+}
+#insert {
+  width: 7.5em;
 }
 .field.text input {
   width: 180px;
@@ -786,30 +892,126 @@ dialog .check {
 }
 #inspector h3 {
   margin: 0 0 8px;
+}
+#inspector h3 > button {
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  padding: 2px 0;
   font: 600 10.5px var(--sans);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#inspector h3 > button:hover {
+  color: var(--text);
+}
+#inspector h3 > button::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--chevron) no-repeat center / 10px;
+  opacity: 0.7;
+  transition: transform 0.12s;
+}
+#inspector section.folded {
+  padding-bottom: 10px;
+}
+#inspector section.folded h3 {
+  margin: 0;
+}
+#inspector section.folded h3 > button::before {
+  transform: rotate(-90deg);
+}
+#inspector section.folded > .rows {
+  display: none;
 }
 #inspector .rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 #inspector .rows > button {
   align-self: flex-start;
 }
+/* rows are quiet until used: a soft fill, the border shows on hover and focus */
 #inspector .field {
+  position: relative;
   display: flex;
-  height: 30px;
+  height: auto;
+  min-height: 30px;
+  background: var(--well);
+  border-color: transparent;
+  border-radius: 7px;
   box-shadow: none;
+  overflow: visible;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
 }
+#inspector .field:hover {
+  background: var(--field);
+  border-color: var(--line-strong);
+}
+#inspector .field:focus-within {
+  background: var(--field);
+  border-color: var(--accent);
+}
+#inspector .field.unset > span {
+  color: var(--muted);
+}
+#inspector .field:not(.unset) > span {
+  color: var(--text);
+}
+/* long names (`highlight-color`) wrap instead of being cut off */
 #inspector .field > span {
-  flex: 0 0 86px;
-  padding-right: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 104px;
+  padding: 4px 6px 4px 10px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* ⓘ: what a field does, shown on hover or focus */
+#inspector .info {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  font:
+    italic 600 9px/1 Georgia,
+    serif;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  cursor: help;
+}
+#inspector .info:hover,
+#inspector .info:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  outline: 0;
+}
+#inspector .info:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  padding: 6px 8px;
+  font: 400 11.5px/1.4 var(--sans);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  box-shadow: var(--float);
+  pointer-events: none;
 }
 #inspector .field select,
 #inspector .field.text input {
@@ -817,13 +1019,52 @@ dialog .check {
   min-width: 0;
   width: auto;
 }
+#inspector .field select:focus-visible {
+  outline: 0;
+}
+#inspector .field input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
 #inspector .field.toggle {
   cursor: pointer;
 }
+/* checkboxes as switches */
 #inspector .field.toggle input {
-  margin: 0 10px 0 auto;
-  accent-color: var(--accent);
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 28px;
+  height: 16px;
+  margin: 0 8px 0 auto;
+  background: var(--line-strong);
+  border-radius: 8px;
   cursor: pointer;
+  transition: background 0.15s;
+}
+#inspector .field.toggle input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+#inspector .field.toggle input:checked {
+  background: var(--accent);
+}
+#inspector .field.toggle input:checked::after {
+  transform: translateX(12px);
+}
+#inspector .field.toggle input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 #inspector .field.color {
   align-items: center;
@@ -1068,4 +1309,15 @@ kbd {
   border-radius: 2px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: -4px 0 0 var(--accent);
+}
+#inspector .title .delete {
+  flex: none;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#inspector .title .delete:hover {
+  color: #d64545;
 }

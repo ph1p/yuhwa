@@ -444,7 +444,13 @@ export const fontFamilies = (stack: string): string[] =>
  * stacks; a list that ends without a generic family gets one that matches
  * the first font
  */
-export function fontStack(font: string): { font: string; mono: boolean } {
+/** a CSS font stack, and whether its first font is monospace */
+export interface FontStack {
+  font: string;
+  mono: boolean;
+}
+
+export function fontStack(font: string): FontStack {
   const names = font
     .split(',')
     .map((f) => f.trim())
@@ -457,6 +463,19 @@ export function fontStack(font: string): { font: string; mono: boolean } {
     stack.push(mono ? 'ui-monospace, monospace' : 'ui-sans-serif, system-ui, sans-serif');
   return { font: stack.join(', '), mono };
 }
+
+/**
+ * An element's or a span's `font` as a stack: `sans`, `serif`, `mono` or font
+ * names. Undefined when unset, or when it holds more than names, quotes and commas.
+ */
+export function textFamily(v: string | undefined): FontStack | undefined {
+  if (!v || !/^[\w\s'",.-]+$/.test(v)) return undefined;
+  let stack = FAMILIES.get(v);
+  if (!stack) FAMILIES.set(v, (stack = fontStack(v)));
+  return stack;
+}
+// a diagram uses a handful of font values; each is read once per element per render
+const FAMILIES = new Map<string, FontStack>();
 
 /**
  * A key of a `theme name { … }` block: what it sets, the kind of value it

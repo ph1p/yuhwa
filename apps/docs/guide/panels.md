@@ -114,6 +114,8 @@ Every panel takes these props for its box, next to its own:
 | `radius: 4`            | corner radius                                                |
 | `shadow`               | a drop shadow                                                |
 | `frame: false`         | no box at all                                                |
+| `width: 480`           | the smallest frame width; wider frames stretch their content |
+| `height: 300`          | the smallest frame height                                    |
 | `edge-color: slate`    | colour of the panel's lines: sequence messages, Gantt arrows |
 | `edge-width: 2`        | width of those lines                                         |
 | `text: indigo`         | title colour                                                 |

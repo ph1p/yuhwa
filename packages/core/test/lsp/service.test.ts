@@ -419,3 +419,13 @@ test('CRLF line endings give the same ranges as LF', () => {
   assert.deepEqual(s.diagnostics(crlf), s.diagnostics(lf));
   assert.deepEqual(s.semanticTokens(crlf), s.semanticTokens(lf));
 });
+
+test('hover explains panel options and the frame size', () => {
+  const s = new YuhwaService();
+  const at = (text: string, key: string) =>
+    (s.hover(text, { line: 0, character: text.indexOf(key) + 1 })?.contents as { value: string } | undefined)?.value;
+  const src = 'treeview t [marks: dot, width: 400] {\n  a\n}\n';
+  assert.match(at(src, 'marks')!, /git status column/);
+  assert.match(at(src, 'marks')!, /letter/);
+  assert.match(at(src, 'width')!, /smallest width of the panel's frame/);
+});

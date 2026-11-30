@@ -5,7 +5,7 @@
  *   {color: red, size: 18, weight: 700, italic | styled}   {red, bold | short form}
  */
 import type { Measure } from './measure.ts';
-import { isColor, isTone, resolveColor, TONES, type Theme } from './theme.ts';
+import { isColor, isTone, resolveColor, textFamily, TONES, type Theme } from './theme.ts';
 import { table } from './guard.ts';
 
 export type SegKind = 'text' | 'bold' | 'muted' | 'strike' | 'accent' | 'chip' | 'color';
@@ -13,10 +13,13 @@ export interface Seg {
   kind: SegKind;
   text: string;
   color?: string;
-  /** set by a `{size: 18, weight: 700, italic | …}` span */
+  /** set by a `{size: 18, weight: 700, font: serif, italic | …}` span */
   size?: number;
   weight?: number;
   italic?: boolean;
+  /** the span's font stack, and whether it is monospace */
+  font?: string;
+  mono?: boolean;
   /** measured width, set by segsW */
   w?: number;
 }
@@ -66,6 +69,11 @@ export const SPAN_KEYS: Record<string, SpanKey> = table({
     info: 'font weight: 400, 600, 700 ...',
     values: ['300', '400', '500', '600', '700', '800', '900'],
   },
+  font: {
+    aliases: ['family', 'font-family'],
+    info: 'font: sans, serif, mono or a font name',
+    values: ['sans', 'serif', 'mono'],
+  },
   italic: { aliases: [], info: 'italic text', values: ['true', 'false'], flag: true },
   bold: { aliases: [], info: 'bold text, weight 700', values: ['true', 'false'], flag: true },
 });
@@ -74,7 +82,7 @@ export const SPAN_KEYS: Record<string, SpanKey> = table({
 export const spanKey = (k: string): string | undefined =>
   k in SPAN_KEYS ? k : Object.keys(SPAN_KEYS).find((n) => SPAN_KEYS[n].aliases.includes(k));
 
-type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic'>;
+type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic' | 'font' | 'mono'>;
 
 /**
  * `color: red, size: 18, weight: 700, italic` → a style; a bare colour sets the
@@ -99,6 +107,11 @@ export function parseSpanStyle(spec: string): SpanStyle | undefined {
     } else if (k === 'color') {
       if (!isColor(v)) return;
       st.color = v;
+    } else if (k === 'font') {
+      const fam = textFamily(v);
+      if (!fam) return;
+      st.font = fam.font;
+      st.mono = fam.mono;
     } else {
       // parseFloat like the props: `18px` reads as 18. Capped: `Infinity` or
       // 1e300 would put Infinity and NaN into the SVG coordinates
@@ -236,6 +249,9 @@ export function dedent(lines: string[]): string[] {
 
 export const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** ` font-style` and ` font-family` for a text's own italic and `font`; nothing when it follows the theme */
+export const fontAttrs = (italic: boolean | undefined, family: string | undefined): string =>
+  (italic ? ' font-style="italic"' : '') + (family ? ` font-family="${esc(family)}"` : '');
 export const f = (n: number): string => (Math.round(n * 100) / 100).toString();
 
 /** a single-line `<text>` centred vertically on `y` */
@@ -257,7 +273,7 @@ export function segsW(segs: Seg[], fs: number, mono: boolean, m: Measure, weight
   let total = 0;
   for (const s of segs) {
     const size = s.size ?? fs;
-    const w = m(s.text, size, segWeight(s, weight), mono);
+    const w = m(s.text, size, segWeight(s, weight), s.mono ?? mono);
     s.w = s.kind === 'chip' ? w + size * CHIP_PAD * 2 : w;
     total += s.w;
   }
@@ -304,7 +320,7 @@ export function renderSegs(
       out.push(textEl(x + fs * CHIP_PAD, cy, fs, s.color ? c : col.text, esc(s.text), ' xml:space="preserve"'));
     } else {
       const wt = segWeight(s, weight);
-      const it = s.italic ? ' font-style="italic"' : '';
+      const it = fontAttrs(s.italic, s.font);
       out.push(
         textEl(
           x,
@@ -339,6 +355,7 @@ export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false)
       if (s.weight) a.push(`font-weight="${s.weight}"`);
       else if (s.kind === 'bold') a.push('font-weight="750"');
       if (s.italic) a.push('font-style="italic"');
+      if (s.font) a.push(`font-family="${esc(s.font)}"`);
       if (s.kind === 'strike') a.push('text-decoration="line-through"');
       if (s.kind === 'chip') a.push('font-weight="600"');
       return `<tspan ${a.join(' ')}>${esc(s.text)}</tspan>`;

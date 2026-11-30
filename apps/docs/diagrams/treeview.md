@@ -76,7 +76,7 @@ A rule that matches nothing gets a warning.
 | `slashes: true \| false`                              | add or remove the `/` after folder names                                                                                           |
 | `compact`                                             | a folder whose only child is a folder shares its row: `a/b/c/`; a folder with a note, badge, status or other prop stays on its own |
 | `counts: collapsed \| all \| none`                    | how many entries a folder holds: closed ones (default)                                                                             |
-| `marks: letter \| dot \| none`                        | the git status column: `M`, `A`, … (default) or dots                                                                               |
+| `marks: letter \| dot \| none`                        | the git status column on the right, set by `added`, `modified`, … : letters `M`, `A`, `D`, `R` (default), dots, or none            |
 | `rollup: false`                                       | no dot on folders that hold changed files                                                                                          |
 | `depth: 2`                                            | show only the first levels; deeper folders show closed                                                                             |
 | `indent: 24`                                          | the width of one level                                                                                                             |
@@ -88,7 +88,8 @@ A rule that matches nothing gets a warning.
 The panel props work as on every panel: `radius`, `shadow`, `border`,
 `background` and `frame: false` style the frame. `edge-color` and
 `edge-width` draw the guide lines (`line-color` wins over `edge-color`), and
-`radius` also rounds the `highlight` band.
+`radius` also rounds the `highlight` band. `width` makes the frame at least
+that wide; the notes, sizes and marks then line up at its right edge.
 
 ## Examples
 

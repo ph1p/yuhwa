@@ -40,12 +40,11 @@
  * The panel's `edge-color` and `edge-width` draw the guide lines, and
  * `radius` also rounds the highlight.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props, Theme } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, PartEdit, PartChange, Box, Props, Theme } from '../plugin.ts';
 import {
   isSafeCss,
   dashFor,
   perPass,
-  recolor,
   parseProps,
   serializeProps,
   esc,
@@ -77,6 +76,12 @@ export interface TreeEntry {
   type?: 'folder' | 'file';
   /** body line of the entry */
   line: number;
+  /** what comes before the name in its line: indentation, `├──` prefixes, a bullet */
+  lead: string;
+  /** nesting level, 0 for a top-level entry */
+  depth: number;
+  /** the props and note written on the entry itself, before `match` rules; `note` holds `[note: …]` too */
+  own: { props: Props; note?: string };
   /** where the entry's own ` [props]` sit in its body line, leading space included */
   propSpan?: [number, number];
   children: TreeEntry[];
@@ -94,6 +99,16 @@ const STATUSES = Object.keys(STATUS_TONE) as Status[];
 const STATUS_MARK: Record<Status, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', ignored: '' };
 const FLAGS = ['collapsed', 'highlight', 'dim', 'folder', 'file', ...STATUSES];
 const KEYS = ['color', 'icon', 'badge', 'note', 'size', 'status'];
+
+/** a status from props: a flag (`[modified]`) or `status:` */
+const readStatus = (p: Props): Status | undefined =>
+  STATUSES.find((s) => p[s] === 'true') ?? (STATUSES.includes(p.status as Status) ? (p.status as Status) : undefined);
+
+/** drop every way of writing a status from `p` */
+function clearStatus(p: Props): void {
+  for (const s of STATUSES) delete p[s];
+  delete p.status;
+}
 
 /** the icons drawn as vector glyphs; anything else in `icon:` is shown as text */
 const TREE_ICONS: string[] = [
@@ -272,8 +287,6 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
   const roots: TreeEntry[] = [];
   const stack: { indent: number; node: TreeEntry }[] = [];
   const rules: Rule[] = [];
-  // the entry's own props and inline note, resolved once the tree is known
-  const own = new Map<TreeEntry, { props: Props; note?: string }>();
   let tooDeep = false;
   body.forEach((raw, i) => {
     if (!raw.trim() || /^\s*#/.test(raw)) return;
@@ -325,9 +338,18 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       }
     }
     checkProps(props, (m) => warn(i, m));
-    const node: TreeEntry = { text: rest, collapsed: false, highlight: false, dim: false, line: i, children: [] };
+    const node: TreeEntry = {
+      text: rest,
+      collapsed: false,
+      highlight: false,
+      dim: false,
+      line: i,
+      lead: raw.slice(0, base),
+      depth: 0,
+      own: { props, note: props.note ?? note },
+      children: [],
+    };
     if (propSpan) node.propSpan = propSpan;
-    own.set(node, { props, note });
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
     // the tree is walked recursively: past MAX_DEPTH an entry stays at the deepest level
     if (stack.length >= MAX_DEPTH) {
@@ -335,6 +357,7 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       tooDeep = true;
       stack.length = MAX_DEPTH - 1;
     }
+    node.depth = stack.length;
     (stack.length ? stack[stack.length - 1].node.children : roots).push(node);
     stack.push({ indent, node });
   });
@@ -342,7 +365,7 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
   const resolve = (list: TreeEntry[], dir: string) => {
     for (const n of list) {
       const path = dir + bare(n.text);
-      const { props: mine, note } = own.get(n)!;
+      const { props: mine, note } = n.own;
       // a type forced by the entry decides which folder-only rules apply
       const folder =
         mine.folder === 'true' || (mine.file !== 'true' && (n.children.length > 0 || n.text.endsWith('/')));
@@ -356,18 +379,14 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       if (mine.folder === 'true') delete props.file;
       if (mine.file === 'true') delete props.folder;
       // a status written on the entry replaces any a rule gave
-      if (STATUSES.some((s) => mine[s] === 'true') || mine.status) {
-        for (const s of STATUSES) delete props[s];
-        delete props.status;
-      }
+      if (STATUSES.some((s) => mine[s] === 'true') || mine.status) clearStatus(props);
       Object.assign(props, mine);
-      n.note = mine.note ?? note ?? props.note;
+      n.note = note ?? props.note;
       n.tone = props.color;
       n.icon = props.icon;
       n.badge = props.badge;
       n.size = props.size;
-      n.status = (STATUSES.find((s) => props[s] === 'true') ??
-        (STATUSES.includes(props.status as Status) ? props.status : undefined)) as Status | undefined;
+      n.status = readStatus(props);
       n.collapsed = props.collapsed === 'true';
       n.highlight = props.highlight === 'true';
       n.dim = props.dim === 'true';
@@ -769,8 +788,13 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   const guideW = edgeWidthOf(props) ?? 1;
   const guideStyle = `fill="none" stroke="${guide}" stroke-width="${f(guideW)}" stroke-opacity="0.55"${dash(lines)}${lines === 'rounded' ? ' stroke-linejoin="round"' : ''}`;
   const bandR = Math.min(num(props.radius) ?? T.radius, (g.rowH - 2) / 2);
+  // a panel made wider (`width`, or a long title) stretches the bands and keeps
+  // the size and status columns on its right edge
+  const extra = Math.max(0, box.w - g.w);
+  const sizeRight = g.sizeRight + extra;
+  const markX = g.markX + extra;
   const bandX = f(X(-g.fs * 0.35));
-  const bandW = f(g.w + g.fs * 0.7);
+  const bandW = f(g.w + extra + g.fs * 0.7);
 
   g.rows.forEach((r, k) => {
     const n = r.node;
@@ -877,22 +901,140 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
 
     if (n.size)
       row.push(
-        `<text x="${f(X(g.sizeRight))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="end" font-size="${f(g.fs * 0.82)}" fill="${T.node.sub}">${esc(n.size)}</text>`,
+        `<text x="${f(X(sizeRight))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="end" font-size="${f(g.fs * 0.82)}" fill="${T.node.sub}">${esc(n.size)}</text>`,
       );
 
     if (g.mark(r)) {
       const status = n.status ?? r.rollup!;
       const color = ink(STATUS_TONE[status], T.node.text);
       if (g.marks === 'dot' || !n.status)
-        row.push(`<circle cx="${f(X(g.markX))}" cy="${f(Y(cy))}" r="${f(g.fs * 0.22)}" fill="${color}"/>`);
+        row.push(`<circle cx="${f(X(markX))}" cy="${f(Y(cy))}" r="${f(g.fs * 0.22)}" fill="${color}"/>`);
       else
         row.push(
-          `<text x="${f(X(g.markX))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.85)}" font-weight="700" fill="${color}">${STATUS_MARK[status]}</text>`,
+          `<text x="${f(X(markX))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.85)}" font-weight="700" fill="${color}">${STATUS_MARK[status]}</text>`,
         );
     }
     out.push(n.dim ? `<g opacity="0.45">${row.join('')}</g>` : row.join(''));
   });
   return bands.join('') + guides.join('') + out.join('');
+}
+
+/** the fields an editor offers for an entry; `''` / `'true'` lists are on/off switches */
+const ENTRY_FIELDS: Record<string, string[]> = {
+  text: [],
+  note: [],
+  status: ['', ...STATUSES],
+  icon: ['', ...TREE_ICONS],
+  badge: [],
+  size: [],
+  collapsed: ['', 'true'],
+  highlight: ['', 'true'],
+  dim: ['', 'true'],
+};
+
+/** the body line index just past `n` and everything nested under it */
+const blockEnd = (n: TreeEntry): number => (n.children.length ? blockEnd(n.children.at(-1)!) : n.line + 1);
+
+/** `n`'s line written out again from its name, note and props */
+function writeEntry(n: TreeEntry, text: string, note: string | undefined, props: Props): string {
+  const p = serializeProps(props);
+  return n.lead + text + (note ? `: ${note}` : '') + (p ? ` [${p}]` : '');
+}
+
+/** the indentation (and bullet) a new child of `n`, or a new top-level entry, gets */
+function childLead(n: TreeEntry | undefined, roots: TreeEntry[]): string {
+  const first = n ? n.children[0] : roots[0];
+  // a `├──` prefix belongs to its row: a new row gets plain spaces of the same width
+  const plain = (lead: string) => lead.replace(/[^\s\-*+]/gu, ' ').replace(/[-*+](?!\s)/g, ' ');
+  if (first) return plain(first.lead);
+  if (!n) return '';
+  const bullet = n.lead.match(/[-*+]\s+$/)?.[0] ?? '';
+  return ' '.repeat(plain(n.lead).length - bullet.length + 2) + bullet;
+}
+
+function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[]): PartChange | null {
+  const all = walk(roots);
+  const ids = entryParts(all);
+  const at = edit.id === undefined ? -1 : ids.indexOf(edit.id);
+  const n = all[at];
+  /** the new body, and the id of the entry now on body line `line` (ids follow position) */
+  const done = (out: string[], line?: number, parsed?: TreeEntry[]): PartChange => {
+    if (line === undefined) return { body: out };
+    const list = walk(parsed ?? parseTreeview(out, {}, () => {}));
+    return { body: out, id: entryParts(list)[list.findIndex((e) => e.line === line)] };
+  };
+  const siblings = (e: TreeEntry) => all.find((p) => p.children.includes(e))?.children ?? roots;
+  switch (edit.op) {
+    case 'set': {
+      if (!n) return null;
+      const { key } = edit;
+      const value = edit.value?.trim() || null;
+      if (value && /[\r\n]/.test(value)) return null;
+      if (key !== 'color' && !(key in ENTRY_FIELDS)) return null;
+      if (ENTRY_FIELDS[key]?.length && value && !ENTRY_FIELDS[key].includes(value) && key !== 'icon') return null;
+      if (key === 'color' && value && !isSafeCss(value)) return null;
+      const out = [...body];
+      let text = n.text;
+      let note = n.own.note;
+      if (key === 'text' || key === 'note') {
+        if (key === 'text') {
+          if (!value) return null;
+          text = value;
+        } else note = value ?? undefined;
+        const { note: _, ...props } = n.own.props;
+        out[n.line] = writeEntry(n, text, note, props);
+      } else {
+        // only the span the parser read the props from is rewritten; without one they go at the end
+        const { color: tone, ...props } = n.own.props;
+        if (key === 'status') {
+          clearStatus(props);
+          if (value) props[value] = 'true';
+        } else if (key !== 'color') {
+          if (value) props[key] = value;
+          else delete props[key];
+        }
+        const color = key === 'color' ? value : tone;
+        const p = serializeProps(color ? { color, ...props } : props);
+        const line = body[n.line];
+        const [from, to] = n.propSpan ?? [line.trimEnd().length, line.trimEnd().length];
+        out[n.line] = line.slice(0, from) + (p ? ` [${p}]` : '') + line.slice(to);
+      }
+      // text that reads back as something else (a note, props, a `match` rule) is refused
+      const back = parseTreeview(out, {}, () => {});
+      const now = walk(back)[at];
+      if (!now || now.text !== text || now.own.note !== note) return null;
+      return done(out, n.line, back);
+    }
+    case 'up':
+    case 'down': {
+      if (!n) return null;
+      const list = siblings(n);
+      const i = list.indexOf(n);
+      const up = edit.op === 'up';
+      const other = list[up ? i - 1 : i + 1];
+      if (!other) return null;
+      const [a, b] = up ? [other, n] : [n, other];
+      const out = [...body];
+      // swap the two neighbouring blocks: [a..b) and [b..end of b)
+      const first = body.slice(a.line, b.line);
+      const second = body.slice(b.line, blockEnd(b));
+      out.splice(a.line, first.length + second.length, ...second, ...first);
+      return done(out, up ? a.line : a.line + second.length);
+    }
+    case 'remove': {
+      if (!n) return null;
+      const out = [...body];
+      out.splice(n.line, blockEnd(n) - n.line);
+      return done(out);
+    }
+    case 'add': {
+      if (edit.id !== undefined && !n) return null;
+      const out = [...body];
+      const where = n ? blockEnd(n) : roots.length ? blockEnd(roots[roots.length - 1]) : body.length;
+      out.splice(where, 0, childLead(n, roots) + 'new-file');
+      return done(out, where);
+    }
+  }
 }
 
 export const treeviewKind: PanelKind<TreeEntry[]> = {
@@ -929,6 +1071,29 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
     'strike-color': 'color',
     'strike-width': 'number',
   },
+  help: {
+    icons: 'how files and folders are drawn: coloured glyphs, one colour, emoji or no icon',
+    lines: 'the guide lines that join an entry to its folder',
+    sort: 'reorder entries: as written, by name, or folders first',
+    notes: 'notes in their own column, or right after the name',
+    chevrons: 'an open/closed arrow before each folder',
+    rows: 'every other row shaded',
+    spacing: 'the row height',
+    slashes: 'a `/` after folder names',
+    compact: 'fold a folder whose only child is a folder into one `a/b/` row',
+    counts: 'how many entries a folder holds: on collapsed folders, on all, or none',
+    marks: 'the git status column on the right: letters (M, A, D, R), dots, or none',
+    rollup: 'a dot on folders that hold changed files',
+    depth: 'show this many levels; deeper folders are drawn collapsed',
+    indent: 'how far each level is indented, in pixels',
+    'folder-color': 'the folder icon colour',
+    'line-color': 'the guide line colour',
+    'highlight-color': 'the band behind highlighted entries',
+    'badge-color': 'the badge colour',
+    'note-color': 'the note text colour',
+    'strike-color': 'the line through deleted entries',
+    'strike-width': 'how thick the line through deleted entries is',
+  },
   parse: parseTreeview,
   measure(roots, ctx) {
     if (!roots.length) return { w: 0, h: 0 };
@@ -938,27 +1103,35 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
   render: renderTreeview,
   parts(roots) {
     const all = walk(roots);
-    return entryParts(all).map((id, i) => ({
-      id,
-      label: all[i].text,
-      kind: isFolder(all[i]) ? 'folder' : 'file',
-      tone: all[i].tone,
-    }));
+    return entryParts(all).map((id, i) => {
+      const n = all[i];
+      const p = n.own.props;
+      const folder = isFolder(n);
+      return {
+        id,
+        label: n.text,
+        kind: 'entry',
+        depth: n.depth,
+        tone: n.tone,
+        fields: ENTRY_FIELDS,
+        values: {
+          text: n.text,
+          note: n.own.note ?? '',
+          status: readStatus(p) ?? '',
+          icon: p.icon ?? '',
+          badge: p.badge ?? '',
+          size: p.size ?? '',
+          collapsed: p.collapsed === 'true' ? 'true' : '',
+          highlight: p.highlight === 'true' ? 'true' : '',
+          dim: p.dim === 'true' ? 'true' : '',
+        },
+        actions: folder ? ['up', 'down', 'remove', 'add'] : ['up', 'down', 'remove'],
+        ...(folder ? { adds: 'entry' } : {}),
+      };
+    });
   },
-  editPart: recolor((body, id, tone, roots) => {
-    const all = walk(roots);
-    const n = all[entryParts(all).indexOf(id)];
-    if (!n) return null;
-    const out = [...body];
-    // only the span the parser read the props from is rewritten; without one they go at the end
-    const line = body[n.line];
-    const [from, to] = n.propSpan ?? [line.trimEnd().length, line.trimEnd().length];
-    const m = line.slice(from, to).match(/\[([^\]]*)\]/);
-    const { color: _, ...rest } = m ? parseProps(m[1]) : {};
-    const props = serializeProps(tone ? { color: tone, ...rest } : rest);
-    out[n.line] = line.slice(0, from) + (props ? ` [${props}]` : '') + line.slice(to);
-    return out;
-  }),
+  editPart: editTreeview,
+  adds: 'entry',
 };
 
 export const treeview: YuhwaPlugin = {

@@ -10,6 +10,10 @@ import {
   setLabel,
   setSetting,
   editPart,
+  addEdge,
+  addNode,
+  removeElement,
+  PANEL_PROP_HELP,
   lineStyle,
   SHAPES,
   TONES,
@@ -32,6 +36,7 @@ import {
   type Point,
   type PanelPart,
   type PartEdit,
+  type Target,
 } from 'yuhwa';
 import { SourceTyping, SaveQueue } from './editing.ts';
 import { TEMPLATES } from './templates.ts';
@@ -83,7 +88,8 @@ api -> db: SQL
 // ---- state --------------------------------------------------------------------
 
 /** `k` tells apart panels sharing an id (parse warns): the k-th one with it, 0 when absent */
-type Sel = { kind: 'node' | 'edge' | 'group' | 'panel'; id: string; k?: number } | null;
+/** k: which of the declarations sharing the id (0 when unset) */
+type Sel = (Target & { k?: number }) | null;
 
 let source = '';
 let diagram: Diagram;
@@ -145,7 +151,7 @@ function rebuild(reparse = true) {
     hint.className = 'empty-hint';
     hint.textContent = Object.keys(diagram.classes).length
       ? 'Nothing to draw yet: this file only defines classes. Import it from another file, or add a node.'
-      : 'Nothing to draw yet. Type a line like  a -> b  or pick something from Insert.';
+      : 'Nothing to draw yet. Type a line like  a -> b  or pick something from Add. Double-click the canvas for a new node.';
     stage.append(hint);
   }
   const svg = svgEl()!;
@@ -402,6 +408,12 @@ function drawOverlay(svg: SVGSVGElement) {
   } else if (selection.kind === 'panel') {
     const p = laidPanel(selection)!;
     outline(p.box, 3, 12);
+    handle(p.box.x + p.box.w + 3, p.box.y + p.box.h + 3, 'resize', 0, 'square');
+    const size = g.lastElementChild!;
+    size.setAttribute('style', 'cursor:nwse-resize');
+    const tip = el('title', {});
+    tip.textContent = 'drag to set the smallest frame size · double-click to reset';
+    size.append(tip);
     // the plugin's handles: drag one to nudge that part, double-click to reset it
     p.handles.forEach((h, i) => {
       const moved = !!diagram.layout.panels?.[p.decl.id]?.parts?.[h.part];
@@ -548,19 +560,31 @@ function textField(label: string, value: string, onChange: (v: string) => void, 
   return row(label, input(value, onChange, 'text', placeholder), !value, 'text');
 }
 
-/** the font setting, with suggestions and a note on the font the editor really shows */
-function fontField(value: string, onChange: (v: string) => void): HTMLElement[] {
-  const field = textField('font', value, onChange, 'theme font');
-  let list = document.getElementById('font-list');
-  if (!list) {
-    list = document.createElement('datalist');
-    list.id = 'font-list';
-    document.body.append(list);
-  }
-  const web = [...document.fonts].flatMap((f) => fontFamilies(f.family));
-  const names = new Set([...FONT_SUGGESTIONS.filter((f, i) => i < 3 || available(f)), ...web]);
-  list.replaceChildren(...[...names].map((f) => Object.assign(document.createElement('option'), { value: f })));
-  field.querySelector('input')!.setAttribute('list', 'font-list');
+/**
+ * A font field, with suggestions and a note on the font the editor really
+ * shows. `own`: an element's font, noted only when set (unset: the diagram's).
+ */
+/** the id of the `<datalist>` font inputs suggest from: installed suggestions and loaded web fonts */
+function fontList(): string {
+  const id = 'font-list';
+  if (document.getElementById(id)) return id;
+  const list = Object.assign(document.createElement('datalist'), { id });
+  const fill = () => {
+    const web = [...document.fonts].flatMap((f) => fontFamilies(f.family));
+    const names = new Set([...FONT_SUGGESTIONS.filter((f, i) => i < 3 || available(f)), ...web]);
+    list.replaceChildren(...[...names].map((f) => Object.assign(document.createElement('option'), { value: f })));
+  };
+  fill();
+  // a font the diagram imports joins the list once it has loaded
+  document.fonts.addEventListener('loadingdone', fill);
+  document.body.append(list);
+  return id;
+}
+
+function fontField(value: string, onChange: (v: string) => void, own = false): HTMLElement[] {
+  const field = textField('font', value, onChange, own ? 'diagram font' : 'theme font');
+  field.querySelector('input')!.setAttribute('list', fontList());
+  if (own && !value) return [field];
   const stack = value ? fontStack(value).font : getTheme(diagram.settings.theme, diagram.themes).font;
   const { shown, missing } = shownFont(stack);
   const note = document.createElement('p');
@@ -679,8 +703,6 @@ function colorField(label: string, value: string, onChange: (v: string) => void,
   return wrap;
 }
 
-type Target = NonNullable<Sel>;
-
 /** the label of a target, or null when the source can't take a new one (imported, generated) */
 function labelOf(t: Target): string | null {
   const d =
@@ -753,18 +775,58 @@ function resetButton(label: string, isSet: unknown, drop: () => void): HTMLEleme
     : null;
 }
 
-/** a titled block in the sidebar; empty ones are left out */
+/** the section titles folded shut, kept across reloads */
+const folded = new Set<string>(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem('yuhwa-folded') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  })(),
+);
+
+/** a titled block in the sidebar that folds shut on a click; empty ones are left out */
 function section(title: string, ...items: (HTMLElement | null | false | undefined)[]) {
   const kids = items.filter((x): x is HTMLElement => !!x);
   if (!kids.length) return;
   const s = document.createElement('section');
+  s.classList.toggle('folded', folded.has(title));
   const h = document.createElement('h3');
-  h.textContent = title;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.textContent = title;
+  toggle.setAttribute('aria-expanded', String(!folded.has(title)));
+  toggle.onclick = () => {
+    const shut = s.classList.toggle('folded');
+    toggle.setAttribute('aria-expanded', String(!shut));
+    if (shut) folded.add(title);
+    else folded.delete(title);
+    try {
+      localStorage.setItem('yuhwa-folded', JSON.stringify([...folded]));
+    } catch {}
+  };
+  h.append(toggle);
   const body = document.createElement('div');
   body.className = 'rows';
   body.append(...kids);
   s.append(h, body);
   inspector.append(s);
+}
+
+/** `field` with an ⓘ after its name that shows what it does on hover or focus */
+function explained(field: HTMLElement, help: string | undefined): HTMLElement {
+  if (!help) return field;
+  const info = document.createElement('i');
+  info.className = 'info';
+  info.tabIndex = 0;
+  info.textContent = 'i';
+  info.setAttribute('aria-label', help);
+  info.dataset.tip = help;
+  // reading the tip should not open the control
+  info.onclick = (e) => e.preventDefault();
+  field.querySelector(':scope > span')?.append(info);
+  return field;
 }
 
 function hint(html: string): HTMLElement {
@@ -785,7 +847,12 @@ function partEditor(part: PanelPart, apply: (edit: PartEdit) => void): HTMLEleme
   const out: HTMLElement[] = [palette(part.tone ?? '', set('color'))];
   const v = part.values ?? {};
   const fields = Object.entries(part.fields ?? {}).map(([k, opts]) =>
-    opts.length ? select(k, opts, v[k] ?? '', set(k)) : textField(k, v[k] ?? '', set(k)),
+    // a `['', 'true']` list is an on/off switch
+    opts.length === 2 && opts[0] === '' && opts[1] === 'true'
+      ? toggle(k, v[k] === 'true', (on) => set(k)(on ? 'true' : ''))
+      : opts.length
+        ? select(k, opts, v[k] ?? '', set(k))
+        : textField(k, v[k] ?? '', set(k)),
   );
   if (fields.length) {
     const rows = document.createElement('div');
@@ -832,6 +899,8 @@ function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElem
     const key = `${panelId}:${part.id}`;
     const item = document.createElement('div');
     item.className = 'part';
+    // tree-shaped parts (treeview entries) are indented by how deep they nest
+    if (part.depth) item.style.marginLeft = `${Math.min(part.depth, 8) * 12}px`;
     const head = document.createElement('button');
     head.type = 'button';
     head.title = `edit ${part.id}`;
@@ -924,27 +993,27 @@ function renderInspector() {
   kind.textContent = sel.kind;
   const name = document.createElement('span');
   name.textContent = sel.id;
-  title.append(
-    kind,
-    name,
-    button(
-      '×',
-      () => {
-        selection = null;
-        rebuild(false);
-      },
-      'clear',
-    ),
+  const del = button('Delete', deleteSelection, 'delete');
+  del.title = `delete this ${sel.kind} (Delete)`;
+  const clear = button(
+    '×',
+    () => {
+      selection = null;
+      rebuild(false);
+    },
+    'clear',
   );
-  title.lastElementChild!.setAttribute('title', 'deselect (Esc)');
+  clear.title = 'deselect (Esc)';
+  title.append(kind, name, del, clear);
   inspector.append(title);
   const target = { kind: sel.kind, id: sel.id };
   const set = (key: string) => (v: string) => commit(setProp(source, target, key, v || null));
   const flag = (key: string, props: Record<string, string>) =>
     toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
-  // the text props every element shares: colour, size, weight, italic
+  // the text props every element shares: colour, font, size, weight, italic
   const textStyle = (props: Record<string, string>, size = 'auto', c: Record<string, string> = {}) => [
     colorField('text', props.text ?? props['label-color'] ?? '', set('text'), c.text),
+    ...fontField(props.font ?? '', set('font'), true),
     numberField('font size', props['font-size'] ?? '', set('font-size'), c['font-size'] ?? size),
     numberField('font weight', props['font-weight'] ?? '', set('font-weight'), c['font-weight'] ?? 'auto'),
     flag('italic', props),
@@ -965,21 +1034,30 @@ function renderInspector() {
         ...Object.entries(opts).map(([key, opt]) => {
           const o = optionKind(opt);
           const v = p.props[key] ?? '';
-          switch (o.kind) {
-            case 'select':
-              return select(key, ['', ...o.values], v, set(key));
-            case 'flag':
-              return flag(key, p.props);
-            case 'color':
-              return colorField(key, v, set(key), 'default');
-            case 'number':
-              return numberField(key, v, set(key));
-            case 'text':
-              return textField(key, v, set(key));
-            default:
-              return o satisfies never;
-          }
+          const field = (() => {
+            switch (o.kind) {
+              case 'select':
+                return select(key, ['', ...o.values], v, set(key));
+              case 'flag':
+                return flag(key, p.props);
+              case 'color':
+                return colorField(key, v, set(key), 'default');
+              case 'number':
+                return numberField(key, v, set(key));
+              case 'text':
+                return textField(key, v, set(key));
+              default:
+                return o satisfies never;
+            }
+          })();
+          return explained(field, pk?.help?.[key]);
         }),
+      );
+      section(
+        'Size',
+        explained(numberField('width', p.props.width ?? '', set('width'), 'auto'), PANEL_PROP_HELP.width),
+        explained(numberField('height', p.props.height ?? '', set('height'), 'auto'), PANEL_PROP_HELP.height),
+        hint('Or drag the square at the frame’s corner on the canvas.'),
       );
       // every panel has a frame and can take a colour
       section(
@@ -1047,6 +1125,13 @@ function renderInspector() {
       numberField('opacity', v('opacity'), set('opacity'), '1'),
       flag('shadow', n.props),
     );
+    const others = [...diagram.nodes.keys()].filter((k) => k !== sel.id);
+    section(
+      'Connect',
+      button('+ Connected node', () => addNodeAt({ from: sel.id, group: n.group })),
+      others.length > 0 &&
+        select('connect to', ['', ...others], '', (to) => to && commit(addEdge(source, { from: sel.id, to }, diagram))),
+    );
     section(
       'Size',
       numberField('width', v('width'), set('width'), 'auto'),
@@ -1097,6 +1182,10 @@ function renderInspector() {
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),
       select('border', LINE_STYLES, lineStyle(g.props) ?? '', set('border-style')),
     );
+    section(
+      'Content',
+      button('+ Node inside', () => addNodeAt({ group: sel.id })),
+    );
   }
 }
 
@@ -1127,6 +1216,39 @@ function commit(next: string) {
 /** Write the (mutated) diagram.layout back into the source. */
 function commitLayout() {
   commit(writeLayout(source, diagram.layout, diagram));
+}
+
+/** Delete the selected element from the source; refused when it shares a line it can't be cut from. */
+function deleteSelection() {
+  if (!selection) return;
+  const { kind, id } = selection;
+  const next = removeElement(source, { kind, id }, diagram);
+  if (next === source) return status(`this ${kind} cannot be deleted here, edit the source`);
+  selection = null;
+  commit(next);
+  status(`${kind} ${id} deleted`);
+}
+
+/**
+ * Add a node (linked from `from`, inside `group`), select it and open its label.
+ * `at`: pin its centre there, in one undo step with the insert.
+ */
+function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
+  const id = freeId('node');
+  const next = addNode(source, { id, label: 'New node', ...opts }, diagram);
+  if (next === source) return status('cannot add a node here');
+  selection = { kind: 'node', id };
+  commit(next);
+  if (at && L.nodes.has(id)) {
+    const { o, w, h } = drags().pinned(id, true);
+    o.x = Math.round(snap(at.x) - w / 2);
+    o.y = Math.round(snap(at.y) - h / 2);
+    // the same undo step as the insert
+    setSource(writeLayout(source, diagram.layout, diagram), false);
+    rebuild(true);
+  }
+  const el = stage.querySelector(`[data-node="${CSS.escape(id)}"]`);
+  if (el) editLabelInline({ kind: 'node', id }, el);
 }
 
 let saveTimer = 0;
@@ -1262,6 +1384,14 @@ stage.addEventListener('pointerdown', (e) => {
       const h = laidPanel(selection)!.handles[i];
       finish = () => commit(writePanelDrag(source, diagram, id, h));
       move = g.part(id, h);
+    } else if (selection?.kind === 'panel' && kind === 'resize') {
+      const target: Target = { kind: 'panel', id: selection.id };
+      const decl = panelDecl(selection)!;
+      move = g.panelSize(decl, laidPanel(selection)!.box);
+      finish = () => {
+        const { width, height } = decl.props;
+        commit(setProp(setProp(source, target, 'width', width), target, 'height', height));
+      };
     } else if (selection?.kind === 'node' && kind === 'resize') move = g.resize(selection.id);
     else if (selection?.kind === 'edge') {
       if (kind === 'via' || kind === 'mid') move = g.via(selection.id, i, kind === 'mid' ? start : null);
@@ -1393,12 +1523,15 @@ stage.addEventListener('dblclick', (e) => {
     delete o.parts[part];
     if (!Object.keys(o.parts).length) delete o.parts;
     commitLayout();
+  } else if (selection?.kind === 'panel' && h?.getAttribute('data-handle') === 'resize') {
+    const target: Target = { kind: 'panel', id: selection.id };
+    commit(setProp(setProp(source, target, 'width', null), target, 'height', null));
   } else if (selection?.kind === 'edge' && h) {
     resetEdgeHandle(selection.id, h);
   } else if (!h) {
     const hit = lbl ?? t.closest('[data-node],[data-edge],[data-group],[data-panel]');
-    // double-click the empty canvas: back to fit
-    if (!hit) return setZoom(0);
+    // double-click the empty canvas: a new node there
+    if (!hit) return addNodeAt({}, toSvg(e));
     const [kind, id] = lbl
       ? (['edge', lbl.getAttribute('data-edge-label')!] as const)
       : (['node', 'edge', 'group', 'panel'] as const)
@@ -1445,6 +1578,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     selection = null;
     rebuild(false);
+    return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selection) {
+    e.preventDefault();
+    deleteSelection();
     return;
   }
   const arrows: Record<string, Point> = {
@@ -1558,6 +1696,19 @@ $('#download-png').onclick = async () => {
     status('PNG export failed');
   }
 };
+// the export menu shuts after a pick, on a click elsewhere and on Escape
+const exportMenu = $<HTMLDetailsElement>('#export');
+exportMenu.querySelector('.menu-list')!.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('button')) exportMenu.open = false;
+});
+document.addEventListener('pointerdown', (e) => {
+  if (exportMenu.open && !exportMenu.contains(e.target as Node)) exportMenu.open = false;
+});
+exportMenu.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  exportMenu.open = false;
+  exportMenu.querySelector('summary')!.focus();
+});
 $('#share').onclick = () => {
   const many = Object.keys(files).length > 1;
   const url = `${location.origin}${location.pathname}#${many ? `files=${b64encode(JSON.stringify({ files, current }))}` : `src=${b64encode(source)}`}`;

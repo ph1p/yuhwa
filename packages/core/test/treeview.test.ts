@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { optionKind, parse, PANELS, render, setPartTone } from '../src/index.ts';
+import { editPart, optionKind, parse, PANELS, render, setPartTone } from '../src/index.ts';
 import { compileGlob, type TreeEntry } from '../src/plugins/treeview.ts';
 
 const SRC = `treeview t "app" {
@@ -265,4 +265,61 @@ test('a treeview nested thousands of levels deep renders with a warning', () => 
   assert.ok(!r.diagnostics.some((x) => x.severity === 'error'), JSON.stringify(r.diagnostics));
   assert.ok(r.diagnostics.some((x) => x.line === 102 && x.message.includes('100 levels')));
   assert.ok(r.svg.includes('>n2999<'));
+});
+
+test('treeview: entries take text, note, status, icon and flags from the editor', () => {
+  const set = (id: string, key: string, value: string | null) =>
+    editPart(SRC, 't', { op: 'set', id, key, value }).source;
+  assert.match(set('index.ts', 'text', 'main.ts'), /\n {4}main\.ts: entry point\n/);
+  assert.match(set('index.ts', 'note', null), /\n {4}index\.ts\n/);
+  assert.match(set('package.json', 'note', 'npm'), /\n {2}package\.json: npm\n/);
+  assert.match(set('util.ts', 'status', 'added'), /util\.ts \[added\]/);
+  assert.match(set('util.ts', 'status', null), /\n {4}util\.ts\n/);
+  assert.match(set('README.md', 'highlight', ''), /README\.md \[pink\]/);
+  assert.match(set('README.md', 'icon', 'doc'), /README\.md \[pink, highlight, icon: doc\]/);
+  assert.match(set('README.md', 'badge', 'new'), /badge: new/);
+  // text that would read back as props or a note is refused, the source stays
+  assert.equal(set('index.ts', 'text', 'a: b'), SRC);
+  assert.equal(set('index.ts', 'status', 'bogus'), SRC);
+});
+
+test('treeview: entries move, go away and get children', () => {
+  const ed = (edit: Parameters<typeof editPart>[2]) => editPart(SRC, 't', edit);
+  const down = ed({ op: 'down', id: 'index.ts' });
+  assert.match(down.source, /src\/\n {4}components\/ \[collapsed\]\n {6}Button\.tsx\n {4}index\.ts/);
+  assert.equal(down.id, 'index.ts');
+  const up = ed({ op: 'up', id: 'README.md' });
+  assert.match(up.source, /README\.md \[pink, highlight\]\n {2}package\.json/);
+  assert.doesNotMatch(ed({ op: 'remove', id: 'components' }).source, /components|Button/);
+  assert.equal(ed({ op: 'up', id: 'src' }).source, SRC, 'the first entry stays');
+  const child = ed({ op: 'add', id: 'components' });
+  assert.match(child.source, /Button\.tsx\n {6}new-file\n/);
+  assert.equal(child.id, 'new-file');
+  const top = ed({ op: 'add' });
+  assert.match(top.source, /README\.md \[pink, highlight\]\n {2}new-file\n\}/);
+  const parts = PANELS.get('treeview')!.parts!(entries(SRC));
+  assert.equal(parts.find((p) => p.id === 'Button.tsx')!.depth, 2);
+  assert.deepEqual(parts.find((p) => p.id === 'util.ts')!.values!.status, 'modified');
+  assert.ok(parts.find((p) => p.id === 'src')!.actions!.includes('add'));
+});
+
+test('treeview: new children of a tree-drawn folder are indented with spaces', () => {
+  const src = `treeview t {
+├── src
+│   └── a.ts
+└── b.ts
+}`;
+  const out = editPart(src, 't', { op: 'add', id: 'src' }).source;
+  assert.match(out, /└── a\.ts\n {8}new-file\n/);
+  assert.equal(entries(out)[0].children.length, 2);
+});
+
+test('treeview: width stretches the frame and right-aligns the columns', () => {
+  const box = (s: string) => render(s).layout.panels[0].box;
+  const narrow = box(SRC);
+  const wide = box(SRC.replace('"app"', '"app" [width: 600]'));
+  assert.equal(wide.w, 600);
+  assert.equal(wide.h, narrow.h);
+  assert.equal(box(SRC.replace('"app"', '"app" [width: 10]')).w, narrow.w, 'never smaller than the content');
+  assert.deepEqual(parse(SRC.replace('"app"', '"app" [width: 600, height: 400]')).diagnostics, []);
 });

@@ -1,9 +1,11 @@
 import {
   groupPath,
+  type Box,
   type Diagram,
   type EdgeOverride,
   type LaidEdge,
   type Layout,
+  type PanelDecl,
   type PanelHandle,
   type Point,
   type Side,
@@ -89,6 +91,15 @@ export class Drags {
         a === 'xy'
           ? { x: o0.x + by(h.x, d.x, ev), y: o0.y + by(h.y, d.y, ev) }
           : { x: o0.x + by(h[a], d[a], ev), y: 0 };
+    };
+  }
+
+  /** a panel's frame: its `width` / `height` props, which layout reads as the smallest size */
+  panelSize(decl: PanelDecl, box: Box): Move {
+    const { w: w0, h: h0 } = box;
+    return (_p, d, ev) => {
+      decl.props.width = String(Math.max(40, this.snap(w0 + d.x, ev)));
+      decl.props.height = String(Math.max(24, this.snap(h0 + d.y, ev)));
     };
   }
 

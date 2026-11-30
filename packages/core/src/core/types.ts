@@ -44,6 +44,8 @@ export interface SourceRef {
   generated?: boolean;
   /** props written on indented `key: value` lines below the statement: key → 0-based line */
   propLines?: Record<string, number>;
+  /** groups: the 0-based line of the `}` that closes the block */
+  end?: number;
 }
 
 /** Where a label sits in the source, so editors can rewrite it in place. */
@@ -206,6 +208,8 @@ export interface PanelPart {
   label: string;
   /** what it is, for grouping: `participant`, `message`, `event`, … */
   kind: string;
+  /** how deep it nests, for parts that form a tree: 0 at the top */
+  depth?: number;
   tone?: string;
   /**
    * what an editor can set through the kind's `editPart`, by key: a select
@@ -357,6 +361,9 @@ export interface ResolvedNodeStyle {
   bodyWeight: number;
   lineHeight: number;
   italic: boolean;
+  /** the `font` prop as a stack (unset: the theme's), and whether the label is monospace */
+  family?: string;
+  mono: boolean;
   shadow: boolean;
   opacity: number;
 }
@@ -367,10 +374,12 @@ export interface ResolvedEdgeStyle {
   dash: string | null;
   curve: Curve;
   text: string;
-  /** label font: `font-size`, `font-weight`, `italic` */
+  /** label font: `font-size`, `font-weight`, `italic`, `font` */
   fontSize: number;
   fontWeight: number;
   italic: boolean;
+  family?: string;
+  mono: boolean;
   labelBg: string;
   flow: boolean;
   opacity: number;

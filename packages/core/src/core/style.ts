@@ -17,6 +17,7 @@ import {
   groupDash,
   isColor,
   resolveColor,
+  textFamily,
   type LineStyle,
   type Theme,
 } from './theme.ts';
@@ -74,20 +75,30 @@ export const posNum = (v: string | undefined): number | undefined => {
   return n > 0 ? n : undefined;
 };
 
-/** the shared text props (`font-size`, `font-weight`, `italic`) over an element's defaults */
-export const textFont = (
-  p: Props,
-  size: number,
-  weight: number,
-): { size: number; weight: number; italic: boolean } => ({
-  size: posNum(p['font-size']) ?? size,
-  weight: posNum(p['font-weight']) ?? weight,
-  italic: bool(p.italic, false),
-});
+/** the shared text props (`font`, `font-size`, `font-weight`, `italic`) over an element's defaults */
+export interface TextFont {
+  size: number;
+  weight: number;
+  italic: boolean;
+  /** the `font` prop as a stack, for the SVG; unset: the theme's font */
+  family?: string;
+  /** whether the text is set in a monospace face: the `font` prop's, else the theme's */
+  mono: boolean;
+}
+
+export const textFont = (p: Props, size: number, weight: number, theme: Theme): TextFont => {
+  const family = textFamily(p.font);
+  return {
+    size: posNum(p['font-size']) ?? size,
+    weight: posNum(p['font-weight']) ?? weight,
+    italic: bool(p.italic, false),
+    family: family?.font,
+    mono: family?.mono ?? theme.mono,
+  };
+};
 
 /** an edge label's font */
-export const edgeFont = (p: Props, theme: Theme): { size: number; weight: number; italic: boolean } =>
-  textFont(p, theme.fontSize * 0.86, 500);
+export const edgeFont = (p: Props, theme: Theme): TextFont => textFont(p, theme.fontSize * 0.86, 500, theme);
 
 /** Merge class props then own props (own wins). */
 export function effectiveProps(d: Diagram, decl: { props: Props; classes?: string[] }): Props {
@@ -116,7 +127,7 @@ export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme
   const stroke = resolveColor(p.stroke, theme, 500) ?? tone?.stroke ?? theme.node.stroke;
   const text = resolveColor(p.text, theme, theme.dark ? 100 : 800) ?? tone?.text ?? theme.node.text;
   // a zero or negative font-size/-weight falls back, like on every other text
-  const font = textFont(p, posNum(s['font-size']) ?? theme.fontSize, 500);
+  const font = textFont(p, posNum(s['font-size']) ?? theme.fontSize, 500, theme);
   const fontSize = font.size;
   void n;
   return {
@@ -134,6 +145,8 @@ export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme
     bodyWeight: posNum(p['body-weight']) ?? 400,
     lineHeight: posNum(p['line-height']) ?? 1.75,
     italic: font.italic,
+    family: font.family,
+    mono: font.mono,
     shadow: bool(p.shadow, bool(s.shadow, theme.shadow !== null)),
     opacity: num(p.opacity, 1),
   };
@@ -242,6 +255,8 @@ export function resolveEdgeStyle(
     fontSize: font.size,
     fontWeight: font.weight,
     italic: font.italic,
+    family: font.family,
+    mono: font.mono,
     labelBg: resolveColor(p['label-bg'], theme, theme.dark ? 900 : 50) ?? theme.edge.labelBg,
     flow,
     opacity: num(p.opacity, 1),

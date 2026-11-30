@@ -130,6 +130,10 @@ export {
   setSetting,
   setPartTone,
   editPart,
+  addEdge,
+  addNode,
+  removeElement,
+  type Target,
 } from './core/edit.ts';
 export { approxMeasure, canvasMeasure } from './core/measure.ts';
 export { svgToCanvas, embedFonts, loadFonts, type RasterOptions, type FontSource } from './raster.ts';
@@ -145,7 +149,18 @@ export {
 } from './markdown.ts';
 export { fromJSON, type DiagramJSON, type JsonResult } from './convert/json.ts';
 export { fromMermaid, isMermaid, type ConvertResult } from './convert/mermaid.ts';
-export { lint, NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, BOOLS, NUMBERS, COLORS } from './core/lint.ts';
+export {
+  lint,
+  NODE_PROPS,
+  EDGE_PROPS,
+  GROUP_PROPS,
+  PANEL_PROPS,
+  PANEL_PROP_HELP,
+  ENUMS,
+  BOOLS,
+  NUMBERS,
+  COLORS,
+} from './core/lint.ts';
 export { GUIDE } from './core/guide.ts';
 export {
   use,

@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parse,
+  addEdge,
+  addNode,
+  removeElement,
   render,
   writeLayout,
   setProp,
@@ -238,4 +241,48 @@ test('setSetting leaves `key: value` lines inside a { } body alone', () => {
     setSetting('theme t {\nbackground: red\n}\nbackground: white\n', 'background', 'blue'),
     'theme t {\nbackground: red\n}\nbackground: blue\n',
   );
+});
+
+test('addEdge appends an edge once', () => {
+  const src = 'a\nb\n';
+  assert.equal(addEdge(src, { from: 'a', to: 'b' }), 'a\nb\na -> b\n');
+  assert.equal(addEdge('a -> b\n', { from: 'a', to: 'b' }), 'a -> b\n');
+});
+
+test('addNode declares a node, inside a group and connected when asked', () => {
+  const src = 'a "A"\ngroup g "G" {\n  b\n}\n';
+  assert.equal(addNode(src, { id: 'c', label: 'New' }), 'a "A"\ngroup g "G" {\n  b\n}\nc "New"\n');
+  assert.equal(addNode(src, { id: 'c', from: 'a' }), 'a "A"\ngroup g "G" {\n  b\n}\nc\na -> c\n');
+  // the edge stays inside only when its source is a member too
+  assert.equal(addNode(src, { id: 'c', from: 'b', group: 'g' }), 'a "A"\ngroup g "G" {\n  b\n  c\n  b -> c\n}\n');
+  const out = addNode(src, { id: 'c', from: 'a', group: 'g' });
+  assert.equal(out, 'a "A"\ngroup g "G" {\n  b\n  c\n}\na -> c\n');
+  assert.equal(parse(out).nodes.get('a')!.group, undefined);
+  assert.equal(parse(out).nodes.get('c')!.group, 'g');
+  // before the layout block
+  assert.match(addNode('a\n\nlayout {\n  a at 0 0\n}\n', { id: 'b' }), /^a\nb\n\nlayout/);
+});
+
+test('removeElement cuts nodes, edges, groups and panels out of the source', () => {
+  const src = 'a "A" [red]\nb\na -> b\nb -> c: hi\n\nlayout {\n  a at 10 20\n}\n';
+  // the node, its edges and its layout line; c was only declared by an edge and stays
+  assert.equal(removeElement(src, { kind: 'node', id: 'b' }), 'a "A" [red]\nc\n\nlayout {\n  a at 10 20\n}\n');
+  assert.equal(removeElement(src, { kind: 'node', id: 'a' }), 'b\nb -> c: hi\n');
+  const e = parse(src).edges[1].key;
+  assert.equal(removeElement(src, { kind: 'edge', id: e }), 'a "A" [red]\nb\na -> b\n\nlayout {\n  a at 10 20\n}\n');
+  // a chain cannot lose one link
+  const chain = 'a -> b -> c\n';
+  assert.equal(removeElement(chain, { kind: 'edge', id: parse(chain).edges[0].key }), chain);
+  assert.equal(removeElement('a, b [red]\n', { kind: 'node', id: 'a' }), 'a, b [red]\n');
+  // a group unwraps: its members stay, dedented
+  assert.equal(removeElement('group g "G" {\n  a\n  b -> a\n}\nc\n', { kind: 'group', id: 'g' }), 'a\nb -> a\nc\n');
+  const panel = 'a\n\nkanban k {\n  Todo\n    - x\n}\n\nb\n';
+  assert.equal(removeElement(panel, { kind: 'panel', id: 'k' }), 'a\n\nb\n');
+});
+
+test('setProp writes a flag on a prop line as `key: true`', () => {
+  const src = 'web "Web app" .svc\n  sub: Next.js\napi "API" .svc\n';
+  const out = setProp(src, { kind: 'node', id: 'web' }, 'italic', 'true', parse(src));
+  assert.match(out, /^  italic: true$/m);
+  assert.doesNotMatch(out, /: v$/m);
 });

@@ -27,6 +27,7 @@ import {
   resolveNodeStyle,
   textFont,
   withEdgeInk,
+  type TextFont,
 } from './style.ts';
 import { routeEdges, type EdgeEnd } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
@@ -100,6 +101,8 @@ export function textBlock(
   caps = false,
   /** wrap labels wider than this, px (0: never) */
   maxWidth = 0,
+  /** the label is set in a monospace face */
+  mono: boolean = theme.mono,
 ): TextBlock {
   const letterSpacing = caps ? fontSize * 0.1 : 0;
   const subSize = Math.round(fontSize * 0.82 * 10) / 10;
@@ -108,8 +111,8 @@ export function textBlock(
     const seen = new Map<string, number>();
     return (l: string) => seen.get(l) ?? (seen.set(l, w(l)), seen.get(l)!);
   };
-  const labelW = memo((l) => richW(l, fontSize, weight, theme.mono, measure, caps, letterSpacing));
-  const subW = memo((l) => richW(l, subSize, 400, theme.mono, measure));
+  const labelW = memo((l) => richW(l, fontSize, weight, mono, measure, caps, letterSpacing));
+  const subW = memo((l) => richW(l, subSize, 400, mono, measure));
   const lines = wrapText(label, maxWidth, labelW);
   const subLines = sub ? wrapText(sub, maxWidth, subW) : [];
   // a `{size: …}` span makes every line of its block that tall
@@ -364,7 +367,18 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const shape = normalizeShape(p.shape ?? defaultShape);
     const caps = p.caps !== undefined && p.caps !== 'false';
     const wrap = size(p['max-width'], size(d.settings.wrap, 0));
-    const tb = textBlock(n.label, p.sub, p.icon, style.fontSize, style.fontWeight, theme, measure, caps, wrap);
+    const tb = textBlock(
+      n.label,
+      p.sub,
+      p.icon,
+      style.fontSize,
+      style.fontWeight,
+      theme,
+      measure,
+      caps,
+      wrap,
+      style.mono,
+    );
     let sz: { w: number; h: number };
     if (n.body?.length || p.meta || p.frame) {
       tb.card = cardBlock(
@@ -579,7 +593,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const font = edgeFont(effectiveProps(d, e), theme);
     const lines = e.label.split('\n');
     const ext = horiz
-      ? Math.max(...lines.map((l) => richW(l, font.size, font.weight, theme.mono, measure))) + 16
+      ? Math.max(...lines.map((l) => richW(l, font.size, font.weight, font.mono, measure))) + 16
       : lines.length * linesHeight(lines, font.size) + 10;
     labelRoom[r] = Math.max(labelRoom[r], ext);
   });
@@ -946,7 +960,7 @@ function alignRanks(rank: Map<string, number>, edges: RankEdge[], sets: string[]
   }
 }
 
-const even = (n: number) => Math.ceil(n / 2) * 2;
+const even = (n: number, min = 0) => Math.ceil(Math.max(n, min) / 2) * 2;
 
 /** Snap step for editors, in diagram units. The `grid: true` pattern is drawn every 2 steps. */
 export const GRID = 12;
@@ -1255,19 +1269,16 @@ export function groupHeadText(
   measure: Measure,
 ): { text: string; width: (l: string) => number; meta: number; lineHeight: number } {
   const p = g.props;
-  const { size, weight, caps, spacing } = groupFont(g, theme);
-  const width = (l: string) => richW(l, size, weight, theme.mono, measure, caps, spacing);
+  const { size, weight, caps, spacing, mono } = groupFont(g, theme);
+  const width = (l: string) => richW(l, size, weight, mono, measure, caps, spacing);
   const meta = p.meta ? richW(p.meta, theme.fontSize * 0.82, 400, theme.mono, measure) : 0;
   return { text: g.label, width, meta, lineHeight: Math.round(linesHeight(g.label.split('\n'), size) * 10) / 10 };
 }
 
 /** a group label's font: `font-size`, `font-weight`, `italic` and `caps` */
-export function groupFont(
-  g: GroupDecl,
-  theme: Theme,
-): { size: number; weight: number; italic: boolean; caps: boolean; spacing: number } {
+export function groupFont(g: GroupDecl, theme: Theme): TextFont & { caps: boolean; spacing: number } {
   const caps = bool(g.props.caps, false);
-  const font = textFont(g.props, theme.fontSize * 0.82, 600);
+  const font = textFont(g.props, theme.fontSize * 0.82, 600, theme);
   const size = caps ? font.size * 0.92 : font.size;
   return {
     ...font,
@@ -1467,13 +1478,13 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
     const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props, d.themes), measure);
     const c = decl.failed ? { w: 0, h: 0 } : kind.measure(decl.data, ctx);
     const head = panelHead(decl.label, ctx.fs);
-    const tw = decl.label
-      ? richW(decl.label, ctx.fs * 1.05, textFont(decl.props, ctx.fs, 650).weight, theme.mono, measure)
-      : 0;
+    const tf = textFont(decl.props, ctx.fs, 650, theme);
+    const tw = decl.label ? richW(decl.label, ctx.fs * 1.05, tf.weight, tf.mono, measure) : 0;
     // even sizes, so a centre snapped to the grid is still a whole number
-    const w = even(Math.max(c.w, tw) + PANEL_PAD * 2);
-    const h = even(c.h + head + PANEL_PAD * 2);
-    const inner = { x: 0, y: 0, w: w - PANEL_PAD * 2, h: c.h };
+    // `width` / `height` make the frame at least that big; the content keeps its own size
+    const w = even(Math.max(c.w, tw) + PANEL_PAD * 2, posNum(decl.props.width));
+    const h = even(c.h + head + PANEL_PAD * 2, posNum(decl.props.height));
+    const inner = { x: 0, y: 0, w: w - PANEL_PAD * 2, h: decl.props.height ? h - head - PANEL_PAD * 2 : c.h };
     // handles are only for the editor: ask the plugin on first read, after the box is placed
     let handles: PanelHandle[] | undefined;
     out.push({

@@ -4,7 +4,18 @@ import { effectiveProps, resolvePanelStyle, size, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
 import { GRID, GROUP_PAD, PANEL_PAD, groupFont, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
-import { type InkColors, nodeInk, parseInline, plain, richText, subInk, textLines, tspans } from './inline.ts';
+import {
+  type InkColors,
+  esc,
+  fontAttrs,
+  nodeInk,
+  parseInline,
+  plain,
+  richText,
+  subInk,
+  textLines,
+  tspans,
+} from './inline.ts';
 import { registry } from './plugin.ts';
 import { collecting } from './guard.ts';
 import type { Measure } from './measure.ts';
@@ -24,8 +35,6 @@ export interface RenderOptions {
   /** draw a dot every n units, from the origin: shows an editor's snap grid */
   snapGrid?: number;
 }
-
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** wrap a node in its `link:`; unsafe schemes are dropped (lint reports them) */
 function withLink(g: string, link: string | undefined): string {
@@ -166,7 +175,7 @@ function renderPanel(
   const { box } = p;
   // the capitals start PANEL_PAD below the frame, as the text does left of it
   const capMid = p.ctx.fs * 1.05 * 0.35;
-  const tf = textFont(p.decl.props, p.ctx.fs, 650);
+  const tf = textFont(p.decl.props, p.ctx.fs, 650, T);
   const out: string[] = [`<g${attr('data-panel', p.decl.id)}${attr('class', `panel panel-${p.decl.kind}`)}>`];
   if (s.framed)
     out.push(
@@ -174,7 +183,7 @@ function renderPanel(
     );
   if (p.decl.label)
     out.push(
-      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + capMid)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${tf.italic ? ' font-style="italic"' : ''} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), nodeInk(T, s.text), T)}</text>`,
+      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + capMid)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${fontAttrs(tf.italic, tf.family)} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), nodeInk(T, s.text), T)}</text>`,
     );
   // layout's ctx, so the plugin's per-pass geometry is reused
   p.ctx.idPrefix = `${id}-${p.decl.id}`;
@@ -207,7 +216,7 @@ function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
         )
       : richText(text, ink, T, font.caps);
   const label = text
-    ? `<text x="${f(g.x + inset)}" y="${f(base)}" font-size="${f(font.size)}" font-weight="${font.weight}"${font.italic ? ' font-style="italic"' : ''} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${body}</text>`
+    ? `<text x="${f(g.x + inset)}" y="${f(base)}" font-size="${f(font.size)}" font-weight="${font.weight}"${fontAttrs(font.italic, font.family)} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${body}</text>`
     : '';
   const meta = p.meta
     ? `<text x="${f(g.x + g.w - inset)}" y="${f(base)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}" xml:space="preserve">${richText(p.meta, subInk(ink), T)}</text>`
@@ -294,7 +303,7 @@ function renderEdgeLabel(e: LaidEdge, L: Layout): string {
     parts.push(
       `<rect ${box} fill="${e.style.labelBg}"` + (stroke ? ` stroke="${stroke}" stroke-width="1"` : '') + '/>',
       ...groupTint(ax, ay, e, L).map((fill) => `<rect ${box} fill="${fill}"/>`),
-      `<text text-anchor="middle" dominant-baseline="central" font-size="${f(fs)}" font-weight="${s.fontWeight}"${s.italic ? ' font-style="italic"' : ''} fill="${s.text}" xml:space="preserve">${text}</text>`,
+      `<text text-anchor="middle" dominant-baseline="central" font-size="${f(fs)}" font-weight="${s.fontWeight}"${fontAttrs(s.italic, s.family)} fill="${s.text}" xml:space="preserve">${text}</text>`,
     );
   }
   if (lb.caption) {
@@ -366,7 +375,7 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
   }
   const textAttrs =
     `text-anchor="middle" dominant-baseline="central" font-size="${f(s.fontSize)}" font-weight="${s.fontWeight}" fill="${s.text}"` +
-    (s.italic ? ' font-style="italic"' : '') +
+    fontAttrs(s.italic, s.family) +
     (tb.letterSpacing ? ` letter-spacing="${f(tb.letterSpacing)}"` : '');
   const ink: InkColors = { text: s.text, sub: s.sub, stroke: s.stroke };
   const spans = textLines(

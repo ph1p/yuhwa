@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseInline, parseSpanStyle, splitWords } from '../src/core/inline.ts';
-import { render } from '../src/index.ts';
+import { layout, parse, render } from '../src/index.ts';
 
 test('parseSpanStyle reads keys, bare colours and flags', () => {
   assert.deepEqual(parseSpanStyle('color: red, size: 18, weight: 700, italic'), {
@@ -70,4 +70,23 @@ test('a zero or negative node font-size or font-weight falls back', () => {
   const label = (svg: string) => svg.match(/<text[^>]*>(?:<tspan[^>]*>)?A</)?.[0].replace(/ x="[^"]*"| y="[^"]*"/g, '');
   assert.ok(label(plain));
   assert.equal(label(bad), label(plain));
+});
+
+test("the font prop and span set a text's font family", () => {
+  const { svg, diagnostics } = render(
+    `group g "G" [font: serif] {\n  a "{font: mono | code} A" [font: "Georgia, serif"]\n}\nb\na -> b: "hi" [font: mono]\nsequence s "Seq" [font: serif] {\n  x -> y: m\n}`,
+  );
+  assert.deepEqual(diagnostics, []);
+  assert.match(svg, /font-family="ui-serif[^"]*"[^>]*>G</);
+  assert.match(svg, /font-family="Georgia, ui-serif[^"]*"[^>]*>(<tspan[^>]*>)*/);
+  assert.match(svg, /<tspan[^>]*font-family="'JetBrains Mono'[^"]*"[^>]*>code</);
+  assert.match(svg, /font-family="'JetBrains Mono'[^"]*"[^>]*><tspan[^>]*>hi</);
+  assert.match(svg, /font-family="ui-serif[^"]*"[^>]*><tspan[^>]*>Seq</);
+  assert.equal(parseSpanStyle('font: serif')?.mono, false);
+  assert.equal(parseSpanStyle('font: <x>'), undefined);
+});
+
+test('a mono font widens the label it measures', () => {
+  const w = (src: string) => layout(parse(src)).nodes.get('a')!.w;
+  assert.ok(w('a "a wide label here and more" [font: mono]') > w('a "a wide label here and more"'));
 });

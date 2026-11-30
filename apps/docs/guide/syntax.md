@@ -398,6 +398,7 @@ fill, border and text from it.
 | `dashed`                    | shorthand for `border-style: dashed`                                                                              |
 | `radius`                    | corner radius, px                                                                                                 |
 | `bold` / `italic`           | flags                                                                                                             |
+| `font`                      | label font: `sans` `serif` `mono` or font names (quote a list: `font: "Lora, serif"`)                             |
 | `font-size` / `font-weight` | numbers                                                                                                           |
 | `shadow`                    | `true` / `false`                                                                                                  |
 | `opacity`                   | 0 to 1                                                                                                            |
@@ -432,6 +433,7 @@ fill, border and text from it.
 | `flow` / `animate`   | animated dashes along the edge                                            |
 | `opacity`            | 0 to 1                                                                    |
 | `text`               | label text colour (`label-color` works too)                               |
+| `font`               | label font: `sans` `serif` `mono` or font names                           |
 | `font-size`          | label font size, px                                                       |
 | `font-weight`        | label weight: `400`, `600`, `700` ...                                     |
 | `italic`             | italic label                                                              |
@@ -468,6 +470,7 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 | `fill`         | background colour                    |
 | `stroke`       | border colour                        |
 | `text`         | title colour                         |
+| `font`         | title font: `sans` `serif` `mono`    |
 | `font-size`    | title font size, px                  |
 | `font-weight`  | title weight, default `600`          |
 | `italic`       | italic title                         |
@@ -481,13 +484,18 @@ little room beside the group, the label wraps onto more lines instead.
 
 ### Text
 
-Every element takes the same four text props: `text` (colour), `font-size`,
-`font-weight` and `italic`. They style a node's label, an edge's label, a
+Every element takes the same five text props: `text` (colour), `font`,
+`font-size`, `font-weight` and `italic`. They style a node's label, an edge's label, a
 group's title and a panel's title. On a panel, `font-size` also scales the
 text inside it.
 
+`font` takes the same values as the [`font` setting](./fonts.md): `sans`,
+`serif`, `mono` or font names. Quote a list, since commas separate props:
+`[font: "Lora, serif"]`.
+
 To style only part of a text, wrap it in a span: `{keys | text}`. The keys are
-`color`, `size`, `weight` and `italic`, separated by commas. A bare colour
+`color`, `size`, `weight`, `font` and `italic`, separated by commas. A span's
+`font` takes one name: `{font: mono | code}`. A bare colour
 sets the colour, and a bare `bold` or `italic` sets that flag. Spans work in
 every text: labels, `sub`, edge labels and captions, group and panel titles,
 card bodies and panel items.
@@ -498,6 +506,7 @@ card bodies and panel items.
 | `{size: 18 \| text}`            | bigger text, px          |
 | `{weight: 700 \| text}`         | heavier text             |
 | `{italic \| text}`              | italic text              |
+| `{font: mono \| text}`          | monospace text           |
 | `{red, bold, size: 18 \| text}` | all at once, short form  |
 | `{red: text}`                   | coloured text, as before |
 
@@ -507,8 +516,8 @@ in these texts too.
 ```yuhwa
 direction: right
 
-api "{size: 18, weight: 800 | API} v2" [sub: "{green | ●} healthy", italic]
-db "Orders" [shape: cylinder, font-size: 16, font-weight: 700, text: indigo]
+api "{size: 18, weight: 800 | API} {font: mono | v2}" [sub: "{green | ●} healthy", italic]
+db "Orders" [shape: cylinder, font: serif, font-size: 16, font-weight: 700, text: indigo]
 
 group back "Backend" [font-size: 14, font-weight: 800, text: teal] {
   api

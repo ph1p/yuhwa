@@ -388,11 +388,15 @@ export function serializeProps(props: Props): string {
       if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k) && !isColor(k)) return k;
       // a colour goes bare: [red], [#f80], [rgb(1, 2, 3)]
       if (k === 'color' && isColor(v) && !isShape(v) && !CURVES.has(v.toLowerCase()) && !/[;[\]]/.test(v)) return v;
-      // quotes and parens would change how parseProps splits what follows
-      const needsQuote = /[,;[\]"'()\n\r]|^\s|\s$|^$/.test(v);
-      return `${k}: ${needsQuote ? quote(v) : v}`;
+      return `${k}: ${serializeValue(v)}`;
     })
     .join(', ');
+}
+
+/** a prop value as written after `key: `, quoted when it holds what parseProps splits on */
+export function serializeValue(v: string): string {
+  // quotes and parens would change how parseProps splits what follows
+  return /[,;[\]"'()\n\r]|^\s|\s$|^$/.test(v) ? quote(v) : v;
 }
 
 function arrowInfo(a: string): { start: boolean; end: boolean; line: LineStyle } {
@@ -799,7 +803,11 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 
   const closeBlock = (li: number): void => {
     if (!stack.length) warn(li, 'Unmatched "}"', 'error');
-    else stack.pop();
+    else {
+      const top = stack.pop()!;
+      const g = top.kind === 'group' ? d.groups.get(top.id!) : undefined;
+      if (g?.ref) g.ref.end = li;
+    }
     lastDecl = null;
   };
 
@@ -959,6 +967,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     // inline members: group g "G" { a, b, c }
     const close = t.findIndex((x, idx) => idx >= k && x.value === '}');
     if (close >= 0) {
+      ref.end = li;
       for (let j = k; j < close; j++)
         if (t[j].kind === 'ident') {
           const n = touchNode(t[j].value);

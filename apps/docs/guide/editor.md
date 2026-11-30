@@ -43,13 +43,28 @@ web "Web" .svc -> api
 
 ## Insert
 
-The **Add…** menu inserts a ready block with a free id: sequence, timeline,
+The **Add** menu inserts a ready block with a free id: sequence, timeline,
 charts, git history, a node, a group, a class or a card. Panel kinds from your
 own [plugins](./plugins#panel-kinds) are listed too. Under **Import a file**
 it adds an `import` line for each other tab. The new block is selected, so
 typing replaces it.
 
 Blocks go in before the `layout { }` block, imports at the top.
+
+## Adding and deleting
+
+- **Double-click the empty canvas** to add a node there. Its label opens for
+  typing right away.
+- Select a box and press **+ Connected node** under **Connect** for a new box
+  with an edge from the selected one. A box inside a group gets its new
+  neighbour in the same group. **connect to** draws an edge to any other box.
+- Select a group and press **+ Node inside** to add a box to it.
+- **Delete** in the sidebar title, or <kbd>Delete</kbd> / <kbd>Backspace</kbd>,
+  removes the selection from the source. A box goes with its props, its body
+  and the lines of its edges. A group is unwrapped: its members stay. A
+  panel goes with its whole block. The editor refuses when the element shares
+  a line it can't be cut from, such as a chain `a -> b -> c`; edit the source
+  then.
 
 ## Import
 
@@ -66,7 +81,9 @@ Conversion warnings show in the status bar. See
   line share it and the edges between them run straight. Hold <kbd>Alt</kbd>
   to move freely. Arrow keys nudge the selection by 1, with <kbd>Shift</kbd>
   by one grid step.
-- **Drag the corner handle** of a selected box to resize it.
+- **Drag the corner handle** of a selected box to resize it. A selected
+  panel has one too: it writes the panel's `width` and `height`, the smallest
+  frame size. Double-click it to drop both.
 - **Drag an edge** to bend it. This adds a waypoint. Right-click or
   double-click a waypoint to remove it. Right-click a bent edge to remove all
   its waypoints.
@@ -109,7 +126,9 @@ striped dot for the default and a rainbow dot for any custom colour, written
 as `#hex`. Fill, stroke and text colours also take typed values such as
 `blue-600` or `tomato`.
 
-Select a panel to edit its title, options, colour and frame. **Parts** lists
+Select a panel to edit its title, options, size, colour and frame. Hover or
+focus the **ⓘ** next to an option to read what it does. Click a section title
+to fold it; the editor remembers which sections are folded. **Parts** lists
 its events, items, participants, messages, notes, tasks, branches, commits,
 columns or cards. Click one to open it: a colour picker, plus the fields and
 actions its panel kind offers. A kanban card can change its text, column,
@@ -121,14 +140,17 @@ when the panel body is on its own lines.
 Each change is written into the source as a prop, so the source stays
 readable.
 
-The toolbar sets the template, theme, direction and edge curve. It also has
-add, import, reset layout, copy SVG, download SVG or PNG, copy as Markdown and share.
+The toolbar has three groups: **New** (a template), **Add** (a snippet) and
+**Import**; the diagram's theme, flow direction and edge curve; and undo,
+redo and reset layout. **Export** on the right copies SVG or Markdown, or
+downloads SVG or PNG. **Share** copies a link.
 
 | key                            | action                 |
 | ------------------------------ | ---------------------- |
 | <kbd>⌘S</kbd>                  | save (local file mode) |
 | <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd> | undo / redo            |
 | <kbd>Esc</kbd>                 | clear the selection    |
+| <kbd>Delete</kbd>              | delete the selection   |
 
 ## Where positions go
 

@@ -16,6 +16,7 @@ import {
   EDGE_PROPS,
   GROUP_PROPS,
   PANEL_PROPS,
+  PANEL_PROP_HELP,
   ENUMS,
   BOOLS,
   NUMBERS,
@@ -238,19 +239,24 @@ function spanAt(line: string, ch: number): { spec: string; at: number } | undefi
   }
 }
 
+/** the values a panel option takes, in words */
+function valuesText(o: ReturnType<typeof optionKind>): string {
+  if (o.kind === 'select') return `one of: ${o.values.join(', ')}`;
+  if (o.kind === 'flag') return 'true or false';
+  if (o.kind === 'number') return 'a number';
+  if (o.kind === 'color') return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+  return 'text';
+}
+
 function propInfo(key: string, panel?: string): string {
-  const opt = panel ? PANELS.get(panel)?.options?.[key] : undefined;
+  const kind = panel ? PANELS.get(panel) : undefined;
+  const opt = kind?.options?.[key];
   if (opt !== undefined) {
-    const o = optionKind(opt);
-    if (o.kind === 'select') return `one of: ${o.values.join(', ')}`;
-    if (o.kind === 'flag') return 'true or false';
-    if (o.kind === 'number') return 'a number';
-    if (o.kind === 'color') return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
-    return 'text';
+    const help = kind?.help?.[key];
+    const values = valuesText(optionKind(opt));
+    return help ? `${help}; ${values}` : values;
   }
-  if (panel && key === 'frame') return '`false` drops the box';
-  if (panel && key === 'theme') return 'a theme name';
-  if (panel && key === 'border') return '`none`, a palette name or any CSS colour';
+  if (panel && PANEL_PROP_HELP[key]) return PANEL_PROP_HELP[key];
   if (BOOLS.includes(key)) return 'true or false';
   if (NUMBERS.includes(key)) return 'a number';
   if (ENUMS[key]) return `one of: ${ENUMS[key].join(', ')}`;

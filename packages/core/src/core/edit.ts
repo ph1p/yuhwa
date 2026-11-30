@@ -2,9 +2,20 @@
  * Helpers that rewrite yuhwa source text in place. Editors use them so that
  * drags and inspector changes end up as small, readable diffs in the source.
  */
-import type { Diagram, LayoutOverrides, PanelHandle, PanelDecl, PartEdit, Props, SourceRef } from './types.ts';
+import type {
+  Diagram,
+  EdgeDecl,
+  GroupDecl,
+  LayoutOverrides,
+  NodeDecl,
+  PanelHandle,
+  PanelDecl,
+  PartEdit,
+  Props,
+  SourceRef,
+} from './types.ts';
 import type { PanelKind } from './plugin.ts';
-import { PANELS, blockBraces, lex, parse, parseProps, propKey, serializeProps } from './parse.ts';
+import { PANELS, blockBraces, lex, parse, parseProps, propKey, serializeProps, serializeValue } from './parse.ts';
 
 const r = (n: number) => Math.round(n);
 
@@ -58,8 +69,6 @@ export function writeLayout(source: string, o: LayoutOverrides, d: Diagram = par
 
 export type Target = { kind: 'node' | 'edge' | 'group' | 'panel'; id: string };
 
-const serializeValue = (v: string) => serializeProps({ v }).replace(/^v: /, '');
-
 /** set or remove one key in the `[...]` block on the statement's own line */
 function editInline(lines: string[], ref: SourceRef, kind: Target['kind'], key: string, value: string | null) {
   const text = lines[ref.line];
@@ -98,9 +107,11 @@ const findDecl = (d: Diagram, target: Target) =>
         : d.edges.find((e) => e.key === target.id);
 
 /** implicit node: declare it near the top-level statements */
-function declare(source: string, lines: string[], d: Diagram, line: string): string {
-  const at = d.layoutBlock ? d.layoutBlock[0] : lines.length;
-  const insert = at > 0 && lines[at - 1].trim() !== '' && d.layoutBlock ? [line, ''] : [line];
+function declare(source: string, lines: string[], d: Diagram, add: string[]): string {
+  let at = d.layoutBlock ? d.layoutBlock[0] : lines.length;
+  // keep the blank line that sets the layout block apart after the new lines
+  if (d.layoutBlock && at > 1 && !lines[at - 1].trim() && lines[at - 2].trim()) at--;
+  const insert = d.layoutBlock && at > 0 && lines[at - 1].trim() && lines[at].trim() ? [...add, ''] : add;
   if (!d.layoutBlock && lines[lines.length - 1] === '') lines.splice(lines.length - 1, 0, ...insert);
   else lines.splice(at, 0, ...insert);
   return joinLines(lines, source);
@@ -124,7 +135,7 @@ export function setLabel(source: string, target: Target, text: string, d: Diagra
   const lr = decl.labelRef;
   if (!lr)
     return target.kind === 'node' && text && !decl.ref
-      ? declare(source, lines, d, `${target.id} ${quote(text)}`)
+      ? declare(source, lines, d, [`${target.id} ${quote(text)}`])
       : source;
   if (lr.generated) return source;
   const line = lines[lr.line];
@@ -185,7 +196,7 @@ function writeProp(
   const ref = decl.ref?.generated ? undefined : decl.ref;
   if (!ref) {
     if (value === null || target.kind === 'panel') return source;
-    return declare(source, lines, d, `${target.id} [${serializeProps({ [key]: value })}]`);
+    return declare(source, lines, d, [`${target.id} [${serializeProps({ [key]: value })}]`]);
   }
   // props written one per line below the statement: edit them there
   const pl = ref.propLines;
@@ -193,14 +204,14 @@ function writeProp(
     const inline = ref.props ? parseProps(lines[ref.line].slice(ref.props[0] + 1, ref.props[1] - 1)) : {};
     if (key in pl) {
       if (value === null) lines.splice(pl[key], 1);
-      else lines[pl[key]] = `${lines[pl[key]].match(/^\s*/)![0]}${key}: ${serializeValue(value)}`;
+      else lines[pl[key]] = `${indentOf(lines[pl[key]])}${key}: ${serializeValue(value)}`;
       // an inline copy of the key would now be stale: drop it
       if (key in inline) editInline(lines, ref, target.kind, key, null);
       return joinLines(lines, source);
     }
     if (value !== null && !(key in inline)) {
       const at = Math.max(...Object.values(pl));
-      lines.splice(at + 1, 0, `${lines[at].match(/^\s*/)![0]}${key}: ${serializeValue(value)}`);
+      lines.splice(at + 1, 0, `${indentOf(lines[at])}${key}: ${serializeValue(value)}`);
       return joinLines(lines, source);
     }
   }
@@ -321,10 +332,174 @@ function editBody(
   const body = fn(kind, decl);
   if (!body) return source;
   const lines = splitLines(source);
-  const old = lines.slice(start + 1, end).filter((l) => l.trim());
-  const indent = old.length
-    ? old.map((l) => l.match(/^\s*/)![0]).reduce((a, b) => (b.length < a.length ? b : a))
-    : lines[start].match(/^\s*/)![0] + '  ';
+  const indent = innerIndent(lines, start, end);
   lines.splice(start + 1, end - start - 1, ...body.map((l) => (l.trim() ? indent + l : '')));
   return joinLines(lines, source);
+}
+
+const indentOf = (line: string) => line.match(/^\s*/)![0];
+
+/** the indentation of the lines between `open` and `close`: the least of them, or one step in from `open` */
+function innerIndent(lines: string[], open: number, close: number): string {
+  const inner = lines.slice(open + 1, close).filter((l) => l.trim());
+  return inner.length
+    ? inner.map(indentOf).reduce((a, b) => (b.length < a.length ? b : a))
+    : indentOf(lines[open]) + '  ';
+}
+
+/** Add an edge `from -> to` among the top-level statements, unless one is already there. */
+export function addEdge(source: string, edge: { from: string; to: string }, d: Diagram = parse(source)): string {
+  const { from, to } = edge;
+  if (d.edges.some((e) => e.from === from && e.to === to)) return source;
+  return declare(source, splitLines(source), d, [`${from} -> ${to}`]);
+}
+
+/**
+ * Add a node: `id "label"`, at the end of `group`'s block when there is one,
+ * and with an edge `from -> id` when `from` is given. The edge goes inside
+ * the group only when `from` is in the same group, so it pulls no node in.
+ */
+export function addNode(
+  source: string,
+  node: { id: string; label?: string; from?: string; group?: string },
+  d: Diagram = parse(source),
+): string {
+  const { id, label, from, group } = node;
+  const decl = id + (label ? ' ' + quote(label) : '');
+  const edge = from ? `${from} -> ${id}` : null;
+  const lines = splitLines(source);
+  const ref = group ? d.groups.get(group)?.ref : undefined;
+  if (ref && !ref.generated && ref.end !== undefined && ref.end > ref.line) {
+    const pad = innerIndent(lines, ref.line, ref.end);
+    const inside = edge && d.nodes.get(from!)?.group === group;
+    lines.splice(ref.end, 0, pad + decl, ...(inside ? [pad + edge] : []));
+    const out = joinLines(lines, source);
+    return from && !inside ? addEdge(out, { from, to: id }) : out;
+  }
+  return declare(source, lines, d, edge ? [decl, edge] : [decl]);
+}
+
+/** `lines` without the inclusive ranges, and without a blank line the cut leaves doubled */
+function cutLines(lines: string[], ranges: [number, number][], replace = new Map<number, string[]>()): string[] {
+  const drop = new Set<number>();
+  for (const [a, b] of ranges) for (let i = a; i <= b; i++) drop.add(i);
+  const out: string[] = [];
+  lines.forEach((l, i) => {
+    const rep = replace.get(i);
+    if (rep) return void out.push(...rep);
+    if (drop.has(i)) return;
+    if (!l.trim() && drop.has(i - 1) && (!out.length || !out[out.length - 1].trim())) return;
+    out.push(l);
+  });
+  return out;
+}
+
+/**
+ * Delete an element from the source:
+ *
+ * - an edge: its line, when no other edge is written on it;
+ * - a node: its declaration and every edge to or from it; a node only those
+ *   edges declared stays, on its own line;
+ * - a group: its `{ }` lines, with the members kept and dedented;
+ * - a panel: its whole block.
+ *
+ * Layout entries for it go too. The source comes back unchanged when the
+ * element cannot be cut out on its own (a chain `a -> b -> c`, a line that
+ * declares other nodes as well, a declaration from a component).
+ */
+export function removeElement(source: string, target: Target, d: Diagram = parse(source)): string {
+  const lines = splitLines(source);
+  const ranges: [number, number][] = [];
+  const replace = new Map<number, string[]>();
+  const props = (ref: SourceRef) => {
+    for (const l of Object.values(ref.propLines ?? {})) ranges.push([l, l]);
+  };
+  const othersOn = (line: number, skip: (e: EdgeDecl) => boolean) =>
+    d.edges.some((e) => e.ref?.line === line && !skip(e));
+  /** something other than `self` is declared on `line`: cutting the line would lose it */
+  const occupied = (line: number, self: NodeDecl | GroupDecl | EdgeDecl) =>
+    [...d.nodes.values(), ...d.groups.values(), ...d.edges].some((x) => x !== self && x.ref?.line === line);
+  const finish = (cleanLayout: (o: LayoutOverrides) => boolean): string => {
+    let out = joinLines(cutLines(lines, ranges, replace), source);
+    const nd = parse(out);
+    const o = structuredClone(nd.layout);
+    if (cleanLayout(o)) out = writeLayout(out, o, nd);
+    return out;
+  };
+  switch (target.kind) {
+    case 'edge': {
+      const e = d.edges.find((x) => x.key === target.id);
+      // `a "A" -> b` also declares a: cutting the line would lose its label
+      if (!e?.ref || e.ref.generated || occupied(e.ref.line, e)) return source;
+      ranges.push([e.ref.line, e.ref.line]);
+      props(e.ref);
+      return finish((o) => !!o.edges[e.key] && delete o.edges[e.key]);
+    }
+    case 'node': {
+      const n = d.nodes.get(target.id);
+      if (!n) return source;
+      const touches = (e: EdgeDecl) => e.from === n.id || e.to === n.id;
+      const edgeLines = new Set<number>();
+      for (const e of d.edges.filter(touches)) {
+        if (!e.ref || e.ref.generated) return source;
+        edgeLines.add(e.ref.line);
+        props(e.ref);
+      }
+      for (const l of edgeLines) {
+        if (othersOn(l, touches)) return source;
+        ranges.push([l, l]);
+      }
+      if (n.ref && !edgeLines.has(n.ref.line)) {
+        const line = n.ref.line;
+        if (n.ref.generated || occupied(line, n)) return source;
+        ranges.push(n.bodyLines ? [line, Math.max(line, n.bodyLines[1])] : [line, line]);
+        props(n.ref);
+      }
+      const probe = parse(joinLines(cutLines(lines, ranges), source));
+      // declared somewhere else too (`a` and later `a [red]`): not something one cut removes
+      if (probe.nodes.has(n.id)) return source;
+      // the other ends those edges alone declared keep a line of their own, where the edge was
+      for (const l of edgeLines) {
+        const keep = d.edges
+          .filter((e) => e.ref?.line === l)
+          .flatMap((e) => [e.from, e.to])
+          .filter((m, i, all) => m !== n.id && !probe.nodes.has(m) && all.indexOf(m) === i);
+        if (keep.length)
+          replace.set(
+            l,
+            keep.map((m) => indentOf(lines[l]) + m),
+          );
+      }
+      return finish((o) => {
+        let changed = n.id in o.nodes;
+        delete o.nodes[n.id];
+        for (const e of d.edges) if (touches(e) && o.edges[e.key]) changed = delete o.edges[e.key];
+        if (o.ranks?.some((r) => r.includes(n.id))) {
+          o.ranks = o.ranks.map((r) => r.filter((x) => x !== n.id)).filter((r) => r.length > 1);
+          changed = true;
+        }
+        return changed;
+      });
+    }
+    case 'group': {
+      const g = d.groups.get(target.id);
+      const ref = g?.ref;
+      if (!ref || ref.generated || ref.end === undefined || ref.end <= ref.line || occupied(ref.line, g)) return source;
+      const inner = lines.slice(ref.line + 1, ref.end);
+      const by = Math.max(0, innerIndent(lines, ref.line, ref.end).length - indentOf(lines[ref.line]).length);
+      inner.forEach((l, i) => {
+        const cut = Math.min(by, indentOf(l).length);
+        if (cut) replace.set(ref.line + 1 + i, [l.slice(cut)]);
+      });
+      ranges.push([ref.line, ref.line], [ref.end, ref.end]);
+      props(ref);
+      return finish(() => false);
+    }
+    case 'panel': {
+      const p = d.panels.find((x) => x.id === target.id);
+      if (!p?.lines || p.ref?.generated) return source;
+      ranges.push(p.lines);
+      return finish((o) => !!o.panels?.[p.id] && delete o.panels[p.id]);
+    }
+  }
 }

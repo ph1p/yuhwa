@@ -113,71 +113,82 @@
         </svg>
         yuhwa
       </a>
-      <div class="toolbar">
-        <label class="field unset"
-          ><span>Template</span
+      <div class="toolbar" role="toolbar" aria-label="Diagram">
+        <label class="field unset" title="Replace the diagram with a template"
+          ><span>New</span
           ><select id="template">
-            <option value="">Start from…</option>
+            <option value="">from template…</option>
           </select></label
         >
-        <label class="field unset"
-          ><span>Insert</span
+        <label class="field unset" title="Insert a snippet at the cursor"
+          ><span
+            ><svg><use href="#i-plus" /></svg>Add</span
           ><select id="insert">
-            <option value="">Add…</option>
+            <option value="">snippet…</option>
           </select></label
         >
-        <label class="field"
-          ><span>Theme</span
-          ><select id="theme"></select
-        ></label>
-        <label class="field"
-          ><span>Direction</span
-          ><select id="direction">
-            <option>right</option>
-            <option>down</option>
-            <option>left</option>
-            <option>up</option>
-          </select></label
-        >
-        <label class="field"
-          ><span>Edges</span
-          ><select id="curve">
-            <option>smooth</option>
-            <option>orthogonal</option>
-            <option>straight</option>
-          </select></label
-        >
+        <button id="import" title="Import a Mermaid flowchart, JSON or a .yu file">
+          <svg><use href="#i-import" /></svg><span class="wide">Import</span>
+        </button>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="fields" role="group" aria-label="Diagram settings">
+          <label class="field" title="Colours and fonts"
+            ><span>Theme</span
+            ><select id="theme"></select
+          ></label>
+          <label class="field" title="Which way the graph flows"
+            ><span>Flow</span
+            ><select id="direction">
+              <option>right</option>
+              <option>down</option>
+              <option>left</option>
+              <option>up</option>
+            </select></label
+          >
+          <label class="field" title="How edges are drawn"
+            ><span>Edges</span
+            ><select id="curve">
+              <option>smooth</option>
+              <option>orthogonal</option>
+              <option>straight</option>
+            </select></label
+          >
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="group" role="group" aria-label="History">
+          <button id="undo" class="icon" title="Undo (⌘Z)" aria-label="Undo">
+            <svg><use href="#i-undo" /></svg>
+          </button>
+          <button id="redo" class="icon" title="Redo (⇧⌘Z)" aria-label="Redo">
+            <svg><use href="#i-redo" /></svg>
+          </button>
+          <button id="reset" class="icon" title="Reset layout: remove all manual positions" aria-label="Reset layout">
+            <svg><use href="#i-reset" /></svg>
+          </button>
+        </div>
       </div>
-      <div class="group">
-        <button id="undo" class="icon" title="Undo (⌘Z)" aria-label="Undo">
-          <svg><use href="#i-undo" /></svg>
-        </button>
-        <button id="redo" class="icon" title="Redo (⇧⌘Z)" aria-label="Redo">
-          <svg><use href="#i-redo" /></svg>
-        </button>
-        <button id="reset" class="icon" title="Reset layout: remove all manual positions" aria-label="Reset layout">
-          <svg><use href="#i-reset" /></svg>
-        </button>
-      </div>
-      <button id="import" title="Import a Mermaid flowchart, JSON or a .yu file">
-        <svg><use href="#i-import" /></svg><span class="wide">Import</span>
-      </button>
       <div class="spacer"></div>
       <span id="status" role="status"></span>
-      <div class="group">
-        <button id="copy-svg" title="Copy SVG">
-          <svg><use href="#i-copy" /></svg>SVG
-        </button>
-        <button id="download" title="Download SVG">
-          <svg><use href="#i-download" /></svg><span class="wide">Download</span>
-        </button>
-        <button id="download-png" title="Download PNG">
-          <svg><use href="#i-download" /></svg>PNG
-        </button>
-        <button id="copy-md" title="Copy as Markdown">
-          <svg><use href="#i-md" /></svg><span class="wide">Markdown</span>
-        </button>
-      </div>
+      <details class="menu" id="export">
+        <summary class="button" title="Copy or download the diagram">
+          <svg><use href="#i-download" /></svg>Export
+        </summary>
+        <div class="menu-list" role="menu">
+          <button id="copy-svg" role="menuitem">
+            <svg><use href="#i-copy" /></svg>Copy SVG
+          </button>
+          <button id="copy-md" role="menuitem">
+            <svg><use href="#i-md" /></svg>Copy as Markdown
+          </button>
+          <hr />
+          <button id="download" role="menuitem">
+            <svg><use href="#i-download" /></svg>Download SVG
+          </button>
+          <button id="download-png" role="menuitem">
+            <svg><use href="#i-download" /></svg>Download PNG <small>2×</small>
+          </button>
+        </div>
+      </details>
       <button id="share" class="primary" title="Copy a link to this diagram">
         <svg><use href="#i-link" /></svg>Share
       </button>

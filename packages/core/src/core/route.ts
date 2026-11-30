@@ -169,9 +169,8 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
           const x = edgeByKey.get(k);
           const font = x?.label ? edgeFont(effectiveProps(d, x), ctx.theme) : undefined;
           const w = font
-            ? Math.max(
-                ...x!.label!.split('\n').map((t) => richW(t, font.size, font.weight, ctx.theme.mono, ctx.measure)),
-              ) + 18
+            ? Math.max(...x!.label!.split('\n').map((t) => richW(t, font.size, font.weight, font.mono, ctx.measure))) +
+              18
             : 0;
           return Math.max(fanGap, Math.abs(dir.y) * w + Math.abs(dir.x) * fanGap + 6);
         });

@@ -252,6 +252,9 @@ parts and let the user nudge each one:
   shows a colour picker, `'number'` a number field, `'text'` a text field.
   `'flag'` is a prop that is off unless written, shown as a checkbox:
   `options: { direction: ['right', 'down'], accent: 'color', gap: 'number', numbered: 'flag' }`.
+- `help` maps an option to one line saying what it does. The editor shows it
+  under the field and the language server in its hover:
+  `help: { gap: 'space between the steps, px' }`.
 
 ```ts
 const steps: PanelKind<string[]> = {
@@ -307,9 +310,10 @@ layout pass computes it again.
 The editor lists a panel's parts and edits them in the source. Two fields
 drive this:
 
-- `parts(data)` returns `{ id, label, kind, tone?, fields?, values?, actions?, adds? }`
+- `parts(data)` returns `{ id, label, kind, tone?, depth?, fields?, values?, actions?, adds? }`
   for each part. `fields` names what the part can set, by key: a list of
-  values becomes a select, an empty list a text field. `values` holds the
+  values becomes a select, an empty list a text field, `['', 'true']` a
+  toggle. `depth` indents the part in the list. `values` holds the
   current ones. `actions` lists the moves it takes: `up`, `down`, `remove`
   and `add` (a child, named by `adds`, such as a card in a column).
 - `editPart(body, edit, data)` applies one edit to the body lines and returns

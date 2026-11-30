@@ -199,6 +199,8 @@ The visual editor uses them.
 | `setLabel(source, target, text)`                                 | change the label of a node, edge or group                                                                                                       |
 | `setPartTone(source, panelId, partId, tone)`                     | colour one panel part; `null` removes the colour                                                                                                |
 | `editPart(source, panelId, edit)`                                | set a field on a panel part, move, add or remove it; returns `{ source, id }` with the part's id afterwards                                     |
+| `addNode(source, { id, label?, from?, group? })`                 | add a node, inside a group and with an edge from `from` when given                                                                              |
+| `removeElement(source, { kind, id })`                            | delete a node (with its edges), an edge or a panel, or unwrap a group; returns the source unchanged when the element shares a line              |
 | `parseProps(text)` / `serializeProps(props)`                     | read and write `[key: value]` lists                                                                                                             |
 | `splitTrailingProps(text)` / `setTrailingProp(line, key, value)` | read and change the `[props]` that end a line                                                                                                   |
 | `setLineProp(line, head, key, value, accept?)`                   | change one prop on a panel line whose `[props]` sit before the colon or at the end; `onlyColor` is the `accept` for lines that end in free text |

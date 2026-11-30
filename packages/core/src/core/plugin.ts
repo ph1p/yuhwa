@@ -135,6 +135,8 @@ export interface PanelKind<P = any> {
    * or `'flag'` (off unless written, a checkbox) picks the field
    */
   options?: Record<string, PanelOption>;
+  /** what each of `options` does, in a few words: shown by editors and on hover */
+  help?: Record<string, string>;
   /** the parts an editor lists with a colour picker */
   parts?(data: P): PanelPart[];
   /**

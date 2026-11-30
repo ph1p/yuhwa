@@ -24,10 +24,11 @@ export const PLACEMENT_PROPS: string[] = ['below', 'above', 'right-of', 'left-of
 
 /**
  * Text props every element takes: nodes (label), edges (label), groups and
- * panels (title). Inline `{color: …, size: …, weight: …, italic | text}` spans
+ * panels (title). `font` takes `sans`, `serif`, `mono` or font names. Inline
+ * `{color: …, size: …, weight: …, font: …, italic | text}` spans
  * style part of a text.
  */
-export const TEXT_PROPS: string[] = ['text', 'font-size', 'font-weight', 'italic'];
+export const TEXT_PROPS: string[] = ['text', 'font', 'font-size', 'font-weight', 'italic'];
 
 export const NODE_PROPS: string[] = [
   'shape',
@@ -115,7 +116,18 @@ export const PANEL_PROPS: string[] = [
   'frame',
   'edge-color',
   'edge-width',
+  'width',
+  'height',
 ];
+
+/** what a panel prop does, where the value alone does not say it (hover, the editor, the guide) */
+export const PANEL_PROP_HELP: Record<string, string> = {
+  width: "the smallest width of the panel's frame, in pixels",
+  height: "the smallest height of the panel's frame, in pixels",
+  frame: '`false` drops the box',
+  theme: 'a theme name',
+  border: '`none`, a palette name or any CSS colour',
+};
 
 /** allowed values for enum-like props */
 export const ENUMS: Record<string, string[]> = table({

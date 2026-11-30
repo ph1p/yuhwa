@@ -60,6 +60,11 @@ The [visual editor](./editor.md) suggests fonts for the `font` setting and
 says which font of the list it really shows. When the first font is missing
 on your computer, it names the fallback.
 
+A node, edge, group or panel takes its own `font` the same way:
+`a "Title" [font: serif]`, or `[font: "Lora, serif"]` for a list. A span sets
+the font of part of a text: `"{font: mono | v2} release"`. See
+[text](./syntax.md#text).
+
 Text weight comes from `font-weight` on a node, edge, group or panel, and
 from the theme (titles are `600`). A weight only shows when the font has it.
 A font with only a regular face shows bold text as regular, or as a faked
