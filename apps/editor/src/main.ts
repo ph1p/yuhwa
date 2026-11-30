@@ -2,7 +2,6 @@ import './style.css';
 import {
   parse,
   layout,
-  groupPath,
   GRID,
   renderSvg,
   writeLayout,
@@ -23,8 +22,6 @@ import {
   type Diagram,
   type Layout,
   type Point,
-  type Side,
-  type EdgeOverride,
   type PanelPart,
   type PartEdit,
 } from 'yuhwa';
@@ -32,6 +29,7 @@ import { SourceTyping, SaveQueue } from './editing.ts';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
+import { Drags, type Move } from './drag.ts';
 
 // ---- dom ----------------------------------------------------------------------
 
@@ -1101,61 +1099,10 @@ function save() {
 
 // ---- dragging -----------------------------------------------------------------
 
-/** Freeze every node at its current position so manual moves are stable. */
-function pinAll() {
-  for (const n of L.nodes.values()) {
-    const o = (diagram.layout.nodes[n.id] ??= {});
-    if (o.x === undefined || o.y === undefined) {
-      o.x = Math.round(n.x);
-      o.y = Math.round(n.y);
-    }
-  }
-}
+/** the drag maths for the diagram as it is drawn now */
+const drags = () => new Drags(diagram, L, snap);
 
-function edgeOverride(key: string): EdgeOverride {
-  return (diagram.layout.edges[key] ??= {});
-}
-
-function nearestSide(id: string, p: Point): Side {
-  const n = L.nodes.get(id)!;
-  const dx = (p.x - (n.x + n.w / 2)) / (n.w / 2);
-  const dy = (p.y - (n.y + n.h / 2)) / (n.h / 2);
-  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
-  return dy > 0 ? 'bottom' : 'top';
-}
-
-function segDist(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const l2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
-/** The layout entry of a node or panel, pinned where it is drawn now. */
-function pinned(id: string, isNode: boolean) {
-  if (isNode) pinAll();
-  const box = isNode ? L.nodes.get(id)! : L.panels.find((x) => x.decl.id === id)!.box;
-  const o = isNode
-    ? (diagram.layout.nodes[id] ??= {})
-    : (((diagram.layout.panels ??= {})[id] ??= {}).at ??= { x: box.x, y: box.y });
-  o.x ??= box.x;
-  o.y ??= box.y;
-  return { o, w: box.w, h: box.h };
-}
-
-/** Drag a node or panel by its centre, so boxes on one grid line share it and edges between them run straight. */
-function centreDrag(id: string, isNode: boolean): Drag['move'] {
-  const { o, w, h } = pinned(id, isNode);
-  const cx = o.x! + w / 2;
-  const cy = o.y! + h / 2;
-  return (_p, d, ev) => {
-    o.x = Math.round(snap(cx + d.x, ev) - w / 2);
-    o.y = Math.round(snap(cy + d.y, ev) - h / 2);
-  };
-}
-
-type Drag = { finish: () => void; move: (p: Point, d: Point, e: PointerEvent) => void; moved: boolean; start: Point };
+type Drag = { finish: () => void; move: Move; moved: boolean; start: Point };
 let drag: Drag | null = null;
 
 // ---- pan and zoom -------------------------------------------------------------
@@ -1249,7 +1196,8 @@ stage.addEventListener('pointerdown', (e) => {
   const svg = svgEl()!;
   frozen = { viewBox: svg.getAttribute('viewBox')!, w: svg.width.baseVal.value, h: svg.height.baseVal.value };
   let finish = commitLayout;
-  let move: Drag['move'] = () => {};
+  let move: Move = () => {};
+  const g = drags();
 
   if (hit.hasAttribute('data-handle')) {
     const kind = hit.getAttribute('data-handle')!;
@@ -1258,111 +1206,32 @@ stage.addEventListener('pointerdown', (e) => {
       const id = selection.id;
       const h = L.panels.find((x) => x.decl.id === id)!.handles[i];
       finish = () => commit(writePanelDrag(source, diagram, id, h));
-      const parts = (((diagram.layout.panels ??= {})[id] ??= {}).parts ??= {});
-      const o0 = parts[h.part] ?? { x: 0, y: 0 };
-      // the handle itself lands on the grid; the stored offset is whatever gets it there
-      const by = (from: number, dd: number, ev: PointerEvent) => Math.round(snap(from + dd, ev) - from);
-      move = (_p, d, ev) => {
-        const a = h.axis ?? 'xy';
-        // a one-axis offset is a single number along that axis, kept in x
-        parts[h.part] =
-          a === 'xy'
-            ? { x: o0.x + by(h.x, d.x, ev), y: o0.y + by(h.y, d.y, ev) }
-            : { x: o0.x + by(h[a], d[a], ev), y: 0 };
-      };
-    } else if (selection?.kind === 'node' && kind === 'resize') {
-      const id = selection.id;
-      const n = L.nodes.get(id)!;
-      const w0 = n.w;
-      const h0 = n.h;
-      pinAll();
-      move = (_p, d, ev) => {
-        const o = diagram.layout.nodes[id];
-        o.w = Math.max(24, snap(w0 + d.x, ev));
-        o.h = Math.max(16, snap(h0 + d.y, ev));
-      };
-    } else if (selection?.kind === 'edge') {
-      const key = selection.id;
-      const e0 = L.edges.find((x) => x.key === key)!;
-      if (kind === 'via' || kind === 'mid') {
-        pinAll();
-        const o = edgeOverride(key);
-        o.via = e0.via.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
-        if (kind === 'mid') o.via.splice(i, 0, { x: Math.round(start.x), y: Math.round(start.y) });
-        const p0 = { ...o.via[i] };
-        move = (_p, d, ev) => (o.via![i] = { x: snap(p0.x + d.x, ev), y: snap(p0.y + d.y, ev) });
-      } else if (kind === 'end') {
-        const o = edgeOverride(key);
-        const nodeId = i === 0 ? e0.decl.from : e0.decl.to;
-        move = (p) => {
-          const ports: [Side | 'auto', Side | 'auto'] = o.ports ? [...o.ports] : ['auto', 'auto'];
-          ports[i] = nearestSide(nodeId, p);
-          o.ports = ports;
-        };
-      }
+      move = g.part(id, h);
+    } else if (selection?.kind === 'node' && kind === 'resize') move = g.resize(selection.id);
+    else if (selection?.kind === 'edge') {
+      if (kind === 'via' || kind === 'mid') move = g.via(selection.id, i, kind === 'mid' ? start : null);
+      else if (kind === 'end') move = g.port(selection.id, i === 0 ? 0 : 1);
     }
   } else if (hit.hasAttribute('data-node')) {
     const id = hit.getAttribute('data-node')!;
     selection = { kind: 'node', id };
-    move = centreDrag(id, true);
+    move = g.centre(id, true);
   } else if (hit.hasAttribute('data-edge-label')) {
     const key = hit.getAttribute('data-edge-label')!;
     selection = { kind: 'edge', id: key };
-    const o = edgeOverride(key);
-    const l0 = o.label ? { ...o.label } : { x: 0, y: 0 };
-    move = (_p, d) => (o.label = { x: Math.round(l0.x + d.x), y: Math.round(l0.y + d.y) });
+    move = g.label(key);
   } else if (hit.hasAttribute('data-edge')) {
     const key = hit.getAttribute('data-edge')!;
     selection = { kind: 'edge', id: key };
-    // dragging the line itself bends it: insert a waypoint on the nearest segment
-    const e0 = L.edges.find((x) => x.key === key)!;
-    let o: EdgeOverride | null = null;
-    let idx = 0;
-    move = (_p, d, ev) => {
-      if (!o) {
-        pinAll();
-        o = edgeOverride(key);
-        o.via = e0.via.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
-        const P = [e0.start, ...e0.via, e0.end];
-        let best = Infinity;
-        for (let s = 0; s < P.length - 1; s++) {
-          const dd = segDist(start, P[s], P[s + 1]);
-          if (dd < best) {
-            best = dd;
-            idx = s;
-          }
-        }
-        o.via.splice(idx, 0, { x: Math.round(start.x), y: Math.round(start.y) });
-      }
-      o.via![idx] = { x: snap(start.x + d.x, ev), y: snap(start.y + d.y, ev) };
-    };
+    move = g.bend(key, start);
   } else if (hit.hasAttribute('data-panel')) {
     const id = hit.getAttribute('data-panel')!;
     selection = { kind: 'panel', id };
-    move = centreDrag(id, false);
+    move = g.centre(id, false);
   } else if (hit.hasAttribute('data-group')) {
     const id = hit.getAttribute('data-group')!;
     selection = { kind: 'group', id };
-    pinAll();
-    const members = [...diagram.nodes.values()]
-      .filter((n) => groupPath(diagram, n.group).includes(id))
-      .map((n) => n.id);
-    const starts = members.map((m) => ({ ...diagram.layout.nodes[m] }));
-    const viaStarts = Object.entries(diagram.layout.edges)
-      .filter(([k]) => {
-        const e = diagram.edges.find((x) => x.key === k);
-        return e && members.includes(e.from) && members.includes(e.to);
-      })
-      .map(([k, o]) => ({ o, via: (o.via ?? []).map((p) => ({ ...p })), k }));
-    move = (_p, d, ev) => {
-      const dx = snap(d.x, ev);
-      const dy = snap(d.y, ev);
-      members.forEach((m, i) => {
-        diagram.layout.nodes[m].x = starts[i].x! + dx;
-        diagram.layout.nodes[m].y = starts[i].y! + dy;
-      });
-      for (const v of viaStarts) v.o.via = v.via.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-    };
+    move = g.group(id);
   }
 
   drag = { move, finish, moved: false, start };
@@ -1505,7 +1374,7 @@ document.addEventListener('keydown', (e) => {
   if (arrows[e.key] && (selection?.kind === 'node' || selection?.kind === 'panel')) {
     e.preventDefault();
     const step = e.shiftKey ? GRID : 1;
-    const { o } = pinned(selection.id, selection.kind === 'node');
+    const { o } = drags().pinned(selection.id, selection.kind === 'node');
     o.x! += arrows[e.key].x * step;
     o.y! += arrows[e.key].y * step;
     commitLayout();
