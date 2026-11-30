@@ -189,6 +189,7 @@ export interface YuhwaPlugin {
   /** allowed values for enum props (checked against the first word) */
   enums?: Record<string, string[]>;
   bools?: string[];
+  /** props that take a number of 0 or more */
   numbers?: string[];
 }
 

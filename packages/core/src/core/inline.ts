@@ -100,9 +100,10 @@ export function parseSpanStyle(spec: string): SpanStyle | undefined {
       if (!isColor(v)) return;
       st.color = v;
     } else {
-      // parseFloat like the props: `18px` reads as 18
+      // parseFloat like the props: `18px` reads as 18. Capped: `Infinity` or
+      // 1e300 would put Infinity and NaN into the SVG coordinates
       const n = parseFloat(v);
-      if (!(n > 0)) return;
+      if (!(n > 0 && n <= 1000)) return;
       k === 'size' ? (st.size = n) : (st.weight = n);
     }
   }

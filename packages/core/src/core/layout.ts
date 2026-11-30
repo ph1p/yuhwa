@@ -22,6 +22,7 @@ import {
   num,
   panelTheme,
   posNum,
+  size,
   resolveGroupStyle,
   resolveNodeStyle,
   textFont,
@@ -346,9 +347,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     ['right', 'down', 'left', 'up'].includes(d.settings.direction) ? d.settings.direction : 'right'
   ) as Direction;
   const horiz = isHorizontal(dir);
-  const gap = num(d.settings.gap, 36);
+  const gap = size(d.settings.gap, 36);
   const hasGroups = [...d.nodes.values()].some((n) => n.group);
-  const baseRankGap = num(d.settings['rank-gap'], hasGroups ? 96 : 72);
+  const baseRankGap = size(d.settings['rank-gap'], hasGroups ? 96 : 72);
   const defaultCurve = (
     ['smooth', 'orthogonal', 'straight'].includes(d.settings.curve) ? d.settings.curve : 'smooth'
   ) as Curve;
@@ -362,7 +363,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const style = resolveNodeStyle(d, n, p, theme);
     const shape = normalizeShape(p.shape ?? defaultShape);
     const caps = p.caps !== undefined && p.caps !== 'false';
-    const wrap = num(p['max-width'], num(d.settings.wrap, 0));
+    const wrap = size(p['max-width'], size(d.settings.wrap, 0));
     const tb = textBlock(n.label, p.sub, p.icon, style.fontSize, style.fontWeight, theme, measure, caps, wrap);
     let sz: { w: number; h: number };
     if (n.body?.length || p.meta || p.frame) {
@@ -392,8 +393,8 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     blocks.set(n.id, tb);
     const o = d.layout.nodes[n.id];
     // even sizes keep centres (and so edge ports) on whole pixels
-    const w = o?.w ?? even(num(p.width, sz.w));
-    const h = o?.h ?? even(num(p.height, sz.h));
+    const w = o?.w ?? even(size(p.width, sz.w));
+    const h = o?.h ?? even(size(p.height, sz.h));
     nodes.set(n.id, { id: n.id, decl: n, shape, style, x: 0, y: 0, w, h, pinned: false });
   }
 
@@ -643,7 +644,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   }
 
   // ---- max-width: wrap the ranks into rows -----------------------------------
-  const maxW = num(d.settings['max-width'], 0);
+  const maxW = size(d.settings['max-width'], 0);
   const channels = new Set<string>();
   // pinned nodes keep their place, so wrapping the rest around them would only tangle the edges
   const pins = [...nodes.keys()].some((id) => d.layout.nodes[id]?.x !== undefined);
@@ -725,7 +726,7 @@ function wrapRows(
   channels: Set<string>,
   o: { maxW: number; dir: Direction; rankGap: number },
 ): void {
-  const pad = num(d.settings.padding, 24);
+  const pad = size(d.settings.padding, 24);
   const maxRank = Math.max(...[...nodes.keys()].map((id) => rank.get(id)!));
   // each node's box with the frames of the groups around it
   const outer = new Map<string, Box>();
@@ -1400,7 +1401,7 @@ function computeBounds(
 ): { bounds: Box; decor: Layout['decor'] } {
   const empty = d.panels.length ? 0 : 100;
   let [x0, y0, x1, y1] = box ? [box.x, box.y, box.x + box.w, box.y + box.h] : [0, 0, empty, empty];
-  const pad = num(d.settings.padding, 24);
+  const pad = size(d.settings.padding, 24);
   x0 -= pad;
   y0 -= pad;
   x1 += pad;
@@ -1487,7 +1488,7 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
     });
   }
   if (!out.length) return out;
-  const gap = num(d.settings['panel-gap'], 48);
+  const gap = size(d.settings['panel-gap'], 48);
   const mode = d.settings.panels ?? 'row';
   const cells: Box[] = [...(graph ? [graph] : []), ...out.map((p) => p.box)];
   const ox = graph?.x ?? 0;

@@ -85,3 +85,17 @@ test('fromJSON reports bad shapes instead of throwing', () => {
     quick(j);
   }
 });
+
+test('negative sizes and runaway font sizes fall back to defaults', () => {
+  const r = quick(
+    'padding: -1000\ngap: -50\na "{size: Infinity | x} {size: 1e300 | y}" [stroke-width: -3, width: -40, radius: -9, font-size: -5] -> b [width: -1]',
+  );
+  const bad = r.svg.match(/="[^"]*(?:NaN|Infinity)|\s(?:width|height|rx|stroke-width|font-size)="-[^"]*"/g);
+  assert.equal(bad, null);
+  const vb = r.svg
+    .match(/viewBox="([^"]+)"/)![1]
+    .split(' ')
+    .map(Number);
+  assert.ok(vb[2] > 0 && vb[3] > 0);
+  assert.ok(r.diagnostics.some((d) => /width expects a number of 0 or more/.test(d.message)));
+});

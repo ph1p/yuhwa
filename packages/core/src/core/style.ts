@@ -62,6 +62,12 @@ export function edgeWidthOf(p: Props): number | undefined {
   return posNum(p['edge-width']);
 }
 
+/** a size, gap or width: 0 or more, else the default (a negative one breaks the SVG) */
+export const size = (v: string | undefined, d: number): number => {
+  const n = num(v, NaN);
+  return n >= 0 ? n : d;
+};
+
 /** a positive number, else undefined */
 export const posNum = (v: string | undefined): number | undefined => {
   const n = num(v, NaN);
@@ -105,12 +111,12 @@ export function dashFor(style: string | undefined, width: number): string | null
 export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme): ResolvedNodeStyle {
   const s = d.settings;
   const tone = p.color ? theme.tone(p.color) : undefined;
-  const strokeWidth = num(p.border ?? p['stroke-width'], num(s['stroke-width'], theme.strokeWidth));
+  const strokeWidth = size(p.border ?? p['stroke-width'], size(s['stroke-width'], theme.strokeWidth));
   const fill = resolveColor(p.fill, theme, theme.dark ? 900 : 100) ?? tone?.fill ?? theme.node.fill;
   const stroke = resolveColor(p.stroke, theme, 500) ?? tone?.stroke ?? theme.node.stroke;
   const text = resolveColor(p.text, theme, theme.dark ? 100 : 800) ?? tone?.text ?? theme.node.text;
   // a zero or negative font-size/-weight falls back, like on every other text
-  const font = textFont(p, num(s['font-size'], theme.fontSize), 500);
+  const font = textFont(p, posNum(s['font-size']) ?? theme.fontSize, 500);
   const fontSize = font.size;
   void n;
   return {
@@ -120,7 +126,7 @@ export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme
     sub: resolveColor(p['sub-color'], theme, 500) ?? (tone ? text : theme.node.sub),
     strokeWidth,
     dash: dashFor(lineStyle(p), strokeWidth),
-    radius: num(p.radius, num(s.radius, theme.radius)),
+    radius: size(p.radius, size(s.radius, theme.radius)),
     fontSize,
     fontWeight: bool(p.bold, false) ? 650 : font.weight,
     body: resolveColor(p['body-color'], theme, theme.dark ? 100 : 800) ?? text,
@@ -202,9 +208,9 @@ export function resolvePanelStyle(p: Props, T: Theme, base: Theme): PanelStyle {
     fill,
     stroke: noBorder ? 'none' : (resolveColor(p.stroke ?? borderColor, T, 300) ?? tone?.stroke ?? T.group.stroke),
     text: resolveColor(p.text, T, T.dark ? 200 : 700) ?? tone?.text ?? T.title,
-    width: num(p['border-width'], border && !borderColor && !noBorder ? num(border, 1) : 1),
+    width: size(p['border-width'], border && !borderColor && !noBorder ? size(border, 1) : 1),
     dash: borderDash(p, null),
-    radius: num(p.radius, Math.min(14, T.radius + 4)),
+    radius: size(p.radius, Math.min(14, T.radius + 4)),
     shadow: bool(p.shadow, false),
   };
 }
@@ -220,7 +226,7 @@ export function resolveEdgeStyle(
   const toneColor = p.color ? (theme.edgeTone(p.color) ?? resolveColor(p.color, theme, 500)) : undefined;
   const stroke = resolveColor(p.stroke, theme, theme.dark ? 400 : 500) ?? toneColor ?? theme.edge.stroke;
   const base = e.line === 'thick' || bool(p.thick, false) ? theme.edgeWidth * 2 : theme.edgeWidth;
-  const width = num(p.width, base);
+  const width = size(p.width, base);
   const line = lineStyle(p, 'style') ?? (e.line === 'dashed' || e.line === 'dotted' ? e.line : undefined);
   const curve = (['smooth', 'orthogonal', 'straight'].includes(p.curve) ? p.curve : defaultCurve) as Curve;
   const flow = bool(p.flow ?? p.animate, false);

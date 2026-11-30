@@ -1,6 +1,6 @@
 import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout } from './types.ts';
 import { shapePath, shapeDetail, textOffset } from './shapes.ts';
-import { effectiveProps, num, resolvePanelStyle, textFont } from './style.ts';
+import { effectiveProps, resolvePanelStyle, size, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
 import { GRID, GROUP_PAD, PANEL_PAD, groupFont, panelHead, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
@@ -132,7 +132,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   }
   for (const dc of L.decor ?? []) {
     const dec = registry.decorations.find((x) => x.name === dc.name);
-    if (dec) out.push(dec.render(dc.value, dc.area, T, { pad: num(d.settings.padding, 24), bounds: B, d }));
+    if (dec) out.push(dec.render(dc.value, dc.area, T, { pad: size(d.settings.padding, 24), bounds: B, d }));
   }
 
   out.push('<g class="groups">');

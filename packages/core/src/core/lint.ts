@@ -242,7 +242,8 @@ function checkProps(
       warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || ` (use one of: ${shown.join(', ')})`}`);
     } else if (BOOLS.includes(k) && !['true', 'false'].includes(v))
       warn(line, `${k} expects true or false, got "${v}"`);
-    else if (NUMBERS.includes(k) && !Number.isFinite(parseFloat(v))) warn(line, `${k} expects a number, got "${v}"`);
+    else if (NUMBERS.includes(k) && !(parseFloat(v) >= 0 && Number.isFinite(parseFloat(v))))
+      warn(line, `${k} expects a number of 0 or more, got "${v}"`);
     else if (k === 'link' && !isSafeLink(v))
       warn(line, `link "${v}" is not rendered: use http(s), mailto, an #anchor or a relative path`);
   }
