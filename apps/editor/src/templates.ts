@@ -189,6 +189,32 @@ git release_flow "Release flow" {
   cherry-pick fix
 }
 
+// a file tree: rules, compact folders, counts, sizes and git status
+treeview repo "Repo" [sort: folders, chevrons, compact, folder-color: $brand, rows: striped] {
+  match *.test.ts [dim]
+  match docs/ [collapsed]
+  services/
+    checkout/
+      main.go: entry point
+      cart.go [modified, size: 6 KB]
+      cart_test.go [added]
+    search/
+      index/
+        query.go [size: 3 KB]
+  web/
+    app/
+      page.tsx [badge: new]
+      page.test.ts
+      ...
+  docs/
+    intro.md
+    api.md
+  scripts/
+    deploy.sh
+  shop.yu [highlight]  # this file
+  package.json
+}
+
 mindmap ideas "Launch plan" [layout: both] {
   **Launch**
     Marketing [pink]
@@ -431,6 +457,52 @@ git flow "main and feature branches" {
   merge fix/cache [tag: v0.1.1]
   merge feature/login [tag: v0.2.0]
   commit "docs"
+}
+`,
+  },
+  {
+    name: 'Project structure',
+    source: `title: Project structure
+subtitle: what lives where, and what this PR touches
+theme: paper
+panels: wrap
+
+treeview layout "acme" [sort: folders, chevrons, compact, counts: all, notes: column] {
+  match **/*.test.ts [dim, icon: test]
+  match node_modules/ [collapsed]
+  match *.{png,svg} [purple]
+  apps/
+    web/
+      src/
+        main.ts: boots the app
+        router.ts
+        ...
+      public/
+        logo.svg
+        hero.png
+  packages/
+    ui/: shared components
+      Button.tsx
+      Button.test.ts
+    config/: lint and tsconfig presets
+      eslint.js
+  node_modules/
+    react/
+  pnpm-workspace.yaml
+  README.md [highlight]
+}
+
+treeview pr "feat: dark mode" [sort: folders, marks: letter, highlight-color: amber, line-color: gray] {
+  src/
+    theme/
+      dark.ts [added, size: +120]
+      tokens.ts [modified, size: +8 −3]
+    old-colors.ts [deleted, size: −64]
+    App.tsx [modified, size: +2 −1]
+  tests/
+    theme.test.ts [added, size: +40]
+  .env [ignored]
+  CHANGELOG.md [modified, highlight]
 }
 `,
   },

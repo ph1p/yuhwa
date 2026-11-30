@@ -17,6 +17,7 @@ import { mindmap } from './mindmap.ts';
 import { gantt } from './gantt.ts';
 import { quadrant } from './quadrant.ts';
 import { kanban } from './kanban.ts';
+import { treeview } from './treeview.ts';
 
 export {
   themes,
@@ -33,6 +34,7 @@ export {
   gantt,
   quadrant,
   kanban,
+  treeview,
 };
 
 export const builtins: YuhwaPlugin[] = [
@@ -50,4 +52,5 @@ export const builtins: YuhwaPlugin[] = [
   gantt,
   quadrant,
   kanban,
+  treeview,
 ];

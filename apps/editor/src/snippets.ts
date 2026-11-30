@@ -102,6 +102,24 @@ export const SNIPPETS: Snippet[] = [
 }`,
   },
   {
+    label: 'File tree',
+    group: 'Panels',
+    id: 'files',
+    text: `treeview {id} "my-app" [sort: folders, chevrons, compact] {
+  match *.test.ts [dim]
+  src/
+    index.ts: entry point
+    components/
+      Button.tsx [added]
+      Button.test.ts
+    util.ts [modified, size: 2 KB]
+  docs/ [collapsed]
+    intro.md
+  package.json
+  README.md [highlight]
+}`,
+  },
+  {
     label: 'Gantt chart',
     group: 'Panels',
     id: 'plan',

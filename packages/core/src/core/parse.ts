@@ -73,6 +73,8 @@ const PANEL_ALIASES: Record<string, string> = {
   mindMap: 'mindmap ID',
   roadmap: 'gantt ID',
   board: 'kanban ID',
+  tree: 'treeview ID',
+  filetree: 'treeview ID',
 };
 
 /** panel kinds by keyword, filled by `use` (see plugin.ts) */

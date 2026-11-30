@@ -30,7 +30,7 @@
 ((line . (identifier) @keyword . [(identifier) (string) (props)])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant"
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"
     "table" "legend" "browser" "terminal" "footer"))
 
 ((line . (identifier) @keyword .)

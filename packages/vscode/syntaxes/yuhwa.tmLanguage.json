@@ -149,7 +149,7 @@
           }
         },
         {
-          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|table|legend|browser|terminal|footer)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[)",
+          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|treeview|table|legend|browser|terminal|footer)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[)",
           "captures": {
             "1": {
               "name": "keyword.control.panel.yuhwa"

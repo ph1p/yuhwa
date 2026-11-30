@@ -1,0 +1,811 @@
+/**
+ * File trees and other outlines as a panel:
+ *
+ *   treeview repo "my-app" [icons: color, sort: folders] {
+ *     match *.test.ts [icon: test, dim]
+ *     src/
+ *       index.ts: entry point
+ *       components/ [collapsed]
+ *         Button.tsx
+ *       util.ts [modified, size: 4 KB]
+ *       ...
+ *     package.json [icon: package]
+ *     README.md [highlight]
+ *   }
+ *
+ * Indentation is the tree, and there may be several top-level entries.
+ * `- ` / `* ` bullets are optional, and so are the `├──`, `│` and `|--`
+ * prefixes `tree` prints, so its output pastes as is. An entry is a folder
+ * when it has children, ends in `/` or says `[folder]`. A `...` / `…` entry
+ * stands for "more files".
+ *
+ * After the name: `: note` or `  # note` adds a note, and a trailing `[props]`
+ * takes a colour, `icon: name | emoji`, `badge: text`, `note: text`,
+ * `size: text`, `collapsed`, `highlight`, `dim`, `folder` / `file`, and a git
+ * status: `added`, `modified`, `deleted`, `renamed`, `ignored`.
+ *
+ * `match <glob> [props]` gives every entry the glob matches those props
+ * (`*`, `**`, `?` and `{a,b}`; a glob with a `/` matches the path, one ending
+ * in `/` only folders). The entry's own props win over a rule's.
+ *
+ * Header options: `icons: color | mono | emoji | none`, `lines: solid |
+ * dashed | dotted | none`, `sort: none | name | folders`, `notes: column |
+ * inline`, `chevrons`, `rows: plain | striped`, `spacing: compact | normal |
+ * relaxed`, `slashes: true | false`, `compact` (folds single-folder chains),
+ * `counts: collapsed | all | none`, `marks: letter | dot | none`, `rollup`,
+ * `depth: N`, `indent: N`, and the colours `folder-color`, `line-color`,
+ * `highlight-color`, `badge-color`, `note-color`.
+ */
+import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
+import { perPass, recolor } from '../core/plugin.ts';
+import type { Box, Props } from '../core/types.ts';
+import { parseProps, serializeProps } from '../core/parse.ts';
+import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import type { Theme } from '../core/theme.ts';
+import { isSafeCss } from '../core/theme.ts';
+
+export interface TreeEntry {
+  /** the name as written, minus prefixes, note and props */
+  text: string;
+  note?: string;
+  tone?: string;
+  icon?: string;
+  badge?: string;
+  /** free text in a right-aligned column, like `4 KB` */
+  size?: string;
+  status?: Status;
+  collapsed: boolean;
+  highlight: boolean;
+  /** drawn faded: generated, vendored or unimportant */
+  dim: boolean;
+  /** `[folder]` / `[file]`; otherwise worked out from children and a trailing `/` */
+  type?: 'folder' | 'file';
+  /** body line of the entry */
+  line: number;
+  children: TreeEntry[];
+}
+
+type Status = 'added' | 'modified' | 'deleted' | 'renamed' | 'ignored';
+const STATUSES: Status[] = ['added', 'modified', 'deleted', 'renamed', 'ignored'];
+const STATUS_TONE: Record<Status, string> = {
+  added: 'green',
+  modified: 'amber',
+  deleted: 'red',
+  renamed: 'blue',
+  ignored: 'gray',
+};
+const STATUS_MARK: Record<Status, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', ignored: '' };
+const FLAGS = ['collapsed', 'highlight', 'dim', 'folder', 'file', ...STATUSES];
+const KEYS = ['color', 'icon', 'badge', 'note', 'size', 'status'];
+
+/** the icons drawn as vector glyphs; anything else in `icon:` is shown as text */
+export const TREE_ICONS: string[] = [
+  'folder',
+  'folder-open',
+  'file',
+  'code',
+  'doc',
+  'image',
+  'config',
+  'lock',
+  'package',
+  'git',
+  'database',
+  'test',
+  'font',
+  'media',
+  'terminal',
+  'yuhwa',
+];
+
+// `│   ├── `, `|-- `, `` `-- ``: what `tree` and hand-drawn trees put before a name
+const PREFIX = /^(?:[ \t │┃┆┊╎]|[├└┣┗╰][─━]*|[|`+\\]-+|\|)*/u;
+const BULLET = /^[-*+]\s+/;
+// `name [props]` at the end of the line: a lone `[id]` is a Next.js folder, not props
+const TRAILING_PROPS = /\s\[([^\]]*)\]\s*$/;
+const NOTE = /(?::\s+|\s+#\s+|:$)/;
+const TREE_SUMMARY = /^\d+ director(?:y|ies)(?:, \d+ files?)?$/;
+const MATCH = /^match\s+(\S+)\s+\[([^\]]*)\]\s*$/;
+const ELLIPSIS = /^(?:\.{3}|…)$/;
+
+interface Rule {
+  re: RegExp;
+  /** the glob has a `/` inside: match the path, not the name */
+  path: boolean;
+  /** the glob ends in `/`: folders only */
+  folders: boolean;
+  props: Props;
+  line: number;
+  glob: string;
+  hits: number;
+}
+
+/** `*`, `**`, `?` and `{a,b}` as a regex over a name or a `/` path */
+export function globToRegExp(glob: string): RegExp {
+  let re = '';
+  let braces = 0;
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === '*') {
+      if (glob[i + 1] === '*') {
+        i++;
+        if (glob[i + 1] === '/') {
+          i++;
+          re += '(?:.*/)?';
+        } else re += '.*';
+      } else re += '[^/]*';
+    } else if (c === '?') re += '[^/]';
+    else if (c === '{') {
+      braces++;
+      re += '(?:';
+    } else if (c === '}' && braces) {
+      braces--;
+      re += ')';
+    } else if (c === ',' && braces) re += '|';
+    else re += c.replace(/[.+^$()|[\]\\{}]/g, '\\$&');
+  }
+  return new RegExp(`^${re + ')'.repeat(braces)}$`, 'i');
+}
+
+const bare = (text: string) => text.replace(/\/$/, '');
+
+function checkProps(props: Props, warn: (msg: string) => void) {
+  for (const k of Object.keys(props))
+    if (!FLAGS.includes(k) && !KEYS.includes(k))
+      warn(`treeview: unknown prop "${k}" (use a colour, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
+  if (props.status && !STATUSES.includes(props.status as Status))
+    warn(`treeview: unknown status "${props.status}" (use one of: ${STATUSES.join(', ')})`);
+  if (props.color && !isSafeCss(props.color)) delete props.color;
+}
+
+function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: string) => void): TreeEntry[] {
+  const roots: TreeEntry[] = [];
+  const stack: { indent: number; node: TreeEntry }[] = [];
+  const rules: Rule[] = [];
+  // the entry's own props and inline note, resolved once the tree is known
+  const own = new Map<TreeEntry, { props: Props; note?: string }>();
+  body.forEach((raw, i) => {
+    if (!raw.trim() || /^\s*#/.test(raw)) return;
+    const rule = raw.trim().match(MATCH);
+    if (rule) {
+      const props = parseProps(rule[2]);
+      checkProps(props, (m) => warn(i, m));
+      const glob = rule[1];
+      rules.push({
+        re: globToRegExp(bare(glob)),
+        path: bare(glob).includes('/'),
+        folders: glob.endsWith('/'),
+        props,
+        line: i,
+        glob,
+        hits: 0,
+      });
+      return;
+    }
+    const prefix = raw.match(PREFIX)![0];
+    let rest = raw.slice(prefix.length);
+    const bullet = rest.match(BULLET);
+    if (bullet) rest = rest.slice(bullet[0].length);
+    rest = rest.trim();
+    if (!rest || TREE_SUMMARY.test(rest)) return;
+    const indent = (prefix + (bullet?.[0] ?? '')).replace(/\t/g, '  ').length;
+
+    let props: Props = {};
+    const pm = rest.match(TRAILING_PROPS);
+    if (pm) {
+      props = parseProps(pm[1]);
+      rest = rest.slice(0, pm.index).trimEnd();
+    }
+    let note: string | undefined;
+    const nm = rest.match(NOTE);
+    if (nm && nm.index! > 0) {
+      note = rest.slice(nm.index! + nm[0].length).trim() || undefined;
+      rest = rest.slice(0, nm.index).trimEnd();
+      // `name [props]: note`
+      const hp = rest.match(TRAILING_PROPS);
+      if (hp && !pm) {
+        props = parseProps(hp[1]);
+        rest = rest.slice(0, hp.index).trimEnd();
+      }
+    }
+    checkProps(props, (m) => warn(i, m));
+    const node: TreeEntry = { text: rest, collapsed: false, highlight: false, dim: false, line: i, children: [] };
+    own.set(node, { props, note });
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    (stack.length ? stack[stack.length - 1].node.children : roots).push(node);
+    stack.push({ indent, node });
+  });
+
+  const resolve = (list: TreeEntry[], dir: string) => {
+    for (const n of list) {
+      const path = dir + bare(n.text);
+      const { props: mine, note } = own.get(n)!;
+      // a type forced by the entry decides which folder-only rules apply
+      const folder =
+        mine.folder === 'true' || (mine.file !== 'true' && (n.children.length > 0 || n.text.endsWith('/')));
+      const props: Props = {};
+      for (const r of rules)
+        if ((!r.folders || folder) && r.re.test(r.path ? path : bare(n.text))) {
+          r.hits++;
+          Object.assign(props, r.props);
+        }
+      // the entry's own type flag replaces a rule's other one
+      if (mine.folder === 'true') delete props.file;
+      if (mine.file === 'true') delete props.folder;
+      // a status written on the entry replaces any a rule gave
+      if (STATUSES.some((s) => mine[s] === 'true') || mine.status) {
+        for (const s of STATUSES) delete props[s];
+        delete props.status;
+      }
+      Object.assign(props, mine);
+      n.note = mine.note ?? note ?? props.note;
+      n.tone = props.color;
+      n.icon = props.icon;
+      n.badge = props.badge;
+      n.size = props.size;
+      n.status = (STATUSES.find((s) => props[s] === 'true') ??
+        (STATUSES.includes(props.status as Status) ? props.status : undefined)) as Status | undefined;
+      n.collapsed = props.collapsed === 'true';
+      n.highlight = props.highlight === 'true';
+      n.dim = props.dim === 'true';
+      n.type = props.folder === 'true' ? 'folder' : props.file === 'true' ? 'file' : undefined;
+      resolve(n.children, path + '/');
+    }
+  };
+  resolve(roots, '');
+  for (const r of rules) if (!r.hits) warn(r.line, `treeview: "match ${r.glob}" matches no entry`);
+  return roots;
+}
+
+/** every entry in reading order */
+function walk(list: TreeEntry[], out: TreeEntry[] = []): TreeEntry[] {
+  for (const n of list) {
+    out.push(n);
+    walk(n.children, out);
+  }
+  return out;
+}
+
+const isFolder = (n: TreeEntry) =>
+  n.type === 'folder' || (n.type !== 'file' && (n.children.length > 0 || n.text.endsWith('/')));
+
+const ext = (base: string) => {
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(dot + 1) : '';
+};
+
+const BY_EXT: Record<string, [string, string]> = {};
+const byExt = (tone: string, icon: string, exts: string) => {
+  for (const e of exts.split(' ')) BY_EXT[e] = [icon, tone];
+};
+byExt('blue', 'code', 'ts tsx mts cts py c cpp');
+byExt('amber', 'code', 'js jsx mjs cjs zig');
+byExt('green', 'code', 'vue');
+byExt('orange', 'code', 'svelte rs swift html');
+byExt('purple', 'code', 'astro kt h cs css');
+byExt('cyan', 'code', 'go');
+byExt('red', 'code', 'java rb');
+byExt('indigo', 'code', 'php lua');
+byExt('pink', 'code', 'scss');
+byExt('green', 'terminal', 'sh bash zsh fish ps1');
+byExt('blue', 'doc', 'md');
+byExt('amber', 'doc', 'mdx');
+byExt('gray', 'doc', 'txt rst');
+byExt('red', 'doc', 'pdf');
+byExt('green', 'doc', 'csv');
+byExt('purple', 'image', 'png jpg jpeg gif webp avif ico');
+byExt('amber', 'image', 'svg');
+byExt('red', 'font', 'woff woff2 ttf otf');
+byExt('pink', 'media', 'mp3 wav ogg flac mp4 mov webm mkv');
+byExt('amber', 'config', 'json');
+byExt('purple', 'config', 'yaml yml');
+byExt('gray', 'config', 'toml ini');
+byExt('orange', 'config', 'xml');
+byExt('slate', 'config', 'env');
+byExt('cyan', 'database', 'sql db sqlite');
+byExt('amber', 'package', 'zip tar gz');
+byExt('pink', 'yuhwa', 'yu yuhwa');
+
+/** folders that hold generated or vendored files get a grey icon */
+const QUIET_FOLDERS = /^(node_modules|dist|build|out|target|coverage|vendor|\.git|\.next|\.nuxt|\.cache|__pycache__)$/;
+
+/** icon and tone for a file by its name */
+function fileIcon(name: string): [string, string | undefined] {
+  const base = bare(name).toLowerCase();
+  if (/(^|\.)lock$|-lock\.(json|yaml)$|^lockfile$/.test(base)) return ['lock', 'gray'];
+  if (/^\.git(ignore|attributes|modules|keep)?$/.test(base)) return ['git', 'orange'];
+  if (/^(package\.json|cargo\.toml|go\.mod|pyproject\.toml|gemfile|composer\.json|pom\.xml|build\.gradle)$/.test(base))
+    return ['package', 'red'];
+  if (/^(dockerfile|makefile|\.env.*|\.editorconfig|\.npmrc|\.prettierrc.*|tsconfig.*\.json)$/.test(base))
+    return ['config', 'slate'];
+  if (/^(readme|license|licence|changelog|contributing)(\..*)?$/.test(base)) return ['doc', 'blue'];
+  if (/\.(test|spec)\.[a-z]+$|^test_.*\.py$|_test\.go$/.test(base)) return ['test', 'green'];
+  return BY_EXT[ext(base)] ?? ['file', undefined];
+}
+
+/** the glyphs, drawn in a 16 × 16 box */
+const PAGE = 'M3.5 1.5h6l3.5 3.5v9.5h-9.5z';
+const FOLD = 'M9.5 1.5v3.5h3.5';
+function glyph(name: string, fill: string, ink: string): string {
+  const line = (d: string) => `<path d="${d}" fill="none" stroke="${ink}"/>`;
+  const page = `<path d="${PAGE}" fill="${fill}" stroke="${ink}"/>${line(FOLD)}`;
+  switch (name) {
+    case 'folder':
+      return `<path d="M1.5 4.5a1 1 0 0 1 1-1h3.6l1.6 1.8h5.8a1 1 0 0 1 1 1v6.7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="${fill}" stroke="${ink}"/>`;
+    case 'folder-open':
+      return (
+        `<path d="M1.5 12.5v-8a1 1 0 0 1 1-1h3.6l1.6 1.8h5a1 1 0 0 1 1 1v1.2" fill="none" stroke="${ink}"/>` +
+        `<path d="M3.4 7.5h11.3l-1.9 6H1.5z" fill="${fill}" stroke="${ink}" stroke-linejoin="round"/>`
+      );
+    case 'code':
+      return page + line('M6.6 8.2l-1.6 1.9 1.6 1.9M9.4 8.2l1.6 1.9-1.6 1.9');
+    case 'doc':
+      return page + line('M5.8 8h4.4M5.8 10.2h4.4M5.8 12.4h2.8');
+    case 'image':
+      return (
+        page +
+        `<path d="M5 13l2.1-2.8 1.5 1.6 1.4-1.8L11.8 13z" fill="${ink}"/><circle cx="6.4" cy="7.8" r="1" fill="${ink}"/>`
+      );
+    case 'config':
+      return (
+        page +
+        line('M5.5 8.6h5M5.5 11.6h5') +
+        `<circle cx="7" cy="8.6" r="1.1" fill="${fill}" stroke="${ink}"/><circle cx="9" cy="11.6" r="1.1" fill="${fill}" stroke="${ink}"/>`
+      );
+    case 'lock':
+      return `<rect x="3.5" y="7" width="9" height="7.5" rx="1.3" fill="${fill}" stroke="${ink}"/>${line('M5.5 7V5a2.5 2.5 0 0 1 5 0v2')}<circle cx="8" cy="10.7" r="1" fill="${ink}"/>`;
+    case 'package':
+      return `<path d="M8 1.8l5.6 3.1v6.2L8 14.2l-5.6-3.1V4.9z" fill="${fill}" stroke="${ink}" stroke-linejoin="round"/>${line('M2.4 4.9L8 8l5.6-3.1M8 8v6.2')}`;
+    case 'git':
+      return (
+        line('M5 5.6v4.8M11 7.6c0 2.4-6 1.6-6 2.8') +
+        [
+          [5, 4],
+          [5, 12],
+          [11, 6],
+        ]
+          .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="${fill}" stroke="${ink}"/>`)
+          .join('')
+      );
+    case 'database':
+      return (
+        `<path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4" fill="${fill}" stroke="${ink}"/>` +
+        `<ellipse cx="8" cy="4" rx="5" ry="2" fill="${fill}" stroke="${ink}"/>` +
+        line('M3 8c0 1.1 2.2 2 5 2s5-.9 5-2')
+      );
+    case 'test':
+      return (
+        `<path d="M6.4 2v4.3L2.9 12.4a1.2 1.2 0 0 0 1 1.8h8.2a1.2 1.2 0 0 0 1-1.8L9.6 6.3V2" fill="${fill}" stroke="${ink}"/>` +
+        line('M5.4 2h5.2M4.6 9.8h6.8')
+      );
+    case 'font':
+      return page + line('M5.5 13l2.5-6 2.5 6M6.4 11h3.2');
+    case 'media':
+      return page + `<path d="M6.6 7.8l4 2.4-4 2.4z" fill="${ink}"/>`;
+    case 'terminal':
+      return (
+        `<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="${fill}" stroke="${ink}"/>` +
+        line('M4.5 6.3l2.2 1.9-2.2 1.9M8.3 10.6h3.2')
+      );
+    case 'yuhwa':
+      return (
+        page +
+        `<circle cx="6.2" cy="9" r="1.2" fill="${ink}"/><circle cx="9.8" cy="11.6" r="1.2" fill="${ink}"/>${line('M7.1 9.7l1.8 1.3')}`
+      );
+    default:
+      return page;
+  }
+}
+
+const EMOJI: Record<string, string> = {
+  folder: '📁',
+  'folder-open': '📂',
+  image: '🖼️',
+  lock: '🔒',
+  package: '📦',
+  database: '🗄️',
+  config: '⚙️',
+  git: '🔀',
+  test: '🧪',
+  font: '🔤',
+  media: '🎬',
+  terminal: '💻',
+};
+
+interface Row {
+  node: TreeEntry;
+  part: string;
+  depth: number;
+  folder: boolean;
+  open: boolean;
+  /** last visible child of its parent: the guide line stops here */
+  last: boolean;
+  parent?: Row;
+  /** a `...` entry: "more files" */
+  more: boolean;
+  label: string;
+  icon: string;
+  iconTone: string | undefined;
+  /** an `icon:` that is not a glyph name: drawn as text */
+  iconText?: string;
+  textW: number;
+  badgeW: number;
+  /** entries under a folder, shown as a pill after its name */
+  count?: string;
+  countW: number;
+  /** the status a folder rolls up from the files under it */
+  rollup?: Status;
+  sizeW: number;
+  y: number;
+  x: number;
+}
+
+function entryParts(nodes: TreeEntry[]): string[] {
+  const counts = new Map<string, number>();
+  for (const n of nodes) counts.set(bare(n.text), (counts.get(bare(n.text)) ?? 0) + 1);
+  return nodes.map((n, i) =>
+    /^[\w.-]+$/.test(bare(n.text)) && counts.get(bare(n.text)) === 1 && !/^n\d+$/.test(bare(n.text))
+      ? bare(n.text)
+      : `n${i + 1}`,
+  );
+}
+
+const num = (v: string | undefined) => (v !== undefined && /^\d+(\.\d+)?$/.test(v) ? Number(v) : undefined);
+const on = (v: string | undefined) => v !== undefined && v !== 'false';
+const pick = <T extends string>(v: string | undefined, values: readonly T[], fallback: T): T =>
+  values.includes(v as T) ? (v as T) : fallback;
+const colorProp = (v: string | undefined) => (v && isSafeCss(v) ? v : undefined);
+const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** the status a folder shows for the changes under it: one kind keeps its colour, a mix reads as modified */
+function rollupOf(n: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> {
+  let set = memo.get(n);
+  if (set) return set;
+  set = new Set();
+  for (const c of n.children) {
+    if (c.status && c.status !== 'ignored') set.add(c.status);
+    for (const s of rollupOf(c, memo)) set.add(s);
+  }
+  memo.set(n, set);
+  return set;
+}
+
+const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
+  const { theme, measure, props } = ctx;
+  const fs = ctx.fs * 0.92;
+  const icons = pick(props.icons, ['color', 'mono', 'emoji', 'none'] as const, 'color');
+  const sort = pick(props.sort, ['none', 'name', 'folders'] as const, 'none');
+  const counts =
+    props.counts === 'true' ? 'all' : pick(props.counts, ['collapsed', 'all', 'none'] as const, 'collapsed');
+  const marks = pick(props.marks, ['letter', 'dot', 'none'] as const, 'letter');
+  const rollup = props.rollup !== 'false' && marks !== 'none';
+  const compact = on(props.compact);
+  const chevrons = on(props.chevrons);
+  const maxDepth = num(props.depth);
+  const folderTone = colorProp(props['folder-color']) ?? 'amber';
+  const rowH = fs * ({ compact: 1.45, relaxed: 2.15 }[props.spacing as string] ?? 1.8);
+  const iconW = icons === 'none' ? 0 : fs * 1.1;
+  const chevW = chevrons ? fs * 0.85 : 0;
+  const gap = icons === 'none' ? 0 : fs * 0.45;
+  // the guide line runs under the middle of the icon
+  const anchor = chevW + (iconW ? iconW / 2 : fs * 0.3);
+  const indent = num(props.indent) ?? anchor + fs * 0.75;
+  const all = walk(roots);
+  const parts = entryParts(all);
+  const partOf = new Map(all.map((n, i) => [n, parts[i]]));
+  const memo = new Map<TreeEntry, Set<Status>>();
+  const sizes = new Map<TreeEntry, number>();
+  const descendants = (n: TreeEntry): number => {
+    let c = sizes.get(n);
+    if (c === undefined) sizes.set(n, (c = n.children.reduce((s, k) => s + 1 + descendants(k), 0)));
+    return c;
+  };
+  const smallFs = fs * 0.7;
+  const pillW = (t: string) => measure(t, smallFs, 600, theme.mono) + fs * 0.8;
+
+  const ordered = (list: TreeEntry[]) => {
+    if (sort === 'none') return list;
+    // `...` stays at the end of its folder
+    const more = (n: TreeEntry) => Number(ELLIPSIS.test(n.text));
+    return [...list].sort(
+      (a, b) =>
+        more(a) - more(b) ||
+        (sort === 'folders' ? Number(isFolder(b)) - Number(isFolder(a)) : 0) ||
+        COLLATOR.compare(a.text, b.text),
+    );
+  };
+  // a folder with nothing to say of its own folds into its only child folder
+  const plain = (n: TreeEntry) =>
+    !n.note && !n.badge && !n.size && !n.status && !n.highlight && !n.dim && !n.icon && !n.tone && !n.collapsed;
+
+  const rows: Row[] = [];
+  const visit = (list: TreeEntry[], depth: number, parent?: Row) => {
+    const sorted = ordered(list);
+    sorted.forEach((top, k) => {
+      let n = top;
+      const closedAt = (e: TreeEntry) => e.collapsed || (maxDepth !== undefined && depth + 1 >= maxDepth);
+      const chain = [bare(n.text)];
+      while (compact && n.children.length === 1 && isFolder(n) && isFolder(n.children[0]) && plain(n) && !closedAt(n)) {
+        n = n.children[0];
+        chain.push(bare(n.text));
+      }
+      const folder = isFolder(n);
+      const more = !folder && ELLIPSIS.test(n.text);
+      const open = folder && !closedAt(n) && n.children.length > 0;
+      let label = more ? '…' : chain.length > 1 ? chain.join('/') + (n.text.endsWith('/') ? '/' : '') : n.text;
+      if (props.slashes === 'false') label = label.replace(/\/$/, '');
+      else if (props.slashes === 'true' && folder && !label.endsWith('/')) label += '/';
+      const [auto, autoTone] = folder
+        ? [open ? 'folder-open' : 'folder', QUIET_FOLDERS.test(bare(n.text)) ? 'gray' : folderTone]
+        : fileIcon(n.text);
+      const iconName = n.icon ?? auto;
+      const glyphName = TREE_ICONS.includes(iconName) ? iconName : undefined;
+      const weight = folder ? 600 : 400;
+      const shown = counts === 'all' || (counts === 'collapsed' && !open);
+      const count = folder && shown && n.children.length ? String(descendants(n)) : undefined;
+      const changes = folder && rollup && !n.status ? rollupOf(n, memo) : undefined;
+      const r: Row = {
+        node: n,
+        part: partOf.get(n)!,
+        depth,
+        folder,
+        open,
+        last: k === sorted.length - 1,
+        parent,
+        more,
+        label,
+        icon: glyphName ?? 'file',
+        iconTone: n.tone ?? (n.status ? STATUS_TONE[n.status] : undefined) ?? (n.icon ? undefined : autoTone),
+        iconText: glyphName ? undefined : n.icon,
+        textW: segsW(parseInline(label), fs, theme.mono, measure, weight),
+        badgeW: n.badge ? measure(n.badge, fs * 0.72, 600, theme.mono) + fs * 0.9 : 0,
+        count,
+        countW: count ? pillW(count) : 0,
+        rollup: changes?.size ? (changes.size === 1 ? [...changes][0] : 'modified') : undefined,
+        sizeW: n.size ? measure(n.size, fs * 0.82, 400, theme.mono) : 0,
+        y: rows.length * rowH,
+        x: depth * indent,
+      };
+      rows.push(r);
+      if (open) visit(n.children, depth + 1, r);
+    });
+  };
+  visit(roots, 0);
+
+  const textX = (r: Row) => (r.more ? r.x + chevW : r.x + chevW + iconW + gap);
+  const badgeX = (r: Row) => textX(r) + r.textW + fs * 0.5;
+  const countX = (r: Row) => (r.badgeW ? badgeX(r) + r.badgeW : textX(r) + r.textW) + fs * 0.45;
+  const nameEnd = (r: Row) => (r.countW ? countX(r) + r.countW : r.badgeW ? badgeX(r) + r.badgeW : textX(r) + r.textW);
+  const inline = props.notes === 'inline';
+  const noteFs = fs * 0.88;
+  let widest = 0;
+  for (const r of rows) widest = Math.max(widest, nameEnd(r));
+  const noteCol = widest + fs * 1.6;
+  const noteX = (r: Row) => (inline ? nameEnd(r) + fs * 0.9 : noteCol);
+  const noteW = (r: Row) => (r.node.note ? segsW(parseInline(r.node.note), noteFs, theme.mono, measure, 400) : 0);
+  const mark = (r: Row) =>
+    marks !== 'none' && ((r.node.status && STATUS_MARK[r.node.status] !== '') || r.rollup !== undefined);
+  const anyMark = rows.some(mark);
+  let contentW = fs * 4;
+  for (const r of rows) contentW = Math.max(contentW, r.node.note ? noteX(r) + noteW(r) : nameEnd(r));
+  const sizeW = Math.max(0, ...rows.map((r) => r.sizeW));
+  const sizeRight = sizeW ? contentW + fs * 1.4 + sizeW : contentW;
+  const markX = sizeRight + fs * 1.2;
+  return {
+    rows,
+    fs,
+    smallFs,
+    noteFs,
+    rowH,
+    icons,
+    marks,
+    iconW,
+    chevW,
+    anchor,
+    textX,
+    badgeX,
+    countX,
+    noteX,
+    sizeRight,
+    markX,
+    mark,
+    w: anyMark ? markX + fs * 0.8 : sizeRight,
+    h: rows.length * rowH,
+  };
+});
+
+const dash = (s: string | undefined) =>
+  s === 'dashed' ? ' stroke-dasharray="4 3"' : s === 'dotted' ? ' stroke-dasharray="1 3" stroke-linecap="round"' : '';
+
+function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
+  if (!roots.length) return '';
+  const T: Theme = ctx.theme;
+  const g = geometry(roots, ctx);
+  const { props } = ctx;
+  const X = (v: number) => box.x + v;
+  const Y = (v: number) => box.y + v;
+  const bands: string[] = [];
+  const guides: string[] = [];
+  const out: string[] = [];
+  const lines = pick(props.lines, ['solid', 'dashed', 'dotted', 'none'] as const, 'solid');
+  const ink = (c: string | undefined, fallback: string) => (c ? inkColor(c, T, fallback) : fallback);
+  const guide = ink(colorProp(props['line-color']), T.edge.stroke);
+  const highlightTone = colorProp(props['highlight-color']);
+  const badgeTone = colorProp(props['badge-color']) ?? 'blue';
+  const noteInk = ink(colorProp(props['note-color']), T.node.sub);
+  const guideStyle = `fill="none" stroke="${guide}" stroke-width="1" stroke-opacity="0.55"${dash(lines)}`;
+  const bandX = f(X(-g.fs * 0.35));
+  const bandW = f(g.w + g.fs * 0.7);
+
+  g.rows.forEach((r, k) => {
+    const n = r.node;
+    const cy = r.y + g.rowH / 2;
+    const row: string[] = [];
+    if (n.highlight) {
+      const tone = n.tone ?? highlightTone;
+      const tc = tone ? T.tone(tone) : undefined;
+      bands.push(
+        `<rect x="${bandX}" y="${f(Y(r.y + 1))}" width="${bandW}" height="${f(g.rowH - 2)}" rx="${f(Math.min(T.radius, g.rowH / 3))}" fill="${tc?.fill ?? T.accent}"${tc ? '' : ' fill-opacity="0.14"'}/>`,
+      );
+    } else if (props.rows === 'striped' && k % 2 === 1)
+      bands.push(
+        `<rect x="${bandX}" y="${f(Y(r.y))}" width="${bandW}" height="${f(g.rowH)}" fill="${T.node.text}" fill-opacity="0.045"/>`,
+      );
+
+    // the guide: down from the parent's icon to the last child, then across to each row
+    if (lines !== 'none' && r.parent) {
+      const px = r.parent.x + g.anchor;
+      const tick = Math.max(px, r.x - g.fs * 0.2);
+      if (r.last) {
+        const top = r.parent.y + g.rowH / 2 + (g.iconW ? g.iconW / 2 + g.fs * 0.1 : g.fs * 0.5);
+        guides.push(`<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
+      } else guides.push(`<path d="M${f(X(px))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
+    }
+
+    if (g.chevW && r.folder) {
+      const cx = X(r.x + g.chevW * 0.45);
+      const s = g.fs * 0.22;
+      const d = r.open
+        ? `M${f(cx - s)},${f(Y(cy) - s / 2)}L${f(cx)},${f(Y(cy) + s / 2)}L${f(cx + s)},${f(Y(cy) - s / 2)}`
+        : `M${f(cx - s / 2)},${f(Y(cy) - s)}L${f(cx + s / 2)},${f(Y(cy))}L${f(cx - s / 2)},${f(Y(cy) + s)}`;
+      row.push(
+        `<path d="${d}" fill="none" stroke="${T.node.sub}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+      );
+    }
+
+    if (g.iconW && !r.more) {
+      const ix = X(r.x + g.chevW);
+      const iy = Y(cy - g.iconW / 2);
+      if (r.iconText || g.icons === 'emoji')
+        row.push(
+          `<text x="${f(ix + g.iconW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.95)}">${esc(r.iconText ?? EMOJI[r.icon] ?? '📄')}</text>`,
+        );
+      else {
+        const mono = g.icons === 'mono';
+        const tc = !mono && r.iconTone ? T.tone(r.iconTone) : undefined;
+        const stroke = mono || !r.iconTone ? T.node.sub : ink(r.iconTone, T.node.sub);
+        const fill = tc?.fill ?? T.node.fill;
+        row.push(
+          `<g transform="translate(${f(ix)},${f(iy)}) scale(${f(g.iconW / 16)})" stroke-width="1.3" stroke-linejoin="round">${glyph(r.icon, fill, stroke)}</g>`,
+        );
+      }
+    }
+
+    const statusInk = n.status ? ink(STATUS_TONE[n.status], T.node.text) : undefined;
+    const text = r.more ? T.node.sub : n.tone ? ink(n.tone, T.node.text) : (statusInk ?? T.node.text);
+    const attrs = [
+      n.status === 'deleted' ? ' text-decoration="line-through"' : '',
+      n.status === 'ignored' ? ' opacity="0.55"' : '',
+      r.folder ? ' font-weight="600"' : '',
+    ].join('');
+    row.push(
+      `<text x="${f(X(g.textX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.fs)}"${attrs} xml:space="preserve">${tspans(parseInline(r.label), { text, sub: T.node.sub, stroke: text }, T)}</text>`,
+    );
+
+    if (n.badge) {
+      const tc = T.tone(n.tone ?? badgeTone);
+      const bx = X(g.badgeX(r));
+      const bh = g.fs * 1.15;
+      row.push(
+        `<rect x="${f(bx)}" y="${f(Y(cy) - bh / 2)}" width="${f(r.badgeW)}" height="${f(bh)}" rx="${f(bh / 2)}" fill="${tc?.fill ?? T.node.fill}" stroke="${tc?.stroke ?? T.node.stroke}"/>` +
+          `<text x="${f(bx + r.badgeW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.72)}" font-weight="600" fill="${tc?.text ?? T.node.text}">${esc(n.badge)}</text>`,
+      );
+    }
+
+    if (r.count) {
+      const cx = X(g.countX(r));
+      const ch = g.fs * 1.05;
+      row.push(
+        `<rect x="${f(cx)}" y="${f(Y(cy) - ch / 2)}" width="${f(r.countW)}" height="${f(ch)}" rx="${f(ch / 2)}" fill="${T.node.sub}" fill-opacity="0.12"/>` +
+          `<text x="${f(cx + r.countW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.smallFs)}" font-weight="600" fill="${T.node.sub}">${r.count}</text>`,
+      );
+    }
+
+    if (n.note)
+      row.push(
+        `<text x="${f(X(g.noteX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.noteFs)}" xml:space="preserve">${tspans(parseInline(n.note), { text: noteInk, sub: noteInk, stroke: noteInk }, T, true)}</text>`,
+      );
+
+    if (n.size)
+      row.push(
+        `<text x="${f(X(g.sizeRight))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="end" font-size="${f(g.fs * 0.82)}" fill="${T.node.sub}">${esc(n.size)}</text>`,
+      );
+
+    if (g.mark(r)) {
+      const status = n.status ?? r.rollup!;
+      const color = ink(STATUS_TONE[status], T.node.text);
+      if (g.marks === 'dot' || !n.status)
+        row.push(`<circle cx="${f(X(g.markX))}" cy="${f(Y(cy))}" r="${f(g.fs * 0.22)}" fill="${color}"/>`);
+      else
+        row.push(
+          `<text x="${f(X(g.markX))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.85)}" font-weight="700" fill="${color}">${STATUS_MARK[status]}</text>`,
+        );
+    }
+    out.push(n.dim ? `<g opacity="0.45">${row.join('')}</g>` : row.join(''));
+  });
+  return bands.join('') + guides.join('') + out.join('');
+}
+
+export const treeviewKind: PanelKind<TreeEntry[]> = {
+  name: 'treeview',
+  guide:
+    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of `tree` output are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` or `name  # note` adds a note. Trailing props: a colour, `icon: ' +
+    TREE_ICONS.join('|') +
+    '|<emoji>`, `badge: text`, `size: text`, `collapsed`, `highlight`, `dim`, `added|modified|deleted|renamed|ignored`. `match <glob> [props]` gives every matching entry those props (`*`, `**`, `?`, `{a,b}`; a trailing `/` matches folders only).',
+  syntax:
+    'treeview id "Title" [icons: color] { match *.test.ts [dim]\\n  src/\\n  index.ts: entry\\n  util.ts [modified] }',
+  options: {
+    icons: ['color', 'mono', 'emoji', 'none'],
+    lines: ['solid', 'dashed', 'dotted', 'none'],
+    sort: ['none', 'name', 'folders'],
+    notes: ['column', 'inline'],
+    chevrons: ['true', 'false'],
+    rows: ['plain', 'striped'],
+    spacing: ['compact', 'normal', 'relaxed'],
+    slashes: ['true', 'false'],
+    compact: ['true', 'false'],
+    counts: ['collapsed', 'all', 'none'],
+    marks: ['letter', 'dot', 'none'],
+    rollup: ['true', 'false'],
+    depth: [],
+    indent: [],
+    'folder-color': [],
+    'line-color': [],
+    'highlight-color': [],
+    'badge-color': [],
+    'note-color': [],
+  },
+  parse: parseTreeview,
+  measure(roots, ctx) {
+    if (!roots.length) return { w: 0, h: 0 };
+    const g = geometry(roots, ctx);
+    return { w: g.w, h: g.h };
+  },
+  render: renderTreeview,
+  parts(roots) {
+    const all = walk(roots);
+    return entryParts(all).map((id, i) => ({
+      id,
+      label: all[i].text,
+      kind: isFolder(all[i]) ? 'folder' : 'file',
+      tone: all[i].tone,
+    }));
+  },
+  editPart: recolor((body, id, tone, roots) => {
+    const all = walk(roots);
+    const n = all[entryParts(all).indexOf(id)];
+    if (!n) return null;
+    const out = [...body];
+    const line = body[n.line];
+    const m = line.match(TRAILING_PROPS);
+    const { color: _, ...rest } = m ? parseProps(m[1]) : {};
+    const props = serializeProps(tone ? { color: tone, ...rest } : rest);
+    out[n.line] = (m ? line.slice(0, m.index) : line.trimEnd()) + (props ? ` [${props}]` : '');
+    return out;
+  }),
+};
+
+export const treeview: YuhwaPlugin = {
+  name: 'treeview',
+  panels: [treeviewKind],
+};
