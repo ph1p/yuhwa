@@ -31,8 +31,7 @@
 ((line . (identifier) @keyword . [(identifier) (string) (props)])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"
-    "table" "legend" "browser" "terminal" "footer"))
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"))
 
 ((line . (identifier) @keyword .)
   (#eq? @keyword "layout"))

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vsctm from 'vscode-textmate';
 import oniguruma from 'vscode-oniguruma';
-import { KNOWN_SETTINGS } from 'yuhwa';
+import { KNOWN_SETTINGS, PANELS } from 'yuhwa';
 
 const require = createRequire(import.meta.url);
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -226,4 +226,19 @@ test('labels end before trailing classes and props; quoted // is text; glued arr
   assert.match(scopeOf(t, 1, '// note')!, /comment/);
   assert.match(scopeOf(t, 2, '->')!, /keyword.operator.arrow/);
   assert.equal(scopeOf(t, 3, '-'), undefined);
+});
+
+test('the grammars name exactly the registered panels', () => {
+  const panels = [...PANELS.keys()].sort();
+  const tm = read('syntaxes/yuhwa.tmLanguage.json').match(/\^\\\\s\*\((sequence\|[^)]*)\)/)![1];
+  assert.deepEqual(tm.split('|').sort(), panels);
+  const scm = readFileSync(new URL('../../zed/languages/yuhwa/highlights.scm', import.meta.url), 'utf8');
+  const words = scm
+    .match(/"group" "def"[^)]*/)![0]
+    .match(/"[\w-]+"/g)!
+    .map((w) => w.slice(1, -1));
+  assert.deepEqual(
+    words.filter((w) => !['group', 'def', 'theme', 'import', 'export', 'layout'].includes(w)).sort(),
+    panels,
+  );
 });
