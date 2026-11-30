@@ -292,7 +292,10 @@ function findQuoted(code: string, q: string, props: boolean): number {
   const re = new RegExp(`(?<![\\w-])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g');
   let first = -1;
   for (const m of code.matchAll(re)) {
-    const depth = [...code.slice(0, m.index)].reduce((n, c) => n + (c === '[' ? 1 : c === ']' ? -1 : 0), 0);
+    const depth = code
+      .slice(0, m.index)
+      .split('')
+      .reduce((n, c) => n + (c === '[' ? 1 : c === ']' ? -1 : 0), 0);
     if (props && depth > 0) return m.index;
     if (first < 0) first = m.index;
   }

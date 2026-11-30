@@ -1364,7 +1364,7 @@ function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, me
       decl: g,
       depth: depth(gid),
       ...box,
-      ...(head ?? {}),
+      ...head,
       style: resolveGroupStyle({ ...g, props: effectiveProps(d, g) }, theme),
     });
   }
