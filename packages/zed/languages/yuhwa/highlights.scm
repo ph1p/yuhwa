@@ -8,6 +8,7 @@
 (color) @constant
 (url) @link_uri
 (variable) @variable
+(escape) @string.escape
 (class_name) @type
 (arrow) @operator
 (divider) @punctuation.special
@@ -23,6 +24,10 @@
 
 ; a -> b: label text
 (label (identifier) @string)
+
+; $size = 5 defines a variable, the = is not an edge
+((line . (variable) . (arrow) @punctuation.delimiter)
+  (#eq? @punctuation.delimiter "="))
 
 ; title: Shop, revenue: 23
 (line . (identifier) @property . (label))

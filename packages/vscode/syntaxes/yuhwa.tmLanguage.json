@@ -190,7 +190,7 @@
           }
         },
         {
-          "match": "^\\s*(\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?)(?=\\s*(?:\\s//.*)?$)",
+          "match": "^\\s*(\\$[A-Za-z_]\\w*)\\s*([:=])\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?)(?=\\s*(?:\\s//.*)?$)",
           "captures": {
             "1": {
               "name": "variable.other.constant.declaration.yuhwa"
@@ -474,11 +474,15 @@
     "variable": {
       "patterns": [
         {
-          "match": "\\$\\{[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*\\}",
+          "match": "\\$\\$",
+          "name": "constant.character.escape.yuhwa"
+        },
+        {
+          "match": "\\$\\{[A-Za-z_]\\w*\\}",
           "name": "variable.other.constant.yuhwa"
         },
         {
-          "match": "\\$[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*",
+          "match": "\\$[A-Za-z_]\\w*",
           "name": "variable.other.constant.yuhwa"
         }
       ]
@@ -526,6 +530,9 @@
     },
     "inline": {
       "patterns": [
+        {
+          "include": "#variable"
+        },
         {
           "match": "(\\[\\[)(?:(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\\d{2,3})?)(:)\\s?)?(.+?)(\\]\\])",
           "name": "meta.chip.yuhwa",

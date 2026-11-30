@@ -14,6 +14,7 @@
  */
 
 const IDENT = /[\p{L}_][\p{L}\p{N}_]*(-[\p{L}\p{N}_]+)*/;
+const VAR = /[A-Za-z_][A-Za-z0-9_]*/;
 
 export default grammar({
   name: 'yuhwa',
@@ -47,6 +48,7 @@ export default grammar({
         $.number,
         $.color,
         $.variable,
+        $.escape,
         $.class_name,
         $.url,
         $.divider,
@@ -71,7 +73,11 @@ export default grammar({
 
     class_name: () => token(seq('.', IDENT)),
 
-    variable: () => token(choice(seq('$', IDENT), seq('${', IDENT, '}'))),
+    // names as the yuhwa parser reads them: ASCII, no hyphen, so `$brand-color` is `$brand` then text
+    variable: () => token(choice(seq('$', VAR), seq('${', VAR, '}'))),
+
+    // `$$` writes a literal `$`
+    escape: () => '$$',
 
     string: () => token(choice(/"([^"\\\n]|\\.)*"?/, /'([^'\\\n]|\\.)*'?/)),
 

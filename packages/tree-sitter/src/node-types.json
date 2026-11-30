@@ -32,6 +32,10 @@
           "named": true
         },
         {
+          "type": "escape",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -104,6 +108,10 @@
         },
         {
           "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
           "named": true
         },
         {
@@ -199,6 +207,10 @@
         },
         {
           "type": "emphasis",
+          "named": true
+        },
+        {
+          "type": "escape",
           "named": true
         },
         {
@@ -323,6 +335,10 @@
   },
   {
     "type": "emphasis",
+    "named": true
+  },
+  {
+    "type": "escape",
     "named": true
   },
   {

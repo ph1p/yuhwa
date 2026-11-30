@@ -242,3 +242,12 @@ test('the grammars name exactly the registered panels', () => {
     panels,
   );
 });
+
+test('variables are named as the parser reads them', async () => {
+  const t = await tokens(['$x = 5', 'a: costs $$ and $brand-color'].join('\n'));
+  assert.match(scopeOf(t, 0, '$x')!, /variable.other.constant.declaration/);
+  assert.match(scopeOf(t, 1, '$$')!, /constant.character.escape/);
+  // the parser stops a name at `-`: `$brand-color` is `$brand` then text
+  assert.match(scopeOf(t, 1, '$brand')!, /variable.other.constant/);
+  assert.ok(!t[1].some(([text]) => text.includes('$brand-')), 'the name runs past the hyphen');
+});

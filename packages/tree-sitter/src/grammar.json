@@ -218,6 +218,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "escape"
+        },
+        {
+          "type": "SYMBOL",
           "name": "class_name"
         },
         {
@@ -317,7 +321,7 @@
               },
               {
                 "type": "PATTERN",
-                "value": "[\\p{L}_][\\p{L}\\p{N}_]*(-[\\p{L}\\p{N}_]+)*"
+                "value": "[A-Za-z_][A-Za-z0-9_]*"
               }
             ]
           },
@@ -330,7 +334,7 @@
               },
               {
                 "type": "PATTERN",
-                "value": "[\\p{L}_][\\p{L}\\p{N}_]*(-[\\p{L}\\p{N}_]+)*"
+                "value": "[A-Za-z_][A-Za-z0-9_]*"
               },
               {
                 "type": "STRING",
@@ -340,6 +344,10 @@
           }
         ]
       }
+    },
+    "escape": {
+      "type": "STRING",
+      "value": "$$"
     },
     "string": {
       "type": "TOKEN",
