@@ -188,10 +188,6 @@
           "value": ","
         },
         {
-          "type": "STRING",
-          "value": "="
-        },
-        {
           "type": "SYMBOL",
           "name": "punctuation"
         }
@@ -375,7 +371,7 @@
     },
     "arrow": {
       "type": "PATTERN",
-      "value": "<?(--|-|\\.\\.|==|=)>"
+      "value": "<?(--|-|\\.\\.|==|=)>?"
     },
     "punctuation": {
       "type": "TOKEN",

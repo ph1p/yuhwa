@@ -38,7 +38,7 @@ export default grammar({
 
     property: ($) => seq(field('name', $.identifier), ':'),
 
-    _token: ($) => choice($._value, $.props, $.arrow, '{', '}', '(', ')', ',', '=', $.punctuation),
+    _token: ($) => choice($._value, $.props, $.arrow, '{', '}', '(', ')', ',', $.punctuation),
 
     _value: ($) =>
       choice(
@@ -82,7 +82,8 @@ export default grammar({
 
     color: () => /#[0-9a-fA-F]{3,8}/,
 
-    arrow: () => /<?(--|-|\.\.|==|=)>/,
+    // as the yuhwa lexer reads them: `->`, `<->`, `--`, `<-`, `..>`, `==`, `=` …
+    arrow: () => /<?(--|-|\.\.|==|=)>?/,
 
     // any other character, so stray input never breaks the line
     punctuation: () => token(prec(-1, /[^\s]/)),
