@@ -50,9 +50,13 @@ export interface MdResult {
 
 const COMMENT_OPEN = /^<!--\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
 const FENCE_OPEN = /^(```+|~~~+)\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
-const IMAGE_LINE = /^(!\[[^\]]*\]\([^)]*\.svg\)|<picture>.*<\/picture>)\s*$/;
+function imageRef(name: string, lightPath: string, darkPath?: string): string {
+  if (darkPath)
+    return `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
+  return `![${name}](${lightPath})`;
+}
 
-export function findBlocks(md: string, baseName = 'diagram'): MdBlock[] {
+export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'): MdBlock[] {
   const lines = md.split('\n');
   const blocks: MdBlock[] = [];
   const used = new Set<string>();
@@ -83,7 +87,10 @@ export function findBlocks(md: string, baseName = 'diagram'): MdBlock[] {
     // generated image: next non-blank line
     let k = j + 1;
     while (k < lines.length && lines[k].trim() === '' && k <= j + 1) k++;
-    if (k < lines.length && IMAGE_LINE.test(lines[k].trim())) b.image = [k, k];
+    const candidate = lines[k]?.trim();
+    const path = joinPath(outDir, `${n}.svg`);
+    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, joinPath(outDir, `${n}.dark.svg`)))
+      b.image = [k, k];
     blocks.push(b);
     i = j;
   }
@@ -94,7 +101,7 @@ const joinPath = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') +
 
 export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   const outDir = opts.outDir ?? 'diagrams';
-  const blocks = findBlocks(md, opts.baseName);
+  const blocks = findBlocks(md, opts.baseName, outDir);
   const lines = md.split('\n');
   const files: MdResult['files'] = [];
   const diagnostics: MdResult['diagnostics'] = [];
@@ -106,12 +113,12 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
       diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
     const lightPath = joinPath(outDir, `${b.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
-    let ref = `![${b.name}](${lightPath})`;
+    let ref = imageRef(b.name, lightPath);
     if (opts.dark) {
       const dark = render(b.source, { ...io, theme: 'midnight' });
       const darkPath = joinPath(outDir, `${b.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
-      ref = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${b.name}" src="${lightPath}"></picture>`;
+      ref = imageRef(b.name, lightPath, darkPath);
     }
     const replacement: string[] = [];
     if (b.kind === 'fence' && !opts.keepFences) replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');

@@ -27,6 +27,7 @@ import {
   type PanelPart,
   type PartEdit,
 } from 'yuhwa';
+import { SourceTyping, SaveQueue } from './editing.ts';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
@@ -90,7 +91,6 @@ let current = MAIN;
 const histories = new Map<string, { undo: string[]; redo: string[] }>();
 const serverMode = new URLSearchParams(location.search).has('server');
 let serverFiles: Record<string, string> = {};
-let dirty = false;
 
 // ---- helpers ------------------------------------------------------------------
 
@@ -1050,6 +1050,7 @@ function pushUndo(prev: string) {
 
 function setSource(next: string, recordUndo = true) {
   if (next === source) return;
+  typing.end();
   if (recordUndo) pushUndo(source);
   source = next;
   const st = ta.scrollTop;
@@ -1070,9 +1071,9 @@ function commitLayout() {
 
 let saveTimer = 0;
 function persist() {
-  dirty = true;
   files[current] = source;
   if (serverMode) {
+    saves.changed();
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(save, 500);
   } else {
@@ -1084,16 +1085,17 @@ function persist() {
   }
 }
 
-async function save() {
-  if (!serverMode) return;
-  files[current] = source;
-  // the server writes only the files whose text changed
+const saves = new SaveQueue(async () => {
   const res = await fetch('/api/source', { method: 'PUT', body: JSON.stringify({ files }) });
-  if (res.ok) {
-    dirty = false;
-    const { written = [] } = (await res.json()) as { written?: string[] };
-    status(written.length ? `saved ${written.join(', ')}` : 'saved');
-  } else status('save failed');
+  if (!res.ok) throw new Error('save failed');
+  const { written = [] } = (await res.json()) as { written?: string[] };
+  return written.length ? `saved ${written.join(', ')}` : 'saved';
+}, status);
+
+function save() {
+  if (!serverMode) return;
+  clearTimeout(saveTimer);
+  return saves.save();
 }
 
 // ---- dragging -----------------------------------------------------------------
@@ -1604,7 +1606,7 @@ function currentScale(): number {
 saveBtn.hidden = !serverMode;
 saveBtn.onclick = () => void save();
 window.addEventListener('beforeunload', (e) => {
-  if (serverMode && dirty) e.preventDefault();
+  if (serverMode && saves.dirty) e.preventDefault();
 });
 window.addEventListener('resize', () => zoom || rebuild(false));
 document.addEventListener('keyup', (e) => {
@@ -1619,20 +1621,15 @@ window.addEventListener('blur', () => {
 
 // ---- textarea -----------------------------------------------------------------
 
-let typingTimer = 0;
-let typingBase: string | null = null;
-ta.addEventListener('input', () => {
-  if (typingBase === null) typingBase = source;
-  clearTimeout(typingTimer);
-  typingTimer = window.setTimeout(() => {
-    const prev = typingBase!;
-    typingBase = null;
-    source = ta.value;
-    pushUndo(prev);
+const typing = new SourceTyping(
+  (next, startGroup) => {
+    if (startGroup) pushUndo(source);
+    source = next;
     persist();
-    rebuild(true);
-  }, 150);
-});
+  },
+  () => rebuild(true),
+);
+ta.addEventListener('input', () => typing.input(ta.value));
 ta.addEventListener('click', selectFromCaret);
 ta.addEventListener('keyup', (e) => {
   if (/^(Arrow|Page|Home|End)/.test(e.key)) selectFromCaret();
@@ -1718,6 +1715,7 @@ const lsp = attachLsp({
 function switchTo(name: string) {
   if (name === current || !(name in files)) return;
   files[current] = source;
+  typing.end();
   histories.set(current, { undo: undoStack, redo: redoStack });
   current = name;
   source = files[name];
@@ -1763,6 +1761,7 @@ function renameFile(old: string) {
   if (!next || next === old) return;
   if (next in files) return status(`${next} exists`);
   files[current] = source;
+  typing.end();
   const text = files[old];
   delete files[old];
   files[next] = text;
@@ -1999,7 +1998,6 @@ async function boot() {
   ta.value = source;
   renderTabs();
   rebuild(true);
-  dirty = false;
 }
 
 /** `#src=` holds one file, `#files=` several; false when the hash has neither */
@@ -2018,6 +2016,7 @@ function loadHash(): boolean {
 }
 
 function loadFiles(state: { files: Record<string, string>; current?: string }) {
+  typing.end();
   files = Object.keys(state.files ?? {}).length ? { ...state.files } : { [MAIN]: SAMPLE };
   current = state.current && state.current in files ? state.current : Object.keys(files)[0];
   source = files[current];
@@ -2029,9 +2028,8 @@ void boot();
 
 // a second "Open in editor" link opened in this tab only changes the hash
 addEventListener('hashchange', () => {
-  if (!loadHash()) return;
+  if (serverMode || !loadHash()) return;
   ta.value = source;
   renderTabs();
   rebuild(true);
-  dirty = false;
 });

@@ -104,7 +104,8 @@ const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as ty
 export class YuhwaDiagram extends Base {
   static observedAttributes: string[] = ['theme', 'src'];
   #source: string | null = null;
-  #fetched = '';
+  #fetched: string | null = null;
+  #request = 0;
   #file: string | undefined;
   #files: Record<string, string> = {};
 
@@ -112,6 +113,7 @@ export class YuhwaDiagram extends Base {
     return this.#source ?? '';
   }
   set source(v: string) {
+    this.#request++;
     this.#source = v;
     this.#draw();
   }
@@ -129,18 +131,25 @@ export class YuhwaDiagram extends Base {
 
   #update() {
     const src = this.getAttribute('src');
-    if (!src || src === this.#fetched) return this.#draw();
+    if (src === this.#fetched) return this.#draw();
+    const request = ++this.#request;
     this.#fetched = src;
+    if (!src) return this.#draw();
     const url = new URL(src, location.href);
     // same origin: work with the path so `import "../x"` stays on this site
     const file = url.origin === location.origin ? url.pathname : url.href;
     fetchText(url.href)
       .then(async (t) => {
-        this.#files = await fetchImports(t, file);
+        if (request !== this.#request) return;
+        const files = await fetchImports(t, file);
+        if (request !== this.#request) return;
+        this.#files = files;
         this.#file = file;
         this.source = t;
       })
-      .catch((e: Error) => this.#fail(e.message));
+      .catch((e: Error) => {
+        if (request === this.#request) this.#fail(e.message);
+      });
   }
 
   #draw() {

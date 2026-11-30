@@ -9,7 +9,7 @@
     "docs:dev": "pnpm build && pnpm --filter @yuhwa/docs dev",
     "docs:build": "pnpm build && pnpm --filter @yuhwa/docs build",
     "docs:preview": "pnpm --filter @yuhwa/docs preview",
-    "test": "pnpm --filter yuhwa --filter ./packages/vscode test",
+    "test": "pnpm --filter yuhwa --filter ./packages/vscode --filter @yuhwa/editor test",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "fmt": "oxfmt",

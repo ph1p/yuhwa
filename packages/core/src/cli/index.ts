@@ -6,10 +6,11 @@ import { dirname, join, resolve, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { render, toSource, THEME_NAMES } from '../index.ts';
-import { findBlocks, processMarkdown, replaceBlockSource } from '../markdown.ts';
+import { findBlocks, processMarkdown } from '../markdown.ts';
 import { GUIDE } from '../core/guide.ts';
 import { serve, encodeSource } from './server.ts';
 import { VERSION } from '../version.ts';
+import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
 
 const HELP = `yuhwa — diagrams that look good and stay where you put them
@@ -196,17 +197,6 @@ function cmdEdit(a: Args) {
     const text = readFileSync(file, 'utf8');
     return isMd ? findBlocks(text)[blockIdx].source : text;
   };
-  const writeSource = (src: string) => {
-    if (!isMd) return writeFileSync(file, src);
-    const md = replaceBlockSource(readFileSync(file, 'utf8'), blockIdx, src);
-    const res = processMarkdown(md, { baseName: basename(file, extname(file)).toLowerCase() });
-    for (const f of res.files) {
-      mkdirSync(dirname(join(base, f.path)), { recursive: true });
-      writeFileSync(join(base, f.path), f.svg);
-    }
-    writeFileSync(file, res.markdown);
-  };
-
   const mainName = isMd ? `${basename(file)} #${blockIdx}` : basename(file);
   const loaded = new Set<string>();
 
@@ -240,18 +230,7 @@ function cmdEdit(a: Args) {
         req.on('end', () => {
           try {
             const j = JSON.parse(body) as { source?: string; files?: Record<string, string> };
-            if (typeof j.source === 'string') writeSource(j.source);
-            const written: string[] = [];
-            for (const [name, text] of Object.entries(j.files ?? {})) {
-              if (name === mainName) {
-                if (text !== readSource()) (writeSource(text), written.push(name));
-                continue;
-              }
-              // only files the editor was handed may be written back
-              if (!loaded.has(name)) throw new Error(`${name} is not part of this diagram`);
-              const p = join(base, name);
-              if (!existsSync(p) || readFileSync(p, 'utf8') !== text) (writeFileSync(p, text), written.push(name));
-            }
+            const written = saveEditorFiles(file, mainName, isMd ? blockIdx : undefined, loaded, j);
             res.end(JSON.stringify({ ok: true, written }));
           } catch (e) {
             res.statusCode = 400;

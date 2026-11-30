@@ -17,6 +17,29 @@ test('processing is idempotent', () => {
   assert.equal(processMarkdown(once).markdown, once);
 });
 
+test('processing leaves adjacent author images and pictures intact', () => {
+  for (const image of [
+    '![Logo](logo.svg)',
+    '![checkout](icons/logo.svg)',
+    '![checkout](icons/checkout.svg)',
+    '<picture><img src="logo.png"></picture>',
+  ]) {
+    const md = MD.replace('text', image);
+    const result = processMarkdown(md).markdown;
+    assert.ok(result.endsWith('\n\n' + image + '\n'));
+    assert.equal(processMarkdown(result).markdown, result);
+  }
+});
+
+test('generated references in custom directories can switch dark mode', () => {
+  const dark = processMarkdown(MD, { dark: true, outDir: 'assets', keepFences: true }).markdown;
+  assert.equal(processMarkdown(dark, { dark: true, outDir: 'assets', keepFences: true }).markdown, dark);
+  assert.equal(
+    processMarkdown(dark, { outDir: 'assets' }).markdown,
+    processMarkdown(MD, { outDir: 'assets' }).markdown,
+  );
+});
+
 test('dark variant uses <picture>', () => {
   const r = processMarkdown(MD, { dark: true });
   assert.equal(r.files.length, 2);

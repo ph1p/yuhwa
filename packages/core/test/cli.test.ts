@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { saveEditorFiles } from '../src/cli/save.ts';
 
 const CLI = join(import.meta.dirname, '../src/cli/index.ts');
 const run = (args: string[], input = '') => spawnSync(process.execPath, [CLI, ...args], { input, encoding: 'utf8' });
@@ -55,6 +56,22 @@ test('cli: imports read only .yuhwa files', () => {
     const r = run(['check', join(dir, 'bad.yuhwa')]);
     assert.equal(r.status, 1);
     assert.doesNotMatch(r.stdout + r.stderr, /abc/);
+  });
+});
+
+test('editor saves render Markdown with the updated imports even when only the import changes', () => {
+  withDir((dir) => {
+    const file = join(dir, 'guide.md');
+    const mainName = 'guide.md #0';
+    const source = 'import "./shared.yuhwa"\na -> db';
+    writeFileSync(file, ['~~~yuhwa example', source, '~~~'].join('\n'));
+    writeFileSync(join(dir, 'shared.yuhwa'), 'export db "Before"');
+    for (const label of ['First edit', 'Second edit']) {
+      saveEditorFiles(file, mainName, 0, new Set(['shared.yuhwa']), {
+        files: { [mainName]: source, 'shared.yuhwa': `export db "${label}"` },
+      });
+      assert.ok(readFileSync(join(dir, 'diagrams/example.svg'), 'utf8').includes(label));
+    }
   });
 });
 
