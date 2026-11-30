@@ -675,365 +675,296 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     gen = was;
   };
 
-  const statement = (raw: string, li: number): void => {
-    const top = stack[stack.length - 1];
+  // ---- lines inside a block ----
 
-    // node body: verbatim lines until a line that is only "}"
-    if (top?.kind === 'body') {
-      if (raw.trim() === '}') {
-        stack.pop();
-        const n = d.nodes.get(top.id!)!;
-        n.body = dedent(top.lines!);
-        n.bodyLines = [top.start!, li];
-      } else top.lines!.push(raw);
+  /** node body: verbatim lines until a line that is only "}" */
+  const bodyLine = (top: Ctx, raw: string, li: number): void => {
+    if (raw.trim() === '}') {
+      stack.pop();
+      const n = d.nodes.get(top.id!)!;
+      n.body = dedent(top.lines!);
+      n.bodyLines = [top.start!, li];
+    } else top.lines!.push(raw);
+  };
+
+  /** panel body: verbatim too, handed to the panel plugin on close */
+  const panelLine = (top: Ctx, raw: string, li: number): void => {
+    if (raw.trim() === '}') {
+      stack.pop();
+      const p = top.panel!;
+      const lead = top.lines!.findIndex((l) => l.trim());
+      p.body = dedent(top.lines!);
+      p.lines = [top.start!, li];
+      p.data = PANELS.get(p.kind)!.parse(p.body, p.props, (i, msg) =>
+        warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
+      );
+    } else top.lines!.push(raw.slice(0, lex(raw).codeEnd).trimEnd()); // plugins never see comments
+  };
+
+  /** theme body: `key: value` lines */
+  const themeBodyLine = (top: Ctx, raw: string, li: number): void => {
+    const code = raw.slice(0, lex(raw).codeEnd).trim();
+    if (!code) return;
+    if (code === '}') {
+      stack.pop();
+      defineTheme(top.id!, top.props!, top.start!);
       return;
     }
+    const m = code.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
+    if (!m)
+      return void warn(li, `Expected "key: value" in theme ${top.id} (keys: ${THEME_KEY_NAMES.join(', ')})`, 'error');
+    themeProp(top.props!, m[1].toLowerCase(), unquote(m[2].trim()), li);
+  };
 
-    // panel body: verbatim too, handed to the panel plugin on close
-    if (top?.kind === 'panel') {
-      if (raw.trim() === '}') {
-        stack.pop();
-        const p = top.panel!;
-        const lead = top.lines!.findIndex((l) => l.trim());
-        p.body = dedent(top.lines!);
-        p.lines = [top.start!, li];
-        p.data = PANELS.get(p.kind)!.parse(p.body, p.props, (i, msg) =>
-          warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
-        );
-      } else top.lines!.push(raw.slice(0, lex(raw).codeEnd).trimEnd()); // plugins never see comments
+  const layoutLine = (raw: string, li: number): void => {
+    const code = raw.slice(0, lex(raw).codeEnd).trim();
+    if (!code) return;
+    if (code.startsWith('}')) {
+      stack.pop();
+      d.layoutBlock![1] = li;
       return;
     }
+    layoutLines.set(code.split(/\s+/)[0], li);
+    parseLayoutLine(code, li, d, warn);
+  };
 
-    // theme body: `key: value` lines
-    if (top?.kind === 'theme') {
-      const code = raw.slice(0, lex(raw).codeEnd).trim();
-      if (!code) return;
-      if (code === '}') {
-        stack.pop();
-        defineTheme(top.id!, top.props!, top.start!);
-        return;
-      }
-      const m = code.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
-      if (!m)
-        return void warn(li, `Expected "key: value" in theme ${top.id} (keys: ${THEME_KEY_NAMES.join(', ')})`, 'error');
-      themeProp(top.props!, m[1].toLowerCase(), unquote(m[2].trim()), li);
-      return;
+  // ---- statements ----
+
+  const closeBlock = (li: number): void => {
+    if (!stack.length) warn(li, 'Unmatched "}"', 'error');
+    else stack.pop();
+    lastDecl = null;
+  };
+
+  /** import "./shared.yuhwa"  |  import { api, db as store, .svc } from "./shared.yuhwa" */
+  const importStmt = (t: Tok[], li: number, selective: boolean): void => {
+    if (stack.length) warn(li, 'import must be at the top level', 'error');
+    else if (!t[1]) warn(li, 'import needs a path: import "./shared.yuhwa"', 'error');
+    else if (!selective) {
+      if (t.length > 2) warn(li, `Unexpected "${t[2].value}" after import path`, 'error');
+      importFile(t[1].value, li);
+    } else {
+      const names = readImportList(t, li, warn);
+      if (names) importFile(names.path, li, names.names);
     }
+  };
 
-    if (top?.kind === 'layout') {
-      const code = raw.slice(0, lex(raw).codeEnd).trim();
-      if (!code) return;
-      if (code.startsWith('}')) {
-        stack.pop();
-        d.layoutBlock![1] = li;
-        return;
-      }
-      layoutLines.set(code.split(/\s+/)[0], li);
-      parseLayoutLine(code, li, d, warn);
-      return;
-    }
-
-    const { tokens, codeEnd } = lex(raw);
-    if (!tokens.length) return;
-    const t = tokens;
-
-    // habits from Mermaid: say what to write instead of misreading the line
-    const foreign = /^\s*%%/.test(raw)
-      ? 'Comments start with # or //'
-      : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
-        ? 'Edge labels go after a colon: a -> b: label'
-        : undefined;
-    if (foreign) {
-      warn(li, foreign, 'error');
-      return;
-    }
-
-    if (t[0].kind === 'punct' && t[0].value === '}') {
-      if (!stack.length) warn(li, 'Unmatched "}"', 'error');
-      else stack.pop();
-      lastDecl = null;
-      return;
-    }
-
-    // import "./shared.yuhwa"  |  import { api, db as store, .svc } from "./shared.yuhwa"
-    const selective = t[1]?.value === '{' && t.some((x) => x.kind === 'ident' && x.value === 'from');
-    if (t[0].kind === 'ident' && t[0].value === 'import' && (t[1]?.kind === 'string' || t.length === 1 || selective)) {
-      if (stack.length) warn(li, 'import must be at the top level', 'error');
-      else if (!t[1]) warn(li, 'import needs a path: import "./shared.yuhwa"', 'error');
-      else if (!selective) {
-        if (t.length > 2) warn(li, `Unexpected "${t[2].value}" after import path`, 'error');
-        importFile(t[1].value, li);
-      } else {
-        const names = readImportList(t, li, warn);
-        if (names) importFile(names.path, li, names.names);
-      }
-      return;
-    }
-
-    // export api, .svc  |  export api "API" [blue]  |  export group g { ... }
-    if (
-      t[0].kind === 'ident' &&
-      t[0].value === 'export' &&
-      t.length > 1 &&
-      t[1].kind !== 'arrow' &&
-      t[1].value !== ':'
-    ) {
-      if (stack.length) warn(li, 'export must be at the top level', 'error');
-      // export theme: midnight  — a setting for importers; the file's nodes stay open
-      const setting = t[1].kind === 'ident' && t[2]?.value === ':' && KNOWN_SETTINGS.has(t[1].value.toLowerCase());
-      // export theme brand { … }: theme definitions travel with every import anyway
-      if (setting || (t[1].value === 'theme' && t[2]?.kind === 'ident')) {
-        const key = t[1].value.toLowerCase();
-        if (setting && !d.sharedSettings?.includes(key)) (d.sharedSettings ??= []).push(key);
-        return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
-      }
-      hasExport = true;
-      const list = t.slice(1).every((x) => x.kind === 'ident' || x.kind === 'class' || x.value === ',');
-      // `export def name(...) {` and `export $name: value` name one thing
-      if (t[1].value === 'def' && t[2]) exported.add(t[2].value);
-      else if (t[1].value.startsWith('$') && (t[2]?.value === ':' || t[2]?.value === '=')) exported.add(t[1].value);
-      else
-        for (const x of t.slice(1))
-          if (x.kind === 'ident' || x.kind === 'class') exported.add(x.kind === 'class' ? `.${x.value}` : x.value);
-      if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) return;
-      // a declaration: blank the keyword (offsets stay valid) and read the line again
+  /** export api, .svc  |  export api "API" [blue]  |  export group g { ... } */
+  const exportStmt = (t: Tok[], raw: string, li: number): void => {
+    if (stack.length) warn(li, 'export must be at the top level', 'error');
+    // export theme: midnight  — a setting for importers; the file's nodes stay open
+    const setting = t[1].kind === 'ident' && t[2]?.value === ':' && KNOWN_SETTINGS.has(t[1].value.toLowerCase());
+    // export theme brand { … }: theme definitions travel with every import anyway
+    if (setting || (t[1].value === 'theme' && t[2]?.kind === 'ident')) {
+      const key = t[1].value.toLowerCase();
+      if (setting && !d.sharedSettings?.includes(key)) (d.sharedSettings ??= []).push(key);
       return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
     }
+    hasExport = true;
+    const list = t.slice(1).every((x) => x.kind === 'ident' || x.kind === 'class' || x.value === ',');
+    // `export def name(...) {` and `export $name: value` name one thing
+    if (t[1].value === 'def' && t[2]) exported.add(t[2].value);
+    else if (t[1].value.startsWith('$') && (t[2]?.value === ':' || t[2]?.value === '=')) exported.add(t[1].value);
+    else
+      for (const x of t.slice(1))
+        if (x.kind === 'ident' || x.kind === 'class') exported.add(x.kind === 'class' ? `.${x.value}` : x.value);
+    if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) return;
+    // a declaration: blank the keyword (offsets stay valid) and read the line again
+    return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+  };
 
-    // a statement a plugin registered: `legend …`, `note …`
-    const stmt = t[0].kind === 'ident' ? STATEMENTS.get(t[0].value) : undefined;
-    if (stmt && t[1]?.kind !== 'arrow' && t[1]?.value !== ':' && t[1]?.value !== ',') {
-      stmt.parse(raw.slice(t[0].end, codeEnd).trim(), d, {
-        line: li,
-        warn: (msg: string, sev?: 'error' | 'warning') => warn(li, msg, sev),
-      });
-      return;
-    }
-
-    // theme brand [base: midnight] {   |   theme brand [base: midnight, accent: red]
-    if (
-      t[0].kind === 'ident' &&
-      t[0].value === 'theme' &&
-      t[1]?.kind === 'ident' &&
-      (t[2]?.kind === 'props' || t[2]?.value === '{')
-    ) {
-      if (stack.length) warn(li, 'theme must be at the top level', 'error');
-      const props: Props = {};
-      let k = 2;
-      if (t[k]?.kind === 'props') {
-        for (const [key, v] of Object.entries(parseProps(t[k].value))) themeProp(props, key, v, li);
-        k++;
-      }
-      if (t[k]?.value === '{') {
-        k++;
-        if (t[k]?.value === '}') k++;
-        else if (k === t.length) return void stack.push({ kind: 'theme', id: t[1].value, start: li, props });
-      }
-      if (k < t.length) warn(li, `Unexpected "${t[k].value}" in theme ${t[1].value}`, 'error');
-      defineTheme(t[1].value, props, li);
-      return;
-    }
-
-    // `gantt g {`: looks like a panel of a kind nobody registered
-    if (
-      t.length > 2 &&
-      t[0].kind === 'ident' &&
-      !PANELS.has(t[0].value) &&
-      t[1].kind === 'ident' &&
-      t[t.length - 1].value === '{' &&
-      t[0].value !== 'group' &&
-      t[0].value !== 'layout'
-    )
-      warn(
-        li,
-        `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind (${[...PANELS.keys()].join(', ')})` +
-          (PANEL_ALIASES[t[0].value] && PANELS.has(PANEL_ALIASES[t[0].value].split(' ')[0])
-            ? `: write "${PANEL_ALIASES[t[0].value].replace('ID', t[1].value)} {"`
-            : ''),
-      );
-
-    // sequence id "Title" [props] {  — a panel drawn by a plugin
-    if (
-      t[0].kind === 'ident' &&
-      PANELS.has(t[0].value) &&
-      t[t.length - 1].value === '{' &&
-      (t[1]?.kind === 'ident' || t[1]?.kind === 'string' || t[1]?.kind === 'props' || t[1]?.value === '{')
-    ) {
-      const kind = t[0].value;
-      let k = 1;
-      const id = t[k]?.kind === 'ident' ? t[k++].value : `${kind}${d.panels.length + 1}`;
-      const labelRef: LabelRef | undefined = gen
-        ? undefined
-        : t[k]?.kind === 'string'
-          ? { line: li, at: t[k].start, range: [t[k].start, t[k].end] }
-          : { line: li, at: t[k - 1].end };
-      const label = t[k]?.kind === 'string' ? t[k++].value : undefined;
-      const ref: SourceRef = { line: li, insertAt: t[k - 1].end };
-      let props: Props = {};
-      if (t[k]?.kind === 'props') {
-        props = parseProps(t[k].value);
-        ref.props = [t[k].start, t[k].end];
-        k++;
-      }
-      // the flag `vertical` is the old spelling of `direction: down`
-      if (props.vertical !== undefined && props.direction === undefined && props.vertical !== 'false')
-        props.direction = 'down';
-      delete props.vertical;
-      if (k !== t.length - 1) warn(li, `Unexpected "${t[k].value}" in ${kind} header`, 'error');
-      if (stack.length) warn(li, `${kind} must be at the top level`, 'error');
-      const panel: PanelDecl = {
-        kind,
-        id,
-        label,
-        props,
-        body: [],
-        data: undefined,
-        ref: gen ? undefined : ref,
-        labelRef,
-      };
-      d.panels.push(panel);
-      stack.push({ kind: 'panel', id, start: li, lines: [], panel });
-      return;
-    }
-
-    // layout { ... }
-    if (t[0].kind === 'ident' && t[0].value === 'layout' && t[1]?.value === '{') {
-      if (stack.length) warn(li, 'layout block must be at top level', 'error');
-      d.layoutBlock = [li, li];
-      if (t[2]?.value === '}') return;
-      stack.push({ kind: 'layout' });
-      return;
-    }
-
-    // group id "Label" [.class ...] [props] { ... }  |  group "Label" { ... }
-    if (
-      t[0].kind === 'ident' &&
-      t[0].value === 'group' &&
-      (t[1]?.kind === 'ident' || (t[1]?.kind === 'string' && t.some((x) => x.value === '{')))
-    ) {
-      let k = 2;
-      let id = t[1].value;
-      if (t[1].kind === 'string') {
-        // no id: derive one from the label
-        id =
-          t[1].value
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, '') || 'group';
-        k = 1;
-      }
-      const g: GroupDecl = d.groups.get(id) ?? { id, label: id, props: {}, parent: currentGroup() };
-      if (t[k]?.kind === 'string') {
-        const s = t[k++];
-        g.label = s.value;
-        g.labelRef = { line: li, at: s.start, range: [s.start, s.end], id: k === 2 ? id : undefined };
-      } else g.labelRef ??= { line: li, at: t[1].end };
-      if (gen) g.labelRef.generated = true;
-      while (t[k]?.kind === 'class') (g.classes ??= []).push(t[k++].value);
-      const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
-      if (t[k]?.kind === 'props') {
-        Object.assign(g.props, parseProps(t[k].value));
-        ref.props = [t[k].start, t[k].end];
-        k++;
-      }
-      g.ref = ref;
-      lastDecl = { indent: indentOf(raw), targets: [g] };
-      d.groups.set(id, g);
-      if (t[k]?.value !== '{') {
-        warn(li, `Expected "{" after group ${id}`, 'error');
-        return;
-      }
+  /** theme brand [base: midnight] {   |   theme brand [base: midnight, accent: red] */
+  const themeStmt = (t: Tok[], li: number): void => {
+    if (stack.length) warn(li, 'theme must be at the top level', 'error');
+    const props: Props = {};
+    let k = 2;
+    if (t[k]?.kind === 'props') {
+      for (const [key, v] of Object.entries(parseProps(t[k].value))) themeProp(props, key, v, li);
       k++;
-      // inline members: group g "G" { a, b, c }
-      const close = t.findIndex((x, idx) => idx >= k && x.value === '}');
-      if (close >= 0) {
-        for (let j = k; j < close; j++)
-          if (t[j].kind === 'ident') {
-            const n = touchNode(t[j].value);
-            n.group = id;
-          }
-        return;
-      }
-      stack.push({ kind: 'group', id });
+    }
+    if (t[k]?.value === '{') {
+      k++;
+      if (t[k]?.value === '}') k++;
+      else if (k === t.length) return void stack.push({ kind: 'theme', id: t[1].value, start: li, props });
+    }
+    if (k < t.length) warn(li, `Unexpected "${t[k].value}" in theme ${t[1].value}`, 'error');
+    defineTheme(t[1].value, props, li);
+  };
+
+  /** `gantt g {`: looks like a panel of a kind nobody registered */
+  const unknownPanelHint = (t: Tok[], li: number): void => {
+    warn(
+      li,
+      `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind (${[...PANELS.keys()].join(', ')})` +
+        (PANEL_ALIASES[t[0].value] && PANELS.has(PANEL_ALIASES[t[0].value].split(' ')[0])
+          ? `: write "${PANEL_ALIASES[t[0].value].replace('ID', t[1].value)} {"`
+          : ''),
+    );
+  };
+
+  /** sequence id "Title" [props] {  — a panel drawn by a plugin */
+  const panelStmt = (t: Tok[], li: number): void => {
+    const kind = t[0].value;
+    let k = 1;
+    const id = t[k]?.kind === 'ident' ? t[k++].value : `${kind}${d.panels.length + 1}`;
+    const labelRef: LabelRef | undefined = gen
+      ? undefined
+      : t[k]?.kind === 'string'
+        ? { line: li, at: t[k].start, range: [t[k].start, t[k].end] }
+        : { line: li, at: t[k - 1].end };
+    const label = t[k]?.kind === 'string' ? t[k++].value : undefined;
+    const ref: SourceRef = { line: li, insertAt: t[k - 1].end };
+    let props: Props = {};
+    if (t[k]?.kind === 'props') {
+      props = parseProps(t[k].value);
+      ref.props = [t[k].start, t[k].end];
+      k++;
+    }
+    // the flag `vertical` is the old spelling of `direction: down`
+    if (props.vertical !== undefined && props.direction === undefined && props.vertical !== 'false')
+      props.direction = 'down';
+    delete props.vertical;
+    if (k !== t.length - 1) warn(li, `Unexpected "${t[k].value}" in ${kind} header`, 'error');
+    if (stack.length) warn(li, `${kind} must be at the top level`, 'error');
+    const panel: PanelDecl = {
+      kind,
+      id,
+      label,
+      props,
+      body: [],
+      data: undefined,
+      ref: gen ? undefined : ref,
+      labelRef,
+    };
+    d.panels.push(panel);
+    stack.push({ kind: 'panel', id, start: li, lines: [], panel });
+  };
+
+  /** layout { ... } */
+  const layoutStmt = (t: Tok[], li: number): void => {
+    if (stack.length) warn(li, 'layout block must be at top level', 'error');
+    d.layoutBlock = [li, li];
+    if (t[2]?.value === '}') return;
+    stack.push({ kind: 'layout' });
+  };
+
+  /** group id "Label" [.class ...] [props] { ... }  |  group "Label" { ... } */
+  const groupStmt = (t: Tok[], raw: string, li: number): void => {
+    let k = 2;
+    let id = t[1].value;
+    if (t[1].kind === 'string') {
+      // no id: derive one from the label
+      id =
+        t[1].value
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'group';
+      k = 1;
+    }
+    const g: GroupDecl = d.groups.get(id) ?? { id, label: id, props: {}, parent: currentGroup() };
+    if (t[k]?.kind === 'string') {
+      const s = t[k++];
+      g.label = s.value;
+      g.labelRef = { line: li, at: s.start, range: [s.start, s.end], id: k === 2 ? id : undefined };
+    } else g.labelRef ??= { line: li, at: t[1].end };
+    if (gen) g.labelRef.generated = true;
+    while (t[k]?.kind === 'class') (g.classes ??= []).push(t[k++].value);
+    const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
+    if (t[k]?.kind === 'props') {
+      Object.assign(g.props, parseProps(t[k].value));
+      ref.props = [t[k].start, t[k].end];
+      k++;
+    }
+    g.ref = ref;
+    lastDecl = { indent: indentOf(raw), targets: [g] };
+    d.groups.set(id, g);
+    if (t[k]?.value !== '{') {
+      warn(li, `Expected "{" after group ${id}`, 'error');
       return;
     }
+    k++;
+    // inline members: group g "G" { a, b, c }
+    const close = t.findIndex((x, idx) => idx >= k && x.value === '}');
+    if (close >= 0) {
+      for (let j = k; j < close; j++)
+        if (t[j].kind === 'ident') {
+          const n = touchNode(t[j].value);
+          n.group = id;
+        }
+      return;
+    }
+    stack.push({ kind: 'group', id });
+  };
 
-    // .class [props]  |  .primary .svc [bold]: a class built on other classes  |  .class alone, props on lines below
+  /** .class [props]  |  .primary .svc [bold]: a class built on other classes  |  .class alone, props on lines below */
+  const classStmt = (t: Tok[], raw: string, li: number): void => {
     const last = t[t.length - 1];
-    if (
-      t[0].kind === 'class' &&
-      t.slice(1, -1).every((x) => x.kind === 'class') &&
-      (last.kind === 'props' || last.kind === 'class')
-    ) {
-      const base: Props = {};
-      for (const x of t.slice(1)) {
-        if (x.kind !== 'class') continue;
-        if (!d.classes[x.value]) warn(li, `Unknown class ".${x.value}"${didYouMean(x.value, Object.keys(d.classes))}`);
-        else Object.assign(base, d.classes[x.value]);
-      }
-      d.classes[t[0].value] = {
-        ...d.classes[t[0].value],
-        ...base,
-        ...(last.kind === 'props' ? parseProps(last.value) : {}),
-      };
-      (d.classLines ??= {})[t[0].value] = li;
-      lastDecl = { indent: indentOf(raw), targets: [{ props: d.classes[t[0].value] }] };
-      return;
+    const base: Props = {};
+    for (const x of t.slice(1)) {
+      if (x.kind !== 'class') continue;
+      if (!d.classes[x.value]) warn(li, `Unknown class ".${x.value}"${didYouMean(x.value, Object.keys(d.classes))}`);
+      else Object.assign(base, d.classes[x.value]);
     }
+    d.classes[t[0].value] = {
+      ...d.classes[t[0].value],
+      ...base,
+      ...(last.kind === 'props' ? parseProps(last.value) : {}),
+    };
+    (d.classLines ??= {})[t[0].value] = li;
+    lastDecl = { indent: indentOf(raw), targets: [{ props: d.classes[t[0].value] }] };
+  };
 
-    // key: value
-    if (t[0].kind === 'ident' && t[1]?.kind === 'punct' && t[1].value === ':') {
-      const key = propKey(t[0].value);
-      let value = raw.slice(t[1].end, codeEnd).trim();
-      if (/^(["']).*\1$/.test(value)) value = unescape(value.slice(1, -1));
-      // indented under a declaration: a prop of it; directly inside a group: a prop of the group
-      const deeper = lastDecl && indentOf(raw) > lastDecl.indent ? lastDecl.targets : null;
-      const grp = top?.kind === 'group' ? d.groups.get(top.id!) : undefined;
-      const targets = deeper ?? (grp ? [grp] : null);
-      if (targets) {
-        for (const x of targets) {
-          x.props[key] = value || 'true';
-          if (x.ref && !gen) (x.ref.propLines ??= {})[key] = li;
-        }
-        return;
-      }
-      if (stack.length) warn(li, `Setting "${key}" should be at the top level`);
-      if (!KNOWN_SETTINGS.has(key)) {
-        // `api: "Orders"` / `db: {shape: cylinder}` is D2 for a node
-        const id = t[0].value;
-        const node = value.startsWith('{') ? `${id} [${value.slice(1, -1).trim()}]` : `${id} "${value}"`;
-        warn(li, `Unknown setting "${key}"${didYouMean(key, [...KNOWN_SETTINGS]) || `. For a node write ${node}`}`);
-        return;
-      }
-      if (key === 'direction') value = DIRECTION_ALIASES[value.toLowerCase()] ?? value;
-      if (key === 'theme') themeLine = li; // checked at the end: the file may define it further down
-      const allowed = key === 'theme' ? undefined : SETTING_VALUES[key];
-      if (allowed && value && !value.includes('$') && !allowed.includes(value))
-        warn(li, `Unknown ${key} "${value}"${didYouMean(value, allowed) || ` (use one of: ${allowed.join(', ')})`}`);
-      d.settings[key] = value;
-      return;
-    }
-
-    if (t.some((x) => x.kind === 'arrow')) {
-      const ne = d.edges.length;
-      parseEdgeStatement(t, li, raw.slice(0, codeEnd), d, touchNode, edgeCount, warn, relabel);
-      lastDecl = { indent: indentOf(raw), targets: d.edges.slice(ne) };
-      if (gen) {
-        for (const e of d.edges.slice(ne)) {
-          if (e.ref) e.ref.generated = true;
-          if (e.labelRef) e.labelRef.generated = true;
-        }
-        for (const x of t)
-          if (x.kind === 'ident') {
-            const n = d.nodes.get(x.value);
-            if (n?.ref?.line === li) n.ref.generated = true;
-            if (n?.labelRef?.line === li) n.labelRef.generated = true;
-          }
+  /** key: value — a setting, or a prop of the declaration above or the enclosing group */
+  const settingStmt = (t: Tok[], raw: string, li: number, codeEnd: number, top: Ctx | undefined): void => {
+    const key = propKey(t[0].value);
+    let value = raw.slice(t[1].end, codeEnd).trim();
+    if (/^(["']).*\1$/.test(value)) value = unescape(value.slice(1, -1));
+    // indented under a declaration: a prop of it; directly inside a group: a prop of the group
+    const deeper = lastDecl && indentOf(raw) > lastDecl.indent ? lastDecl.targets : null;
+    const grp = top?.kind === 'group' ? d.groups.get(top.id!) : undefined;
+    const targets = deeper ?? (grp ? [grp] : null);
+    if (targets) {
+      for (const x of targets) {
+        x.props[key] = value || 'true';
+        if (x.ref && !gen) (x.ref.propLines ??= {})[key] = li;
       }
       return;
     }
+    if (stack.length) warn(li, `Setting "${key}" should be at the top level`);
+    if (!KNOWN_SETTINGS.has(key)) {
+      // `api: "Orders"` / `db: {shape: cylinder}` is D2 for a node
+      const id = t[0].value;
+      const node = value.startsWith('{') ? `${id} [${value.slice(1, -1).trim()}]` : `${id} "${value}"`;
+      warn(li, `Unknown setting "${key}"${didYouMean(key, [...KNOWN_SETTINGS]) || `. For a node write ${node}`}`);
+      return;
+    }
+    if (key === 'direction') value = DIRECTION_ALIASES[value.toLowerCase()] ?? value;
+    if (key === 'theme') themeLine = li; // checked at the end: the file may define it further down
+    const allowed = key === 'theme' ? undefined : SETTING_VALUES[key];
+    if (allowed && value && !value.includes('$') && !allowed.includes(value))
+      warn(li, `Unknown ${key} "${value}"${didYouMean(value, allowed) || ` (use one of: ${allowed.join(', ')})`}`);
+    d.settings[key] = value;
+  };
 
-    // node declarations: id "Label" .cls [props]  (several per line allowed)
+  const edgeStmt = (t: Tok[], raw: string, li: number, codeEnd: number): void => {
+    const ne = d.edges.length;
+    parseEdgeStatement(t, li, raw.slice(0, codeEnd), d, touchNode, edgeCount, warn, relabel);
+    lastDecl = { indent: indentOf(raw), targets: d.edges.slice(ne) };
+    if (!gen) return;
+    for (const e of d.edges.slice(ne)) {
+      if (e.ref) e.ref.generated = true;
+      if (e.labelRef) e.labelRef.generated = true;
+    }
+    for (const x of t)
+      if (x.kind === 'ident') {
+        const n = d.nodes.get(x.value);
+        if (n?.ref?.line === li) n.ref.generated = true;
+        if (n?.labelRef?.line === li) n.labelRef.generated = true;
+      }
+  };
+
+  /** node declarations: id "Label" .cls [props]  (several per line allowed) */
+  const nodeStmt = (t: Tok[], raw: string, li: number): void => {
     let k = 0;
     let sep = true;
     while (k < t.length) {
@@ -1094,6 +1025,85 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       n.ref = ref;
       lastDecl = { indent: indentOf(raw), targets: [n] };
     }
+  };
+
+  /** one line after substitution: picks the handler; the order of the checks matters */
+  const statement = (raw: string, li: number): void => {
+    const top = stack[stack.length - 1];
+    if (top?.kind === 'body') return bodyLine(top, raw, li);
+    if (top?.kind === 'panel') return panelLine(top, raw, li);
+    if (top?.kind === 'theme') return themeBodyLine(top, raw, li);
+    if (top?.kind === 'layout') return layoutLine(raw, li);
+
+    const { tokens: t, codeEnd } = lex(raw);
+    if (!t.length) return;
+
+    // habits from Mermaid: say what to write instead of misreading the line
+    const foreign = /^\s*%%/.test(raw)
+      ? 'Comments start with # or //'
+      : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
+        ? 'Edge labels go after a colon: a -> b: label'
+        : undefined;
+    if (foreign) return void warn(li, foreign, 'error');
+
+    if (t[0].kind === 'punct' && t[0].value === '}') return closeBlock(li);
+
+    const head = t[0].kind === 'ident' ? t[0].value : undefined;
+    const selective = t[1]?.value === '{' && t.some((x) => x.kind === 'ident' && x.value === 'from');
+    if (head === 'import' && (t[1]?.kind === 'string' || t.length === 1 || selective))
+      return importStmt(t, li, selective);
+    if (head === 'export' && t.length > 1 && t[1].kind !== 'arrow' && t[1].value !== ':') return exportStmt(t, raw, li);
+
+    // a statement a plugin registered: `legend …`, `note …`
+    const stmt = head !== undefined ? STATEMENTS.get(head) : undefined;
+    if (stmt && t[1]?.kind !== 'arrow' && t[1]?.value !== ':' && t[1]?.value !== ',')
+      return void stmt.parse(raw.slice(t[0].end, codeEnd).trim(), d, {
+        line: li,
+        warn: (msg: string, sev?: 'error' | 'warning') => warn(li, msg, sev),
+      });
+
+    if (head === 'theme' && t[1]?.kind === 'ident' && (t[2]?.kind === 'props' || t[2]?.value === '{'))
+      return themeStmt(t, li);
+
+    const opensBlock = t[t.length - 1].value === '{';
+    if (
+      head !== undefined &&
+      t.length > 2 &&
+      !PANELS.has(head) &&
+      t[1].kind === 'ident' &&
+      opensBlock &&
+      head !== 'group' &&
+      head !== 'layout'
+    )
+      unknownPanelHint(t, li);
+
+    if (
+      head !== undefined &&
+      PANELS.has(head) &&
+      opensBlock &&
+      (t[1]?.kind === 'ident' || t[1]?.kind === 'string' || t[1]?.kind === 'props' || t[1]?.value === '{')
+    )
+      return panelStmt(t, li);
+
+    if (head === 'layout' && t[1]?.value === '{') return layoutStmt(t, li);
+
+    if (head === 'group' && (t[1]?.kind === 'ident' || (t[1]?.kind === 'string' && t.some((x) => x.value === '{'))))
+      return groupStmt(t, raw, li);
+
+    const last = t[t.length - 1];
+    if (
+      t[0].kind === 'class' &&
+      t.slice(1, -1).every((x) => x.kind === 'class') &&
+      (last.kind === 'props' || last.kind === 'class')
+    )
+      return classStmt(t, raw, li);
+
+    if (head !== undefined && t[1]?.kind === 'punct' && t[1].value === ':')
+      return settingStmt(t, raw, li, codeEnd, top);
+
+    if (t.some((x) => x.kind === 'arrow')) return edgeStmt(t, raw, li, codeEnd);
+
+    nodeStmt(t, raw, li);
   };
 
   for (let li = 0; li < lines.length; li++) step(lines[li], li);
