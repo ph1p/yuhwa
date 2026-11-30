@@ -47,6 +47,8 @@ const DAY = 86_400_000;
 const MAX_TIME = 8.64e15;
 /** at most this many axis ticks, however wide the chart */
 const MAX_TICKS = 2000;
+/** the widest plot, in font sizes: about 12000px at the default size */
+const MAX_PLOT = 1000;
 /** weekends are shaded only over spans up to this many days */
 const MAX_WEEKEND_DAYS = 3660;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -361,7 +363,8 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
   const max = Math.max(min + DAY, Math.ceil(g.max / DAY) * DAY);
   const days = (max - min) / DAY;
   const zoom = { day: fs * 2.4, week: fs * 0.8, month: fs * 0.22 }[props.scale ?? ''];
-  const dayW = zoom ?? Math.min(fs * 3, Math.max(fs * 0.35, (fs * 38) / days));
+  // however long the span or fine the scale, the plot stays at most MAX_PLOT font sizes wide
+  const dayW = Math.min(zoom ?? Math.min(fs * 3, Math.max(fs * 0.35, (fs * 38) / days)), (fs * MAX_PLOT) / days);
   const x = (t: number) => labelW + ((t - min) / DAY) * dayW;
   const plotW = days * dayW;
   // rows, top to bottom, with dragged room before tasks

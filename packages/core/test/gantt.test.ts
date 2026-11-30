@@ -191,3 +191,11 @@ test('gantt: hatch ids take the panel id prefix', () => {
   const svg = ganttKind.render(g, box, { ...panel.ctx, idPrefix: 'd7-p' });
   assert.match(svg, /<pattern id="d7-p-hatch-/);
 });
+
+test('dates far apart keep the chart a sane width', () => {
+  for (const body of ['a: 2020-01-01, 3d\n  b: 9999-01-01, 1d', 'a: 2020-01-01, 99999d']) {
+    const svg = render(`gantt g [scale: day] {\n  ${body}\n}\n`).svg;
+    const w = Number(svg.match(/viewBox="\S+ \S+ (\S+)/)![1]);
+    assert.ok(w < 20000, `width ${w}`);
+  }
+});
