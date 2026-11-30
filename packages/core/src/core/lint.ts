@@ -20,12 +20,19 @@ const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
  */
 export const PLACEMENT_PROPS: string[] = ['below', 'above', 'right-of', 'left-of', 'rank'];
 
+/**
+ * Text props every element takes: nodes (label), edges (label), groups and
+ * panels (title). Inline `{color: …, size: …, weight: …, italic | text}` spans
+ * style part of a text.
+ */
+export const TEXT_PROPS: string[] = ['text', 'font-size', 'font-weight', 'italic'];
+
 export const NODE_PROPS: string[] = [
   'shape',
   'color',
   'fill',
   'stroke',
-  'text',
+  ...TEXT_PROPS,
   'sub',
   'sub-color',
   'icon',
@@ -36,9 +43,6 @@ export const NODE_PROPS: string[] = [
   'dotted',
   'radius',
   'bold',
-  'italic',
-  'font-size',
-  'font-weight',
   'shadow',
   'opacity',
   'width',
@@ -48,6 +52,10 @@ export const NODE_PROPS: string[] = [
   'meta',
   'caps',
   'mono',
+  'body-size',
+  'body-color',
+  'body-weight',
+  'line-height',
   'max-width',
   ...PLACEMENT_PROPS,
 ];
@@ -62,6 +70,7 @@ export const EDGE_PROPS: string[] = [
   'flow',
   'animate',
   'opacity',
+  ...TEXT_PROPS,
   'label-color',
   'label-bg',
   'dashed',
@@ -80,7 +89,7 @@ export const GROUP_PROPS: string[] = [
   'color',
   'fill',
   'stroke',
-  'text',
+  ...TEXT_PROPS,
   'border-style',
   'dashed',
   'dotted',
@@ -96,7 +105,7 @@ export const PANEL_PROPS: string[] = [
   'fill',
   'border',
   'stroke',
-  'text',
+  ...TEXT_PROPS,
   'border-width',
   'border-style',
   'radius',
@@ -146,6 +155,9 @@ export const NUMBERS: string[] = [
   'height',
   'max-width',
   'length',
+  'body-size',
+  'body-weight',
+  'line-height',
 ];
 
 function distance(a: string, b: string): number {

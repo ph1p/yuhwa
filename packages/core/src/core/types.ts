@@ -342,6 +342,11 @@ export interface ResolvedNodeStyle {
   radius: number;
   fontSize: number;
   fontWeight: number;
+  /** card body: text colour, font size, weight and row height (× bodySize) */
+  body: string;
+  bodySize: number;
+  bodyWeight: number;
+  lineHeight: number;
   italic: boolean;
   shadow: boolean;
   opacity: number;
@@ -353,6 +358,10 @@ export interface ResolvedEdgeStyle {
   dash: string | null;
   curve: Curve;
   text: string;
+  /** label font: `font-size`, `font-weight`, `italic` */
+  fontSize: number;
+  fontWeight: number;
+  italic: boolean;
   labelBg: string;
   flow: boolean;
   opacity: number;

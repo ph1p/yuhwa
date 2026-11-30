@@ -103,7 +103,8 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
   \`\`\`
 - Card: a node line ending in \`{\` takes body lines until a line that is only
   \`}\`. It draws a header (label, \`meta\` right, \`caps\` small caps), a divider
-  and a monospace body.
+  and a monospace body. \`font-size\`/\`font-weight\`/\`text\` style the header;
+  \`body-size\`, \`body-weight\`, \`body-color\` and \`line-height\` style the body.
 
 ## Values
 
@@ -147,8 +148,12 @@ checks "checks" [meta: 42s, caps: true] {
 
 Lines: text, \`left || right\` (right-aligned part), \`---\` divider, empty gap.
 Rows: ${code(registry.rows.map((r) => r.syntax ?? r.kind))}; a \`|---|\` row makes a table header.
-Inline markup (also in \`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*muted*\`,
-\`~~strike~~\`, \`\`code\`\`, \`[[chip]]\` / \`[[green: chip]]\`, \`{red: text}\`.
+Inline markup (in every text: labels, \`sub\`, edge labels, group and panel titles,
+\`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*muted*\`, \`~~strike~~\`, \`\`code\`\`,
+\`[[chip]]\` / \`[[green: chip]]\`, \`{red: text}\`, and styled spans
+\`{color: red, size: 18, weight: 700, italic | text}\` (short: \`{red, bold | text}\`).
+Text props on every element (node, edge label, group and panel title): \`text\`,
+\`font-size\`, \`font-weight\`, \`italic\`; a panel's \`font-size\` scales all its text.
 
 \`legend: .svc Service | --> async | red Deprecated\` and \`footer: a | b\` draw
 strips under the diagram; a legend item starts with a class, colour or arrow.

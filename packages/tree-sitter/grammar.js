@@ -41,7 +41,18 @@ export default grammar({
     _token: ($) => choice($._value, $.props, $.arrow, '{', '}', '(', ')', ',', '=', $.punctuation),
 
     _value: ($) =>
-      choice($.identifier, $.string, $.number, $.color, $.variable, $.class_name, $.url, $.divider, $._markup),
+      choice(
+        $.identifier,
+        $.string,
+        $.number,
+        $.color,
+        $.variable,
+        $.class_name,
+        $.url,
+        $.divider,
+        $._markup,
+        $.span_style,
+      ),
 
     // **bold**, *muted*, ~~strike~~, `code` in labels and card rows
     _markup: ($) => choice($.strong, $.emphasis, $.strike, $.code),
@@ -49,6 +60,9 @@ export default grammar({
     emphasis: () => /\*[^*\s][^*\n]*\*/,
     strike: () => /~~[^~\n]+~~/,
     code: () => /`[^`\n]+`/,
+
+    // the head of a style span `{size: 18, red | text}`, up to its `|`
+    span_style: () => /\{[\w ,:#.()%-]+\|/,
 
     // `---` between card rows
     divider: () => /-{3,}/,

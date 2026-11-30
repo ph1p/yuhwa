@@ -2,15 +2,20 @@
  * Inline markup shared by card bodies, titles, footers and plugins.
  *
  *   **bold**  *muted*  ~~struck~~  `accent`  [[chip]]  [[green: chip]]  {green: coloured}
+ *   {color: red, size: 18, weight: 700, italic | styled}   {red, bold | short form}
  */
 import type { Measure } from './measure.ts';
-import { isTone, resolveColor, type Theme } from './theme.ts';
+import { isColor, isTone, resolveColor, TONES, type Theme } from './theme.ts';
 
 export type SegKind = 'text' | 'bold' | 'muted' | 'strike' | 'accent' | 'chip' | 'color';
 export interface Seg {
   kind: SegKind;
   text: string;
   color?: string;
+  /** set by a `{size: 18, weight: 700, italic | …}` span */
+  size?: number;
+  weight?: number;
+  italic?: boolean;
   /** measured width, set by segsW */
   w?: number;
 }
@@ -23,8 +28,69 @@ export interface InkColors {
 }
 
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?)$/;
+const LEGACY_RE = /^\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+)\}$/;
 const INLINE_RE =
-  /\*\*(.+?)\*\*|~~(.+?)~~|`([^`]+)`|\[\[(.+?)\]\]|\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+?)\}|\*(.+?)\*/g;
+  /\*\*(.+?)\*\*|~~(.+?)~~|`([^`]+)`|\[\[(.+?)\]\]|\{([^{}|\n]+?)[ ]?\|[ ]?(.+?)\}|\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+?)\}|\*(.+?)\*/g;
+
+/** a key of a `{key: value | text}` span; a flag needs no value */
+export interface SpanKey {
+  aliases: string[];
+  info: string;
+  values: string[];
+  flag?: boolean;
+}
+
+/** the span keys: `parseSpanStyle` and the LSP completion and hover read this */
+export const SPAN_KEYS: Record<string, SpanKey> = {
+  color: { aliases: ['text'], info: 'text colour: a palette name or any CSS colour', values: TONES },
+  size: { aliases: ['font-size'], info: 'font size, px', values: [] },
+  weight: {
+    aliases: ['font-weight'],
+    info: 'font weight: 400, 600, 700 ...',
+    values: ['300', '400', '500', '600', '700', '800', '900'],
+  },
+  italic: { aliases: [], info: 'italic text', values: ['true', 'false'], flag: true },
+  bold: { aliases: [], info: 'bold text, weight 700', values: ['true', 'false'], flag: true },
+};
+
+/** the span key a name or alias stands for */
+export const spanKey = (k: string): string | undefined =>
+  k in SPAN_KEYS ? k : Object.keys(SPAN_KEYS).find((n) => SPAN_KEYS[n].aliases.includes(k));
+
+type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic'>;
+
+/**
+ * `color: red, size: 18, weight: 700, italic` → a style; a bare colour sets the
+ * colour and a bare flag (`bold`, `italic`) means `true`. Undefined when any key is unknown.
+ */
+export function parseSpanStyle(spec: string): SpanStyle | undefined {
+  const st: SpanStyle = {};
+  for (const part of spec.split(',')) {
+    const [k0, ...rest] = part.split(':');
+    const name = k0.trim();
+    if (!rest.length && isColorName(name)) {
+      st.color = name;
+      continue;
+    }
+    const k = spanKey(name);
+    if (!k) return;
+    const flag = SPAN_KEYS[k].flag;
+    const v = rest.length ? rest.join(':').trim() : flag ? 'true' : '';
+    if (flag) {
+      if (v !== 'true' && v !== 'false') return;
+      if (v === 'true') k === 'italic' ? (st.italic = true) : (st.weight = 700);
+    } else if (k === 'color') {
+      if (!isColor(v)) return;
+      st.color = v;
+    } else {
+      // parseFloat like the props: `18px` reads as 18
+      const n = parseFloat(v);
+      if (!(n > 0)) return;
+      k === 'size' ? (st.size = n) : (st.weight = n);
+    }
+  }
+  return st;
+}
 
 /** true for `#hex` or a tone name (`green`, `green-600`) */
 export const isColorName = (c: string): boolean =>
@@ -50,12 +116,78 @@ export function parseInline(s: string): Seg[] {
       if (c && isColorName(c[1])) push({ kind: 'chip', text: c[2], color: c[1] });
       else push({ kind: 'chip', text: m[4] });
     } else if (m[5] !== undefined) {
-      if (isColorName(m[5])) push({ kind: 'color', text: m[6], color: m[5] });
+      const st = parseSpanStyle(m[5]);
+      const legacy = st ? null : m[0].match(LEGACY_RE);
+      if (st) push({ kind: 'color', text: m[6], ...st });
+      else if (legacy && isColorName(legacy[1])) push({ kind: 'color', text: legacy[2], color: legacy[1] });
       else push({ kind: 'text', text: m[0] });
-    } else push({ kind: 'muted', text: m[7] });
+    } else if (m[7] !== undefined) {
+      if (isColorName(m[7])) push({ kind: 'color', text: m[8], color: m[7] });
+      else push({ kind: 'text', text: m[0] });
+    } else push({ kind: 'muted', text: m[9] });
   }
   push({ kind: 'text', text: s.slice(last) });
   return out;
+}
+
+/**
+ * Split a paragraph at spaces for wrapping, keeping each markup span whole so a
+ * `{red | two words}` never breaks across lines.
+ */
+export function splitWords(para: string): string[] {
+  const keep: [number, number][] = [];
+  for (const m of para.matchAll(INLINE_RE)) keep.push([m.index!, m.index! + m[0].length]);
+  const out: string[] = [];
+  let cur = '';
+  let k = 0;
+  for (let i = 0; i < para.length; i++) {
+    while (k < keep.length && keep[k][1] <= i) k++;
+    const inside = k < keep.length && keep[k][0] <= i;
+    if (para[i] === ' ' && !inside) {
+      if (cur) out.push(cur);
+      cur = '';
+    } else cur += para[i];
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** a line with no markup characters needs no parsing (the common plain label) */
+const MARKUP_RE = /[*~`[{]/;
+
+/** segments of a label line; `caps` upper-cases the text, not the markup */
+function richSegs(line: string, caps = false): Seg[] {
+  const segs: Seg[] = MARKUP_RE.test(line) ? parseInline(line) : line ? [{ kind: 'text', text: line }] : [];
+  if (caps) for (const x of segs) x.text = x.text.toUpperCase();
+  return segs;
+}
+
+/** width of one label line with markup, plus `spacing` per character */
+export function richW(
+  line: string,
+  fs: number,
+  weight: number,
+  mono: boolean,
+  m: Measure,
+  caps = false,
+  spacing = 0,
+): number {
+  const segs = richSegs(line, caps);
+  return segsW(segs, fs, mono, m, weight) + (spacing ? spacing * [...plain(segs)].length : 0);
+}
+
+/** largest font size over label lines: a `{size: …}` span can make a line taller */
+export const linesSize = (lines: string[], fs: number): number =>
+  lines.reduce((a, l) => (MARKUP_RE.test(l) ? parseInline(l).reduce((b, x) => Math.max(b, x.size ?? 0), a) : a), fs);
+
+/**
+ * The inside of a `<text>`/`<tspan>` for a label line: escaped text when it
+ * has no markup (so plain labels render as before), styled tspans otherwise.
+ */
+export function richText(line: string, col: InkColors, theme: Theme, caps = false): string {
+  const segs = richSegs(line, caps);
+  if (segs.every((x) => x.kind === 'text')) return esc(plain(segs));
+  return tspans(segs, col, theme);
 }
 
 /** the text without markup */
@@ -90,14 +222,15 @@ export const inkColor = (c: string | undefined, theme: Theme, fallback: string):
 
 export const CHIP_PAD = 0.55; // × font size, each side
 
-const segWeight = (s: Seg, base: number) => (s.kind === 'bold' ? 700 : base);
+const segWeight = (s: Seg, base: number) => s.weight ?? (s.kind === 'bold' ? 700 : base);
 
 /** Measure segments (stores each width on the segment) and return the total. */
 export function segsW(segs: Seg[], fs: number, mono: boolean, m: Measure, weight = 400): number {
   let total = 0;
   for (const s of segs) {
-    const w = m(s.text, fs, segWeight(s, weight), mono);
-    s.w = s.kind === 'chip' ? w + fs * CHIP_PAD * 2 : w;
+    const size = s.size ?? fs;
+    const w = m(s.text, size, segWeight(s, weight), mono);
+    s.w = s.kind === 'chip' ? w + size * CHIP_PAD * 2 : w;
     total += s.w;
   }
   return total;
@@ -143,7 +276,17 @@ export function renderSegs(
       out.push(textEl(x + fs * CHIP_PAD, cy, fs, s.color ? c : col.text, esc(s.text), ' xml:space="preserve"'));
     } else {
       const wt = segWeight(s, weight);
-      out.push(textEl(x, cy, fs, c, esc(s.text), ` xml:space="preserve"${wt !== 400 ? ` font-weight="${wt}"` : ''}`));
+      const it = s.italic ? ' font-style="italic"' : '';
+      out.push(
+        textEl(
+          x,
+          cy,
+          s.size ?? fs,
+          c,
+          esc(s.text),
+          ` xml:space="preserve"${wt !== 400 ? ` font-weight="${wt}"` : ''}${it}`,
+        ),
+      );
       if (s.kind === 'strike') {
         const lead = s.text.length - s.text.trimStart().length;
         const x0 = x + (w * lead) / Math.max(1, s.text.length);
@@ -164,7 +307,10 @@ export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false)
     .map((s) => {
       const c = segColor(s, col, theme, muted);
       const a = [`fill="${c}"`];
-      if (s.kind === 'bold') a.push('font-weight="750"');
+      if (s.size) a.push(`font-size="${f(s.size)}"`);
+      if (s.weight) a.push(`font-weight="${s.weight}"`);
+      else if (s.kind === 'bold') a.push('font-weight="750"');
+      if (s.italic) a.push('font-style="italic"');
       if (s.kind === 'strike') a.push('text-decoration="line-through"');
       if (s.kind === 'chip') a.push('font-weight="600"');
       return `<tspan ${a.join(' ')}>${esc(s.text)}</tspan>`;

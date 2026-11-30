@@ -58,21 +58,22 @@ worker ..> db: [dashed]
 
 ## Props you use most
 
-| prop                       | on                     | values                                                                           |
-| -------------------------- | ---------------------- | -------------------------------------------------------------------------------- |
-| `color`                    | node, group, edge      | fill, border and text in one: `blue`, `#e11d48`, `rgb(…)`, `tomato`              |
-| `shape`                    | node                   | rounded, box, pill, circle, diamond, hexagon, cylinder, document, note, text ... |
-| `sub`                      | node                   | second, smaller line                                                             |
-| `icon`                     | node                   | an emoji before the label                                                        |
-| `link`                     | node                   | http(s), mailto, `#` or relative URL; the node becomes clickable                 |
-| `style`                    | edge, sequence message | solid, dashed, dotted                                                            |
-| `edge-color`, `edge-width` | setting, panel         | default ink and width of edges, messages, Gantt arrows                           |
-| `flow`                     | edge                   | `true` animates the edge                                                         |
-| `curve`                    | edge, setting          | smooth, orthogonal, straight                                                     |
-| `exit`, `enter`            | edge                   | top, right, bottom, left, auto                                                   |
-| `constraint`               | edge                   | `false`: the edge does not affect layout                                         |
-| `below`, `right-of`, ...   | node                   | a node id: place this node next to it, without an edge                           |
-| `max-width`                | setting                | px: wide right/left diagrams wrap into rows                                      |
+| prop                       | on                       | values                                                                                       |
+| -------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `color`                    | node, group, edge        | fill, border and text in one: `blue`, `#e11d48`, `rgb(…)`, `tomato`                          |
+| `shape`                    | node                     | rounded, box, pill, circle, diamond, hexagon, cylinder, document, note, text ...             |
+| `sub`                      | node                     | second, smaller line                                                                         |
+| `icon`                     | node                     | an emoji before the label                                                                    |
+| `link`                     | node                     | http(s), mailto, `#` or relative URL; the node becomes clickable                             |
+| `style`                    | edge, sequence message   | solid, dashed, dotted                                                                        |
+| `edge-color`, `edge-width` | setting, panel           | default ink and width of edges, messages, Gantt arrows                                       |
+| `flow`                     | edge                     | `true` animates the edge                                                                     |
+| `curve`                    | edge, setting            | smooth, orthogonal, straight                                                                 |
+| `exit`, `enter`            | edge                     | top, right, bottom, left, auto                                                               |
+| `constraint`               | edge                     | `false`: the edge does not affect layout                                                     |
+| `below`, `right-of`, ...   | node                     | a node id: place this node next to it, without an edge                                       |
+| `max-width`                | setting                  | px: wide right/left diagrams wrap into rows                                                  |
+| `text`, `font-size`, ...   | node, edge, group, panel | label colour, size, `font-weight`, `italic`; `{size: 18, red \| part}` styles part of a text |
 
 `yuhwa guide` lists every prop and every allowed value. Tones: slate, gray,
 red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.

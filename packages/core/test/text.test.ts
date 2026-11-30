@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseInline, parseSpanStyle, splitWords } from '../src/core/inline.ts';
+import { render } from '../src/index.ts';
+
+test('parseSpanStyle reads keys, bare colours and flags', () => {
+  assert.deepEqual(parseSpanStyle('color: red, size: 18, weight: 700, italic'), {
+    color: 'red',
+    size: 18,
+    weight: 700,
+    italic: true,
+  });
+  assert.deepEqual(parseSpanStyle('green, bold'), { color: 'green', weight: 700 });
+  assert.deepEqual(parseSpanStyle('font-size: 12, text: #f97316'), { size: 12, color: '#f97316' });
+  assert.equal(parseSpanStyle('nope: 1'), undefined);
+  assert.equal(parseSpanStyle('size: big'), undefined);
+  assert.deepEqual(parseSpanStyle('size: 18px'), { size: 18 });
+});
+
+test('keyed spans parse; legacy colour spans still work', () => {
+  const [s] = parseInline('{size: 18, red | big}');
+  assert.equal(s.text, 'big');
+  assert.equal(s.size, 18);
+  assert.equal(s.color, 'red');
+  assert.equal(parseInline('{red: x}')[0].color, 'red');
+  const legacy = parseInline('{red: a | b}')[0];
+  assert.equal(legacy.color, 'red');
+  assert.equal(legacy.text, 'a | b');
+  assert.equal(
+    parseInline('{nope | x}')
+      .map((x) => x.text)
+      .join(''),
+    '{nope | x}',
+  );
+});
+
+test('splitWords never breaks inside markup', () => {
+  assert.deepEqual(splitWords('a {size: 18 | b c} **d e** f'), ['a', '{size: 18 | b c}', '**d e**', 'f']);
+});
+
+test('spans style node labels, edge labels and group titles', () => {
+  const { svg, diagnostics } = render(
+    `group g "{italic | Team} A" {\n  a "{size: 20 | Big} a"\n}\nb\na -> b: "{weight: 800 | go}"`,
+  );
+  assert.deepEqual(diagnostics, []);
+  assert.match(svg, /font-style="italic"[^>]*>Team</);
+  assert.match(svg, /font-size="20"[^>]*>Big</);
+  assert.match(svg, /font-weight="800"[^>]*>go</);
+});
+
+test('caps labels upper-case text, not markup', () => {
+  const { svg } = render(`a "{red | ok} now" [caps]`);
+  assert.match(svg, />OK</);
+  assert.match(svg, /> NOW</);
+});
+
+test('edges, groups and panels take the text props', () => {
+  const { svg, diagnostics } = render(
+    `group g "G" [font-size: 17, font-weight: 800, italic, text: red] {\n  a\n}\nb\na -> b: "hi" [font-size: 15, font-weight: 300, italic]\nsequence s "Seq" [font-size: 19, font-weight: 900] {\n  x -> y: m\n}`,
+  );
+  assert.deepEqual(diagnostics, []);
+  assert.match(svg, /font-size="17"[^>]*font-weight="800"[^>]*>G</);
+  assert.match(svg, /font-size="15"[^>]*font-weight="300"[^>]*font-style="italic"[^>]*><tspan[^>]*>hi</);
+  assert.match(svg, /font-size="19\.95"[^>]*font-weight="900"[^>]*><tspan[^>]*>Seq</);
+});
+
+test('a zero or negative node font-size or font-weight falls back', () => {
+  const plain = render('a "A"\n').svg;
+  const bad = render('a "A" [font-size: 0, font-weight: -1]\n').svg;
+  const label = (svg: string) => svg.match(/<text[^>]*>(?:<tspan[^>]*>)?A</)?.[0].replace(/ x="[^"]*"| y="[^"]*"/g, '');
+  assert.ok(label(plain));
+  assert.equal(label(bad), label(plain));
+});

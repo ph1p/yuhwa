@@ -266,3 +266,25 @@ test('typed panel options complete by type', () => {
   assert.deepEqual(done('treeview t [chevrons: '), ['false', 'true']);
   assert.deepEqual(done('treeview t [depth: '), []);
 });
+
+test('completes style span keys and values inside label text', () => {
+  const end = (src: string) => ({ line: 0, character: src.length });
+  const keys = 'a "{si';
+  assert.ok(labels(svc().completion(keys, end(keys))).includes('size'));
+  assert.ok(labels(svc().completion(keys, end(keys))).includes('italic'));
+  const val = 'a "x {size: 18, color: ';
+  assert.ok(labels(svc().completion(val, end(val))).includes('red'));
+  const weight = 'a "{weight: ';
+  assert.ok(labels(svc().completion(weight, end(weight))).includes('700'));
+  const body = 'chart c {\n  "{bo';
+  assert.ok(labels(svc().completion(body, { line: 1, character: 6 })).includes('bold'));
+  const node = 'group g {';
+  assert.ok(!labels(svc().completion(node, end(node))).includes('size'));
+});
+
+test('hover explains a style span', () => {
+  const src = 'a "{size: 18, red | big}"';
+  const h = svc().hover(src, at(src, 'size'));
+  assert.match(JSON.stringify(h?.contents), /style span.*size: 18.*color: red/);
+  assert.equal(svc().hover('a "{nope | x}"', { line: 0, character: 5 }), null);
+});

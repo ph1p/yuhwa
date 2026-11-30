@@ -235,6 +235,10 @@
         {
           "type": "SYMBOL",
           "name": "_markup"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "span_style"
         }
       ]
     },
@@ -274,6 +278,10 @@
     "code": {
       "type": "PATTERN",
       "value": "`[^`\\n]+`"
+    },
+    "span_style": {
+      "type": "PATTERN",
+      "value": "\\{[\\w ,:#.()%-]+\\|"
     },
     "divider": {
       "type": "PATTERN",

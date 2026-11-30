@@ -16,10 +16,20 @@ import type {
 import { bool, fontStack, getTheme, resolveColor, type Theme } from './theme.ts';
 import { approxMeasure, type Measure } from './measure.ts';
 import { normalizeShape, sizeForShape } from './shapes.ts';
-import { effectiveProps, num, panelTheme, resolveGroupStyle, resolveNodeStyle, withEdgeInk } from './style.ts';
+import {
+  edgeFont,
+  effectiveProps,
+  num,
+  panelTheme,
+  posNum,
+  resolveGroupStyle,
+  resolveNodeStyle,
+  textFont,
+  withEdgeInk,
+} from './style.ts';
 import { routeEdges, type EdgeEnd } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
-import { parseInline, segsW } from './inline.ts';
+import { linesSize, parseInline, richW, segsW, splitWords } from './inline.ts';
 import { registry, type PanelCtx } from './plugin.ts';
 import { AFTER_LAYOUT } from './extend.ts';
 import { collecting } from './guard.ts';
@@ -49,6 +59,8 @@ export interface TextBlock {
   iconSize: number;
   /** letter spacing for `caps` labels */
   letterSpacing: number;
+  /** `caps`: lines are upper-cased when drawn, so their markup survives */
+  caps: boolean;
   /** set for nodes drawn as cards (a body or `meta`) */
   card?: CardBlock;
   w: number;
@@ -64,7 +76,7 @@ export function wrapText(text: string, max: number, width: (s: string) => number
       continue;
     }
     let line = '';
-    for (const word of para.split(/ +/)) {
+    for (const word of splitWords(para)) {
       const next = line ? `${line} ${word}` : word;
       if (line && width(next) > max) {
         out.push(line);
@@ -89,26 +101,25 @@ export function textBlock(
   maxWidth = 0,
 ): TextBlock {
   const letterSpacing = caps ? fontSize * 0.1 : 0;
-  const subSize0 = Math.round(fontSize * 0.82 * 10) / 10;
-  const lines = wrapText(
-    caps ? label.toUpperCase() : label,
-    maxWidth,
-    (l) => measure(l, fontSize, weight, theme.mono) + letterSpacing * [...l].length,
-  );
-  const subLines = sub ? wrapText(sub, maxWidth, (l) => measure(l, subSize0, 400, theme.mono)) : [];
   const subSize = Math.round(fontSize * 0.82 * 10) / 10;
-  const lineHeight = fontSize * 1.3;
-  const subLineHeight = subSize * 1.35;
+  // lines keep their markup and case; render applies both
+  const labelW = (l: string) => richW(l, fontSize, weight, theme.mono, measure, caps, letterSpacing);
+  const subW = (l: string) => richW(l, subSize, 400, theme.mono, measure);
+  const lines = wrapText(label, maxWidth, labelW);
+  const subLines = sub ? wrapText(sub, maxWidth, subW) : [];
+  // a `{size: …}` span makes every line of its block that tall
+  const lineHeight = linesSize(lines, fontSize) * 1.3;
+  const subLineHeight = linesSize(subLines, subSize) * 1.35;
   const iconSize = Math.round(fontSize * 1.6);
   let w = 0;
-  for (const l of lines) w = Math.max(w, measure(l, fontSize, weight, theme.mono) + letterSpacing * [...l].length);
-  for (const l of subLines) w = Math.max(w, measure(l, subSize, 400, theme.mono));
+  for (const l of lines) w = Math.max(w, labelW(l));
+  for (const l of subLines) w = Math.max(w, subW(l));
   let h = lines.length * lineHeight + subLines.length * subLineHeight + (subLines.length ? 3 : 0);
   if (icon) {
     h += iconSize + 4;
     w = Math.max(w, iconSize);
   }
-  return { lines, sub: subLines, icon, lineHeight, subSize, subLineHeight, iconSize, letterSpacing, w, h };
+  return { lines, sub: subLines, icon, lineHeight, subSize, subLineHeight, iconSize, letterSpacing, caps, w, h };
 }
 
 /** Sizes of the diagram title and subtitle; null when there is neither. */
@@ -356,12 +367,16 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
           icon: p.icon,
           meta: p.meta,
           caps,
+          italic: style.italic,
           body: n.body,
           mono: p.mono !== 'false',
           frameless: shape === 'text',
           fontSize: style.fontSize,
           weight: style.fontWeight,
           frame: p.frame,
+          bodySize: style.bodySize,
+          bodyWeight: style.bodyWeight,
+          lineHeight: style.lineHeight,
         },
         theme,
         measure,
@@ -546,11 +561,11 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     if (!e.label || !rank.has(e.from) || !rank.has(e.to)) return;
     const r = Math.min(rank.get(e.from)!, rank.get(e.to)!);
     if (Math.abs(rank.get(e.from)! - rank.get(e.to)!) !== 1) return;
-    const fs = theme.fontSize * 0.86;
+    const font = edgeFont(effectiveProps(d, e), theme);
     const lines = e.label.split('\n');
     const ext = horiz
-      ? Math.max(...lines.map((l) => measure(l, fs, 500, theme.mono))) + 16
-      : lines.length * fs * 1.3 + 10;
+      ? Math.max(...lines.map((l) => richW(l, font.size, font.weight, theme.mono, measure))) + 16
+      : lines.length * linesSize(lines, font.size) * 1.3 + 10;
     labelRoom[r] = Math.max(labelRoom[r], ext);
   });
   const rankPos: number[] = [];
@@ -1180,14 +1195,26 @@ export function groupHeadText(
   measure: Measure,
 ): { text: string; width: (l: string) => number; meta: number; lineHeight: number } {
   const p = g.props;
-  const caps = p.caps !== undefined && p.caps !== 'false';
-  const fs = theme.fontSize * 0.82;
-  const size = caps ? fs * 0.92 : fs;
-  const spacing = size * (caps ? 0.1 : 0.02);
-  const text = caps ? g.label.toUpperCase() : g.label;
-  const width = (l: string) => measure(l, size, 600, theme.mono) + spacing * [...l].length;
-  const meta = p.meta ? measure(p.meta, fs, 400, theme.mono) : 0;
-  return { text, width, meta, lineHeight: Math.round(size * 1.3 * 10) / 10 };
+  const { size, weight, caps, spacing } = groupFont(g, theme);
+  const width = (l: string) => richW(l, size, weight, theme.mono, measure, caps, spacing);
+  const meta = p.meta ? richW(p.meta, theme.fontSize * 0.82, 400, theme.mono, measure) : 0;
+  return { text: g.label, width, meta, lineHeight: Math.round(linesSize(g.label.split('\n'), size) * 1.3 * 10) / 10 };
+}
+
+/** a group label's font: `font-size`, `font-weight`, `italic` and `caps` */
+export function groupFont(
+  g: GroupDecl,
+  theme: Theme,
+): { size: number; weight: number; italic: boolean; caps: boolean; spacing: number } {
+  const caps = bool(g.props.caps, false);
+  const font = textFont(g.props, theme.fontSize * 0.82, 600);
+  const size = caps ? font.size * 0.92 : font.size;
+  return {
+    ...font,
+    size,
+    caps,
+    spacing: size * (caps ? 0.1 : 0.02),
+  };
 }
 
 /** room for the header text: the label starts and the meta ends this far in */
@@ -1356,12 +1383,13 @@ function computeBounds(
 
 export const PANEL_PAD = 16;
 
-/** panel title height (0 without a title) */
-export const panelHead = (label: string | undefined, theme: Theme): number => (label ? theme.fontSize * 2.3 : 0);
+/** height of a panel's title row, for the panel's base font size */
+export const panelHead = (label: string | undefined, fs: number): number => (label ? fs * 2.3 : 0);
 
 /** what a panel plugin gets in `measure`, `render` and `handles` */
 export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: Theme, measure: Measure): PanelCtx {
-  return { theme, measure, fs: theme.fontSize, props: decl.props, offsets };
+  // `font-size` on a panel scales all of its text
+  return { theme, measure, fs: posNum(decl.props['font-size']) ?? theme.fontSize, props: decl.props, offsets };
 }
 
 /**
@@ -1377,8 +1405,10 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
     const offsets = d.layout.panels?.[decl.id]?.parts ?? {};
     const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props, d.themes), measure);
     const c = kind.measure(decl.data, ctx);
-    const head = panelHead(decl.label, theme);
-    const tw = decl.label ? measure(decl.label, theme.fontSize * 1.05, 650, theme.mono) : 0;
+    const head = panelHead(decl.label, ctx.fs);
+    const tw = decl.label
+      ? richW(decl.label, ctx.fs * 1.05, textFont(decl.props, ctx.fs, 650).weight, theme.mono, measure)
+      : 0;
     // even sizes, so a centre snapped to the grid is still a whole number
     const w = even(Math.max(c.w, tw) + PANEL_PAD * 2);
     const h = even(c.h + head + PANEL_PAD * 2);
@@ -1443,7 +1473,7 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
       p.box.y = at.y;
     }
     p.inner.x = p.box.x + PANEL_PAD;
-    p.inner.y = p.box.y + PANEL_PAD + panelHead(p.decl.label, theme);
+    p.inner.y = p.box.y + PANEL_PAD + panelHead(p.decl.label, p.ctx.fs);
   }
   return out;
 }

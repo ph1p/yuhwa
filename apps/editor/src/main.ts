@@ -909,6 +909,13 @@ function renderInspector() {
   const set = (key: string) => (v: string) => commit(setProp(source, target, key, v || null));
   const flag = (key: string, props: Record<string, string>) =>
     toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
+  // the text props every element shares: colour, size, weight, italic
+  const textStyle = (props: Record<string, string>, size = 'auto', c: Record<string, string> = {}) => [
+    colorField('text', props.text ?? props['label-color'] ?? '', set('text'), c.text),
+    numberField('font size', props['font-size'] ?? '', set('font-size'), c['font-size'] ?? size),
+    numberField('font weight', props['font-weight'] ?? '', set('font-weight'), c['font-weight'] ?? 'auto'),
+    flag('italic', props),
+  ];
   const label = labelOf(target);
   const labelField =
     label !== null && textField(sel.kind === 'panel' ? 'title' : 'label', label, (v) => commitLabel(target, v));
@@ -918,7 +925,7 @@ function renderInspector() {
     kind.textContent = p.kind;
     const opts = pk?.options ?? {};
     const editable = !!p.ref && !p.ref.generated;
-    section('Text', labelField);
+    section('Text', labelField, ...(editable ? textStyle(p.props, 'theme') : []));
     if (editable) {
       section(
         'Options',
@@ -983,11 +990,11 @@ function renderInspector() {
       'Text',
       labelField,
       textField('sub', v('sub'), set('sub'), c.sub),
-      colorField('text', v('text'), set('text'), c.text),
-      numberField('font size', v('font-size'), set('font-size'), c['font-size'] ?? 'auto'),
+      ...textStyle(n.props, 'auto', c),
       flag('bold', n.props),
-      flag('italic', n.props),
       flag('mono', n.props),
+      numberField('body size', v('body-size'), set('body-size'), c['body-size'] ?? 'auto'),
+      colorField('body colour', v('body-color'), set('body-color'), c['body-color'] ?? 'from text'),
       textField('icon', v('icon'), set('icon'), c.icon),
       textField('link', v('link'), set('link'), c.link),
       textField('tooltip', v('tooltip'), set('tooltip'), c.tooltip),
@@ -1020,12 +1027,7 @@ function renderInspector() {
     const v = (k: string) => e.props[k] ?? '';
     const heads = ['', 'arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
     const sides = ['', 'top', 'right', 'bottom', 'left', 'auto'];
-    section(
-      'Text',
-      labelField,
-      colorField('label colour', v('label-color'), set('label-color')),
-      colorField('label bg', v('label-bg'), set('label-bg')),
-    );
+    section('Text', labelField, ...textStyle(e.props), colorField('label bg', v('label-bg'), set('label-bg')));
     section(
       'Line',
       toneField('color', v('color'), set('color')),
@@ -1054,7 +1056,7 @@ function renderInspector() {
   } else {
     const g = diagram.groups.get(sel.id)!;
     const v = (k: string) => g.props[k] ?? '';
-    section('Text', labelField, colorField('text', v('text'), set('text')), flag('caps', g.props));
+    section('Text', labelField, ...textStyle(g.props), flag('caps', g.props));
     section(
       'Colour',
       toneField('color', v('color'), set('color')),

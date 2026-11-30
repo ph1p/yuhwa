@@ -44,6 +44,7 @@ import type {
 } from 'vscode-languageserver-types';
 import { format, diffEdits, onTypeEdits } from './format.ts';
 import { tidy } from '../core/tidy.ts';
+import { parseSpanStyle, SPAN_KEYS, spanKey } from '../core/inline.ts';
 
 // numeric LSP enums, written out so the service needs no runtime dependency
 const SEVERITY = { error: 1, warning: 2 } as const;
@@ -113,7 +114,7 @@ interface Analysis {
 const HEAD_KEYWORDS = new Set(['group', 'import', 'export', 'layout', 'def', 'theme']);
 /** `tone` is the old name of `color`: still read, never offered */
 const DEPRECATED_PROPS = new Set(['tone']);
-const COLOR_PROPS = new Set(['fill', 'stroke', 'color', 'text', 'sub-color', 'label-color', 'label-bg']);
+const COLOR_PROPS = new Set(['fill', 'stroke', 'color', 'text', 'sub-color', 'body-color', 'label-color', 'label-bg']);
 const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
 const ARROWS: Record<string, string> = {
   '-': 'solid line',
@@ -211,6 +212,20 @@ function propValues(key: string, panel?: string, d?: Diagram): string[] {
   if (BOOLS.includes(key)) return ['true', 'false'];
   if (COLOR_PROPS.has(key)) return TONES;
   return [];
+}
+
+/** The open span spec (`{size: 18, red`) the cursor is typing, if any. */
+function openSpan(before: string): string | undefined {
+  const m = before.match(/\{([^{}|"\n]*)$/);
+  return m && /^[\w\s,:#.()%-]*$/.test(m[1]) ? m[1] : undefined;
+}
+
+/** The span spec (`{…|`) whose keys cover column `ch`, with its offset. */
+function spanAt(line: string, ch: number): { spec: string; at: number } | undefined {
+  for (const m of line.matchAll(/\{([^{}|\n]+?)[ ]?\|/g)) {
+    const at = m.index! + 1;
+    if (ch >= at && ch <= at + m[1].length && parseSpanStyle(m[1])) return { spec: m[1], at };
+  }
 }
 
 function propInfo(key: string): string {
@@ -419,8 +434,22 @@ export class YuhwaService {
       [...d.nodes.values()].map((n) => item(n.id, ITEM.Variable, n.label !== n.id ? n.label : undefined));
     const ends = () => [...nodes(), ...d.panels.map((x) => item(x.id, ITEM.Module, x.kind))];
 
-    if (a.opaque[p.line]) return [];
     const toks = lex(line).tokens;
+    const spec = openSpan(before);
+    // a style span: in a string, a panel body line, or a card body line
+    const brace = before.length - (spec?.length ?? 0) - 1;
+    const inString = toks.some((t) => t.kind === 'string' && t.start < brace && brace < t.end);
+    if (spec !== undefined && (inString || a.opaque[p.line])) {
+      const seg = spec.split(',').pop()!;
+      const colon = seg.indexOf(':');
+      if (colon >= 0) {
+        const key = seg.slice(0, colon).trim().toLowerCase();
+        const k = spanKey(key);
+        return values(k ? SPAN_KEYS[k].values : []);
+      }
+      return Object.entries(SPAN_KEYS).map(([k, { info, flag }]) => item(k, ITEM.Property, info, flag ? k : `${k}: `));
+    }
+    if (a.opaque[p.line]) return [];
     const tok = toks.find((t) => t.start < p.character && p.character < t.end);
     // an unclosed `[` or `"` swallows the rest of the line
     const open = toks.find(
@@ -582,6 +611,18 @@ export class YuhwaService {
         return md(`**${x.kind} panel** \`${x.id}\`${x.label ? ` "${x.label}"` : ''}${props(x.props)}`, o);
       }
       return md(`**class** \`${name}\` is not defined`, o);
+    }
+    const span = spanAt(a.lines[p.line] ?? '', p.character);
+    if (span) {
+      const st = parseSpanStyle(span.spec)!;
+      const parts = Object.entries(st).map(([k, v]) => `${k}: ${v}`);
+      const keys = Object.entries(SPAN_KEYS)
+        .map(([k, { info }]) => `- \`${k}\`: ${info}`)
+        .join('\n');
+      return md(`**style span** \`${parts.join(', ')}\`\n\nstyles the text after \`|\`. Keys:\n\n${keys}`, {
+        start: span.at,
+        end: span.at + span.spec.length,
+      });
     }
     const t = this.tokAt(a, p);
     if (!t) return null;

@@ -45,7 +45,8 @@ or note colours it: `a -> b: retry [red]`, `note api: slow [amber]`, or
 `style: solid | dashed | dotted` (or `dashed`, `dotted`), `thick` and
 `head: arrow | open | none` next to the colour:
 `a -> b: audit [red, dotted, head: open]`. Message text takes the inline
-markup: `**bold**`, `*muted*`, `` `code` ``.
+markup: `**bold**`, `*muted*`, `` `code` `` and style spans like
+`{red, bold | text}` ([text](../guide/syntax.md#text)).
 
 The header styles the lifelines: `lifeline: <colour>` and
 `lifeline-style: dashed | dotted | solid` (`dashed` by default).

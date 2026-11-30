@@ -116,6 +116,10 @@ Every panel takes these props for its box, next to its own:
 | `frame: false`         | no box at all                                                |
 | `edge-color: slate`    | colour of the panel's lines: sequence messages, Gantt arrows |
 | `edge-width: 2`        | width of those lines                                         |
+| `text: indigo`         | title colour                                                 |
+| `font-size: 16`        | base font size: the title and all text inside scale with it  |
+| `font-weight: 800`     | title weight                                                 |
+| `italic`               | italic title                                                 |
 
 ```yuhwa
 panels: row

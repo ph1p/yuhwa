@@ -13,7 +13,19 @@
  */
 import type { Measure } from './measure.ts';
 import { MONO, type Theme } from './theme.ts';
-import { parseInline, segsW, sumW, renderSegs, esc, f, textEl, type Seg, type InkColors } from './inline.ts';
+import {
+  parseInline,
+  richText,
+  richW,
+  segsW,
+  sumW,
+  renderSegs,
+  esc,
+  f,
+  textEl,
+  type Seg,
+  type InkColors,
+} from './inline.ts';
 import { registry, type RowCtx, type RowPaint } from './plugin.ts';
 
 export { parseInline, dedent } from './inline.ts';
@@ -76,6 +88,8 @@ export interface BodyMetrics {
   fs: number;
   lh: number;
   mono: boolean;
+  /** base font weight of text rows */
+  weight?: number;
   /** y offset and height per row */
   ys: number[];
   hs: number[];
@@ -83,8 +97,16 @@ export interface BodyMetrics {
   h: number;
 }
 
-export function measureBody(rows: Row[], fs: number, mono: boolean, m: Measure, theme: Theme): BodyMetrics {
-  const lh = fs * 1.75;
+export function measureBody(
+  rows: Row[],
+  fs: number,
+  mono: boolean,
+  m: Measure,
+  theme: Theme,
+  opts: { weight?: number; lineHeight?: number } = {},
+): BodyMetrics {
+  const { weight } = opts;
+  const lh = fs * (opts.lineHeight ?? 1.75);
   const ctx: RowCtx = { fs, lh, mono, measure: m, theme };
   const ys: number[] = [];
   const hs: number[] = [];
@@ -94,7 +116,10 @@ export function measureBody(rows: Row[], fs: number, mono: boolean, m: Measure, 
     let h = lh;
     if (r.kind === 'text') {
       const t = r as Extract<Row, { kind: 'text'; left: Seg[] }>;
-      w = Math.max(w, segsW(t.left, fs, mono, m) + (t.right ? fs * 2 + segsW(t.right, fs, mono, m) : 0));
+      w = Math.max(
+        w,
+        segsW(t.left, fs, mono, m, weight) + (t.right ? fs * 2 + segsW(t.right, fs, mono, m, weight) : 0),
+      );
     } else if (r.kind === 'rule') h = fs * 1.1;
     else if (r.kind === 'gap') h = fs * 0.6;
     else {
@@ -106,7 +131,7 @@ export function measureBody(rows: Row[], fs: number, mono: boolean, m: Measure, 
     hs.push(h);
     y += h;
   }
-  return { rows, fs, lh, mono, ys, hs, w, h: y };
+  return { rows, fs, lh, mono, weight, ys, hs, w, h: y };
 }
 
 export interface CardBlock {
@@ -120,6 +145,7 @@ export interface CardBlock {
   icon?: string;
   meta?: string;
   caps: boolean;
+  italic: boolean;
   labelSize: number;
   labelLh: number;
   subSize: number;
@@ -146,6 +172,7 @@ export interface CardInput {
   icon?: string;
   meta?: string;
   caps: boolean;
+  italic?: boolean;
   body?: string[];
   mono: boolean;
   frameless: boolean;
@@ -153,34 +180,42 @@ export interface CardInput {
   weight: number;
   /** `frame` prop value: a registered frame name plus free text */
   frame?: string;
+  /** body font size, px */
+  bodySize: number;
+  bodyWeight: number;
+  /** body row height as a multiple of `bodySize` */
+  lineHeight: number;
 }
 
 export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
   const labelSize = c.caps ? Math.round(c.fontSize * 0.8 * 10) / 10 : c.fontSize;
   const letterSpacing = c.caps ? labelSize * 0.12 : 0;
-  const label = c.label ? (c.caps ? c.label.toUpperCase() : c.label).split('\n') : [];
+  // lines keep their markup and case; renderCard applies both
+  const label = c.label ? c.label.split('\n') : [];
   const sub = c.sub ? c.sub.split('\n') : [];
   const subSize = Math.round(c.fontSize * 0.82 * 10) / 10;
   const labelLh = labelSize * 1.35;
   const subLh = subSize * 1.4;
   const iconSize = Math.round(labelSize * 1.15);
   const weight = c.caps ? 650 : c.weight;
-  const spaced = (t: string, fs: number, wt: number) => m(t, fs, wt, theme.mono) + letterSpacing * [...t].length;
+  const spaced = (t: string, fs: number, wt: number) => richW(t, fs, wt, theme.mono, m, c.caps, letterSpacing);
 
   let headW = 0;
   label.forEach((l, i) => {
     headW = Math.max(headW, spaced(l, labelSize, weight) + (i === 0 && c.icon ? iconSize + 8 : 0));
   });
-  for (const l of sub) headW = Math.max(headW, m(l, subSize, 400, theme.mono));
-  if (c.meta) headW += subSize * 2.4 + m(c.meta, subSize, 400, theme.mono);
-  if (!label.length && c.meta) headW = m(c.meta, subSize, 400, theme.mono);
+  const subW = (t: string) => richW(t, subSize, 400, theme.mono, m);
+  for (const l of sub) headW = Math.max(headW, subW(l));
+  if (c.meta) headW += subSize * 2.4 + subW(c.meta);
+  if (!label.length && c.meta) headW = subW(c.meta);
   const headH =
     label.length || c.meta
       ? Math.max(label.length * labelLh, c.meta ? subLh : 0) + (sub.length ? sub.length * subLh + 2 : 0)
       : 0;
 
-  const bodyFs = Math.round(c.fontSize * 0.86 * 10) / 10;
-  const body = c.body?.length ? measureBody(parseBody(c.body), bodyFs, c.mono, m, theme) : undefined;
+  const body = c.body?.length
+    ? measureBody(parseBody(c.body), c.bodySize, c.mono, m, theme, { weight: c.bodyWeight, lineHeight: c.lineHeight })
+    : undefined;
   const divider = !c.frameless && !!body && headH > 0;
   const sep = body && headH > 0 ? (divider ? 21 : 8) : 0;
   const pad = c.frameless ? 4 : 14;
@@ -196,12 +231,13 @@ export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
     pad,
     frameless: c.frameless,
     labelWeight: weight,
-    metaW: c.meta ? m(c.meta, subSize, 400, theme.mono) : 0,
+    metaW: c.meta ? subW(c.meta) : 0,
     label,
     sub,
     icon: c.icon,
     meta: c.meta,
     caps: c.caps,
+    italic: !!c.italic,
     labelSize,
     labelLh,
     subSize,
@@ -222,7 +258,8 @@ export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
 
 // ---- rendering --------------------------------------------------------------
 
-export type CardColors = InkColors;
+/** `body` is the text colour of the body rows */
+export type CardColors = InkColors & { body: string };
 
 /** SVG for the inside of a card whose outer box is (x, y, w, h). */
 export function renderCard(
@@ -255,23 +292,42 @@ export function renderCard(
           first + i * cb.labelLh,
           cb.labelSize,
           cb.caps ? col.sub : col.text,
-          esc(l),
-          ` font-weight="${cb.labelWeight}"${ls}`,
+          richText(l, cb.caps ? { ...col, text: col.sub } : col, theme, cb.caps),
+          ` font-weight="${cb.labelWeight}"${ls}${cb.italic ? ' font-style="italic"' : ''} xml:space="preserve"`,
         ),
       ),
     );
     let sy = top + cb.label.length * cb.labelLh + 2;
     for (const l of cb.sub) {
-      out.push(textEl(left, sy + cb.subLh / 2, cb.subSize, col.sub, esc(l)));
+      out.push(
+        textEl(
+          left,
+          sy + cb.subLh / 2,
+          cb.subSize,
+          col.sub,
+          richText(l, { ...col, text: col.sub }, theme),
+          ' xml:space="preserve"',
+        ),
+      );
       sy += cb.subLh;
     }
-    if (cb.meta) out.push(textEl(right, first, cb.subSize, col.sub, esc(cb.meta), ' text-anchor="end"'));
+    if (cb.meta)
+      out.push(
+        textEl(
+          right,
+          first,
+          cb.subSize,
+          col.sub,
+          richText(cb.meta, { ...col, text: col.sub }, theme),
+          ' text-anchor="end" xml:space="preserve"',
+        ),
+      );
   }
   if (cb.divider) {
     const dy = top + cb.headH + cb.sep / 2;
     out.push(`<path d="M${f(x)},${f(dy)}H${f(x + w)}" stroke="${col.stroke}" stroke-width="1"/>`);
   }
-  if (cb.body) out.push(renderBody(cb.body, left, right, top + cb.headH + cb.sep, col, theme));
+  if (cb.body) out.push(renderBody(cb.body, left, right, top + cb.headH + cb.sep, { ...col, text: col.body }, theme));
   return out.join('');
 }
 
@@ -285,8 +341,8 @@ function renderBody(b: BodyMetrics, left: number, right: number, top: number, co
     if (r.kind === 'text') {
       const t = r as Extract<Row, { kind: 'text'; left: Seg[] }>;
       const cy = ry + rh / 2;
-      out.push(renderSegs(t.left, left, cy, fs, col, theme));
-      if (t.right) out.push(renderSegs(t.right, right - sumW(t.right), cy, fs, col, theme));
+      out.push(renderSegs(t.left, left, cy, fs, col, theme, false, b.weight));
+      if (t.right) out.push(renderSegs(t.right, right - sumW(t.right), cy, fs, col, theme, false, b.weight));
     } else if (r.kind === 'rule')
       out.push(`<path d="M${f(left)},${f(ry + rh / 2)}H${f(right)}" stroke="${col.stroke}" stroke-width="1"/>`);
     else if (r.kind !== 'gap') out.push(rowKind(r)?.render(r, { x: left, y: ry, w: right - left, h: rh }, ctx) ?? '');

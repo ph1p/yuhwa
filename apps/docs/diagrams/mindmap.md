@@ -22,12 +22,23 @@ outline pastes as is. A trailing colour tints a node and its subtree; branches
 without one take the next palette colour. `[shape: box | pill | plain | circle]`
 changes one node's look.
 
-| header prop              | result                                       |
-| ------------------------ | -------------------------------------------- |
-| `layout: both`           | branches on both sides of the root (default) |
-| `layout: right` / `left` | all branches on one side                     |
-| `layout: down`           | an org-chart style tree                      |
-| `colors: mono`           | no automatic branch colours                  |
+| node prop     | result                               |
+| ------------- | ------------------------------------ |
+| `text`        | text colour of this node             |
+| `font-size`   | font size of this node, px           |
+| `font-weight` | font weight of this node, e.g. `300` |
+
+Props combine in one bracket: `Beta [green, text: white, font-size: 18]`. A
+bracket with any other key, or a value that does not fit, stays part of the
+text.
+
+| header prop              | result                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `layout: both`           | branches on both sides of the root (default)                                              |
+| `layout: right` / `left` | all branches on one side                                                                  |
+| `layout: down`           | an org-chart style tree                                                                   |
+| `colors: mono`           | no automatic branch colours                                                               |
+| `font-size: 16`          | first-level size; root 1.2×, deeper 0.92× ([panel style](../guide/panels.md#panel-style)) |
 
 ## Examples
 
@@ -64,6 +75,19 @@ mindmap retro "Retro" [layout: right, colors: mono] {
       - on-call handover
     - Actions
       - quarantine flaky tests [red]
+}
+```
+
+### Text
+
+```yuhwa
+mindmap talk "Talk" [layout: right, font-size: 16] {
+  **Keynote** [font-size: 26]
+    Opening [text: #7c3aed, font-weight: 700]
+      a story
+    Demo
+      *live coding* [font-size: 12]
+    Q&A [font-weight: 300]
 }
 ```
 

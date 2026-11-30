@@ -15,11 +15,13 @@
  * child of the last shallower one. `- ` and `* ` bullets are optional, so a
  * Markdown outline pastes as is. A trailing `[color]` colours a node and its
  * subtree; branches without one take the next colour of the palette. A
- * trailing `[shape: box | pill | plain | circle]` overrides the node's look.
+ * trailing `[shape: box | pill | plain | circle]` overrides the node's look,
+ * and `text` (colour), `font-size` and `font-weight` style its text.
  * A bracket with any other key (`See RFC [draft]`) stays part of the text.
  *
  * Header options: `layout: both | right | left | down` (default both),
- * `colors: branches | mono`.
+ * `colors: branches | mono`, `font-size` (of the first-level branches; the
+ * root is 1.2× and deeper nodes 0.92× that).
  *
  * Draggable parts (`layout { ideas:Blog 30 }`): a node, by its text when that
  * is one word and unique, else `n<k>` in reading order, adds room before it
@@ -30,12 +32,17 @@ import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
 import { serializeProps, splitTrailingProps } from '../core/parse.ts';
 import { f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
-import { isColor, type Theme } from '../core/theme.ts';
+import { isColor, resolveColor, type Theme } from '../core/theme.ts';
+import { posNum } from '../core/style.ts';
 
 interface MNode {
   text: string;
   tone?: string;
   shape?: string;
+  /** `text`, `font-size` and `font-weight` from the tail */
+  ink?: string;
+  size?: number;
+  weight?: number;
   /** body line of the node */
   line: number;
   children: MNode[];
@@ -46,10 +53,19 @@ const SHAPES = ['box', 'pill', 'plain', 'circle'];
 const PALETTE = ['blue', 'green', 'amber', 'purple', 'pink', 'teal', 'orange', 'indigo', 'cyan', 'red', 'lime'];
 const BULLET = /^[-*+]\s+/;
 
-/** `[pink, shape: plain]`, `[#f80]`, `[color: rgb(0, 120, 200)]`; any other bracket is text */
+const isNum = (v: string) => posNum(v) !== undefined;
+/** the keys a node tail takes, each with the values that make it one */
+const TAIL: Record<string, (v: string) => boolean> = {
+  color: isColor,
+  shape: () => true,
+  text: isColor,
+  'font-size': isNum,
+  'font-weight': isNum,
+};
+/** `[pink, shape: plain]`, `[#f80]`, `[text: red, font-size: 18]`; any other bracket is text */
 const isTail = (p: Record<string, string>): boolean => {
   const keys = Object.keys(p);
-  return keys.length > 0 && keys.every((k) => k === 'color' || k === 'shape') && (!p.color || isColor(p.color));
+  return keys.length > 0 && keys.every((k) => TAIL[k]?.(p[k]));
 };
 const splitNode = (line: string): [string, Record<string, string>] => splitTrailingProps(line, isTail);
 
@@ -64,7 +80,16 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
     const [text, p] = splitNode(line.replace(BULLET, ''));
     if (p.shape && !SHAPES.includes(p.shape))
       warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
-    const node: MNode = { text: text.trim(), tone: p.color, shape: p.shape, line: i, children: [] };
+    const node: MNode = {
+      text: text.trim(),
+      tone: p.color,
+      shape: p.shape,
+      ink: p.text,
+      size: posNum(p['font-size']),
+      weight: posNum(p['font-weight']),
+      line: i,
+      children: [],
+    };
     if (!node.text) return warn(i, 'mindmap: a node needs some text');
     if (!root) {
       root = node;
@@ -125,7 +150,7 @@ interface Placed {
 
 const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
-  const fs = ctx.fs * 0.9;
+  const fs = posNum(props['font-size']) ?? ctx.fs * 0.9;
   const mode = ['right', 'left', 'down'].includes(props.layout) ? props.layout : 'both';
   const down = mode === 'down';
   const mono = props.colors === 'mono';
@@ -139,8 +164,8 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     const shape = (
       SHAPES.includes(n.shape ?? '') ? n.shape : depth === 0 ? 'pill' : depth === 1 ? 'box' : 'plain'
     ) as Shape;
-    const font = depth === 0 ? fs * 1.2 : depth === 1 ? fs : fs * 0.92;
-    const weight = depth === 0 ? 700 : depth === 1 ? 600 : 400;
+    const font = n.size ?? (depth === 0 ? fs * 1.2 : depth === 1 ? fs : fs * 0.92);
+    const weight = n.weight ?? (depth === 0 ? 700 : depth === 1 ? 600 : 400);
     const tw = segsW(parseInline(n.text), font, theme.mono, measure, weight);
     const pad = shape === 'plain' ? { x: fs * 0.15, y: fs * 0.3 } : { x: font * (depth ? 0.8 : 1.1), y: font * 0.5 };
     let w = tw + pad.x * 2;
@@ -288,7 +313,9 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
     const tc = p.color ? T.tone(p.color) : undefined;
     const fill = p.depth === 0 && !tc ? T.node.fill : (tc?.fill ?? T.node.fill);
     const stroke = p.depth === 0 && !tc ? T.accent : (tc?.stroke ?? T.node.stroke);
-    const text = p.shape === 'plain' ? T.node.text : (tc?.text ?? T.node.text);
+    const text =
+      resolveColor(p.node.ink, T, T.dark ? 100 : 800) ??
+      (p.shape === 'plain' ? T.node.text : (tc?.text ?? T.node.text));
     const x = X(p.x);
     const y = Y(p.y);
     if (p.shape === 'plain')
@@ -312,7 +339,7 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
 export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
   guide:
-    'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node.',
+    'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node, `[text: red, font-size: 18, font-weight: 700]` styles its text.',
   layoutParts: 'a node by its one-word text, else `n<k>`, adds room before it among its siblings',
   syntax: 'mindmap id "Title" [layout: both] { Root\\n  Branch [green]\\n    Leaf }',
   options: { layout: ['both', 'right', 'left', 'down'], colors: ['branches', 'mono'] },

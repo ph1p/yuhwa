@@ -526,6 +526,49 @@
           }
         },
         {
+          "comment": "a style span: {color: red, size: 18, italic | text}",
+          "match": "(\\{)((?:\\s*(?:(?:color|text|size|font-size|weight|font-weight|italic|bold)\\s*:\\s*[^,{}|:\\n]+|italic|bold|#[0-9a-fA-F]{3,8}|[a-z]+(?:-\\d{2,3})?)\\s*,?)+)\\s?(\\|)\\s?(.+?)(\\})",
+          "name": "meta.span.yuhwa",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.span.begin.yuhwa"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "match": "\\b(?:color|text|size|font-size|weight|font-weight)\\b(?=\\s*:)|\\b(?:italic|bold)\\b",
+                  "name": "support.type.property-name.yuhwa"
+                },
+                {
+                  "match": "#[0-9a-fA-F]{3,8}|\\b[a-z]+(?:-\\d{2,3})?\\b",
+                  "name": "support.constant.color.yuhwa"
+                },
+                {
+                  "match": "\\d+(?:\\.\\d+)?",
+                  "name": "constant.numeric.yuhwa"
+                },
+                {
+                  "match": ":",
+                  "name": "punctuation.separator.key-value.yuhwa"
+                },
+                {
+                  "match": ",",
+                  "name": "punctuation.separator.comma.yuhwa"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.separator.span.yuhwa"
+            },
+            "4": {
+              "name": "markup.other.span.yuhwa"
+            },
+            "5": {
+              "name": "punctuation.definition.span.end.yuhwa"
+            }
+          }
+        },
+        {
           "match": "(\\{)(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\\d{2,3})?)(:)\\s?(.+?)(\\})",
           "name": "meta.tone.yuhwa",
           "captures": {

@@ -15,6 +15,7 @@
 (emphasis) @comment
 (strike) @comment
 (code) @string.special
+(span_style) @attribute
 
 ; [color: red, dashed]
 (property name: (identifier) @property)

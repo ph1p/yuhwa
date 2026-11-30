@@ -81,3 +81,26 @@ test('two-way flow animates both directions with seamless loops', () => {
     assert.ok(Math.abs(turns - Math.round(turns)) < 1e-6, `shift ${m[2]} is not a multiple of ${period}`);
   }
 });
+
+test('body-size, body-color, body-weight and line-height style the card body', () => {
+  const src = (props: string) => `a "A" [${props}] {\n  one\n  {green: two}\n}`;
+  const plain = render(src('meta: x'));
+  const styled = render(src('body-size: 16, body-color: #ff0000, body-weight: 600, line-height: 2'));
+  assert.deepEqual(styled.diagnostics, []);
+  const body = styled.svg.match(/<g class="body".*?<\/g>/)![0];
+  assert.match(body, /font-size="16" fill="#ff0000"[^>]*font-weight="600">one</);
+  // inline colours still win over body-color
+  assert.doesNotMatch(body, /fill="#ff0000"[^>]*>two</);
+  // the header keeps the node text colour
+  assert.match(styled.svg, /font-weight="500"[^>]*>A</);
+  const ys = [...body.matchAll(/y="([\d.]+)"/g)].map((m) => Number(m[1]));
+  assert.equal(ys[1] - ys[0], 32);
+  const h = (svg: string) => Number(svg.match(/<svg[^>]*height="([\d.]+)"/)![1]);
+  assert.ok(h(styled.svg) > h(plain.svg));
+});
+
+test('card body props are known to the linter', () => {
+  const { diagnostics } = render('a [body-size: big, body-color: blue] {\n  x\n}');
+  assert.ok(diagnostics.some((d) => /body-size/.test(d.message)));
+  assert.ok(!diagnostics.some((d) => /unknown/i.test(d.message) && /body-color/.test(d.message)));
+});

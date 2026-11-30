@@ -98,7 +98,11 @@ title, theme, accent, background, font, direction, gaps and panel
 arrangement.
 
 Select a node, edge or group to edit its text, colours, shape, line style,
-arrow heads, sides and size. Every colour has a picker: the palette dots, a
+arrow heads, sides and size. Nodes, edges, groups and panels share the same
+text fields: text colour, font size, font weight and italic. They write the
+[text props](./syntax.md#text); for a panel, font size scales all its text.
+To style only part of a label, write a style span such as
+`{red, size: 18 | part}` in the label field. Every colour has a picker: the palette dots, a
 striped dot for the default and a rainbow dot for any custom colour, written
 as `#hex`. Fill, stroke and text colours also take typed values such as
 `blue-600` or `tomato`.

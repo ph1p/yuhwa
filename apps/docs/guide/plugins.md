@@ -92,7 +92,8 @@ api --> queue "Queue" [red]
 ## Footer
 
 `footer` adds a strip under the diagram. Split items with `|`: the first sits
-left, the last right, the rest in between. Items take inline markup.
+left, the last right, the rest in between. Items take inline markup, style
+spans included.
 
 ```yuhwa
 title: Shop release **v2.4**

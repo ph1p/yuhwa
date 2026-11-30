@@ -87,3 +87,14 @@ test('mindmap: a bracket that is not props stays part of the text', () => {
   assert.match(setPartTone(src, 'm', 'n2', 'red'), /See RFC \[draft\] \[red\]\n/);
   assert.match(setPartTone(src, 'm', 'Beta', null), /Beta \[shape: pill\]\n/);
 });
+
+test('mindmap: node text props and a header font-size', () => {
+  const src =
+    'mindmap m [font-size: 20] {\n  Root\n    A [text: #ff0000, font-size: 30, font-weight: 300]\n    B [font-size: big]\n}\n';
+  const { svg, diagnostics } = render(src);
+  assert.deepEqual(diagnostics, []);
+  assert.match(svg, /font-size="24" font-weight="700"[^>]*><tspan[^>]*>Root</);
+  assert.match(svg, /font-size="30" font-weight="300"[^>]*><tspan fill="#ff0000">A</);
+  // a bracket with a value that is not a number stays text
+  assert.match(svg, /font-size="20" font-weight="600"[^>]*><tspan[^>]*>B \[font-size: big\]</);
+});

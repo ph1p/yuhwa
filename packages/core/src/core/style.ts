@@ -59,11 +59,31 @@ export function withEdgeInk(t: Theme, p: Props): Theme {
  * thinner than the theme's edges unless the author asks for more
  */
 export function edgeWidthOf(p: Props): number | undefined {
-  const w = num(p['edge-width'], NaN);
-  return w > 0 ? w : undefined;
+  return posNum(p['edge-width']);
 }
 
+/** a positive number, else undefined */
+export const posNum = (v: string | undefined): number | undefined => {
+  const n = num(v, NaN);
+  return n > 0 ? n : undefined;
+};
+
 /** Merge class props then own props (own wins). */
+/** the shared text props (`font-size`, `font-weight`, `italic`) over an element's defaults */
+export const textFont = (
+  p: Props,
+  size: number,
+  weight: number,
+): { size: number; weight: number; italic: boolean } => ({
+  size: posNum(p['font-size']) ?? size,
+  weight: posNum(p['font-weight']) ?? weight,
+  italic: bool(p.italic, false),
+});
+
+/** an edge label's font */
+export const edgeFont = (p: Props, theme: Theme): { size: number; weight: number; italic: boolean } =>
+  textFont(p, theme.fontSize * 0.86, 500);
+
 export function effectiveProps(d: Diagram, decl: { props: Props; classes?: string[] }): Props {
   const out: Props = {};
   for (const c of decl.classes ?? []) Object.assign(out, d.classes[c]);
@@ -89,6 +109,9 @@ export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme
   const fill = resolveColor(p.fill, theme, theme.dark ? 900 : 100) ?? tone?.fill ?? theme.node.fill;
   const stroke = resolveColor(p.stroke, theme, 500) ?? tone?.stroke ?? theme.node.stroke;
   const text = resolveColor(p.text, theme, theme.dark ? 100 : 800) ?? tone?.text ?? theme.node.text;
+  // a zero or negative font-size/-weight falls back, like on every other text
+  const font = textFont(p, num(s['font-size'], theme.fontSize), 500);
+  const fontSize = font.size;
   void n;
   return {
     fill,
@@ -98,9 +121,13 @@ export function resolveNodeStyle(d: Diagram, n: NodeDecl, p: Props, theme: Theme
     strokeWidth,
     dash: dashFor(lineStyle(p), strokeWidth),
     radius: num(p.radius, num(s.radius, theme.radius)),
-    fontSize: num(p['font-size'], num(s['font-size'], theme.fontSize)),
-    fontWeight: bool(p.bold, false) ? 650 : num(p['font-weight'], 500),
-    italic: bool(p.italic, false),
+    fontSize,
+    fontWeight: bool(p.bold, false) ? 650 : font.weight,
+    body: resolveColor(p['body-color'], theme, theme.dark ? 100 : 800) ?? text,
+    bodySize: posNum(p['body-size']) ?? Math.round(fontSize * 0.86 * 10) / 10,
+    bodyWeight: posNum(p['body-weight']) ?? 400,
+    lineHeight: posNum(p['line-height']) ?? 1.75,
+    italic: font.italic,
     shadow: bool(p.shadow, bool(s.shadow, theme.shadow !== null)),
     opacity: num(p.opacity, 1),
   };
@@ -197,14 +224,18 @@ export function resolveEdgeStyle(
   const line = lineStyle(p, 'style') ?? (e.line === 'dashed' || e.line === 'dotted' ? e.line : undefined);
   const curve = (['smooth', 'orthogonal', 'straight'].includes(p.curve) ? p.curve : defaultCurve) as Curve;
   const flow = bool(p.flow ?? p.animate, false);
+  const font = edgeFont(p, theme);
   return {
     stroke,
     width,
     dash: dashFor(line, width) ?? (flow ? `${width * 4} ${width * 3}` : null),
     curve,
     text:
-      resolveColor(p['label-color'], theme, 700) ??
+      resolveColor(p.text ?? p['label-color'], theme, 700) ??
       (toneColor && !theme.dark ? resolveColor(p.color, theme, 700)! : theme.edge.text),
+    fontSize: font.size,
+    fontWeight: font.weight,
+    italic: font.italic,
     labelBg: resolveColor(p['label-bg'], theme, theme.dark ? 900 : 50) ?? theme.edge.labelBg,
     flow,
     opacity: num(p.opacity, 1),

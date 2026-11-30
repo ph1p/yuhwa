@@ -14,7 +14,8 @@ import type {
 import type { Theme } from './theme.ts';
 import type { Measure } from './measure.ts';
 import { portPoint, SIDE_NORMAL } from './shapes.ts';
-import { effectiveProps, resolveEdgeStyle } from './style.ts';
+import { edgeFont, effectiveProps, resolveEdgeStyle } from './style.ts';
+import { linesSize, richW } from './inline.ts';
 import { MARKER_KINDS } from './extend.ts';
 
 /** what an edge attaches to: a node, or a panel's outer box */
@@ -160,10 +161,14 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
       const [lo, hi] = e.from < e.to ? [a, b] : [b, a];
       const dir = norm(sub(center(hi), center(lo)));
       // each edge takes a lane as wide as its label across the fan direction
-      const lfs = ctx.theme.fontSize * 0.86;
       const lane = (k: string) => {
-        const l = d.edges.find((x) => x.key === k)?.label;
-        const w = l ? Math.max(...l.split('\n').map((t) => ctx.measure(t, lfs, 500, ctx.theme.mono))) + 18 : 0;
+        const x = d.edges.find((q) => q.key === k);
+        const font = x?.label ? edgeFont(effectiveProps(d, x), ctx.theme) : undefined;
+        const w = font
+          ? Math.max(
+              ...x!.label!.split('\n').map((t) => richW(t, font.size, font.weight, ctx.theme.mono, ctx.measure)),
+            ) + 18
+          : 0;
         return Math.max(fanGap, Math.abs(dir.y) * w + Math.abs(dir.x) * fanGap + 6);
       };
       const lanes = bundle.map(lane);
@@ -259,16 +264,18 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   let label: LaidEdge['label'];
   const caption = it.e.props.caption;
   if (it.e.label || caption) {
-    const fs = ctx.theme.fontSize * 0.86;
+    const fs = style.fontSize;
+    const { mono } = ctx.theme;
     const lines = it.e.label ? it.e.label.split('\n') : [];
     const pw = lines.length
-      ? Math.max(...lines.map((l) => ctx.measure(l, fs, 500, ctx.theme.mono))) + (ctx.theme.edge.labelStroke ? 18 : 12)
+      ? Math.max(...lines.map((l) => richW(l, fs, style.fontWeight, mono, ctx.measure))) +
+        (ctx.theme.edge.labelStroke ? 18 : 12)
       : 0;
-    const ph = lines.length ? lines.length * fs * 1.3 + 6 : 0;
+    const ph = lines.length ? lines.length * linesSize(lines, fs) * 1.3 + 6 : 0;
     const cs = fs * 0.88;
     const capLines = caption ? caption.split('\n') : [];
-    const cw = capLines.length ? Math.max(...capLines.map((l) => ctx.measure(l, cs, 400, ctx.theme.mono))) + 8 : 0;
-    const chh = capLines.length * cs * 1.3 + (capLines.length ? 4 : 0);
+    const cw = capLines.length ? Math.max(...capLines.map((l) => richW(l, cs, 400, mono, ctx.measure))) + 8 : 0;
+    const chh = capLines.length * linesSize(capLines, cs) * 1.3 + (capLines.length ? 4 : 0);
     // box around the anchor before rotation: the pill is centred, the caption hangs below it
     const dx = Math.max(pw, cw) / 2;
     const dy0 = ph ? -ph / 2 : 0;

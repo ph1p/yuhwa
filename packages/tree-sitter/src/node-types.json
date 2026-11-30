@@ -48,6 +48,10 @@
           "named": true
         },
         {
+          "type": "span_style",
+          "named": true
+        },
+        {
           "type": "strike",
           "named": true
         },
@@ -120,6 +124,10 @@
         },
         {
           "type": "punctuation",
+          "named": true
+        },
+        {
+          "type": "span_style",
           "named": true
         },
         {
@@ -211,6 +219,10 @@
         },
         {
           "type": "punctuation",
+          "named": true
+        },
+        {
+          "type": "span_style",
           "named": true
         },
         {
@@ -327,6 +339,10 @@
   },
   {
     "type": "punctuation",
+    "named": true
+  },
+  {
+    "type": "span_style",
     "named": true
   },
   {

@@ -408,6 +408,9 @@ fill, border and text from it.
 | `meta`                      | muted text at the top right of a card                                                                             |
 | `caps`                      | small-caps header label                                                                                           |
 | `mono`                      | `false` sets a card body in the diagram font                                                                      |
+| `body-size` / `body-weight` | card body font size, px, and weight ([cards](#cards))                                                             |
+| `body-color`                | card body text colour; defaults to `text`                                                                         |
+| `line-height`               | card body row height as a multiple of `body-size`, default `1.75`                                                 |
 | `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))  |
 | `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                         |
 | `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                         |
@@ -428,7 +431,10 @@ fill, border and text from it.
 | `tail`               | same values as `head`, for the start                                      |
 | `flow` / `animate`   | animated dashes along the edge                                            |
 | `opacity`            | 0 to 1                                                                    |
-| `label-color`        | label text colour                                                         |
+| `text`               | label text colour (`label-color` works too)                               |
+| `font-size`          | label font size, px                                                       |
+| `font-weight`        | label weight: `400`, `600`, `700` ...                                     |
+| `italic`             | italic label                                                              |
 | `label-bg`           | label background colour                                                   |
 | `exit` / `from-side` | `top` `right` `bottom` `left`                                             |
 | `enter` / `to-side`  | `top` `right` `bottom` `left`                                             |
@@ -462,6 +468,9 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 | `fill`         | background colour                    |
 | `stroke`       | border colour                        |
 | `text`         | title colour                         |
+| `font-size`    | title font size, px                  |
+| `font-weight`  | title weight, default `600`          |
+| `italic`       | italic title                         |
 | `border-style` | `solid` `dashed` `dotted`            |
 | `dashed`       | shorthand for `border-style: dashed` |
 | `meta`         | muted text at the top right          |
@@ -469,6 +478,45 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 
 A group is as wide as its label and `meta` need. When other nodes leave too
 little room beside the group, the label wraps onto more lines instead.
+
+### Text
+
+Every element takes the same four text props: `text` (colour), `font-size`,
+`font-weight` and `italic`. They style a node's label, an edge's label, a
+group's title and a panel's title. On a panel, `font-size` also scales the
+text inside it.
+
+To style only part of a text, wrap it in a span: `{keys | text}`. The keys are
+`color`, `size`, `weight` and `italic`, separated by commas. A bare colour
+sets the colour, and a bare `bold` or `italic` sets that flag. Spans work in
+every text: labels, `sub`, edge labels and captions, group and panel titles,
+card bodies and panel items.
+
+| span                            | result                   |
+| ------------------------------- | ------------------------ |
+| `{color: red \| text}`          | coloured text            |
+| `{size: 18 \| text}`            | bigger text, px          |
+| `{weight: 700 \| text}`         | heavier text             |
+| `{italic \| text}`              | italic text              |
+| `{red, bold, size: 18 \| text}` | all at once, short form  |
+| `{red: text}`                   | coloured text, as before |
+
+The other [inline markup](#cards) (`**bold**`, `*muted*`, `[[chip]]` ...) works
+in these texts too.
+
+```yuhwa
+direction: right
+
+api "{size: 18, weight: 800 | API} v2" [sub: "{green | ●} healthy", italic]
+db "Orders" [shape: cylinder, font-size: 16, font-weight: 700, text: indigo]
+
+group back "Backend" [font-size: 14, font-weight: 800, text: teal] {
+  api
+  db
+}
+
+api -> db: "{bold | writes}, {italic | async}" [font-size: 13, text: orange]
+```
 
 ## Cards
 
@@ -519,17 +567,33 @@ Body lines:
 
 Inline markup inside a line:
 
-| markup                            | result                |
-| --------------------------------- | --------------------- |
-| `**bold**`                        | bold                  |
-| `*muted*`                         | muted colour          |
-| `~~text~~`                        | struck through        |
-| `` `code` ``                      | accent colour         |
-| `[[chip]]` / `[[green: chip]]`    | a small outlined chip |
-| `{red: text}` / `{#f97316: text}` | coloured text         |
+| markup                            | result                      |
+| --------------------------------- | --------------------------- |
+| `**bold**`                        | bold                        |
+| `*muted*`                         | muted colour                |
+| `~~text~~`                        | struck through              |
+| `` `code` ``                      | accent colour               |
+| `[[chip]]` / `[[green: chip]]`    | a small outlined chip       |
+| `{red: text}` / `{#f97316: text}` | coloured text               |
+| `{size: 18, weight: 700 \| text}` | styled text ([text](#text)) |
 
 `meta` puts muted text at the top right, `caps` turns the header into small
 caps. With `shape: text` the card has no frame.
+
+The header and the body are styled apart. `font-size`, `font-weight` and `text`
+set the header label. `body-size`, `body-weight`, `body-color` and
+`line-height` set the body lines; inline colours still win over `body-color`.
+
+```yuhwa
+theme: midnight
+
+laptop "~/shop" [frame: window your laptop, font-size: 18, body-size: 15, body-weight: 500, body-color: #e2e8f0, line-height: 1.6] {
+  $ lf setup vps --host <server-ip>
+  {green: ✓} docker · ufw · fail2ban · traefik
+  $ lf deploy
+  {green: ✓} live → https://shop.example.com
+}
+```
 
 ## Placement
 

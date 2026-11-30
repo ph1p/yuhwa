@@ -141,6 +141,9 @@ The extension starts the first server it finds:
 Highlighting comes from a small tree-sitter grammar in
 `packages/tree-sitter`. Zed fetches it from GitHub by the `rev` in the
 extension's `extension.toml`, so a grammar change needs a pushed commit first.
+Zed reads a quoted string as one token, so it highlights
+[style spans](./syntax.md#text) only in unquoted text such as edge labels and
+card rows.
 
 ## Sublime Text
 
@@ -262,18 +265,19 @@ language id is `yuhwa`.
 
 ## Features
 
-| feature                      | what you get                                                         |
-| ---------------------------- | -------------------------------------------------------------------- |
-| diagnostics                  | the same errors and warnings as `yuhwa check`, as you type           |
-| quick fixes                  | one click for `did you mean "…"` suggestions                         |
-| completion                   | node names, classes, shapes, colours, prop keys and values, settings |
-| hover                        | what a name is, its label, group and classes                         |
-| go to definition, references | across imported files                                                |
-| highlights                   | every use of the name under the caret                                |
-| rename                       | a node, group, class or `def`, everywhere it is used                 |
-| document symbols, folding    | groups, panels and blocks                                            |
-| semantic tokens              | colouring that knows names from keywords and values                  |
-| formatting                   | two-space indents, trimmed lines, one blank line at most             |
+| feature                      | what you get                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| diagnostics                  | the same errors and warnings as `yuhwa check`, as you type                                    |
+| quick fixes                  | one click for `did you mean "…"` suggestions                                                  |
+| completion                   | node names, classes, shapes, colours, prop keys and values, settings, style span keys in text |
+| hover                        | what a name is, its label, group and classes; what a style span sets                          |
+| go to definition, references | across imported files                                                                         |
+| highlights                   | every use of the name under the caret                                                         |
+| rename                       | a node, group, class or `def`, everywhere it is used                                          |
+| document symbols, folding    | groups, panels and blocks                                                                     |
+| semantic tokens              | colouring that knows names from keywords and values                                           |
+| formatting                   | two-space indents, trimmed lines, one blank line at most                                      |
+| on-type formatting           | indent after <kbd>Enter</kbd> and `}`, continue `-` / `*` outline bullets                     |
 
 Files are matched by the `.yu` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.

@@ -2,7 +2,7 @@
 
 [yuhwa](https://ph1p.github.io/yuhwa/) diagrams in VS Code:
 
-- highlighting for `.yu` files and ` ```yuhwa ` blocks in Markdown
+- highlighting for `.yu` files and ` ```yuhwa ` blocks in Markdown, including style spans like `{red, size: 18 | text}`
 - diagnostics and quick fixes as you type
 - completion, hover, go to definition, references, rename
 - symbols, folding and formatting
