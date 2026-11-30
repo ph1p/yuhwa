@@ -4,10 +4,11 @@
  * components, and edges written twice. A file that draws nothing is a library
  * for importers, so its definitions count as used.
  */
-import { lex } from './parse.ts';
+import { lex, type Tok } from './parse.ts';
 import type { Diagnostic, Diagram } from './types.ts';
 
-export function tidy(source: string, d: Diagram): Diagnostic[] {
+/** `toks`: per-line tokens the caller already has; an empty line entry is lexed here */
+export function tidy(source: string, d: Diagram, toks?: Tok[][]): Diagnostic[] {
   const out: Diagnostic[] = [];
   const warn = (code: string, line: number, message: string) =>
     out.push({ line: line + 1, message, severity: 'warning', code });
@@ -20,11 +21,13 @@ export function tidy(source: string, d: Diagram): Diagnostic[] {
     // a class token first on its line defines it; any other applies it, panel bodies included
     const applied = new Set(
       classes.length
-        ? source.split(/\r?\n/).flatMap((l) =>
-            lex(l)
-              .tokens.filter((t, i) => i && t.kind === 'class')
-              .map((t) => t.value),
-          )
+        ? source
+            .split(/\r?\n/)
+            .flatMap((l, li) =>
+              (toks?.[li]?.length ? toks[li] : lex(l).tokens)
+                .filter((t, i) => i && t.kind === 'class')
+                .map((t) => t.value),
+            )
         : [],
     );
     for (const [c, line] of classes)

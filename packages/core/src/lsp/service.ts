@@ -350,7 +350,7 @@ export class YuhwaService {
       source: 'yuhwa',
     }));
     // `yuhwa lint` findings: hints, and unused definitions fade out
-    for (const d of tidy(text, a.diagram)) {
+    for (const d of tidy(text, a.diagram, a.toks)) {
       const li = at(d.line);
       const l = a.lines[li];
       found.push({

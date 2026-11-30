@@ -100,7 +100,7 @@ function cmdRender(a: Args) {
   let source = readInput(file);
   let at = 0;
   if (isMarkdown(file)) {
-    const blocks = pageBlocks(source, parseLanguages(a.lang));
+    const blocks = blocksOf(a, file, source);
     const n = Number(str(a.block) ?? 0);
     const b = blocks[n];
     if (!b)
@@ -109,7 +109,7 @@ function cmdRender(a: Args) {
       );
     ({ source, line: at } = b);
   }
-  const r = render(source, { theme: str(a.theme), ...fileOpts(file) });
+  const r = renderAs(a, file, source);
   printDiagnostics(file, shiftLines(r.diagnostics, at));
   const out = str(a.out);
   const html = !!a.html || /\.html?$/i.test(out ?? '');
@@ -137,13 +137,19 @@ function writeOut(out: string | undefined, text: string) {
 const shiftLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
   at ? ds.map((d) => ({ ...d, line: at + Math.max(d.line, 1) })) : ds;
 
+/** render with the command's `--theme` and the file's import resolver */
+const renderAs = (a: Args, file: string, source: string) => render(source, { theme: str(a.theme), ...fileOpts(file) });
+
+/** the yuhwa blocks of a Markdown page, honouring `--lang` */
+const blocksOf = (a: Args, file: string, source = readInput(file)) => pageBlocks(source, parseLanguages(a.lang));
+
 /** `check` on a Markdown page: one report for the page, one entry per block */
 function checkPage(file: string, a: Args) {
-  const blocks = pageBlocks(readInput(file), parseLanguages(a.lang));
+  const blocks = blocksOf(a, file);
   const diagnostics: { line: number; message: string; severity: string; block: number }[] = [];
   const counts = { nodes: 0, edges: 0, groups: 0 };
   const entries = blocks.map((b: PageBlock) => {
-    const r = render(b.source, { theme: str(a.theme), ...fileOpts(file) });
+    const r = renderAs(a, file, b.source);
     for (const d of shiftLines(r.diagnostics, b.line)) diagnostics.push({ ...d, block: b.index });
     const { nodes, edges, groups } = r.diagram;
     counts.nodes += nodes.size;
@@ -191,7 +197,7 @@ function perFile(a: Args, cmd: string, one: (file: string) => object) {
 function cmdCheck(a: Args) {
   perFile(a, 'check', (file) => {
     if (isMarkdown(file)) return checkPage(file, a);
-    const r = render(readInput(file), { theme: str(a.theme), ...fileOpts(file) });
+    const r = renderAs(a, file, readInput(file));
     const ok = !r.diagnostics.some((d) => d.severity === 'error');
     if (!ok) process.exitCode = 1;
     const { nodes, edges, groups } = r.diagram;
@@ -214,14 +220,14 @@ function cmdCheck(a: Args) {
 /** `check` plus hygiene and formatting; exit code 1 on any finding */
 function cmdLint(a: Args) {
   const lintOne = (source: string, file: string, at = 0) => {
-    const r = render(source, { theme: str(a.theme), ...fileOpts(file) });
+    const r = renderAs(a, file, source);
     return shiftLines([...r.diagnostics, ...(r.format === 'yuhwa' ? tidy(source, r.diagram) : [])], at);
   };
   perFile(a, 'lint', (file) => {
     let diagnostics: { line: number; message: string; severity: string; block?: number }[];
     let fixed = false;
     if (isMarkdown(file))
-      diagnostics = pageBlocks(readInput(file), parseLanguages(a.lang)).flatMap((b: PageBlock) =>
+      diagnostics = blocksOf(a, file).flatMap((b: PageBlock) =>
         lintOne(b.source, file, b.line).map((d) => ({ ...d, block: b.index })),
       );
     else {
