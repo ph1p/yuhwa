@@ -478,7 +478,11 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
   const merged = (opts.seen ??= new Set());
   if (opts.file) merged.add(opts.file);
   /** names marked with `export` (filtered to what exists at the end) */
-  const exported = new Set<string>();
+  /** exported name to the line that exports it */
+  const exported = new Map<string, number>();
+  /** every `.class` written on a node, edge or group, with its line: checked once all classes are known */
+  const classUses: [string, number][] = [];
+  const useClass = (c: string, li: number) => classUses.push([c, li]);
   let hasExport = false;
   const stack: Ctx[] = [];
   const edgeCount = new Map<string, number>();
@@ -813,11 +817,12 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     hasExport = true;
     const list = t.slice(1).every((x) => x.kind === 'ident' || x.kind === 'class' || x.value === ',');
     // `export def name(...) {` and `export $name: value` name one thing
-    if (t[1].value === 'def' && t[2]) exported.add(t[2].value);
-    else if (t[1].value.startsWith('$') && (t[2]?.value === ':' || t[2]?.value === '=')) exported.add(t[1].value);
+    const exp = (name: string) => exported.has(name) || exported.set(name, li);
+    if (t[1].value === 'def' && t[2]) exp(t[2].value);
+    else if (t[1].value.startsWith('$') && (t[2]?.value === ':' || t[2]?.value === '=')) exp(t[1].value);
     else
       for (const x of t.slice(1))
-        if (x.kind === 'ident' || x.kind === 'class') exported.add(x.kind === 'class' ? `.${x.value}` : x.value);
+        if (x.kind === 'ident' || x.kind === 'class') exp(x.kind === 'class' ? `.${x.value}` : x.value);
     if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) return;
     // a declaration: blank the keyword (offsets stay valid) and read the line again
     return step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
@@ -918,7 +923,10 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       g.labelRef = { line: li, at: s.start, range: [s.start, s.end], id: k === 2 ? id : undefined };
     } else g.labelRef ??= { line: li, at: t[1].end };
     if (gen) g.labelRef.generated = true;
-    while (t[k]?.kind === 'class') (g.classes ??= []).push(t[k++].value);
+    while (t[k]?.kind === 'class') {
+      useClass(t[k].value, li);
+      (g.classes ??= []).push(t[k++].value);
+    }
     const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
     if (t[k]?.kind === 'props') {
       Object.assign(g.props, parseProps(t[k].value));
@@ -998,7 +1006,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 
   const edgeStmt = (t: Tok[], raw: string, li: number, codeEnd: number): void => {
     const ne = d.edges.length;
-    parseEdgeStatement(t, li, raw.slice(0, codeEnd), d, touchNode, edgeCount, warn, relabel);
+    parseEdgeStatement(t, li, raw.slice(0, codeEnd), d, touchNode, edgeCount, warn, relabel, useClass);
     lastDecl = { indent: indentOf(raw), targets: d.edges.slice(ne) };
     if (!gen) return;
     for (const e of d.edges.slice(ne)) {
@@ -1064,6 +1072,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       else n.labelRef ??= { line: li, at: tk.end, generated: gen || undefined };
       while (t[k]?.kind === 'class') {
         const c = t[k++].value;
+        useClass(c, li);
         if (!n.classes.includes(c)) n.classes.push(c);
       }
       const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
@@ -1183,29 +1192,25 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       warn(themeLine, `Unknown theme "${theme}"${didYouMean(theme, names) || ` (use one of: ${names.join(', ')})`}`);
   }
 
-  for (const n of d.nodes.values())
-    for (const c of n.classes) if (!d.classes[c]) warn(n.ref?.line ?? 0, `Unknown class ".${c}"`);
   const seen = new Set<string>();
-  for (const x of [...d.edges, ...d.groups.values()])
-    for (const c of x.classes ?? []) {
-      const line = x.ref?.line ?? 0;
-      if (d.classes[c] || seen.has(`${line}.${c}`)) continue;
-      seen.add(`${line}.${c}`);
-      warn(line, `Unknown class ".${c}"`);
-    }
+  for (const [c, line] of classUses) {
+    if (d.classes[c] || seen.has(`${line}.${c}`)) continue;
+    seen.add(`${line}.${c}`);
+    warn(line, `Unknown class ".${c}"`);
+  }
 
   if (hasExport) {
     const panelIds = new Set(d.panels.map((p) => p.id));
-    d.exports = [...exported].filter((x) =>
+    d.exports = [...exported.keys()].filter((x) =>
       x.startsWith('.')
         ? x.slice(1) in d.classes
         : x.startsWith('$')
           ? x.slice(1) in vars
           : d.nodes.has(x) || d.groups.has(x) || panelIds.has(x) || x in defs || x in (d.themes ?? {}),
     );
-    for (const x of exported)
+    for (const [x, line] of exported)
       if (!d.exports.includes(x) && !PANELS.has(x) && x !== 'group' && x !== 'def')
-        warn(0, `export: "${x}" is not declared in this file`);
+        warn(line, `export: "${x}" is not declared in this file`);
   }
 
   for (const p of d.panels) {
@@ -1452,6 +1457,7 @@ function parseEdgeStatement(
   edgeCount: Map<string, number>,
   warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
   relabel: (n: NodeDecl, tok: Tok, line: number, onEdge: boolean) => void,
+  useClass: (c: string, line: number) => void,
 ) {
   let k = 0;
   let inlineLabel = false;
@@ -1498,6 +1504,7 @@ function parseEdgeStatement(
       }
       while (t[k]?.kind === 'class') {
         const c = t[k++].value;
+        useClass(c, li);
         if (!n.classes.includes(c)) n.classes.push(c);
       }
       const own = !n.ref || n.implicit;
@@ -1550,6 +1557,7 @@ function parseEdgeStatement(
       labelRef.range = [t[lblStart].start, t[k - 1].end];
     }
     while (t[k]?.kind === 'class') {
+      useClass(t[k].value, li);
       classes.push(t[k].value);
       ref.insertAt = t[k++].end;
     }

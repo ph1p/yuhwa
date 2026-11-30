@@ -182,3 +182,13 @@ test('an edge to a misspelled node id warns with the declared id', () => {
   assert.equal(warns('api -> dbb\napi -> db\n').length, 0);
   assert.equal(warns('db "DB"\napi -> dbb\ndbb "Cache"\n').length, 0);
 });
+
+test('export and class warnings point at the line that wrote them', () => {
+  const at = (src: string, msg: string) => parse(src).diagnostics.find((x) => x.message.includes(msg))?.line;
+  assert.equal(at('a\nb\nexport zz\n', 'export: "zz"'), 3);
+  assert.equal(at('a\nb\na -> b .nope\n', '.nope'), 3);
+  assert.equal(at('a\nb\na -> b: x .nope\n', '.nope'), 3);
+  assert.equal(at('a\n\ngroup g .nope {\n  a\n}\n', '.nope'), 3);
+  // one warning per line and class, not one per node or edge
+  assert.equal(parse('a, b .nope\nc .nope\n').diagnostics.filter((x) => x.message.includes('.nope')).length, 2);
+});
