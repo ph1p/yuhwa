@@ -70,6 +70,18 @@ orders -> pay: [flow]
 cart, orders -> db
 pay --> queue: paid
 queue ..> orders: notify
+
+layout {
+  user at 24 194
+  cdn at 186 218
+  gw at 378 211
+  cart at 645 178
+  orders at 645 262
+  pay at 837 200
+  db at 1016 123
+  queue at 1043 238
+  orders->db via 768 240  804 168  852 144 ports top left
+}
 ```
 
 The diagram follows the site's light or dark mode. Hover it and choose

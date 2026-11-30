@@ -1,42 +1,41 @@
 title: Checkout flow
-direction: right
-theme: midnight
 
-.svc [tone: blue]
-.store [shape: cylinder, tone: amber]
+.svc [blue]
+.store [cylinder, amber]
 
-user "Customer" [shape: circle, tone: purple, icon: 👤]
+user "Customer" [circle, purple, icon: 👤]
 
-group edge "Edge" [tone: slate] {
+group edge "Edge" [slate] {
   cdn "CDN"
-  gw "API Gateway" [sub: "auth + rate limit"]
+  gw "API Gateway"
+    sub: auth + rate limit
 }
 
-group core "Core services" [tone: blue] {
+group core "Core services" [blue] {
   cart "Cart" .svc
   orders "Orders" .svc
-  pay "Payments" .svc [tone: green]
+  pay "Payments" .svc [green]
 }
 
 db "Postgres" .store
-queue "Events" [shape: hexagon, tone: pink]
+queue "Events" [hexagon, pink]
 
 user -> cdn -> gw
 gw -> cart: add item
 gw -> orders: checkout
-orders -> pay: [flow: true]
+orders -> pay: [flow]
 cart, orders -> db
 pay --> queue: paid
-queue ..> orders: notify [curve: smooth, style: solid, tone: gray, head: open, flow]
+queue ..> orders: notify
 
 layout {
-  user at 18 193
-  cdn at 208 217
-  gw at 352 208
-  cart at 640 208
-  orders at 640 296
-  pay at 824 296
-  db at 784 32
-  queue at 952 400
-  orders->db via 848 256  888 200
+  user at 24 194
+  cdn at 186 218
+  gw at 378 211
+  cart at 645 178
+  orders at 645 262
+  pay at 837 200
+  db at 1016 123
+  queue at 1043 238
+  orders->db via 768 240  804 168  852 144 ports top left
 }

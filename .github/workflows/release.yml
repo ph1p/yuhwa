@@ -3,10 +3,13 @@ name: Release
 # Every push to main runs CI, then semantic-release: feat, fix, perf, refactor and revert commits release a new version
 # of yuhwa (npm) and the VS Code extension (Marketplace), tag it, write a GitHub
 # release with the .vsix and commit the version back to both package.json files.
+# A push that only touches the docs skips all of this: pages.yml deploys it alone.
 
 on:
   push:
     branches: [main]
+    # skipped only when every changed file matches; keep in sync with the paths in pages.yml
+    paths-ignore: [apps/docs/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
