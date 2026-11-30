@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { defineConfig, type UserConfig } from 'vitepress';
@@ -34,23 +35,45 @@ const llmsFull = () =>
       .replace(/^(```yu(?:hwa)?)[^\n]*/gm, '$1')
       .replace(/^::: \w+ ?(.*)$/gm, (_, title) => (title ? `**${title}**` : ''))
       .replace(/^:::$/gm, '')
-      .replace(/\{target="\w+"\}/g, '')
+      .replace(/\{target="\w+"[^}]*\}/g, '')
       .replace(/\[([^\]]+)\]\((?!https?:)[^)]*\)/g, '$1')
       .trim(),
   ).join('\n\n') + '\n';
 
 // GitHub Pages serves the site from /<repo>/
 const base = process.env.DOCS_BASE ?? '/yuhwa/';
-// no public repo yet: set DOCS_REPO to show the GitHub icon and "Edit this page"
-const repo = process.env.DOCS_REPO;
+// the GitHub repo: the nav icon, "Edit this page" and the release notes link (DOCS_REPO overrides it)
+const repo = process.env.DOCS_REPO ?? 'https://github.com/ph1p/yuhwa';
+const nodeRequire = createRequire(import.meta.url);
 // the editor build ships inside the package (`yuhwa edit` serves it)
-const pkgDist = join(dirname(createRequire(import.meta.url).resolve('yuhwa/package.json')), 'dist');
+const pkgDist = join(dirname(nodeRequire.resolve('yuhwa/package.json')), 'dist');
 const editorDist = join(pkgDist, 'editor');
 // the hosted pan and zoom viewer (`yuhwa url --view`): a static page plus the script-tag build
 const viewer: Record<string, () => string | Buffer> = {
   '/': () => readFileSync(resolve(import.meta.dirname, 'view.html'), 'utf8'),
   '/yuhwa.js': () => readFileSync(join(pkgDist, 'yuhwa.iife.js')),
 };
+// the latest released version, read at build time: the package.json version that the release commits back,
+// or the newest v* tag when that is ahead (a checkout that has the tag but not yet the release commit)
+const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number);
+const newer = (a: string, b: string) => {
+  const [x, y] = [semver(a), semver(b)];
+  const i = x.findIndex((n, k) => n !== y[k]);
+  return i >= 0 && x[i] > y[i];
+};
+const latestVersion = () => {
+  const pkg: string = nodeRequire('yuhwa/package.json').version;
+  try {
+    const tag = execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' })
+      .split('\n')
+      .find((t) => /^v\d+\.\d+\.\d+$/.test(t))
+      ?.slice(1);
+    return tag && newer(tag, pkg) ? tag : pkg;
+  } catch {
+    return pkg;
+  }
+};
+const version = latestVersion();
 const overview = resolve(import.meta.dirname, 'theme/overview.yu');
 const MIME: Record<string, string> = {
   '.html': 'text/html',
@@ -69,8 +92,9 @@ export default defineConfig({
   lastUpdated: true,
   head: [['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }]],
   vite: {
-    // `vitepress dev` only knows markdown pages; serve the built editor so
-    // "Open in editor" links work in dev as well (pnpm docs:dev builds it first)
+    define: { __YUHWA_VERSION__: JSON.stringify(version) },
+    // docs:dev (scripts/dev.mjs) runs yuhwa from packages/core/src, in the browser too
+    resolve: { conditions: process.env.YUHWA_SOURCE ? ['yuhwa-source'] : [] },
     plugins: [
       // the home page hero diagram, rendered at build time like a ```yuhwa block
       {
@@ -82,6 +106,8 @@ export default defineConfig({
           return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yu', zoom: '' }))};`;
         },
       },
+      // `vitepress dev` only knows markdown pages; serve the llms files, the viewer and the built
+      // editor so "Open in editor" links work in dev as well (pnpm docs:dev builds it first)
       {
         name: 'yuhwa-editor-dev',
         configureServer(server) {
@@ -115,11 +141,11 @@ export default defineConfig({
     languages: [yuhwaGrammar as never],
     config: (md) => {
       yuhwaFence(md, base);
-      // `target="_self"` links bypass the router, so they need the base themselves
+      // links with a target bypass the router, so they need the base themselves
       const open = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.renderToken(t, i, o));
       md.renderer.rules.link_open = (t, i, o, e, self) => {
         const href = t[i].attrGet('href');
-        if (t[i].attrGet('target') === '_self' && href?.startsWith('/') && !href.startsWith(base))
+        if (t[i].attrGet('target') && href?.startsWith('/') && !href.startsWith(base))
           t[i].attrSet('href', base + href.slice(1));
         return open(t, i, o, e, self);
       };
@@ -133,7 +159,15 @@ export default defineConfig({
       { text: 'Diagrams', link: '/diagrams/', activeMatch: '/diagrams/' },
       { text: 'Examples', link: '/guide/examples' },
       { text: 'API', link: '/api' },
-      { text: 'Editor', link: '/editor/', target: '_self' },
+      { text: 'Editor', link: '/editor/', target: '_blank' },
+      {
+        text: `v${version}`,
+        items: [
+          { text: 'npm package', link: 'https://www.npmjs.com/package/yuhwa' },
+          { text: 'Release notes', link: `${repo}/releases/tag/v${version}` },
+          { text: 'All versions', link: 'https://www.npmjs.com/package/yuhwa?activeTab=versions' },
+        ],
+      },
     ],
     sidebar: [
       {
@@ -180,9 +214,9 @@ export default defineConfig({
       },
       { text: 'Reference', items: [{ text: 'JavaScript API', link: '/api' }] },
     ],
-    socialLinks: repo ? [{ icon: 'github', link: repo }] : [],
+    socialLinks: [{ icon: 'github', link: repo }],
     search: { provider: 'local' },
-    editLink: repo ? { pattern: `${repo}/edit/main/apps/docs/:path` } : undefined,
+    editLink: { pattern: `${repo}/edit/main/apps/docs/:path` },
     outline: [2, 3],
     footer: { message: 'Released under the MIT License.' },
   },
@@ -190,10 +224,9 @@ export default defineConfig({
   buildEnd({ outDir }) {
     writeFileSync(join(outDir, 'llms.txt'), GUIDE);
     writeFileSync(join(outDir, 'llms-full.txt'), llmsFull());
-    const editor = editorDist;
-    if (!existsSync(editor))
+    if (!existsSync(editorDist))
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');
-    cpSync(editor, join(outDir, 'editor'), { recursive: true });
+    cpSync(editorDist, join(outDir, 'editor'), { recursive: true });
     mkdirSync(join(outDir, 'view'), { recursive: true });
     writeFileSync(join(outDir, 'view/index.html'), viewer['/']());
     writeFileSync(join(outDir, 'view/yuhwa.js'), viewer['/yuhwa.js']());

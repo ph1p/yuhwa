@@ -136,3 +136,68 @@
     padding: 0 64px;
   }
 }
+
+/* home page: latest version above the hero title */
+.hero-version {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--vp-c-text-3);
+  font-family: var(--vp-font-family-mono);
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.hero-version:hover {
+  color: var(--vp-c-brand-1);
+}
+
+/* home page: VitePress keeps hero text narrow to leave room for a hero image; there is none */
+@media (min-width: 960px) {
+  .VPHero:not(.has-image) .name,
+  .VPHero:not(.has-image) .text {
+    max-width: 920px;
+  }
+  .VPHero:not(.has-image) .tagline {
+    max-width: 760px;
+  }
+}
+
+/* home page: diagram type gallery */
+.home-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.home-gallery-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--vp-c-bg-soft);
+  transition: border-color 0.15s;
+}
+.home-gallery-card:hover {
+  border-color: var(--vp-c-brand-1);
+}
+.home-gallery-card .yuhwa-example {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 12px;
+}
+.vp-doc .home-gallery-card > p {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--vp-c-divider);
+  font-size: 14px;
+  font-weight: 600;
+}
+.vp-doc .home-gallery-card > p a {
+  text-decoration: none;
+}
+.vp-doc .home-gallery-card > p a::after {
+  content: ' →';
+}

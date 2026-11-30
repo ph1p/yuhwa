@@ -3,7 +3,7 @@
 The editor shows the source and the diagram side by side. Changes in either
 one update the other.
 
-- **Online:** [open the editor](/editor/){target="_self"}. Diagrams are kept
+- **Online:** [open the editor](/editor/){target="_blank" rel="noopener"}. Diagrams are kept
   in local storage. **Share** copies a link with the source in the URL, and
   with every file when there are several.
 - **Local files:** `yuhwa edit diagram.yu` starts a local server, opens the

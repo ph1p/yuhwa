@@ -1,6 +1,6 @@
 # Examples
 
-Copy any of these into the [editor](/editor/){target="_self"} and change them from there.
+Copy any of these into the [editor](/editor/){target="_blank" rel="noopener"} and change them from there.
 
 ## Everything at once
 

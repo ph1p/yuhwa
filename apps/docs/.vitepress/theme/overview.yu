@@ -5,9 +5,9 @@ direction: right
 .core [blue]
 .use [green]
 
-group inputs "Input" [slate, dashed] {
-  text "yuhwa text" .in
+group inputs "Write" [slate, dashed] {
   mermaid "Mermaid" .in
+  text "yuhwa text" .in [bold]
   json "JSON" .in
 }
 
@@ -24,13 +24,14 @@ plugins "Plugins" [hexagon, purple]
   sub: panels · shapes · themes
 
 svg "SVG" [document, amber]
+  sub: PNG · canvas
 diag "Diagnostics" [document, red]
 
 group surfaces "Use it" [green, dashed] {
+  editor "Visual editor" .use
   docs "Docs + Markdown" .use
   web "Web + zoom" .use
   cli "CLI + server" .use
-  editor "Editor" .use
   lsp "VS Code + Zed" .use
 }
 
@@ -38,25 +39,26 @@ mermaid, json -> text: convert
 text -> parse -> layout -> draw: [flow]
 plugins ..> parse, layout, draw
 draw -> svg, diag
-svg -> docs, web, cli, editor
+svg -> editor, docs, web, cli
 diag -> lsp
-editor --> text: drags write text
+editor --> text: drags write text [curve: orthogonal]
 
 layout {
-  mermaid at 40 150
-  json at 40 250
-  text at 220 200
-  parse at 440 200
-  layout at 640 200
-  draw at 840 200
-  plugins at 640 340
-  svg at 1060 140
-  diag at 1060 260
-  editor at 1280 80 size 170 48
-  docs at 1280 150 size 170 48
-  web at 1280 220 size 170 48
-  cli at 1280 290 size 170 48
-  lsp at 1280 360 size 170 48
+  mermaid at 30 120 size 120 44
+  json at 30 240 size 120 44
+  text at 210 178 size 150 48
+  parse at 420 173
+  layout at 610 173
+  draw at 800 173
+  plugins at 562 300
+  svg at 1010 180
+  diag at 1010 300
+  editor at 1200 96 size 170 44
+  docs at 1200 152 size 170 44
+  web at 1200 208 size 170 44
+  cli at 1200 264 size 170 44
+  lsp at 1200 320 size 170 44
+  editor->text via 1285 36 285 36 ports top top
   plugins->parse ports left bottom
   plugins->draw ports right bottom
 }

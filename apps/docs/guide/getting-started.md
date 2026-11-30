@@ -6,7 +6,7 @@ about five minutes.
 
 ## Try it in the browser
 
-No install needed: open the [visual editor](/editor/){target="_self"}, type on
+No install needed: open the [visual editor](/editor/){target="_blank" rel="noopener"}, type on
 the left and the diagram updates on the right. Your diagrams stay in local
 storage. **Import** converts Mermaid or JSON, **Share** copies a link with the
 source in the URL.
