@@ -19,6 +19,7 @@ import {
   ENUMS,
   BOOLS,
   NUMBERS,
+  COLORS,
   TONES,
   optionKind,
   THEME_KEYS,
@@ -114,7 +115,6 @@ interface Analysis {
 const HEAD_KEYWORDS = new Set(['group', 'import', 'export', 'layout', 'def', 'theme']);
 /** `tone` is the old name of `color`: still read, never offered */
 const DEPRECATED_PROPS = new Set(['tone']);
-const COLOR_PROPS = new Set(['fill', 'stroke', 'color', 'text', 'sub-color', 'body-color', 'label-color', 'label-bg']);
 const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
 const ARROWS: Record<string, string> = {
   '-': 'solid line',
@@ -207,10 +207,9 @@ function propValues(key: string, panel?: string, d?: Diagram): string[] {
   if (panel && key === 'frame') return ['false'];
   if (panel && key === 'theme') return themeNames(d?.themes);
   if (panel && key === 'border') return ['none', ...TONES];
-  if (panel && (key === 'background' || key === 'fill' || key === 'stroke')) return TONES;
   if (ENUMS[key]) return ENUMS[key];
   if (BOOLS.includes(key)) return ['true', 'false'];
-  if (COLOR_PROPS.has(key)) return TONES;
+  if (COLORS.includes(key)) return TONES;
   return [];
 }
 
@@ -234,7 +233,7 @@ function propInfo(key: string): string {
   if (NUMBERS.includes(key)) return 'a number';
   if (ENUMS[key]) return `one of: ${values.join(', ')}`;
   if (DEPRECATED_PROPS.has(key)) return 'old name of `color`';
-  if (COLOR_PROPS.has(key)) return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+  if (COLORS.includes(key)) return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
   return 'text';
 }
 

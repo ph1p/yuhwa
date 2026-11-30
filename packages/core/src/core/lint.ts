@@ -128,8 +128,26 @@ export const ENUMS: Record<string, string[]> = {
   enter: SIDES,
   'to-side': SIDES,
 };
-/** props whose value must be a colour */
-const COLOR_PROPS = ['color'];
+/** props whose value must be a colour (or `none`/`transparent`), on nodes, edges, groups and panels */
+export const COLORS: string[] = [
+  'color',
+  'fill',
+  'stroke',
+  'text',
+  'sub-color',
+  'body-color',
+  'label-color',
+  'label-bg',
+  'background',
+  'edge-color',
+];
+// render passes any safe CSS through: allow the keywords and custom properties too
+const badColor = (v: string) =>
+  !['none', 'transparent', 'currentcolor', 'inherit'].includes(v.toLowerCase()) &&
+  !/^var\(--[\w-]+\)$/.test(v) &&
+  !isColor(v);
+const colorHint = (v: string) =>
+  didYouMean(v, TONES) || `: use a palette name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`;
 export const BOOLS: string[] = [
   'dashed',
   'dotted',
@@ -217,11 +235,7 @@ function checkProps(
     const opts = ENUMS[k];
     // free text may follow an enum word: `frame: browser example.com`
     const word = k === 'frame' ? v.trim().split(/\s+/)[0].toLowerCase() : v.toLowerCase();
-    if (COLOR_PROPS.includes(k) && !isColor(v))
-      warn(
-        line,
-        `Unknown ${k} "${v}"${didYouMean(v, TONES) || `: use a palette name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`}`,
-      );
+    if (COLORS.includes(k) && badColor(v)) warn(line, `Unknown ${k} "${v}"${colorHint(v)}`);
     else if (opts && !opts.includes(word)) {
       const shown = k === 'shape' ? SHAPES : opts;
       warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || ` (use one of: ${shown.join(', ')})`}`);
@@ -374,12 +388,7 @@ export function lint(d: Diagram, panelOptions?: PanelOptions): void {
     const pp = p.props;
     if (pp.theme && !names.includes(pp.theme))
       warn(line, `Unknown theme "${pp.theme}"${didYouMean(pp.theme, names) || ` (themes: ${names.join(', ')})`}`);
-    for (const k of ['background', 'fill', 'stroke', 'text', 'edge-color'])
-      if (pp[k] && !['none', 'transparent'].includes(pp[k]) && !isColor(pp[k]))
-        warn(
-          line,
-          `Unknown ${k} "${pp[k]}"${didYouMean(pp[k], TONES) || ': use a palette name, #hex, rgb(), hsl() or a CSS colour name'}`,
-        );
+    for (const k of COLORS) if (pp[k] && badColor(pp[k])) warn(line, `Unknown ${k} "${pp[k]}"${colorHint(pp[k])}`);
     const b = pp.border;
     if (b && !['none', 'false'].includes(b) && !isColor(b) && !Number.isFinite(parseFloat(b)))
       warn(line, `border takes a colour, a width or none, got "${b}"`);

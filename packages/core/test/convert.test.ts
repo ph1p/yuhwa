@@ -4,6 +4,22 @@ import { parse, render, fromJSON, fromMermaid, toSource, use } from '../src/inde
 
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
+test('lint checks every colour prop and lets CSS through', () => {
+  const w = warnings(
+    'a [fill: blah, text: wat, sub-color: nope]\na -> b: x [label-bg: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
+      'sequence s [background: yy] {\n  a -> b: hi\n}\n',
+  );
+  for (const k of ['fill', 'text', 'sub-color', 'label-bg', 'stroke', 'background'])
+    assert.ok(
+      w.some((m) => m.startsWith(`Unknown ${k} `)),
+      `${k}: ${w.join('\n')}`,
+    );
+  const ok = warnings(
+    'a [fill: none, stroke: currentColor, text: var(--ink), sub-color: rgb(1,2,3), body-color: white]\na -> b: x [label-color: blue-600, label-bg: transparent]\n',
+  );
+  assert.deepEqual(ok, []);
+});
+
 test('lint suggests close matches for props and values', () => {
   const w = warnings('a [tone: bleu, shpe: box]\na -> b: [sytle: dashed]\nc [bold: yes]\n');
   assert.ok(

@@ -134,7 +134,7 @@ export {
 } from './markdown.ts';
 export { fromJSON, type DiagramJSON, type JsonResult } from './convert/json.ts';
 export { fromMermaid, isMermaid, type ConvertResult } from './convert/mermaid.ts';
-export { lint, NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, BOOLS, NUMBERS } from './core/lint.ts';
+export { lint, NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, BOOLS, NUMBERS, COLORS } from './core/lint.ts';
 export { GUIDE } from './core/guide.ts';
 export {
   use,

@@ -7,7 +7,7 @@
 import '../setup.ts';
 import { SHAPES } from './shapes.ts';
 import { TONES, THEME_NAMES, THEME_KEYS } from './theme.ts';
-import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS } from './lint.ts';
+import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './parse.ts';
 import { registry, optionKind } from './plugin.ts';
 
@@ -109,8 +109,8 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 ## Values
 
 - \`color\` sets fill, border and text in one: \`[blue]\` or \`[color: blue]\`.
-  Palette: ${list(TONES)}; shades like blue-600; any CSS colour. \`fill\`,
-  \`stroke\` and \`text\` colour one part.
+  Palette: ${list(TONES)}; shades like blue-600; any CSS colour. The colour
+  props (${list(COLORS)}) take the same values and colour one part.
 - Shapes: ${list(SHAPES)}.
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
 - Themes: ${list(THEME_NAMES)}. Define one with \`theme brand [base: midnight, accent: orange]\`
