@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: error
 
   runtime-floor:
-    name: Runtime floor (Node 20)
+    name: Runtime floor (Node 22)
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -57,7 +57,7 @@ jobs:
           path: dist/
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
       # the published CLI has no runtime dependencies: render a diagram with the built files alone
       - run: |
           echo '{"type":"module"}' > package.json

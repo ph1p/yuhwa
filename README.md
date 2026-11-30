@@ -126,7 +126,7 @@ timeline ship "Ship it" [direction: right] {
 above and change something. Drag a box and watch the source update.
 
 **2. Render your first diagram.** No install needed: `npx` or `pnpm dlx`
-fetch the CLI (Node.js 20+):
+fetch the CLI (Node.js 22+):
 
 ```bash
 echo 'web "Web app" -> api "API" -> db "Postgres" [cylinder]' > hello.yuhwa
