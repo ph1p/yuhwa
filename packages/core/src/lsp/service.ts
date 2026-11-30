@@ -391,9 +391,11 @@ export class YuhwaService {
     }
 
     const decl = new Map<string, Occ>();
+    // first occurrence of each key on each line, so declaring stays linear
+    const first = new Map<string, Occ>();
+    for (const x of occ) if (!first.has(`${x.line}\0${x.key}`)) first.set(`${x.line}\0${x.key}`, x);
     const declare = (key: string, line: number | undefined) => {
-      if (line === undefined) return;
-      const o = occ.find((x) => x.key === key && x.line === line);
+      const o = line === undefined ? undefined : first.get(`${line}\0${key}`);
       if (o) decl.set(key, o);
     };
     for (const n of diagram.nodes.values()) declare(n.id, declLine(n));

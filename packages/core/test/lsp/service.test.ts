@@ -381,3 +381,20 @@ test('rename refuses statement keywords and panel names', () => {
     });
   assert.ok(Array.isArray(s.rename('a\n', { line: 0, character: 0 }, 'groups')));
 });
+
+test('analysis grows linearly with the number of nodes', () => {
+  const time = (n: number) => {
+    const text = Array.from({ length: n }, (_, i) => `n${i}`).join('\n') + '\n';
+    let best = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const t = performance.now();
+      new YuhwaService().hover(text, { line: 0, character: 0 });
+      best = Math.min(best, performance.now() - t);
+    }
+    return best;
+  };
+  time(2000); // warm up
+  // 8x the nodes: about 8x the time when linear, about 64x when quadratic
+  const ratio = time(16000) / time(2000);
+  assert.ok(ratio < 30, `8x the nodes took ${ratio.toFixed(1)}x as long`);
+});
