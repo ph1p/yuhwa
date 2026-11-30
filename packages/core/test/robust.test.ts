@@ -66,6 +66,10 @@ test('long blank runs and unclosed brackets stay linear', () => {
   }
 });
 
+test('many parallel edges between two nodes route quickly', () => {
+  quick(Array.from({ length: 1600 }, (_, i) => `a -> b: e${i}`).join('\n'), 1500);
+});
+
 test('fromJSON reports bad shapes instead of throwing', () => {
   for (const j of [
     '{"nodes":5}',

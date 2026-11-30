@@ -146,6 +146,8 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
     bundles.get(k)!.push(e.key);
   }
   const fanGap = ctx.theme.fontSize * 2.1;
+  const edgeByKey = new Map(d.edges.map((e) => [e.key, e]));
+  const laneOffs = new Map<string[], Map<string, number>>();
   for (const e of d.edges) {
     const a = nodes.get(e.from);
     const b = nodes.get(e.to);
@@ -160,21 +162,30 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
       // perpendicular of the canonical direction, so a->b and b->a fan the same way
       const [lo, hi] = e.from < e.to ? [a, b] : [b, a];
       const dir = norm(sub(center(hi), center(lo)));
-      // each edge takes a lane as wide as its label across the fan direction
-      const lane = (k: string) => {
-        const x = d.edges.find((q) => q.key === k);
-        const font = x?.label ? edgeFont(effectiveProps(d, x), ctx.theme) : undefined;
-        const w = font
-          ? Math.max(
-              ...x!.label!.split('\n').map((t) => richW(t, font.size, font.weight, ctx.theme.mono, ctx.measure)),
-            ) + 18
-          : 0;
-        return Math.max(fanGap, Math.abs(dir.y) * w + Math.abs(dir.x) * fanGap + 6);
-      };
-      const lanes = bundle.map(lane);
-      const total = lanes.reduce((x, y) => x + y, 0);
-      const i = bundle.indexOf(e.key);
-      const off = lanes.slice(0, i).reduce((x, y) => x + y, 0) + lanes[i] / 2 - total / 2;
+      // lane offsets once per bundle: recomputing them per edge is cubic in parallel edges
+      let offs = laneOffs.get(bundle);
+      if (!offs) {
+        // each edge takes a lane as wide as its label across the fan direction
+        const lanes = bundle.map((k) => {
+          const x = edgeByKey.get(k);
+          const font = x?.label ? edgeFont(effectiveProps(d, x), ctx.theme) : undefined;
+          const w = font
+            ? Math.max(
+                ...x!.label!.split('\n').map((t) => richW(t, font.size, font.weight, ctx.theme.mono, ctx.measure)),
+              ) + 18
+            : 0;
+          return Math.max(fanGap, Math.abs(dir.y) * w + Math.abs(dir.x) * fanGap + 6);
+        });
+        const total = lanes.reduce((x, y) => x + y, 0);
+        offs = new Map();
+        let run = 0;
+        for (let i = 0; i < bundle.length; i++) {
+          offs.set(bundle[i], run + lanes[i] / 2 - total / 2);
+          run += lanes[i];
+        }
+        laneOffs.set(bundle, offs);
+      }
+      const off = offs.get(e.key)!;
       const ca = center(a);
       const cb = center(b);
       if (off) via.push(add({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, { x: -dir.y, y: dir.x }, off));
