@@ -19,7 +19,9 @@
  * and `text` (colour), `font-size` and `font-weight` style its text.
  * A bracket with any other key (`See RFC [draft]`) stays part of the text.
  *
- * Header options: `layout: both | right | left | down` (default both),
+ * Header options: `layout:` `both` (branches left and right of the root, the
+ * default) or `vertical` (above and below it), or one side only: `right`,
+ * `left`, `down` (an org chart) or `up`;
  * `colors: branches | mono`, `font-size` (of the first-level branches; the
  * root is 1.2× and deeper nodes 0.92× that).
  *
@@ -135,7 +137,7 @@ interface Placed {
   node: MNode;
   part: string;
   depth: number;
-  /** 1 right of the root, -1 left, 0 the root (or every node going down) */
+  /** 1 right of (or below) the root, -1 left of (or above) it, 0 the root */
   side: number;
   color: string | undefined;
   shape: Shape;
@@ -148,11 +150,14 @@ interface Placed {
   parent?: Placed;
 }
 
+const LAYOUTS = ['both', 'vertical', 'right', 'left', 'down', 'up'];
+
 const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = posNum(props['font-size']) ?? ctx.fs * 0.9;
-  const mode = ['right', 'left', 'down'].includes(props.layout) ? props.layout : 'both';
-  const down = mode === 'down';
+  const mode = LAYOUTS.includes(props.layout) ? props.layout : 'both';
+  // branches grow up or down, stacked side by side; else left or right, stacked on top of each other
+  const vert = mode === 'down' || mode === 'up' || mode === 'vertical';
   const mono = props.colors === 'mono';
   const nodes = walk(root);
   const parts = nodeParts(nodes);
@@ -198,11 +203,11 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   }
 
   // room a drag added before a node among its siblings
-  const gapOf = (depth: number) => (down ? fs * 0.8 : depth <= 1 ? fs * 0.9 : fs * 0.35);
+  const gapOf = (depth: number) => (vert ? fs * 0.8 : depth <= 1 ? fs * 0.9 : fs * 0.35);
   const extra = (n: MNode, k: number, depth: number) =>
     k ? Math.max(-gapOf(depth) * 0.75, ctx.offsets[partOf.get(n)!]?.x ?? 0) : 0;
   // extent of a subtree across the stacking axis
-  const across = (p: Placed) => (down ? p.w : p.h);
+  const across = (p: Placed) => (vert ? p.w : p.h);
   const ext = new Map<MNode, number>();
   /** extent of `list` (children of `n`, all already measured) stacked next to each other */
   const extent = (n: MNode, list: MNode[]): number => {
@@ -218,10 +223,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
 
   // root children: split between the sides by extent so both halves balance
   const kids = root.children;
-  let right = kids;
-  let left: MNode[] = [];
-  if (mode === 'left') [right, left] = [[], kids];
-  else if (mode === 'both' && kids.length > 1) {
+  let first = kids;
+  let rest: MNode[] = [];
+  if ((mode === 'both' || mode === 'vertical') && kids.length > 1) {
     const total = kids.reduce((s, c) => s + ext.get(c)!, 0);
     let acc = 0;
     let cut = 1;
@@ -231,25 +235,27 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
       const diff = Math.abs(total - 2 * acc);
       if (diff < best) [best, cut] = [diff, k];
     }
-    right = kids.slice(0, cut);
-    left = kids.slice(cut);
+    first = kids.slice(0, cut);
+    rest = kids.slice(cut);
   }
+  // the first half goes right, or on top in reading order
+  const firstSide = mode === 'left' || mode === 'up' || mode === 'vertical' ? -1 : 1;
 
-  const reach = (depth: number) => (down ? fs * 1.9 : depth === 0 ? fs * 2.6 : fs * 1.7);
+  const reach = (depth: number) => (vert ? fs * 1.9 : depth === 0 ? fs * 2.6 : fs * 1.7);
   // lay out `list` below/next to parent `p`, centred on its middle, then their children
   const todo: [Placed, MNode[], number][] = [];
   const place = (p: Placed, list: MNode[], side: number) => {
     const total = extent(p.node, list);
-    const mid = down ? p.x + p.w / 2 : p.y + p.h / 2;
+    const mid = vert ? p.x + p.w / 2 : p.y + p.h / 2;
     let at = mid - total / 2;
     list.forEach((c, k) => {
       at += (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
       const q = placed.get(c)!;
       const e = ext.get(c)!;
-      q.side = down ? 0 : side;
-      if (down) {
+      q.side = side;
+      if (vert) {
         q.x = at + e / 2 - q.w / 2;
-        q.y = p.y + p.h + reach(p.depth);
+        q.y = side > 0 ? p.y + p.h + reach(p.depth) : p.y - reach(p.depth) - q.h;
       } else {
         q.y = at + e / 2 - q.h / 2;
         q.x = side > 0 ? p.x + p.w + reach(p.depth) : p.x - reach(p.depth) - q.w;
@@ -259,7 +265,7 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     });
   };
   const r = placed.get(root)!;
-  todo.push([r, right, 1], [r, left, -1]);
+  todo.push([r, first, firstSide], [r, rest, -firstSide]);
   while (todo.length) place(...todo.pop()!);
 
   const all = nodes.map((n) => placed.get(n)!);
@@ -271,7 +277,7 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   }
   return {
     all,
-    down,
+    vert,
     w: maxOf(all.map((p) => p.x + p.w)),
     h: maxOf(all.map((p) => p.y + p.h)),
   };
@@ -287,23 +293,22 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
   const shapes: string[] = [];
   const X = (v: number) => box.x + v;
   const Y = (v: number) => box.y + v;
-  /** where a link meets a node: an edge's middle, or a plain node's underline end */
-  const anchor = (p: Placed, out: boolean): [number, number] => {
-    if (g.down) return [p.x + p.w / 2, out ? p.y + p.h : p.y];
-    const toRight = out ? p.side >= 0 : p.side < 0;
-    const x = toRight ? p.x + p.w : p.x;
-    return [x, p.shape === 'plain' ? p.y + p.h : p.y + p.h / 2];
+  /**
+   * where a link meets a node on its `dir` side (1 right or bottom, -1 left or
+   * top): that edge's middle, or a plain node's underline end
+   */
+  const anchor = (p: Placed, dir: number): [number, number] => {
+    if (g.vert) return [p.x + p.w / 2, dir > 0 ? p.y + p.h : p.y];
+    return [dir > 0 ? p.x + p.w : p.x, p.shape === 'plain' ? p.y + p.h : p.y + p.h / 2];
   };
   for (const p of g.all) {
     const c = ink(T, p.color);
     if (p.parent) {
-      const out = anchor(p.parent, true);
-      // the root sends links from the side the child sits on
-      if (!g.down && p.parent.depth === 0) out[0] = p.side < 0 ? p.parent.x : p.parent.x + p.parent.w;
-      const [ax, ay] = out;
-      const [bx, by] = anchor(p, false);
+      // a link leaves its parent on the side the child sits on
+      const [ax, ay] = anchor(p.parent, p.side);
+      const [bx, by] = anchor(p, -p.side);
       const width = Math.max(1.4, 3.6 - p.depth * 0.7);
-      const d = g.down
+      const d = g.vert
         ? `M${f(X(ax))},${f(Y(ay))}C${f(X(ax))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y(by))}`
         : `M${f(X(ax))},${f(Y(ay))}C${f(X((ax + bx) / 2))},${f(Y(ay))} ${f(X((ax + bx) / 2))},${f(Y(by))} ${f(X(bx))},${f(Y(by))}`;
       links.push(
@@ -342,7 +347,7 @@ export const mindmapKind: PanelKind<MNode | null> = {
     'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node, `[text: red, font-size: 18, font-weight: 700]` styles its text.',
   layoutParts: 'a node by its one-word text, else `n<k>`, adds room before it among its siblings',
   syntax: 'mindmap id "Title" [layout: both] { Root\\n  Branch [green]\\n    Leaf }',
-  options: { layout: ['both', 'right', 'left', 'down'], colors: ['branches', 'mono'] },
+  options: { layout: LAYOUTS, colors: ['branches', 'mono'] },
   parse: parseMindmap,
   measure(root, ctx) {
     if (!root) return { w: 0, h: 0 };
@@ -383,14 +388,14 @@ export const mindmapKind: PanelKind<MNode | null> = {
       if (!p.parent || p.parent.node.children[0] === p.node) continue;
       if (p.parent.depth === 0 && p.parent.node.children.indexOf(p.node) > 0) {
         const prev = g.all.find((q) => q.node === p.parent!.node.children[p.parent!.node.children.indexOf(p.node) - 1]);
-        // first node on the left side of a two-sided map
+        // first node on the second side of a two-sided map
         if (prev && prev.side !== p.side) continue;
       }
       out.push({
         part: p.part,
-        x: box.x + (g.down ? p.x : p.side < 0 ? p.x + p.w : p.x),
+        x: box.x + (g.vert ? p.x : p.side < 0 ? p.x + p.w : p.x),
         y: box.y + p.y + p.h / 2,
-        axis: g.down ? 'x' : 'y',
+        axis: g.vert ? 'x' : 'y',
         title: `move ${p.node.text}`,
       });
     }

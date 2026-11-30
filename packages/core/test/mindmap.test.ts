@@ -40,7 +40,7 @@ test('mindmap: warns about a second root and a bad shape', () => {
 });
 
 test('mindmap: renders every layout with branch colours', () => {
-  for (const layout of ['both', 'right', 'left', 'down']) {
+  for (const layout of ['both', 'vertical', 'right', 'left', 'down', 'up']) {
     const r = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`));
     assert.deepEqual(r.diagnostics, [], layout);
     for (const t of ['Launch', 'Marketing', 'Newsletter', 'Beta', 'Sales'])
@@ -49,6 +49,27 @@ test('mindmap: renders every layout with branch colours', () => {
   }
   // mono drops the palette for branches without a tone
   assert.notEqual(render(SRC.replace('"Plan"', '"Plan" [colors: mono]')).svg, render(SRC).svg);
+});
+
+test('mindmap: vertical layouts grow branches above and below the root', () => {
+  const ys = (layout: string) => {
+    const svg = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`)).svg;
+    const texts = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?([^<]+)/g)].map(
+      (m) => [m[2], Number(m[1])] as const,
+    );
+    const at = (t: string) => texts.find(([s]) => s.includes(t))![1];
+    return { root: at('Launch'), marketing: at('Marketing'), sales: at('Sales') };
+  };
+  const down = ys('down');
+  assert.ok(down.marketing > down.root && down.sales > down.root);
+  const up = ys('up');
+  assert.ok(up.marketing < up.root && up.sales < up.root);
+  // the first branches go on top, the rest below
+  const v = ys('vertical');
+  assert.ok(v.marketing < v.root && v.sales > v.root);
+  // drag handles move branches sideways
+  const h = render(SRC.replace('"Plan"', '"Plan" [layout: vertical]')).layout.panels[0].handles;
+  assert.ok(h.every((x) => x.axis === 'x'));
 });
 
 test('mindmap: parts, tones and drag handles', () => {

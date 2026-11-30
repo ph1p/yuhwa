@@ -34,9 +34,10 @@ text.
 
 | header prop              | result                                                                                    |
 | ------------------------ | ----------------------------------------------------------------------------------------- |
-| `layout: both`           | branches on both sides of the root (default)                                              |
+| `layout: both`           | branches left and right of the root (default)                                             |
+| `layout: vertical`       | branches above and below the root                                                         |
 | `layout: right` / `left` | all branches on one side                                                                  |
-| `layout: down`           | an org-chart style tree                                                                   |
+| `layout: down` / `up`    | an org-chart style tree, growing down or up                                               |
 | `colors: mono`           | no automatic branch colours                                                               |
 | `font-size: 16`          | first-level size; root 1.2×, deeper 0.92× ([panel style](../guide/panels.md#panel-style)) |
 
@@ -57,6 +58,27 @@ mindmap org "Engineering" [layout: down] {
       Mobile
     Data [amber]
       Analytics
+}
+```
+
+### Above and below
+
+`layout: vertical` is `both` turned upright: the first branches go above the
+root, the rest below, so a wide map fits a narrow page.
+
+```yuhwa
+mindmap trip "Trip" [layout: vertical] {
+  **Japan trip**
+    Before
+      Visa
+      Rail pass
+    Tokyo
+      Shibuya
+      Asakusa
+    Kyoto
+      Temples
+    After
+      Photos
 }
 ```
 
