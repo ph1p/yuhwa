@@ -1,7 +1,7 @@
 {
   "name": "yuhwa-vscode",
   "displayName": "yuhwa",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "yuhwa diagrams in VS Code: highlighting, diagnostics, completion, hover, rename and formatting.",
   "categories": [
