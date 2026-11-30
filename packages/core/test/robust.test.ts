@@ -70,6 +70,22 @@ test('many parallel edges between two nodes route quickly', () => {
   quick(Array.from({ length: 1600 }, (_, i) => `a -> b: e${i}`).join('\n'), 1500);
 });
 
+test('orthogonal edges between many nodes route about as fast as smooth ones', () => {
+  const body = Array.from({ length: 4000 }, (_, i) => `n${i % 40} -> m${i}`).join('\n');
+  const time = (curve: string) => {
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t = performance.now();
+      render(`curve: ${curve}\n${body}`);
+      best = Math.min(best, performance.now() - t);
+    }
+    return best;
+  };
+  // a ratio of best runs holds under load; checking every node for every edge made it about 15x
+  const ratio = time('orthogonal') / time('smooth');
+  assert.ok(ratio < 8, `orthogonal took ${ratio.toFixed(1)}x smooth`);
+});
+
 test('fromJSON reports bad shapes instead of throwing', () => {
   for (const j of [
     '{"nodes":5}',

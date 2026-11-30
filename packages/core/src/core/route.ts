@@ -491,11 +491,23 @@ function orthoRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[], a: B
       { x: cur.x, y: my },
       { x: B.x, y: my },
     ]);
+  // every candidate stays inside the box around its points: only obstacles reaching into it can be hit
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const q of [...pts, ...candidates.flat(), B, E]) {
+    x0 = Math.min(x0, q.x);
+    y0 = Math.min(y0, q.y);
+    x1 = Math.max(x1, q.x);
+    y1 = Math.max(y1, q.y);
+  }
+  const near = obstacles.filter((o) => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
   let best: Point[] | null = null;
   let bestScore = Infinity;
   for (const c of candidates) {
     const full = simplify([...pts, ...c, B, E]);
-    const s = scoreOrtho(full, obstacles);
+    const s = scoreOrtho(full, near);
     if (s < bestScore) {
       bestScore = s;
       best = full;
