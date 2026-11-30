@@ -411,3 +411,11 @@ test('analysis grows linearly with the number of nodes', () => {
   const ratio = time(16000) / time(2000);
   assert.ok(ratio < 30, `8x the nodes took ${ratio.toFixed(1)}x as long`);
 });
+
+test('CRLF line endings give the same ranges as LF', () => {
+  const s = new YuhwaService();
+  const lf = 'import "./li\ntitle: x // c\ntimeline t {\n  2020: x // y\n}\n';
+  const crlf = lf.replace(/\n/g, '\r\n');
+  assert.deepEqual(s.diagnostics(crlf), s.diagnostics(lf));
+  assert.deepEqual(s.semanticTokens(crlf), s.semanticTokens(lf));
+});

@@ -327,7 +327,7 @@ export class YuhwaService {
     const hit = this.cache.get(cacheKey);
     if (hit) return hit;
     const diagram = parse(text, { file, resolve: this.opts.resolve });
-    const lines = text.split('\n');
+    const lines = text.split(/\r?\n/);
     const opaque = lines.map(() => false);
     const body = (r?: [number, number]) => {
       if (r) for (let i = r[0] + 1; i < r[1]; i++) opaque[i] = true;
@@ -472,7 +472,7 @@ export class YuhwaService {
   /** Quick fixes: apply a diagnostic's `did you mean "…"` suggestion. */
   fixes(text: string, diagnostics: Diagnostic[]): Fix[] {
     const out: Fix[] = [];
-    const lines = text.split('\n');
+    const lines = text.split(/\r?\n/);
     for (const d of diagnostics) {
       const msg = typeof d.message === 'string' ? d.message : d.message.value;
       const m = msg.match(/"([^"\n]+)".*\(did you mean "([^"\n]+)"\?\)/);

@@ -474,7 +474,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     panels: [],
     diagnostics: [],
   };
-  const lines = source.split('\n');
+  const lines = source.split(/\r?\n/);
   const merged = (opts.seen ??= new Set());
   if (opts.file) merged.add(opts.file);
   /** names marked with `export` (filtered to what exists at the end) */
