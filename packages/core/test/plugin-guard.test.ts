@@ -56,6 +56,24 @@ describe('a throwing plugin becomes an error diagnostic', () => {
     }
   });
 
+  test('a panel whose parse threw is marked failed and not asked again', () => {
+    let calls = 0;
+    const count = () => (calls++, { w: 10, h: 10 });
+    use({ name: 't-failed', panels: [{ name: 'flop', parse: boom, measure: count, render: () => (calls++, '') }] });
+    const r = render('a -> b\nflop p {\n  x\n}');
+    assert.equal(r.diagram.panels[0].failed, true);
+    assert.equal(calls, 0);
+    const e = errors(r).find((d) => /flop panel failed to parse/.test(d.message));
+    assert.equal(e?.line, 2, 'on the panel header');
+    assert.match(e!.message, /^plugin "t-failed": /);
+  });
+
+  test('a statement error lands on its line', () => {
+    use({ name: 't-stmt-line', statements: [{ keyword: 'explode', parse: boom }] });
+    const e = errors(render('a -> b\nexplode now')).find((d) => /explode failed: boom/.test(d.message));
+    assert.equal(e?.line, 2);
+  });
+
   test('row', () => {
     use({
       name: 't-row',
@@ -170,6 +188,24 @@ test('replacing another plugin’s panel warns', () => {
   }
   assert.ok(
     seen.some((m) => /sequence/.test(m) && /t-seq/.test(m)),
+    seen.join('\n'),
+  );
+});
+
+test('replacing another plugin’s decoration warns', () => {
+  const seen: string[] = [];
+  const warn = console.warn;
+  console.warn = (m: string) => seen.push(m);
+  try {
+    use({
+      name: 't-foot',
+      decorations: [{ name: 'footer', setting: 'footer', measure: () => null, render: () => '' }],
+    });
+  } finally {
+    console.warn = warn;
+  }
+  assert.ok(
+    seen.some((m) => /decoration "footer"/.test(m) && /t-foot/.test(m)),
     seen.join('\n'),
   );
 });

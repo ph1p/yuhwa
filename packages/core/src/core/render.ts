@@ -181,7 +181,8 @@ function renderPanel(
     );
   // layout's ctx, so the plugin's per-pass geometry is reused
   p.ctx.idPrefix = `${id}-${p.decl.id}`;
-  out.push(kind.render(p.decl.data, p.inner, !measure || measure === p.ctx.measure ? p.ctx : { ...p.ctx, measure }));
+  if (!p.decl.failed)
+    out.push(kind.render(p.decl.data, p.inner, !measure || measure === p.ctx.measure ? p.ctx : { ...p.ctx, measure }));
   out.push('</g>');
   return out.join('');
 }

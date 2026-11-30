@@ -1,5 +1,5 @@
 import { lint, didYouMean } from './lint.ts';
-import { collecting, table } from './guard.ts';
+import { collecting, errorText, ownerOf, table } from './guard.ts';
 import { dedent } from './inline.ts';
 import type { PanelKind, StatementKind } from './plugin.ts';
 import { TONES, THEME_KEYS, isColor, themeNames } from './theme.ts';
@@ -756,9 +756,15 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     const lead = top.lines!.findIndex((l) => l.trim());
     p.body = dedent(top.lines!);
     p.lines = [top.start!, end];
-    // the guard in `use` passes 'error' when the plugin throws
-    p.data = PANELS.get(p.kind)!.parse(p.body, p.props, ((i: number, msg: string, sev?: 'error' | 'warning') =>
-      warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg, sev)) as (i: number, msg: string) => void);
+    try {
+      p.data = PANELS.get(p.kind)!.parse(p.body, p.props, (i, msg) =>
+        warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
+      );
+    } catch (e) {
+      const who = ownerOf('panel', p.kind);
+      warn(top.start!, `${who ? `plugin "${who}": ` : ''}${p.kind} panel failed to parse: ${errorText(e)}`, 'error');
+      p.failed = true;
+    }
   };
 
   /** theme body: `key: value` lines */

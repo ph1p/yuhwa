@@ -15,8 +15,8 @@ import { registerTheme, THEMES, THEME_NAMES, type Theme, type ThemeInput } from 
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, ENUMS, BOOLS, NUMBERS } from './lint.ts';
 import { KNOWN_SETTINGS, PANELS, STATEMENTS, TRANSFORMS } from './parse.ts';
 import { SHAPE_KINDS, MARKER_KINDS, AFTER_LAYOUT, POST_RENDER, type ShapeKind, type MarkerKind } from './extend.ts';
-import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
-import { guard } from './guard.ts';
+import { SHAPES, SHAPE_ALIASES, rectPath } from './shapes.ts';
+import { claim, clearOwners, guard } from './guard.ts';
 
 export type { ShapeKind, MarkerKind };
 
@@ -248,128 +248,63 @@ const addMarkers = (list: string[], markers: MarkerKind[] | undefined) => {
   }
 };
 
-/** data of a panel whose `parse` threw: measure, render and friends skip it */
-export const FAILED_PANEL: unique symbol = Symbol('yuhwa.failedPanel');
+type Fallbacks = Record<string, (...a: any[]) => unknown>;
 
 const none = () => {};
+const empty = () => '';
+const zero = () => ({ w: 0, h: 0 });
+
+/** what each kind's functions return instead when they throw */
+const FALLBACK = {
+  row: { parse: () => null, finish: none, measure: zero, render: empty },
+  frame: { inset: () => ({ top: 0 }), render: empty },
+  decoration: { measure: () => null, render: empty },
+  shape: {
+    path: (b: Box) => rectPath(b.x, b.y, b.w, b.h, 0),
+    size: (w: number, h: number) => ({ w, h }),
+    detail: () => null,
+    port: (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }),
+  },
+  marker: { render: empty, inset: () => 0 },
+  panel: { measure: zero, render: empty, handles: () => [], parts: () => [], editPart: () => null },
+  hook: { transform: none, afterLayout: none, postRender: (svg: string) => svg },
+} satisfies Record<string, Fallbacks>;
+
+/** `k` with each function named in `fb` wrapped by `guard` */
+function wrap<K extends object>(plugin: string, what: (method: string) => string, k: K, fb: Fallbacks): K {
+  const out = { ...k } as Record<string, unknown>;
+  for (const [m, f] of Object.entries(fb)) {
+    const fn = out[m];
+    if (typeof fn === 'function') out[m] = guard(plugin, what(m), fn.bind(k), f);
+  }
+  return out as K;
+}
 
 /** copies of a plugin's parts whose every function reports a throw instead of passing it on */
 function guarded(p: YuhwaPlugin) {
   const n = p.name;
-  const g = <A extends any[], R>(what: string, fn: (...a: A) => R, fb: (...a: any[]) => NoInfer<R>) =>
-    guard(n, what, fn, fb);
-  const opt = <A extends any[], R>(what: string, fn: ((...a: A) => R) | undefined, fb: (...a: any[]) => NoInfer<R>) =>
-    fn && g(what, fn.bind(undefined), fb);
-  const live = <A extends any[], R>(what: string, fn: ((data: any, ...a: A) => R) | undefined, fb: NoInfer<R>) =>
-    fn &&
-    g(
-      what,
-      (data: any, ...a: A) => (data === FAILED_PANEL ? fb : fn(data, ...a)),
-      () => fb,
-    );
+  const kinds = <K extends object>(list: K[] | undefined, what: (k: K, method: string) => string, fb: Fallbacks) =>
+    (list ?? []).map((k) => wrap(n, (m) => what(k, m), k, fb));
   return {
-    rows: (p.rows ?? []).map((r): RowKind => ({
-      ...r,
-      parse: g(`row "${r.kind}"`, r.parse.bind(r), () => null),
-      finish: opt(`row "${r.kind}"`, r.finish?.bind(r), none),
-      measure: g(`row "${r.kind}"`, r.measure.bind(r), () => ({ w: 0, h: 0 })),
-      render: g(`row "${r.kind}"`, r.render.bind(r), () => ''),
-    })),
-    frames: (p.frames ?? []).map((fr): FrameKind => ({
-      ...fr,
-      inset: g(`frame "${fr.name}"`, fr.inset.bind(fr), () => ({ top: 0 })),
-      render: g(`frame "${fr.name}"`, fr.render.bind(fr), () => ''),
-    })),
-    decorations: (p.decorations ?? []).map((dc): Decoration => ({
-      ...dc,
-      measure: g(`decoration "${dc.name}"`, dc.measure.bind(dc), () => null),
-      render: g(`decoration "${dc.name}"`, dc.render.bind(dc), () => ''),
-    })),
-    panels: (p.panels ?? []).map((pk): PanelKind => {
-      const what = `${pk.name} panel`;
-      return {
-        ...pk,
-        parse(body, props, warn) {
-          try {
-            return pk.parse(body, props, warn);
-          } catch (e) {
-            // the header line, as an error: parse.ts's warn takes a severity
-            (warn as (i: number, msg: string, sev: 'error') => void)(
-              -1,
-              `plugin "${n}": ${what} failed to parse: ${e instanceof Error ? e.message : String(e)}`,
-              'error',
-            );
-            return FAILED_PANEL;
-          }
-        },
-        measure: live(`${what} measure`, pk.measure.bind(pk), { w: 0, h: 0 })!,
-        render: live(`${what} render`, pk.render.bind(pk), '')!,
-        handles: live(`${what} handles`, pk.handles?.bind(pk), []),
-        parts: live(`${what} parts`, pk.parts?.bind(pk), []),
-        editPart:
-          pk.editPart &&
-          g(
-            `${what} edit`,
-            (body, edit, data) => (data === FAILED_PANEL ? null : pk.editPart!(body, edit, data)),
-            () => null,
-          ),
-      };
-    }),
+    rows: kinds(p.rows, (r) => `row "${r.kind}"`, FALLBACK.row),
+    frames: kinds(p.frames, (f) => `frame "${f.name}"`, FALLBACK.frame),
+    decorations: kinds(p.decorations, (d) => `decoration "${d.name}"`, FALLBACK.decoration),
+    shapes: kinds(p.shapes, (s) => `shape "${s.name}"`, FALLBACK.shape),
+    markers: kinds(p.markers, (k) => `marker "${k.name}"`, FALLBACK.marker),
+    // `parse` stays unwrapped: parse.ts reports a throw there and marks the panel failed
+    panels: kinds(p.panels, (pk, m) => `${pk.name} panel ${m === 'editPart' ? 'edit' : m}`, FALLBACK.panel),
+    // reported on the statement's line, as the statement's own warnings are
     statements: (p.statements ?? []).map((st): StatementKind => ({
       ...st,
-      parse(args, d, ctx) {
-        try {
-          st.parse(args, d, ctx);
-        } catch (e) {
-          ctx.warn(`plugin "${n}": ${st.keyword} failed: ${e instanceof Error ? e.message : String(e)}`, 'error');
-        }
-      },
+      parse: guard(n, st.keyword, st.parse.bind(st), none, (msg, [, , ctx]) => ctx.warn(msg, 'error')),
     })),
-    shapes: (p.shapes ?? []).map((sh): ShapeKind => ({
-      ...sh,
-      path: g(`shape "${sh.name}"`, sh.path.bind(sh), (b) => `M${b.x},${b.y}h${b.w}v${b.h}h${-b.w}Z`),
-      size:
-        sh.size &&
-        g(
-          `shape "${sh.name}"`,
-          (cw: number, ch: number) => sh.size!(cw, ch),
-          (w, h) => ({ w, h }),
-        ),
-      detail:
-        sh.detail &&
-        g(
-          `shape "${sh.name}"`,
-          (b: Box) => sh.detail!(b),
-          () => null,
-        ),
-      port: sh.port && g(`shape "${sh.name}"`, sh.port.bind(sh), (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })),
-    })),
-    markers: (p.markers ?? []).map((mk): MarkerKind => ({
-      ...mk,
-      render: g(`marker "${mk.name}"`, mk.render.bind(mk), () => ''),
-      inset: typeof mk.inset === 'function' ? g(`marker "${mk.name}"`, mk.inset.bind(mk), () => 0) : mk.inset,
-    })),
-    transform: p.transform && g('transform', (d: Diagram) => p.transform!(d), none),
-    afterLayout: p.afterLayout && g('afterLayout', (L: Layout, d: Diagram) => p.afterLayout!(L, d), none),
-    postRender:
-      p.postRender &&
-      g(
-        'postRender',
-        (svg: string, d: Diagram, L: Layout) => p.postRender!(svg, d, L),
-        (svg) => svg,
-      ),
+    hooks: wrap(
+      n,
+      (m) => m,
+      { transform: p.transform, afterLayout: p.afterLayout, postRender: p.postRender },
+      FALLBACK.hook,
+    ),
   };
-}
-
-/** who registered each panel, statement, shape, marker, frame and row kind */
-const owners = new Map<string, string>();
-
-/** a plugin replacing what another one registered is allowed, but worth a word */
-function claim(what: string, name: string, plugin: string): void {
-  const key = `${what} ${name}`;
-  const prev = owners.get(key);
-  if (prev && prev !== plugin) console.warn(`yuhwa: plugin "${plugin}" replaces ${what} "${name}" of plugin "${prev}"`);
-  owners.set(key, plugin);
 }
 
 /** the tables as they were before the first plugin, so `unuse` can rebuild them */
@@ -415,8 +350,15 @@ function snapshot(): () => void {
     Object.assign(THEMES, themes);
     for (const k of Object.keys(SHAPE_ALIASES)) delete SHAPE_ALIASES[k];
     Object.assign(SHAPE_ALIASES, aliases);
-    owners.clear();
+    clearOwners();
   };
+}
+
+/** `item` replaces the entry with the same name where it was (order matters for rows), or goes last */
+function place<T>(list: T[], item: T, same: (x: T) => boolean): void {
+  const at = list.findIndex(same);
+  if (at >= 0) list[at] = item;
+  else list.push(item);
 }
 
 /** Register plugins. Registering the same plugin name twice is a no-op. */
@@ -426,42 +368,50 @@ export function use(...plugins: YuhwaPlugin[]): void {
     if (registry.plugins.some((q) => q.name === p.name)) continue;
     registry.plugins.push(p);
     const w = guarded(p);
+    /** each item, under its name, into `into`: a map, or a function for more work */
+    const own = <T>(
+      what: string,
+      items: T[],
+      key: (x: T) => string,
+      into: Map<string, T> | ((x: T, k: string) => void),
+    ) => {
+      for (const x of items) {
+        const k = key(x);
+        claim(what, k, p.name);
+        if (typeof into === 'function') into(x, k);
+        else into.set(k, x);
+      }
+    };
     for (const t of p.themes ?? []) registerTheme(t);
-    for (const r of w.rows) {
-      claim('row', r.kind, p.name);
-      // a row kind registered again replaces the old one where it was: parse order matters
-      const at = registry.rows.findIndex((x) => x.kind === r.kind);
-      if (at >= 0) registry.rows[at] = r;
-      else registry.rows.push(r);
-    }
-    for (const fr of w.frames) {
-      claim('frame', fr.name, p.name);
-      registry.frames.set(fr.name, fr);
-    }
-    for (const dec of w.decorations) {
-      const at = registry.decorations.findIndex((x) => x.name === dec.name);
-      if (at >= 0) registry.decorations[at] = dec;
-      else registry.decorations.push(dec);
-      KNOWN_SETTINGS.add(dec.setting);
-    }
-    for (const pk of w.panels) {
-      claim('panel', pk.name, p.name);
-      PANELS.set(pk.name, pk);
-    }
-    for (const st of w.statements) {
-      claim('statement', st.keyword, p.name);
-      STATEMENTS.set(st.keyword, st);
-    }
-    for (const sh of w.shapes) {
-      claim('shape', sh.name, p.name);
-      SHAPE_KINDS.set(sh.name, sh);
-      if (!SHAPES.includes(sh.name)) SHAPES.push(sh.name);
-      for (const a of sh.aliases ?? []) SHAPE_ALIASES[a] = sh.name;
-    }
-    for (const mk of w.markers) {
-      claim('marker', mk.name, p.name);
-      MARKER_KINDS.set(mk.name, mk);
-    }
+    own(
+      'row',
+      w.rows,
+      (r) => r.kind,
+      (r, k) => place(registry.rows, r, (x) => x.kind === k),
+    );
+    own(
+      'decoration',
+      w.decorations,
+      (dec) => dec.name,
+      (dec, k) => {
+        place(registry.decorations, dec, (x) => x.name === k);
+        KNOWN_SETTINGS.add(dec.setting);
+      },
+    );
+    own('frame', w.frames, (f) => f.name, registry.frames);
+    own('panel', w.panels, (pk) => pk.name, PANELS);
+    own('statement', w.statements, (st) => st.keyword, STATEMENTS);
+    own('marker', w.markers, (mk) => mk.name, MARKER_KINDS);
+    own(
+      'shape',
+      w.shapes,
+      (sh) => sh.name,
+      (sh, k) => {
+        SHAPE_KINDS.set(k, sh);
+        if (!SHAPES.includes(k)) SHAPES.push(k);
+        for (const a of sh.aliases ?? []) SHAPE_ALIASES[a] = k;
+      },
+    );
     addAll(
       (ENUMS.shape ??= []),
       // names first, then aliases: the choices read as the shapes, then the other spellings
@@ -469,9 +419,10 @@ export function use(...plugins: YuhwaPlugin[]): void {
     );
     addMarkers((ENUMS.head ??= []), p.markers);
     if (ENUMS.tail !== ENUMS.head) addMarkers((ENUMS.tail ??= []), p.markers);
-    if (w.transform) TRANSFORMS.push(w.transform);
-    if (w.afterLayout) AFTER_LAYOUT.push(w.afterLayout);
-    if (w.postRender) POST_RENDER.push(w.postRender);
+    const { transform, afterLayout, postRender } = w.hooks;
+    if (transform) TRANSFORMS.push(transform);
+    if (afterLayout) AFTER_LAYOUT.push(afterLayout);
+    if (postRender) POST_RENDER.push(postRender);
     for (const s of p.settings ?? []) KNOWN_SETTINGS.add(s);
     addAll(NODE_PROPS, p.props?.node);
     addAll(EDGE_PROPS, p.props?.edge);

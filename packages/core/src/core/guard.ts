@@ -21,28 +21,51 @@ export function collecting<T>(diags: Diagnostic[], fn: () => T): T {
   }
 }
 
-/** record a plugin failure once per diagram */
-export function reportPluginError(plugin: string, what: string, e: unknown, line = 1): void {
-  const message = `plugin "${plugin}": ${what} failed: ${e instanceof Error ? e.message : String(e)}`;
-  if (sink && !sink.some((d) => d.message === message)) sink.push({ line, message, severity: 'error' });
-}
+/** a thrown value as text */
+export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** `fn`, but a throw reports and returns `fallback(...args)` */
+/** where a plugin failure goes: its message and the arguments of the failed call */
+export type Report<A extends any[] = any[]> = (message: string, args: A) => void;
+
+/** the default: an error on the diagram being processed, once per message */
+const toSink: Report = (message) => {
+  if (sink && !sink.some((d) => d.message === message)) sink.push({ line: 1, message, severity: 'error' });
+};
+
+/** `fn`, but a throw is reported and returns `fallback(...args)` */
 export function guard<A extends any[], R>(
   plugin: string,
   what: string,
   fn: (...args: A) => R,
   fallback: (...args: any[]) => NoInfer<R>,
+  report: Report<A> = toSink,
 ): (...args: A) => R {
   return function (this: unknown, ...args: A): R {
     try {
       return fn.apply(this, args);
     } catch (e) {
-      reportPluginError(plugin, what, e);
+      report(`plugin "${plugin}": ${what} failed: ${errorText(e)}`, args);
       return fallback(...args);
     }
   };
 }
+
+/** who registered each kind, by `"<what> <name>"` */
+const owners = new Map<string, string>();
+
+/** record that `plugin` registered `what` `name`; replacing another plugin's is allowed, but worth a word */
+export function claim(what: string, name: string, plugin: string): void {
+  const key = `${what} ${name}`;
+  const prev = owners.get(key);
+  if (prev && prev !== plugin) console.warn(`yuhwa: plugin "${plugin}" replaces ${what} "${name}" of plugin "${prev}"`);
+  owners.set(key, plugin);
+}
+
+/** forget every owner, when `unuse` rebuilds the tables */
+export const clearOwners = (): void => owners.clear();
+
+/** the plugin that registered `what` `name`, if one did */
+export const ownerOf = (what: string, name: string): string | undefined => owners.get(`${what} ${name}`);
 
 /**
  * `o` without a prototype: a lookup by a name from the source (`theme:

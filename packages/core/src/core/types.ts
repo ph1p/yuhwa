@@ -191,6 +191,8 @@ export interface PanelDecl {
   body: string[];
   /** what the panel plugin's `parse` returned */
   data: unknown;
+  /** its `parse` threw: the panel is drawn empty and its kind is not asked again */
+  failed?: true;
   /** 0-based line range of the block, absent when imported */
   lines?: [number, number];
   /** where the header's `[...]` props sit, for editors */

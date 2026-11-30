@@ -1465,7 +1465,7 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
     if (!kind) continue;
     const offsets = d.layout.panels?.[decl.id]?.parts ?? {};
     const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props, d.themes), measure);
-    const c = kind.measure(decl.data, ctx);
+    const c = decl.failed ? { w: 0, h: 0 } : kind.measure(decl.data, ctx);
     const head = panelHead(decl.label, ctx.fs);
     const tw = decl.label
       ? richW(decl.label, ctx.fs * 1.05, textFont(decl.props, ctx.fs, 650).weight, theme.mono, measure)
@@ -1483,7 +1483,7 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
       offsets,
       ctx,
       get handles() {
-        return (handles ??= kind.handles?.(decl.data, inner, ctx) ?? []);
+        return (handles ??= (!decl.failed && kind.handles?.(decl.data, inner, ctx)) || []);
       },
     });
   }

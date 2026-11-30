@@ -985,7 +985,7 @@ function renderInspector() {
         toggle('frame', p.props.frame !== 'false', (on) => set('frame')(on ? '' : 'false')),
       );
     }
-    const parts = pk?.parts?.(p.data as never) ?? [];
+    const parts = (!p.failed && pk?.parts?.(p.data as never)) || [];
     const canStyle = editable && !!pk?.editPart && !!p.lines && p.lines[1] - p.lines[0] - 1 === p.body.length;
     if (parts.length)
       section(

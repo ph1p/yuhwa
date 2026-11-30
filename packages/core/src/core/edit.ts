@@ -315,7 +315,7 @@ function editBody(
 ): string {
   const decl = d.panels.find((p) => p.id === panelId);
   const kind = decl && PANELS.get(decl.kind);
-  if (!decl?.lines || !kind || (decl.ref && decl.ref.generated)) return source;
+  if (!decl?.lines || !kind || decl.failed || (decl.ref && decl.ref.generated)) return source;
   const [start, end] = decl.lines;
   // only a block whose body lines map one to one onto the source
   if (end - start - 1 !== decl.body.length) return source;
