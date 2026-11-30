@@ -39,6 +39,7 @@ a package build:
 - `tsconfig.base.json` (`customConditions`)
 - the editor's Vite config
 - the vscode tsdown config
+- `pnpm docs:dev` (`apps/docs/scripts/dev.mjs`): a Node resolve hook maps `yuhwa` to `src`, and the server restarts when core source changes
 
 Anything that resolves the plain package, such as the docs build or `node` without the flag, needs `pnpm build` first.
 
