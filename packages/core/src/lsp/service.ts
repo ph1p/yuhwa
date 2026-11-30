@@ -239,6 +239,18 @@ function propInfo(key: string): string {
 }
 
 /** relative import path from one file to another */
+/** Whether `key: value` on `line` is indented under a declaration above it, so `parse` makes it a prop of that. */
+function continuesDecl(a: Analysis, line: number): boolean {
+  const indent = (l: number) => a.lines[l].match(/^\s*/)![0].length;
+  for (let l = line - 1; l >= 0; l--) {
+    const t = a.toks[l];
+    if (!t.length || (t[0].kind === 'ident' && t[1]?.value === ':')) continue;
+    // `}` closes a block and forgets the declaration
+    return t[0].value !== '}' && indent(l) < indent(line);
+  }
+  return false;
+}
+
 function relPath(from: string | undefined, to: string): string {
   const a = (from ?? '').split('/').slice(0, -1);
   const b = to.split('/');
@@ -635,7 +647,13 @@ export class YuhwaService {
       return md(`**edge** \`${t.value}\`: ${ARROWS[m[2]]}, ${heads}`, t);
     }
     const toks = a.toks[p.line];
-    if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':' && a.depth[p.line] === 0) {
+    if (
+      t === toks[0] &&
+      t.kind === 'ident' &&
+      toks[1]?.value === ':' &&
+      a.depth[p.line] === 0 &&
+      !continuesDecl(a, p.line)
+    ) {
       const key = t.value.toLowerCase();
       if (!KNOWN_SETTINGS.has(key)) return null;
       const vs = settingValues(key, a.diagram);

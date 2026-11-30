@@ -304,3 +304,15 @@ test('windows file URIs become slash paths that imports resolve against', () => 
   assert.equal(s.definition('import "./lib.yu"\n', { line: 0, character: 9 }, main)?.file, libPath);
   assert.ok(s.completion('import ""\n', { line: 0, character: 8 }, main).some((c) => c.label === './lib.yu'));
 });
+
+test('hover on an indented key line under a declaration describes a prop', () => {
+  const s = new YuhwaService();
+  const first = (text: string, line: number, character: number) =>
+    (s.hover(text, { line, character })?.contents as { value: string } | undefined)?.value.split('\n')[0];
+  assert.match(first('a\n  shape: cylinder\n', 1, 4)!, /^\*\*prop\*\* `shape`/);
+  assert.match(first('a\n  color: red\n', 1, 4)!, /^\*\*prop\*\* `color`/);
+  assert.match(first('a -> b\n  head: open\n', 1, 4)!, /^\*\*prop\*\* `head`/);
+  // nothing above to continue, or a closed block in between: still a setting
+  assert.equal(first('  theme: dark\na\n', 0, 4), '**setting** `theme`');
+  assert.equal(first('g {\n  a\n}\n  theme: dark\n', 3, 4), '**setting** `theme`');
+});
