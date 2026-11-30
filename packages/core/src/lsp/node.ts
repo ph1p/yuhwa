@@ -4,11 +4,11 @@
  * arguments, `--stdio` (the default), `--node-ipc`, `--socket=<port>` or
  * `--pipe=<name>`.
  */
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 import { startServer } from './server.ts';
 import { VERSION } from '../version.ts';
 import { diskResolve } from '../integrations/node.ts';
+import { pathToUri, uriToPath } from './uri.ts';
 
 const args = process.argv.slice(2);
 if (args.includes('--version') || args.includes('-v')) {
@@ -33,6 +33,6 @@ if (!args.some((a) => /^--(stdio|node-ipc|socket|pipe)(=|$)/.test(a))) process.a
 
 startServer(createConnection(ProposedFeatures.all), {
   readFile: diskResolve,
-  toPath: (uri) => (uri.startsWith('file:') ? fileURLToPath(uri) : uri),
-  toUri: (p) => pathToFileURL(p).href,
+  toPath: (uri) => uriToPath(uri),
+  toUri: (p) => pathToUri(p),
 });

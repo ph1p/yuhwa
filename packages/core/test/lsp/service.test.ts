@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { YuhwaService, SEMANTIC_LEGEND } from '../../src/lsp/service.ts';
+import { pathToUri, uriToPath } from '../../src/lsp/uri.ts';
 
 const SRC = `theme: midnight
 direction: right
@@ -287,4 +288,19 @@ test('hover explains a style span', () => {
   const h = svc().hover(src, at(src, 'size'));
   assert.match(JSON.stringify(h?.contents), /style span.*size: 18.*color: red/);
   assert.equal(svc().hover('a "{nope | x}"', { line: 0, character: 5 }), null);
+});
+
+test('windows file URIs become slash paths that imports resolve against', () => {
+  const main = uriToPath('file:///C:/w/main.yu', true);
+  const lib = uriToPath('file:///c%3A/w/lib.yu', true);
+  assert.equal(main, 'C:/w/main.yu');
+  // VS Code sends the drive lower-cased with an escaped colon
+  assert.equal(lib, 'c:/w/lib.yu');
+  assert.equal(pathToUri(main, true), 'file:///C:/w/main.yu');
+  assert.equal(uriToPath('file:///a/b.yu', false), '/a/b.yu');
+  const libPath = 'C:/w/lib.yu';
+  const s = new YuhwaService({ resolve: (p) => (p === libPath ? 'a\n' : undefined), files: () => [main, libPath] });
+  assert.deepEqual(s.diagnostics('import "./lib.yu"\na\n', main), []);
+  assert.equal(s.definition('import "./lib.yu"\n', { line: 0, character: 9 }, main)?.file, libPath);
+  assert.ok(s.completion('import ""\n', { line: 0, character: 8 }, main).some((c) => c.label === './lib.yu'));
 });
