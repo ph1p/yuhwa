@@ -260,7 +260,7 @@ Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai)
 `yuhwa-lsp` ships with the `yuhwa` package: diagnostics, quick fixes,
 completion, hover, rename, formatting and semantic colouring.
 
-- **VS Code, Cursor, VSCodium:** the extension in [`packages/vscode`](packages/vscode) bundles the server.
+- **VS Code, Cursor, VSCodium:** the [extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode) bundles the server (source in [`packages/vscode`](packages/vscode)).
 - **Zed:** extension in [`packages/zed`](packages/zed).
 - **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** point the editor at `yuhwa-lsp --stdio` for `.yu` files.
 

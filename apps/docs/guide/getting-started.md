@@ -143,7 +143,8 @@ use.
 
 Get diagnostics, completion, hover and rename while you type:
 
-- **VS Code, Cursor, VSCodium:** install the yuhwa extension. It bundles the
+- **VS Code, Cursor, VSCodium:** install the
+  [yuhwa extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode). It bundles the
   language server. See [VS Code](./lsp#vs-code).
 - **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** install the
   language server and add a few lines of config:

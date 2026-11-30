@@ -18,9 +18,17 @@ The language server (`yuhwa-lsp`, from the `yuhwa` package) is bundled.
 
 _yuhwa: Restart language server_ restarts it.
 
+## Install
+
+From the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode), or:
+
+```sh
+code --install-extension ph1p.yuhwa-vscode
+```
+
 ## Install from source
 
-Not on the Marketplace yet. From the repository root:
+For Cursor, VSCodium or a local build, from the repository root:
 
 ```sh
 pnpm install

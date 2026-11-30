@@ -49,8 +49,18 @@ slower, since the package is resolved on every launch.
 ## VS Code
 
 The extension adds highlighting (also inside ` ```yuhwa ` and ` ```yu `
-blocks in Markdown), brackets, comments and the bundled language server. It is not on
-the Marketplace yet. Build it from the repository and install the `.vsix`:
+blocks in Markdown), brackets, comments and the bundled language server.
+
+Install it from the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode), or from the
+command line:
+
+```sh
+code --install-extension ph1p.yuhwa-vscode
+```
+
+Cursor and VSCodium do not use the Marketplace. Build the `.vsix` from the
+repository and install it:
 
 ```sh
 git clone https://github.com/ph1p/yuhwa.git
@@ -60,8 +70,8 @@ pnpm --filter ./packages/vscode package
 code --install-extension packages/vscode/yuhwa.vsix
 ```
 
-For Cursor use `cursor --install-extension`, for VSCodium `codium
---install-extension`. Or open the Extensions view, choose **…** ›
+Use `cursor --install-extension` or `codium --install-extension` for the
+last line. Or open the Extensions view, choose **…** ›
 **Install from VSIX…** and pick the file.
 
 | setting              | what it does                                                           |
