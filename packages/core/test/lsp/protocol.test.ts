@@ -2,7 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const node = fileURLToPath(new URL('../../src/lsp/node.ts', import.meta.url));
 
@@ -26,18 +29,22 @@ function start(args: string[] = ['--stdio']) {
         // a request from the server (e.g. diagnostic refresh): answer it
         send({ jsonrpc: '2.0', id: msg.id, result: null });
         notes.push(msg);
+        settle(msg);
       } else if (msg.id !== undefined) pending.get(msg.id)?.(msg);
       else {
         notes.push(msg);
-        for (const [i, [ok, res]] of waiters.entries())
-          if (ok(msg)) {
-            waiters.splice(i, 1);
-            res(msg);
-            break;
-          }
+        settle(msg);
       }
     }
   });
+  const settle = (msg: any) => {
+    for (const [i, [ok, res]] of waiters.entries())
+      if (ok(msg)) {
+        waiters.splice(i, 1);
+        res(msg);
+        break;
+      }
+  };
   const send = (m: unknown) => {
     const s = JSON.stringify(m);
     proc.stdin.write(`Content-Length: ${Buffer.byteLength(s)}\r\n\r\n${s}`);
@@ -139,4 +146,33 @@ test('--version and --help', async () => {
     });
   assert.match(await run('--version'), /^\d+\.\d+\.\d+/);
   assert.match(await run('--help'), /--stdio/);
+});
+
+test('watches yuhwa files and rechecks importers when one changes on disk', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-lsp-'));
+  const lib = join(dir, 'lib.yu');
+  writeFileSync(lib, 'a\n');
+  const s = start();
+  await s.request('initialize', {
+    processId: null,
+    rootUri: null,
+    capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } },
+  });
+  s.notify('initialized', {});
+  const reg = await s.next('client/registerCapability');
+  assert.equal(reg.params.registrations[0].method, 'workspace/didChangeWatchedFiles');
+  assert.equal(reg.params.registrations[0].registerOptions.watchers[0].globPattern, '**/*.{yu,yuhwa}');
+
+  const main = pathToFileURL(join(dir, 'main.yu')).href;
+  s.notify('textDocument/didOpen', {
+    textDocument: { uri: main, languageId: 'yuhwa', version: 1, text: 'import { b } from "./lib.yu"\n' },
+  });
+  const before = await s.next('textDocument/publishDiagnostics');
+  assert.ok(before.params.diagnostics.length > 0);
+  s.notes.length = 0;
+  writeFileSync(lib, 'a\nb\n');
+  s.notify('workspace/didChangeWatchedFiles', { changes: [{ uri: pathToFileURL(lib).href, type: 2 }] });
+  const after = await s.next('textDocument/publishDiagnostics');
+  assert.deepEqual(after.params.diagnostics, []);
+  assert.equal(await s.stop(), 0);
 });

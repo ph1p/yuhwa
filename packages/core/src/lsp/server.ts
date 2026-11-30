@@ -6,7 +6,12 @@
  * Diagnostics are pulled (`textDocument/diagnostic`) by clients that can, and
  * pushed (`publishDiagnostics`) to the rest, never both.
  */
-import { ResponseError, type Connection, type Diagnostic } from 'vscode-languageserver';
+import {
+  DidChangeWatchedFilesNotification,
+  ResponseError,
+  type Connection,
+  type Diagnostic,
+} from 'vscode-languageserver';
 import { YuhwaService, SEMANTIC_LEGEND } from './service.ts';
 import { applyChange } from './format.ts';
 
@@ -44,6 +49,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   const text = (uri: string) => docs.get(toPath(uri)) ?? '';
   let pull = false; // the client asks for diagnostics itself
   let refresh = false; // … and can be told to ask again
+  let watch = false; // the client watches files for us when asked
   const validate = () => {
     if (pull) {
       if (refresh) void connection.languages.diagnostics.refresh().catch(() => {});
@@ -70,6 +76,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   connection.onInitialize(({ capabilities: c }) => {
     pull = !!c.textDocument?.diagnostic;
     refresh = !!c.workspace?.diagnostics?.refreshSupport;
+    watch = !!c.workspace?.didChangeWatchedFiles?.dynamicRegistration;
     return {
       capabilities: {
         // JS strings count UTF-16 code units, the protocol's default
@@ -93,6 +100,13 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     };
   });
 
+  // imports read files that are not open: ask the client to report their changes
+  connection.onInitialized(() => {
+    if (watch)
+      void connection.client
+        .register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{yu,yuhwa}' }] })
+        .catch(() => {});
+  });
   connection.onDidOpenTextDocument((p) => changed(p.textDocument.uri, p.textDocument.text));
   connection.onDidChangeTextDocument((p) => {
     if (!p.contentChanges.length) return;
