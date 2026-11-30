@@ -317,6 +317,19 @@ test('hover on an indented key line under a declaration describes a prop', () =>
   assert.equal(first('g {\n  a\n}\n  theme: dark\n', 3, 4), '**setting** `theme`');
 });
 
+test('hover on a panel prop describes it for the panel, not for a node', () => {
+  const s = new YuhwaService();
+  const at = (text: string, key: string) =>
+    (s.hover(text, { line: 0, character: text.indexOf(key) + 1 })?.contents as { value: string } | undefined)?.value;
+  const src = 'timeline [edge-color: red, frame: false, direction: down, theme: dark] {\n}\n';
+  assert.match(at(src, 'edge-color')!, /^\*\*prop\*\* `edge-color`: a palette name/);
+  assert.equal(at(src, 'frame'), '**prop** `frame`: `false` drops the box');
+  assert.equal(at(src, 'direction'), '**prop** `direction`: one of: right, down');
+  assert.equal(at(src, 'theme'), '**prop** `theme`: a theme name');
+  // the panel's options are not node props
+  assert.equal(at('a [direction: down]\n', 'direction'), undefined);
+});
+
 test('diagnostics point at the quoted word itself, not a longer word or the node id', () => {
   const s = new YuhwaService();
   const word = (src: string) => {

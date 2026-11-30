@@ -238,7 +238,19 @@ function spanAt(line: string, ch: number): { spec: string; at: number } | undefi
   }
 }
 
-function propInfo(key: string): string {
+function propInfo(key: string, panel?: string): string {
+  const opt = panel ? PANELS.get(panel)?.options?.[key] : undefined;
+  if (opt !== undefined) {
+    const o = optionKind(opt);
+    if (o.kind === 'select') return `one of: ${o.values.join(', ')}`;
+    if (o.kind === 'flag') return 'true or false';
+    if (o.kind === 'number') return 'a number';
+    if (o.kind === 'color') return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+    return 'text';
+  }
+  if (panel && key === 'frame') return '`false` drops the box';
+  if (panel && key === 'theme') return 'a theme name';
+  if (panel && key === 'border') return '`none`, a palette name or any CSS colour';
   const values = propValues(key);
   if (BOOLS.includes(key)) return 'true or false';
   if (NUMBERS.includes(key)) return 'a number';
@@ -560,9 +572,10 @@ export class YuhwaService {
               : kind.startsWith('panel:')
                 ? [...Object.keys(PANELS.get(kind.slice(6))?.options ?? {}), ...PANEL_PROPS]
                 : NODE_PROPS;
+      const panel = kind.startsWith('panel:') ? kind.slice(6) : undefined;
       return [...new Set(keys)]
         .filter((k) => !DEPRECATED_PROPS.has(k))
-        .map((k) => item(k, ITEM.Property, propInfo(k), `${k}: `));
+        .map((k) => item(k, ITEM.Property, propInfo(k, panel), `${k}: `));
     }
     if (inside) return [];
 
@@ -731,8 +744,13 @@ export class YuhwaService {
         if (p.character < at || p.character > at + part.length) continue;
         const key = part.split(':')[0].trim().toLowerCase();
         const start = at + part.indexOf(part.trim());
-        return key && ALL_PROPS.includes(key)
-          ? md(`**prop** \`${key}\`: ${propInfo(key)}`, { start, end: start + key.length })
+        const kind = this.statementKind(toks, t);
+        const panel = kind.startsWith('panel:') ? kind.slice(6) : undefined;
+        const known = panel
+          ? key in (PANELS.get(panel)?.options ?? {}) || PANEL_PROPS.includes(key)
+          : ALL_PROPS.includes(key);
+        return key && known
+          ? md(`**prop** \`${key}\`: ${propInfo(key, panel)}`, { start, end: start + key.length })
           : null;
       }
     }
