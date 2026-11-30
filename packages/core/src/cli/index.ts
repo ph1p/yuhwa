@@ -375,11 +375,16 @@ function cmdEdit(a: Args) {
           source,
           basename(file),
           async (p) => diskResolve(join(base, p)) ?? Promise.reject(new Error(`cannot import ${p}`)),
-        ).then((files) => {
-          for (const p of Object.keys(files)) loaded.add(p);
-          res.setHeader('content-type', 'application/json');
-          res.end(JSON.stringify({ source, files, name: mainName, mtime: statSync(file).mtimeMs }));
-        });
+        )
+          .then((files) => {
+            for (const p of Object.keys(files)) loaded.add(p);
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ source, files, name: mainName, mtime: statSync(file).mtimeMs }));
+          })
+          .catch((e: unknown) => {
+            res.statusCode = 500;
+            res.end(JSON.stringify({ error: String(e) }));
+          });
         return;
       }
       if (req.method === 'PUT') {
