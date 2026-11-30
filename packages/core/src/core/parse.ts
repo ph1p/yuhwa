@@ -237,6 +237,12 @@ export function blockBraces(tokens: Tok[]): ('{' | '}')[] {
   return out;
 }
 
+/** Merge `[...]` props into a node, noting the line each one came from. */
+function addNodeProps(n: NodeDecl, props: Props, li: number): void {
+  Object.assign(n.props, props);
+  for (const k in props) (n.propAt ??= {})[k] = li;
+}
+
 /** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
 /** `[...]` after a node id. `A[Web Server]` is Mermaid for a label, not a prop list. */
 function nodeProps(tok: Tok, id: string, li: number, warn: (line: number, msg: string) => void): Props {
@@ -1077,7 +1083,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       }
       const ref: SourceRef = { line: li, insertAt: t[k - 1].end, generated: gen || undefined };
       if (t[k]?.kind === 'props') {
-        Object.assign(n.props, nodeProps(t[k], n.id, li, warn));
+        addNodeProps(n, nodeProps(t[k], n.id, li, warn), li);
         ref.props = [t[k].start, t[k].end];
         k++;
       }
@@ -1509,7 +1515,7 @@ function parseEdgeStatement(
       }
       const own = !n.ref || n.implicit;
       if (t[k]?.kind === 'props') {
-        Object.assign(n.props, nodeProps(t[k], id, li, warn));
+        addNodeProps(n, nodeProps(t[k], id, li, warn), li);
         if (own) n.ref = { line: li, props: [t[k].start, t[k].end], insertAt: t[k].start };
         k++;
       } else if (k > startK && own) n.ref = { line: li, insertAt: t[k - 1].end };

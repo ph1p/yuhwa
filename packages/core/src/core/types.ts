@@ -83,6 +83,8 @@ export interface NodeDecl {
   bodyLines?: [number, number];
   ref?: SourceRef;
   labelRef?: LabelRef;
+  /** the 0-based line each `[prop]` was last written on, for messages: `ref` is only the latest declaration */
+  propAt?: Record<string, number>;
 }
 
 export interface EdgeDecl {

@@ -192,3 +192,11 @@ test('export and class warnings point at the line that wrote them', () => {
   // one warning per line and class, not one per node or edge
   assert.equal(parse('a, b .nope\nc .nope\n').diagnostics.filter((x) => x.message.includes('.nope')).length, 2);
 });
+
+test('a node prop warning points at the line that wrote the prop', () => {
+  const at = (src: string, msg: string) => parse(src).diagnostics.find((x) => x.message.includes(msg))?.line;
+  assert.equal(at('a\nb\na -> b [bogus: 1]\n', '"bogus"'), 3);
+  assert.equal(at('a [bogus: 1]\n\na [shape: box]\n', '"bogus"'), 1);
+  assert.equal(at('a [shape: box]\n  bogus: 2\n', '"bogus"'), 2);
+  assert.equal(at('a\nb\nc\na -> b [below: c, right-of: c]\n', 'right-of'), 4);
+});

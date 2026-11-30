@@ -3,7 +3,7 @@
  * Every message names the valid choices or a close match, so a human or an AI
  * tool can fix the source from the diagnostic alone.
  */
-import type { Diagram, Props } from './types.ts';
+import type { Diagram, NodeDecl, Props } from './types.ts';
 import type { PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
@@ -279,6 +279,10 @@ function checkPanelOptions(
  * The placement prop a node uses (the first one written) and its anchor id.
  * Layout reads the same choice, so the warnings below describe what it does.
  */
+/** the 0-based line where a node's prop `key` was written: its own line below, its `[...]`, or the declaration */
+export const propLine = (n: NodeDecl, key: string): number | undefined =>
+  n.ref?.propLines?.[key] ?? n.propAt?.[key] ?? n.ref?.line;
+
 export function placementOf(props: Props): [string, string] | undefined {
   for (const [k, v] of Object.entries(props)) if (PLACEMENT_PROPS.includes(k) && v) return [k, v.trim()];
 }
@@ -290,12 +294,11 @@ function checkPlacement(d: Diagram, warn: (l: number, m: string) => void) {
     const p = effectiveProps(d, n);
     const used = placementOf(p);
     if (!used) continue;
-    const at = (k: string) => n.ref?.propLines?.[k] ?? n.ref?.line;
     const [key, id] = used;
-    const line = at(key);
+    const line = propLine(n, key);
     for (const k of Object.keys(p))
       if (k !== key && PLACEMENT_PROPS.includes(k) && n.ref)
-        warn(at(k)!, `${n.id} already has ${key}: ${id}, so ${k} is ignored. A node takes one placement prop`);
+        warn(propLine(n, k)!, `${n.id} already has ${key}: ${id}, so ${k} is ignored. A node takes one placement prop`);
     if (id === n.id) {
       if (n.ref) warn(line!, `${key}: ${id} places ${n.id} next to itself; use another node's id`);
       continue;
@@ -323,7 +326,7 @@ function checkPlacement(d: Diagram, warn: (l: number, m: string) => void) {
     const key = placementOf(effectiveProps(d, n))![0];
     if (n.ref)
       warn(
-        n.ref.propLines?.[key] ?? n.ref.line,
+        propLine(n, key)!,
         `placement loop: ${[...chain, start].join(' → ')}. These nodes cannot all be placed; remove one placement prop`,
       );
   }
@@ -370,7 +373,7 @@ export type PanelOptions = (kind: string) => Record<string, PanelOption> | undef
 export function lint(d: Diagram, panelOptions?: PanelOptions): void {
   const warn = (line: number, message: string) => d.diagnostics.push({ line: line + 1, message, severity: 'warning' });
   for (const n of d.nodes.values())
-    if (n.ref) checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, n.ref.propLines);
+    if (n.ref) checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, { ...n.propAt, ...n.ref.propLines });
   checkPlacement(d, warn);
   const seen = new Set<number>();
   for (const e of d.edges) {

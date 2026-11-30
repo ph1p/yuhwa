@@ -34,7 +34,7 @@ import { lineHeight as linesHeight, parseInline, richW, segsW, splitWords } from
 import { registry, type PanelCtx } from './plugin.ts';
 import { AFTER_LAYOUT } from './extend.ts';
 import { collecting } from './guard.ts';
-import { placementOf } from './lint.ts';
+import { placementOf, propLine } from './lint.ts';
 
 export interface LayoutOptions {
   measure?: Measure;
@@ -881,7 +881,7 @@ function checkPlacements(d: Diagram, placed: ReturnType<typeof placements>, rank
     const n = d.nodes.get(id)!;
     const key = placementOf(effectiveProps(d, n))?.[0];
     if (!n.ref || !key) continue;
-    const line = (n.ref.propLines?.[key] ?? n.ref.line) + 1;
+    const line = propLine(n, key)! + 1;
     const message = `${id} [${key}: ${anchor}] cannot be met: the edges between them run the other way, and the edges win`;
     if (!d.diagnostics.some((x) => x.line === line && x.message === message))
       d.diagnostics.push({ line, message, severity: 'warning' });
