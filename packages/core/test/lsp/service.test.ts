@@ -360,3 +360,15 @@ test('completion on an indented line under a declaration offers its props', () =
   assert.ok(labels('  theme: \n', 0, 9).includes('midnight'));
   assert.ok(labels('a\n  shape: \n', 1, 9).includes('cylinder'));
 });
+
+test('export-prefixed statements complete props like their plain form', () => {
+  const s = new YuhwaService();
+  const labels = (text: string) => {
+    const line = text.split('\n')[0];
+    return s.completion(text, { line: 0, character: line.indexOf('[') + 1 }).map((c) => c.label);
+  };
+  for (const src of ['group g []\n', '.c []\n', 'theme t []\n', 'timeline t [] {\n}\n']) {
+    assert.deepEqual(labels(`export ${src}`), labels(src), src);
+  }
+  assert.ok(labels('export theme t []\n').includes('base'));
+});

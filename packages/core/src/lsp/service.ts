@@ -165,6 +165,9 @@ const declLine = (n: NodeDecl): number | undefined => {
 const pos = (line: number, character: number): Position => ({ line, character });
 const range = (line: number, start: number, end: number): Range => ({ start: pos(line, start), end: pos(line, end) });
 const keyOf = (t: Tok) => (t.kind === 'class' ? '.' + t.value : t.value);
+/** a statement's tokens without a leading `export` */
+const unexported = (t: Tok[]): Tok[] =>
+  t[0]?.value === 'export' && t[0].kind === 'ident' && t.length > 1 ? t.slice(1) : t;
 const isKeywordHead = (t: Tok[]) =>
   t[0].kind === 'ident' &&
   (HEAD_KEYWORDS.has(t[0].value) || (PANELS.has(t[0].value) && t[t.length - 1].value === '{')) &&
@@ -262,7 +265,7 @@ function declAbove(a: Analysis, line: number): number {
 
 /** Props an indented line under the declaration on `line` can set. */
 function declProps(a: Analysis, line: number): string[] {
-  const t = a.toks[line];
+  const t = unexported(a.toks[line]);
   if (t[0].kind === 'class') return ALL_PROPS;
   if (t[0].value === 'group') return GROUP_PROPS;
   return t.some((x) => x.kind === 'arrow') ? EDGE_PROPS : NODE_PROPS;
@@ -622,6 +625,7 @@ export class YuhwaService {
 
   /** what a `[...]` block on this line styles */
   private statementKind(toks: Tok[], props: Tok): string {
+    toks = unexported(toks);
     const head = toks[0];
     if (head.kind === 'class') return 'class';
     if (head.value === 'group') return 'group';
