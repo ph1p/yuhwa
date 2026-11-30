@@ -258,3 +258,11 @@ test('typed panel options are linted', () => {
     'compact expects true or false, got "yes"',
   ]);
 });
+
+test('a treeview nested thousands of levels deep renders with a warning', () => {
+  const body = Array.from({ length: 3000 }, (_, i) => '  '.repeat(i + 1) + 'n' + i).join('\n');
+  const r = render(`treeview t {\n${body}\n}\n`);
+  assert.ok(!r.diagnostics.some((x) => x.severity === 'error'), JSON.stringify(r.diagnostics));
+  assert.ok(r.diagnostics.some((x) => x.line === 102 && x.message.includes('100 levels')));
+  assert.ok(r.svg.includes('>n2999<'));
+});

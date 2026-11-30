@@ -257,12 +257,15 @@ function checkProps(props: Props, warn: (msg: string) => void) {
   if (props.color && !isSafeCss(props.color)) delete props.color;
 }
 
+const MAX_DEPTH = 100;
+
 function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: string) => void): TreeEntry[] {
   const roots: TreeEntry[] = [];
   const stack: { indent: number; node: TreeEntry }[] = [];
   const rules: Rule[] = [];
   // the entry's own props and inline note, resolved once the tree is known
   const own = new Map<TreeEntry, { props: Props; note?: string }>();
+  let tooDeep = false;
   body.forEach((raw, i) => {
     if (!raw.trim() || /^\s*#/.test(raw)) return;
     const rule = raw.trim().match(MATCH);
@@ -317,6 +320,12 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
     if (propSpan) node.propSpan = propSpan;
     own.set(node, { props, note });
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    // the tree is walked recursively: past MAX_DEPTH an entry stays at the deepest level
+    if (stack.length >= MAX_DEPTH) {
+      if (!tooDeep) warn(i, `treeview: entries nest at most ${MAX_DEPTH} levels deep`);
+      tooDeep = true;
+      stack.length = MAX_DEPTH - 1;
+    }
     (stack.length ? stack[stack.length - 1].node.children : roots).push(node);
     stack.push({ indent, node });
   });
