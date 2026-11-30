@@ -2,7 +2,7 @@ import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout } from '
 import { shapePath, shapeDetail, textOffset } from './shapes.ts';
 import { effectiveProps, resolvePanelStyle, size, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
-import { GRID, GROUP_PAD, PANEL_PAD, groupFont, panelHead, titleBlock } from './layout.ts';
+import { GRID, GROUP_PAD, PANEL_PAD, groupFont, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
 import { type InkColors, nodeInk, parseInline, plain, richText, subInk, textLines, tspans } from './inline.ts';
 import { registry } from './plugin.ts';
@@ -168,7 +168,8 @@ function renderPanel(
   const T = p.ctx.theme;
   const s = resolvePanelStyle(p.decl.props, T, base);
   const { box } = p;
-  const head = panelHead(p.decl.label, p.ctx.fs);
+  // the capitals start PANEL_PAD below the frame, as the text does left of it
+  const capMid = p.ctx.fs * 1.05 * 0.35;
   const tf = textFont(p.decl.props, p.ctx.fs, 650);
   const out: string[] = [`<g${attr('data-panel', p.decl.id)}${attr('class', `panel panel-${p.decl.kind}`)}>`];
   if (s.framed)
@@ -177,7 +178,7 @@ function renderPanel(
     );
   if (p.decl.label)
     out.push(
-      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${tf.italic ? ' font-style="italic"' : ''} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), nodeInk(T, s.text), T)}</text>`,
+      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + capMid)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${tf.italic ? ' font-style="italic"' : ''} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), nodeInk(T, s.text), T)}</text>`,
     );
   // layout's ctx, so the plugin's per-pass geometry is reused
   p.ctx.idPrefix = `${id}-${p.decl.id}`;
@@ -197,20 +198,23 @@ function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
   const ink = nodeInk(T, s.text, s.stroke);
   // a wrapped label (see fitGroupHead) gets one line per tspan
   const lines = g.lines ?? [text];
+  // as much room above the capitals as left of the first letter
+  const inset = GROUP_PAD - 4;
+  const base = g.y + inset + Math.round(font.size * 0.7);
   const body =
     lines.length > 1
       ? textLines(
           lines,
-          g.x + GROUP_PAD - 4,
-          (i) => g.y + 17 + i * g.lineHeight!,
+          g.x + inset,
+          (i) => base + i * g.lineHeight!,
           (l) => richText(l, ink, T, font.caps),
         )
       : richText(text, ink, T, font.caps);
   const label = text
-    ? `<text x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17)}" font-size="${f(font.size)}" font-weight="${font.weight}"${font.italic ? ' font-style="italic"' : ''} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${body}</text>`
+    ? `<text x="${f(g.x + inset)}" y="${f(base)}" font-size="${f(font.size)}" font-weight="${font.weight}"${font.italic ? ' font-style="italic"' : ''} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${body}</text>`
     : '';
   const meta = p.meta
-    ? `<text x="${f(g.x + g.w - GROUP_PAD + 4)}" y="${f(g.y + 17)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}" xml:space="preserve">${richText(p.meta, subInk(ink), T)}</text>`
+    ? `<text x="${f(g.x + g.w - inset)}" y="${f(base)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}" xml:space="preserve">${richText(p.meta, subInk(ink), T)}</text>`
     : '';
   return (
     `<g${attr('data-group', g.id)}${interactive ? ' cursor="move"' : ''}>` +

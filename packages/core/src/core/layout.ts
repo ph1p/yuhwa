@@ -1444,8 +1444,8 @@ function computeBounds(
 
 export const PANEL_PAD = 16;
 
-/** height of a panel's title row, for the panel's base font size */
-export const panelHead = (label: string | undefined, fs: number): number => (label ? fs * 2.3 : 0);
+/** height of a panel's title row: the capitals (about 0.74 fs) plus a PANEL_PAD-sized gap to the content */
+export const panelHead = (label: string | undefined, fs: number): number => (label ? fs * 1.95 : 0);
 
 /** what a panel plugin gets in `measure`, `render` and `handles` */
 export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: Theme, measure: Measure): PanelCtx {
