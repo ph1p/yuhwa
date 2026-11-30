@@ -20,6 +20,7 @@ import {
   BOOLS,
   NUMBERS,
   TONES,
+  optionKind,
   THEME_KEYS,
   themeNames,
   SHAPES,
@@ -182,8 +183,14 @@ function inThemeBlock(a: Analysis, line: number): boolean {
 }
 
 function propValues(key: string, panel?: string, d?: Diagram): string[] {
-  const opts = panel ? PANELS.get(panel)?.options?.[key] : undefined;
-  if (opts) return opts;
+  const opt = panel ? PANELS.get(panel)?.options?.[key] : undefined;
+  if (opt !== undefined) {
+    const o = optionKind(opt);
+    if (o.kind === 'select') return [...o.values];
+    if (o.kind === 'flag') return ['true', 'false'];
+    if (o.kind === 'color') return TONES;
+    return [];
+  }
   if (panel && key === 'frame') return ['false'];
   if (panel && key === 'theme') return themeNames(d?.themes);
   if (panel && key === 'border') return ['none', ...TONES];

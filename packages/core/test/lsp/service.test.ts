@@ -241,3 +241,10 @@ test('theme definitions: keys, values and custom names', () => {
   const panel = 'theme brand [accent: red]\nchart c [theme: ] {\n  a: 1\n}\n';
   assert.ok(labels(svc().completion(panel, { line: 1, character: 16 })).includes('brand'));
 });
+
+test('typed panel options complete by type', () => {
+  const done = (src: string) => labels(svc().completion(`${src}] {\n}`, { line: 0, character: src.length })).sort();
+  assert.ok(done('treeview t [folder-color: ').includes('teal'));
+  assert.deepEqual(done('treeview t [chevrons: '), ['false', 'true']);
+  assert.deepEqual(done('treeview t [depth: '), []);
+});

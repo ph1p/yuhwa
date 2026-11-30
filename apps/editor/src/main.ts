@@ -19,6 +19,7 @@ import {
   canvasMeasure,
   toSource,
   registry,
+  optionKind,
   type Diagram,
   type Layout,
   type Point,
@@ -920,11 +921,15 @@ function renderInspector() {
     if (editable) {
       section(
         'Options',
-        ...Object.entries(opts).map(([key, values]) =>
-          values.length
-            ? select(key, ['', ...values], p.props[key] ?? '', set(key))
-            : textField(key, p.props[key] ?? '', set(key)),
-        ),
+        ...Object.entries(opts).map(([key, opt]) => {
+          const o = optionKind(opt);
+          const v = p.props[key] ?? '';
+          if (o.kind === 'select') return select(key, ['', ...o.values], v, set(key));
+          if (o.kind === 'flag') return flag(key, p.props);
+          if (o.kind === 'color') return colorField(key, v, set(key), 'default');
+          if (o.kind === 'number') return numberField(key, v, set(key));
+          return textField(key, v, set(key));
+        }),
       );
       // every panel has a frame and can take a colour
       section(

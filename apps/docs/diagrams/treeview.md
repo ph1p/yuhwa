@@ -64,25 +64,26 @@ rule may go anywhere in the body; the entry's own props win over a rule's.
 
 A rule that matches nothing gets a warning.
 
-| header prop                                | result                                                   |
-| ------------------------------------------ | -------------------------------------------------------- |
-| `icons: color \| mono \| emoji \| none`    | coloured icons (default), grey ones, emoji, none         |
-| `lines: solid \| rounded \| dashed \| dotted \| none` | the guide lines; `rounded` curves the corner to the last child |
-| `sort: none \| name \| folders`            | as written (default), by name, folders first             |
-| `notes: column \| inline`                  | notes in one aligned column (default) or after each name |
-| `chevrons`                                 | a `›` before every folder                                |
-| `rows: striped`                            | every other row shaded                                   |
-| `spacing: compact \| normal \| relaxed`    | row height (not the same as `compact`)                   |
-| `slashes: true \| false`                   | add or remove the `/` after folder names                 |
-| `compact`                                  | a folder whose only child is a folder shares its row: `a/b/c/`; a folder with a note, badge, status or other prop stays on its own |
-| `counts: collapsed \| all \| none`         | how many entries a folder holds: closed ones (default)   |
-| `marks: letter \| dot \| none`             | the git status column: `M`, `A`, … (default) or dots     |
-| `rollup: false`                            | no dot on folders that hold changed files                |
-| `depth: 2`                                 | show only the first levels; deeper folders show closed   |
-| `indent: 24`                               | the width of one level                                   |
-| `folder-color: teal`                       | the folder icons (default amber)                         |
-| `line-color`, `note-color`                 | the guide lines, the notes                               |
-| `highlight-color`, `badge-color`           | the default `highlight` band and badge pill              |
+| header prop                                           | result                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `icons: color \| mono \| emoji \| none`               | coloured icons (default), grey ones, emoji, none                                                                                   |
+| `lines: solid \| rounded \| dashed \| dotted \| none` | the guide lines; `rounded` curves the corner to the last child                                                                     |
+| `sort: none \| name \| folders`                       | as written (default), by name, folders first                                                                                       |
+| `notes: column \| inline`                             | notes in one aligned column (default) or after each name                                                                           |
+| `chevrons`                                            | a `›` before every folder                                                                                                          |
+| `rows: striped`                                       | every other row shaded                                                                                                             |
+| `spacing: compact \| normal \| relaxed`               | row height (not the same as `compact`)                                                                                             |
+| `slashes: true \| false`                              | add or remove the `/` after folder names                                                                                           |
+| `compact`                                             | a folder whose only child is a folder shares its row: `a/b/c/`; a folder with a note, badge, status or other prop stays on its own |
+| `counts: collapsed \| all \| none`                    | how many entries a folder holds: closed ones (default)                                                                             |
+| `marks: letter \| dot \| none`                        | the git status column: `M`, `A`, … (default) or dots                                                                               |
+| `rollup: false`                                       | no dot on folders that hold changed files                                                                                          |
+| `depth: 2`                                            | show only the first levels; deeper folders show closed                                                                             |
+| `indent: 24`                                          | the width of one level                                                                                                             |
+| `folder-color: teal`                                  | the folder icons (default amber)                                                                                                   |
+| `line-color`, `note-color`                            | the guide lines, the notes                                                                                                         |
+| `highlight-color`, `badge-color`                      | the default `highlight` band and badge pill                                                                                        |
+| `strike-width: 2`, `strike-color: red`                | the line through `deleted` entries                                                                                                 |
 
 The panel props work as on every panel: `radius`, `shadow`, `border`,
 `background` and `frame: false` style the frame. `edge-color` and

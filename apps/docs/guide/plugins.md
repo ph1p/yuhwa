@@ -226,8 +226,11 @@ parts and let the user nudge each one:
   user's nudges survive a layout switch. When a handle moves a value declared in
   the panel body, provide `editPosition(body, offset)` to rewrite its existing line
   on drop. Return the updated body with the same line count.
-- `options` lists header props with fixed values. The editor shows each as a
-  select: `options: { direction: ['right', 'down'] }`.
+- `options` lists the header props and their type. The editor, the language
+  server and `yuhwa guide` read it. A list of values is a select. `'color'`
+  shows a colour picker, `'number'` a number field, `'text'` a text field.
+  `'flag'` is a prop that is off unless written, shown as a checkbox:
+  `options: { direction: ['right', 'down'], accent: 'color', gap: 'number', numbered: 'flag' }`.
 
 ```ts
 const steps: PanelKind<string[]> = {

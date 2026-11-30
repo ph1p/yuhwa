@@ -467,7 +467,7 @@ subtitle: what lives where, and what this PR touches
 theme: paper
 panels: wrap
 
-treeview layout "acme" [sort: folders, chevrons, compact, counts: all, notes: column] {
+treeview layout "acme" [sort: folders, chevrons, compact, counts: all, notes: column, lines: rounded, rows: striped, folder-color: teal, edge-color: teal, edge-width: 1.5, radius: 14, shadow] {
   match **/*.test.ts [dim, icon: test]
   match node_modules/ [collapsed]
   match *.{png,svg} [purple]
@@ -476,23 +476,43 @@ treeview layout "acme" [sort: folders, chevrons, compact, counts: all, notes: co
       src/
         main.ts: boots the app
         router.ts
+        pages/
+          home.tsx [badge: new]
+          checkout.tsx
         ...
       public/
         logo.svg
         hero.png
+    api/
+      src/
+        main/
+          java/
+            com/
+              acme/
+                App.java: entry point
+                OrderController.java
+      build.gradle [icon: package]
   packages/
     ui/: shared components
-      Button.tsx
-      Button.test.ts
+      Button.tsx [size: 2.1 KB]
+      Button.test.ts [size: 1.4 KB]
+      Card.tsx [size: 3.8 KB]
     config/: lint and tsconfig presets
       eslint.js
+      tsconfig.json
+  docs/ [collapsed]
+    intro.md
+    deploy.md
   node_modules/
     react/
+  .github/
+    workflows/
+      ci.yml: lint, test, build
   pnpm-workspace.yaml
   README.md [highlight]
 }
 
-treeview pr "feat: dark mode" [sort: folders, marks: letter, highlight-color: amber, line-color: gray] {
+treeview pr "feat: dark mode" [sort: folders, marks: letter, highlight-color: amber, line-color: gray, lines: dashed] {
   src/
     theme/
       dark.ts [added, size: +120]

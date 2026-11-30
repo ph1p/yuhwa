@@ -9,11 +9,12 @@ import { SHAPES } from './shapes.ts';
 import { TONES, THEME_NAMES, THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS } from './lint.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './parse.ts';
-import { registry } from './plugin.ts';
+import { registry, optionKind } from './plugin.ts';
 
 const list = (xs: Iterable<string>) => [...xs].join(', ');
 const code = (xs: Iterable<string>) => list([...xs].map((x) => '`' + x + '`'));
 const panels = [...registry.panels.values()];
+const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…' };
 
 const settings = list(
   [...KNOWN_SETTINGS].map((k) => (SETTING_VALUES[k] ? `${k} (${SETTING_VALUES[k].join('|')})` : k)),
@@ -21,7 +22,11 @@ const settings = list(
 
 const panelLines = panels
   .map((p) => {
-    const header = Object.entries(p.options ?? {}).map(([k, v]) => (v.length ? `${k}: ${v.join('|')}` : `${k}: …`));
+    const header = Object.entries(p.options ?? {}).map(([k, v]) => {
+      const o = optionKind(v);
+      if (o.kind === 'select') return `${k}: ${o.values.join('|')}`;
+      return o.kind === 'flag' ? k : `${k}: ${PLACEHOLDER[o.kind]}`;
+    });
     const body = p.guide ?? (p.syntax ? '`' + p.syntax + '`' : '');
     return `- \`${p.name}\`: ${body}${header.length ? ` Header: ${code(header)}.` : ''}`;
   })

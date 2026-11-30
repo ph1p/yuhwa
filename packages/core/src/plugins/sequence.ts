@@ -402,7 +402,7 @@ export const sequenceKind: PanelKind<Seq> = {
   },
   render: renderSeq,
   handles: seqHandles,
-  options: { numbered: ['true', 'false'], lifeline: [], 'lifeline-style': ['dashed', 'dotted', 'solid'] },
+  options: { numbered: 'flag', lifeline: 'color', 'lifeline-style': ['dashed', 'dotted', 'solid'] },
   parts(s) {
     const ids = stepParts(s);
     return [

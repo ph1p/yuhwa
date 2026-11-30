@@ -14,7 +14,7 @@ const boom = () => {
 
 // every test plugin is named `t-…` and removed again
 afterEach(() => {
-  for (const p of [...registry.plugins]) if (p.name.startsWith('t-')) unuse(p.name);
+  for (const p of registry.plugins.filter((p) => p.name.startsWith('t-'))) unuse(p.name);
 });
 
 describe('unclosed panels', () => {

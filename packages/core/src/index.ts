@@ -142,6 +142,8 @@ export {
   registry,
   perPass,
   recolor,
+  optionKind,
+  type PanelOption,
   type YuhwaPlugin,
   type StatementKind,
   type ShapeKind,

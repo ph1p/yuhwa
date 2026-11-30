@@ -92,6 +92,16 @@ export interface PanelCtx {
   idPrefix?: string;
 }
 
+/** a header prop's values, or the kind of field that edits it */
+export type PanelOption = readonly string[] | 'color' | 'number' | 'flag' | 'text';
+
+/** what `options[key]` asks for: a select of values, or one kind of field */
+export function optionKind(
+  o: PanelOption,
+): { kind: 'select'; values: readonly string[] } | { kind: Exclude<PanelOption, readonly string[]> } {
+  return typeof o === 'string' ? { kind: o } : { kind: 'select', values: o };
+}
+
 /**
  * A diagram type drawn as a panel next to (or instead of) the graph:
  *
@@ -119,10 +129,11 @@ export interface PanelKind<P = any> {
    */
   handles?(data: P, box: Box, ctx: PanelCtx): PanelHandle[];
   /**
-   * header props an editor offers, e.g. `{ direction: ['right', 'down'] }`:
-   * a select of the values, or a text field for an empty list
+   * header props an editor offers: a list of values is a select
+   * (`{ direction: ['right', 'down'] }`), and `'color'`, `'number'`, `'text'`
+   * or `'flag'` (off unless written, a checkbox) picks the field
    */
-  options?: Record<string, string[]>;
+  options?: Record<string, PanelOption>;
   /** the parts an editor lists with a colour picker */
   parts?(data: P): PanelPart[];
   /**

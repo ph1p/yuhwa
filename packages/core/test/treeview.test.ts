@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { optionKind, parse, PANELS, render, setPartTone } from '../src/index.ts';
 import { compileGlob, type TreeEntry } from '../src/plugins/treeview.ts';
 
 const SRC = `treeview t "app" {
@@ -198,4 +198,51 @@ test('treeview: recolouring rewrites only the props the entry has', () => {
   assert.match(setPartTone(src, 't', 'b.ts', 'red'), /\n {2}b\.ts \[red\]: hello\n/);
   assert.match(setPartTone(src, 't', 'b.ts', null), /\n {2}b\.ts: hello\n/);
   assert.match(setPartTone(src, 't', 'c.ts', 'red'), /\n {2}c\.ts: hi \[red\]\n/);
+});
+
+test('treeview: compact folds single-folder chains, spacing does not', () => {
+  const src = (p: string) =>
+    `treeview t [${p}] {\n  main/\n    java/\n      App.java\n  docs/ [badge: wip]\n    api/\n      a.md\n}`;
+  const names = (p: string) =>
+    [...render(src(p)).svg.matchAll(/xml:space="preserve">(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+  assert.ok(names('compact').includes('main/java/'));
+  // a folder with a prop of its own keeps its row
+  assert.ok(names('compact').includes('docs/'));
+  assert.ok(!names('spacing: compact').includes('main/java/'));
+});
+
+test('treeview: panel props style the guides and the highlight', () => {
+  const svg = (p: string) => render(`treeview t [${p}] {\n  src/\n    a.ts [highlight]\n    b.ts\n}`).svg;
+  assert.match(svg('edge-width: 3'), /stroke-width="3" stroke-opacity="0.55"/);
+  assert.match(svg(''), /stroke-width="1" stroke-opacity="0.55"/);
+  assert.match(svg('edge-color: red'), /stroke="#[0-9a-f]+" stroke-width="1" stroke-opacity/);
+  const band = (s: string) => Number(s.match(/<rect [^>]*rx="([\d.]+)" fill="[^"]*" fill-opacity="0.14"/)![1]);
+  assert.ok(band(svg('radius: 2')) < band(svg('radius: 8')));
+  assert.match(svg('shadow'), /filter="url\(#/);
+});
+
+test('treeview: lines: rounded curves the corner to the last child', () => {
+  const svg = render('treeview t [lines: rounded] {\n  src/\n    a.ts\n    b.ts\n}').svg;
+  assert.equal((svg.match(/<path d="M[\d.,]+V[\d.]+Q/g) ?? []).length, 1);
+  assert.doesNotMatch(render('treeview t {\n  src/\n    a.ts\n}').svg, /<path d="M[\d.,]+V[\d.]+Q/);
+});
+
+test('treeview: a deleted entry is struck by a line under the text, not text-decoration', () => {
+  const svg = render('treeview t {\n  old-colors.ts [deleted]\n}').svg;
+  assert.doesNotMatch(svg, /line-through/);
+  const line = svg.indexOf('<line');
+  assert.ok(line > 0 && line < svg.indexOf('old-colors'), 'drawn before the name');
+  const styled = render('treeview t [strike-width: 3, strike-color: red] {\n  a.ts [deleted]\n}');
+  assert.match(styled.svg, /<line[^>]*stroke-width="3"/);
+  assert.deepEqual(styled.diagnostics, []);
+});
+
+test('panel options carry a field type', () => {
+  assert.deepEqual(optionKind(['a', 'b']), { kind: 'select', values: ['a', 'b'] });
+  assert.deepEqual(optionKind('color'), { kind: 'color' });
+  const o = PANELS.get('treeview')!.options!;
+  assert.equal(optionKind(o['folder-color']).kind, 'color');
+  assert.equal(optionKind(o.depth).kind, 'number');
+  assert.equal(optionKind(o.chevrons).kind, 'flag');
+  assert.equal(optionKind(o.rollup).kind, 'select');
 });

@@ -267,7 +267,7 @@ export const chartKind: PanelKind<ChartData> = {
     return { w: g.w, h: g.h };
   },
   render: renderChart,
-  options: { type: [...TYPES], unit: [] },
+  options: { type: [...TYPES], unit: 'text' },
   parts: (c) => c.items.map((it, i) => ({ id: `i${i + 1}`, label: it.label, kind: 'item', tone: it.tone })),
   editPart: recolor((body, id, tone) => {
     const n = Number(id.slice(1)) - 1;

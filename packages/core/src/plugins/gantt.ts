@@ -694,7 +694,7 @@ export const ganttKind: PanelKind<Gantt> = {
   layoutParts: 'a task id adds room above its row',
   syntax: 'gantt id "Title" [today: 2025-01-20] { api "Build API": 2025-01-06, 2w }',
   options: {
-    today: [],
+    today: 'text',
     scale: ['day', 'week', 'month'],
     bars: ['soft', 'solid', 'outline', 'thin'],
     labels: ['left', 'bar'],

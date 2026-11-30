@@ -35,9 +35,10 @@
  * false`, `compact` (folds a folder whose only child is a folder into one
  * `a/b/` row), `counts: collapsed | all | none`, `marks: letter | dot |
  * none`, `rollup`, `depth: N`, `indent: N`, and the colours `folder-color`,
- * `line-color`, `highlight-color`, `badge-color`, `note-color`. The panel's
- * `edge-color` and `edge-width` draw the guide lines, and `radius` also
- * rounds the highlight.
+ * `line-color`, `highlight-color`, `badge-color`, `note-color`, and
+ * `strike-width: N` / `strike-color` for the line through deleted entries.
+ * The panel's `edge-color` and `edge-width` draw the guide lines, and
+ * `radius` also rounds the highlight.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
@@ -742,6 +743,8 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   const highlightTone = colorProp(props['highlight-color']);
   const badgeTone = colorProp(props['badge-color']) ?? 'blue';
   const noteInk = ink(colorProp(props['note-color']), T.node.sub);
+  const strikeInk = ink(colorProp(props['strike-color']), T.node.sub);
+  const strikeW = num(props['strike-width']) ?? Math.max(1.25, g.fs * 0.11);
   // the theme carries the panel's edge-width; without one the guides stay hairlines
   const guideW = props['edge-width'] ? T.edgeWidth : 1;
   const guideStyle = `fill="none" stroke="${guide}" stroke-width="${f(guideW)}" stroke-opacity="0.55"${dash(lines)}${lines === 'rounded' ? ' stroke-linejoin="round"' : ''}`;
@@ -809,10 +812,18 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
       }
     }
 
+    // a drawn strike under the glyphs in the muted ink: text-decoration is as
+    // heavy as the letters, takes their colour and swallows hyphens
+    if (n.status === 'deleted') {
+      const sx = X(g.textX(r));
+      row.push(
+        `<line x1="${f(sx - g.fs * 0.15)}" y1="${f(Y(cy))}" x2="${f(sx + r.textW + g.fs * 0.15)}" y2="${f(Y(cy))}" stroke="${strikeInk}" stroke-width="${f(strikeW)}" stroke-linecap="round"/>`,
+      );
+    }
     const statusInk = n.status ? ink(STATUS_TONE[n.status], T.node.text) : undefined;
     const text = r.more ? T.node.sub : n.tone ? ink(n.tone, T.node.text) : (statusInk ?? T.node.text);
     const attrs = [
-      n.status === 'deleted' ? ' text-decoration="line-through"' : '',
+      n.status === 'deleted' ? ' opacity="0.8"' : '',
       n.status === 'ignored' ? ' opacity="0.55"' : '',
       r.folder ? ' font-weight="600"' : '',
     ].join('');
@@ -879,21 +890,24 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
     lines: [...LINES],
     sort: [...SORTS],
     notes: ['column', 'inline'],
-    chevrons: ['true', 'false'],
+    chevrons: 'flag',
     rows: ['plain', 'striped'],
     spacing: ['compact', 'normal', 'relaxed'],
+    // on by default (rollup) or three-state (slashes): a select, not a 'flag' checkbox
     slashes: ['true', 'false'],
-    compact: ['true', 'false'],
+    compact: 'flag',
     counts: [...COUNTS],
     marks: [...MARKS],
     rollup: ['true', 'false'],
-    depth: [],
-    indent: [],
-    'folder-color': [],
-    'line-color': [],
-    'highlight-color': [],
-    'badge-color': [],
-    'note-color': [],
+    depth: 'number',
+    indent: 'number',
+    'folder-color': 'color',
+    'line-color': 'color',
+    'highlight-color': 'color',
+    'badge-color': 'color',
+    'note-color': 'color',
+    'strike-color': 'color',
+    'strike-width': 'number',
   },
   parse: parseTreeview,
   measure(roots, ctx) {
