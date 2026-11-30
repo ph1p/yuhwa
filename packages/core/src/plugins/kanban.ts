@@ -20,11 +20,29 @@
  * unique, else `c<n>`; cards are `k<n>`, counted over the whole board. Dragging
  * a column (`layout { sprint:doing 30 }`) adds room before it.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass } from '../core/plugin.ts';
-import type { Box, PanelHandle, PanelPart, PartChange, PartEdit, Props } from '../core/types.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { serializeProps, splitTrailingProps } from '../core/parse.ts';
+import type {
+  YuhwaPlugin,
+  PanelCtx,
+  PanelKind,
+  Box,
+  PanelHandle,
+  PanelPart,
+  PartChange,
+  PartEdit,
+  Props,
+} from '../plugin.ts';
+import {
+  perPass,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  serializeProps,
+  splitTrailingProps,
+} from '../plugin.ts';
 
 /** where a part sits in the body: its first line and one past its last non-blank line */
 interface Block {

@@ -3,10 +3,8 @@
  * rounded box; every named shape, its aliases and its outline for edge ports
  * come from here, the same way a third-party plugin adds one.
  */
-import type { ShapeKind, YuhwaPlugin } from '../core/plugin.ts';
-import { portOn, rectPath } from '../core/shapes.ts';
-
-const f = (n: number) => (Math.round(n * 100) / 100).toString();
+import type { ShapeKind, YuhwaPlugin } from '../plugin.ts';
+import { f, portOn, rectPath } from '../plugin.ts';
 
 /** the content box grown by the default padding, before a shape's minimums */
 const pad = (cw: number, ch: number) => ({ w: cw + 44, h: ch + 28 });

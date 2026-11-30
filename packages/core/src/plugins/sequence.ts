@@ -25,14 +25,29 @@
  * participant whose id looks like a row (`m1`, `note2`, `d3`) is `p-m1`, so
  * the two never share a name.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, PanelHandle, Props } from '../core/types.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { parseProps, serializeProps, setTrailingProp, splitTrailingProps } from '../core/parse.ts';
-import { isColor, resolveColor } from '../core/theme.ts';
-import { bool, dashFor, lineStyle, num } from '../core/style.ts';
-import { renderHead } from '../core/extend.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Props } from '../plugin.ts';
+import {
+  dashFor,
+  lineStyle,
+  perPass,
+  recolor,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  parseProps,
+  serializeProps,
+  setTrailingProp,
+  splitTrailingProps,
+  isColor,
+  resolveColor,
+  bool,
+  num,
+  renderHead,
+} from '../plugin.ts';
 
 interface Part {
   id: string;

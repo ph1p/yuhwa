@@ -21,12 +21,23 @@
  * lower case with `-` for spaces when that is unique, else `p<n>`, moves by
  * that many px; `size DX DY` makes the plot larger.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, PanelHandle, Props } from '../core/types.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
-import { ramp } from '../core/theme.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Props } from '../plugin.ts';
+import {
+  perPass,
+  recolor,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  onlyColor,
+  parseProps,
+  setLineProp,
+  splitTrailingProps,
+  ramp,
+} from '../plugin.ts';
 
 interface Point {
   name: string;

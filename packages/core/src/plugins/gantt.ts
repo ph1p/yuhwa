@@ -34,13 +34,23 @@
  * Draggable parts (`layout { plan:api 20 }`): a task, by its id, adds room
  * above its row.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, PanelHandle, Props } from '../core/types.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
-import { cssHex } from '../core/theme.ts';
-import { renderHead } from '../core/extend.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Props } from '../plugin.ts';
+import {
+  perPass,
+  recolor,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  parseProps,
+  setLineProp,
+  splitTrailingProps,
+  renderHead,
+  cssHex,
+} from '../plugin.ts';
 
 const DAY = 86_400_000;
 /** the largest |ms| a JS Date can hold */

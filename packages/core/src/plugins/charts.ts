@@ -8,9 +8,8 @@
  *   progress amber: 9/12 Tasks    fractions work too
  *   stat: 99.9% uptime | 42ms p95 KPI columns (value, then label)
  */
-import type { YuhwaPlugin, RowKind, RowPaint } from '../core/plugin.ts';
-import { COLOR_TOKEN } from '../core/theme.ts';
-import { esc, f, inkColor, parseInline, segsW, renderSegs, textEl, type Seg } from '../core/inline.ts';
+import type { YuhwaPlugin, RowKind, RowPaint, Seg } from '../plugin.ts';
+import { esc, f, inkColor, parseInline, segsW, renderSegs, textEl, COLOR_TOKEN } from '../plugin.ts';
 
 const nums = (s: string) =>
   s

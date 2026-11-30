@@ -5,9 +5,8 @@
  *   cli "Deploy" [frame: terminal ~/landfall] { … }
  *   win "Settings" [frame: window Preferences] { … }
  */
-import type { FrameKind, YuhwaPlugin } from '../core/plugin.ts';
-import type { Box } from '../core/types.ts';
-import { esc, f, textEl } from '../core/inline.ts';
+import type { FrameKind, YuhwaPlugin, Box } from '../plugin.ts';
+import { esc, f, textEl } from '../plugin.ts';
 
 const DOTS = ['#ff5f57', '#febc2e', '#28c840'];
 const barH = (fs: number) => Math.round(fs * 2.3);

@@ -55,6 +55,11 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
+    "./plugin": {
+      "yuhwa-source": "./src/plugin.ts",
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
     "./lsp": {
       "yuhwa-source": "./src/lsp/index.ts",
       "types": "./dist/lsp.d.ts",

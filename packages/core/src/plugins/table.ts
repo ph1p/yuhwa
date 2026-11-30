@@ -5,8 +5,8 @@
  *   |---------|-------|      makes the row above a header
  *   | api     | 42ms  |      numeric columns align right
  */
-import type { YuhwaPlugin, RowKind } from '../core/plugin.ts';
-import { f, parseInline, plain, renderSegs, segsW, sumW, type Seg } from '../core/inline.ts';
+import type { YuhwaPlugin, RowKind, Seg } from '../plugin.ts';
+import { f, parseInline, renderSegs, segsW, plain, sumW } from '../plugin.ts';
 
 interface TableRow {
   kind: 'table';

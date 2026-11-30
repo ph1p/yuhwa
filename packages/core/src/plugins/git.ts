@@ -22,12 +22,23 @@
  * `git log --graph`. Lanes follow the order branches were created in; `order`
  * moves one. Commits, lanes and bends can be dragged: see `commitParts`.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, PanelHandle } from '../core/types.ts';
-import { parseProps, setTrailingProp, unquote } from '../core/parse.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { MONO, ramp } from '../core/theme.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import {
+  MONO,
+  perPass,
+  recolor,
+  parseProps,
+  setTrailingProp,
+  unquote,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  ramp,
+} from '../plugin.ts';
 
 type CommitType = 'normal' | 'highlight' | 'reverse';
 const TYPES: CommitType[] = ['normal', 'highlight', 'reverse'];

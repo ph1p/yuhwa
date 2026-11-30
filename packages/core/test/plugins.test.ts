@@ -141,3 +141,23 @@ test('a plugin shape gets aliases and its own ports', () => {
   const start = r.layout.edges[0].start;
   assert.ok(Math.abs(start.y - (a.y + a.h * 0.75)) < 1, `edge starts at ${start.y}`);
 });
+
+test('yuhwa/plugin is enough to write a panel', async () => {
+  const kit = await import('../src/plugin.ts');
+  const p = kit.definePlugin({
+    name: 'kit-badge',
+    panels: [
+      {
+        name: 'badge',
+        parse: (body: string[]) => body.join(' '),
+        measure: (t: string, { fs, measure }) => ({ w: measure(t, fs, 400, false) + 16, h: fs * 2 }),
+        render: (t: string, b: Box, { fs, theme }) =>
+          kit.textEl(b.x + 8, b.y + b.h / 2, fs, kit.resolveColor('blue', theme, 600) ?? '', kit.esc(t)),
+      },
+    ],
+  });
+  use(p);
+  const r = render('badge b {\n  a < b\n}');
+  assert.deepEqual(errors(r), []);
+  assert.match(r.svg, /a &lt; b/);
+});

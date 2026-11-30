@@ -3,8 +3,8 @@
  * sepia, frost, contrast, ocean, ember and dusk. `paper` stays in the core
  * as the default.
  */
-import type { YuhwaPlugin } from '../core/plugin.ts';
-import { RAMPS, ramp, SANS, MONO, createTheme, type Theme } from '../core/theme.ts';
+import type { YuhwaPlugin, Theme } from '../plugin.ts';
+import { RAMPS, SANS, MONO, createTheme, ramp } from '../plugin.ts';
 
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
 

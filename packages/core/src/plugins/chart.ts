@@ -13,12 +13,19 @@
  * Draggable part (`layout { traffic:size 80 40 }`): the bottom right corner
  * makes the plot wider and taller.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box } from '../core/types.ts';
-import { esc, f, inkColor } from '../core/inline.ts';
-import { ramp } from '../core/theme.ts';
-import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
+import {
+  perPass,
+  recolor,
+  esc,
+  f,
+  inkColor,
+  ramp,
+  onlyColor,
+  parseProps,
+  setLineProp,
+  splitTrailingProps,
+} from '../plugin.ts';
 
 interface Item {
   label: string;

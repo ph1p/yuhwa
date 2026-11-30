@@ -9,6 +9,7 @@ export default defineConfig([
     entry: {
       index: 'src/index.ts',
       browser: 'src/browser.ts',
+      plugin: 'src/plugin.ts',
       'markdown-it': 'src/integrations/markdown-it.ts',
       remark: 'src/integrations/remark.ts',
       ironmark: 'src/integrations/ironmark.ts',

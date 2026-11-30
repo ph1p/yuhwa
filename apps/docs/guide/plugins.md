@@ -117,12 +117,20 @@ removes a plugin again and restores whatever it replaced.
 
 `render` never throws, and neither do your plugin's functions inside it: an
 exception becomes an error diagnostic (`plugin "dots": render failed: …`) and
-the call falls back to drawing nothing. A plugin that registers a panel,
-statement, shape, marker, frame or row kind another plugin already owns
+the call falls back to drawing nothing. When a panel's `parse` throws, the error
+sits on the panel's first line and the panel is drawn empty: its other
+functions are not called for it. A plugin that registers a panel, statement,
+shape, marker, frame, row kind or decoration another plugin already owns
 replaces it, with a `console.warn`.
 
+`yuhwa/plugin` holds everything for writing one: the kind types, `definePlugin`
+(types a plugin object without annotations) and the helpers for text, colours,
+props and geometry. The built-in plugins import nothing else, so a plugin of
+your own can do whatever a built-in one does.
+
 ```ts
-import { use, render, type YuhwaPlugin, type RowKind } from 'yuhwa';
+import { use, render } from 'yuhwa';
+import type { YuhwaPlugin, RowKind } from 'yuhwa/plugin';
 
 // `dots: 3/5` in a card body draws five dots, three filled
 const dots: RowKind<{ kind: 'dots'; on: number; of: number }> = {
@@ -177,7 +185,8 @@ A panel kind owns a block `kind id "Title" [props] { ... }`. The parser hands
 it the body lines verbatim (dedented); layout places the box; you draw inside it.
 
 ```ts
-import { esc, use, type PanelKind } from 'yuhwa';
+import { use } from 'yuhwa';
+import { esc, type PanelKind } from 'yuhwa/plugin';
 
 // checklist done "Launch" { [x] docs \n [ ] pricing }
 const checklist: PanelKind<{ done: boolean; text: string }[]> = {
@@ -281,7 +290,7 @@ hands all three the same `ctx` object, so wrap the function that works them
 out in `perPass` and it runs (and measures text) once per panel per render:
 
 ```ts
-import { perPass, type PanelCtx } from 'yuhwa';
+import { perPass, type PanelCtx } from 'yuhwa/plugin';
 
 const geometry = perPass((items: string[], { fs, measure }: PanelCtx) => {
   const w = Math.max(...items.map((t) => measure(t, fs, 400, false)));
@@ -314,7 +323,7 @@ drive this:
 `recolor` builds `editPart` from a function that rewrites the body:
 
 ```ts
-import { recolor, setTrailingProp } from 'yuhwa';
+import { recolor, setTrailingProp } from 'yuhwa/plugin';
 
 editPart: recolor((body, id, tone) => {
   const i = body.findIndex((l) => l.trim().startsWith(id));
@@ -330,7 +339,7 @@ source, see [Editing source](../api#editing-source).
 
 #### Shared drawing helpers
 
-Panels draw lines and props the same way graph edges do with these:
+Panels draw lines and props the same way graph edges do with these, all from `yuhwa/plugin`:
 
 | helper                                               | does                                                                                                                                                         |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -352,7 +361,8 @@ of a line. A line whose keyword is followed by an arrow, `:` or `,` is still an
 edge, a setting or a node list, so a node named like a keyword keeps working.
 
 ```ts
-import { use, type YuhwaPlugin } from 'yuhwa';
+import { use } from 'yuhwa';
+import type { YuhwaPlugin } from 'yuhwa/plugin';
 
 const cloud: YuhwaPlugin = {
   name: 'cloud',
@@ -416,7 +426,7 @@ yours get the same hooks:
   returns the distance from the centre to the outline.
 
 ```ts
-import { portOn, type ShapeKind } from 'yuhwa';
+import { portOn, type ShapeKind } from 'yuhwa/plugin';
 
 const lens: ShapeKind = {
   name: 'lens',

@@ -3,9 +3,8 @@
  *
  *   footer: **landfall** v2.4 | `eu-central-1` | updated {green: 2 min ago}
  */
-import type { Decoration, YuhwaPlugin } from '../core/plugin.ts';
-import { f, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { approxMeasure, type Measure } from '../core/measure.ts';
+import type { Decoration, YuhwaPlugin, Measure } from '../plugin.ts';
+import { f, nodeInk, parseInline, segsW, tspans, approxMeasure } from '../plugin.ts';
 
 const split = (v: string) =>
   v

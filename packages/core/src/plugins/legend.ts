@@ -8,14 +8,20 @@
  * (`->`, `-->`, `..>`, `=>`, `--`). The rest of the item is its label, with
  * inline markup.
  */
-import type { Decoration, YuhwaPlugin } from '../core/plugin.ts';
-import type { Diagram, NodeDecl } from '../core/types.ts';
-import type { Theme } from '../core/theme.ts';
-import { approxMeasure, type Measure } from '../core/measure.ts';
-import { f, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { effectiveProps, resolveNodeStyle } from '../core/style.ts';
-import { normalizeShape, shapePath } from '../core/shapes.ts';
-import { resolveColor } from '../core/theme.ts';
+import type { Decoration, YuhwaPlugin, Diagram, Theme, Measure, NodeDecl } from '../plugin.ts';
+import {
+  approxMeasure,
+  f,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  resolveColor,
+  effectiveProps,
+  resolveNodeStyle,
+  normalizeShape,
+  shapePath,
+} from '../plugin.ts';
 
 interface Item {
   kind: 'class' | 'color' | 'arrow';

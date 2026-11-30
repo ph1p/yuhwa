@@ -2,7 +2,7 @@
  * The plugins yuhwa ships with. `src/index.ts` registers all of them; a custom
  * build can import the core and `use` only the ones it needs.
  */
-import type { YuhwaPlugin } from '../core/plugin.ts';
+import type { YuhwaPlugin } from '../plugin.ts';
 import { shapes } from './shapes.ts';
 import { markers } from './markers.ts';
 import { themes } from './themes.ts';

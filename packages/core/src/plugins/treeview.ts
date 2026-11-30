@@ -40,15 +40,24 @@
  * The panel's `edge-color` and `edge-width` draw the guide lines, and
  * `radius` also rounds the highlight.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, Props } from '../core/types.ts';
-import { parseProps, serializeProps } from '../core/parse.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import type { Theme } from '../core/theme.ts';
-import { isSafeCss } from '../core/theme.ts';
-import { dashFor, edgeWidthOf } from '../core/style.ts';
-import { table } from '../core/guard.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props, Theme } from '../plugin.ts';
+import {
+  isSafeCss,
+  dashFor,
+  perPass,
+  recolor,
+  parseProps,
+  serializeProps,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  edgeWidthOf,
+  table,
+} from '../plugin.ts';
 
 export interface TreeEntry {
   /** the name as written, minus prefixes, note and props */

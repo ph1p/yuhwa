@@ -4,5 +4,23 @@
     "no-unused-expressions": "off",
     "unicorn/no-new-array": "off"
   },
-  "ignorePatterns": ["packages/tree-sitter/src/**"]
+  "ignorePatterns": ["packages/tree-sitter/src/**"],
+  "overrides": [
+    {
+      "files": ["packages/core/src/plugins/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../core/*"],
+                "message": "Built-in plugins import from '../plugin.ts' (yuhwa/plugin), like third-party ones."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

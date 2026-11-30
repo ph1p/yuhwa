@@ -15,11 +15,22 @@
  * Draggable parts (`layout { roadmap:e3 40 }`): an event, by its `when` when
  * that is one word and unique, else `e<n>`, adds room before it along the axis.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, PanelHandle } from '../core/types.ts';
-import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import {
+  perPass,
+  recolor,
+  esc,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  onlyColor,
+  parseProps,
+  setLineProp,
+  splitTrailingProps,
+} from '../plugin.ts';
 
 interface Event {
   when: string;

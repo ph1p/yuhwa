@@ -21,6 +21,7 @@ dependencies.
 | `yuhwa/astro`         | Astro and Starlight integration                                                                                                                         |
 | `yuhwa/vuepress`      | VuePress 2 plugin                                                                                                                                       |
 | `yuhwa/vite`          | Vite plugin: `import svg from './x.yu'`                                                                                                                 |
+| `yuhwa/plugin`        | helpers and types for writing a plugin, see [Writing a plugin](./guide/plugins#writing-a-plugin)                                                        |
 | `yuhwa/lsp`           | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser)                               |
 | `yuhwa/style.css`     | light/dark switching for the docs plugins                                                                                                               |
 | `yuhwa/zoom`          | pan and zoom for the docs plugins; exports `zoomable`, `zoomHeight`, `zoomScript` and `installZoom`, see [Zoom and pan](./guide/embedding#zoom-and-pan) |

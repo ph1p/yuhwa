@@ -29,13 +29,22 @@
  * is one word and unique, else `n<k>` in reading order, adds room before it
  * among its siblings.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
-import { perPass, recolor } from '../core/plugin.ts';
-import type { Box, PanelHandle } from '../core/types.ts';
-import { serializeProps, splitTrailingProps } from '../core/parse.ts';
-import { f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
-import { isColor, resolveColor, type Theme } from '../core/theme.ts';
-import { posNum } from '../core/style.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Theme } from '../plugin.ts';
+import {
+  perPass,
+  recolor,
+  serializeProps,
+  splitTrailingProps,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  segsW,
+  tspans,
+  isColor,
+  resolveColor,
+  posNum,
+} from '../plugin.ts';
 
 interface MNode {
   text: string;

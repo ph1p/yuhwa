@@ -1,0 +1,93 @@
+/**
+ * `yuhwa/plugin`: everything needed to write a plugin, in one import. The
+ * built-in plugins in `src/plugins` import only from here (a lint rule keeps
+ * it so), so a third-party plugin can do whatever a built-in one does.
+ *
+ *   import { definePlugin, esc, f, perPass } from 'yuhwa/plugin';
+ *   export default definePlugin({ name: 'my-plugin', panels: [myPanel] });
+ *
+ * Register a plugin with `use` from `yuhwa`.
+ */
+import type { YuhwaPlugin } from './core/plugin.ts';
+
+/** `p` as it is, typed: no annotation needed for the kinds inside */
+export const definePlugin = <P extends YuhwaPlugin>(p: P): P => p;
+
+// the kinds a plugin registers
+export type {
+  YuhwaPlugin,
+  RowKind,
+  RowCtx,
+  RowPaint,
+  FrameKind,
+  Decoration,
+  PanelKind,
+  PanelCtx,
+  PanelOption,
+  StatementKind,
+  ShapeKind,
+  MarkerKind,
+} from './core/plugin.ts';
+export type {
+  Box,
+  Point,
+  Side,
+  Props,
+  Diagram,
+  Layout,
+  PanelHandle,
+  PanelPart,
+  PartEdit,
+  PartChange,
+  NodeDecl,
+} from './core/types.ts';
+export type { Theme, ThemeInput } from './core/theme.ts';
+export type { Measure } from './core/measure.ts';
+export type { Seg, InkColors } from './core/inline.ts';
+
+// panels
+export { perPass, recolor, optionKind } from './core/plugin.ts';
+
+// SVG text: escape, round, inline markup (`**bold**`, `` `code` ``) and colours
+export {
+  esc,
+  f,
+  textEl,
+  parseInline,
+  renderSegs,
+  segsW,
+  sumW,
+  plain,
+  tspans,
+  inkColor,
+  nodeInk,
+} from './core/inline.ts';
+export { approxMeasure } from './core/measure.ts';
+
+// colours: palette names with a shade (`blue-500`) or any CSS colour
+export { resolveColor, isColor, cssHex, COLOR_TOKEN, ramp, RAMPS, SANS, MONO, createTheme } from './core/theme.ts';
+
+// output guards: a CSS value that cannot leave its attribute, a safe link
+export { isSafeCss, isSafeLink } from './core/theme.ts';
+
+// `[key: value]` props on lines of a body
+export {
+  parseProps,
+  serializeProps,
+  splitTrailingProps,
+  setTrailingProp,
+  setLineProp,
+  onlyColor,
+  unquote,
+} from './core/parse.ts';
+export { num, bool, posNum, dashFor, lineStyle, edgeWidthOf, type LineStyle } from './core/style.ts';
+
+// a node's look as the diagram resolves it: its classes applied, then theme and props
+export { effectiveProps, resolveNodeStyle } from './core/style.ts';
+
+// a lookup table without a prototype, safe to index by a name from the source
+export { table } from './core/guard.ts';
+
+// geometry: shape outlines, edge ports and markers
+export { rectPath, portOn, normalizeShape, shapePath } from './core/shapes.ts';
+export { renderHead } from './core/extend.ts';

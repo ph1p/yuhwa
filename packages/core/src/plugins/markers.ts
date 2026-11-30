@@ -3,9 +3,8 @@
  * core: it means no marker. Every drawn marker comes from a plugin, these
  * included.
  */
-import type { MarkerKind, YuhwaPlugin } from '../core/plugin.ts';
-import type { Point } from '../core/types.ts';
-import { f } from '../core/inline.ts';
+import type { MarkerKind, YuhwaPlugin, Point } from '../plugin.ts';
+import { f } from '../plugin.ts';
 
 /** a point in the marker's frame: x runs along the line towards the tip, y across it */
 const frame = (at: Point, angle: number) => {
