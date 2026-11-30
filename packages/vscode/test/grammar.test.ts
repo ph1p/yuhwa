@@ -251,3 +251,13 @@ test('variables are named as the parser reads them', async () => {
   assert.match(scopeOf(t, 1, '$brand')!, /variable.other.constant/);
   assert.ok(!t[1].some(([text]) => text.includes('$brand-')), 'the name runs past the hyphen');
 });
+
+test('export group, a bare panel and sequence messages are scoped', async () => {
+  const t = await tokens(['export group g {', '}', 'sequence {', '  a -> b: hi', '}'].join('\n'));
+  assert.match(scopeOf(t, 0, 'export')!, /keyword.control.export/);
+  assert.match(scopeOf(t, 0, 'group')!, /keyword.control.group/);
+  assert.match(scopeOf(t, 0, 'g')!, /entity.name.namespace/);
+  assert.match(scopeOf(t, 2, 'sequence')!, /keyword.control.panel/);
+  assert.match(scopeOf(t, 3, '->')!, /keyword.operator.arrow/);
+  assert.match(scopeOf(t, 3, 'b')!, /entity.name/);
+});

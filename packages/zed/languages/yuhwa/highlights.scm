@@ -32,8 +32,8 @@
 ; title: Shop, revenue: 23
 (line . (identifier) @property . (label))
 
-; group api { / chart traffic "Traffic" { / import "./kit.yu"
-((line . (identifier) @keyword . [(identifier) (string) (props)])
+; group api { / chart traffic "Traffic" { / sequence { / import "./kit.yu"
+((line . (identifier) @keyword . [(identifier) (string) (props) "{"])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
     "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"))
@@ -41,10 +41,10 @@
 ((line . (identifier) @keyword .)
   (#eq? @keyword "layout"))
 
-; export theme brand { / export def card(title) {
+; export group api { / export theme brand { / export def card(title) {
 ((line . (identifier) @_export . (identifier) @keyword)
   (#eq? @_export "export")
-  (#any-of? @keyword "theme" "def"))
+  (#any-of? @keyword "group" "theme" "def"))
 
 ; group api / theme brand / def card, each also after `export`
 ((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @type)

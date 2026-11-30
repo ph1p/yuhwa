@@ -94,6 +94,21 @@
           }
         },
         {
+          "comment": "a sequence message: a -> b: text",
+          "match": "^\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(-->|->|\\.\\.>|=>)\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)(?=\\s*(?::|\\[|$))",
+          "captures": {
+            "1": {
+              "name": "entity.name.yuhwa"
+            },
+            "2": {
+              "name": "keyword.operator.arrow.yuhwa"
+            },
+            "3": {
+              "name": "entity.name.yuhwa"
+            }
+          }
+        },
+        {
           "match": "^\\s*([^:\\[]+?)(?=\\s*(?:\\[[^\\]]*\\])?:\\s)",
           "captures": {
             "1": {
@@ -138,12 +153,15 @@
           "include": "#call"
         },
         {
-          "match": "^\\s*(group)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)",
+          "match": "^\\s*(?:(export)\\s+)?(group)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)",
           "captures": {
             "1": {
-              "name": "keyword.control.group.yuhwa"
+              "name": "keyword.control.export.yuhwa"
             },
             "2": {
+              "name": "keyword.control.group.yuhwa"
+            },
+            "3": {
               "name": "entity.name.namespace.yuhwa"
             }
           }
@@ -163,7 +181,7 @@
           }
         },
         {
-          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|treeview)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[)",
+          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|treeview)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[|$)",
           "captures": {
             "1": {
               "name": "keyword.control.panel.yuhwa"
