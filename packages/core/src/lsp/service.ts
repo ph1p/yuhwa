@@ -186,10 +186,19 @@ function propValues(key: string, panel?: string, d?: Diagram): string[] {
   const opt = panel ? PANELS.get(panel)?.options?.[key] : undefined;
   if (opt !== undefined) {
     const o = optionKind(opt);
-    if (o.kind === 'select') return [...o.values];
-    if (o.kind === 'flag') return ['true', 'false'];
-    if (o.kind === 'color') return TONES;
-    return [];
+    switch (o.kind) {
+      case 'select':
+        return [...o.values];
+      case 'flag':
+        return ['true', 'false'];
+      case 'color':
+        return TONES;
+      case 'number':
+      case 'text':
+        return [];
+      default:
+        return o satisfies never;
+    }
   }
   if (panel && key === 'frame') return ['false'];
   if (panel && key === 'theme') return themeNames(d?.themes);

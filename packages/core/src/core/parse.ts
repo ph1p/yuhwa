@@ -1183,7 +1183,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
         `"${id}" is both a node and a group. Edges connect nodes, not groups: use a node inside "${id}", or rename one of them`,
       );
     }
-  lint(d);
+  lint(d, (kind) => PANELS.get(kind)?.options);
   // once per render: an imported file is folded into the importer, which runs them
   if (!opts.chain) collecting(d.diagnostics, () => TRANSFORMS.forEach((t) => t(d)));
   // positions for nodes that no longer exist: usually left over after a rename

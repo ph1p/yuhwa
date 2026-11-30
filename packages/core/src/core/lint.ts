@@ -4,6 +4,7 @@
  * tool can fix the source from the diagnostic alone.
  */
 import type { Diagram, Props } from './types.ts';
+import type { PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
 import { LINE_STYLES, effectiveProps } from './style.ts';
@@ -213,6 +214,32 @@ function checkProps(
   }
 }
 
+/** a panel's own header props against the types its `options` declare */
+function checkPanelOptions(
+  props: Props,
+  options: Record<string, PanelOption> | undefined,
+  line: number,
+  warn: (l: number, m: string) => void,
+) {
+  if (!options) return;
+  for (const [k, v] of Object.entries(props)) {
+    const o = options[k];
+    if (o === undefined || o === 'text') continue;
+    if (o === 'color') {
+      if (!isColor(v))
+        warn(
+          line,
+          `Unknown ${k} "${v}"${didYouMean(v, TONES) || ': use a palette name, #hex, rgb(), hsl() or a CSS colour name'}`,
+        );
+    } else if (o === 'number') {
+      if (!Number.isFinite(parseFloat(v))) warn(line, `${k} expects a number, got "${v}"`);
+    } else if (o === 'flag') {
+      if (!['true', 'false'].includes(v)) warn(line, `${k} expects true or false, got "${v}"`);
+    } else if (!o.includes(v.toLowerCase()))
+      warn(line, `Unknown ${k} "${v}"${didYouMean(v, [...o]) || ` (use one of: ${o.join(', ')})`}`);
+  }
+}
+
 /**
  * The placement prop a node uses (the first one written) and its anchor id.
  * Layout reads the same choice, so the warnings below describe what it does.
@@ -267,7 +294,10 @@ function checkPlacement(d: Diagram, warn: (l: number, m: string) => void) {
   }
 }
 
-export function lint(d: Diagram): void {
+/** a panel kind's typed header props, looked up by kind name */
+export type PanelOptions = (kind: string) => Record<string, PanelOption> | undefined;
+
+export function lint(d: Diagram, panelOptions?: PanelOptions): void {
   const warn = (line: number, message: string) => d.diagnostics.push({ line: line + 1, message, severity: 'warning' });
   for (const n of d.nodes.values())
     if (n.ref) checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, n.ref.propLines);
@@ -300,6 +330,7 @@ export function lint(d: Diagram): void {
       warn(line, `border takes a colour, a width or none, got "${b}"`);
     if (pp['border-style'] && !LINE_STYLES.includes(pp['border-style']))
       warn(line, `Unknown border-style "${pp['border-style']}" (use one of: ${LINE_STYLES.join(', ')})`);
+    checkPanelOptions(pp, panelOptions?.(p.kind), line, warn);
   }
   const any = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
   for (const [c, props] of Object.entries(d.classes)) {

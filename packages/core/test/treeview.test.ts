@@ -246,3 +246,15 @@ test('panel options carry a field type', () => {
   assert.equal(optionKind(o.chevrons).kind, 'flag');
   assert.equal(optionKind(o.rollup).kind, 'select');
 });
+
+test('typed panel options are linted', () => {
+  const msgs = render(
+    'treeview t [strike-width: abc, folder-color: bogus, lines: roundd, compact: yes, chevrons, depth: 2] {\n  a\n}',
+  ).diagnostics.map((d) => d.message);
+  assert.deepEqual(msgs, [
+    'strike-width expects a number, got "abc"',
+    'Unknown folder-color "bogus": use a palette name, #hex, rgb(), hsl() or a CSS colour name',
+    'Unknown lines "roundd" (did you mean "rounded"?)',
+    'compact expects true or false, got "yes"',
+  ]);
+});

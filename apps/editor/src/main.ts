@@ -924,11 +924,20 @@ function renderInspector() {
         ...Object.entries(opts).map(([key, opt]) => {
           const o = optionKind(opt);
           const v = p.props[key] ?? '';
-          if (o.kind === 'select') return select(key, ['', ...o.values], v, set(key));
-          if (o.kind === 'flag') return flag(key, p.props);
-          if (o.kind === 'color') return colorField(key, v, set(key), 'default');
-          if (o.kind === 'number') return numberField(key, v, set(key));
-          return textField(key, v, set(key));
+          switch (o.kind) {
+            case 'select':
+              return select(key, ['', ...o.values], v, set(key));
+            case 'flag':
+              return flag(key, p.props);
+            case 'color':
+              return colorField(key, v, set(key), 'default');
+            case 'number':
+              return numberField(key, v, set(key));
+            case 'text':
+              return textField(key, v, set(key));
+            default:
+              return o satisfies never;
+          }
         }),
       );
       // every panel has a frame and can take a colour

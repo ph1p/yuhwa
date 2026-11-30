@@ -47,7 +47,7 @@ import { parseProps, serializeProps } from '../core/parse.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
 import type { Theme } from '../core/theme.ts';
 import { isSafeCss } from '../core/theme.ts';
-import { dashFor } from '../core/style.ts';
+import { dashFor, edgeWidthOf } from '../core/style.ts';
 
 export interface TreeEntry {
   /** the name as written, minus prefixes, note and props */
@@ -745,8 +745,8 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   const noteInk = ink(colorProp(props['note-color']), T.node.sub);
   const strikeInk = ink(colorProp(props['strike-color']), T.node.sub);
   const strikeW = num(props['strike-width']) ?? Math.max(1.25, g.fs * 0.11);
-  // the theme carries the panel's edge-width; without one the guides stay hairlines
-  const guideW = props['edge-width'] ? T.edgeWidth : 1;
+  // hairline guides unless the panel sets edge-width
+  const guideW = edgeWidthOf(props) ?? 1;
   const guideStyle = `fill="none" stroke="${guide}" stroke-width="${f(guideW)}" stroke-opacity="0.55"${dash(lines)}${lines === 'rounded' ? ' stroke-linejoin="round"' : ''}`;
   const bandR = Math.min(num(props.radius) ?? T.radius, (g.rowH - 2) / 2);
   const bandX = f(X(-g.fs * 0.35));

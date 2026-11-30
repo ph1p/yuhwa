@@ -46,12 +46,21 @@ export function lineStyle(p: Props, key = 'border-style'): LineStyle | undefined
  */
 export function withEdgeInk(t: Theme, p: Props): Theme {
   const color = resolveColor(p['edge-color'], t, t.dark ? 400 : 500);
-  const width = num(p['edge-width'], NaN);
-  if (!color && !(width > 0)) return t;
+  const width = edgeWidthOf(p);
+  if (!color && !width) return t;
   const out: Theme = Object.create(t);
   if (color) out.edge = { ...t.edge, stroke: color, ink: color };
-  if (width > 0) out.edgeWidth = width;
+  if (width) out.edgeWidth = width;
   return out;
+}
+
+/**
+ * `edge-width` when written, else undefined: for a panel whose lines are
+ * thinner than the theme's edges unless the author asks for more
+ */
+export function edgeWidthOf(p: Props): number | undefined {
+  const w = num(p['edge-width'], NaN);
+  return w > 0 ? w : undefined;
 }
 
 /** Merge class props then own props (own wins). */
