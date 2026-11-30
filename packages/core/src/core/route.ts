@@ -35,7 +35,6 @@ export interface RouteCtx {
 }
 
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
-const HEADS: HeadKind[] = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
 
 const center = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const add = (p: Point, q: Point, k = 1): Point => ({ x: p.x + q.x * k, y: p.y + q.y * k });
@@ -131,7 +130,7 @@ interface Item {
 }
 
 const headKind = (v: string | undefined, dflt: HeadKind): HeadKind =>
-  v && ((HEADS as string[]).includes(v) || MARKER_KINDS.has(v)) ? (v as HeadKind) : dflt;
+  v && (v === 'none' || MARKER_KINDS.has(v)) ? (v as HeadKind) : dflt;
 
 export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCtx): LaidEdge[] {
   const items: Item[] = [];
@@ -375,22 +374,9 @@ function labelSpot(samples: Point[], boxAt: (p: Point) => Box, it: Item, ctx: Ro
 export const headSize = (w: number): number => 7 + w * 2;
 
 function trimFor(kind: HeadKind, hl: number, w: number): number {
-  const custom = MARKER_KINDS.get(kind);
-  if (custom) return typeof custom.inset === 'function' ? custom.inset(hl, w) : (custom.inset ?? 0);
-  switch (kind) {
-    case 'arrow':
-      return hl * 0.8;
-    case 'open':
-      return w * 0.8;
-    case 'dot':
-      return hl * 0.7;
-    case 'diamond':
-      return hl * 1.6;
-    case 'bar':
-      return 0;
-    default:
-      return 0;
-  }
+  const m = MARKER_KINDS.get(kind);
+  if (!m) return 0;
+  return typeof m.inset === 'function' ? m.inset(hl, w) : (m.inset ?? 0);
 }
 
 /** Unit direction the path travels at its start or end (pointing outwards at the end, inwards at the start reversed). */

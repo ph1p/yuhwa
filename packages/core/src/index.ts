@@ -110,7 +110,7 @@ export {
 export { layout, groupPath, GRID } from './core/layout.ts';
 export { renderSvg } from './core/render.ts';
 export { THEMES, THEME_NAMES, TONES, getTheme, isToneOrHex } from './core/theme.ts';
-export { SHAPES } from './core/shapes.ts';
+export { SHAPES, portOn } from './core/shapes.ts';
 export { dashFor, lineStyle, type LineStyle } from './core/style.ts';
 export {
   formatLayout,
@@ -158,6 +158,8 @@ export {
 } from './core/plugin.ts';
 export {
   builtins,
+  shapes,
+  markers,
   themes,
   charts,
   tables,
@@ -168,8 +170,13 @@ export {
   timeline,
   chart,
   git,
+  mindmap,
+  gantt,
+  quadrant,
+  kanban,
+  treeview,
 } from './plugins/index.ts';
-export { parseInline, renderSegs, segsW, tspans, type Seg, type InkColors } from './core/inline.ts';
+export { esc, parseInline, renderSegs, segsW, tspans, type Seg, type InkColors } from './core/inline.ts';
 export {
   registerTheme,
   createTheme,

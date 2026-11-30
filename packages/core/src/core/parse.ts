@@ -5,7 +5,7 @@ import type { PanelKind, StatementKind } from './plugin.ts';
 import { TONES, THEME_KEYS, isColor, themeNames } from './theme.ts';
 
 const THEME_KEY_NAMES = Object.keys(THEME_KEYS);
-import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
+import { SHAPE_ALIASES } from './shapes.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import type {
   Component,
@@ -96,7 +96,7 @@ export const SETTING_VALUES: Record<string, string[]> = table({
 const DIRECTION_ALIASES: Record<string, string> = table({ lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' });
 const TONE_SET = new Set([...TONES, 'violet']);
 const CURVES = new Set(['smooth', 'orthogonal', 'straight']);
-const isShape = (k: string) => (SHAPES as string[]).includes(k) || k in SHAPE_ALIASES || SHAPE_KINDS.has(k);
+const isShape = (k: string) => SHAPE_KINDS.has(k) || k in SHAPE_ALIASES;
 
 export interface ParseOptions {
   /**

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { render, use, registry, type RowKind, type Box } from '../src/index.ts';
+import { render, use, registry, portOn, SHAPES, type RowKind, type Box } from '../src/index.ts';
 
 const errors = (r: ReturnType<typeof render>) => r.diagnostics.filter((d) => d.severity === 'error');
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -103,4 +103,41 @@ test('a loose note sits next to its anchor', () => {
   const note = r.layout.nodes.get('note')!;
   const dist = Math.hypot(d.x + d.w / 2 - (note.x + note.w / 2), d.y + d.h / 2 - (note.y + note.h / 2));
   assert.ok(dist < 200, `note is ${Math.round(dist)}px away`);
+});
+
+test('built-in shapes and markers come from plugins', () => {
+  const byName = (n: string) => registry.plugins.find((p) => p.name === n);
+  assert.ok(byName('shapes')?.shapes?.some((s) => s.name === 'cylinder' && s.aliases?.includes('db')));
+  assert.deepEqual(
+    byName('markers')?.markers?.map((m) => m.name),
+    ['arrow', 'open', 'dot', 'diamond', 'bar'],
+  );
+  const r = render('a "A" [shape: db]\nb "B" [shape: oval]\na -> b: [tail: dot]');
+  assert.deepEqual(r.diagnostics, []);
+  assert.equal(r.layout.nodes.get('a')?.shape, 'cylinder');
+  assert.equal(r.layout.nodes.get('b')?.shape, 'ellipse');
+  assert.match(r.svg, /<circle /);
+});
+
+test('a plugin shape gets aliases and its own ports', () => {
+  use({
+    name: 'test-lens',
+    shapes: [
+      {
+        name: 'lens',
+        aliases: ['eye'],
+        textOffset: 3,
+        path: (b) => `M${b.x},${b.y}h${b.w}v${b.h}h${-b.w}Z`,
+        port: (b, side, t) => portOn(b, side, t, 0.5, (horiz) => (horiz ? b.h / 4 : b.w / 2)),
+      },
+    ],
+  });
+  assert.ok(SHAPES.includes('lens'));
+  const r = render('direction: down\na "A" [shape: eye]\nb "B"\na -> b');
+  assert.deepEqual(r.diagnostics, []);
+  const a = r.layout.nodes.get('a')!;
+  assert.equal(a.shape, 'lens');
+  // the edge leaves a quarter of the height below the centre, not at the box's bottom
+  const start = r.layout.edges[0].start;
+  assert.ok(Math.abs(start.y - (a.y + a.h * 0.75)) < 1, `edge starts at ${start.y}`);
 });

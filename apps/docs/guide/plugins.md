@@ -9,6 +9,8 @@ small, and you can add your own pieces the same way.
 
 | plugin     | adds                                                                                                |
 | ---------- | --------------------------------------------------------------------------------------------------- |
+| `shapes`   | every node shape and its aliases: `rounded`, `box`, `pill`, `circle`, `cylinder`, …                 |
+| `markers`  | the edge ends `arrow`, `open`, `dot`, `diamond`, `bar`                                              |
 | `themes`   | `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk` |
 | `charts`   | `bars`, `spark`, `progress` and `stat` card rows                                                    |
 | `tables`   | Markdown tables in cards                                                                            |
@@ -19,6 +21,11 @@ small, and you can add your own pieces the same way.
 | `timeline` | `timeline { }` panels, see [Timeline](../diagrams/timeline)                                         |
 | `chart`    | `chart { }` panels: bar, column, line, pie, donut, see [Chart](../diagrams/chart)                   |
 | `git`      | `git { }` panels, see [Git](../diagrams/git)                                                        |
+| `mindmap`  | `mindmap { }` panels, see [Mindmap](../diagrams/mindmap)                                            |
+| `gantt`    | `gantt { }` panels, see [Gantt](../diagrams/gantt)                                                  |
+| `quadrant` | `quadrant { }` panels, see [Quadrant](../diagrams/quadrant)                                         |
+| `kanban`   | `kanban { }` panels, see [Kanban](../diagrams/kanban)                                               |
+| `treeview` | `treeview { }` panels, see [Treeview](../diagrams/treeview)                                         |
 
 ## Charts
 
@@ -170,7 +177,7 @@ A panel kind owns a block `kind id "Title" [props] { ... }`. The parser hands
 it the body lines verbatim (dedented); layout places the box; you draw inside it.
 
 ```ts
-import { use, type PanelKind } from 'yuhwa';
+import { esc, use, type PanelKind } from 'yuhwa';
 
 // checklist done "Launch" { [x] docs \n [ ] pricing }
 const checklist: PanelKind<{ done: boolean; text: string }[]> = {
@@ -192,7 +199,7 @@ const checklist: PanelKind<{ done: boolean; text: string }[]> = {
       .map(
         (it, i) =>
           `<text x="${box.x}" y="${box.y + (i + 0.6) * fs * 1.8}" font-size="${fs}"
-        fill="${it.done ? theme.node.sub : theme.node.text}">${it.done ? '✓' : '○'} ${it.text}</text>`,
+        fill="${it.done ? theme.node.sub : theme.node.text}">${it.done ? '✓' : '○'} ${esc(it.text)}</text>`,
       )
       .join('');
   },
@@ -205,6 +212,10 @@ use({ name: 'checklist', panels: [checklist] });
 `-1`); the diagnostic points at the right line of the file. `measure` and
 `render` get `{ theme, measure, fs, props, offsets }`, where `props` are the
 header props. The frame and title are drawn for you.
+
+`render` returns raw SVG, so pass every piece of user text through `esc`
+before you put it in. It escapes `& < > "`, which covers element text and
+quoted attribute values.
 
 `guide` describes the body lines in one sentence for [`yuhwa guide`](./ai)
 (the header props come from `options`). A kind with `handles` also sets
@@ -242,7 +253,7 @@ const steps: PanelKind<string[]> = {
     return items
       .map((t, i) => {
         const dx = offsets[`s${i + 1}`]?.x ?? 0; // the user's nudge for this step
-        return `<text x="${box.x + dx}" y="${box.y + (i + 0.7) * fs * 2}">${t}</text>`;
+        return `<text x="${box.x + dx}" y="${box.y + (i + 0.7) * fs * 2}">${esc(t)}</text>`;
       })
       .join('');
   },
@@ -391,7 +402,34 @@ use(cloud);
 `parse` gets the text after the keyword, the diagram being built, the line
 number and a `warn` that reports on that line. Keep what you parsed on
 `d.data[pluginName]` when it is not a node, edge or group. Registered shape and
-marker names are accepted by `shape`, `head` and `tail` without a warning.
+marker names are accepted by `shape`, `head` and `tail` without a warning, and
+show up in the editor, the language server and `yuhwa guide`.
+
+The built-in shapes and markers are plugins too (`shapes` and `markers`), so
+yours get the same hooks:
+
+- `aliases` lists other names for the shape (`db` for `cylinder`).
+- `textOffset` moves the label down inside the outline, in px.
+- `port(box, side, t)` returns where an edge meets the outline on `side`,
+  with `t` from -1 to 1 along that side. Without it, edges meet the bounding
+  box. `portOn(box, side, t, spread, depth)` builds one: `depth(horiz, rel, u)`
+  returns the distance from the centre to the outline.
+
+```ts
+import { portOn, type ShapeKind } from 'yuhwa';
+
+const lens: ShapeKind = {
+  name: 'lens',
+  aliases: ['eye'],
+  path: ({ x, y, w, h }) =>
+    `M${x},${y + h / 2}Q${x + w / 2},${y - h / 2} ${x + w},${y + h / 2}Q${x + w / 2},${y + h * 1.5} ${x},${y + h / 2}Z`,
+  // the outline bulges to the box edge in the middle and meets the centre line at the ends
+  port: (b, side, t) => portOn(b, side, t, 0.5, (horiz, rel) => (horiz ? (b.h / 2) * (1 - rel * rel) : b.w / 2)),
+};
+```
+
+A core without the `shapes` plugin draws every node as a rounded box. Without
+`markers`, edges have no ends.
 
 ### Hooks
 

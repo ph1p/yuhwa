@@ -11,7 +11,8 @@ import { LINE_STYLES, effectiveProps } from './style.ts';
 import { table } from './guard.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
-const HEADS = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
+/** `none` is core; `use()` adds every plugin's markers (the built-in ones too) in front of it */
+const HEADS = ['none'];
 const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
 
 /**

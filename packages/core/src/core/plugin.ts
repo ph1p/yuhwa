@@ -15,6 +15,7 @@ import { registerTheme, THEMES, THEME_NAMES, type Theme, type ThemeInput } from 
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, ENUMS, BOOLS, NUMBERS } from './lint.ts';
 import { KNOWN_SETTINGS, PANELS, STATEMENTS, TRANSFORMS } from './parse.ts';
 import { SHAPE_KINDS, MARKER_KINDS, AFTER_LAYOUT, POST_RENDER, type ShapeKind, type MarkerKind } from './extend.ts';
+import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { guard } from './guard.ts';
 
 export type { ShapeKind, MarkerKind };
@@ -238,6 +239,15 @@ const addAll = (list: string[], items: string[] | undefined) => {
   for (const i of items ?? []) if (!list.includes(i)) list.push(i);
 };
 
+/** marker names go in front of `none`, so the choices list the drawn ones first */
+const addMarkers = (list: string[], markers: MarkerKind[] | undefined) => {
+  for (const m of markers ?? []) {
+    if (list.includes(m.name)) continue;
+    const none = list.indexOf('none');
+    list.splice(none < 0 ? list.length : none, 0, m.name);
+  }
+};
+
 /** data of a panel whose `parse` threw: measure, render and friends skip it */
 export const FAILED_PANEL: unique symbol = Symbol('yuhwa.failedPanel');
 
@@ -332,6 +342,7 @@ function guarded(p: YuhwaPlugin) {
           (b: Box) => sh.detail!(b),
           () => null,
         ),
+      port: sh.port && g(`shape "${sh.name}"`, sh.port.bind(sh), (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })),
     })),
     markers: (p.markers ?? []).map((mk): MarkerKind => ({
       ...mk,
@@ -377,12 +388,14 @@ function snapshot(): () => void {
     BOOLS,
     NUMBERS,
     THEME_NAMES,
+    SHAPES,
     registry.rows,
     registry.decorations,
   ].map((l) => [l as unknown[], [...l]] as const);
   // ENUMS.head and ENUMS.tail may be one array: keep that
   const enums = Object.entries(ENUMS).map(([k, v]) => [k, v, [...v]] as const);
   const themes = { ...THEMES };
+  const aliases = { ...SHAPE_ALIASES };
   return () => {
     for (const [s, v] of sets) {
       s.clear();
@@ -400,6 +413,8 @@ function snapshot(): () => void {
     }
     for (const k of Object.keys(THEMES)) delete THEMES[k];
     Object.assign(THEMES, themes);
+    for (const k of Object.keys(SHAPE_ALIASES)) delete SHAPE_ALIASES[k];
+    Object.assign(SHAPE_ALIASES, aliases);
     owners.clear();
   };
 }
@@ -440,6 +455,8 @@ export function use(...plugins: YuhwaPlugin[]): void {
     for (const sh of w.shapes) {
       claim('shape', sh.name, p.name);
       SHAPE_KINDS.set(sh.name, sh);
+      if (!SHAPES.includes(sh.name)) SHAPES.push(sh.name);
+      for (const a of sh.aliases ?? []) SHAPE_ALIASES[a] = sh.name;
     }
     for (const mk of w.markers) {
       claim('marker', mk.name, p.name);
@@ -447,17 +464,11 @@ export function use(...plugins: YuhwaPlugin[]): void {
     }
     addAll(
       (ENUMS.shape ??= []),
-      p.shapes?.map((x) => x.name),
+      // names first, then aliases: the choices read as the shapes, then the other spellings
+      [...(p.shapes?.map((x) => x.name) ?? []), ...(p.shapes?.flatMap((x) => x.aliases ?? []) ?? [])],
     );
-    addAll(
-      (ENUMS.head ??= []),
-      p.markers?.map((x) => x.name),
-    );
-    if (ENUMS.tail !== ENUMS.head)
-      addAll(
-        (ENUMS.tail ??= []),
-        p.markers?.map((x) => x.name),
-      );
+    addMarkers((ENUMS.head ??= []), p.markers);
+    if (ENUMS.tail !== ENUMS.head) addMarkers((ENUMS.tail ??= []), p.markers);
     if (w.transform) TRANSFORMS.push(w.transform);
     if (w.afterLayout) AFTER_LAYOUT.push(w.afterLayout);
     if (w.postRender) POST_RENDER.push(w.postRender);

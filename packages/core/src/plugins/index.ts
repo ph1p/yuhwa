@@ -3,6 +3,8 @@
  * build can import the core and `use` only the ones it needs.
  */
 import type { YuhwaPlugin } from '../core/plugin.ts';
+import { shapes } from './shapes.ts';
+import { markers } from './markers.ts';
 import { themes } from './themes.ts';
 import { charts } from './charts.ts';
 import { tables } from './table.ts';
@@ -20,6 +22,8 @@ import { kanban } from './kanban.ts';
 import { treeview } from './treeview.ts';
 
 export {
+  shapes,
+  markers,
   themes,
   charts,
   tables,
@@ -38,6 +42,8 @@ export {
 };
 
 export const builtins: YuhwaPlugin[] = [
+  shapes,
+  markers,
   themes,
   charts,
   tables,
