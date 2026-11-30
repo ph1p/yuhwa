@@ -1,0 +1,87 @@
+# Mind map
+
+A mind map grows an outline into branches: ideas, notes from a meeting, a
+team's structure.
+
+```yuhwa
+mindmap ideas "Launch plan" [layout: both] {
+  **Launch**
+    Marketing [pink]
+      Blog posts
+      Newsletter
+    Product
+      Beta [#16a34a]
+      - Pricing page
+    Sales [shape: pill]
+}
+```
+
+Indentation is the tree: the first line is the root, each deeper line a child
+of the last shallower one. `- ` and `* ` bullets are optional, so a Markdown
+outline pastes as is. A trailing colour tints a node and its subtree; branches
+without one take the next palette colour. `[shape: box | pill | plain | circle]`
+changes one node's look.
+
+| header prop              | result                                       |
+| ------------------------ | -------------------------------------------- |
+| `layout: both`           | branches on both sides of the root (default) |
+| `layout: right` / `left` | all branches on one side                     |
+| `layout: down`           | an org-chart style tree                      |
+| `colors: mono`           | no automatic branch colours                  |
+
+## Examples
+
+### Org chart
+
+`layout: down` draws a tree from the top.
+
+```yuhwa
+mindmap org "Engineering" [layout: down] {
+  CTO
+    Platform [blue]
+      Infra
+      Tooling
+    Product [green]
+      Web
+      Mobile
+    Data [amber]
+      Analytics
+}
+```
+
+### A pasted outline
+
+Markdown bullets paste as they are. `colors: mono` keeps it quiet.
+
+```yuhwa
+mindmap retro "Retro" [layout: right, colors: mono] {
+  - Sprint 12
+    - Went well
+      - faster deploys
+      - pairing on the API
+    - To improve
+      - flaky tests
+      - on-call handover
+    - Actions
+      - quarantine flaky tests [red]
+}
+```
+
+### Shapes
+
+```yuhwa
+theme: dusk
+
+mindmap stack "Stack" {
+  **App** [shape: circle]
+    Frontend [shape: pill]
+      Vue
+      Vite
+    Backend [shape: pill]
+      Node
+      Postgres
+    Ops [shape: plain]
+      Docker
+      Fly.io
+}
+```
