@@ -2,6 +2,7 @@ import {
   groupPath,
   type Diagram,
   type EdgeOverride,
+  type LaidEdge,
   type Layout,
   type PanelHandle,
   type Point,
@@ -108,6 +109,7 @@ export class Drags {
     const e0 = this.L.edges.find((x) => x.key === key)!;
     this.pinAll();
     const o = this.edgeOverride(key);
+    if (insert) keepSides(o, e0);
     const via = (o.via = e0.via.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })));
     if (insert) via.splice(i, 0, { x: Math.round(insert.x), y: Math.round(insert.y) });
     const p0 = { ...via[i] };
@@ -145,16 +147,9 @@ export class Drags {
       if (!o) {
         this.pinAll();
         o = this.edgeOverride(key);
+        keepSides(o, e0);
         o.via = e0.via.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
-        const P = [e0.start, ...e0.via, e0.end];
-        let best = Infinity;
-        for (let s = 0; s < P.length - 1; s++) {
-          const dd = segDist(start, P[s], P[s + 1]);
-          if (dd < best) {
-            best = dd;
-            idx = s;
-          }
-        }
+        idx = segmentAt(e0, start);
         o.via.splice(idx, 0, { x: Math.round(start.x), y: Math.round(start.y) });
       }
       o.via![idx] = { x: this.snap(start.x + d.x, ev), y: this.snap(start.y + d.y, ev) };
@@ -187,11 +182,69 @@ export class Drags {
   }
 }
 
-/** distance from p to the segment a–b */
-export function segDist(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const l2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+/**
+ * The first waypoint would let the router pick new sides, so the edge would
+ * jump away from the pointer. Keep the sides it is drawn with.
+ */
+function keepSides(o: EdgeOverride, e: LaidEdge): void {
+  if (e.manualVia || e.decl.from === e.decl.to) return;
+  const [a, b] = o.ports ?? ['auto', 'auto'];
+  o.ports = [a === 'auto' ? e.sides[0] : a, b === 'auto' ? e.sides[1] : b];
+}
+
+/** distance along the drawn path to the point on it nearest `p`, searched from `from` on */
+function along(pts: Point[], p: Point, from = 0): number {
+  let best = Infinity;
+  let at = from;
+  let run = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (run + l >= from) {
+      const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l))) : 0;
+      const d = Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y)));
+      if (d < best) {
+        best = d;
+        at = Math.max(from, run + t * l);
+      }
+    }
+    run += l;
+  }
+  return at;
+}
+
+/** the point `s` along the drawn path */
+function pointAlong(pts: Point[], s: number): Point {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (s <= l && l > 0) return { x: a.x + ((b.x - a.x) * s) / l, y: a.y + ((b.y - a.y) * s) / l };
+    s -= l;
+  }
+  return { ...pts[pts.length - 1] };
+}
+
+/** where start, each waypoint and end sit along the drawn path */
+function stops(e: LaidEdge): number[] {
+  const out = [0];
+  for (const v of e.via) out.push(along(e.samples, v, out[out.length - 1]));
+  out.push(along(e.samples, e.end, out[out.length - 1]));
+  return out;
+}
+
+/** one point per segment between waypoints, halfway along the drawn curve, not the straight chord */
+export function midHandles(e: LaidEdge): Point[] {
+  const s = stops(e);
+  return s.slice(1).map((b, i) => pointAlong(e.samples, (s[i] + b) / 2));
+}
+
+/** which segment between waypoints the point `p` on the drawn path falls in */
+export function segmentAt(e: LaidEdge, p: Point): number {
+  const s = stops(e);
+  const at = along(e.samples, p);
+  let i = 0;
+  while (i < s.length - 2 && at > s[i + 1]) i++;
+  return i;
 }

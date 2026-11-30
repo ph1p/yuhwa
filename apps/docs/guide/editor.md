@@ -67,8 +67,9 @@ Conversion warnings show in the status bar. See
   to move freely. Arrow keys nudge the selection by 1, with <kbd>Shift</kbd>
   by one grid step.
 - **Drag the corner handle** of a selected box to resize it.
-- **Drag an edge** to bend it. This adds a waypoint. Double-click a waypoint
-  to remove it.
+- **Drag an edge** to bend it. This adds a waypoint. Right-click or
+  double-click a waypoint to remove it. Right-click a bent edge to remove all
+  its waypoints.
 - **Drag an edge end** to another side of its box to change the port.
 - **Drag an edge label** to move it. **Reset route** in the sidebar puts it
   back.

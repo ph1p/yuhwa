@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GRID, layout, parse, writeLayout } from 'yuhwa';
-import { Drags, segDist, type Keys } from '../src/drag.ts';
+import { Drags, midHandles, segmentAt, type Keys } from '../src/drag.ts';
 
 const snap = (v: number, e?: Keys) => (e?.altKey ? Math.round(v) : Math.round(v / GRID) * GRID);
 const free: Keys = { altKey: true };
@@ -103,8 +103,31 @@ test('a one-axis panel handle stores its offset in x', () => {
   assert.deepEqual(diagram.layout.panels.p.parts!.r, { x: snap(8) - 7, y: snap(4) - 3 });
 });
 
-test('segDist measures to the segment, not the line', () => {
-  assert.equal(segDist({ x: 5, y: 3 }, { x: 0, y: 0 }, { x: 10, y: 0 }), 3);
-  assert.equal(segDist({ x: 13, y: 4 }, { x: 0, y: 0 }, { x: 10, y: 0 }), 5);
-  assert.equal(segDist({ x: 1, y: 1 }, { x: 0, y: 0 }, { x: 0, y: 0 }), Math.SQRT2);
+test('midpoint handles sit on the drawn curve, one per segment', () => {
+  const { L } = setup('direction: right\ncurve: smooth\na -> b\nc\nb -> a');
+  for (const e of L.edges) {
+    const mids = midHandles(e);
+    assert.equal(mids.length, e.via.length + 1);
+    for (const m of mids) {
+      const near = Math.min(...e.samples.map((q) => Math.hypot(q.x - m.x, q.y - m.y)));
+      assert.ok(near < 8, `${e.key}: ${near}px off the path`);
+    }
+  }
+});
+
+test('segmentAt finds the segment between waypoints', () => {
+  const src = 'a -> b\nlayout {\n  a at 0 0\n  b at 400 0\n  a->b via 100 200 300 200\n}';
+  const { L } = setup(src);
+  const e = L.edges[0];
+  const [m0, m1, m2] = midHandles(e);
+  assert.deepEqual([segmentAt(e, m0), segmentAt(e, m1), segmentAt(e, m2)], [0, 1, 2]);
+});
+
+test('the first waypoint keeps the sides the edge is drawn with', () => {
+  const { diagram, L, g } = setup('a -> b\nlayout {\n  a at 400 0\n  b at 0 100\n  a->b ports auto top\n}');
+  const e = L.edges[0];
+  g.via(e.key, 0, midHandles(e)[0])({ x: 0, y: 0 }, { x: 0, y: -60 }, free);
+  assert.deepEqual(diagram.layout.edges[e.key].ports, [e.sides[0], 'top']);
+  const again = layout(diagram).edges[0];
+  assert.deepEqual(again.sides, e.sides);
 });

@@ -29,7 +29,7 @@ import { SourceTyping, SaveQueue } from './editing.ts';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
-import { Drags, type Move } from './drag.ts';
+import { Drags, midHandles, type Move } from './drag.ts';
 
 // ---- dom ----------------------------------------------------------------------
 
@@ -418,12 +418,23 @@ function drawOverlay(svg: SVGSVGElement) {
         'pointer-events': 'none',
       }),
     );
-    const P = [e.start, ...e.via, e.end];
-    for (let i = 0; i < P.length - 1; i++)
-      handle((P[i].x + P[i + 1].x) / 2, (P[i].y + P[i + 1].y) / 2, 'mid', i, 'ring');
-    e.via.forEach((p, i) => handle(p.x, p.y, 'via', i));
+    const tip = (text: string) => {
+      const t = el('title', {});
+      t.textContent = text;
+      g.lastElementChild!.append(t);
+    };
+    midHandles(e).forEach((p, i) => {
+      handle(p.x, p.y, 'mid', i, 'ring');
+      tip('drag to add a bend');
+    });
+    e.via.forEach((p, i) => {
+      handle(p.x, p.y, 'via', i);
+      tip('drag to move · right-click or double-click to remove');
+    });
     handle(e.start.x, e.start.y, 'end', 0, 'square');
+    tip('drag to pick a side · right-click to reset');
     handle(e.end.x, e.end.y, 'end', 1, 'square');
+    tip('drag to pick a side · right-click to reset');
   }
   svg.append(g);
 }
@@ -1290,6 +1301,38 @@ function endDrag() {
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 
+/** a waypoint handle drops that waypoint, an end handle goes back to auto */
+function resetEdgeHandle(key: string, h: Element): boolean {
+  const o = diagram.layout.edges[key];
+  const i = Number(h.getAttribute('data-i'));
+  if (!o) return false;
+  if (h.getAttribute('data-handle') === 'via' && o.via) {
+    o.via.splice(i, 1);
+    if (!o.via.length) delete o.via;
+  } else if (h.getAttribute('data-handle') === 'end' && o.ports) {
+    o.ports[i] = 'auto';
+  } else return false;
+  commitLayout();
+  return true;
+}
+
+// right-click: on a handle it resets that handle, on a bent edge it drops every waypoint
+stage.addEventListener('contextmenu', (e) => {
+  const t = e.target as Element;
+  const h = t.closest('[data-handle]');
+  if (selection?.kind === 'edge' && h) {
+    if (resetEdgeHandle(selection.id, h)) e.preventDefault();
+    return;
+  }
+  const key = t.closest('[data-edge]')?.getAttribute('data-edge');
+  const o = key ? diagram.layout.edges[key] : undefined;
+  if (!key || !o?.via) return;
+  e.preventDefault();
+  delete o.via;
+  selection = { kind: 'edge', id: key };
+  commitLayout();
+});
+
 stage.addEventListener('dblclick', (e) => {
   const t = e.target as Element;
   const h = t.closest('[data-handle]');
@@ -1303,16 +1346,7 @@ stage.addEventListener('dblclick', (e) => {
     if (!Object.keys(o.parts).length) delete o.parts;
     commitLayout();
   } else if (selection?.kind === 'edge' && h) {
-    const o = diagram.layout.edges[selection.id];
-    const i = Number(h.getAttribute('data-i'));
-    if (!o) return;
-    if (h.getAttribute('data-handle') === 'via' && o.via) {
-      o.via.splice(i, 1);
-      if (!o.via.length) delete o.via;
-    } else if (h.getAttribute('data-handle') === 'end' && o.ports) {
-      o.ports[i] = 'auto';
-    } else return;
-    commitLayout();
+    resetEdgeHandle(selection.id, h);
   } else if (!h) {
     const hit = lbl ?? t.closest('[data-node],[data-edge],[data-group],[data-panel]');
     // double-click the empty canvas: back to fit
