@@ -44,8 +44,10 @@ export const subInk = (col: InkColors): InkColors => ({ ...col, text: col.sub })
 
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?)$/;
 const LEGACY_RE = /^\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+)\}$/;
+// spans are at most 1000 characters: an unclosed `[[` or `{x|` then scans
+// that far, not to the end of the text, so a long label stays linear
 const INLINE_RE =
-  /\*\*(.+?)\*\*|~~(.+?)~~|`([^`]+)`|\[\[(.+?)\]\]|\{([^{}|\n]+?)[ ]?\|[ ]?(.+?)\}|\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+?)\}|\*(.+?)\*/g;
+  /\*\*(.{1,1000}?)\*\*|~~(.{1,1000}?)~~|`([^`]+)`|\[\[(.{1,1000}?)\]\]|\{([^{}|\n]{1,1000}?)[ ]?\|[ ]?(.{1,1000}?)\}|\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.{1,1000}?)\}|\*(.{1,1000}?)\*/g;
 
 /** a key of a `{key: value | text}` span; a flag needs no value */
 export interface SpanKey {

@@ -44,6 +44,28 @@ test('names of Object.prototype keys are plain names', () => {
   }
 });
 
+test('long blank runs and unclosed brackets stay linear', () => {
+  const sp = ' '.repeat(30000);
+  const cases = {
+    'trailing props': `a [x]${sp}y`,
+    'unclosed props': `a [${sp}`,
+    variable: `$v: x${sp}y\na "$v"`,
+    'mermaid link': `graph TD\nA-- ${' '.repeat(30000)}x`,
+    'mermaid link text': `graph TD\nA-- ${'x '.repeat(15000)}`,
+    'unclosed spans': `a "${'**x'.repeat(10000)}${'[['.repeat(10000)}${'{x|'.repeat(10000)}"`,
+    timeline: `timeline {\n  2020: x [a]${sp}y\n}`,
+    treeview: `treeview {\n  a [x]${sp}y\n  b${' ['.repeat(10000)}\n}`,
+    sequence: `sequence {\n  a ->${sp}b: x\n}`,
+    'nested groups': `${'g {\n'.repeat(2000)}a${'\n}'.repeat(2000)}`,
+  };
+  for (const [name, src] of Object.entries(cases)) {
+    const t = performance.now();
+    render(src);
+    const ms = performance.now() - t;
+    assert.ok(ms < 1500, `${name} took ${Math.round(ms)}ms`);
+  }
+});
+
 test('fromJSON reports bad shapes instead of throwing', () => {
   for (const j of [
     '{"nodes":5}',

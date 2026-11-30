@@ -142,10 +142,10 @@ export function groupPath(d: Diagram, groupId: string | undefined): string[] {
   let g = groupId;
   while (g && d.groups.has(g) && !seen.has(g)) {
     seen.add(g);
-    path.unshift(g);
+    path.push(g);
     g = d.groups.get(g)!.parent;
   }
-  return path;
+  return path.reverse();
 }
 
 interface VNode {

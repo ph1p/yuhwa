@@ -109,9 +109,11 @@ const TREE_ICONS: string[] = [
 // `│   ├── `, `|-- `, `` `-- ``: what `tree` and hand-drawn trees put before a name
 const PREFIX = /^(?:[ \t │┃┆┊╎]|[├└┣┗╰][─━]*|[|`+\\]-+|\|)*/u;
 const BULLET = /^[-*+]\s+/;
-// `name [props]` at the end of the line: a lone `[id]` is a Next.js folder, not props
-const TRAILING_PROPS = /\s\[([^\]]*)\]\s*$/;
-const NOTE = /(?::\s+|\s+#\s+|:$)/;
+// `name [props]` at the end of the line: a lone `[id]` is a Next.js folder, not props.
+// No `[` inside, so a line of unclosed `[`s stays linear
+const TRAILING_PROPS = /\s\[([^[\]]*)\]\s*$/;
+// single blanks only: callers trim, and `\s+#` is quadratic on long blank runs
+const NOTE = /:\s|\s#\s|:$/;
 const TREE_SUMMARY = /^\d+ director(?:y|ies)(?:, \d+ files?)?$/;
 const MATCH = /^match\s+(\S+)\s+\[([^\]]*)\]\s*$/;
 const ELLIPSIS = /^(?:\.{3}|…)$/;
@@ -241,7 +243,7 @@ export function compileGlob(glob: string): Glob {
 
 /** `s` with every closed `[...]` blanked out, so a `: ` inside props is not a note */
 function outsideBrackets(s: string): string {
-  return s.replace(/\[[^\]]*\]/g, (m) => 'x'.repeat(m.length));
+  return s.replace(/\[[^[\]]*\]/g, (m) => 'x'.repeat(m.length));
 }
 
 const bare = (text: string) => text.replace(/\/$/, '');

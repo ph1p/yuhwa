@@ -151,7 +151,9 @@ const SHAPES: [string, string, string][] = [
 ];
 
 const MID_RE = /^[A-Za-z0-9_][\w]*(?:[.-](?![-.=>ox]\s|[-.=>])[\w]+)*/;
-const LINK_TEXT_RE = /^([<ox])?(--|==|-\.)\s*([^-=.>|][^>|]*?)\s*(-{2,}>?|={2,}>?|\.+-+>?|-\.+-*>?)(?:([ox])(?=\s|$))?/;
+// no `\s*` around the text: next to a lazy text they backtrack in cubic time on a long blank run;
+// cleanLabel trims instead
+const LINK_TEXT_RE = /^([<ox])?(--|==|-\.)([^-=.>|][^>|]*?)(-{2,}>?|={2,}>?|\.+-+>?|-\.+-*>?)(?:([ox])(?=\s|$))?/;
 const LINK_RE = /^([<ox])?(-{2,}|={2,}|-\.+-)(>|[ox](?=[\s|]|$))?(?:\s*\|([^|]*)\|)?/;
 
 interface MNode {

@@ -304,8 +304,14 @@ export function parseProps(raw = ''): Props {
   return out;
 }
 
+/** `text // comment` → `text`; a search for one fixed-width mark, so a long whitespace run stays linear */
+const stripComment = (s: string): string => {
+  const i = s.search(/\s\/\//);
+  return i < 0 ? s : s.slice(0, i).trimEnd();
+};
+
 /** a `[props]` group ending a line; `[[x]]` (an inline chip) is not one */
-const TRAILING_PROPS = /\s*(?<!\[)\[([^[\]]*)\]\s*$/;
+const TRAILING_PROPS = /(?<!\[)\[([^[\]]*)\]\s*$/;
 
 /**
  * `text [props]` → the text before the bracket and its props. `accept` may
@@ -313,9 +319,11 @@ const TRAILING_PROPS = /\s*(?<!\[)\[([^[\]]*)\]\s*$/;
  * the statement does not know.
  */
 export function splitTrailingProps(text: string, accept?: (p: Props) => boolean): [string, Props] {
+  // the blank run before the bracket is trimmed here: a leading `\s*` in the
+  // regex retries from every blank of a long run, which is quadratic
   const m = text.match(TRAILING_PROPS);
   const p = m ? parseProps(m[1]) : undefined;
-  return p && (!accept || accept(p)) ? [text.slice(0, m!.index), p] : [text, {}];
+  return p && (!accept || accept(p)) ? [text.slice(0, m!.index).trimEnd(), p] : [text, {}];
 }
 
 /**
@@ -397,7 +405,8 @@ function arrowInfo(a: string): { start: boolean; end: boolean; line: LineStyle }
 const MAX_LINE = 100_000;
 const MAX_EXPANSION = 50_000;
 const VAR_RE = /\$\$|\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
-const VAR_DEF_RE = /^\s*\$([A-Za-z_]\w*)\s*[:=]\s*(.*?)\s*$/;
+// the value keeps its trailing space: a lazy `(.*?)\s*$` is quadratic on a long blank run
+const VAR_DEF_RE = /^\s*\$([A-Za-z_]\w*)\s*[:=]\s*(.*)$/;
 const DEF_RE = /^\s*def\s+([\p{L}_][\p{L}\p{N}_-]*)\s*\(([^)]*)\)\s*\{\s*$/u;
 const CALL_RE = /^\s*([\p{L}_][\p{L}\p{N}_-]*)\s*\((.*)\)\s*$/u;
 /** the components a component sees: those of the file it was defined in */
@@ -666,7 +675,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       // $name: value
       const v = raw0.match(VAR_DEF_RE);
       if (v) {
-        vars[v[1]] = unquote((done ? v[2] : substitute(v[2], li)).replace(/\s+\/\/.*$/, ''));
+        vars[v[1]] = unquote(stripComment(done ? v[2] : substitute(v[2], li)).trimEnd());
         (d.varLines ??= {})[v[1]] = li;
         return;
       }
@@ -683,7 +692,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
         return;
       }
       // name(args): a component call
-      const c = raw0.replace(/\s+\/\/.*$/, '').match(CALL_RE);
+      const c = stripComment(raw0).match(CALL_RE);
       if (c) {
         const def = scope[c[1]] ?? defs[c[1]];
         if (def) {
