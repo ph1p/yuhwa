@@ -176,3 +176,21 @@ test('watches yuhwa files and rechecks importers when one changes on disk', asyn
   assert.deepEqual(after.params.diagnostics, []);
   assert.equal(await s.stop(), 0);
 });
+
+test('a burst of edits is checked once it settles', async () => {
+  const s = start();
+  await s.request('initialize', { processId: null, rootUri: null, capabilities: {} });
+  s.notify('initialized', {});
+  s.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'yuhwa', version: 1, text: 'a\n' } });
+  for (let v = 2; v < 12; v++)
+    s.notify('textDocument/didChange', {
+      textDocument: { uri, version: v },
+      contentChanges: [{ range: { start: { line: 0, character: 1 }, end: { line: 0, character: 1 } }, text: 'b' }],
+    });
+  const d = await s.next('textDocument/publishDiagnostics');
+  await new Promise((r) => setTimeout(r, 400));
+  const sent = s.notes.filter((n) => n.method === 'textDocument/publishDiagnostics');
+  assert.ok(sent.length < 3, `${sent.length} publishes for one burst`);
+  assert.deepEqual(d.params.diagnostics, []);
+  assert.equal(await s.stop(), 0);
+});

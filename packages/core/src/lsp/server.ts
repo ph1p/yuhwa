@@ -25,6 +25,7 @@ export interface ServerOptions {
 }
 
 const REQUEST_FAILED = -32803;
+const DEBOUNCE_MS = 150;
 
 const defaultToPath = (uri: string) => {
   try {
@@ -50,13 +51,20 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   let pull = false; // the client asks for diagnostics itself
   let refresh = false; // … and can be told to ask again
   let watch = false; // the client watches files for us when asked
-  const validate = () => {
+  const publish = () => {
+    timer = undefined;
     if (pull) {
       if (refresh) void connection.languages.diagnostics.refresh().catch(() => {});
       return;
     }
     for (const [path, src] of docs)
       void connection.sendDiagnostics({ uri: uris.get(path)!, diagnostics: service.diagnostics(src, path) });
+  };
+  // typing sends a change per key: check once the burst settles, not after every key
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const validate = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(publish, DEBOUNCE_MS);
   };
   // an edit can change what other files import: recheck every open file
   const changed = (uri: string, src: string | undefined) => {
