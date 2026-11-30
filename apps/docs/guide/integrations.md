@@ -83,12 +83,12 @@ of every generator on this page. On a page without a toggle it follows the OS.
 
 `output` picks what the page shows for each diagram:
 
-| `output`          | the page gets                                    | fonts                                     | needs                                |
-| ----------------- | ------------------------------------------------ | ----------------------------------------- | ------------------------------------ |
-| `'img'` (default) | the SVG as an `<img>`                            | the reader's system fonts                 |                                      |
-| `'svg'`           | the SVG inline; text can be selected, links work | the page's web fonts and system fonts     | markdown-it; not for Vue-based sites |
-| `'png'`           | a PNG drawn at build time, as an `<img>`         | the build machine's fonts and `png.fonts` | `@resvg/resvg-js` at build time      |
-| `'canvas'`        | a `<canvas>` drawn in the reader's browser       | the page's web fonts and system fonts     | the `yuhwa/canvas` client script     |
+| `output`          | the page gets                                    | fonts                                     | needs                               |
+| ----------------- | ------------------------------------------------ | ----------------------------------------- | ----------------------------------- |
+| `'img'` (default) | the SVG as an `<img>`                            | the reader's system fonts                 |                                     |
+| `'svg'`           | the SVG inline; text can be selected, links work | the page's web fonts and system fonts     | markdown-it or Astro; not Vue sites |
+| `'png'`           | a PNG drawn at build time, as an `<img>`         | the build machine's fonts and `png.fonts` | `@resvg/resvg-js` at build time     |
+| `'canvas'`        | a `<canvas>` drawn in the reader's browser       | the page's web fonts and system fonts     | the `yuhwa/canvas` client script    |
 
 ```ts
 remarkYuhwa({ output: 'png', png: { scale: 3, fonts: ['fonts/Inter.ttf'] } });
@@ -146,6 +146,20 @@ remarkYuhwa({ root: 'docs' });
 ```
 
 `yuhwa md` does not read `file=` blocks.
+
+### Live reload
+
+In dev, a page re-renders when a `file=` target or an imported `.yu` file
+changes:
+
+- **VitePress and VuePress**: the plugin hands the files to the dev server.
+- **Astro**: pages and `.mdx` files re-render. A content collection caches
+  `.md` entries by their text, so set `deferRender: true` on its loader:
+  `glob({ pattern: '**/*.md', base: './src/content/docs', deferRender: true })`.
+- **ironmark and Vite apps**: Vite watches the files.
+- **Eleventy**: add `config.addWatchTarget('**/*.yu')`; Eleventy then rebuilds.
+- **Other remark hosts** (Docusaurus, Nextra, Fumadocs, Rspress, Vocs) have no
+  way to report the files: save the Markdown file or restart the dev server.
 
 ### Zoom and pan
 
@@ -273,6 +287,10 @@ export default defineConfig({
 The integration renders blocks in `.md` and `.mdx` files and loads
 `style.css`. Leave out `starlight(...)` for a plain Astro site.
 
+It works with either Markdown processor: Sätteri, the Astro 7 default, and
+`unified()` from `@astrojs/markdown-remark`. With Sätteri, `output: 'svg'`
+works in `.md` and `.mdx` alike.
+
 ## Docusaurus
 
 ```js
@@ -371,6 +389,8 @@ import yuhwa from 'yuhwa/markdown-it';
 
 export default function (config) {
   config.amendLibrary('md', (md) => md.use(yuhwa, { darkMode: 'media' }));
+  // rebuild when a diagram file changes
+  config.addWatchTarget('**/*.yu');
 }
 ```
 

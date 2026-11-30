@@ -10,8 +10,8 @@
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
-import { wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
-import { renderBlock } from './node.ts';
+import { mdastElement, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { renderBlock, trackPage } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -35,31 +35,24 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
   return (tree: Node, file?: VFileLike): void => {
     const path = file?.path ?? file?.history?.at(-1);
     let rendered = false;
+    const files = new Set<string>();
     const walk = (node: Node) => {
       node.children?.forEach((child, i) => {
         if (child.type === 'code' && wantsRender(child.lang, child.meta, opts.languages)) {
-          const { hast } = renderBlock(child.value ?? '', child.meta, opts, {
+          const figure = renderBlock(child.value ?? '', child.meta, opts, {
             file: path,
             line: child.position?.start.line,
           });
+          for (const f of figure.files) files.add(f);
           rendered = true;
-          // mdast-util-to-hast turns an unknown node with hName/hChildren into that element
-          node.children![i] = {
-            type: 'yuhwa',
-            position: child.position,
-            data: { hName: hast.tagName, hProperties: hast.properties, hChildren: hast.children },
-          };
+          node.children![i] = { ...mdastElement('yuhwa', figure.hast), position: child.position };
         } else walk(child);
       });
     };
     walk(tree);
-    if (rendered && opts.zoom === 'inline') {
-      const script = zoomTag();
-      tree.children?.push({
-        type: 'yuhwaZoom',
-        data: { hName: script.tagName, hProperties: script.properties, hChildren: script.children },
-      });
-    }
+    // remark has no way to report dependencies; the Astro integration reads this
+    if (path) trackPage(path, files);
+    if (rendered && opts.zoom === 'inline') tree.children?.push(mdastElement('yuhwaZoom', zoomTag()));
   };
 }
 

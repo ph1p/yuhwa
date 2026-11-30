@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import MarkdownIt from 'markdown-it';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -188,6 +189,94 @@ test('file=: remark and ironmark resolve against the markdown file', async () =>
   assert.match(text(renderFences('```yuhwa file="../diagrams/arch.yu"\n```\n', {}, page)), /Shared DB/);
 });
 
+test('watch: every integration reports the diagram files a page read', async () => {
+  const { dir, page } = site();
+  const arch = join(dir, 'diagrams/arch.yu');
+  const shared = join(dir, 'diagrams/shared.yu');
+  const missing = join(dir, 'diagrams/later.yu');
+  const block = '```yuhwa file=../diagrams/arch.yu\n```\n\n```yuhwa\nimport "../diagrams/later.yu"\na\n```\n';
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { strict: false });
+  // VitePress watches env.includes
+  const vitepress = { path: page, includes: [] as string[] };
+  md.render(block, vitepress);
+  assert.deepEqual([...new Set(vitepress.includes)].sort(), [arch, missing, shared].sort());
+  // VuePress turns env.importedFiles into page dependencies
+  const vuepress: { filePath: string; importedFiles?: string[] } = { filePath: page };
+  md.render(block, vuepress);
+  assert.deepEqual([...new Set(vuepress.importedFiles)].sort(), [arch, missing, shared].sort());
+  // other hosts get nothing added
+  const eleventy: Record<string, unknown> = { page: { inputPath: page } };
+  md.render(block, eleventy);
+  assert.deepEqual(Object.keys(eleventy), ['page']);
+
+  // remark records the page for the Astro dev watcher
+  const { pagesUsing, onTrack } = await import('../src/integrations/node.ts');
+  const tracked: string[][] = [];
+  const stop = onTrack((files) => tracked.push(files));
+  await unified()
+    .use(remarkParse)
+    .use(remarkYuhwa, { strict: false })
+    .use(remarkRehype)
+    .use(rehypeStringify)
+    .process({ path: page, value: block });
+  stop();
+  assert.deepEqual(pagesUsing(shared), [page]);
+  assert.deepEqual(tracked.at(-1)?.sort(), [arch, missing, shared].sort());
+  // a re-render without the blocks drops the page
+  await unified()
+    .use(remarkParse)
+    .use(remarkYuhwa)
+    .use(remarkRehype)
+    .use(rehypeStringify)
+    .process({ path: page, value: 'x' });
+  assert.deepEqual(pagesUsing(shared), []);
+
+  // the Astro dev server reports the pages of a changed diagram file as changed
+  const { default: astro } = await import('../src/integrations/astro.ts');
+  type Plugin = { configureServer: (s: unknown) => void };
+  let vite: Plugin[] = [];
+  astro().hooks['astro:config:setup']({
+    command: 'dev',
+    updateConfig: (c) => c.vite && (vite = c.vite.plugins as Plugin[]),
+    injectScript: () => {},
+  });
+  const on: Record<string, (f: string) => void> = {};
+  const emitted: string[] = [];
+  const watched: string[] = [];
+  vite[0].configureServer({
+    watcher: {
+      on: (e: string, fn: (f: string) => void) => (on[e] = fn),
+      add: (files: string[]) => watched.push(...files),
+      emit: (_: string, f: string) => emitted.push(f),
+    },
+  });
+  await unified()
+    .use(remarkParse)
+    .use(remarkYuhwa)
+    .use(remarkRehype)
+    .use(rehypeStringify)
+    .process({ path: page, value: block.split('\n\n')[0] });
+  assert.ok(watched.includes(shared));
+  on.change(shared);
+  on.change(join(dir, 'diagrams/old.yuhwa'));
+  assert.deepEqual(emitted, [page]);
+
+  // ironmark asks Vite to watch them
+  const { default: yuhwaIronmark } = await import('../src/integrations/ironmark.ts');
+  const added: string[] = [];
+  yuhwaIronmark().transform.call(
+    {
+      addWatchFile: (f: string) => added.push(f),
+      error: (m: string) => {
+        throw new Error(m);
+      },
+    },
+    block.split('\n\n')[0],
+    page,
+  );
+  assert.deepEqual(added.sort(), [arch, shared].sort());
+});
+
 test('file=: a missing or non-diagram file fails like a broken diagram', () => {
   const { page } = site();
   const md = new MarkdownIt().use(yuhwaMarkdownIt);
@@ -315,7 +404,7 @@ test('zoom: Astro and VuePress load the client script', async () => {
   const scripts: string[] = [];
   let plugins: unknown[] = [];
   astro({ zoom: 'inline' }).hooks['astro:config:setup']({
-    updateConfig: (c) => (plugins = c.markdown.remarkPlugins),
+    updateConfig: (c) => (plugins = c.markdown!.remarkPlugins),
     injectScript: (stage, s) => scripts.push(`${stage}: ${s}`),
   });
   assert.deepEqual(scripts, [
@@ -439,4 +528,37 @@ test('output: Astro and VuePress always load the canvas script', async () => {
   const writeTemp = async (_: string, s: string) => s;
   // a fence can ask for canvas output on its own, so the script always loads
   assert.match(await yuhwaPlugin().clientConfigFile({ writeTemp }), /import 'yuhwa\/canvas';/);
+});
+
+test('astro: Sätteri, the Astro 7 default, gets a native plugin instead of remark', async () => {
+  const { default: astro } = await import('../src/integrations/astro.ts');
+  const processor = { name: 'satteri', options: { mdastPlugins: [] as unknown[] } };
+  let updated: unknown;
+  astro({ output: 'svg' }).hooks['astro:config:setup']({
+    config: { markdown: { processor } },
+    updateConfig: (c) => (updated = c.markdown),
+    injectScript: () => {},
+  });
+  assert.equal(updated, undefined, 'no legacy remarkPlugins, which Astro warns about');
+  assert.equal(processor.options.mdastPlugins.length, 1);
+
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-satteri-'));
+  writeFileSync(join(dir, 'a.yu'), 'a -> b');
+  const page = join(dir, 'page.md');
+  const factory = processor.options.mdastPlugins[0] as (ctx: { fileURL?: URL }) => {
+    code: (node: object, ctx: object) => void;
+    after: (root: object, ctx: object) => void;
+  };
+  const plugin = factory({ fileURL: pathToFileURL(page) });
+  const replaced: unknown[] = [];
+  const ctx = { replaceNode: (_: unknown, n: unknown) => replaced.push(n), appendChild: () => {} };
+  plugin.code({ type: 'code', lang: 'js', value: 'x' }, ctx);
+  plugin.code({ type: 'code', lang: 'yuhwa', meta: 'file="a.yu"', value: '' }, ctx);
+  plugin.after({ type: 'root' }, ctx);
+  assert.equal(replaced.length, 1, 'other languages stay code blocks');
+  const { raw, mdxExpressions } = replaced[0] as { raw: string; mdxExpressions: boolean };
+  assert.match(raw, /^<figure class="yuhwa"[^]*<div class="yuhwa-svg yuhwa-light"><svg /);
+  assert.equal(mdxExpressions, false);
+  const { pagesUsing } = await import('../src/integrations/node.ts');
+  assert.deepEqual(pagesUsing(join(dir, 'a.yu')), [page]);
 });

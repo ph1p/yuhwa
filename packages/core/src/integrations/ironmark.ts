@@ -26,8 +26,11 @@ export type { YuhwaDocsOptions } from './figure.ts';
 const JSX_ATTR: Record<string, string> = { class: 'className', srcset: 'srcSet' };
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)(.*)$/;
 
-/** replaces every yuhwa fence in `md` with its rendered figure */
-export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: string): string {
+/**
+ * replaces every yuhwa fence in `md` with its rendered figure; `files`, when
+ * given, collects the diagram files the blocks read (`file="..."` and imports)
+ */
+export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: string, files?: Set<string>): string {
   const lines = md.split('\n');
   const out: string[] = [];
   const jsx = /\.mdx$/i.test(file ?? '');
@@ -51,7 +54,9 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
     }
     const source = lines.slice(i + 1, j).join('\n');
     // MDX reads an inline SVG's `<style>` and attributes as JSX, so it always gets images
-    let { html } = renderBlock(source, meta.trim(), jsx ? { ...opts, output: 'img' } : opts, { file, line: i + 1 });
+    const figure = renderBlock(source, meta.trim(), jsx ? { ...opts, output: 'img' } : opts, { file, line: i + 1 });
+    let { html } = figure;
+    for (const f of figure.files) files?.add(f);
     // MDX keeps written JSX verbatim, so use the JSX attribute names there, and
     // braces (in titles or error text) would start a JS expression
     if (jsx)
@@ -72,7 +77,11 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
 interface VitePlugin {
   name: string;
   enforce: 'pre';
-  transform: (this: { error: (msg: string) => never }, code: string, id: string) => string | null;
+  transform: (
+    this: { addWatchFile?: (id: string) => void; error: (msg: string) => never },
+    code: string,
+    id: string,
+  ) => string | null;
 }
 
 /** Vite plugin for ironmark sites: renders yuhwa fences in `.md` and `.mdx` files */
@@ -85,7 +94,11 @@ export default function yuhwaIronmark(opts: YuhwaDocsOptions & { include?: RegEx
       const [file] = id.split('?');
       if (!include.test(file)) return null;
       try {
-        return renderFences(code, docs, file);
+        const files = new Set<string>();
+        const out = renderFences(code, docs, file, files);
+        // the dev server reloads the page when a diagram file it read changes
+        for (const f of files) this.addWatchFile?.(f);
+        return out;
       } catch (e) {
         return this.error((e as Error).message);
       }

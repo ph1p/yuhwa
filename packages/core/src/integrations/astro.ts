@@ -1,6 +1,7 @@
 /**
  * Astro integration, also for Starlight: renders ```yuhwa blocks in .md and
- * .mdx and adds the light/dark stylesheet.
+ * .mdx and adds the light/dark stylesheet. It plugs into whichever Markdown
+ * processor the site uses: Sätteri (the Astro 7 default) or unified/remark.
  *
  *   // astro.config.mjs
  *   import yuhwa from 'yuhwa/astro';
@@ -10,13 +11,50 @@
  * script always loads, for `output=canvas` fences.
  */
 import remarkYuhwa from './remark.ts';
+import satteriYuhwa from './satteri.ts';
 import { clientImports, type YuhwaDocsOptions } from './figure.ts';
+import { onTrack, pagesUsing } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
+// structural Vite types, so the package does not depend on Vite
+interface Watcher {
+  on: (event: 'change' | 'add', fn: (file: string) => void) => unknown;
+  add: (files: string[]) => unknown;
+  emit: (event: 'change', file: string) => unknown;
+}
+interface DevPlugin {
+  name: string;
+  apply: 'serve';
+  configureServer: (server: { watcher: Watcher }) => void;
+}
+
 interface SetupParams {
-  updateConfig: (config: { markdown: { remarkPlugins: unknown[] } }) => unknown;
+  command?: string;
+  // Astro 7: the processor is mutable, integrations add plugins to its options
+  config?: { markdown?: { processor?: { name: string; options: { mdastPlugins?: unknown[] } } } };
+  updateConfig: (config: { markdown?: { remarkPlugins: unknown[] }; vite?: { plugins: DevPlugin[] } }) => unknown;
   injectScript: (stage: 'page-ssr' | 'page', content: string) => void;
+}
+
+/**
+ * Dev only: when a diagram file a page read changes (`file="..."` or an
+ * import), report its pages as changed, so Astro renders them again.
+ */
+function watchDiagrams(): DevPlugin {
+  return {
+    name: 'yuhwa-watch',
+    apply: 'serve',
+    configureServer({ watcher }) {
+      // files outside the project root are not watched yet
+      onTrack((files) => watcher.add(files));
+      const changed = (file: string) => {
+        for (const page of pagesUsing(file)) watcher.emit('change', page);
+      };
+      watcher.on('change', changed);
+      watcher.on('add', changed);
+    },
+  };
 }
 
 export interface AstroIntegration {
@@ -29,8 +67,11 @@ export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
   return {
     name: 'yuhwa',
     hooks: {
-      'astro:config:setup': ({ updateConfig, injectScript }: SetupParams) => {
-        updateConfig({ markdown: { remarkPlugins: [[remarkYuhwa, docs]] } });
+      'astro:config:setup': ({ command, config, updateConfig, injectScript }: SetupParams) => {
+        const processor = config?.markdown?.processor;
+        if (processor?.name === 'satteri') (processor.options.mdastPlugins ??= []).push(satteriYuhwa(docs));
+        else updateConfig({ markdown: { remarkPlugins: [[remarkYuhwa, docs]] } });
+        if (command === 'dev') updateConfig({ vite: { plugins: [watchDiagrams()] } });
         // `zoom: 'inline'` cannot go into MDX: load the client script instead
         for (const m of clientImports(opts)) injectScript(m.endsWith('.css') ? 'page-ssr' : 'page', `import '${m}';`);
       },

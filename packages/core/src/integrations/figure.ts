@@ -88,6 +88,8 @@ export interface Figure {
   hast: HastElement;
   html: string;
   result: Result;
+  /** absolute paths of the `.yu` files the block read (`file="..."` and imports); set by `renderBlock` */
+  files?: string[];
 }
 
 /** where a block came from, for error messages and relative imports */
@@ -160,6 +162,18 @@ export function fenceOutput(meta: string | null | undefined, opts: YuhwaDocsOpti
 }
 
 /** the pan and zoom script as an inline `<script>`, once per page */
+/** an mdast node that mdast-util-to-hast (and Sätteri) turns into `el` */
+export const mdastElement = (
+  type: string,
+  el: HastElement,
+): {
+  type: string;
+  data: { hName: string; hProperties: HastElement['properties']; hChildren: HastElement['children'] };
+} => ({
+  type,
+  data: { hName: el.tagName, hProperties: el.properties, hChildren: el.children },
+});
+
 export const zoomTag = (): HastElement => el('script', {}, [{ type: 'text', value: zoomScript }]);
 
 /**

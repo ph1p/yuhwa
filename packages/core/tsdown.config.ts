@@ -12,6 +12,7 @@ export default defineConfig([
       plugin: 'src/plugin.ts',
       'markdown-it': 'src/integrations/markdown-it.ts',
       remark: 'src/integrations/remark.ts',
+      satteri: 'src/integrations/satteri.ts',
       ironmark: 'src/integrations/ironmark.ts',
       astro: 'src/integrations/astro.ts',
       vuepress: 'src/integrations/vuepress.ts',

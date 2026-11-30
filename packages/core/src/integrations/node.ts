@@ -39,20 +39,61 @@ const inside = (root: string, path: string) => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 
+// markdown file -> the diagram files its blocks read, for dev servers without
+// a page dependency API (Astro): they re-render the pages using a changed file
+const pageFiles = new Map<string, Set<string>>();
+const trackers = new Set<(files: string[]) => void>();
+const watched = new Set<string>();
+
+/** records the diagram files a markdown file read, replacing the last render's list */
+export function trackPage(page: string, files: Iterable<string>): void {
+  const set = new Set(files);
+  if (!set.size) {
+    pageFiles.delete(resolvePath(page));
+    return;
+  }
+  pageFiles.set(resolvePath(page), set);
+  const added = [...set].filter((f) => !watched.has(f));
+  if (!added.length) return;
+  for (const f of added) watched.add(f);
+  for (const t of trackers) t(added);
+}
+
+/** the markdown files whose blocks read `file` */
+export function pagesUsing(file: string): string[] {
+  if (!isYuhwaPath(file)) return [];
+  const abs = resolvePath(file);
+  return [...pageFiles].filter(([, files]) => files.has(abs)).map(([page]) => page);
+}
+
+/** calls `fn` with every diagram file tracked so far, then with each newly tracked one, so a watcher can add them; returns the unsubscribe */
+export function onTrack(fn: (files: string[]) => void): () => void {
+  trackers.add(fn);
+  if (watched.size) fn([...watched]);
+  return () => trackers.delete(fn);
+}
+
 /**
  * Renders one fenced block for the markdown integrations. With
  * `file="path"` in `meta` the diagram comes from that file: the path resolves
  * against the markdown file (or `root` when it starts with `/` or the
  * markdown file is unknown), and its imports resolve against the diagram file.
  * With `root` set, the file and every import must stay inside it.
+ * `files` lists the diagram files the block read, for dev servers to watch.
  */
 export function renderBlock(
   body: string,
   meta: string | null | undefined,
   opts: YuhwaDocsOptions,
   at: BlockInfo,
-): Figure {
-  const read = opts.resolve ?? diskResolve;
+): Figure & { files: string[] } {
+  const disk = opts.resolve ?? diskResolve;
+  // every diagram file the block asks for, found or not, so hosts can watch them
+  const files = new Set<string>();
+  const read = (p: string) => {
+    if (isYuhwaPath(p)) files.add(resolvePath(p));
+    return disk(p);
+  };
   const root = opts.root === undefined ? undefined : resolvePath(opts.root);
   const outside: string[] = [];
   const resolve = root
@@ -62,7 +103,10 @@ export function renderBlock(
         return undefined;
       }
     : read;
-  const fail = (message: string) => errorFigure(blockMessage(message, at), opts);
+  const fail = (message: string): Figure & { files: string[] } => ({
+    ...errorFigure(blockMessage(message, at), opts),
+    files: [...files],
+  });
 
   const name = fenceFile(meta);
   let source = body;
@@ -86,7 +130,12 @@ export function renderBlock(
   }
 
   try {
-    return renderFigure(source, { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve }, block);
+    const figure = renderFigure(
+      source,
+      { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve },
+      block,
+    );
+    return { ...figure, files: [...files] };
   } catch (e) {
     // an import outside the root reads as "not found"; say why
     if (outside.length)

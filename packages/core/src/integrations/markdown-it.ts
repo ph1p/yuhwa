@@ -32,19 +32,32 @@ function fileOf(env: any): string | undefined {
   return env?.path ?? env?.filePath ?? env?.page?.inputPath ?? undefined;
 }
 
+/**
+ * Hands the diagram files a block read to the host, so its dev server
+ * re-renders the page when one changes: VitePress watches `env.includes`,
+ * VuePress turns `env.importedFiles` into page dependencies.
+ */
+function watchFiles(env: any, files: string[] = []): void {
+  if (!env || !files.length) return;
+  if (Array.isArray(env.includes)) env.includes.push(...files);
+  else if (env.filePath !== undefined || Array.isArray(env.importedFiles)) (env.importedFiles ??= []).push(...files);
+}
+
 export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions = {}): void {
   const fence = md.renderer.rules.fence!;
   const languages = opts.languages ?? MD_LANGUAGES;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token: Token = tokens[idx];
-    const [lang, ...meta] = token.info.trim().split(/\s+/);
-    if (!wantsRender(lang, meta.join(' '), languages)) {
+    const [lang, ...flags] = token.info.trim().split(/\s+/);
+    const meta = flags.join(' ');
+    if (!wantsRender(lang, meta, languages)) {
       // drop the flags, and name the block `yuhwa` for the highlighter
       if (lang && languages.includes(lang)) token.info = 'yuhwa';
       return fence(tokens, idx, options, env, self);
     }
     const file = fileOf(env);
-    const { html } = renderBlock(token.content, meta.join(' '), opts, { file, line: (token.map?.[0] ?? 0) + 1 });
+    const { html, files } = renderBlock(token.content, meta, opts, { file, line: (token.map?.[0] ?? 0) + 1 });
+    watchFiles(env, files);
     // the zoom script goes in once per page, after the first figure
     if (opts.zoom !== 'inline' || !env || env.yuhwaZoom) return html;
     env.yuhwaZoom = true;

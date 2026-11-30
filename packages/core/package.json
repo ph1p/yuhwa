@@ -93,6 +93,11 @@
       "types": "./dist/remark.d.ts",
       "default": "./dist/remark.js"
     },
+    "./satteri": {
+      "yuhwa-source": "./src/integrations/satteri.ts",
+      "types": "./dist/satteri.d.ts",
+      "default": "./dist/satteri.js"
+    },
     "./astro": {
       "yuhwa-source": "./src/integrations/astro.ts",
       "types": "./dist/astro.d.ts",
