@@ -86,6 +86,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
         semanticTokensProvider: { legend: SEMANTIC_LEGEND, full: true },
         codeActionProvider: { codeActionKinds: ['quickfix'] },
         documentFormattingProvider: true,
+        documentOnTypeFormattingProvider: { firstTriggerCharacter: '\n', moreTriggerCharacter: ['}'] },
         ...(pull && { diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false } }),
       },
       serverInfo: { name: 'yuhwa-lsp' },
@@ -114,6 +115,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     items: service.diagnostics(text(p.textDocument.uri), toPath(p.textDocument.uri)),
   }));
   connection.onDocumentFormatting((p) => service.format(text(p.textDocument.uri)));
+  connection.onDocumentOnTypeFormatting((p) => service.onType(text(p.textDocument.uri), p.position, p.ch));
 
   connection.onCompletion((p) => service.completion(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)));
   connection.onHover((p) => service.hover(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)));

@@ -2,7 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { parse } from '../../src/index.ts';
-import { format, diffEdits, applyChange, offsetAt, positionAt } from '../../src/lsp/format.ts';
+import {
+  format,
+  diffEdits,
+  applyChange,
+  offsetAt,
+  positionAt,
+  newlineIndent,
+  newlinePrefix,
+  closeIndent,
+  enterEdit,
+} from '../../src/lsp/format.ts';
 import { YuhwaService } from '../../src/lsp/service.ts';
 
 const root = new URL('../../../../', import.meta.url);
@@ -134,4 +144,84 @@ test('incremental changes apply in UTF-16 units', () => {
   assert.deepEqual(positionAt(t, t.length), { line: 2, character: 1 });
   // no range: the whole text
   assert.equal(applyChange(t, { text: 'new' }), 'new');
+});
+
+test('newlineIndent keeps the depth and steps in after an opening brace', () => {
+  const src = 'mindmap m {\n  Root\n    Child [pink]\n}\n';
+  const at = (s: string) => src.indexOf(s) + s.length;
+  assert.equal(newlineIndent(src, at('mindmap m {')), '  ');
+  assert.equal(newlineIndent(src, at('Root')), '  ');
+  assert.equal(newlineIndent(src, at('Child [pink]')), '    ');
+  assert.equal(newlineIndent('a { b }', 7), '');
+  assert.equal(newlineIndent('a "{" // {', 10), '');
+  assert.equal(newlineIndent('  group g { // x', 16), '    ');
+});
+
+test('closeIndent lines a closing brace up with its opener', () => {
+  const src = '  group g {\n    a\n    b { x }\n    ';
+  assert.equal(closeIndent(src, src.length), '  ');
+  assert.equal(closeIndent('a\n  ', 4), '');
+  // CRLF lines, the opener on the first line, and a brace nested one level
+  const crlf = '\tg {\r\n  h { x }\r\n  ';
+  assert.equal(closeIndent(crlf, crlf.length), '\t');
+  const deep = 'g {\n  h {\n    x\n  }\n  ';
+  assert.equal(closeIndent(deep, deep.length), '');
+});
+
+test('enterEdit keeps the depth, goes on with a bullet and ends an empty one', () => {
+  // apply the edit, marking the caret with |
+  const enter = (src: string) => {
+    const at = src.indexOf('|');
+    const text = src.replace('|', '');
+    const e = enterEdit(text, at, at);
+    const out = text.slice(0, e.start) + e.insert + text.slice(e.end);
+    const caret = e.caret ?? e.start + e.insert.length;
+    return out.slice(0, caret) + '|' + out.slice(caret);
+  };
+  assert.equal(enter('  a|'), '  a\n  |');
+  assert.equal(enter('g {|'), 'g {\n  |');
+  assert.equal(enter('mindmap m {\n  - a|'), 'mindmap m {\n  - a\n  - |');
+  // Enter on an empty bullet drops it and keeps its indent
+  assert.equal(enter('mindmap m {\n  - a\n  - |'), 'mindmap m {\n  - a\n  |');
+  assert.equal(enter('  * |'), '  |');
+  // `{|}` opens onto its own line, the caret on the indented line between
+  assert.equal(enter('  g {|}'), '  g {\n    |\n  }');
+  assert.equal(enter('g {|  }'), 'g {\n  |\n  }');
+  // a selection is replaced
+  const e = enterEdit('a bc', 1, 3);
+  assert.deepEqual(e, { start: 1, end: 3, insert: '\n' });
+});
+
+test('onType re-indents after a newline and a closing brace', () => {
+  const svc = new YuhwaService();
+  const nl = 'mindmap m {\n  Root\n    Kid\n';
+  assert.deepEqual(svc.onType(nl, { line: 3, character: 0 }, '\n'), [
+    { range: { start: { line: 3, character: 0 }, end: { line: 3, character: 0 } }, newText: '    ' },
+  ]);
+  const close = 'group g {\n  a\n  }';
+  assert.deepEqual(svc.onType(close, { line: 2, character: 3 }, '}'), [
+    { range: { start: { line: 2, character: 0 }, end: { line: 2, character: 2 } }, newText: '' },
+  ]);
+  assert.deepEqual(svc.onType('group g {\n  a\n  b }', { line: 2, character: 5 }, '}'), []);
+});
+
+test('newlinePrefix continues an outline bullet', () => {
+  const src = 'mindmap m {\n  - Sprint\n    * went well [green]\n    -\n}\n';
+  const at = (s: string) => src.indexOf(s) + s.length;
+  assert.equal(newlinePrefix(src, at('- Sprint')), '  - ');
+  assert.equal(newlinePrefix(src, at('went well [green]')), '    * ');
+  assert.equal(newlinePrefix(src, at('    -')), '    ');
+  assert.equal(newlinePrefix('- a {', 5), '  ');
+  assert.equal(newlinePrefix('a -> b', 6), '');
+  assert.equal(newlinePrefix('**bold**', 8), '');
+});
+
+test('onType continues a bullet once', () => {
+  const svc = new YuhwaService();
+  const edit = (line: number, end: number, newText: string) => [
+    { range: { start: { line, character: 0 }, end: { line, character: end } }, newText },
+  ];
+  assert.deepEqual(svc.onType('m {\n  - a\n', { line: 2, character: 0 }, '\n'), edit(2, 0, '  - '));
+  assert.deepEqual(svc.onType('m {\n  - a\n  - ', { line: 2, character: 4 }, '\n'), []);
+  assert.deepEqual(svc.onType('m {\n  - a\n- ', { line: 2, character: 2 }, '\n'), edit(2, 2, '  - '));
 });

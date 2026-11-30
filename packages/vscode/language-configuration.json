@@ -28,5 +28,9 @@
     "increaseIndentPattern": "\\{\\s*(//.*)?$",
     "decreaseIndentPattern": "^\\s*\\}"
   },
+  "onEnterRules": [
+    { "beforeText": "^\\s*- +([^\\s{]|\\S.*[^\\s{])\\s*$", "action": { "indent": "none", "appendText": "- " } },
+    { "beforeText": "^\\s*\\* +([^\\s{]|\\S.*[^\\s{])\\s*$", "action": { "indent": "none", "appendText": "* " } }
+  ],
   "wordPattern": "(\\$?[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)|(-?\\d+(?:\\.\\d+)?)"
 }

@@ -42,7 +42,7 @@ import type {
   SymbolKind,
   TextEdit,
 } from 'vscode-languageserver-types';
-import { format, diffEdits } from './format.ts';
+import { format, diffEdits, onTypeEdits } from './format.ts';
 import { tidy } from '../core/tidy.ts';
 
 // numeric LSP enums, written out so the service needs no runtime dependency
@@ -883,6 +883,11 @@ export class YuhwaService {
   /** Edits that format the document: indentation, line ends, blank lines. */
   format(text: string): TextEdit[] {
     return diffEdits(text, format(text));
+  }
+
+  /** Re-indent after a newline or `}` was typed at `pos`. */
+  onType(text: string, pos: Position, ch: string): TextEdit[] {
+    return onTypeEdits(text, pos, ch);
   }
 
   folding(text: string, file?: string): FoldingRange[] {

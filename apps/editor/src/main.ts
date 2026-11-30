@@ -30,6 +30,7 @@ import { SourceTyping, SaveQueue } from './editing.ts';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
+import { enterEdit, closeIndent, type KeyEdit } from 'yuhwa/lsp';
 import { Drags, midHandles, type Move } from './drag.ts';
 
 // ---- dom ----------------------------------------------------------------------
@@ -1555,11 +1556,20 @@ ta.addEventListener('keyup', (e) => {
   if (/^(Arrow|Page|Home|End)/.test(e.key)) selectFromCaret();
 });
 ta.addEventListener('keydown', (e) => {
-  if (e.key === 'Tab') {
-    e.preventDefault();
-    ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
-    ta.dispatchEvent(new Event('input'));
-  }
+  if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+  const { value, selectionStart: from, selectionEnd: to } = ta;
+  const lineStart = value.lastIndexOf('\n', from - 1) + 1;
+  let edit: KeyEdit | undefined;
+  if (e.key === 'Tab' && !e.shiftKey) edit = { start: from, end: to, insert: '  ' };
+  else if (e.key === 'Enter' && !e.shiftKey) edit = enterEdit(value, from, to);
+  else if (e.key === '}' && from === to && !value.slice(lineStart, from).trim())
+    // a `}` alone on its line lines up with its opener
+    edit = { start: lineStart, end: to, insert: closeIndent(value, from) + '}' };
+  if (!edit) return;
+  e.preventDefault();
+  ta.setRangeText(edit.insert, edit.start, edit.end, 'end');
+  if (edit.caret !== undefined) ta.setSelectionRange(edit.caret, edit.caret);
+  ta.dispatchEvent(new Event('input'));
 });
 
 // ---- pane sizes ---------------------------------------------------------------------

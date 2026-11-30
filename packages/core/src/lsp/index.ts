@@ -1,2 +1,14 @@
 export { YuhwaService, SEMANTIC_LEGEND, type ServiceOptions, type Target, type Fix } from './service.ts';
-export { format, diffEdits, applyChange, offsetAt, positionAt } from './format.ts';
+export {
+  format,
+  newlineIndent,
+  newlinePrefix,
+  enterEdit,
+  closeIndent,
+  onTypeEdits,
+  diffEdits,
+  applyChange,
+  offsetAt,
+  positionAt,
+  type KeyEdit,
+} from './format.ts';

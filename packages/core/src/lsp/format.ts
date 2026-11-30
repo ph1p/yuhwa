@@ -186,3 +186,99 @@ export function applyChange(text: string, change: { text: string; range?: Range 
   const b = Math.max(a, offsetAt(text, change.range.end));
   return text.slice(0, a) + change.text + text.slice(b);
 }
+
+/**
+ * The indent for a line broken at `offset`: the current line's own, one step
+ * deeper when the text before the break opens a block. Indentation-shaped
+ * bodies (mind maps, tree views) keep their depth, so Enter starts a sibling.
+ */
+export function newlineIndent(text: string, offset: number): string {
+  const before = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset);
+  const own = before.match(/^[ \t]*/)![0];
+  let open = 0;
+  for (const b of blockBraces(lex(before).tokens)) open = Math.max(0, open + (b === '{' ? 1 : -1));
+  return open ? own + INDENT : own;
+}
+
+/** The indent for a `}` typed on the line holding `offset`: that of its opener. */
+export function closeIndent(text: string, offset: number): string {
+  let depth = 1;
+  // walk the lines above backwards, stopping at the opener
+  for (let end = text.lastIndexOf('\n', offset - 1); end >= 0;) {
+    const start = end > 0 ? text.lastIndexOf('\n', end - 1) + 1 : 0;
+    const line = text.slice(start, text[end - 1] === '\r' ? end - 1 : end);
+    for (const b of blockBraces(lex(line).tokens).reverse()) {
+      depth += b === '}' ? 1 : -1;
+      if (!depth) return line.match(/^[ \t]*/)![0];
+    }
+    end = start - 1;
+  }
+  return '';
+}
+
+/**
+ * What a line broken at `offset` starts with: its indent, plus the bullet of
+ * an outline item (`- ` or `* `), so a list in a mind map or tree view goes on.
+ */
+export function newlinePrefix(text: string, offset: number): string {
+  const indent = newlineIndent(text, offset);
+  const before = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset);
+  const own = before.match(/^[ \t]*/)![0];
+  const bullet = indent === own ? before.match(/^[ \t]*([-*] +)\S/)?.[1] : undefined;
+  return indent + (bullet ?? '');
+}
+
+/** A text change: replace `start`..`end` with `insert`, then put the caret at `caret` if set. */
+export interface KeyEdit {
+  start: number;
+  end: number;
+  insert: string;
+  caret?: number;
+}
+
+/**
+ * Enter with the selection `from`..`to`: the new line keeps the depth (one step
+ * deeper after `{`) and continues a bullet. Enter on an empty bullet ends the
+ * list, and Enter between `{` and `}` puts the `}` on a line of its own.
+ */
+export function enterEdit(text: string, from: number, to: number): KeyEdit {
+  const lineStart = text.lastIndexOf('\n', from - 1) + 1;
+  const before = text.slice(lineStart, from);
+  const own = before.match(/^[ \t]*/)![0];
+  const nl = text.indexOf('\n', to);
+  const rest = text.slice(to, nl < 0 ? text.length : nl);
+  // an empty bullet goes, its indent stays
+  if (/^[ \t]*[-*] *$/.test(before) && !rest.trim()) return { start: lineStart, end: to, insert: own };
+  const insert = '\n' + newlinePrefix(text, from);
+  if (newlineIndent(text, from) !== own && /^[ \t]*\}/.test(rest))
+    return { start: from, end: to, insert: insert + '\n' + own, caret: from + insert.length };
+  return { start: from, end: to, insert };
+}
+
+/**
+ * Edits after a character was typed at `pos`: a newline re-indents the new
+ * line and continues a bullet, a `}` alone on its line lines up with its opener.
+ */
+export function onTypeEdits(text: string, pos: Position, ch: string): TextEdit[] {
+  // find the typed line by offset: splitting the whole document on every keystroke is slow
+  const start = offsetAt(text, { line: pos.line, character: 0 });
+  const nl = text.indexOf('\n', start);
+  const line = text.slice(start, nl < 0 ? text.length : nl).replace(/\r$/, '');
+  let end = line.match(/^[ \t]*/)![0].length;
+  let want: string | undefined;
+  if (ch === '\n' && pos.line > 0) {
+    // the end of the line above, before its line break
+    want = newlinePrefix(text, start - (text[start - 2] === '\r' ? 2 : 1));
+    // the client may have continued the bullet already
+    const bullet = line.slice(end).match(/^[-*] +/)?.[0];
+    if (bullet && want.endsWith(bullet)) end += bullet.length;
+  } else if (ch === '}' && /^[ \t]*\}$/.test(line.slice(0, pos.character)))
+    want = closeIndent(text, offsetAt(text, pos));
+  if (want === undefined || want === line.slice(0, end)) return [];
+  return [
+    {
+      range: { start: { line: pos.line, character: 0 }, end: { line: pos.line, character: end } },
+      newText: want,
+    },
+  ];
+}
