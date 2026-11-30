@@ -172,6 +172,8 @@ export {
   createTheme,
   themeNames,
   THEME_KEYS,
+  isSafeCss,
+  isSafeLink,
   ramp,
   RAMPS,
   type Theme,

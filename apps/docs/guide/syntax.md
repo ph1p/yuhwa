@@ -402,7 +402,7 @@ fill, border and text from it.
 | `opacity`                   | 0 to 1                                                                                                            |
 | `width` / `height`          | box size, px                                                                                                      |
 | `max-width`                 | wrap the label at this width, px (overrides the `wrap` setting)                                                   |
-| `link`                      | URL; the node becomes a link in the SVG                                                                           |
+| `link`                      | URL; the node becomes a link in the SVG. Only http(s), mailto, `#anchor` and relative links render                |
 | `tooltip`                   | text shown on hover                                                                                               |
 | `meta`                      | muted text at the top right of a card                                                                             |
 | `caps`                      | small-caps header label                                                                                           |

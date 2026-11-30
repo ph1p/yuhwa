@@ -7,6 +7,7 @@ import { renderCard } from './card.ts';
 import { parseInline, plain, tspans } from './inline.ts';
 import { registry } from './plugin.ts';
 import type { Measure } from './measure.ts';
+import { isSafeLink } from './theme.ts';
 
 export interface RenderOptions {
   /** prefix for ids inside the SVG, so several diagrams can live on one page */
@@ -24,6 +25,13 @@ export interface RenderOptions {
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** wrap a node in its `link:`; unsafe schemes are dropped (lint reports them) */
+function withLink(g: string, link: string | undefined): string {
+  if (!link || !isSafeLink(link)) return g;
+  const external = /^https?:/i.test(link.trim());
+  return `<a href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
+}
 const f = (n: number) => (Math.round(n * 100) / 100).toString();
 const attr = (name: string, v: string | number | null | undefined) =>
   v === null || v === undefined || v === '' ? '' : ` ${name}="${typeof v === 'number' ? f(v) : esc(v)}"`;
@@ -305,8 +313,7 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
     parts.push(renderCard(tb.card, n.x, n.y, n.w, n.h, { text: s.text, sub: s.sub, stroke: s.stroke }, L.theme));
     parts.push('</g>');
     let g = parts.join('');
-    if (p.link)
-      g = `<a href="${esc(p.link)}"${p.link.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
+    g = withLink(g, p.link);
     return g;
   }
 
@@ -339,7 +346,6 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
   }
   parts.push('</g>');
   let g = parts.join('');
-  if (p.link)
-    g = `<a href="${esc(p.link)}"${p.link.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
+  g = withLink(g, p.link);
   return g;
 }

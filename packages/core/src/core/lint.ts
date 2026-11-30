@@ -5,7 +5,7 @@
  */
 import type { Diagram, Props } from './types.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
-import { TONES, isColor, themeNames } from './theme.ts';
+import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
 import { LINE_STYLES } from './style.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
@@ -200,6 +200,8 @@ function checkProps(
     } else if (BOOLS.includes(k) && !['true', 'false'].includes(v))
       warn(line, `${k} expects true or false, got "${v}"`);
     else if (NUMBERS.includes(k) && !Number.isFinite(parseFloat(v))) warn(line, `${k} expects a number, got "${v}"`);
+    else if (k === 'link' && !isSafeLink(v))
+      warn(line, `link "${v}" is not rendered: use http(s), mailto, an #anchor or a relative path`);
   }
 }
 

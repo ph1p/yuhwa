@@ -92,6 +92,9 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     const r = render(source, { theme });
     const errors = r.diagnostics.filter((d) => d.severity === 'error');
     res.setHeader('content-type', 'image/svg+xml; charset=utf-8');
+    // opened directly, an SVG is a document on this origin: it may style itself, never run script
+    res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('x-yuhwa-format', r.format);
     if (errors.length)
       res.setHeader(

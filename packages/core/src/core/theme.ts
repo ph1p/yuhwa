@@ -601,5 +601,24 @@ export function resolveColor(v: string | undefined, theme: Theme, fallbackLevel:
     return ramp(m[1], lvl in L ? lvl : fallbackLevel);
   }
   void theme;
-  return v;
+  return isSafeCss(v) ? v : undefined;
 }
+
+/**
+ * True when a value can sit inside an SVG attribute or a style rule as is:
+ * any CSS colour or font list passes, quotes, angle brackets, `;`, braces,
+ * `&` and backslashes do not. Colours outside the palette go through this.
+ */
+export const isSafeCss = (v: string): boolean => /^[\w\s#(),.%/+-]*$/.test(v);
+
+/**
+ * True for a link a diagram may carry: http(s), mailto, an anchor or a
+ * relative path. Other schemes (`javascript:`, `data:`, …) run code when the
+ * SVG is inlined in a page. Browsers drop whitespace and control characters
+ * inside a scheme, so the check does too.
+ */
+export const isSafeLink = (v: string): boolean => {
+  const u = v.replace(/[\u0000-\u0020\u007f]/g, '');
+  const scheme = u.match(/^([a-z][a-z0-9+.-]*):/i);
+  return !scheme || ['http', 'https', 'mailto'].includes(scheme[1].toLowerCase());
+};

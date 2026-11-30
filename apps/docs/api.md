@@ -180,19 +180,20 @@ use(myPlugin);
 registry.rows.map((r) => r.kind); // every registered row kind
 ```
 
-| export                                                                                               | contents                                                                                                        |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `use(...plugins)`                                                                                    | registers plugins; a name already registered is skipped                                                         |
-| `registry`                                                                                           | `plugins`, `rows`, `frames` and `panels` (both `Map`s) and `decorations`                                        |
-| `builtins`, `themes`, `charts`, `tables`, `frames`, `footer`, `sequence`, `timeline`, `chart`, `git` | the built-in plugins                                                                                            |
-| `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx`   | plugin types                                                                                                    |
-| `perPass(fn)`                                                                                        | caches a panel's geometry for one layout pass, see [Panel kinds](./guide/plugins#working-out-the-geometry-once) |
-| `recolor(fn)`                                                                                        | an `editPart` for panels whose parts only take a colour                                                         |
-| `renderHead`, `dashFor`, `lineStyle`                                                                 | edge ends and dash patterns, shared with graph edges                                                            |
-| `joinPath(from, rel)`                                                                                | how import paths are resolved, for custom resolvers                                                             |
-| `parseInline`, `segsW`, `renderSegs`, `tspans`                                                       | inline markup helpers for rows                                                                                  |
-| `createTheme(name, keys, base?)`                                                                     | builds a `Theme` from the [theme keys](./guide/themes#your-own-theme), for `use({ themes: [...] })`             |
-| `registerTheme`, `ramp`, `RAMPS`, `ThemeInput`                                                       | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out                               |
+| export                                                                                               | contents                                                                                                               |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `use(...plugins)`                                                                                    | registers plugins; a name already registered is skipped                                                                |
+| `registry`                                                                                           | `plugins`, `rows`, `frames` and `panels` (both `Map`s) and `decorations`                                               |
+| `builtins`, `themes`, `charts`, `tables`, `frames`, `footer`, `sequence`, `timeline`, `chart`, `git` | the built-in plugins                                                                                                   |
+| `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx`   | plugin types                                                                                                           |
+| `perPass(fn)`                                                                                        | caches a panel's geometry for one layout pass, see [Panel kinds](./guide/plugins#working-out-the-geometry-once)        |
+| `recolor(fn)`                                                                                        | an `editPart` for panels whose parts only take a colour                                                                |
+| `renderHead`, `dashFor`, `lineStyle`                                                                 | edge ends and dash patterns, shared with graph edges                                                                   |
+| `joinPath(from, rel)`                                                                                | how import paths are resolved, for custom resolvers                                                                    |
+| `parseInline`, `segsW`, `renderSegs`, `tspans`                                                       | inline markup helpers for rows                                                                                         |
+| `createTheme(name, keys, base?)`                                                                     | builds a `Theme` from the [theme keys](./guide/themes#your-own-theme), for `use({ themes: [...] })`                    |
+| `registerTheme`, `ramp`, `RAMPS`, `ThemeInput`                                                       | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out                                      |
+| `isSafeCss(value)`, `isSafeLink(url)`                                                                | guards for plugin output: a CSS value that cannot leave its attribute, a link that is http(s), mailto, `#` or relative |
 
 ## Text measuring
 

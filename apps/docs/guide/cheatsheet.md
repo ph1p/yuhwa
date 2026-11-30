@@ -64,7 +64,7 @@ worker ..> db: [dashed]
 | `shape`                    | node                   | rounded, box, pill, circle, diamond, hexagon, cylinder, document, note, text ... |
 | `sub`                      | node                   | second, smaller line                                                             |
 | `icon`                     | node                   | an emoji before the label                                                        |
-| `link`                     | node                   | URL; the node becomes clickable                                                  |
+| `link`                     | node                   | http(s), mailto, `#` or relative URL; the node becomes clickable                 |
 | `style`                    | edge, sequence message | solid, dashed, dotted                                                            |
 | `edge-color`, `edge-width` | setting, panel         | default ink and width of edges, messages, Gantt arrows                           |
 | `flow`                     | edge                   | `true` animates the edge                                                         |
