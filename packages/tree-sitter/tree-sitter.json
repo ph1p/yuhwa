@@ -5,7 +5,7 @@
       "camelcase": "Yuhwa",
       "scope": "source.yuhwa",
       "path": ".",
-      "file-types": ["yuhwa"]
+      "file-types": ["yu", "yuhwa"]
     }
   ],
   "metadata": {
