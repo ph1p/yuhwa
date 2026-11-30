@@ -132,9 +132,15 @@ test('quadrant: label placement scales to thousands of points', () => {
   // the default plot size, so the labels pile up on each other
   const pts = Array.from({ length: 8000 }, (_, i) => `P${i}: ${((i * 37) % 1000) / 1000}, ${((i * 91) % 1000) / 1000}`);
   const src = `quadrant q {\n${pts.join('\n')}\n}\n`;
-  const t = performance.now();
-  const r = render(src);
-  assert.deepEqual(r.diagnostics, []);
-  // about 1.4s when every candidate checked every nearby label, about 150ms now
-  assert.ok(performance.now() - t < 700, `${performance.now() - t}ms`);
+  assert.deepEqual(render(src).diagnostics, []);
+  // about 1.4s when every candidate checked every nearby label, about 150ms now;
+  // the fastest of three runs keeps a busy machine (pnpm check) from failing it
+  const ms = Math.min(
+    ...[0, 1, 2].map(() => {
+      const t = performance.now();
+      render(src);
+      return performance.now() - t;
+    }),
+  );
+  assert.ok(ms < 700, `${Math.round(ms)}ms`);
 });
