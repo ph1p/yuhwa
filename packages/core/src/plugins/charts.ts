@@ -18,6 +18,17 @@ const nums = (s: string) =>
     .map(Number)
     .filter((v) => Number.isFinite(v));
 
+/** smallest and largest value; loops, since spreading 100k+ values overflows the stack */
+function extent(values: number[]): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of values) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return [lo, hi];
+}
+
 const toneOf = (c: string | undefined, ctx: RowPaint) => inkColor(c, ctx.theme, ctx.theme.accent);
 
 /** `name [color]: rest`: a palette name, `#hex`, `rgb(…)`, `hsl(…)` or CSS name */
@@ -41,7 +52,7 @@ const bars: RowKind<BarsRow> = {
   measure: (r, { fs }) => ({ w: r.values.length * fs * 0.85, h: fs * 3.4 }),
   render(r, box, ctx) {
     const { fs } = ctx;
-    const max = Math.max(...r.values, 0) || 1;
+    const max = Math.max(extent(r.values)[1], 0) || 1;
     const base = box.y + box.h - fs * 0.35;
     const full = box.h - fs * 0.7;
     const color = toneOf(r.color, ctx);
@@ -71,17 +82,17 @@ const spark: RowKind<SparkRow> = {
   },
   measure: (r, { fs }) => ({ w: Math.max(fs * 8, r.values.length * fs * 0.9), h: fs * 3.2 }),
   render(r, box, ctx) {
-    const v = r.values;
-    if (v.length < 2) return '';
+    if (!r.values.length) return '';
+    // a single value draws a flat line
+    const v = r.values.length === 1 ? [r.values[0], r.values[0]] : r.values;
     const { fs } = ctx;
-    const lo = Math.min(...v);
-    const hi = Math.max(...v);
-    const span = hi - lo || 1;
+    const [lo, hi] = extent(v);
+    // halve before subtracting so -1e308..1e308 does not overflow to Infinity
+    const span = hi / 2 - lo / 2;
     const top = box.y + fs * 0.45;
     const bottom = box.y + box.h - fs * 0.45;
-    const pts = v.map(
-      (y, i) => [box.x + (i / (v.length - 1)) * box.w, bottom - ((y - lo) / span) * (bottom - top)] as const,
-    );
+    const at = (y: number) => (span ? (y / 2 - lo / 2) / span : 0.5);
+    const pts = v.map((y, i) => [box.x + (i / (v.length - 1)) * box.w, bottom - at(y) * (bottom - top)] as const);
     const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)},${f(y)}`).join('');
     const c = toneOf(r.color, ctx);
     const [lx, ly] = pts[pts.length - 1];

@@ -21,6 +21,7 @@ import { cardBlock, type CardBlock } from './card.ts';
 import { parseInline, segsW } from './inline.ts';
 import { registry, type PanelCtx } from './plugin.ts';
 import { AFTER_LAYOUT } from './extend.ts';
+import { collecting } from './guard.ts';
 import { placementOf } from './lint.ts';
 
 export interface LayoutOptions {
@@ -315,7 +316,12 @@ function applySettings(base: Theme, s: Record<string, string>): Theme {
 
 const isHorizontal = (dir: Direction) => dir === 'right' || dir === 'left';
 
+/** place nodes, route edges and size panels; a plugin that throws becomes a diagnostic on `d` */
 export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
+  return collecting(d.diagnostics, () => place(d, opts));
+}
+
+function place(d: Diagram, opts: LayoutOptions): Layout {
   const theme = applySettings(getTheme(opts.theme ?? d.settings.theme, d.themes), d.settings);
   const measure = opts.measure ?? opts.measureFor?.(theme) ?? approxMeasure;
   const dir = (

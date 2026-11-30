@@ -35,6 +35,15 @@ const TYPES = ['bar', 'column', 'line', 'pie', 'donut'] as const;
 const PALETTE = ['blue', 'purple', 'teal', 'amber', 'pink', 'lime', 'orange', 'cyan', 'indigo', 'red', 'green'];
 const ITEM_RE = /^(.+?)(?:\s*\[([^\]]+)\])?\s*:\s*(-?\d+(?:\.\d+)?)\s*%?$/;
 const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
+/** larger values would overflow sums and scaling to Infinity */
+const MAX_VALUE = 1e300;
+
+/** largest of `init` and every value; a loop, since spreading 100k+ values overflows the stack */
+function maxOf(values: Iterable<number>, init: number): number {
+  let m = init;
+  for (const v of values) if (v > m) m = v;
+  return m;
+}
 
 function parseChart(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): ChartData {
   const t = (props.type ?? 'bar') as ChartData['type'];
@@ -45,18 +54,20 @@ function parseChart(body: string[], props: Record<string, string>, warn: (i: num
     if (!line) return;
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const m = core.match(ITEM_RE);
-    if (m)
+    const value = m ? Number(m[3]) : NaN;
+    if (m && !(Math.abs(value) <= MAX_VALUE)) warn(i, `chart: "${m[3].slice(0, 24)}…" is too large a number`);
+    else if (m)
       items.push({
         label: m[1].trim().replace(/^"(.*)"$/, '$1'),
         tone: tail.color ?? parseProps(m[2]).color,
-        value: Number(m[3]),
+        value,
       });
     else warn(i, `chart: cannot read "${line}" (expected "label: number")`);
   });
   return { type: TYPES.includes(t) ? t : 'bar', items };
 }
 
-const fmt = (v: number, unit = '') => `${Math.round(v * 100) / 100}${unit}`;
+const fmt = (v: number, unit = '') => `${Math.abs(v) < 1e15 ? Math.round(v * 100) / 100 : v}${unit}`;
 
 function colorOf(it: Item, i: number, ctx: PanelCtx, multi: boolean): string {
   if (it.tone) return inkColor(it.tone, ctx.theme, ctx.theme.accent);
@@ -68,8 +79,14 @@ const geometry = perPass(function geometry(c: ChartData, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.88;
   const unit = props.unit ?? '';
-  const lw = Math.max(0, ...c.items.map((it) => measure(it.label, fs, 400, theme.mono)));
-  const vw = Math.max(0, ...c.items.map((it) => measure(fmt(it.value, unit), fs, 600, theme.mono)));
+  const lw = maxOf(
+    c.items.map((it) => measure(it.label, fs, 400, theme.mono)),
+    0,
+  );
+  const vw = maxOf(
+    c.items.map((it) => measure(fmt(it.value, unit), fs, 600, theme.mono)),
+    0,
+  );
   const total = c.items.reduce((a, it) => a + Math.max(0, it.value), 0);
   const size = ctx.offsets.size ?? { x: 0, y: 0 };
   const n = Math.max(1, c.items.length);
@@ -106,7 +123,8 @@ const geometry = perPass(function geometry(c: ChartData, ctx: PanelCtx) {
         barMax,
         pitch,
         w: lw + 12 + barMax + 10 + vw,
-        h: c.items.length * pitch - fs * 0.6,
+        // the last bar's centre sits at (n-1)*pitch + 0.7fs; keep 0.7fs below it too
+        h: (c.items.length - 1) * pitch + fs * 1.4,
       };
     }
     default: {
@@ -138,7 +156,11 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
   const out: string[] = [];
   const label = (x: number, y: number, s: string, anchor = 'start', fill = T.node.text, weight = 400, size = fs) =>
     `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}">${esc(s)}</text>`;
-  const max = Math.max(0, ...c.items.map((it) => it.value)) || 1;
+  const max =
+    maxOf(
+      c.items.map((it) => it.value),
+      0,
+    ) || 1;
 
   if (c.type === 'pie' || c.type === 'donut') {
     const cx = box.x + g.r;

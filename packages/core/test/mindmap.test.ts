@@ -66,3 +66,24 @@ test('mindmap: parts, tones and drag handles', () => {
   const moved = render(SRC + 'layout {\n  m:Newsletter 40\n}\n').layout.panels[0];
   assert.ok(moved.box.h > p.box.h);
 });
+
+test('mindmap: thousands of levels deep render without overflowing the stack', () => {
+  const lines = Array.from({ length: 3000 }, (_, i) => ' '.repeat(i + 2) + `n${i}`);
+  const r = render(`mindmap m {\n${lines.join('\n')}\n}\n`);
+  assert.deepEqual(r.diagnostics, []);
+  assert.ok(r.svg.includes('n2999'));
+});
+
+test('mindmap: a bracket that is not props stays part of the text', () => {
+  const src = 'mindmap m {\n  Root\n    See RFC [draft]\n    Beta [green, shape: pill]\n}\n';
+  const root = parse(src).panels[0].data as { children: (MNode & { shape?: string })[] };
+  assert.deepEqual(
+    root.children.map((c) => [c.text, c.tone, c.shape]),
+    [
+      ['See RFC [draft]', undefined, undefined],
+      ['Beta', 'green', 'pill'],
+    ],
+  );
+  assert.match(setPartTone(src, 'm', 'n2', 'red'), /See RFC \[draft\] \[red\]\n/);
+  assert.match(setPartTone(src, 'm', 'Beta', null), /Beta \[shape: pill\]\n/);
+});

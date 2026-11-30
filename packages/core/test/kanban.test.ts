@@ -148,3 +148,33 @@ test('kanban: editPart sets fields, moves, adds and removes', () => {
   assert.deepEqual(k1.values, { text: 'Write docs', column: 'todo', owner: 'ana', priority: 'high' });
   assert.deepEqual(k1.fields!.column, ['todo', 'doing', 'done']);
 });
+
+test('kanban: a blank or invalid limit warns and sets none', () => {
+  for (const v of ['', ' ', 'abc', '-1']) {
+    const src = `kanban k {\n  Todo [limit: ${v}]\n    - a\n}\n`;
+    const d = parse(src);
+    assert.equal(data(src)[0].limit, undefined, v);
+    assert.match(d.diagnostics[0]?.message ?? '', /limit expects a number/, v);
+    assert.doesNotMatch(render(src).svg, />1\/0</);
+  }
+  assert.equal(data('kanban k {\n  Todo [limit: 0]\n}\n')[0].limit, 0);
+  // the editor cannot write one either
+  assert.equal(
+    editPart('kanban k {\n  Todo\n}\n', 'k', { op: 'set', id: 'todo', key: 'limit', value: 'x' }).id,
+    undefined,
+  );
+});
+
+test('kanban: text that would read back as something else is refused', () => {
+  const src = 'kanban k {\n  Todo\n    - b\n  Done\n}\n';
+  const set = (id: string, value: string) => editPart(src, 'k', { op: 'set', id, key: 'text', value });
+  // a column title starting with "- " would turn the column into a card
+  assert.equal(set('todo', '- x').source, src);
+  assert.equal(set('todo', '* x').source, src);
+  // a trailing bracket would become the card's props
+  assert.equal(set('k1', 'b [red]').source, src);
+  assert.equal(set('k1', 'two\nlines').source, src);
+  // plain text still goes through
+  assert.deepEqual(set('k1', 'c [draft'), { source: src.replace('- b', '- c [draft'), id: 'k1' });
+  assert.deepEqual(set('todo', 'Next up'), { source: src.replace('Todo', 'Next up'), id: 'next-up' });
+});

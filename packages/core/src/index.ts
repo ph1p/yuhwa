@@ -138,6 +138,7 @@ export { lint, NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, BOOLS, N
 export { GUIDE } from './core/guide.ts';
 export {
   use,
+  unuse,
   registry,
   perPass,
   recolor,

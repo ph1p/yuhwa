@@ -112,23 +112,6 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
   return out;
 }
 
-/** body index of each point line, in point order */
-function pointLines(body: string[]): number[] {
-  const out: number[] = [];
-  body.forEach((raw, i) => {
-    const line = raw.trim();
-    if (
-      line &&
-      !/^(\/\/|#)/.test(line) &&
-      !AXIS_RE.test(line) &&
-      !Q_RE.test(line) &&
-      POINT_RE.test(splitTrailingProps(line, onlyColor)[0])
-    )
-      out.push(i);
-  });
-  return out;
-}
-
 /** Replace just the numeric tokens, retaining labels, colour, spacing and percent signs. */
 function movePoint(body: string[], q: Quadrant, point: Point, x: number, y: number): string[] | null {
   const out = [...body];
@@ -173,18 +156,52 @@ const geometry = perPass(function geometry(q: Quadrant, ctx: PanelCtx) {
     };
   });
   type Rect = { x: number; y: number; w: number; h: number };
-  const taken: Rect[] = pts.map((p) => ({ x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 }));
+  const taken: Rect[] = [];
+  // a grid over `taken`: each rect sits in the cell of its top left corner, and
+  // a query widens by the largest rect, so it checks each nearby rect once
+  const cell = fs * 2;
+  const grid = new Map<number, Rect[]>();
+  let maxW = 0;
+  let maxH = 0;
+  const take = (a: Rect) => {
+    taken.push(a);
+    maxW = Math.max(maxW, a.w);
+    maxH = Math.max(maxH, a.h);
+    const key = Math.floor(a.x / cell) * 0x100000 + Math.floor(a.y / cell);
+    const list = grid.get(key);
+    if (list) list.push(a);
+    else grid.set(key, [a]);
+  };
+  for (const p of pts) take({ x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 });
   // the quadrant titles sit at the top of each quadrant
   q.q.forEach((t, k) => {
     if (!t.text) return;
     const w = segsW(parseInline(t.text), fs, theme.mono, measure, 700);
     const cx = k === 0 || k === 3 ? S * 0.75 : S * 0.25;
     const cy = k < 2 ? fs * 1.1 : S / 2 + fs * 1.1;
-    taken.push({ x: cx - w / 2, y: cy - fs * 0.6, w, h: fs * 1.2 });
+    take({ x: cx - w / 2, y: cy - fs * 0.6, w, h: fs * 1.2 });
   });
-  const overlap = (a: Rect, b: Rect) =>
-    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
-    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  /** overlap of `c` with everything taken; stops once it reaches `limit` */
+  const covered = (c: Rect, limit: number) => {
+    let sum = 0;
+    const x1 = Math.floor((c.x + c.w) / cell);
+    const y0 = Math.floor((c.y - maxH) / cell);
+    const y1 = Math.floor((c.y + c.h) / cell);
+    for (let cx = Math.floor((c.x - maxW) / cell); cx <= x1; cx++)
+      for (let cy = y0; cy <= y1; cy++) {
+        const list = grid.get(cx * 0x100000 + cy);
+        if (!list) continue;
+        for (const t of list) {
+          const ow = Math.min(c.x + c.w, t.x + t.w) - Math.max(c.x, t.x);
+          if (ow <= 0) continue;
+          const oh = Math.min(c.y + c.h, t.y + t.h) - Math.max(c.y, t.y);
+          if (oh <= 0) continue;
+          sum += ow * oh;
+          if (sum >= limit) return sum;
+        }
+      }
+    return sum;
+  };
   const g = r + 4;
   const labels: Rect[] = q.points.map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
   const order = q.points.map((_, i) => i).sort((a, b) => pts[a].x - pts[b].x || pts[a].y - pts[b].y);
@@ -206,11 +223,14 @@ const geometry = perPass(function geometry(q: Quadrant, ctx: PanelCtx) {
     let bestScore = Infinity;
     for (const c of cands) {
       const out = Math.max(0, -c.x) + Math.max(0, c.x + c.w - S) + Math.max(0, -c.y) + Math.max(0, c.y + c.h - S);
-      const score = taken.reduce((a, t) => a + overlap(c, t), 0) + out * h * 4;
+      // a candidate is taken only when it beats the best by 0.01; stop counting once it cannot
+      const limit = bestScore - 0.01 - out * h * 4;
+      if (limit <= 0) continue;
+      const score = covered(c, limit) + out * h * 4;
       if (score < bestScore - 0.01) [best, bestScore] = [c, score];
     }
     labels[i] = best;
-    taken.push(best);
+    take(best);
   }
   return { fs, lfs, S, left, bottom, r, pts, labels, w: left + S, h: S + bottom };
 });
@@ -298,7 +318,7 @@ export const quadrantKind: PanelKind<Quadrant> = {
         const s = tone ? ` [${tone}]` : '';
         return [...body, `q${qm[1]}${s}:`];
       }
-    } else i = pointLines(body)[q.points.findIndex((p) => p.id === id)];
+    } else i = q.points.find((p) => p.id === id)?.line;
     if (i === undefined) return null;
     const out = [...body];
     out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);

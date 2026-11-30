@@ -70,6 +70,13 @@ const indent = (l: string) => l.match(/^\s*/)![0].length;
 const skip = (l: string) => !l.trim();
 const CARD = /^[-*]\s+/;
 
+/** a WIP limit, or undefined when blank or not a number of 0 or more */
+function readLimit(v: string | undefined): number | undefined {
+  if (v === undefined || !v.trim()) return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
 function parseKanban(body: string[], _props: Props, warn: (i: number, msg: string) => void): Column[] {
   const cols: Column[] = [];
   const base = Math.min(...body.filter((l) => !skip(l)).map(indent));
@@ -115,8 +122,9 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
     close(card, prev + 1);
     close(cols[cols.length - 1], prev + 1);
     const { text, props } = split(line);
-    const limit = props.limit !== undefined ? Number(props.limit) : undefined;
-    if (limit !== undefined && !(limit >= 0)) warn(i, `kanban: limit expects a number, got "${props.limit}"`);
+    const limit = readLimit(props.limit);
+    if (props.limit !== undefined && limit === undefined)
+      warn(i, `kanban: limit expects a number of 0 or more, got "${props.limit}"`);
     let id = slug(text);
     if (!id || seen.has(id) || /^[ck]\d+$/.test(id)) id = `c${cols.length + 1}`;
     seen.add(id);
@@ -126,7 +134,7 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
       end: -1,
       title: text,
       tone: props.color,
-      limit: limit! >= 0 ? limit : undefined,
+      limit,
       cards: [],
     });
     card = undefined;
@@ -197,14 +205,25 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       }
       const ok = key === 'text' || key === 'color' || (card ? CARD_KEYS : ['limit']).includes(key);
       if (!ok) return null;
+      if (value && /[\r\n]/.test(value)) return null;
+      if (key === 'limit' && value && readLimit(value) === undefined) return null;
+      const text = key === 'text' ? value?.trim() : undefined;
       const out = [...body];
-      out[part.start] = rewrite(body[part.start], (text, p) => {
-        if (key === 'text') return value?.trim() || text;
+      out[part.start] = rewrite(body[part.start], (t, p) => {
+        if (key === 'text') return text || t;
         if (value === null || value === '') delete p[key];
         else p[key] = value;
-        return text;
+        return t;
       });
-      return done(out, here);
+      const change = done(out, here);
+      // text that would read back as something else (`- x` turns a column into a card,
+      // `b [red]` into a colour) is refused rather than written
+      if (text) {
+        const c = parseKanban(out, {}, () => {})[here[0]];
+        const now = here[1] === undefined ? c?.title : c?.cards[here[1]]?.text;
+        if (now !== text) return null;
+      }
+      return change;
     }
     case 'up':
     case 'down': {

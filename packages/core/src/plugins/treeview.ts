@@ -29,12 +29,15 @@
  * in `/` only folders). The entry's own props win over a rule's.
  *
  * Header options: `icons: color | mono | emoji | none`, `lines: solid |
- * dashed | dotted | none`, `sort: none | name | folders`, `notes: column |
- * inline`, `chevrons`, `rows: plain | striped`, `spacing: compact | normal |
- * relaxed`, `slashes: true | false`, `compact` (folds single-folder chains),
- * `counts: collapsed | all | none`, `marks: letter | dot | none`, `rollup`,
- * `depth: N`, `indent: N`, and the colours `folder-color`, `line-color`,
- * `highlight-color`, `badge-color`, `note-color`.
+ * rounded | dashed | dotted | none`, `sort: none | name | folders`,
+ * `notes: column | inline`, `chevrons`, `rows: plain | striped`,
+ * `spacing: compact | normal | relaxed` (the row height), `slashes: true |
+ * false`, `compact` (folds a folder whose only child is a folder into one
+ * `a/b/` row), `counts: collapsed | all | none`, `marks: letter | dot |
+ * none`, `rollup`, `depth: N`, `indent: N`, and the colours `folder-color`,
+ * `line-color`, `highlight-color`, `badge-color`, `note-color`. The panel's
+ * `edge-color` and `edge-width` draw the guide lines, and `radius` also
+ * rounds the highlight.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
@@ -63,6 +66,8 @@ export interface TreeEntry {
   type?: 'folder' | 'file';
   /** body line of the entry */
   line: number;
+  /** where the entry's own ` [props]` sit in its body line, leading space included */
+  propSpan?: [number, number];
   children: TreeEntry[];
 }
 
@@ -110,7 +115,7 @@ const MATCH = /^match\s+(\S+)\s+\[([^\]]*)\]\s*$/;
 const ELLIPSIS = /^(?:\.{3}|…)$/;
 
 interface Rule {
-  re: RegExp;
+  re: Glob;
   /** the glob has a `/` inside: match the path, not the name */
   path: boolean;
   /** the glob ends in `/`: folders only */
@@ -121,31 +126,120 @@ interface Rule {
   hits: number;
 }
 
-/** `*`, `**`, `?` and `{a,b}` as a regex over a name or a `/` path */
-export function globToRegExp(glob: string): RegExp {
-  let re = '';
-  let braces = 0;
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === '*') {
-      if (glob[i + 1] === '*') {
-        i++;
-        if (glob[i + 1] === '/') {
+/** a compiled glob: `test` is true when the whole name or path matches */
+export interface Glob {
+  test(s: string): boolean;
+}
+
+// one NFA state: a character, any character but `/`, any character, or a fork
+type GlobState =
+  | { k: 'char'; c: string; next: number }
+  | { k: 'seg'; next: number }
+  | { k: 'any'; next: number }
+  | { k: 'split'; outs: number[] }
+  | { k: 'end' };
+
+/**
+ * `*`, `**`, `?` and `{a,b}` over a name or a `/` path, case-insensitive:
+ * `*` and `?` stay inside one segment, `**` crosses `/`, and `**` right
+ * before a `/` may also match nothing. Run as a state set, not a backtracking regex, so it is linear in
+ * the name whatever the glob.
+ */
+export function compileGlob(glob: string): Glob {
+  const states: GlobState[] = [];
+  const add = (st: GlobState) => states.push(st) - 1;
+  // fragments are built back to front: each item gets the state after it
+  type Item =
+    | { t: 'lit'; c: string }
+    | { t: '?' }
+    | { t: '*' }
+    | { t: '**' }
+    | { t: '**/' }
+    | { t: 'alt'; alts: Item[][] };
+  let i = 0;
+  const seq = (inBraces: boolean): Item[][] => {
+    const alts: Item[][] = [[]];
+    while (i < glob.length) {
+      const c = glob[i++];
+      const cur = alts[alts.length - 1];
+      if (c === '*') {
+        if (glob[i] === '*') {
           i++;
-          re += '(?:.*/)?';
-        } else re += '.*';
-      } else re += '[^/]*';
-    } else if (c === '?') re += '[^/]';
-    else if (c === '{') {
-      braces++;
-      re += '(?:';
-    } else if (c === '}' && braces) {
-      braces--;
-      re += ')';
-    } else if (c === ',' && braces) re += '|';
-    else re += c.replace(/[.+^$()|[\]\\{}]/g, '\\$&');
-  }
-  return new RegExp(`^${re + ')'.repeat(braces)}$`, 'i');
+          if (glob[i] === '/') {
+            i++;
+            cur.push({ t: '**/' });
+          } else cur.push({ t: '**' });
+        } else cur.push({ t: '*' });
+      } else if (c === '?') cur.push({ t: '?' });
+      else if (c === '{') cur.push({ t: 'alt', alts: seq(true) });
+      else if (c === '}' && inBraces) return alts;
+      else if (c === ',' && inBraces) alts.push([]);
+      else cur.push({ t: 'lit', c: c.toLowerCase() });
+    }
+    // an unclosed `{` runs to the end
+    return alts;
+  };
+  const build = (items: Item[], next: number): number => {
+    for (let k = items.length - 1; k >= 0; k--) {
+      const it = items[k];
+      if (it.t === 'lit') next = add({ k: 'char', c: it.c, next });
+      else if (it.t === '?') next = add({ k: 'seg', next });
+      else if (it.t === '*' || it.t === '**') {
+        const fork = add({ k: 'split', outs: [] });
+        const loop = add({ k: it.t === '*' ? 'seg' : 'any', next: fork });
+        (states[fork] as { outs: number[] }).outs.push(loop, next);
+        next = fork;
+      } else if (it.t === '**/') {
+        // (.*/)?: skip, or any run that ends in `/`
+        const inner = add({ k: 'split', outs: [] });
+        const loop = add({ k: 'any', next: inner });
+        const slash = add({ k: 'char', c: '/', next });
+        (states[inner] as { outs: number[] }).outs.push(loop, slash);
+        next = add({ k: 'split', outs: [inner, next] });
+      } else next = add({ k: 'split', outs: it.alts.map((a) => build(a, next)) });
+    }
+    return next;
+  };
+  const top = seq(false);
+  const start = build(top.length > 1 ? [{ t: 'alt', alts: top }] : top[0], add({ k: 'end' }));
+  // the states reachable from `from` without reading a character
+  const close = (from: number[]): Set<number> => {
+    const seen = new Set<number>();
+    const todo = [...from];
+    while (todo.length) {
+      const n = todo.pop()!;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const st = states[n];
+      if (st.k === 'split') todo.push(...st.outs);
+    }
+    return seen;
+  };
+  const first = close([start]);
+  return {
+    test(s: string) {
+      let cur = first;
+      const low = s.toLowerCase();
+      for (let k = 0; k < low.length; k++) {
+        const ch = low[k];
+        const next: number[] = [];
+        for (const n of cur) {
+          const st = states[n];
+          if (st.k === 'split' || st.k === 'end') continue;
+          if (st.k === 'char' ? st.c === ch : st.k === 'seg' ? ch !== '/' : true) next.push(st.next);
+        }
+        if (!next.length) return false;
+        cur = close(next);
+      }
+      for (const n of cur) if (states[n].k === 'end') return true;
+      return false;
+    },
+  };
+}
+
+/** `s` with every closed `[...]` blanked out, so a `: ` inside props is not a note */
+function outsideBrackets(s: string): string {
+  return s.replace(/\[[^\]]*\]/g, (m) => 'x'.repeat(m.length));
 }
 
 const bare = (text: string) => text.replace(/\/$/, '');
@@ -173,7 +267,7 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       checkProps(props, (m) => warn(i, m));
       const glob = rule[1];
       rules.push({
-        re: globToRegExp(bare(glob)),
+        re: compileGlob(bare(glob)),
         path: bare(glob).includes('/'),
         folders: glob.endsWith('/'),
         props,
@@ -187,18 +281,22 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
     let rest = raw.slice(prefix.length);
     const bullet = rest.match(BULLET);
     if (bullet) rest = rest.slice(bullet[0].length);
+    // where `rest` starts in the raw line, for the props span
+    const base = raw.length - rest.trimStart().length;
     rest = rest.trim();
     if (!rest || TREE_SUMMARY.test(rest)) return;
     const indent = (prefix + (bullet?.[0] ?? '')).replace(/\t/g, '  ').length;
 
     let props: Props = {};
+    let propSpan: [number, number] | undefined;
     const pm = rest.match(TRAILING_PROPS);
     if (pm) {
       props = parseProps(pm[1]);
+      propSpan = [base + pm.index!, base + rest.length];
       rest = rest.slice(0, pm.index).trimEnd();
     }
     let note: string | undefined;
-    const nm = rest.match(NOTE);
+    const nm = outsideBrackets(rest).match(NOTE);
     if (nm && nm.index! > 0) {
       note = rest.slice(nm.index! + nm[0].length).trim() || undefined;
       rest = rest.slice(0, nm.index).trimEnd();
@@ -206,11 +304,13 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       const hp = rest.match(TRAILING_PROPS);
       if (hp && !pm) {
         props = parseProps(hp[1]);
+        propSpan = [base + hp.index!, base + rest.length];
         rest = rest.slice(0, hp.index).trimEnd();
       }
     }
     checkProps(props, (m) => warn(i, m));
     const node: TreeEntry = { text: rest, collapsed: false, highlight: false, dim: false, line: i, children: [] };
+    if (propSpan) node.propSpan = propSpan;
     own.set(node, { props, note });
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
     (stack.length ? stack[stack.length - 1].node.children : roots).push(node);
@@ -472,6 +572,7 @@ function rollupOf(n: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> 
 }
 
 const ICONS = ['color', 'mono', 'emoji', 'none'] as const;
+const LINES = ['solid', 'rounded', 'dashed', 'dotted', 'none'] as const;
 const SORTS = ['none', 'name', 'folders'] as const;
 const COUNTS = ['collapsed', 'all', 'none'] as const;
 const MARKS = ['letter', 'dot', 'none'] as const;
@@ -635,13 +736,16 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   const bands: string[] = [];
   const guides: string[] = [];
   const out: string[] = [];
-  const lines = pick(props.lines, ['solid', 'dashed', 'dotted', 'none'] as const, 'solid');
+  const lines = pick(props.lines, LINES, LINES[0]);
   const ink = (c: string | undefined, fallback: string) => (c ? inkColor(c, T, fallback) : fallback);
   const guide = ink(colorProp(props['line-color']), T.edge.stroke);
   const highlightTone = colorProp(props['highlight-color']);
   const badgeTone = colorProp(props['badge-color']) ?? 'blue';
   const noteInk = ink(colorProp(props['note-color']), T.node.sub);
-  const guideStyle = `fill="none" stroke="${guide}" stroke-width="1" stroke-opacity="0.55"${dash(lines)}`;
+  // the theme carries the panel's edge-width; without one the guides stay hairlines
+  const guideW = props['edge-width'] ? T.edgeWidth : 1;
+  const guideStyle = `fill="none" stroke="${guide}" stroke-width="${f(guideW)}" stroke-opacity="0.55"${dash(lines)}${lines === 'rounded' ? ' stroke-linejoin="round"' : ''}`;
+  const bandR = Math.min(num(props.radius) ?? T.radius, (g.rowH - 2) / 2);
   const bandX = f(X(-g.fs * 0.35));
   const bandW = f(g.w + g.fs * 0.7);
 
@@ -653,7 +757,7 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
       const tone = n.tone ?? highlightTone;
       const tc = tone ? T.tone(tone) : undefined;
       bands.push(
-        `<rect x="${bandX}" y="${f(Y(r.y + 1))}" width="${bandW}" height="${f(g.rowH - 2)}" rx="${f(Math.min(T.radius, g.rowH / 3))}" fill="${tc?.fill ?? T.accent}"${tc ? '' : ' fill-opacity="0.14"'}/>`,
+        `<rect x="${bandX}" y="${f(Y(r.y + 1))}" width="${bandW}" height="${f(g.rowH - 2)}" rx="${f(props.radius ? bandR : Math.min(T.radius, g.rowH / 3))}" fill="${tc?.fill ?? T.accent}"${tc ? '' : ' fill-opacity="0.14"'}/>`,
       );
     } else if (props.rows === 'striped' && k % 2 === 1)
       bands.push(
@@ -666,7 +770,13 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
       const tick = Math.max(px, r.x - g.fs * 0.2);
       if (r.last) {
         const top = r.parent.y + g.rowH / 2 + (g.iconW ? g.iconW / 2 + g.fs * 0.1 : g.fs * 0.5);
-        guides.push(`<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
+        // rounded: the elbow turns on a quarter curve instead of a corner
+        const rr = lines === 'rounded' ? Math.min(g.fs * 0.45, tick - px, cy - top) : 0;
+        guides.push(
+          rr > 0
+            ? `<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy - rr))}Q${f(X(px))},${f(Y(cy))} ${f(X(px + rr))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`
+            : `<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`,
+        );
       } else guides.push(`<path d="M${f(X(px))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
     }
 
@@ -766,7 +876,7 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
     'treeview id "Title" [icons: color] { match *.test.ts [dim]\\n  src/\\n  index.ts: entry\\n  util.ts [modified] }',
   options: {
     icons: [...ICONS],
-    lines: ['solid', 'dashed', 'dotted', 'none'],
+    lines: [...LINES],
     sort: [...SORTS],
     notes: ['column', 'inline'],
     chevrons: ['true', 'false'],
@@ -806,11 +916,13 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
     const n = all[entryParts(all).indexOf(id)];
     if (!n) return null;
     const out = [...body];
+    // only the span the parser read the props from is rewritten; without one they go at the end
     const line = body[n.line];
-    const m = line.match(TRAILING_PROPS);
+    const [from, to] = n.propSpan ?? [line.trimEnd().length, line.trimEnd().length];
+    const m = line.slice(from, to).match(/\[([^\]]*)\]/);
     const { color: _, ...rest } = m ? parseProps(m[1]) : {};
     const props = serializeProps(tone ? { color: tone, ...rest } : rest);
-    out[n.line] = (m ? line.slice(0, m.index) : line.trimEnd()) + (props ? ` [${props}]` : '');
+    out[n.line] = line.slice(0, from) + (props ? ` [${props}]` : '') + line.slice(to);
     return out;
   }),
 };

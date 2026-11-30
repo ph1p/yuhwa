@@ -6,6 +6,8 @@ import { GRID, GROUP_PAD, PANEL_PAD, panelHead, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
 import { parseInline, plain, tspans } from './inline.ts';
 import { registry } from './plugin.ts';
+import { collecting } from './guard.ts';
+import { num } from './style.ts';
 import type { Measure } from './measure.ts';
 import { isSafeLink } from './theme.ts';
 
@@ -53,7 +55,12 @@ function describe(d: Diagram): string {
   return [sub, graph].filter(Boolean).join('. ');
 }
 
+/** the SVG for a laid out diagram; a plugin that throws becomes a diagnostic on `d` */
 export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): string {
+  return collecting(d.diagnostics, () => draw(d, L, opts));
+}
+
+function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   const T = L.theme;
   const id = opts.idPrefix ?? `yuhwa${(counter++).toString(36)}`;
   const B = L.bounds;
@@ -126,7 +133,7 @@ export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): stri
   }
   for (const dc of L.decor ?? []) {
     const dec = registry.decorations.find((x) => x.name === dc.name);
-    if (dec) out.push(dec.render(dc.value, dc.area, T, { pad: parseFloat(d.settings.padding) || 24, bounds: B, d }));
+    if (dec) out.push(dec.render(dc.value, dc.area, T, { pad: num(d.settings.padding, 24), bounds: B, d }));
   }
 
   out.push('<g class="groups">');
@@ -140,7 +147,7 @@ export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): stri
   out.push('</g>');
   if (L.panels?.length)
     out.push(
-      `<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadow ? `${id}-sh` : null)).join('')}</g>`,
+      `<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadow ? `${id}-sh` : null, id)).join('')}</g>`,
     );
   out.push('</svg>');
   let svg = out.join('');
@@ -148,7 +155,13 @@ export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): stri
   return svg;
 }
 
-function renderPanel(p: LaidPanel, L: Layout, measure: RenderOptions['measure'], shadow: string | null): string {
+function renderPanel(
+  p: LaidPanel,
+  L: Layout,
+  measure: RenderOptions['measure'],
+  shadow: string | null,
+  id: string,
+): string {
   const base = L.theme;
   const kind = registry.panels.get(p.decl.kind);
   if (!kind) return '';
@@ -166,6 +179,7 @@ function renderPanel(p: LaidPanel, L: Layout, measure: RenderOptions['measure'],
       `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(T.fontSize * 1.05)}" font-weight="650" fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), { text: s.text, sub: T.node.sub, stroke: T.node.stroke }, T)}</text>`,
     );
   // layout's ctx, so the plugin's per-pass geometry is reused
+  p.ctx.idPrefix = `${id}-${p.decl.id}`;
   out.push(kind.render(p.decl.data, p.inner, !measure || measure === p.ctx.measure ? p.ctx : { ...p.ctx, measure }));
   out.push('</g>');
   return out.join('');

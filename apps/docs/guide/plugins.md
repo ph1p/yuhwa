@@ -104,7 +104,14 @@ web "Web" -> api "API" -> db "DB" [cylinder]
 ## Writing a plugin
 
 A plugin is a plain object passed to `use`. Registering the same `name` twice
-does nothing, so `use` is safe to call from several modules.
+does nothing, so `use` is safe to call from several modules. `unuse(name)`
+removes a plugin again and restores whatever it replaced.
+
+`render` never throws, and neither do your plugin's functions inside it: an
+exception becomes an error diagnostic (`plugin "dots": render failed: …`) and
+the call falls back to drawing nothing. A plugin that registers a panel,
+statement, shape, marker, frame or row kind another plugin already owns
+replaces it, with a `console.warn`.
 
 ```ts
 import { use, render, type YuhwaPlugin, type RowKind } from 'yuhwa';
@@ -248,6 +255,10 @@ const steps: PanelKind<string[]> = {
 Keep part names stable when the data changes. Prefer names the user wrote
 (an id, a tag) over positions.
 
+SVG ids (patterns, gradients, clip paths) must be unique on the page, which may
+hold several diagrams. Start them with `ctx.idPrefix`, which is different for
+every panel of every diagram.
+
 #### Working out the geometry once
 
 `measure`, `render` and `handles` usually need the same positions. Layout
@@ -381,7 +392,8 @@ marker names are accepted by `shape`, `head` and `tail` without a warning.
 ### Hooks
 
 `transform`, `afterLayout` and `postRender` run on every render, in the order
-plugins were registered.
+plugins were registered. `transform` runs once per diagram, after its imports
+are merged in.
 
 ```ts
 use({

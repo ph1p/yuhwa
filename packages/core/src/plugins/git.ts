@@ -190,9 +190,17 @@ function laneColor(g: Graph, lane: number, ctx: PanelCtx): string {
  */
 function commitParts(g: Graph): string[] {
   const seen = new Set(g.branches.map((b) => b.name));
-  return g.commits.map((c, i) => {
-    let k = c.id ?? c.tags[0];
-    if (!k || seen.has(k) || /\s/.test(k)) k = `c${i + 1}`;
+  // ids and tags first, so a `c<n>` fallback never takes one a commit names
+  const out = g.commits.map((c) => {
+    const k = c.id ?? c.tags[0];
+    if (!k || seen.has(k) || /\s/.test(k)) return '';
+    seen.add(k);
+    return k;
+  });
+  return out.map((k, i) => {
+    if (k) return k;
+    k = `c${i + 1}`;
+    for (let n = 2; seen.has(k); n++) k = `c${i + 1}-${n}`;
     seen.add(k);
     return k;
   });

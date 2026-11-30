@@ -63,7 +63,9 @@ export const plain = (segs: Seg[]): string => segs.map((x) => x.text).join('');
 
 /** Remove the common leading whitespace of the non-empty lines. */
 export function dedent(lines: string[]): string[] {
-  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^[ \t]*/)![0].length));
+  // a loop, not Math.min(...): a spread of 100k+ lines overflows the stack
+  let ind = Infinity;
+  for (const l of lines) if (l.trim()) ind = Math.min(ind, l.match(/^[ \t]*/)![0].length);
   const cut = Number.isFinite(ind) ? ind : 0;
   while (lines.length && !lines[0].trim()) lines.shift();
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();

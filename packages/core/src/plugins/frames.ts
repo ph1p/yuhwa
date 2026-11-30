@@ -42,7 +42,7 @@ const browser: FrameKind = {
     const sub = fs * 0.78;
     const pill =
       x1 - x0 > fs * 3
-        ? `<rect x="${f(x0)}" y="${f(py)}" width="${f(x1 - x0)}" height="${f(ph)}" rx="${f(ph / 2)}" fill="${theme.background}" stroke="${col.stroke}" stroke-width="1"/>` +
+        ? `<rect x="${f(x0)}" y="${f(py)}" width="${f(x1 - x0)}" height="${f(ph)}" rx="${f(ph / 2)}" fill="${theme.background === 'none' ? theme.node.fill : theme.background}" stroke="${col.stroke}" stroke-width="1"/>` +
           (arg ? textEl(x0 + fs * 0.7, b.y + h / 2, sub, col.sub, esc(arg)) : '')
         : '';
     return `<g class="frame">${bar(b, fs, radius, col.stroke, theme.dark)}${pill}</g>`;

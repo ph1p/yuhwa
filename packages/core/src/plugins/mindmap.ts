@@ -16,6 +16,7 @@
  * Markdown outline pastes as is. A trailing `[color]` colours a node and its
  * subtree; branches without one take the next colour of the palette. A
  * trailing `[shape: box | pill | plain | circle]` overrides the node's look.
+ * A bracket with any other key (`See RFC [draft]`) stays part of the text.
  *
  * Header options: `layout: both | right | left | down` (default both),
  * `colors: branches | mono`.
@@ -27,9 +28,9 @@
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
-import { parseProps, serializeProps } from '../core/parse.ts';
+import { serializeProps, splitTrailingProps } from '../core/parse.ts';
 import { f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
-import type { Theme } from '../core/theme.ts';
+import { isColor, type Theme } from '../core/theme.ts';
 
 interface MNode {
   text: string;
@@ -43,10 +44,14 @@ interface MNode {
 type Shape = 'box' | 'pill' | 'plain' | 'circle';
 const SHAPES = ['box', 'pill', 'plain', 'circle'];
 const PALETTE = ['blue', 'green', 'amber', 'purple', 'pink', 'teal', 'orange', 'indigo', 'cyan', 'red', 'lime'];
-const NODE_RE = /^(?:[-*+]\s+)?(.*?)(?:\s*\[([^\]]*)\])?$/;
+const BULLET = /^[-*+]\s+/;
 
-/** `[pink, shape: plain]`, `[#f80]`, `[color: rgb(0, 120, 200)]` */
-const readProps = (s: string | undefined): Record<string, string> => parseProps(s ?? '');
+/** `[pink, shape: plain]`, `[#f80]`, `[color: rgb(0, 120, 200)]`; any other bracket is text */
+const isTail = (p: Record<string, string>): boolean => {
+  const keys = Object.keys(p);
+  return keys.length > 0 && keys.every((k) => k === 'color' || k === 'shape') && (!p.color || isColor(p.color));
+};
+const splitNode = (line: string): [string, Record<string, string>] => splitTrailingProps(line, isTail);
 
 function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: string) => void): MNode | null {
   let root: MNode | null = null;
@@ -56,11 +61,10 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
     const line = raw.trim();
     if (!line) return;
     let indent = raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;
-    const m = line.match(NODE_RE)!;
-    const p = readProps(m[2]);
+    const [text, p] = splitNode(line.replace(BULLET, ''));
     if (p.shape && !SHAPES.includes(p.shape))
       warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
-    const node: MNode = { text: m[1].trim(), tone: p.color, shape: p.shape, line: i, children: [] };
+    const node: MNode = { text: text.trim(), tone: p.color, shape: p.shape, line: i, children: [] };
     if (!node.text) return warn(i, 'mindmap: a node needs some text');
     if (!root) {
       root = node;
@@ -79,12 +83,20 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
   return root;
 }
 
-/** every node in reading order */
-function walk(n: MNode, out: MNode[] = []): MNode[] {
-  out.push(n);
-  for (const c of n.children) walk(c, out);
+/** every node in reading order (no recursion: a map can be thousands of levels deep) */
+function walk(root: MNode): MNode[] {
+  const out: MNode[] = [];
+  const todo = [root];
+  while (todo.length) {
+    const n = todo.pop()!;
+    out.push(n);
+    for (let k = n.children.length - 1; k >= 0; k--) todo.push(n.children[k]);
+  }
   return out;
 }
+
+const minOf = (xs: number[]) => xs.reduce((a, b) => Math.min(a, b), Infinity);
+const maxOf = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), -Infinity);
 
 function nodeParts(nodes: MNode[]): string[] {
   const counts = new Map<string, number>();
@@ -121,9 +133,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const parts = nodeParts(nodes);
   const partOf = new Map(nodes.map((n, i) => [n, parts[i]]));
 
-  // sizes first
+  // sizes first, parents before children
   const placed = new Map<MNode, Placed>();
-  const size = (n: MNode, depth: number, color: string | undefined, parent?: Placed) => {
+  const size = (n: MNode, depth: number, color: string | undefined, parent?: Placed): Placed => {
     const shape = (
       SHAPES.includes(n.shape ?? '') ? n.shape : depth === 0 ? 'pill' : depth === 1 ? 'box' : 'plain'
     ) as Shape;
@@ -150,11 +162,15 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
       parent,
     };
     placed.set(n, p);
-    n.children.forEach((c, k) =>
-      size(c, depth + 1, c.tone ?? (depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : p.color), p),
-    );
+    return p;
   };
   size(root, 0, root.tone);
+  for (const n of nodes) {
+    const p = placed.get(n)!;
+    n.children.forEach((c, k) =>
+      size(c, p.depth + 1, c.tone ?? (p.depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : p.color), p),
+    );
+  }
 
   // room a drag added before a node among its siblings
   const gapOf = (depth: number) => (down ? fs * 0.8 : depth <= 1 ? fs * 0.9 : fs * 0.35);
@@ -163,17 +179,17 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   // extent of a subtree across the stacking axis
   const across = (p: Placed) => (down ? p.w : p.h);
   const ext = new Map<MNode, number>();
-  const extent = (n: MNode, list = n.children): number => {
+  /** extent of `list` (children of `n`, all already measured) stacked next to each other */
+  const extent = (n: MNode, list: MNode[]): number => {
     const p = placed.get(n)!;
     let sum = 0;
     list.forEach((c, k) => {
-      sum += extent(c) + (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
+      sum += ext.get(c)! + (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
     });
-    const e = Math.max(across(p), sum);
-    if (list === n.children) ext.set(n, e);
-    return e;
+    return Math.max(across(p), sum);
   };
-  extent(root);
+  // children before parents
+  for (let i = nodes.length - 1; i >= 0; i--) ext.set(nodes[i], extent(nodes[i], nodes[i].children));
 
   // root children: split between the sides by extent so both halves balance
   const kids = root.children;
@@ -195,7 +211,8 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   }
 
   const reach = (depth: number) => (down ? fs * 1.9 : depth === 0 ? fs * 2.6 : fs * 1.7);
-  // lay out `list` below/next to parent `p`, centred on its middle
+  // lay out `list` below/next to parent `p`, centred on its middle, then their children
+  const todo: [Placed, MNode[], number][] = [];
   const place = (p: Placed, list: MNode[], side: number) => {
     const total = extent(p.node, list);
     const mid = down ? p.x + p.w / 2 : p.y + p.h / 2;
@@ -213,16 +230,16 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
         q.x = side > 0 ? p.x + p.w + reach(p.depth) : p.x - reach(p.depth) - q.w;
       }
       at += e;
-      place(q, c.children, side);
+      todo.push([q, c.children, side]);
     });
   };
   const r = placed.get(root)!;
-  place(r, right, 1);
-  place(r, left, -1);
+  todo.push([r, right, 1], [r, left, -1]);
+  while (todo.length) place(...todo.pop()!);
 
   const all = nodes.map((n) => placed.get(n)!);
-  const x0 = Math.min(...all.map((p) => p.x));
-  const y0 = Math.min(...all.map((p) => p.y));
+  const x0 = minOf(all.map((p) => p.x));
+  const y0 = minOf(all.map((p) => p.y));
   for (const p of all) {
     p.x -= x0;
     p.y -= y0;
@@ -230,8 +247,8 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   return {
     all,
     down,
-    w: Math.max(...all.map((p) => p.x + p.w)),
-    h: Math.max(...all.map((p) => p.y + p.h)),
+    w: maxOf(all.map((p) => p.x + p.w)),
+    h: maxOf(all.map((p) => p.y + p.h)),
   };
 });
 
@@ -324,11 +341,10 @@ export const mindmapKind: PanelKind<MNode | null> = {
     const n = nodes[nodeParts(nodes).indexOf(id)];
     if (!n) return null;
     const out = [...body];
-    const line = body[n.line];
-    const m = line.match(/\s*\[([^\]]*)\]\s*$/);
-    const { color: _, ...rest } = readProps(m?.[1]);
+    // only a props tail is replaced; a bracket that is text stays put
+    const [head, { color: _, ...rest }] = splitNode(body[n.line]);
     const props = serializeProps(tone ? { color: tone, ...rest } : rest);
-    out[n.line] = (m ? line.slice(0, m.index) : line.trimEnd()) + (props ? ` [${props}]` : '');
+    out[n.line] = head.trimEnd() + (props ? ` [${props}]` : '');
     return out;
   }),
   handles(root, box, ctx) {

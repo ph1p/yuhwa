@@ -100,7 +100,7 @@ test('gantt: progress, owners, notes and the today tag', () => {
   assert.match(r.svg, /7d · 40%/);
   assert.match(r.svg, /today · Jan 8/);
   // the open part of an active bar is hatched
-  assert.match(r.svg, /<pattern id="mg-hatch-/);
+  assert.match(r.svg, /<pattern id="[^"]*-hatch-/);
   assert.match(render(src.replace('today: 2025-01-08', 'notes: dates')).svg, /Jan 6 – Jan 13/);
   assert.doesNotMatch(render(src.replace('today: 2025-01-08', 'notes: none')).svg, /7d · /);
 });
@@ -144,4 +144,50 @@ test('gantt: grid, summary and density options', () => {
   const ticks = (opts: string) => (r(opts).svg.match(/<path d="M[\d.]+,[\d.]+V[\d.]+"/g) ?? []).length;
   assert.ok(ticks('grid: none') < ticks('grid: show'));
   assert.ok(r('summary: hide').svg.length < r('summary: show').svg.length);
+});
+
+test('gantt: an end past the Date range warns instead of hanging', () => {
+  for (const len of ['99999999w', `${'9'.repeat(320)}d`]) {
+    const r = render(`gantt p [scale: day, weekends: show] {\n  a: 2025-01-01, ${len}\n}\n`);
+    assert.ok(r.diagnostics.some((d) => d.message.includes('ends past the last date')));
+    assert.match(r.svg, /<svg/);
+  }
+});
+
+test('gantt: a long after-chain resolves without overflowing the stack', () => {
+  const lines = ['gantt p {'];
+  for (let i = 0; i < 5000; i++) lines.push(`  t${i}: after t${i + 1}, 1d`);
+  lines.push('  t5000: 2025-01-01, 1d', '}');
+  const d = parse(lines.join('\n'));
+  assert.deepEqual(d.diagnostics, []);
+  const g = d.panels[0].data as any;
+  assert.equal(g.tasks[0].end - g.tasks[5000].start, 5001 * 86400000);
+  // cycles still warn
+  const c = parse('gantt p {\n  a: after b, 1d\n  b: after a, 1d\n}\n').diagnostics.map((x) => x.message);
+  assert.ok(c.some((m) => m.includes('depends on itself')));
+});
+
+test('gantt: years 0-99 stay in the first century', () => {
+  assert.equal(new Date(parseDate('0050-01-01')).getUTCFullYear(), 50);
+  assert.equal(new Date(parseDate('0000-03-01 10:30')).toISOString(), '0000-03-01T10:30:00.000Z');
+  assert.ok(Number.isNaN(parseDate('0050-02-30')));
+});
+
+test('gantt: weekend shading is skipped over very long spans', () => {
+  const src = (end: string) => `gantt p [weekends: show, scale: day] {\n  a: 2025-01-01, ${end}\n}\n`;
+  const weekends = (s: string) => (render(s).svg.match(/opacity="0\.14"/g) ?? []).length;
+  assert.ok(weekends(src('2025-01-31')) >= 8);
+  assert.equal(weekends(src('9999-12-01')), 0);
+  assert.ok(render(src('9999-12-01')).svg.length < 2_000_000);
+});
+
+test('gantt: hatch ids take the panel id prefix', () => {
+  const box = { x: 0, y: 0, w: 400, h: 200 };
+  const g = data('gantt p {\n  a [active]: 2025-01-01, 5d\n}\n');
+  const r = render('gantt p {\n  a [active]: 2025-01-01, 5d\n}\n');
+  const id = r.svg.match(/<pattern id="([^"]+)"/)?.[1] ?? '';
+  assert.match(id, /-hatch-/);
+  const panel = r.layout.panels[0] as any;
+  const svg = ganttKind.render(g, box, { ...panel.ctx, idPrefix: 'd7-p' });
+  assert.match(svg, /<pattern id="d7-p-hatch-/);
 });

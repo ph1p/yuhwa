@@ -1,4 +1,5 @@
 import { lint, didYouMean } from './lint.ts';
+import { collecting } from './guard.ts';
 import { dedent } from './inline.ts';
 import type { PanelKind, StatementKind } from './plugin.ts';
 import { TONES, THEME_KEYS, isColor, themeNames } from './theme.ts';
@@ -694,14 +695,18 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
   const panelLine = (top: Ctx, raw: string, li: number): void => {
     if (raw.trim() === '}') {
       stack.pop();
-      const p = top.panel!;
-      const lead = top.lines!.findIndex((l) => l.trim());
-      p.body = dedent(top.lines!);
-      p.lines = [top.start!, li];
-      p.data = PANELS.get(p.kind)!.parse(p.body, p.props, (i, msg) =>
-        warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
-      );
+      closePanel(top, li);
     } else top.lines!.push(raw.slice(0, lex(raw).codeEnd).trimEnd()); // plugins never see comments
+  };
+  /** hand a panel's body to its plugin; `end` is the line of its "}" (or the last line when it is missing) */
+  const closePanel = (top: Ctx, end: number): void => {
+    const p = top.panel!;
+    const lead = top.lines!.findIndex((l) => l.trim());
+    p.body = dedent(top.lines!);
+    p.lines = [top.start!, end];
+    // the guard in `use` passes 'error' when the plugin throws
+    p.data = PANELS.get(p.kind)!.parse(p.body, p.props, ((i: number, msg: string, sev?: 'error' | 'warning') =>
+      warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg, sev)) as (i: number, msg: string) => void);
   };
 
   /** theme body: `key: value` lines */
@@ -1114,9 +1119,11 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
   for (const ctx of stack) {
     if (ctx.kind === 'group') warn(lines.length - 1, `Group "${ctx.id}" is missing "}"`, 'error');
     else if (ctx.kind === 'body') warn(ctx.start!, `Body of "${ctx.id}" is missing a closing "}" line`, 'error');
-    else if (ctx.kind === 'panel')
+    else if (ctx.kind === 'panel') {
       warn(ctx.start!, `${ctx.panel!.kind} "${ctx.id}" is missing a closing "}" line`, 'error');
-    else if (ctx.kind === 'def') warn(ctx.start!, `def ${ctx.id}() is missing "}"`, 'error');
+      // still parse what is there: layout and render expect every panel to have its data
+      closePanel(ctx, lines.length - 1);
+    } else if (ctx.kind === 'def') warn(ctx.start!, `def ${ctx.id}() is missing "}"`, 'error');
     else if (ctx.kind === 'theme') warn(ctx.start!, `theme ${ctx.id} is missing "}"`, 'error');
     else warn(lines.length - 1, 'layout block is missing "}"', 'error');
   }
@@ -1177,7 +1184,8 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       );
     }
   lint(d);
-  for (const t of TRANSFORMS) t(d);
+  // once per render: an imported file is folded into the importer, which runs them
+  if (!opts.chain) collecting(d.diagnostics, () => TRANSFORMS.forEach((t) => t(d)));
   // positions for nodes that no longer exist: usually left over after a rename
   for (const id of Object.keys(d.layout.nodes)) {
     const at = layoutLines.get(id);

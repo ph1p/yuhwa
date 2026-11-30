@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render, setPartTone } from '../src/index.ts';
-import { globToRegExp, type TreeEntry } from '../src/plugins/treeview.ts';
+import { compileGlob, type TreeEntry } from '../src/plugins/treeview.ts';
 
 const SRC = `treeview t "app" {
   src/
@@ -111,7 +111,7 @@ test('treeview: parts and recolouring rewrite the trailing props', () => {
 });
 
 test('treeview: globs match names and paths', () => {
-  const re = (g: string) => globToRegExp(g);
+  const re = (g: string) => compileGlob(g);
   assert.ok(re('*.test.ts').test('Button.test.ts'));
   assert.ok(!re('*.ts').test('src/a.ts'));
   assert.ok(re('src/**/*.ts').test('src/a.ts'));
@@ -171,4 +171,31 @@ test('treeview: colour options', () => {
   const svg = render(src).svg;
   assert.match(svg, /stroke="#ff0000"/);
   assert.match(svg, /#00ff00/);
+});
+
+test('treeview: globs run in linear time', () => {
+  const t = performance.now();
+  assert.ok(!compileGlob('*a*a*a*a*a*a*a*a*b').test('a'.repeat(40)));
+  assert.ok(!compileGlob('**/**/**/**/**/x').test('a/'.repeat(5000)));
+  assert.ok(compileGlob('**/x').test('x') && compileGlob('src/**/x').test('src/a/b/x'));
+  assert.ok(compileGlob('{a,b{c,d}}.ts').test('bd.ts') && !compileGlob('{a,b{c,d}}.ts').test('b.ts'));
+  assert.ok(compileGlob('*.TS').test('a.ts'), 'case-insensitive');
+  assert.ok(performance.now() - t < 500);
+});
+
+test('treeview: a ": " inside props is not the note', () => {
+  const [a] = entries('treeview t {\n  a.ts [badge: x]: hello\n}');
+  assert.equal(a.text, 'a.ts');
+  assert.equal(a.badge, 'x');
+  assert.equal(a.note, 'hello');
+});
+
+test('treeview: recolouring rewrites only the props the entry has', () => {
+  const src = 'treeview t {\n  [id]\n  b.ts [blue]: hello\n  c.ts: hi\n}';
+  // a lone `[id]` is a name, not props
+  assert.match(setPartTone(src, 't', 'n1', 'red'), /\n {2}\[id\] \[red\]\n/);
+  // props before a note are rewritten in place
+  assert.match(setPartTone(src, 't', 'b.ts', 'red'), /\n {2}b\.ts \[red\]: hello\n/);
+  assert.match(setPartTone(src, 't', 'b.ts', null), /\n {2}b\.ts: hello\n/);
+  assert.match(setPartTone(src, 't', 'c.ts', 'red'), /\n {2}c\.ts: hi \[red\]\n/);
 });

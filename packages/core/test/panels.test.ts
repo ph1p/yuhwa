@@ -1,7 +1,8 @@
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render, joinPath, setPartTone } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
+import { gitKind } from '../src/plugins/git.ts';
 
 const files: Record<string, string> = {
   'lib/base.yu': '.svc [tone: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
@@ -351,4 +352,17 @@ test('sequence: message props, lifelines and restyle keep the rest', () => {
   // a bracket that is not message props stays text
   assert.match(r.svg, />ok \[x\]</);
   assert.match(setPartTone(src, 's', 'm1', 'blue'), /hi \[blue, width: 3, style: dotted, head: open\]/);
+});
+
+describe('git: commit part ids', () => {
+  const ids = (src: string) => gitKind.parts!(parse(src).panels[0].data as any).map((p) => p.id);
+
+  test('a c<n> fallback never repeats an explicit id', () => {
+    const src = 'git g {\n  commit "x" [id: c2]\n  commit "y"\n}';
+    assert.deepEqual(ids(src), ['c2', 'c2-2']);
+    assert.match(setPartTone(src, 'g', 'c2-2', 'red'), /commit "y" \[red\]/);
+    assert.match(setPartTone(src, 'g', 'c2', 'red'), /commit "x" \[id: c2, red\]/);
+    // an explicit id later in the list keeps its name too
+    assert.deepEqual(ids('git g {\n  commit "x"\n  commit "y" [id: c1]\n}'), ['c1-2', 'c1']);
+  });
 });

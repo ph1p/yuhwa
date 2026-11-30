@@ -28,6 +28,13 @@ interface Event {
   details: string[];
 }
 
+/** largest of `init` and every value; a loop, since spreading 100k+ values overflows the stack */
+function maxOf(values: number[], init: number): number {
+  let m = init;
+  for (const v of values) if (v > m) m = v;
+  return m;
+}
+
 const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
 const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(:\s+.*)$/;
 
@@ -64,7 +71,8 @@ function eventLines(body: string[]): number[] {
   const out: number[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (line && !/^(\/\/|#|[-*]\s)/.test(line) && EVENT_RE.test(line)) out.push(i);
+    // match the parser: trailing `[props]` come off before the event pattern
+    if (line && !/^(\/\/|#|[-*]\s)/.test(line) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) out.push(i);
   });
   return out;
 }
@@ -75,7 +83,12 @@ const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
   const vertical = props.direction === 'down';
   const tw = (t: string, size = fs, weight = 400) => segsW(parseInline(t), size, theme.mono, measure, weight);
   const whenW = ev.map((e) => measure(e.when, fs * 0.9, 600, theme.mono));
-  const bodyW = ev.map((e) => Math.max(tw(e.title, fs, 600), ...e.details.map((d) => tw(d, fs * 0.92))));
+  const bodyW = ev.map((e) =>
+    maxOf(
+      e.details.map((d) => tw(d, fs * 0.92)),
+      tw(e.title, fs, 600),
+    ),
+  );
   const lines = ev.map((e) => 1 + e.details.length);
   const parts = eventParts(ev);
   // each event's step along the axis, plus the room a drag added before it
@@ -90,10 +103,10 @@ const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
   });
   const end = ev.length ? at[at.length - 1] + steps[steps.length - 1] - gap : 0;
   if (vertical) {
-    const left = Math.max(0, ...whenW) + 18;
-    return { fs, vertical, left, at, parts, w: left + 22 + Math.max(0, ...bodyW), h: end + fs * 0.6 };
+    const left = maxOf(whenW, 0) + 18;
+    return { fs, vertical, left, at, parts, w: left + 22 + maxOf(bodyW, 0), h: end + fs * 0.6 };
   }
-  return { fs, vertical, left: 0, at, parts, w: end, h: fs * 3.4 + Math.max(1, ...lines) * fs * 1.45 };
+  return { fs, vertical, left: 0, at, parts, w: end, h: fs * 3.4 + maxOf(lines, 1) * fs * 1.45 };
 });
 
 function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {

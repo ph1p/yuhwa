@@ -67,14 +67,14 @@ A rule that matches nothing gets a warning.
 | header prop                                | result                                                   |
 | ------------------------------------------ | -------------------------------------------------------- |
 | `icons: color \| mono \| emoji \| none`    | coloured icons (default), grey ones, emoji, none         |
-| `lines: solid \| dashed \| dotted \| none` | the guide lines between parent and children              |
+| `lines: solid \| rounded \| dashed \| dotted \| none` | the guide lines; `rounded` curves the corner to the last child |
 | `sort: none \| name \| folders`            | as written (default), by name, folders first             |
 | `notes: column \| inline`                  | notes in one aligned column (default) or after each name |
 | `chevrons`                                 | a `›` before every folder                                |
 | `rows: striped`                            | every other row shaded                                   |
-| `spacing: compact \| normal \| relaxed`    | row height                                               |
+| `spacing: compact \| normal \| relaxed`    | row height (not the same as `compact`)                   |
 | `slashes: true \| false`                   | add or remove the `/` after folder names                 |
-| `compact`                                  | folds a chain of single folders into one row: `a/b/c/`   |
+| `compact`                                  | a folder whose only child is a folder shares its row: `a/b/c/`; a folder with a note, badge, status or other prop stays on its own |
 | `counts: collapsed \| all \| none`         | how many entries a folder holds: closed ones (default)   |
 | `marks: letter \| dot \| none`             | the git status column: `M`, `A`, … (default) or dots     |
 | `rollup: false`                            | no dot on folders that hold changed files                |
@@ -83,6 +83,11 @@ A rule that matches nothing gets a warning.
 | `folder-color: teal`                       | the folder icons (default amber)                         |
 | `line-color`, `note-color`                 | the guide lines, the notes                               |
 | `highlight-color`, `badge-color`           | the default `highlight` band and badge pill              |
+
+The panel props work as on every panel: `radius`, `shadow`, `border`,
+`background` and `frame: false` style the frame. `edge-color` and
+`edge-width` draw the guide lines (`line-color` wins over `edge-color`), and
+`radius` also rounds the `highlight` band.
 
 ## Examples
 
@@ -112,6 +117,24 @@ treeview web "acme-web" [sort: folders, chevrons, compact, folder-color: teal] {
 
 Folders that hold changed files get a dot in the status column; closed
 folders show how many entries they hide.
+
+### Rounded lines and a styled frame
+
+```yuhwa
+treeview src "src" [lines: rounded, compact, edge-color: teal, edge-width: 2, radius: 16, shadow] {
+  main/
+    java/
+      com/
+        acme/
+          App.java [highlight]
+          Router.java
+  test/
+    java/
+      AppTest.java
+}
+```
+
+`compact` puts `main/java/com/acme/` and `test/java/` on one row each.
 
 ### Pasted `tree` output
 

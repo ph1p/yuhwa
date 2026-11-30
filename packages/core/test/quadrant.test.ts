@@ -120,3 +120,21 @@ test('moving a point on a resized plot reproduces the preview after reloading', 
   assert.ok(Math.abs(before.x - after.x) < 0.01 && Math.abs(before.y - after.y) < 0.01);
   assert.doesNotMatch(edited, /prio:search/);
 });
+
+test('quadrant: recolouring finds the point line even after a "#" point', () => {
+  const src = 'quadrant q {\n  #1 bug: 0.2, 0.3\n  other: 0.5, 0.5\n}\n';
+  assert.equal(data(src).points.length, 2);
+  assert.equal(setPartTone(src, 'q', 'other', 'red'), 'quadrant q {\n  #1 bug: 0.2, 0.3\n  other [red]: 0.5, 0.5\n}\n');
+  assert.match(setPartTone(src, 'q', '1-bug', 'red'), /#1 bug \[red\]: 0\.2, 0\.3\n {2}other: 0\.5/);
+});
+
+test('quadrant: label placement scales to thousands of points', () => {
+  // the default plot size, so the labels pile up on each other
+  const pts = Array.from({ length: 8000 }, (_, i) => `P${i}: ${((i * 37) % 1000) / 1000}, ${((i * 91) % 1000) / 1000}`);
+  const src = `quadrant q {\n${pts.join('\n')}\n}\n`;
+  const t = performance.now();
+  const r = render(src);
+  assert.deepEqual(r.diagnostics, []);
+  // about 1.4s when every candidate checked every nearby label, about 150ms now
+  assert.ok(performance.now() - t < 700, `${performance.now() - t}ms`);
+});

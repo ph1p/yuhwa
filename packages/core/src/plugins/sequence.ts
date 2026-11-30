@@ -21,7 +21,9 @@
  *
  * Draggable parts (`layout { login:api 40 }`): a participant by its id moves
  * its lifeline and every one after it sideways; `m3` (the third message),
- * `note2` and `d1` (the first `---` divider) add room above that row.
+ * `note2` and `d1` (the first `---` divider) add room above that row. A
+ * participant whose id looks like a row (`m1`, `note2`, `d3`) is `p-m1`, so
+ * the two never share a name.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
@@ -34,6 +36,8 @@ import { renderHead } from '../core/extend.ts';
 
 interface Part {
   id: string;
+  /** its part name for layout and edits: the id, or `p-<id>` when the id looks like a row's */
+  key: string;
   label: string;
   tone?: string;
   actor: boolean;
@@ -64,7 +68,10 @@ interface Seq {
   steps: Step[];
 }
 
-const ID = String.raw`[\p{L}_][\p{L}\p{N}_-]*`;
+/** an id never ends in `-`, so `a-->b` reads as `a --> b` */
+const ID = String.raw`[\p{L}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?`;
+/** the part names rows take, see stepParts */
+const ROW_ID = /^(?:m|note|d)\d+$/;
 const PART_RE = new RegExp(String.raw`^(participant|actor)\s+(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?$`, 'u');
 const MSG_RE = new RegExp(String.raw`^(${ID})\s*(-->|->|\.\.>|=>)\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
 /** `a -> b [red]: hi`: props before the colon, which messages do not take */
@@ -95,7 +102,7 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
   let i = 0;
   const part = (id: string) => {
     let p = parts.find((x) => x.id === id);
-    if (!p) parts.push((p = { id, label: id, actor: false, first: i }));
+    if (!p) parts.push((p = { id, key: id, label: id, actor: false, first: i }));
     return p;
   };
   let n = 0;
@@ -148,6 +155,15 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
         `sequence: cannot read "${line}" (expected "a -> b: message", "note a: text", "participant a \\"Label\\"" or "--- section ---")`,
       );
   });
+  // participants and rows share the part namespace: a participant named like a row gets a prefix
+  const taken = new Set(parts.map((p) => p.id));
+  for (const p of parts) {
+    if (!ROW_ID.test(p.id)) continue;
+    let key = `p-${p.id}`;
+    while (taken.has(key)) key = `p-${key}`;
+    taken.add(key);
+    p.key = key;
+  }
   return { parts, steps };
 }
 
@@ -194,14 +210,28 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   // a dragged lifeline adds room before it, never less than its box needs
   const nudge = (k: string) => ctx.offsets[k]?.x ?? 0;
   gaps.forEach((gap, i) => {
-    gaps[i] = Math.max((widths[i] + widths[i + 1]) / 2 + 8, gap + nudge(s.parts[i + 1].id));
+    gaps[i] = Math.max((widths[i] + widths[i + 1]) / 2 + 8, gap + nudge(s.parts[i + 1].key));
   });
   const xs: number[] = [widths[0] / 2];
   gaps.forEach((g, i) => xs.push(xs[i] + g));
+  /** left edge of a note relative to the first lifeline at xs[0] = 0: centred over one participant, 20px out over several */
+  const noteLeft = (st: Step & { kind: 'note' }) => {
+    const x = xs[Math.min(...st.over.map(idx))];
+    return st.over.length > 1 ? x - 20 : Math.min(x - (textW(st.text) + 24) / 2, x - 20);
+  };
+  // notes may stick out left of the first box: shift everything right so nothing starts below 0
+  let shift = 0;
+  for (const st of s.steps) if (st.kind === 'note') shift = Math.max(shift, -noteLeft(st));
+  for (let i = 0; i < xs.length; i++) xs[i] += shift;
   let w = s.parts.length ? xs[xs.length - 1] + widths[widths.length - 1] / 2 + Math.max(0, tail) : 0;
-  // notes over one participant may stick out on the sides
+  // notes may stick out on the right
   for (const st of s.steps)
-    if (st.kind === 'note' && st.over.length === 1) w = Math.max(w, xs[idx(st.over[0])] + (textW(st.text) + 24) / 2);
+    if (st.kind === 'note') {
+      const ii = st.over.map(idx);
+      const x0 = noteLeft(st);
+      const tw = textW(st.text) + 24;
+      w = Math.max(w, x0 + tw, st.over.length > 1 ? xs[Math.max(...ii)] + 20 : 0);
+    }
   const rowH = (st: Step) =>
     st.kind === 'msg' ? (st.from === st.to ? fs * 3.6 : fs * 2.6) : st.kind === 'note' ? fs * 2.6 : fs * 2.4;
   const parts = stepParts(s);
@@ -209,10 +239,7 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   const extra = s.steps.map((st, i) => Math.max(-rowH(st) * 0.3, nudge(parts[i])));
   const h = boxH * 2 + fs * 1.4 + s.steps.reduce((a, st, i) => a + rowH(st) + extra[i], 0);
   /** left edge of a note, relative to the box */
-  const noteX = (st: Step & { kind: 'note' }) => {
-    const x = xs[Math.min(...st.over.map(idx))];
-    return Math.min(x - (textW(st.text) + 24) / 2, x - 20);
-  };
+  const noteX = noteLeft;
   return { fs, boxH, widths, xs, w, h, rowH, extra, parts, idx, num, textW, noteX };
 });
 
@@ -337,7 +364,7 @@ function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
   const g = geometry(s, ctx);
   const X = (i: number) => box.x + g.xs[i];
   const out: PanelHandle[] = s.parts.slice(1).map((p, i) => ({
-    part: p.id,
+    part: p.key,
     x: X(i + 1),
     y: box.y + g.boxH,
     axis: 'x',
@@ -352,7 +379,7 @@ function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
       st.kind === 'msg'
         ? { x: X(g.idx(st.from)), y: y + g.fs * (st.from === st.to ? 1.6 : 1.85) }
         : st.kind === 'note'
-          ? { x: g.noteX(st) - 9, y: y + rh / 2 }
+          ? { x: box.x + g.noteX(st) - 9, y: y + rh / 2 }
           : { x: box.x, y: y + rh / 2 };
     const what = st.kind === 'msg' ? `message ${st.n}` : st.kind === 'note' ? 'note' : 'divider';
     out.push({ part: g.parts[i], ...at, axis: 'y', title: `move ${what} down` });
@@ -366,7 +393,7 @@ export const sequenceKind: PanelKind<Seq> = {
   guide:
     '`participant|actor id "Label" [color]` (`participant a, b, c` fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
   layoutParts:
-    'a participant id moves its lifeline and the ones after it; `m<n>` (message), `note<n>`, `d<n>` (divider) add room above that row',
+    'a participant id (`p-<id>` when the id looks like a row) moves its lifeline and the ones after it; `m<n>` (message), `note<n>`, `d<n>` (divider) add room above that row',
   syntax: 'sequence id "Title" [numbered] { a -> b: message }',
   parse: parseSeq,
   measure(s, ctx) {
@@ -379,7 +406,7 @@ export const sequenceKind: PanelKind<Seq> = {
   parts(s) {
     const ids = stepParts(s);
     return [
-      ...s.parts.map((p) => ({ id: p.id, label: p.label, kind: p.actor ? 'actor' : 'participant', tone: p.tone })),
+      ...s.parts.map((p) => ({ id: p.key, label: p.label, kind: p.actor ? 'actor' : 'participant', tone: p.tone })),
       ...s.steps.flatMap((st, i) =>
         st.kind === 'divider'
           ? []
@@ -396,7 +423,7 @@ export const sequenceKind: PanelKind<Seq> = {
   },
   editPart: recolor((body, id, tone, s) => {
     const out = [...body];
-    const p = s.parts.find((x) => x.id === id);
+    const p = s.parts.find((x) => x.key === id);
     if (p) {
       if (p.decl !== undefined) {
         out[p.decl] = setTrailingProp(body[p.decl], 'color', tone);

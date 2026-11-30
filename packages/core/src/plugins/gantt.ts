@@ -43,6 +43,12 @@ import { cssHex } from '../core/theme.ts';
 import { renderHead } from '../core/extend.ts';
 
 const DAY = 86_400_000;
+/** the largest |ms| a JS Date can hold */
+const MAX_TIME = 8.64e15;
+/** at most this many axis ticks, however wide the chart */
+const MAX_TICKS = 2000;
+/** weekends are shaded only over spans up to this many days */
+const MAX_WEEKEND_DAYS = 3660;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 interface Task {
@@ -80,9 +86,13 @@ export function parseDate(s: string): number {
   const m = s.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
   if (!m) return NaN;
   const [y, mo, d, h = '0', mi = '0'] = m.slice(1);
-  const t = Date.UTC(+y, +mo - 1, +d, +h, +mi);
-  const back = new Date(t);
-  return back.getUTCMonth() === +mo - 1 && back.getUTCDate() === +d ? t : NaN;
+  // setUTCFullYear, not Date.UTC: that one maps years 0-99 to 1900-1999
+  const back = new Date(0);
+  back.setUTCFullYear(+y, +mo - 1, +d);
+  back.setUTCHours(+h, +mi, 0, 0);
+  return back.getUTCFullYear() === +y && back.getUTCMonth() === +mo - 1 && back.getUTCDate() === +d
+    ? back.getTime()
+    : NaN;
 }
 
 /** ms of `3h`, `5d`, `2w`, NaN when not a length */
@@ -171,29 +181,20 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
   const byId = new Map(tasks.map((t, i) => [t.id, i]));
   const state: number[] = tasks.map(() => 0); // 0 new, 1 visiting, 2 done
   const known = specs.map((s) => s.date).filter((x) => !Number.isNaN(x));
-  const fallback = known.length ? Math.min(...known) : Date.UTC(2025, 0, 1);
-  const resolve = (i: number): number => {
+  const fallback = known.length ? known.reduce((a, b) => Math.min(a, b)) : Date.UTC(2025, 0, 1);
+  // what a task waits for: its `after` ids, or the task above when it has no date
+  const depsOf = (i: number): (string | number)[] => {
+    const s = specs[i];
+    if (s.after.length) return s.after;
+    return Number.isNaN(s.date) && i > 0 ? [i - 1] : [];
+  };
+  const finish = (i: number, ends: number[]): number => {
     const t = tasks[i];
-    if (state[i] === 2) return t.end;
-    if (state[i] === 1) {
-      warn(specs[i].line, `gantt: "${t.id}" depends on itself through "after"`);
-      return fallback;
-    }
-    state[i] = 1;
     const s = specs[i];
     let start = s.date;
-    if (s.after.length) {
-      const ends = s.after.flatMap((a) => {
-        const j = byId.get(a);
-        if (j === undefined) {
-          warn(s.line, `gantt: "after ${a}": no task "${a}"`);
-          return [];
-        }
-        return [resolve(j)];
-      });
-      start = ends.length ? Math.max(...ends) : fallback;
-    } else if (Number.isNaN(start)) {
-      if (i > 0) start = resolve(i - 1);
+    if (s.after.length) start = ends.length ? ends.reduce((a, b) => Math.max(a, b)) : fallback;
+    else if (Number.isNaN(start)) {
+      if (i > 0) start = ends[0];
       else {
         warn(s.line, `gantt: the first task needs a start date`);
         start = fallback;
@@ -207,12 +208,52 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
         : !Number.isNaN(s.endDate)
           ? Math.max(start, s.endDate)
           : start + DAY;
+    if (!(Math.abs(t.end) <= MAX_TIME)) {
+      warn(s.line, `gantt: task "${t.id}" ends past the last date a chart can show`);
+      t.end = start;
+    }
     state[i] = 2;
     return t.end;
   };
+  // an explicit stack, not recursion: a long `after` chain must not overflow
+  interface Frame {
+    i: number;
+    deps: (string | number)[];
+    k: number;
+    ends: number[];
+  }
+  const resolve = (root: number) => {
+    if (state[root] !== 0) return;
+    state[root] = 1;
+    const stack: Frame[] = [{ i: root, deps: depsOf(root), k: 0, ends: [] }];
+    while (stack.length) {
+      const fr = stack[stack.length - 1];
+      if (fr.k < fr.deps.length) {
+        const d = fr.deps[fr.k++];
+        const j = typeof d === 'number' ? d : byId.get(d);
+        if (j === undefined) warn(specs[fr.i].line, `gantt: "after ${d}": no task "${d}"`);
+        else if (state[j] === 2) fr.ends.push(tasks[j].end);
+        else if (state[j] === 1) {
+          warn(specs[j].line, `gantt: "${tasks[j].id}" depends on itself through "after"`);
+          fr.ends.push(fallback);
+        } else {
+          state[j] = 1;
+          stack.push({ i: j, deps: depsOf(j), k: 0, ends: [] });
+        }
+        continue;
+      }
+      stack.pop();
+      const end = finish(fr.i, fr.ends);
+      if (stack.length) stack[stack.length - 1].ends.push(end);
+    }
+  };
   tasks.forEach((_, i) => resolve(i));
-  const min = tasks.length ? Math.min(...tasks.map((t) => t.start)) : 0;
-  const max = tasks.length ? Math.max(...tasks.map((t) => t.end)) : 0;
+  let min = tasks.length ? Infinity : 0;
+  let max = tasks.length ? -Infinity : 0;
+  for (const t of tasks) {
+    min = Math.min(min, t.start);
+    max = Math.max(max, t.end);
+  }
   return { tasks, sections, sectionTones, min, max };
 }
 
@@ -258,8 +299,11 @@ function ticks(min: number, max: number, dayW: number, minGap: number): Tick[] {
     if (step * dayW < minGap) continue;
     let t = Math.ceil(min / DAY) * DAY;
     // weeks start on Monday
-    if (step >= 7) while (new Date(t).getUTCDay() !== 1) t += DAY;
-    for (; t <= max; t += step * DAY) out.push({ t, label: dateLabel(t) });
+    if (step >= 7) for (let k = 0; k < 7 && new Date(t).getUTCDay() !== 1; k++) t += DAY;
+    for (; t <= max && out.length < MAX_TICKS; t += step * DAY) {
+      if (!Number.isFinite(new Date(t).getTime())) break;
+      out.push({ t, label: dateLabel(t) });
+    }
     return out;
   }
   for (const months of [1, 2, 3, 6, 12, 24, 60]) {
@@ -273,7 +317,7 @@ function ticks(min: number, max: number, dayW: number, minGap: number): Tick[] {
       y += Math.floor(m / 12);
       m %= 12;
       const t = Date.UTC(y, m, 1);
-      if (t > max) break;
+      if (!Number.isFinite(t) || t > max || out.length >= MAX_TICKS) break;
       out.push({ t, label: months >= 12 ? `${y}` : m === 0 || first ? `${MONTHS[m]} ${y}` : MONTHS[m] });
       first = false;
       m += months;
@@ -424,7 +468,8 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     `<text x="${f(tx)}" y="${f(ty)}" dominant-baseline="central"${end ? ' text-anchor="end"' : ''} font-size="${f(fs * 0.82)}" font-weight="500" fill="${fill}">${esc(s)}</text>`;
 
   // weekends, then the tick grid and the axis labels
-  if (P.weekends === 'show' && G.dayW >= fs * 0.3)
+  // one rect per weekend day: skipped over very long spans
+  if (P.weekends === 'show' && G.dayW >= fs * 0.3 && (G.max - G.min) / DAY <= MAX_WEEKEND_DAYS)
     for (let t = G.min; t < G.max; t += DAY) {
       const wd = new Date(t).getUTCDay();
       if (wd === 0 || wd === 6)
@@ -568,7 +613,7 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     const key = `${c}|${style}`;
     let id = hatches.get(key);
     if (!id) {
-      id = `mg-hatch-${Math.round(box.x)}-${Math.round(box.y)}-${hatches.size}`;
+      id = `${ctx.idPrefix ?? 'mg'}-hatch-${Math.round(box.x)}-${Math.round(box.y)}-${hatches.size}`;
       hatches.set(key, id);
       const sc = style === 'solid' ? contrast(c) : c;
       out.push(
