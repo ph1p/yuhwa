@@ -19,7 +19,7 @@ yuhwa needs [Node.js](https://nodejs.org) 22 or later.
 
 ```sh
 npm install -g yuhwa
-yuhwa --version
+yu --version   # `yuhwa` works too
 ```
 
 Prefer not to install globally? Put `npx yuhwa` in front of every

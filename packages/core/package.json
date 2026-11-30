@@ -22,6 +22,7 @@
     "url": "git+https://github.com/ph1p/yuhwa.git"
   },
   "bin": {
+    "yu": "dist/cli.js",
     "yuhwa": "dist/cli.js",
     "yuhwa-lsp": "dist/lsp-node.js"
   },

@@ -4,6 +4,9 @@
 npm install -g yuhwa   # or run: npx yuhwa <command>
 ```
 
+A global install adds two commands, `yu` and `yuhwa`, which are the same
+program.
+
 In a project that has `yuhwa` installed, `npx yuhwa` runs that installed
 version. `pnpm dlx yuhwa` always fetches the latest release. Use
 `pnpm exec yuhwa` for the project's version.

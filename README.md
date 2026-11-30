@@ -146,7 +146,7 @@ npx yuhwa check hello.yu   # diagnostics, exit 1 on errors
 project:
 
 ```bash
-npm install -g yuhwa     # or: pnpm add -g yuhwa
+npm install -g yuhwa     # adds the `yu` and `yuhwa` commands
 pnpm add -D yuhwa        # or: npm install -D yuhwa
 ```
 
