@@ -119,3 +119,12 @@ test('sibling groups widened for their labels do not overlap', () => {
   const [one, two] = layout(parse(src)).groups;
   assert.ok(!overlap(one, two), 'groups overlap');
 });
+
+test('a nested group widened for its title leaves room for its parent around it', () => {
+  const r = render(
+    'direction: down\ngroup g0 "x" {\n  group g1 "x with a really long title that wraps" {\n    n4 "x"\n  }\n}\nn0 "zz"',
+  );
+  const n0 = r.layout!.nodes.get('n0')!;
+  const g0 = r.layout!.groups.find((g) => g.id === 'g0')!;
+  assert.ok(g0.x + g0.w <= n0.x || n0.x + n0.w <= g0.x, `g0 ends at ${g0.x + g0.w}, n0 starts at ${n0.x}`);
+});

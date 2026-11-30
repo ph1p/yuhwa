@@ -1305,17 +1305,18 @@ function fitGroupHead(
     // the free strip left and right of the group, at the group's height
     const inside = (gr: string | undefined) => groupPath(d, gr).includes(gid);
     const others: Box[] = [];
-    // a node in a group not laid out yet stands for that group's box: pad it per level
+    // a node in a group not laid out yet stands for that group's box, and this
+    // group's own ancestors will wrap it too: pad per level on either side
     const own = groupPath(d, gid);
-    for (const n of nodes.values()) {
-      if (inside(n.decl.group)) continue;
-      const path = groupPath(d, n.decl.group);
+    const padded = (b: Box, path: string[], self: number) => {
       let c = 0;
       while (c < path.length && path[c] === own[c]) c++;
-      const pad = (path.length - c) * GROUP_PAD;
-      others.push({ x: n.x - pad, y: n.y - pad, w: n.w + 2 * pad, h: n.h + 2 * pad });
-    }
-    for (const [cid, b] of laid) if (!inside(cid) && !groupPath(d, gid).includes(cid)) others.push(b);
+      const pad = (path.length - self - c + own.length - 1 - c) * GROUP_PAD;
+      others.push({ x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad });
+    };
+    for (const n of nodes.values()) if (!inside(n.decl.group)) padded(n, groupPath(d, n.decl.group), 0);
+    // a laid group's box already holds its own padding
+    for (const [cid, b] of laid) if (!inside(cid) && !own.includes(cid)) padded(b, groupPath(d, cid), 1);
     const m = GROUP_PAD / 2;
     let lo = -Infinity;
     let hi = Infinity;
