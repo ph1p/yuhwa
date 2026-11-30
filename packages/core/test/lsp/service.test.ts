@@ -347,3 +347,16 @@ test('rename and references include placement props', () => {
   );
   assert.equal(s.references(src, { line: 0, character: 0 })?.length, 4);
 });
+
+test('completion on an indented line under a declaration offers its props', () => {
+  const s = new YuhwaService();
+  const labels = (text: string, line: number, character: number) =>
+    s.completion(text, { line, character }).map((c) => c.label);
+  const node = labels('a\n  \n', 1, 2);
+  assert.ok(node.includes('shape') && !node.includes('theme'));
+  const edge = labels('a -> b\n  \n', 1, 2);
+  assert.ok(edge.includes('head') && !edge.includes('shape'));
+  // with nothing above to continue, an indented line is still a setting
+  assert.ok(labels('  theme: \n', 0, 9).includes('midnight'));
+  assert.ok(labels('a\n  shape: \n', 1, 9).includes('cylinder'));
+});

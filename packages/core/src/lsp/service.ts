@@ -245,17 +245,27 @@ function propInfo(key: string): string {
   return 'text';
 }
 
-/** relative import path from one file to another */
-/** Whether `key: value` on `line` is indented under a declaration above it, so `parse` makes it a prop of that. */
-function continuesDecl(a: Analysis, line: number): boolean {
+/**
+ * The declaration that `line` is indented under, whose props its `key: value`
+ * lines set (as `parse` does), or -1.
+ */
+function declAbove(a: Analysis, line: number): number {
   const indent = (l: number) => a.lines[l].match(/^\s*/)![0].length;
   for (let l = line - 1; l >= 0; l--) {
     const t = a.toks[l];
     if (!t.length || (t[0].kind === 'ident' && t[1]?.value === ':')) continue;
     // `}` closes a block and forgets the declaration
-    return t[0].value !== '}' && indent(l) < indent(line);
+    return t[0].value !== '}' && indent(l) < indent(line) ? l : -1;
   }
-  return false;
+  return -1;
+}
+
+/** Props an indented line under the declaration on `line` can set. */
+function declProps(a: Analysis, line: number): string[] {
+  const t = a.toks[line];
+  if (t[0].kind === 'class') return ALL_PROPS;
+  if (t[0].value === 'group') return GROUP_PROPS;
+  return t.some((x) => x.kind === 'arrow') ? EDGE_PROPS : NODE_PROPS;
 }
 
 /**
@@ -274,6 +284,7 @@ function findQuoted(code: string, q: string, props: boolean): number {
   return first >= 0 ? first : code.indexOf(q);
 }
 
+/** relative import path from one file to another */
 function relPath(from: string | undefined, to: string): string {
   const a = (from ?? '').split('/').slice(0, -1);
   const b = to.split('/');
@@ -558,7 +569,7 @@ export class YuhwaService {
     const kv = before.match(/^(\s*)(?:export\s+)?([\w-]+)\s*:\s*[\p{L}\p{N}_-]*$/u);
     if (kv && !toks.some((t) => t.kind === 'arrow')) {
       const key = kv[2].toLowerCase();
-      if (!kv[1] && a.depth[p.line] === 0) return values(settingValues(key, d));
+      if (a.depth[p.line] === 0 && declAbove(a, p.line) < 0) return values(settingValues(key, d));
       if (inThemeBlock(a, p.line)) return values(themeValues(key, d));
       return values(propValues(key, undefined, d));
     }
@@ -584,7 +595,12 @@ export class YuhwaService {
     if (lineStart && inThemeBlock(a, p.line)) return themeKeyItems();
     if (lineStart) {
       const out = ends();
-      if (a.depth[p.line] === 0) {
+      const decl = a.depth[p.line] === 0 ? declAbove(a, p.line) : -1;
+      if (decl >= 0) {
+        // indented under a declaration: its props, or another statement
+        for (const k of new Set(declProps(a, decl)))
+          if (!DEPRECATED_PROPS.has(k)) out.push(item(k, ITEM.Property, propInfo(k), `${k}: `));
+      } else if (a.depth[p.line] === 0) {
         out.push(...[...KNOWN_SETTINGS].map((k) => item(k, ITEM.Property, 'setting', `${k}: `)));
         for (const k of HEAD_KEYWORDS) out.push(item(k, ITEM.Keyword));
         for (const [k, kind] of PANELS) out.push(item(k, ITEM.Module, kind.syntax ?? 'panel'));
@@ -690,7 +706,7 @@ export class YuhwaService {
       t.kind === 'ident' &&
       toks[1]?.value === ':' &&
       a.depth[p.line] === 0 &&
-      !continuesDecl(a, p.line)
+      declAbove(a, p.line) < 0
     ) {
       const key = t.value.toLowerCase();
       if (!KNOWN_SETTINGS.has(key)) return null;
