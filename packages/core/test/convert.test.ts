@@ -85,6 +85,25 @@ test('json reports bad ids and arrows', () => {
   assert.match(fromJSON('{nope').errors[0], /Invalid JSON/);
 });
 
+test('json values cannot inject statements', () => {
+  const { source, errors } = fromJSON({
+    title: 'x\nevil -> pwned',
+    classes: { 'hot\nevil': { color: 'red' }, ok: { 'note\nevil': 'x' } },
+    nodes: [
+      { id: 'a', label: 'A\nB', note: 'x]\nevil2 -> pwned', class: ['ok', 'b ad'] },
+      { id: 'b', group: 'g\nevil' },
+    ],
+    edges: [{ from: 'a', to: 'b', tooltip: 'it\'s "fine"' }],
+  });
+  const d = parse(source);
+  assert.deepEqual([...d.nodes.keys()].sort(), ['a', 'b']);
+  assert.equal(d.settings.title, 'x\nevil -> pwned');
+  assert.equal(d.nodes.get('a')!.props.note, 'x]\nevil2 -> pwned');
+  assert.equal(d.nodes.get('a')!.label, 'A\nB');
+  assert.equal(d.edges[0].props.tooltip, `it's "fine"`);
+  assert.equal(errors.length, 4);
+});
+
 test('render detects the input format', () => {
   assert.equal(render('a -> b').format, 'yuhwa');
   assert.equal(render('graph TD\n a-->b').format, 'mermaid');

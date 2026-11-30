@@ -15,7 +15,7 @@
  *
  * Any key that is not structural is a prop. Settings may also go in "settings".
  */
-import { serializeProps } from '../core/parse.ts';
+import { quote, serializeProps } from '../core/parse.ts';
 
 type Scalar = string | number | boolean;
 type PropBag = Record<string, unknown>;
@@ -50,12 +50,20 @@ export interface JsonResult {
 
 const ARROWS = new Set(['->', '-->', '..>', '=>', '==>', '<->', '--', '-']);
 const ID_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*$/u;
-const q = (s: string) => JSON.stringify(s);
+const CLASS_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u;
+const KEY_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u;
+const q = quote;
 
-function props(bag: PropBag, skip: string[]): string {
+// keys and class names go into the source as they are: anything that is not a
+// plain name could end the statement and start another, so it is reported instead
+function props(bag: PropBag, skip: string[], errors: string[]): string {
   const p: Record<string, string> = {};
   for (const [k, v] of Object.entries(bag)) {
     if (skip.includes(k) || v === undefined || v === null) continue;
+    if (!KEY_RE.test(k)) {
+      errors.push(`prop name ${JSON.stringify(k)} must use only letters, digits, "_" and "-"`);
+      continue;
+    }
     p[k] = typeof v === 'object' ? JSON.stringify(v) : String(v);
   }
   const s = serializeProps(p);
@@ -63,7 +71,15 @@ function props(bag: PropBag, skip: string[]): string {
 }
 
 const isObj = (v: unknown): v is PropBag => !!v && typeof v === 'object' && !Array.isArray(v);
-const classes = (c: unknown) => (Array.isArray(c) ? c : c ? [c] : []).map((x) => ` .${x}`).join('');
+const classes = (c: unknown, errors: string[]) =>
+  (Array.isArray(c) ? c : c ? [c] : [])
+    .filter(
+      (x) =>
+        (typeof x === 'string' && CLASS_RE.test(x)) ||
+        (errors.push(`class name ${JSON.stringify(x)} is not a valid name`), false),
+    )
+    .map((x) => ` .${x}`)
+    .join('');
 const list = (v: string | string[]) => (Array.isArray(v) ? v : [v]);
 
 export function fromJSON(input: DiagramJSON | string): JsonResult {
@@ -94,12 +110,16 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
   const out: string[] = [];
   const settings: Record<string, unknown> = { ...bag('settings') };
   for (const k of ['title', 'direction', 'theme'] as const) if (j[k] !== undefined) settings[k] = j[k];
-  for (const [k, v] of Object.entries(settings)) out.push(`${k}: ${String(v)}`);
+  for (const [k, v] of Object.entries(settings)) {
+    if (!KEY_RE.test(k)) errors.push(`setting name ${JSON.stringify(k)} must use only letters, digits, "_" and "-"`);
+    else out.push(`${k}: ${/[\n\r"'{}]|\s\/\/|^\s|\s$/.test(String(v)) ? q(String(v)) : String(v)}`);
+  }
   if (out.length) out.push('');
 
   const classDefs = Object.entries(bag('classes'));
   for (const [name, p] of classDefs)
-    if (isObj(p)) out.push(`.${name}${props(p, [])}`);
+    if (!CLASS_RE.test(name)) errors.push(`class name ${JSON.stringify(name)} is not a valid name`);
+    else if (isObj(p)) out.push(`.${name}${props(p, [], errors)}`);
     else errors.push(`class "${name}" must be an object of props`);
   if (classDefs.length) out.push('');
 
@@ -110,7 +130,7 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
   };
 
   const nodeLine = (n: NonNullable<DiagramJSON['nodes']>[number], pad: string) => {
-    const head = `${n.id}${n.label !== undefined ? ' ' + q(String(n.label)) : ''}${classes(n.class)}${props(n, ['id', 'label', 'group', 'class', 'body'])}`;
+    const head = `${n.id}${n.label !== undefined ? ' ' + q(String(n.label)) : ''}${classes(n.class, errors)}${props(n, ['id', 'label', 'group', 'class', 'body'], errors)}`;
     const body = n.body === undefined ? [] : Array.isArray(n.body) ? n.body.map(String) : String(n.body).split('\n');
     if (!body.length) return pad + head;
     if (body.some((l) => l.trim() === '}')) errors.push(`node "${n.id}" body must not contain a line that is only "}"`);
@@ -125,14 +145,16 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
   const groups = items<Group>('groups').filter((g) => checkId(g.id, 'group'));
   const groupIds = new Set(groups.map((g) => g.id));
   const nodes = items<Node>('nodes').filter((n) => checkId(n.id, 'node'));
-  for (const n of nodes) if (n.group && !groupIds.has(n.group)) (groups.push({ id: n.group }), groupIds.add(n.group));
+  for (const n of nodes)
+    if (n.group && !groupIds.has(n.group) && checkId(n.group, 'group'))
+      (groups.push({ id: n.group }), groupIds.add(n.group));
 
   const emitGroup = (gid: string | undefined, depth: number) => {
     const pad = '  '.repeat(depth);
     for (const n of nodes.filter((x) => (x.group || undefined) === gid)) out.push(nodeLine(n, pad));
     for (const g of groups.filter((x) => (x.parent || undefined) === gid)) {
       out.push(
-        `${pad}group ${g.id}${g.label !== undefined ? ' ' + q(String(g.label)) : ''}${classes(g.class)}${props(g, ['id', 'label', 'parent', 'class'])} {`,
+        `${pad}group ${g.id}${g.label !== undefined ? ' ' + q(String(g.label)) : ''}${classes(g.class, errors)}${props(g, ['id', 'label', 'parent', 'class'], errors)} {`,
       );
       emitGroup(g.id, depth + 1);
       out.push(`${pad}}`);
@@ -153,7 +175,7 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     if (!from.length || !to.length) continue;
     const arrow = e.arrow ?? '->';
     if (!ARROWS.has(arrow)) errors.push(`edge arrow "${arrow}" must be one of ${[...ARROWS].join(' ')}`);
-    const tail = `${e.label !== undefined ? ' ' + q(String(e.label)) : ''}${classes(e.class)}${props(e, ['from', 'to', 'label', 'arrow', 'class'])}`;
+    const tail = `${e.label !== undefined ? ' ' + q(String(e.label)) : ''}${classes(e.class, errors)}${props(e, ['from', 'to', 'label', 'arrow', 'class'], errors)}`;
     out.push(`${from.join(', ')} ${ARROWS.has(arrow) ? arrow : '->'} ${to.join(', ')}${tail ? ':' + tail : ''}`);
   }
   return { source: out.join('\n').replace(/\n+$/, '') + '\n', errors };

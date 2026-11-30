@@ -31,6 +31,15 @@ test('writeLayout appends, round-trips and removes', () => {
   assert.equal(cleared.trim(), 'a -> b');
 });
 
+test('setProp quotes values with quotes and parens', () => {
+  for (const v of ["it's", 'say "hi"', 'a (b', 'x)']) {
+    const s = setProp('a [red] -> b', { kind: 'edge', id: parse('a [red] -> b').edges[0].key }, 'tooltip', v);
+    const d = parse(s);
+    assert.equal(d.edges.length, 1, s);
+    assert.equal(d.edges[0].props.tooltip, v, s);
+  }
+});
+
 test('setProp adds, changes and removes props in place', () => {
   let s = 'api "API" // the api\n';
   s = setProp(s, { kind: 'node', id: 'api' }, 'color', 'blue');

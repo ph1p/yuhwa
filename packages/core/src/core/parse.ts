@@ -382,8 +382,9 @@ export function serializeProps(props: Props): string {
       if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k) && !isColor(k)) return k;
       // a colour goes bare: [red], [#f80], [rgb(1, 2, 3)]
       if (k === 'color' && isColor(v) && !isShape(v) && !CURVES.has(v.toLowerCase()) && !/[;[\]]/.test(v)) return v;
-      const needsQuote = /[,;[\]]|^\s|\s$|^$/.test(v) || v.includes('\n');
-      return `${k}: ${needsQuote ? JSON.stringify(v) : v}`;
+      // quotes and parens would change how parseProps splits what follows
+      const needsQuote = /[,;[\]"'()\n\r]|^\s|\s$|^$/.test(v);
+      return `${k}: ${needsQuote ? quote(v) : v}`;
     })
     .join(', ');
 }
@@ -438,6 +439,13 @@ function splitList(s: string): string[] {
   if (cur.trim() || out.length) out.push(cur.trim());
   return out;
 }
+
+/** `s` as a double-quoted string the lexer reads back unchanged (the inverse of `unescape`) */
+export const quote = (s: string): string =>
+  `"${s
+    .replace(/[\\"]/g, '\\$&')
+    .replace(/\r\n?|\n/g, '\\n')
+    .replace(/\t/g, '\\t')}"`;
 
 export const unquote = (s: string): string =>
   /^(["']).*\1$/s.test(s.trim()) ? unescape(s.trim().slice(1, -1)) : s.trim();
