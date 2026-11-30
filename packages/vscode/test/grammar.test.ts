@@ -204,3 +204,26 @@ test('every setting is coloured as one', async () => {
   const t = await tokens(keys.map((k) => `${k}: x`).join('\n'));
   keys.forEach((k, i) => assert.match(scopeOf(t, i, k) ?? '', /setting/, k));
 });
+
+test('a brace in a label or a one-line layout opens no block', async () => {
+  const t = await tokens(['a -> b: open {', 'c -> d', 'layout {}', 'e -> f'].join('\n'));
+  assert.match(scopeOf(t, 0, 'open {')!, /string.unquoted.label/);
+  assert.match(scopeOf(t, 2, 'layout')!, /keyword.control.layout/);
+  for (const line of [1, 3]) {
+    assert.match(scopeOf(t, line, '->')!, /keyword.operator.arrow/);
+    assert.ok(!t[line].some(([, s]) => s.includes('meta.')), `line ${line} leaks a block`);
+  }
+});
+
+test('labels end before trailing classes and props; quoted // is text; glued arrows', async () => {
+  const t = await tokens(
+    ['a -> b: label .hot [dashed]', 'title: "Shop // Admin" // note', 'a->b', 'Fill-ins'].join('\n'),
+  );
+  assert.match(scopeOf(t, 0, 'label')!, /string.unquoted.label/);
+  assert.match(scopeOf(t, 0, '.hot')!, /attribute-name.class/);
+  assert.match(scopeOf(t, 0, 'dashed')!, /constant.language/);
+  assert.match(scopeOf(t, 1, 'Shop // Admin')!, /string.quoted.double/);
+  assert.match(scopeOf(t, 1, '// note')!, /comment/);
+  assert.match(scopeOf(t, 2, '->')!, /keyword.operator.arrow/);
+  assert.equal(scopeOf(t, 3, '-'), undefined);
+});
