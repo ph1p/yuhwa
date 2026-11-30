@@ -12,7 +12,7 @@ import type { Decoration, YuhwaPlugin } from '../core/plugin.ts';
 import type { Diagram, NodeDecl } from '../core/types.ts';
 import type { Theme } from '../core/theme.ts';
 import { approxMeasure, type Measure } from '../core/measure.ts';
-import { f, parseInline, segsW, tspans } from '../core/inline.ts';
+import { f, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { effectiveProps, resolveNodeStyle } from '../core/style.ts';
 import { normalizeShape, shapePath } from '../core/shapes.ts';
 import { resolveColor } from '../core/theme.ts';
@@ -124,7 +124,7 @@ const legendDec: Decoration = {
     const list = items(v);
     const { fs, gap, space, sw } = metrics(theme);
     const ws = widths(list, theme, approxMeasure);
-    const ink = { text: theme.node.text, sub: theme.node.sub, stroke: theme.node.stroke };
+    const ink = nodeInk(theme);
     const out: string[] = [];
     rows(ws, Math.min(MAX_W, area.w - pad * 2), space).forEach((row, r) => {
       let x = area.x + pad;

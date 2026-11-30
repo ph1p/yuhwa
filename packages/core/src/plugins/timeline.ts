@@ -18,7 +18,7 @@
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 
 interface Event {
@@ -114,7 +114,7 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
   const T = ctx.theme;
   const g = geometry(ev, ctx);
   const { fs } = g;
-  const ink = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const ink = nodeInk(T);
   const axis = T.group.stroke;
   const out: string[] = [];
   const dot = (x: number, y: number, e: Event) => {

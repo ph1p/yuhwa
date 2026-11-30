@@ -14,17 +14,18 @@
 import type { Measure } from './measure.ts';
 import { MONO, type Theme } from './theme.ts';
 import {
-  parseInline,
-  richText,
-  richW,
-  segsW,
-  sumW,
-  renderSegs,
   esc,
   f,
-  textEl,
-  type Seg,
   type InkColors,
+  parseInline,
+  renderSegs,
+  richText,
+  richW,
+  type Seg,
+  segsW,
+  subInk,
+  sumW,
+  textEl,
 } from './inline.ts';
 import { registry, type RowCtx, type RowPaint } from './plugin.ts';
 
@@ -292,7 +293,7 @@ export function renderCard(
           first + i * cb.labelLh,
           cb.labelSize,
           cb.caps ? col.sub : col.text,
-          richText(l, cb.caps ? { ...col, text: col.sub } : col, theme, cb.caps),
+          richText(l, cb.caps ? subInk(col) : col, theme, cb.caps),
           ` font-weight="${cb.labelWeight}"${ls}${cb.italic ? ' font-style="italic"' : ''} xml:space="preserve"`,
         ),
       ),
@@ -300,14 +301,7 @@ export function renderCard(
     let sy = top + cb.label.length * cb.labelLh + 2;
     for (const l of cb.sub) {
       out.push(
-        textEl(
-          left,
-          sy + cb.subLh / 2,
-          cb.subSize,
-          col.sub,
-          richText(l, { ...col, text: col.sub }, theme),
-          ' xml:space="preserve"',
-        ),
+        textEl(left, sy + cb.subLh / 2, cb.subSize, col.sub, richText(l, subInk(col), theme), ' xml:space="preserve"'),
       );
       sy += cb.subLh;
     }
@@ -318,7 +312,7 @@ export function renderCard(
           first,
           cb.subSize,
           col.sub,
-          richText(cb.meta, { ...col, text: col.sub }, theme),
+          richText(cb.meta, subInk(col), theme),
           ' text-anchor="end" xml:space="preserve"',
         ),
       );

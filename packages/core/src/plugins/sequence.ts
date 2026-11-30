@@ -28,7 +28,7 @@
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle, Props } from '../core/types.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { parseProps, serializeProps, setTrailingProp, splitTrailingProps } from '../core/parse.ts';
 import { isColor, resolveColor } from '../core/theme.ts';
 import { bool, dashFor, lineStyle, num } from '../core/style.ts';
@@ -258,7 +258,7 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
   // messages carry their own text, so they take the label ink, not the
   // lighter graph-edge grey, unless `edge-color` set one
   const edgeStroke = T.edge.ink;
-  const inkBase = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const inkBase = nodeInk(T);
   const P = ctx.props;
   const lifeStroke = resolveColor(P.lifeline, T, T.dark ? 600 : 300) ?? T.node.stroke;
   const lifeDash = dashArray(lineStyle(P, 'lifeline-style') ?? 'dashed', 1);

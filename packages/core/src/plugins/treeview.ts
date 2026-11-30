@@ -44,7 +44,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, Props } from '../core/types.ts';
 import { parseProps, serializeProps } from '../core/parse.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import type { Theme } from '../core/theme.ts';
 import { isSafeCss } from '../core/theme.ts';
 import { dashFor, edgeWidthOf } from '../core/style.ts';
@@ -828,7 +828,7 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
       r.folder ? ' font-weight="600"' : '',
     ].join('');
     row.push(
-      `<text x="${f(X(g.textX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.fs)}"${attrs} xml:space="preserve">${tspans(parseInline(r.label), { text, sub: T.node.sub, stroke: text }, T)}</text>`,
+      `<text x="${f(X(g.textX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.fs)}"${attrs} xml:space="preserve">${tspans(parseInline(r.label), nodeInk(T, text, text), T)}</text>`,
     );
 
     if (n.badge) {

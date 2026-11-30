@@ -37,7 +37,7 @@
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle, Props } from '../core/types.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 import { cssHex } from '../core/theme.ts';
 import { renderHead } from '../core/extend.ts';
@@ -460,7 +460,7 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
   const bottom = box.y + G.h;
   const grid = T.group.stroke;
   const out: string[] = [];
-  const ink = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const ink = nodeInk(T);
   const text = (tx: number, ty: number, s: string, weight: number, fill?: string, end = false) =>
     `<text x="${f(tx)}" y="${f(ty)}" dominant-baseline="central"${end ? ' text-anchor="end"' : ''} font-size="${f(fs)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(s), fill ? { ...ink, text: fill } : ink, T)}</text>`;
 

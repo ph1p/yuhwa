@@ -27,6 +27,20 @@ export interface InkColors {
   stroke: string;
 }
 
+/** the theme's node ink, with an optional text and line colour */
+export const nodeInk = (
+  theme: Theme,
+  text: string = theme.node.text,
+  stroke: string = theme.node.stroke,
+): InkColors => ({
+  text,
+  sub: theme.node.sub,
+  stroke,
+});
+
+/** the same ink drawn in its muted colour: subtitles, meta and caps lines */
+export const subInk = (col: InkColors): InkColors => ({ ...col, text: col.sub });
+
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?)$/;
 const LEGACY_RE = /^\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+)\}$/;
 const INLINE_RE =

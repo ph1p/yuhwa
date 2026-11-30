@@ -4,7 +4,7 @@
  *   footer: **landfall** v2.4 | `eu-central-1` | updated {green: 2 min ago}
  */
 import type { Decoration, YuhwaPlugin } from '../core/plugin.ts';
-import { f, parseInline, segsW, tspans } from '../core/inline.ts';
+import { f, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { approxMeasure, type Measure } from '../core/measure.ts';
 
 const split = (v: string) =>
@@ -38,7 +38,7 @@ const footerDec: Decoration = {
     const items = split(v);
     const fs = theme.fontSize * 0.82;
     const y = area.y + area.h * 0.55;
-    const ink = { text: theme.node.text, sub: theme.node.sub, stroke: theme.node.stroke };
+    const ink = nodeInk(theme);
     const x0 = area.x + pad;
     const x1 = area.x + area.w - pad;
     const out = [`<path d="M${f(x0)},${f(area.y)}H${f(x1)}" stroke="${theme.group.stroke}" stroke-width="1"/>`];

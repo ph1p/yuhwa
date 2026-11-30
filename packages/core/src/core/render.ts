@@ -4,7 +4,7 @@ import { effectiveProps, num, resolvePanelStyle, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
 import { GRID, GROUP_PAD, PANEL_PAD, groupFont, panelHead, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
-import { linesSize, parseInline, plain, richText, tspans, type InkColors } from './inline.ts';
+import { type InkColors, linesSize, nodeInk, parseInline, plain, richText, subInk, tspans } from './inline.ts';
 import { registry } from './plugin.ts';
 import { collecting } from './guard.ts';
 import type { Measure } from './measure.ts';
@@ -118,7 +118,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
     const pad = parseFloat(d.settings.padding) || 24;
     let y = B.y + pad;
     // inline markup works in titles: **bold**, `accent`, {green: colour}, [[chip]]
-    const ink = { text: T.title, sub: T.node.sub, stroke: T.node.stroke };
+    const ink = nodeInk(T, T.title);
     if (title) {
       out.push(
         `<text x="${f(B.x + pad)}" y="${f(y + head.titleSize * 0.8)}" font-size="${f(head.titleSize)}" font-weight="650" xml:space="preserve">${tspans(parseInline(title), ink, T)}</text>`,
@@ -177,7 +177,7 @@ function renderPanel(
     );
   if (p.decl.label)
     out.push(
-      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${tf.italic ? ' font-style="italic"' : ''} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), { text: s.text, sub: T.node.sub, stroke: T.node.stroke }, T)}</text>`,
+      `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + head * 0.32)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${tf.italic ? ' font-style="italic"' : ''} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), nodeInk(T, s.text), T)}</text>`,
     );
   // layout's ctx, so the plugin's per-pass geometry is reused
   p.ctx.idPrefix = `${id}-${p.decl.id}`;
@@ -193,7 +193,7 @@ function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
   const p = g.decl.props;
   const font = groupFont(g.decl, T);
   const text = g.decl.label;
-  const ink: InkColors = { text: s.text, sub: T.node.sub, stroke: s.stroke };
+  const ink = nodeInk(T, s.text, s.stroke);
   // a wrapped label (see fitGroupHead) gets one line per tspan
   const lines = g.lines ?? [text];
   const lh = Math.round(linesSize(lines, font.size) * 1.3 * 10) / 10;
@@ -210,7 +210,7 @@ function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
     ? `<text x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17)}" font-size="${f(font.size)}" font-weight="${font.weight}"${font.italic ? ' font-style="italic"' : ''} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${body}</text>`
     : '';
   const meta = p.meta
-    ? `<text x="${f(g.x + g.w - GROUP_PAD + 4)}" y="${f(g.y + 17)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}" xml:space="preserve">${richText(p.meta, { ...ink, text: T.node.sub }, T)}</text>`
+    ? `<text x="${f(g.x + g.w - GROUP_PAD + 4)}" y="${f(g.y + 17)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}" xml:space="preserve">${richText(p.meta, subInk(ink), T)}</text>`
     : '';
   return (
     `<g${attr('data-group', g.id)}${interactive ? ' cursor="move"' : ''}>` +
@@ -278,7 +278,7 @@ function renderEdgeLabel(e: LaidEdge, L: Layout): string {
   const { x: ax, y: ay } = lb.anchor;
   const parts: string[] = [];
   const lines = lb.text ? lb.text.split('\n') : [];
-  const ink: InkColors = { text: s.text, sub: T.node.sub, stroke: s.stroke };
+  const ink = nodeInk(T, s.text, s.stroke);
   if (lines.length) {
     const { w, h } = lb.pill;
     const lh = linesSize(lines, fs) * 1.3;
@@ -302,10 +302,7 @@ function renderEdgeLabel(e: LaidEdge, L: Layout): string {
     const cw = Math.max(lb.pill.w, lb.w);
     const bg = `<rect x="${f(ax - (lb.rotate ? lb.h : cw) / 2)}" y="${f(top)}" width="${f(lb.rotate ? lb.h : cw)}" height="${f(cl.length * clh + 2)}" fill="${T.background === 'none' ? 'none' : e.style.labelBg}" opacity="0.85"/>`;
     const text = cl
-      .map(
-        (l, i) =>
-          `<tspan x="${f(ax)}" y="${f(top + clh * (i + 0.5) + 1)}">${richText(l, { ...ink, text: T.node.sub }, T)}</tspan>`,
-      )
+      .map((l, i) => `<tspan x="${f(ax)}" y="${f(top + clh * (i + 0.5) + 1)}">${richText(l, subInk(ink), T)}</tspan>`)
       .join('');
     parts.push(
       bg,
@@ -381,7 +378,7 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
     const subSpans = tb.sub
       .map(
         (l, i) =>
-          `<tspan x="${f(cx)}" y="${f(y + tb.subLineHeight * (i + 0.5))}">${richText(l, { ...ink, text: s.sub }, L.theme)}</tspan>`,
+          `<tspan x="${f(cx)}" y="${f(y + tb.subLineHeight * (i + 0.5))}">${richText(l, subInk(ink), L.theme)}</tspan>`,
       )
       .join('');
     parts.push(

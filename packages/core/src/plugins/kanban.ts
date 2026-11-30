@@ -23,7 +23,7 @@
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass } from '../core/plugin.ts';
 import type { Box, PanelHandle, PanelPart, PartChange, PartEdit, Props } from '../core/types.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { serializeProps, splitTrailingProps } from '../core/parse.ts';
 
 /** where a part sits in the body: its first line and one past its last non-blank line */
@@ -297,7 +297,7 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
   const G = geometry(cols, ctx);
   const { fs } = G;
   const out: string[] = [];
-  const ink = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const ink = nodeInk(T);
   const r = Math.min(T.radius, fs * 0.6);
   const red = inkColor('red', T, T.accent);
   cols.forEach((c, i) => {

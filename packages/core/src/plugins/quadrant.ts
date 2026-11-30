@@ -24,7 +24,7 @@
 import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle, Props } from '../core/types.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { onlyColor, parseProps, setLineProp, splitTrailingProps } from '../core/parse.ts';
 import { ramp } from '../core/theme.ts';
 
@@ -242,7 +242,7 @@ function renderQuadrant(q: Quadrant, box: Box, ctx: PanelCtx): string {
   const px = box.x + G.left;
   const py = box.y;
   const out: string[] = [];
-  const ink = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const ink = nodeInk(T);
   const half = S / 2;
   // quadrants: q1 top right, q2 top left, q3 bottom left, q4 bottom right
   const at = [

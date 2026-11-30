@@ -31,7 +31,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
 import { serializeProps, splitTrailingProps } from '../core/parse.ts';
-import { f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { isColor, resolveColor, type Theme } from '../core/theme.ts';
 import { posNum } from '../core/style.ts';
 
@@ -330,7 +330,7 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
     }
     const cy = p.shape === 'plain' ? y + p.h / 2 - ctx.fs * 0.05 : y + p.h / 2;
     shapes.push(
-      `<text x="${f(x + p.w / 2)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(p.font)}"${p.weight !== 400 ? ` font-weight="${p.weight}"` : ''} xml:space="preserve">${tspans(parseInline(p.node.text), { text, sub: T.node.sub, stroke }, T)}</text>`,
+      `<text x="${f(x + p.w / 2)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(p.font)}"${p.weight !== 400 ? ` font-weight="${p.weight}"` : ''} xml:space="preserve">${tspans(parseInline(p.node.text), nodeInk(T, text, stroke), T)}</text>`,
     );
   }
   return links.join('') + shapes.join('');

@@ -26,7 +26,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind } from '../core/plugin.ts';
 import { perPass, recolor } from '../core/plugin.ts';
 import type { Box, PanelHandle } from '../core/types.ts';
 import { parseProps, setTrailingProp, unquote } from '../core/parse.ts';
-import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
+import { esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../core/inline.ts';
 import { MONO, ramp } from '../core/theme.ts';
 
 type CommitType = 'normal' | 'highlight' | 'reverse';
@@ -400,7 +400,7 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
   const bg =
     (ctx.props.color && T.groupTone(ctx.props.color)?.fill) ||
     [T.group.fill, T.background, T.node.fill].find((c) => c && c !== 'none')!;
-  const ink = { text: T.node.text, sub: T.node.sub, stroke: T.node.stroke };
+  const ink = nodeInk(T);
   const out: string[] = [];
   const pos = G.pos.map((p) => ({ x: box.x + p.x, y: box.y + p.y }));
 
