@@ -74,7 +74,8 @@ api -> db: SQL
 
 // ---- state --------------------------------------------------------------------
 
-type Sel = { kind: 'node' | 'edge' | 'group' | 'panel'; id: string } | null;
+/** `k` tells apart panels sharing an id (parse warns): the k-th one with it, 0 when absent */
+type Sel = { kind: 'node' | 'edge' | 'group' | 'panel'; id: string; k?: number } | null;
 
 let source = '';
 let diagram: Diagram;
@@ -176,7 +177,22 @@ function inspectorKey(lines: [number, number] | null): string {
 
 // ---- canvas <-> source ----------------------------------------------------------
 
-const selKey = (s: Sel) => (s ? `${s.kind}:${s.id}` : '');
+const selKey = (s: Sel) => (s ? `${s.kind}:${s.id}${s.k ? `#${s.k}` : ''}` : '');
+
+/** the k-th of `list` with the selection's id */
+const nth = <T>(list: T[], id: (x: T) => string, s: { id: string; k?: number }): T | undefined => {
+  let k = s.k ?? 0;
+  for (const x of list) if (id(x) === s.id && !k--) return x;
+  return undefined;
+};
+const panelDecl = (s: { id: string; k?: number }) => nth(diagram.panels, (p) => p.id, s);
+const laidPanel = (s: { id: string; k?: number }) => nth(L.panels, (p) => p.decl.id, s);
+
+/** a panel's place among the drawn panels with its id */
+function panelIndex(el: Element, id: string): number {
+  const all = svgEl()?.querySelectorAll(`[data-panel="${CSS.escape(id)}"]`) ?? [];
+  return [...all].indexOf(el);
+}
 
 /** the 0-based line of the `}` closing a block opened on `line` (or `line` itself) */
 function blockEnd(line: number): number {
@@ -214,7 +230,7 @@ function selLines(s: Sel): [number, number] | null {
     const l = diagram.groups.get(s.id)?.ref?.line;
     return l === undefined ? null : [l, blockEnd(l)];
   }
-  return diagram.panels.find((p) => p.id === s.id)?.lines ?? null;
+  return panelDecl(s)?.lines ?? null;
 }
 
 /** the innermost element whose source covers 0-based `line`; nodes win ties */
@@ -231,14 +247,19 @@ function elementAt(line: number): Sel {
   for (const n of diagram.nodes.values()) if (!n.implicit) consider({ kind: 'node', id: n.id });
   for (const e of diagram.edges) consider({ kind: 'edge', id: e.key });
   for (const id of diagram.groups.keys()) consider({ kind: 'group', id });
-  for (const p of diagram.panels) consider({ kind: 'panel', id: p.id });
+  const seen = new Map<string, number>();
+  for (const p of diagram.panels) {
+    const k = seen.get(p.id) ?? 0;
+    seen.set(p.id, k + 1);
+    consider({ kind: 'panel', id: p.id, k });
+  }
   return best && exists(best) ? best : null;
 }
 
 /** scroll the stage so the element is in view */
 function revealOnCanvas(s: NonNullable<Sel>) {
   const attr = { node: 'data-node', edge: 'data-edge', group: 'data-group', panel: 'data-panel' }[s.kind];
-  const el = svgEl()?.querySelector(`[${attr}="${CSS.escape(s.id)}"]`);
+  const el = svgEl()?.querySelectorAll(`[${attr}="${CSS.escape(s.id)}"]`)[s.k ?? 0];
   if (!el) return;
   const r = el.getBoundingClientRect();
   const b = stage.getBoundingClientRect();
@@ -311,7 +332,7 @@ function setZoom(z: number, at?: { clientX: number; clientY: number }) {
 function exists(s: NonNullable<Sel>): boolean {
   if (s.kind === 'node') return L.nodes.has(s.id);
   if (s.kind === 'group') return L.groups.some((g) => g.id === s.id);
-  if (s.kind === 'panel') return L.panels.some((p) => p.decl.id === s.id);
+  if (s.kind === 'panel') return !!laidPanel(s);
   return L.edges.some((e) => e.key === s.id);
 }
 
@@ -367,7 +388,7 @@ function drawOverlay(svg: SVGSVGElement) {
     );
     handle(n.x + n.w + 4, n.y + n.h + 4, 'resize', 0, 'square');
   } else if (selection.kind === 'panel') {
-    const p = L.panels.find((x) => x.decl.id === selection!.id)!;
+    const p = laidPanel(selection)!;
     g.append(
       el('rect', {
         x: p.box.x - 3,
@@ -660,7 +681,7 @@ function labelOf(t: Target): string | null {
       : t.kind === 'group'
         ? diagram.groups.get(t.id)
         : t.kind === 'panel'
-          ? diagram.panels.find((p) => p.id === t.id)
+          ? panelDecl(t)
           : diagram.edges.find((e) => e.key === t.id);
   if (!d) return null;
   const editable = d.labelRef ? !d.labelRef.generated : t.kind === 'node' && !d.ref;
@@ -920,7 +941,7 @@ function renderInspector() {
   const labelField =
     label !== null && textField(sel.kind === 'panel' ? 'title' : 'label', label, (v) => commitLabel(target, v));
   if (sel.kind === 'panel') {
-    const p = diagram.panels.find((x) => x.id === sel.id)!;
+    const p = panelDecl(sel)!;
     const pk = registry.panels.get(p.kind);
     kind.textContent = p.kind;
     const opts = pk?.options ?? {};
@@ -1232,7 +1253,7 @@ stage.addEventListener('pointerdown', (e) => {
     const i = Number(hit.getAttribute('data-i'));
     if (selection?.kind === 'panel' && kind === 'part') {
       const id = selection.id;
-      const h = L.panels.find((x) => x.decl.id === id)!.handles[i];
+      const h = laidPanel(selection)!.handles[i];
       finish = () => commit(writePanelDrag(source, diagram, id, h));
       move = g.part(id, h);
     } else if (selection?.kind === 'node' && kind === 'resize') move = g.resize(selection.id);
@@ -1254,7 +1275,7 @@ stage.addEventListener('pointerdown', (e) => {
     move = g.bend(key, start);
   } else if (hit.hasAttribute('data-panel')) {
     const id = hit.getAttribute('data-panel')!;
-    selection = { kind: 'panel', id };
+    selection = { kind: 'panel', id, k: panelIndex(hit, id) };
     move = g.centre(id, false);
   } else if (hit.hasAttribute('data-group')) {
     const id = hit.getAttribute('data-group')!;
@@ -1356,7 +1377,7 @@ stage.addEventListener('dblclick', (e) => {
   const lbl = t.closest('[data-edge-label]');
   if (selection?.kind === 'panel' && h?.getAttribute('data-handle') === 'part') {
     const id = selection.id;
-    const part = L.panels.find((x) => x.decl.id === id)?.handles[Number(h.getAttribute('data-i'))]?.part;
+    const part = laidPanel(selection)?.handles[Number(h.getAttribute('data-i'))]?.part;
     const o = diagram.layout.panels?.[id];
     if (!part || !o?.parts?.[part]) return;
     delete o.parts[part];

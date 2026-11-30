@@ -1183,6 +1183,18 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     delete d.layout.nodes[p.id];
   }
 
+  // panels sharing an id share their layout entry, edges and edits: reported on the later one
+  const panelAt = new Map<string, PanelDecl>();
+  for (const p of d.panels) {
+    const first = panelAt.get(p.id);
+    if (!first) panelAt.set(p.id, p);
+    else if (p.lines)
+      warn(
+        p.lines[0],
+        `panel id "${p.id}" is already used${first.lines ? ` on line ${first.lines[0] + 1}` : ' by an import'}: layout, edges and edits can't tell them apart, rename one`,
+      );
+  }
+
   // a node and a group share a name: reported once, where an edge uses it
   for (const [id, g] of d.groups)
     if (d.nodes.has(id)) {

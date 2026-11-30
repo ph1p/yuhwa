@@ -119,3 +119,12 @@ test('mindmap: node text props and a header font-size', () => {
   // a bracket with a value that is not a number stays text
   assert.match(svg, /font-size="20" font-weight="600"[^>]*><tspan[^>]*>B \[font-size: big\]</);
 });
+
+test('mindmap: a second panel with the same id is reported', () => {
+  const d = parse('mindmap m {\n  A\n}\nmindmap m {\n  B\n}\n');
+  assert.deepEqual(
+    d.diagnostics.map((x) => [x.line, x.severity]),
+    [[4, 'warning']],
+  );
+  assert.match(d.diagnostics[0].message, /panel id "m" is already used on line 1/);
+});
