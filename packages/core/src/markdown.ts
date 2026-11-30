@@ -56,11 +56,78 @@ export interface MdResult {
 
 /** fence languages that hold a diagram */
 export const MD_LANGUAGES: string[] = ['yuhwa', 'yu'];
-// longest first, so `yuhwa` is not read as `yu` plus a name
+// longest first, so `<!--yuhwa` is not read as `yu` plus a name
 const LANG = [...MD_LANGUAGES].sort((a, b) => b.length - a.length).join('|');
 /** `<!--yuhwa name` or `<!--yu name` */
-export const COMMENT_OPEN: RegExp = new RegExp(`^<!--\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
-const FENCE_OPEN = new RegExp(`^(\`\`\`+|~~~+)\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
+const COMMENT_OPEN = new RegExp(`^<!--\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
+
+/**
+ * The diagrams of a Markdown page: fenced blocks in one of `languages` and
+ * `<!--yuhwa name … -->` (or `<!--yu`) comments. Fences in other languages are
+ * skipped whole, so a ```markdown fence that shows a yuhwa block is left alone.
+ */
+export const isMarkdown = (file: string): boolean => /\.(md|mdx|markdown)$/i.test(file);
+
+export interface PageBlock {
+  /** position among the page's diagrams, from 0 (the `--block` number) */
+  index: number;
+  /** fence language, or `comment` for a `<!--yuhwa -->` block */
+  lang: string;
+  /** name from the fence or comment line (```yuhwa checkout) */
+  name?: string;
+  /** 1-based line of the opening fence; source line n is page line `line + n` */
+  line: number;
+  /** 1-based line of the closing fence or `-->` */
+  end: number;
+  source: string;
+}
+
+/** fence flags that are not a block name */
+const FLAGS = new Set(['no-code', 'zoom', 'no-zoom']);
+const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)(.*)$/;
+
+export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): PageBlock[] {
+  const lines = md.split('\n');
+  const blocks: PageBlock[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\r$/, '');
+    let close: (l: string) => boolean;
+    let lang: string;
+    let meta = '';
+    let m = line.match(FENCE);
+    if (m) {
+      const fence = m[1];
+      // CommonMark: the closing fence uses the same char, at least as many
+      const closer = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}\\s*$`);
+      close = (l) => closer.test(l);
+      lang = m[2];
+      meta = m[3].trim();
+    } else if ((m = line.match(COMMENT_OPEN))) {
+      close = (l) => l.trim() === '-->';
+      lang = 'comment';
+      meta = m[1] ?? '';
+    } else continue;
+    let j = i + 1;
+    while (j < lines.length && !close(lines[j].replace(/\r$/, ''))) j++;
+    if (j >= lines.length) break; // unterminated: the rest of the page is inside it
+    // `no-render` fences show source only (often a fragment); the docs integrations skip them too
+    const wanted = lang === 'comment' || (languages.includes(lang) && !/(^|\s)no-render(\s|$)/.test(meta));
+    if (wanted) {
+      const name = meta.split(/\s+/).find((w) => /^[\w.-]+$/.test(w) && !FLAGS.has(w));
+      blocks.push({
+        index: blocks.length,
+        lang,
+        ...(name ? { name } : {}),
+        line: i + 1,
+        end: j + 1,
+        source: lines.slice(i + 1, j).join('\n'),
+      });
+    }
+    i = j;
+  }
+  return blocks;
+}
+
 function imageRef(name: string, lightPath: string, darkPath?: string, href?: string): string {
   if (darkPath) {
     const pic = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
@@ -77,43 +144,28 @@ const unlinked = (ref: string) =>
 
 export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'): MdBlock[] {
   const lines = md.split('\n');
-  const blocks: MdBlock[] = [];
   const used = new Set<string>();
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    let m = line.match(COMMENT_OPEN);
-    let kind: MdBlock['kind'];
-    let closer: (l: string) => boolean;
-    let name: string | undefined;
-    if (m) {
-      kind = 'comment';
-      name = m[1];
-      closer = (l) => l.trim() === '-->';
-    } else if ((m = line.match(FENCE_OPEN))) {
-      kind = 'fence';
-      name = m[2];
-      const fence = m[1];
-      closer = (l) => l.trim() === fence;
-    } else continue;
-    let j = i + 1;
-    while (j < lines.length && !closer(lines[j])) j++;
-    if (j >= lines.length) break; // unterminated: leave alone
-    const index = blocks.length;
+  return pageBlocks(md).map(({ index, name, source, lang, line, end }) => {
     let n = name ?? `${baseName}-${index + 1}`;
     while (used.has(n)) n += '-' + (index + 1);
     used.add(n);
-    const b: MdBlock = { index, name: n, source: lines.slice(i + 1, j).join('\n'), kind, start: i, end: j };
+    const b: MdBlock = {
+      index,
+      name: n,
+      source,
+      kind: lang === 'comment' ? 'comment' : 'fence',
+      start: line - 1,
+      end: end - 1,
+    };
     // generated image: next non-blank line
-    let k = j + 1;
-    while (k < lines.length && lines[k].trim() === '' && k <= j + 1) k++;
+    let k = b.end + 1;
+    while (k < lines.length && lines[k].trim() === '' && k <= b.end + 1) k++;
     const candidate = unlinked(lines[k]?.trim() ?? '');
     const path = joinPath(outDir, `${n}.svg`);
     if (candidate === imageRef(n, path) || candidate === imageRef(n, path, joinPath(outDir, `${n}.dark.svg`)))
       b.image = [k, k];
-    blocks.push(b);
-    i = j;
-  }
-  return blocks;
+    return b;
+  });
 }
 
 const joinPath = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') + '/' + file : file);

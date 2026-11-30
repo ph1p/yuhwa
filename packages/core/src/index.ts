@@ -136,6 +136,7 @@ export { svgToCanvas, embedFonts, loadFonts, type RasterOptions, type FontSource
 export type * from './core/types.ts';
 export {
   findBlocks,
+  MD_LANGUAGES,
   processMarkdown,
   replaceBlockSource,
   type MdBlock,

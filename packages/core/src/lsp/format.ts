@@ -9,7 +9,7 @@
  * the same way, since they may hold such bodies.
  */
 import { parse, lex, blockBraces, isMermaid } from '../index.ts';
-import { pageBlocks, type PageBlock } from '../cli/blocks.ts';
+import { pageBlocks, type PageBlock } from '../markdown.ts';
 import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
 
 const INDENT = '  ';

@@ -18,7 +18,7 @@ import {
 } from 'vscode-languageserver';
 import { YuhwaService, SEMANTIC_LEGEND } from './service.ts';
 import { applyChange } from './format.ts';
-import { isMarkdown } from '../cli/blocks.ts';
+import { isMarkdown } from '../markdown.ts';
 
 export interface ServerOptions {
   /** Source of a file that is not open in the editor, for imports; undefined when missing. */
@@ -141,64 +141,72 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   // no settings yet; answer so clients that send them do not log errors
   connection.onDidChangeConfiguration(() => {});
 
-  connection.languages.diagnostics.on((p) => ({
-    kind: 'full',
-    items: isPage(p.textDocument.uri) ? [] : service.diagnostics(text(p.textDocument.uri), toPath(p.textDocument.uri)),
-  }));
+  // a Markdown page only gets its yuhwa blocks formatted; every other request answers `none`
+  type Req = { textDocument: { uri: string } };
+  const yu =
+    <P extends Req, R>(none: R, f: (p: P, src: string, path: string) => R) =>
+    (p: P): R => {
+      const uri = p.textDocument.uri;
+      return isPage(uri) ? none : f(p, text(uri), toPath(uri));
+    };
+
+  connection.languages.diagnostics.on(
+    yu({ kind: 'full' as const, items: [] }, (_, src, path) => ({
+      kind: 'full' as const,
+      items: service.diagnostics(src, path),
+    })),
+  );
   connection.onDocumentFormatting((p) =>
     isPage(p.textDocument.uri)
       ? service.formatPage(pageText(p.textDocument.uri) ?? '')
       : service.format(text(p.textDocument.uri)),
   );
   connection.onRequest('yuhwa/formatMarkdown', (p: { text: string }) => service.formatPage(p.text));
-  connection.onDocumentOnTypeFormatting((p) =>
-    isPage(p.textDocument.uri) ? [] : service.onType(text(p.textDocument.uri), p.position, p.ch),
-  );
+  connection.onDocumentOnTypeFormatting(yu([], (p, src) => service.onType(src, p.position, p.ch)));
 
-  connection.onCompletion((p) =>
-    isPage(p.textDocument.uri)
-      ? []
-      : service.completion(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)),
+  connection.onCompletion(yu([], (p, src, path) => service.completion(src, p.position, path)));
+  connection.onHover(yu(null, (p, src, path) => service.hover(src, p.position, path)));
+  connection.onDefinition(
+    yu(null, (p, src, path) => {
+      const t = service.definition(src, p.position, path);
+      return t && { uri: t.file ? (uris.get(t.file) ?? toUri(t.file)) : p.textDocument.uri, range: t.range };
+    }),
   );
-  connection.onHover((p) => service.hover(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)));
-  connection.onDefinition((p) => {
-    const t = service.definition(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri));
-    return t && { uri: t.file ? (uris.get(t.file) ?? toUri(t.file)) : p.textDocument.uri, range: t.range };
-  });
-  connection.onReferences((p) =>
-    service
-      .references(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri), p.context.includeDeclaration)
-      .map((range) => ({ uri: p.textDocument.uri, range })),
+  connection.onReferences(
+    yu([], (p, src, path) =>
+      service
+        .references(src, p.position, path, p.context.includeDeclaration)
+        .map((range) => ({ uri: p.textDocument.uri, range })),
+    ),
   );
-  connection.onDocumentHighlight((p) =>
-    service.highlights(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri)),
+  connection.onDocumentHighlight(yu([], (p, src, path) => service.highlights(src, p.position, path)));
+  connection.onDocumentSymbol(yu([], (_, src, path) => service.symbols(src, path)));
+  connection.languages.semanticTokens.on(yu({ data: [] }, (_, src, path) => service.semanticTokens(src, path)));
+  connection.onFoldingRanges(yu([], (_, src, path) => service.folding(src, path)));
+  connection.onPrepareRename(
+    yu(null, (p, src, path) => {
+      const r = service.prepareRename(src, p.position, path);
+      if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
+      return r;
+    }),
   );
-  connection.onDocumentSymbol((p) => service.symbols(text(p.textDocument.uri), toPath(p.textDocument.uri)));
-  connection.languages.semanticTokens.on((p) =>
-    service.semanticTokens(text(p.textDocument.uri), toPath(p.textDocument.uri)),
+  connection.onRenameRequest(
+    yu(null, (p, src, path) => {
+      const r = service.rename(src, p.position, p.newName, path);
+      if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
+      return { changes: { [p.textDocument.uri]: r } };
+    }),
   );
-  connection.onFoldingRanges((p) => service.folding(text(p.textDocument.uri), toPath(p.textDocument.uri)));
-  connection.onPrepareRename((p) => {
-    if (isPage(p.textDocument.uri)) return null;
-    const r = service.prepareRename(text(p.textDocument.uri), p.position, toPath(p.textDocument.uri));
-    if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
-    return r;
-  });
-  connection.onRenameRequest((p) => {
-    const r = service.rename(text(p.textDocument.uri), p.position, p.newName, toPath(p.textDocument.uri));
-    if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
-    return { changes: { [p.textDocument.uri]: r } };
-  });
-  connection.onCodeAction((p) =>
-    isPage(p.textDocument.uri)
-      ? []
-      : service.fixes(text(p.textDocument.uri), p.context.diagnostics as Diagnostic[]).map((f) => ({
-          title: f.title,
-          kind: 'quickfix',
-          diagnostics: [f.diagnostic],
-          isPreferred: true,
-          edit: { changes: { [p.textDocument.uri]: f.edits } },
-        })),
+  connection.onCodeAction(
+    yu([], (p, src) =>
+      service.fixes(src, p.context.diagnostics as Diagnostic[]).map((f) => ({
+        title: f.title,
+        kind: 'quickfix' as const,
+        diagnostics: [f.diagnostic],
+        isPreferred: true,
+        edit: { changes: { [p.textDocument.uri]: f.edits } },
+      })),
+    ),
   );
 
   connection.listen();

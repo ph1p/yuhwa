@@ -215,6 +215,7 @@ for (const f of files) writeFileSync(join(dirname(mdPath), f.path), f.svg);
 
 `findBlocks(markdown)` lists the blocks with their line ranges, and
 `replaceBlockSource(markdown, index, source)` swaps the source of the block at `index`.
+`MD_LANGUAGES` holds the fence languages read as diagrams (`['yuhwa', 'yu']`).
 
 ## Plugins
 

@@ -97,3 +97,24 @@ test('view leaves blocks with imports unlinked', () => {
   const out = processMarkdown(md, { view: () => 'https://v/', resolve: () => 'x "X"' }).markdown;
   assert.doesNotMatch(out, /https:\/\/v\//);
 });
+
+test('findBlocks skips no-render fences and fences inside other code blocks', () => {
+  const md = [
+    '```yuhwa no-render',
+    'a',
+    '```',
+    '````markdown',
+    '```yuhwa',
+    'b',
+    '```',
+    '````',
+    '```yuhwa checkout zoom',
+    'c',
+    '```',
+  ].join('\n');
+  const blocks = findBlocks(md);
+  assert.deepEqual(
+    blocks.map((b) => [b.name, b.source]),
+    [['checkout', 'c']],
+  );
+});
