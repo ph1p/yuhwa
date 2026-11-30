@@ -20,6 +20,7 @@ const PAYLOADS = ['red" zz9="1', 'x</style><zz9>', 'javascript:zz9()', ' JaVa\tS
 
 function leak(svg: string): string | undefined {
   if (/<zz9/.test(svg)) return 'element';
+  // oxlint-disable-next-line no-control-regex -- control characters are the attack
   if (/href="[\s\u0000-\u001f]*j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/i.test(svg)) return 'javascript: link';
   // with every double-quoted value blanked, a tag must not carry the marker
   for (const tag of svg.match(/<[a-zA-Z][^>]*>/g) ?? []) if (/\szz9=/.test(tag.replace(/"[^"]*"/g, '""'))) return tag;

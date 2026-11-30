@@ -618,6 +618,7 @@ export const isSafeCss = (v: string): boolean => /^[\w\s#(),.%/+-]*$/.test(v);
  * inside a scheme, so the check does too.
  */
 export const isSafeLink = (v: string): boolean => {
+  // oxlint-disable-next-line no-control-regex -- strip what browsers ignore in a URL
   const u = v.replace(/[\u0000-\u0020\u007f]/g, '');
   const scheme = u.match(/^([a-z][a-z0-9+.-]*):/i);
   return !scheme || ['http', 'https', 'mailto'].includes(scheme[1].toLowerCase());
