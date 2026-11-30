@@ -15,7 +15,7 @@ import type { Theme } from './theme.ts';
 import type { Measure } from './measure.ts';
 import { portPoint, SIDE_NORMAL } from './shapes.ts';
 import { edgeFont, effectiveProps, resolveEdgeStyle } from './style.ts';
-import { linesSize, richW } from './inline.ts';
+import { lineHeight, richW } from './inline.ts';
 import { MARKER_KINDS } from './extend.ts';
 
 /** what an edge attaches to: a node, or a panel's outer box */
@@ -271,11 +271,13 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
       ? Math.max(...lines.map((l) => richW(l, fs, style.fontWeight, mono, ctx.measure))) +
         (ctx.theme.edge.labelStroke ? 18 : 12)
       : 0;
-    const ph = lines.length ? lines.length * linesSize(lines, fs) * 1.3 + 6 : 0;
+    const lh = lineHeight(lines, fs);
+    const ph = lines.length ? lines.length * lh + 6 : 0;
     const cs = fs * 0.88;
     const capLines = caption ? caption.split('\n') : [];
     const cw = capLines.length ? Math.max(...capLines.map((l) => richW(l, cs, 400, mono, ctx.measure))) + 8 : 0;
-    const chh = capLines.length * linesSize(capLines, cs) * 1.3 + (capLines.length ? 4 : 0);
+    const clh = lineHeight(capLines, cs);
+    const chh = capLines.length * clh + (capLines.length ? 4 : 0);
     // box around the anchor before rotation: the pill is centred, the caption hangs below it
     const dx = Math.max(pw, cw) / 2;
     const dy0 = ph ? -ph / 2 : 0;
@@ -287,7 +289,16 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
         : { x: p.x - dx, y: p.y + dy0, w: dx * 2, h: dy1 - dy0 };
     const anchor = it.labelOff ? add(pointAtHalf(samples), it.labelOff) : labelSpot(samples, boxAt, it, ctx);
     const box = boxAt(anchor);
-    label = { text: it.e.label ?? '', caption, ...box, anchor, pill: { w: pw, h: ph }, rotate };
+    label = {
+      text: it.e.label ?? '',
+      caption,
+      ...box,
+      anchor,
+      pill: { w: pw, h: ph },
+      lineHeight: lh,
+      captionLineHeight: clh,
+      rotate,
+    };
   }
 
   // arrow heads: trim the line so it ends at the base of the head

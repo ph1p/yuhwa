@@ -194,6 +194,16 @@ export function richW(
 export const linesSize = (lines: string[], fs: number): number =>
   lines.reduce((a, l) => (MARKUP_RE.test(l) ? parseInline(l).reduce((b, x) => Math.max(b, x.size ?? 0), a) : a), fs);
 
+/** a line's height factor over its font size */
+export const LINE_HEIGHT = 1.3;
+
+/** the line height of a block of label lines: its largest font size times `k` */
+export const lineHeight = (lines: string[], fs: number, k: number = LINE_HEIGHT): number => linesSize(lines, fs) * k;
+
+/** one `<tspan>` per line at `x`, line `i` at `y(i)` */
+export const textLines = (lines: string[], x: number, y: (i: number) => number, body: (l: string) => string): string =>
+  lines.map((l, i) => `<tspan x="${f(x)}" y="${f(y(i))}">${body(l)}</tspan>`).join('');
+
 /**
  * The inside of a `<text>`/`<tspan>` for a label line: escaped text when it
  * has no markup (so plain labels render as before), styled tspans otherwise.

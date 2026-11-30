@@ -4,7 +4,7 @@ import { effectiveProps, num, resolvePanelStyle, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
 import { GRID, GROUP_PAD, PANEL_PAD, groupFont, panelHead, titleBlock } from './layout.ts';
 import { renderCard } from './card.ts';
-import { type InkColors, linesSize, nodeInk, parseInline, plain, richText, subInk, tspans } from './inline.ts';
+import { type InkColors, nodeInk, parseInline, plain, richText, subInk, textLines, tspans } from './inline.ts';
 import { registry } from './plugin.ts';
 import { collecting } from './guard.ts';
 import type { Measure } from './measure.ts';
@@ -196,15 +196,14 @@ function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
   const ink = nodeInk(T, s.text, s.stroke);
   // a wrapped label (see fitGroupHead) gets one line per tspan
   const lines = g.lines ?? [text];
-  const lh = Math.round(linesSize(lines, font.size) * 1.3 * 10) / 10;
   const body =
     lines.length > 1
-      ? lines
-          .map(
-            (l, i) =>
-              `<tspan x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17 + i * lh)}">${richText(l, ink, T, font.caps)}</tspan>`,
-          )
-          .join('')
+      ? textLines(
+          lines,
+          g.x + GROUP_PAD - 4,
+          (i) => g.y + 17 + i * g.lineHeight!,
+          (l) => richText(l, ink, T, font.caps),
+        )
       : richText(text, ink, T, font.caps);
   const label = text
     ? `<text x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17)}" font-size="${f(font.size)}" font-weight="${font.weight}"${font.italic ? ' font-style="italic"' : ''} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${body}</text>`
@@ -281,11 +280,14 @@ function renderEdgeLabel(e: LaidEdge, L: Layout): string {
   const ink = nodeInk(T, s.text, s.stroke);
   if (lines.length) {
     const { w, h } = lb.pill;
-    const lh = linesSize(lines, fs) * 1.3;
+    const lh = lb.lineHeight;
     const y0 = ay - ((lines.length - 1) * lh) / 2;
-    const text = lines
-      .map((l, i) => `<tspan x="${f(ax)}" y="${f(y0 + i * lh)}">${richText(l, ink, T)}</tspan>`)
-      .join('');
+    const text = textLines(
+      lines,
+      ax,
+      (i) => y0 + i * lh,
+      (l) => richText(l, ink, T),
+    );
     const stroke = T.edge.labelStroke;
     const box = `x="${f(ax - w / 2)}" y="${f(ay - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${stroke ? f(h / 2) : 4}"`;
     parts.push(
@@ -297,13 +299,16 @@ function renderEdgeLabel(e: LaidEdge, L: Layout): string {
   if (lb.caption) {
     const cs = fs * 0.88;
     const cl = lb.caption.split('\n');
-    const clh = linesSize(cl, cs) * 1.3;
+    const clh = lb.captionLineHeight;
     const top = ay + (lines.length ? lb.pill.h / 2 : 0) + 2;
     const cw = Math.max(lb.pill.w, lb.w);
     const bg = `<rect x="${f(ax - (lb.rotate ? lb.h : cw) / 2)}" y="${f(top)}" width="${f(lb.rotate ? lb.h : cw)}" height="${f(cl.length * clh + 2)}" fill="${T.background === 'none' ? 'none' : e.style.labelBg}" opacity="0.85"/>`;
-    const text = cl
-      .map((l, i) => `<tspan x="${f(ax)}" y="${f(top + clh * (i + 0.5) + 1)}">${richText(l, subInk(ink), T)}</tspan>`)
-      .join('');
+    const text = textLines(
+      cl,
+      ax,
+      (i) => top + clh * (i + 0.5) + 1,
+      (l) => richText(l, subInk(ink), T),
+    );
     parts.push(
       bg,
       `<text text-anchor="middle" dominant-baseline="central" font-size="${f(cs)}" fill="${T.node.sub}" xml:space="preserve">${text}</text>`,
@@ -365,22 +370,22 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
     (s.italic ? ' font-style="italic"' : '') +
     (tb.letterSpacing ? ` letter-spacing="${f(tb.letterSpacing)}"` : '');
   const ink: InkColors = { text: s.text, sub: s.sub, stroke: s.stroke };
-  const spans = tb.lines
-    .map(
-      (l, i) =>
-        `<tspan x="${f(cx)}" y="${f(y + tb.lineHeight * (i + 0.5))}">${richText(l, ink, L.theme, tb.caps)}</tspan>`,
-    )
-    .join('');
+  const spans = textLines(
+    tb.lines,
+    cx,
+    (i) => y + tb.lineHeight * (i + 0.5),
+    (l) => richText(l, ink, L.theme, tb.caps),
+  );
   parts.push(`<text ${textAttrs} xml:space="preserve">${spans}</text>`);
   y += tb.lines.length * tb.lineHeight;
   if (tb.sub.length) {
     y += 3;
-    const subSpans = tb.sub
-      .map(
-        (l, i) =>
-          `<tspan x="${f(cx)}" y="${f(y + tb.subLineHeight * (i + 0.5))}">${richText(l, subInk(ink), L.theme)}</tspan>`,
-      )
-      .join('');
+    const subSpans = textLines(
+      tb.sub,
+      cx,
+      (i) => y + tb.subLineHeight * (i + 0.5),
+      (l) => richText(l, subInk(ink), L.theme),
+    );
     parts.push(
       `<text text-anchor="middle" dominant-baseline="central" font-size="${f(tb.subSize)}" fill="${s.sub}" xml:space="preserve">${subSpans}</text>`,
     );

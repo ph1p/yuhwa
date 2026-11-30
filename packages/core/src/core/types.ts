@@ -299,6 +299,8 @@ export interface LaidGroup extends Box {
   lines?: string[];
   /** header height when it is taller than one line (default GROUP_HEADER) */
   header?: number;
+  /** line height of `lines` */
+  lineHeight?: number;
 }
 
 export interface LaidEdge {
@@ -324,6 +326,9 @@ export interface LaidEdge {
     h: number;
     anchor: Point;
     pill: { w: number; h: number };
+    /** line height of the label text and of the caption */
+    lineHeight: number;
+    captionLineHeight: number;
     rotate: boolean;
   };
   heads: { at: Point; angle: number; kind: HeadKind }[];

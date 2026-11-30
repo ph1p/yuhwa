@@ -29,7 +29,7 @@ import {
 } from './style.ts';
 import { routeEdges, type EdgeEnd } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
-import { linesSize, parseInline, richW, segsW, splitWords } from './inline.ts';
+import { lineHeight as linesHeight, parseInline, richW, segsW, splitWords } from './inline.ts';
 import { registry, type PanelCtx } from './plugin.ts';
 import { AFTER_LAYOUT } from './extend.ts';
 import { collecting } from './guard.ts';
@@ -108,8 +108,8 @@ export function textBlock(
   const lines = wrapText(label, maxWidth, labelW);
   const subLines = sub ? wrapText(sub, maxWidth, subW) : [];
   // a `{size: …}` span makes every line of its block that tall
-  const lineHeight = linesSize(lines, fontSize) * 1.3;
-  const subLineHeight = linesSize(subLines, subSize) * 1.35;
+  const lineHeight = linesHeight(lines, fontSize);
+  const subLineHeight = linesHeight(subLines, subSize, 1.35);
   const iconSize = Math.round(fontSize * 1.6);
   let w = 0;
   for (const l of lines) w = Math.max(w, labelW(l));
@@ -575,7 +575,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const lines = e.label.split('\n');
     const ext = horiz
       ? Math.max(...lines.map((l) => richW(l, font.size, font.weight, theme.mono, measure))) + 16
-      : lines.length * linesSize(lines, font.size) * 1.3 + 10;
+      : lines.length * linesHeight(lines, font.size) + 10;
     labelRoom[r] = Math.max(labelRoom[r], ext);
   });
   const rankPos: number[] = [];
@@ -1253,7 +1253,7 @@ export function groupHeadText(
   const { size, weight, caps, spacing } = groupFont(g, theme);
   const width = (l: string) => richW(l, size, weight, theme.mono, measure, caps, spacing);
   const meta = p.meta ? richW(p.meta, theme.fontSize * 0.82, 400, theme.mono, measure) : 0;
-  return { text: g.label, width, meta, lineHeight: Math.round(linesSize(g.label.split('\n'), size) * 1.3 * 10) / 10 };
+  return { text: g.label, width, meta, lineHeight: Math.round(linesHeight(g.label.split('\n'), size) * 10) / 10 };
 }
 
 /** a group label's font: `font-size`, `font-weight`, `italic` and `caps` */
@@ -1290,7 +1290,7 @@ function fitGroupHead(
   laid: Map<string, Box>,
   theme: Theme,
   measure: Measure,
-): { lines: string[]; header: number } | undefined {
+): { lines: string[]; header: number; lineHeight: number } | undefined {
   const g = d.groups.get(gid)!;
   if (!g.label) return;
   const head = groupHeadText(g, theme, measure);
@@ -1332,7 +1332,7 @@ function fitGroupHead(
   const grow = (wrapped.length - 1) * head.lineHeight;
   box.y -= grow;
   box.h += grow;
-  return { lines: wrapped, header: GROUP_HEADER + grow };
+  return { lines: wrapped, header: GROUP_HEADER + grow, lineHeight: head.lineHeight };
 }
 
 function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, measure: Measure): LaidGroup[] {
@@ -1358,7 +1358,7 @@ function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, me
       decl: g,
       depth: depth(gid),
       ...box,
-      ...(head ? { lines: head.lines, header: head.header } : {}),
+      ...(head ?? {}),
       style: resolveGroupStyle({ ...g, props: effectiveProps(d, g) }, theme),
     });
   }
