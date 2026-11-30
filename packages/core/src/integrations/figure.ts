@@ -24,7 +24,8 @@ export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
    * How the dark image is picked:
    * - `class` (default): two images; `yuhwa/style.css` shows the one
    *   matching the site's colour toggle (`.dark`, `[data-theme="dark"]` ...)
-   * - `media`: a `<picture>` that follows the OS setting; needs no CSS
+   * - `media`: a `<picture>` that follows the OS setting; needs no CSS.
+   *   Only with `output: 'img'`: inline SVGs fall back to `class`
    */
   darkMode?: 'class' | 'media';
   /**

@@ -1,6 +1,6 @@
 /** Node-only helper for the CLI and build-time integrations: `import` reads from disk. */
-import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve as resolvePath } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
 import { isYuhwaPath } from '../core/parse.ts';
 import {
   blockMessage,
@@ -23,8 +23,18 @@ export function diskResolve(path: string): string | undefined {
   }
 }
 
+/** the real path, so a symlink inside the root cannot point out of it; a missing file resolves its folder */
+const real = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    const up = dirname(path);
+    return up === path ? path : join(real(up), basename(path));
+  }
+};
+
 const inside = (root: string, path: string) => {
-  const rel = relative(root, path);
+  const rel = relative(real(root), real(path));
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 

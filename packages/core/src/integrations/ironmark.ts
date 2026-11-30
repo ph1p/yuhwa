@@ -13,7 +13,7 @@
  *
  * Each block becomes the same `<figure class="yuhwa">` as in the other docs
  * integrations; void tags are self-closed and `.mdx` files get `className`, so
- * MDX takes it as JSX.
+ * MDX takes it as JSX. `.mdx` files always get images (`output: 'img'`).
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  * `zoom: 'inline'` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
@@ -50,9 +50,14 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
       continue;
     }
     const source = lines.slice(i + 1, j).join('\n');
-    let { html } = renderBlock(source, meta.trim(), opts, { file, line: i + 1 });
-    // MDX keeps written JSX verbatim, so use the JSX attribute names there
-    if (jsx) html = html.replace(/ (class|srcset)="/g, (_, a: string) => ` ${JSX_ATTR[a]}="`);
+    // MDX reads an inline SVG's `<style>` and attributes as JSX, so it always gets images
+    let { html } = renderBlock(source, meta.trim(), jsx ? { ...opts, output: 'img' } : opts, { file, line: i + 1 });
+    // MDX keeps written JSX verbatim, so use the JSX attribute names there, and
+    // braces (in titles or error text) would start a JS expression
+    if (jsx)
+      html = html
+        .replace(/ (class|srcset)="/g, (_, a: string) => ` ${JSX_ATTR[a]}="`)
+        .replace(/[{}]/g, (c) => (c === '{' ? '&#123;' : '&#125;'));
     if (script) {
       html += toHtml(zoomTag());
       script = false;

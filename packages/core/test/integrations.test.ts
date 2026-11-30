@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import MarkdownIt from 'markdown-it';
@@ -12,6 +12,7 @@ import { compile } from '@mdx-js/mdx';
 import yuhwaMarkdownIt from '../src/integrations/markdown-it.ts';
 import remarkYuhwa from '../src/integrations/remark.ts';
 import yuhwaVite from '../src/integrations/vite.ts';
+import { use, unuse } from '../src/index.ts';
 import { renderFigure } from '../src/integrations/figure.ts';
 
 const doc = '# Hi\n\n```yuhwa\na -> b\n```\n\n```yuhwa no-render\nbroken ->\n```\n';
@@ -306,4 +307,71 @@ test('zoom: Astro and VuePress load the client script', async () => {
   const writeTemp = async (_: string, s: string) => s;
   assert.match(await yuhwaPlugin({ zoom: true }).clientConfigFile({ writeTemp }), /import 'yuhwa\/zoom';/);
   assert.doesNotMatch(await yuhwaPlugin().clientConfigFile({ writeTemp }), /zoom/);
+});
+
+test('vite: a diagram with its own theme exports the same dark svg', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
+  const file = join(dir, 'a.yu');
+  const ctx = {
+    addWatchFile: () => {},
+    error: (m: string): never => {
+      throw new Error(m);
+    },
+  };
+  const load = (src: string) => {
+    writeFileSync(file, src);
+    const code = yuhwaVite().load.call(ctx, file)!;
+    const get = (name: string) => JSON.parse(code.match(new RegExp(`${name} = (".*");`))![1]);
+    return { light: JSON.parse(code.match(/^export default (".*");/)![1]), dark: get('darkSvg') };
+  };
+  const own = load('theme: blueprint\na -> b\n');
+  assert.equal(own.dark, own.light);
+  const plain = load('a -> b\n');
+  assert.notEqual(plain.dark, plain.light);
+});
+
+test('vite: an error that only the dark render hits fails the build', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
+  const file = join(dir, 'a.yu');
+  writeFileSync(file, 'a -> b\n');
+  const ctx = {
+    addWatchFile: () => {},
+    error: (m: string): never => {
+      throw new Error(m);
+    },
+  };
+  // a plugin that fails for the dark theme only
+  const name = 't-dark-only';
+  use({
+    name,
+    postRender: (svg, _d, L) => {
+      if (L.theme.name === 'midnight') throw new Error('dark broke');
+      return svg;
+    },
+  });
+  t.after(() => unuse(name));
+  assert.throws(() => yuhwaVite().load.call(ctx, file), /\(dark\)[\s\S]*dark broke/);
+});
+
+test('ironmark: .mdx always gets images and escapes braces', async () => {
+  const { renderFences } = await import('../src/integrations/ironmark.ts');
+  const mdx = renderFences('```yuhwa\ntitle: Set {x}\na -> b\n```\n', { output: 'svg' }, 'p.mdx');
+  assert.doesNotMatch(mdx, /<svg/);
+  assert.match(mdx, /<img /);
+  assert.doesNotMatch(mdx.replace(/src="[^"]*"/g, ''), /[{}]/);
+  assert.match(mdx, /&#123;/);
+});
+
+test('file=: root follows symlinks, so a link cannot point out of it', () => {
+  const { dir, page } = site();
+  const outside = mkdtempSync(join(tmpdir(), 'yuhwa-out-'));
+  writeFileSync(join(outside, 'secret.yu'), 'secret "Secret"\n');
+  symlinkSync(join(outside, 'secret.yu'), join(dir, 'pages/link.yu'));
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { root: dir });
+  assert.throws(() => md.render('```yuhwa file="link.yu"\n```\n', { path: page }), /is outside the root folder/);
+  // a root reached through a symlink still contains its own files
+  const alias = join(outside, 'site');
+  symlinkSync(dir, alias);
+  const viaAlias = new MarkdownIt().use(yuhwaMarkdownIt, { root: alias });
+  assert.match(text(viaAlias.render('```yuhwa file="/diagrams/arch.yu"\n```\n')), /Shared DB/);
 });

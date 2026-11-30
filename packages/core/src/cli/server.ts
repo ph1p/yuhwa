@@ -176,8 +176,8 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
       if (m) return sendView(decodeSource(m[1], true));
     }
     if (req.method === 'POST' && ['/svg', '/yuhwa/svg', '/check', '/'].includes(path)) {
-      readBody(req).then(
-        (body) => {
+      readBody(req)
+        .then((body) => {
           const source = unwrap(body, req.headers['content-type']);
           if (path !== '/check') return sendSvg(source, false);
           const r = render(source, { theme });
@@ -186,9 +186,12 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
             format: r.format,
             diagnostics: r.diagnostics,
           });
-        },
-        (e) => fail(e.status ?? 400, e.message),
-      );
+        })
+        // a throw while rendering must answer the request, not kill the process
+        .catch((e) => {
+          if (!res.headersSent) fail(e.status ?? 400, e.message);
+          else res.end();
+        });
       return;
     }
     fail(404, `not found: ${req.method} ${path} (see GET /)`);

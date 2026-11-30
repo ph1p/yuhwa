@@ -7,7 +7,8 @@
  *
  *   import svg, { source, darkSvg } from './arch.yu';
  *
- * Errors fail the build; imported .yu files are watched.
+ * Errors fail the build; imported .yu files are watched. A diagram that sets
+ * `theme:` itself gets the same SVG as `darkSvg`.
  */
 import { readFileSync } from 'node:fs';
 import { diskResolve } from './node.ts';
@@ -47,10 +48,14 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
       const r = render(source, { theme: opts.theme, measure: opts.measure, file: path, resolve });
       const errors = r.diagnostics.filter((d) => d.severity === 'error');
       if (errors.length) this.error(errorMessage(errors, { file: path }));
-      const dark =
-        opts.darkTheme === false
-          ? r.svg
-          : render(source, { theme: opts.darkTheme ?? 'midnight', measure: opts.measure, file: path, resolve }).svg;
+      // like the docs integrations: a diagram with its own theme looks the same in both schemes
+      let dark = r.svg;
+      if (opts.darkTheme !== false && !('theme' in r.diagram.settings)) {
+        const d = render(source, { theme: opts.darkTheme ?? 'midnight', measure: opts.measure, file: path, resolve });
+        const darkErrors = d.diagnostics.filter((x) => x.severity === 'error');
+        if (darkErrors.length) this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
+        dark = d.svg;
+      }
       return [
         `export default ${JSON.stringify(r.svg)};`,
         `export const darkSvg = ${JSON.stringify(dark)};`,
