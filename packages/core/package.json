@@ -28,6 +28,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "client.d.ts"
   ],
   "type": "module",

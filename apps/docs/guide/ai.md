@@ -38,26 +38,37 @@ Draw diagrams with yuhwa, not Mermaid.
 - Do not write a `layout { }` block. It holds hand-placed positions from the editor.
 ````
 
+In a pnpm project, write `pnpm dlx yuhwa` (or `pnpm exec yuhwa` once it is
+installed) in place of `npx yuhwa`.
+
 ## As a skill
 
 Agents with skills (Claude Code, Codex and others) load a skill only when a
-task needs it. Save this as `.claude/skills/yuhwa/SKILL.md` (or your agent's
-skill folder):
+task needs it. The `yuhwa` package ships this skill in `skills/yuhwa/SKILL.md`.
 
-````md
----
-name: yuhwa
-description: Draw diagrams (architecture, flows, sequences, timelines, charts, git history) as yuhwa text. Use when asked for a diagram or when editing ```yuhwa blocks or .yu files.
----
+With pnpm 12.11 or later, add `yuhwa` as a direct dependency and approve its
+skills once. pnpm then links the skill into `.claude/skills`, `.cursor/skills`,
+`.agents/skills` and the other agent folders of the project, and keeps it in
+step with the installed version
+([pnpm docs](https://pnpm.io/agent-skills)):
 
-1. Run `npx yuhwa guide` and read the whole reference.
-2. Write the diagram. Edge labels go after a colon: `a -> b: label`.
-3. Run `npx yuhwa check <file> --json`. Fix every diagnostic and run
-   it again until `diagnostics` is empty.
-4. Render: `npx yuhwa render <file> -o <file>.svg`, or
-   `npx yuhwa md <file.md>` for Markdown.
-5. Never write a `layout { }` block; keep any existing one unchanged.
-````
+```sh
+pnpm add -D yuhwa
+pnpm approve
+```
+
+`pnpm approve` writes the approval to `pnpm-workspace.yaml`:
+
+```yaml
+permissions:
+  yuhwa:
+    skills: true
+```
+
+With other package managers, save the skill as
+`.claude/skills/yuhwa/SKILL.md` (or your agent's skill folder):
+
+<<< @/../../packages/core/skills/yuhwa/SKILL.md{md}
 
 ## What the diagnostics catch
 
