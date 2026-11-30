@@ -9,6 +9,8 @@ import { render, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, processMarkdown } from '../markdown.ts';
 import { isMarkdown, pageBlocks, parseLanguages, type PageBlock } from './blocks.ts';
 import { GUIDE } from '../core/guide.ts';
+import { tidy } from '../core/tidy.ts';
+import { format } from '../lsp/format.ts';
 import { serve, encodeSource, readBody, viewUrl } from './server.ts';
 import { viewerPage } from './view.ts';
 import { VERSION } from '../version.ts';
@@ -20,6 +22,7 @@ const HELP = `yuhwa — diagrams that look good and stay where you put them
 Usage
   yuhwa render <file|-> [-o out.svg|out.html] [--html] [--theme name] [--block n]
   yuhwa check <file|-...> [--json] [--lang yuhwa,yu]
+  yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|-> [-o out.yu]
   yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
   yuhwa edit <file.yu|file.md> [--block n] [--port 4747] [--no-open]
@@ -40,6 +43,9 @@ check    Validate without rendering. --json prints machine-readable diagnostics.
          A .md/.mdx/.markdown file is checked block by block: every
          \`\`\`yuhwa and \`\`\`yu fence (--lang picks others) and every
          <!--yuhwa --> comment, with line numbers in the Markdown file.
+lint     Everything check reports, plus unused classes, variables and
+         components, edges drawn twice and unformatted files. Fails on any
+         finding, warnings included. --fix formats .yu files in place.
 convert  Turn a Mermaid flowchart or JSON diagram into yuhwa source.
 md       Render every yuhwa block in Markdown files, write the SVGs and
          insert or update the image reference below each block. --view
@@ -174,10 +180,16 @@ function checkPage(file: string, a: Args) {
   };
 }
 
-function cmdCheck(a: Args) {
+/** run `one` per input file; `--json` prints one report, or an array for several files */
+function perFile(a: Args, cmd: string, one: (file: string) => object) {
   const files = a._.slice(1);
-  if (!files.length) throw new Error('check: missing input file');
-  const reports = files.map((file) => {
+  if (!files.length) throw new Error(`${cmd}: missing input file`);
+  const reports = files.map(one);
+  if (a.json) process.stdout.write(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2) + '\n');
+}
+
+function cmdCheck(a: Args) {
+  perFile(a, 'check', (file) => {
     if (isMarkdown(file)) return checkPage(file, a);
     const r = render(readInput(file), { theme: str(a.theme), ...fileOpts(file) });
     const ok = !r.diagnostics.some((d) => d.severity === 'error');
@@ -197,8 +209,42 @@ function cmdCheck(a: Args) {
       diagnostics: r.diagnostics,
     };
   });
-  // one file: one object (unchanged shape); several: an array
-  if (a.json) process.stdout.write(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2) + '\n');
+}
+
+/** `check` plus hygiene and formatting; exit code 1 on any finding */
+function cmdLint(a: Args) {
+  const lintOne = (source: string, file: string, at = 0) => {
+    const r = render(source, { theme: str(a.theme), ...fileOpts(file) });
+    return shiftLines([...r.diagnostics, ...(r.format === 'yuhwa' ? tidy(source, r.diagram) : [])], at);
+  };
+  perFile(a, 'lint', (file) => {
+    let diagnostics: { line: number; message: string; severity: string; block?: number }[];
+    let fixed = false;
+    if (isMarkdown(file))
+      diagnostics = pageBlocks(readInput(file), parseLanguages(a.lang)).flatMap((b: PageBlock) =>
+        lintOne(b.source, file, b.line).map((d) => ({ ...d, block: b.index })),
+      );
+    else {
+      const source = readInput(file);
+      diagnostics = lintOne(source, file);
+      const formatted = format(source);
+      if (formatted !== source) {
+        if (a.fix && file !== '-') {
+          writeFileSync(file, formatted);
+          fixed = true;
+        } else diagnostics.push({ line: 1, message: 'Not formatted: run yuhwa lint --fix', severity: 'warning' });
+      }
+    }
+    diagnostics.sort((x, y) => x.line - y.line);
+    if (diagnostics.length) process.exitCode = 1;
+    if (!a.json) {
+      printDiagnostics(file, diagnostics);
+      process.stderr.write(
+        `${file}: ${diagnostics.length ? `${diagnostics.length} finding(s)` : 'clean'}${fixed ? ', formatted' : ''}\n`,
+      );
+    }
+    return { file, ok: !diagnostics.length, ...(fixed ? { fixed } : {}), diagnostics };
+  });
 }
 
 function cmdConvert(a: Args) {
@@ -357,6 +403,7 @@ function main() {
     else if (cmd === 'md') cmdMd(a);
     else if (cmd === 'edit') cmdEdit(a);
     else if (cmd === 'check') cmdCheck(a);
+    else if (cmd === 'lint') cmdLint(a);
     else if (cmd === 'convert') cmdConvert(a);
     else if (cmd === 'url') cmdUrl(a);
     else if (cmd === 'serve') serve(Number(str(a.port) ?? 4749), str(a.host) ?? '127.0.0.1');

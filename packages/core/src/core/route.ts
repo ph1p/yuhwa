@@ -6,9 +6,9 @@ import type {
   EdgeDecl,
   HeadKind,
   LaidEdge,
-  LaidNode,
   Point,
   ResolvedEdgeStyle,
+  ShapeName,
   Side,
 } from './types.ts';
 import type { Theme } from './theme.ts';
@@ -16,6 +16,9 @@ import type { Measure } from './measure.ts';
 import { portPoint, SIDE_NORMAL } from './shapes.ts';
 import { effectiveProps, resolveEdgeStyle } from './style.ts';
 import { MARKER_KINDS } from './extend.ts';
+
+/** what an edge attaches to: a node, or a panel's outer box */
+export type EdgeEnd = Box & { id: string; shape: ShapeName };
 
 export interface RouteCtx {
   theme: Theme;
@@ -57,6 +60,8 @@ export function autoSide(box: Box, target: Point, other: Box | null, dir: Direct
   return dy >= 0 ? 'bottom' : 'top';
 }
 
+const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+
 /** Facing side on the other axis, e.g. right -> top/bottom towards the target. */
 function altSide(box: Box, target: Point, s: Side): Side {
   const c = center(box);
@@ -64,10 +69,16 @@ function altSide(box: Box, target: Point, s: Side): Side {
   return target.x >= c.x ? 'right' : 'left';
 }
 
+/** `s`, the facing side on the other axis, and the far side too: two top ports arc over what sits between */
+function turns(s: Side, box: Box, to: Point): Side[] {
+  const alt = altSide(box, to, s);
+  return [s, alt, OPPOSITE[alt]];
+}
+
 /** Pick the side combination whose provisional curve crosses the fewest other nodes. */
 function avoidObstacles(
-  a: LaidNode,
-  b: LaidNode,
+  a: EdgeEnd,
+  b: EdgeEnd,
   s0: Side,
   s1: Side,
   free0: boolean,
@@ -81,31 +92,33 @@ function avoidObstacles(
   const near = { x, y, w: Math.max(a.x + a.w, b.x + b.w) + m - x, h: Math.max(a.y + a.h, b.y + b.h) + m - y };
   const others = obstacles.filter((o) => o !== a && o !== b && hits(o, near));
   if (!others.length) return [s0, s1];
-  const c0 = free0 ? [s0, altSide(a, center(b), s0)] : [s0];
-  const c1 = free1 ? [s1, altSide(b, center(a), s1)] : [s1];
-  let best: [Side, Side] = [s0, s1];
-  let bestCost = Infinity;
-  for (const x of c0)
-    for (const y of c1) {
-      const S = portPoint(a.shape, a, x, 0);
-      const E = portPoint(b.shape, b, y, 0);
-      const pts = sample({ kind: 'cubic', segs: smoothRoute(S, SIDE_NORMAL[x], E, SIDE_NORMAL[y], []) });
-      let hits = 0;
-      for (const o of others)
-        if (pts.some((p) => p.x > o.x + 2 && p.x < o.x + o.w - 2 && p.y > o.y + 2 && p.y < o.y + o.h - 2)) hits++;
-      const cost = hits * 1000 + (x !== s0 ? 40 : 0) + (y !== s1 ? 40 : 0);
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = [x, y];
-      }
-    }
+  const c0 = free0 ? turns(s0, a, center(b)) : [s0];
+  const c1 = free1 ? turns(s1, b, center(a)) : [s1];
+  // fewest side changes first: the first pair that crosses nothing wins
+  const pairs = c0.flatMap((x) => c1.map((y): [Side, Side] => [x, y]));
+  const changes = ([x, y]: [Side, Side]) => +(x !== s0) + +(y !== s1);
+  pairs.sort((p, q) => changes(p) - changes(q));
+  let best = pairs[0];
+  let bestHits = Infinity;
+  for (const pair of pairs) {
+    const [x, y] = pair;
+    const S = portPoint(a.shape, a, x, 0);
+    const E = portPoint(b.shape, b, y, 0);
+    const pts = sample({ kind: 'cubic', segs: smoothRoute(S, SIDE_NORMAL[x], E, SIDE_NORMAL[y], []) });
+    let hits = 0;
+    for (const o of others)
+      if (pts.some((p) => p.x > o.x + 2 && p.x < o.x + o.w - 2 && p.y > o.y + 2 && p.y < o.y + o.h - 2)) hits++;
+    if (!hits) return pair;
+    // pairs are sorted: on a tie the earlier pair changes fewer sides
+    if (hits < bestHits) [best, bestHits] = [pair, hits];
+  }
   return best;
 }
 
 interface Item {
   e: EdgeDecl;
-  a: LaidNode;
-  b: LaidNode;
+  a: EdgeEnd;
+  b: EdgeEnd;
   via: Point[];
   manualVia: boolean;
   sides: [Side, Side];
@@ -119,7 +132,7 @@ interface Item {
 const headKind = (v: string | undefined, dflt: HeadKind): HeadKind =>
   v && ((HEADS as string[]).includes(v) || MARKER_KINDS.has(v)) ? (v as HeadKind) : dflt;
 
-export function routeEdges(d: Diagram, nodes: Map<string, LaidNode>, ctx: RouteCtx): LaidEdge[] {
+export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCtx): LaidEdge[] {
   const items: Item[] = [];
   // parallel edges (same pair of nodes, either way round) fan out around the
   // straight line, so their lines and labels do not sit on top of each other

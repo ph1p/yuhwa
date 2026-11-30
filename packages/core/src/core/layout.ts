@@ -4,6 +4,7 @@ import type {
   GroupDecl,
   PanelDecl,
   Direction,
+  LaidEdge,
   LaidGroup,
   LaidNode,
   LaidPanel,
@@ -16,7 +17,7 @@ import { bool, fontStack, getTheme, resolveColor, type Theme } from './theme.ts'
 import { approxMeasure, type Measure } from './measure.ts';
 import { normalizeShape, sizeForShape } from './shapes.ts';
 import { effectiveProps, num, panelTheme, resolveGroupStyle, resolveNodeStyle, withEdgeInk } from './style.ts';
-import { routeEdges } from './route.ts';
+import { routeEdges, type EdgeEnd } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
 import { parseInline, segsW } from './inline.ts';
 import { registry, type PanelCtx } from './plugin.ts';
@@ -651,8 +652,28 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     })),
   });
 
+  // ---- edges to and from panels: routed once the panels have their place ---
+  const linkPanels = (panels: LaidPanel[]): LaidEdge[] => {
+    if (!panels.length) return [];
+    const linked = d.edges.filter((e) => !nodes.has(e.from) || !nodes.has(e.to));
+    if (!linked.length) return [];
+    const ends = new Map<string, EdgeEnd>(nodes);
+    for (const p of panels) ends.set(p.decl.id, { ...p.box, id: p.decl.id, shape: 'box' });
+    return routeEdges({ ...d, edges: linked }, ends, {
+      theme,
+      measure,
+      direction: dir,
+      defaultCurve,
+      dummyVia: new Map(),
+      obstacles: [...ends.values()],
+    });
+  };
+
   // ---- bounds --------------------------------------------------------------
-  const { bounds, decor, panels } = computeBounds(nodes, groups, edges, d, theme, measure);
+  const graph = extent(nodes, groups, edges, []);
+  const panels = placePanels(d, theme, measure, graph);
+  edges.push(...linkPanels(panels));
+  const { bounds, decor } = computeBounds(extent(nodes, groups, edges, panels), d, theme, measure);
   const L: Layout = { nodes, groups, edges, bounds, direction: dir, theme, blocks, decor, panels };
   for (const hook of AFTER_LAYOUT) hook(L, d);
   return L;
@@ -1262,37 +1283,36 @@ function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, me
   return out.sort((a, b) => a.depth - b.depth);
 }
 
-function computeBounds(
-  nodes: Map<string, LaidNode>,
-  groups: LaidGroup[],
-  edges: Layout['edges'],
-  d: Diagram,
-  theme: Theme,
-  measure: Measure,
-): { bounds: Box; decor: Layout['decor']; panels: LaidPanel[] } {
+/** the box around nodes, groups, edges (samples and labels) and panels; null when empty */
+function extent(nodes: Map<string, LaidNode>, groups: LaidGroup[], edges: LaidEdge[], panels: LaidPanel[]): Box | null {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  const add = (b: Box) => {
+  const add = (b: Point & { w?: number; h?: number }) => {
     x0 = Math.min(x0, b.x);
     y0 = Math.min(y0, b.y);
-    x1 = Math.max(x1, b.x + b.w);
-    y1 = Math.max(y1, b.y + b.h);
+    x1 = Math.max(x1, b.x + (b.w ?? 0));
+    y1 = Math.max(y1, b.y + (b.h ?? 0));
   };
   for (const n of nodes.values()) add(n);
   for (const g of groups) add(g);
   for (const e of edges) {
-    for (const p of e.samples) add({ x: p.x, y: p.y, w: 0, h: 0 });
-    if (e.label) add({ x: e.label.x, y: e.label.y, w: e.label.w, h: e.label.h });
+    for (const p of e.samples) add(p);
+    if (e.label) add(e.label);
   }
-  const hasGraph = Number.isFinite(x0);
-  if (!hasGraph) {
-    x0 = y0 = 0;
-    x1 = y1 = d.panels.length ? 0 : 100;
-  }
-  const panels = placePanels(d, theme, measure, hasGraph ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null);
   for (const p of panels) add(p.box);
+  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
+function computeBounds(
+  box: Box | null,
+  d: Diagram,
+  theme: Theme,
+  measure: Measure,
+): { bounds: Box; decor: Layout['decor'] } {
+  const empty = d.panels.length ? 0 : 100;
+  let [x0, y0, x1, y1] = box ? [box.x, box.y, box.x + box.w, box.y + box.h] : [0, 0, empty, empty];
   const pad = num(d.settings.padding, 24);
   x0 -= pad;
   y0 -= pad;
@@ -1331,7 +1351,7 @@ function computeBounds(
     dc.area.x = bounds.x;
     dc.area.w = bounds.w;
   }
-  return { bounds, decor, panels };
+  return { bounds, decor };
 }
 
 export const PANEL_PAD = 16;

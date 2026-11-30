@@ -162,14 +162,21 @@ function distance(a: string, b: string): number {
   return dp[b.length];
 }
 
-/** " (did you mean "x"?)" for a close match, else "" */
-export function didYouMean(v: string, options: string[]): string {
+/** the option nearest to `v` and its edit distance, ignoring case */
+function closest(v: string, options: Iterable<string>): [string, number] {
+  const lv = v.toLowerCase();
   let best = '';
   let bestD = Infinity;
   for (const o of options) {
-    const dd = distance(v.toLowerCase(), o);
+    const dd = distance(lv, o.toLowerCase());
     if (dd < bestD) [best, bestD] = [o, dd];
   }
+  return [best, bestD];
+}
+
+/** " (did you mean "x"?)" for a close match, else "" */
+export function didYouMean(v: string, options: string[]): string {
+  const [best, bestD] = closest(v, options);
   return bestD <= (v.length <= 3 ? 1 : Math.max(2, Math.floor(v.length / 3))) ? ` (did you mean "${best}"?)` : '';
 }
 
@@ -294,6 +301,41 @@ function checkPlacement(d: Diagram, warn: (l: number, m: string) => void) {
   }
 }
 
+/** ids that differ only in their numbers (`s1`, `s2`) are a series, not a typo */
+const series = (id: string) => id.toLowerCase().replace(/\d+/g, '#');
+
+/**
+ * A node that only an edge mentions, while a declared node has an id one or
+ * two edits away, is almost always a typo: `api -> dbb` next to `db "Postgres"`
+ * draws a second, unlabelled box. Short ids are skipped (`a`, `b` are a series).
+ */
+function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => void) {
+  const nodes = [...d.nodes.values()];
+  const declared = nodes.filter((n) => !n.implicit).map((n) => ({ id: n.id, series: series(n.id) }));
+  if (!declared.length || nodes.every((n) => !n.implicit || n.id.length < 3)) return;
+  // the line of the first edge in this file that names each id
+  const edgeLine = new Map<string, number>();
+  for (const e of d.edges)
+    if (e.ref) for (const id of [e.from, e.to]) if (!edgeLine.has(id)) edgeLine.set(id, e.ref.line);
+  for (const n of nodes) {
+    const line = edgeLine.get(n.id);
+    // only used by an import or a panel: not this file's edge
+    if (!n.implicit || n.id.length < 3 || line === undefined) continue;
+    const s = series(n.id);
+    const max = n.id.length < 7 ? 1 : 2;
+    const options = declared.filter((o) => o.series !== s && Math.abs(o.id.length - n.id.length) <= max);
+    const [best, bestD] = closest(
+      n.id,
+      options.map((o) => o.id),
+    );
+    if (bestD <= max)
+      warn(
+        line,
+        `Node "${n.id}" is only used in edges (did you mean "${best}"?). If it is a separate node, declare it: ${n.id} "Label"`,
+      );
+  }
+}
+
 /** a panel kind's typed header props, looked up by kind name */
 export type PanelOptions = (kind: string) => Record<string, PanelOption> | undefined;
 
@@ -312,6 +354,7 @@ export function lint(d: Diagram, panelOptions?: PanelOptions): void {
   }
   for (const g of d.groups.values())
     if (g.ref) checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, g.ref.propLines);
+  checkNodeTypos(d, warn);
   const names = themeNames(d.themes);
   for (const p of d.panels) {
     if (!p.ref) continue;

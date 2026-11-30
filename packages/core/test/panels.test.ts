@@ -164,6 +164,24 @@ test('panels without a graph render without errors', () => {
   assert.ok(r.layout.panels[0].box.x < 60);
 });
 
+test('edges connect panels to panels and to nodes', () => {
+  const src =
+    'api "API"\napi -> plan: schedules\ntimeline plan "Plan" {\n  2024: start\n}\nchart sales "Sales" {\n  a: 1\n}\nplan -> sales: feeds\nsales --> api\n';
+  const r = render(src);
+  assert.deepEqual(r.diagnostics, []);
+  // the panel ids stay panels: no box is made for them
+  assert.deepEqual([...r.diagram.nodes.keys()], ['api']);
+  assert.equal(r.layout.edges.length, 3);
+  const box = (id: string) => r.layout.panels.find((p) => p.decl.id === id)!.box;
+  const on = (pt: { x: number; y: number }, b: { x: number; y: number; w: number; h: number }) =>
+    pt.x >= b.x - 1 && pt.x <= b.x + b.w + 1 && pt.y >= b.y - 1 && pt.y <= b.y + b.h + 1;
+  const feeds = r.layout.edges.find((e) => e.decl.from === 'plan' && e.decl.to === 'sales')!;
+  assert.ok(on(feeds.samples[0], box('plan')) && on(feeds.samples.at(-1)!, box('sales')));
+  // panels draw over edges and under labels
+  assert.ok(r.svg.indexOf('class="edges"') < r.svg.indexOf('class="panels"'));
+  assert.ok(r.svg.indexOf('class="panels"') < r.svg.indexOf('class="labels"'));
+});
+
 test('git: branches, merges, tags and warnings', () => {
   const d = parse(
     'git g [main: trunk] {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout trunk\n  merge feat [tag: v2]\n  tag v2.1\n  checkout nope\n  merge trunk\n}\n',

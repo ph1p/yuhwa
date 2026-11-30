@@ -43,10 +43,28 @@ test('diagnostics point at the quoted word and offer a fix', () => {
   assert.equal(fix.edits[0].newText, 'color');
 });
 
+test('lint findings are hints, unused definitions fade', () => {
+  const ds = svc().diagnostics('$x: 1\na -> b\na -> b\n', '/main.yu');
+  const unused = ds.find((d) => String(d.message).includes('$x'));
+  assert.equal(unused?.severity, 4);
+  assert.deepEqual(unused?.tags, [1]);
+  const dup = ds.find((d) => String(d.message).includes('already drawn'));
+  assert.equal(dup?.range.start.line, 2);
+  assert.equal(dup?.tags, undefined);
+});
+
 test('completes node ids at line start, settings and keywords at top level', () => {
   const src = SRC + 'a';
   const items = labels(svc().completion(src, { line: src.split('\n').length - 1, character: 1 }));
   for (const x of ['api', 'db', 'user', 'theme', 'group', 'layout']) assert.ok(items.includes(x), x);
+});
+
+test('completes panel ids as edge ends', () => {
+  const src = 'api "API"\nchart sales "Sales" {\n  a: 1\n}\napi -> s';
+  const last = src.split('\n').length - 1;
+  assert.ok(labels(svc().completion(src, { line: last, character: 8 })).includes('sales'));
+  const start = src + '\ns';
+  assert.ok(labels(svc().completion(start, { line: last + 1, character: 1 })).includes('sales'));
 });
 
 test('completes setting values', () => {

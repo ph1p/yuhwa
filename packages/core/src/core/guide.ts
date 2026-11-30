@@ -90,7 +90,7 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
   \`$a\`. \`name(x, "Label, with comma", b: y)\` stamps it out. Use one per
   repeated shape of nodes instead of copying lines.
 - Group: \`group id "Label" .class [props] { ... }\`, may nest. \`group "Label" {\`
-  gets a slug id. Edges connect nodes only, never groups.
+  gets a slug id. Edges connect nodes and panel ids (\`plan -> sales\`), never groups.
 - Props: \`[key: value, key: "a, b", flag]\`; a bare flag means true, a bare
   value names its key: \`[cylinder, amber, dashed]\`.
 - Props on their own lines: a \`key: value\` line indented under a node, edge,

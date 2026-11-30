@@ -556,6 +556,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 
   const vars = (d.vars = {} as Record<string, string>);
   const defs = (d.defs = {} as Record<string, Component>);
+  const used = (d.used = new Set<string>());
   SCOPE.set(defs, defs);
   /** set while a line comes from a variable or a component: refs then carry `generated` */
   let gen = false;
@@ -573,6 +574,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       const name = braced ?? bare;
       if (!name) return '$';
       const value = local?.[name] ?? vars[name];
+      if (local?.[name] === undefined && value !== undefined) used.add('$' + name);
       if (value !== undefined) return value;
       if (!quiet)
         warn(li, `Unknown variable "$${name}"${didYouMean(name, [...Object.keys(local ?? {}), ...Object.keys(vars)])}`);
@@ -638,6 +640,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       SCOPE.set(def, scope);
       if (defs[def.name]) warn(top.start!, `Component "${def.name}" is defined twice`);
       defs[def.name] = def;
+      (d.defLines ??= {})[def.name] = top.start!;
       return;
     }
     const verbatim = top?.kind === 'body' || top?.kind === 'panel';
@@ -646,6 +649,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       const v = raw0.match(VAR_DEF_RE);
       if (v) {
         vars[v[1]] = unquote((done ? v[2] : substitute(v[2], li)).replace(/\s+\/\/.*$/, ''));
+        (d.varLines ??= {})[v[1]] = li;
         return;
       }
       // def name(a, b = "x") {
@@ -664,7 +668,10 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       const c = raw0.replace(/\s+\/\/.*$/, '').match(CALL_RE);
       if (c) {
         const def = scope[c[1]] ?? defs[c[1]];
-        if (def) return void expand(def, done ? c[2] : substitute(c[2], li), li);
+        if (def) {
+          used.add(c[1]);
+          return void expand(def, done ? c[2] : substitute(c[2], li), li);
+        }
         if (!lex(raw0).tokens.some((x) => x.kind === 'arrow'))
           return void warn(li, `Unknown component "${c[1]}"${didYouMean(c[1], Object.keys(defs))}`, 'error');
       }
@@ -1166,8 +1173,10 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
         warn(0, `export: "${x}" is not declared in this file`);
   }
 
-  // a panel declared below the layout block was read as a node entry: move its pin over
   for (const p of d.panels) {
+    // an edge to a panel id connects to the panel: drop the box the edge made for it
+    if (d.nodes.get(p.id)?.implicit) d.nodes.delete(p.id);
+    // a panel declared below the layout block was read as a node entry: move its pin over
     const o = d.layout.nodes[p.id];
     if (!o) continue;
     if (o.x !== undefined && o.y !== undefined) panelOverride(d, p.id).at = { x: o.x, y: o.y };

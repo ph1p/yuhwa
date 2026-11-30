@@ -43,9 +43,12 @@ import type {
   TextEdit,
 } from 'vscode-languageserver-types';
 import { format, diffEdits } from './format.ts';
+import { tidy } from '../core/tidy.ts';
 
 // numeric LSP enums, written out so the service needs no runtime dependency
 const SEVERITY = { error: 1, warning: 2 } as const;
+const HINT = 4;
+const UNNECESSARY = 1;
 const ITEM = { Function: 3, Variable: 6, Class: 7, Module: 9, Property: 10, Value: 12, Keyword: 14, File: 17 } as const;
 const SYMBOL = {
   Module: 2,
@@ -339,15 +342,26 @@ export class YuhwaService {
 
   diagnostics(text: string, file?: string): Diagnostic[] {
     const a = this.analyze(text, file);
-    return a.diagram.diagnostics.map((d) => {
-      const li = Math.min(Math.max(d.line - 1, 0), a.lines.length - 1);
-      return {
-        range: this.narrow(a, li, d.message),
+    const at = (line: number) => Math.min(Math.max(line - 1, 0), a.lines.length - 1);
+    const found = a.diagram.diagnostics.map((d): Diagnostic => ({
+      range: this.narrow(a, at(d.line), d.message),
+      message: d.message,
+      severity: SEVERITY[d.severity],
+      source: 'yuhwa',
+    }));
+    // `yuhwa lint` findings: hints, and unused definitions fade out
+    for (const d of tidy(text, a.diagram)) {
+      const li = at(d.line);
+      const l = a.lines[li];
+      found.push({
+        range: range(li, l.length - l.trimStart().length, l.trimEnd().length),
         message: d.message,
-        severity: SEVERITY[d.severity],
-        source: 'yuhwa',
-      };
-    });
+        severity: HINT,
+        source: 'yuhwa lint',
+        ...(d.code?.startsWith('unused-') ? { tags: [UNNECESSARY] } : {}),
+      });
+    }
+    return found;
   }
 
   /** Messages name only a line; point at the quoted word they complain about when it is there. */
@@ -403,6 +417,7 @@ export class YuhwaService {
       Object.entries(THEME_KEYS).map(([k, { info }]) => item(k, ITEM.Property, info, `${k}: `));
     const nodes = () =>
       [...d.nodes.values()].map((n) => item(n.id, ITEM.Variable, n.label !== n.id ? n.label : undefined));
+    const ends = () => [...nodes(), ...d.panels.map((x) => item(x.id, ITEM.Module, x.kind))];
 
     if (a.opaque[p.line]) return [];
     const toks = lex(line).tokens;
@@ -474,8 +489,7 @@ export class YuhwaService {
     if (p.line > ls && p.line < le) {
       if (lineStart)
         return [
-          ...nodes(),
-          ...d.panels.map((x) => item(x.id, ITEM.Module, x.kind)),
+          ...ends(),
           ...[...new Set(d.edges.map((e) => e.key))].map((k) => item(k, ITEM.Variable, 'edge')),
           item('rank', ITEM.Keyword),
         ];
@@ -490,7 +504,7 @@ export class YuhwaService {
 
     if (lineStart && inThemeBlock(a, p.line)) return themeKeyItems();
     if (lineStart) {
-      const out = nodes();
+      const out = ends();
       if (a.depth[p.line] === 0) {
         out.push(...[...KNOWN_SETTINGS].map((k) => item(k, ITEM.Property, 'setting', `${k}: `)));
         for (const k of HEAD_KEYWORDS) out.push(item(k, ITEM.Keyword));
@@ -508,7 +522,7 @@ export class YuhwaService {
       else if (t.kind === 'punct' && t.value === ':' && arrow) return [];
     }
     if (toks[0]?.value === 'def' || toks[0]?.value === 'import') return [];
-    return nodes();
+    return ends();
   }
 
   /** what a `[...]` block on this line styles */

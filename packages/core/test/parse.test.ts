@@ -170,3 +170,15 @@ test('`//` is the only comment; `#` lines are errors', () => {
   // a hex colour on its own is not a comment
   assert.deepEqual(parse('$c: #fff\na [fill: $c]\n').diagnostics, []);
 });
+
+test('an edge to a misspelled node id warns with the declared id', () => {
+  const warns = (src: string) => parse(src).diagnostics.filter((d) => /only used in edges/.test(d.message));
+  const [w] = warns('api "API"\napi -> dbb\ndb "Postgres"\n');
+  assert.equal(w.line, 2);
+  assert.match(w.message, /did you mean "db"\?/);
+  // series, short ids and edges-only diagrams stay quiet
+  assert.equal(warns('s1 "One"\ns1 -> s2\n').length, 0);
+  assert.equal(warns('a "A"\na -> b\n').length, 0);
+  assert.equal(warns('api -> dbb\napi -> db\n').length, 0);
+  assert.equal(warns('db "DB"\napi -> dbb\ndbb "Cache"\n').length, 0);
+});

@@ -23,6 +23,8 @@ export interface Diagnostic {
   line: number; // 1-based
   message: string;
   severity: 'error' | 'warning';
+  /** stable id for a finding kind, e.g. `unused-class` from `yuhwa lint` */
+  code?: string;
 }
 
 /** Where a statement lives in the source, so tools can edit it in place. */
@@ -144,6 +146,11 @@ export interface Diagram {
   classes: Record<string, Props>;
   /** 0-based line where each class was (last) defined */
   classLines?: Record<string, number>;
+  /** 0-based line where each `$variable` and `def` component was (last) defined */
+  varLines?: Record<string, number>;
+  defLines?: Record<string, number>;
+  /** variables (`$x`) and components (`f`) this file uses, for `yuhwa lint` */
+  used?: Set<string>;
   layout: LayoutOverrides;
   /** 0-based inclusive line range of the `layout { ... }` block */
   layoutBlock?: [number, number];

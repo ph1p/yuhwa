@@ -68,6 +68,8 @@ names the fix:
 - Multi-word labels without quotes: `Web Server -> db`.
 - `a -> b [dashed]`: edge props on a node.
 - `a -> b "calls"`: a second label renames node `b`.
+- `api -> dbb` next to `db "Postgres"`: an edge to a misspelled id would draw
+  a second, unlabelled box.
 - A node declared in two groups.
 - A `layout` line for a node or group that no longer exists.
 

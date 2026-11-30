@@ -180,3 +180,21 @@ test('cli: a Markdown page without blocks is ok; render takes --block', () => {
     assert.match(missing.stderr, /has no yuhwa block #2 \(it has 2\)/);
   });
 });
+
+test('cli: lint reports hygiene and formatting, fails on warnings, --fix formats', () => {
+  assert.equal(run(['lint', '-'], 'a -> b\n').status, 0);
+  const r = run(['lint', '-', '--json'], '.dead [red]\napi "API"\napi -> dbb\ndb "DB"\n');
+  assert.equal(r.status, 1);
+  const msgs = JSON.parse(r.stdout)
+    .diagnostics.map((d: { message: string }) => d.message)
+    .join('\n');
+  assert.match(msgs, /Class \.dead is never used/);
+  assert.match(msgs, /did you mean "db"/);
+  withDir((dir) => {
+    const f = join(dir, 'x.yu');
+    writeFileSync(f, 'group g {\na -> b\n}');
+    assert.match(run(['lint', f]).stderr, /Not formatted/);
+    assert.equal(run(['lint', f, '--fix']).status, 0);
+    assert.equal(readFileSync(f, 'utf8'), 'group g {\n  a -> b\n}\n');
+  });
+});

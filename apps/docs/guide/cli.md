@@ -16,6 +16,7 @@ version. `pnpm dlx yuhwa` always fetches the latest release. Use
 | `yuhwa <file>`                                       | same as `yuhwa render <file>`    |
 | `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG                    |
 | `yuhwa check <file...> [--json] [--lang a,b]`        | validate without rendering       |
+| `yuhwa lint <file...> [--fix] [--json]`              | check plus hygiene and format    |
 | `yuhwa convert <file\|-> [-o out.yu]`                | Mermaid or JSON to yuhwa         |
 | `yuhwa md <file.md...>`                              | render blocks in Markdown        |
 | `yuhwa edit <file> [--block n]`                      | open the visual editor           |
@@ -143,7 +144,33 @@ also has `block`, the block's index. `blocks` lists every block:
 `render` and `check` exit with status 1 when the source has errors.
 Warnings do not change the exit status, but they point at real mistakes: a
 node renamed by an edge, a node moved between groups, a `layout` line for a
-node that no longer exists. Fix them too.
+node that no longer exists, an edge to a misspelled node id. Fix them too.
+
+## lint
+
+```sh
+yuhwa lint docs/*.yu README.md
+yuhwa lint diagram.yu --fix
+```
+
+`lint` reports everything `check` does, plus things that render fine but
+should not stay in the file:
+
+- a class, `$variable` or `def` component that is never used;
+- the same edge drawn twice;
+- a `.yu` file that is not formatted.
+
+A file that draws nothing is a library for imports, so its definitions count
+as used. So does anything it exports.
+
+`lint` exits with status 1 on any finding, warnings included, which makes it
+fit for CI and pre-commit hooks. `--fix` formats `.yu` files in place; the
+other findings name their fix. Markdown files are linted block by block, like
+`check`, but not formatted. `--json` prints `{ file, ok, diagnostics }`, with
+`fixed: true` when the file was formatted.
+
+The language server shows the same findings as hints in the editor. Unused
+definitions are greyed out.
 
 ## convert
 

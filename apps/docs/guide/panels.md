@@ -74,6 +74,31 @@ chart users "Users" [type: line] {
 }
 ```
 
+### Connecting panels
+
+An edge may name a panel id instead of a node. It runs from or to the
+panel's border, like an edge between nodes:
+
+```yuhwa
+api "API" [blue]
+api -> plan: schedules
+
+timeline plan "Plan" {
+  2024: beta
+  2025: launch
+}
+chart sales "Sales" [type: column] {
+  Q1: 4
+  Q2: 7
+}
+
+plan -> sales: drives
+sales --> api: reports
+```
+
+Panels are placed after the graph, so these edges do not move them. Set
+`exit` and `enter` on an edge to pick the sides it leaves and enters by.
+
 ### Panel style
 
 Every panel takes these props for its box, next to its own:

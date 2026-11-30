@@ -42,7 +42,7 @@ let counter = 0;
 
 /** text alternative for screen readers and search: subtitle, then who connects to whom */
 function describe(d: Diagram): string {
-  const name = (id: string) => plain(parseInline(d.nodes.get(id)?.label ?? id));
+  const name = (id: string) => plain(parseInline((d.nodes.get(id) ?? d.panels.find((p) => p.id === id))?.label ?? id));
   const MAX = 40;
   const edges = d.edges
     .slice(0, MAX)
@@ -140,16 +140,17 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   for (const g of [...L.groups].sort((a, b) => a.depth - b.depth)) out.push(renderGroup(g, L, !!opts.interactive));
   out.push('</g><g class="edges">');
   for (const e of L.edges) out.push(renderEdge(e, id, !!opts.interactive));
-  out.push('</g><g class="nodes">');
-  for (const n of L.nodes.values()) out.push(renderNode(d, n, L, shadow ? `${id}-sh` : null));
-  out.push('</g><g class="labels">');
-  for (const e of L.edges) if (e.label) out.push(renderEdgeLabel(e, L));
   out.push('</g>');
+  // over the edges like nodes, under the labels so an edge into a panel keeps its label
   if (L.panels?.length)
     out.push(
       `<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadow ? `${id}-sh` : null, id)).join('')}</g>`,
     );
-  out.push('</svg>');
+  out.push('<g class="nodes">');
+  for (const n of L.nodes.values()) out.push(renderNode(d, n, L, shadow ? `${id}-sh` : null));
+  out.push('</g><g class="labels">');
+  for (const e of L.edges) if (e.label) out.push(renderEdgeLabel(e, L));
+  out.push('</g></svg>');
   let svg = out.join('');
   for (const hook of POST_RENDER) svg = hook(svg, d, L);
   return svg;
