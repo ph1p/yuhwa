@@ -330,3 +330,20 @@ test('diagnostics point at the quoted word itself, not a longer word or the node
   const [fix] = s.fixes(src, s.diagnostics(src));
   assert.equal(fix.edits[0].range.start.character, 7);
 });
+
+test('rename and references include placement props', () => {
+  const s = new YuhwaService();
+  const src = 'a\nb [below: a]\nc\n  right-of: a\nd [color: red, left-of: a]\ne [sub: "x, below: a"]\n';
+  const edits = s.rename(src, { line: 0, character: 0 }, 'zz');
+  assert.ok(Array.isArray(edits));
+  assert.deepEqual(
+    edits.map((e) => [e.range.start.line, e.range.start.character]),
+    [
+      [0, 0],
+      [1, 10],
+      [3, 12],
+      [4, 24],
+    ],
+  );
+  assert.equal(s.references(src, { line: 0, character: 0 })?.length, 4);
+});

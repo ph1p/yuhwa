@@ -47,6 +47,7 @@ import { format, diffEdits, onTypeEdits } from './format.ts';
 import { tidy } from '../core/tidy.ts';
 import { parseSpanStyle, SPAN_KEYS, spanKey } from '../core/inline.ts';
 import { table } from '../core/guard.ts';
+import { PLACEMENT_PROPS } from '../core/lint.ts';
 
 // numeric LSP enums, written out so the service needs no runtime dependency
 const SEVERITY = { error: 1, warning: 2 } as const;
@@ -145,6 +146,12 @@ export const SEMANTIC_LEGEND: { tokenTypes: string[]; tokenModifiers: string[] }
 };
 const TYPE = Object.fromEntries(SEMANTIC_LEGEND.tokenTypes.map((t, i) => [t, i]));
 const NAME_TYPE: Record<NameKind, string> = { node: 'variable', group: 'namespace', panel: 'type', class: 'class' };
+/** props whose value is the id of the node placed against */
+const PLACEMENT = new Set(PLACEMENT_PROPS.filter((p) => p !== 'rank'));
+const PLACED = new RegExp(
+  `(?:^\\[|[,;])\\s*(${[...PLACEMENT].join('|')})\\s*:\\s*([\\p{L}_][\\p{L}\\p{N}_-]*)(?=\\s*(?:[,;\\]]|$))`,
+  'gu',
+);
 const LAYOUT_WORDS = new Set(['at', 'size', 'via', 'ports', 'rank', 'label']);
 // inside `[...]`: a string, a `key:` (first in its entry), a number or colour, a bare value (`https://x` whole)
 const PROP_PART =
@@ -353,7 +360,20 @@ export class YuhwaService {
         else if (x.kind === 'punct' && x.value === ':' && arrow) ids = false;
         if (x.kind === 'class') add(li, x);
         else if (ids && known(x) && !(k === 0 && skipHead)) add(li, x);
+        else if (x.kind === 'props') {
+          // `[below: a]` names the node it is placed against
+          // blank out quoted values first, so `sub: "x, below: a"` names nothing
+          const bare = lines[li]
+            .slice(x.start, x.end)
+            .replace(/(["'])(?:\\.|(?!\1).)*\1?/g, (q) => ' '.repeat(q.length));
+          for (const m of bare.matchAll(PLACED)) {
+            const start = x.start + m.index + m[0].length - m[2].length;
+            if (kinds.get(m[2]) === 'node') occ.push({ key: m[2], line: li, start, end: start + m[2].length });
+          }
+        }
       }
+      // the indented line form: `  below: a`
+      if (PLACEMENT.has(head) && t[1]?.value === ':' && known(t[2]) && t.length === 3) add(li, t[2]);
     }
 
     const decl = new Map<string, Occ>();
