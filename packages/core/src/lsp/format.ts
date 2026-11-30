@@ -256,6 +256,52 @@ export function enterEdit(text: string, from: number, to: number): KeyEdit {
 }
 
 /**
+ * Tab and Shift+Tab: indent (or outdent by one step) every line the selection
+ * `from`..`to` touches, wherever the caret sits on it. Mind maps and tree
+ * views nest by indentation, so Tab on `- item` moves the item, not its text.
+ * Returns the new text and selection.
+ */
+export function shiftLines(
+  text: string,
+  from: number,
+  to: number,
+  out = false,
+): { text: string; from: number; to: number } {
+  const start = text.lastIndexOf('\n', from - 1) + 1;
+  // a selection ending at a line start leaves that line alone
+  const last = to > from && text[to - 1] === '\n' ? to - 1 : to;
+  const nl = text.indexOf('\n', last);
+  const end = nl < 0 ? text.length : nl;
+  const lines = text.slice(start, end).split('\n');
+  // each line's start in the original text and how many columns it gains (or loses)
+  const shifts: [number, number][] = [];
+  const body: string[] = [];
+  let at = start;
+  for (const line of lines) {
+    const lead = line.match(/^ */)![0].length;
+    // across several lines, blank ones stay blank
+    const delta = out ? -Math.min(INDENT.length, lead) : lines.length > 1 && !line.trim() ? 0 : INDENT.length;
+    shifts.push([at, delta]);
+    body.push(delta > 0 ? INDENT + line : line.slice(-delta));
+    at += line.length + 1;
+  }
+  const map = (p: number, anchor: boolean) => {
+    let q = p;
+    for (const [s, d] of shifts) {
+      if (d > 0 && (p > s || (p === s && !anchor))) q += d;
+      else if (d < 0 && p >= s) q -= Math.min(-d, p - s);
+    }
+    return q;
+  };
+  return {
+    text: text.slice(0, start) + body.join('\n') + text.slice(end),
+    // a selection starting at a line start keeps covering the whole line
+    from: map(from, from < to),
+    to: map(to, false),
+  };
+}
+
+/**
  * Edits after a character was typed at `pos`: a newline re-indents the new
  * line and continues a bullet, a `}` alone on its line lines up with its opener.
  */

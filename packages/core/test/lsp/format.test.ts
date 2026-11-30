@@ -12,6 +12,7 @@ import {
   newlinePrefix,
   closeIndent,
   enterEdit,
+  shiftLines,
 } from '../../src/lsp/format.ts';
 import { YuhwaService } from '../../src/lsp/service.ts';
 
@@ -203,6 +204,33 @@ test('onType re-indents after a newline and a closing brace', () => {
     { range: { start: { line: 2, character: 0 }, end: { line: 2, character: 2 } }, newText: '' },
   ]);
   assert.deepEqual(svc.onType('group g {\n  a\n  b }', { line: 2, character: 5 }, '}'), []);
+});
+
+test('shiftLines indents the whole line wherever the caret is', () => {
+  const src = 'mindmap m {\n  - Sprint\n  - Went well\n}';
+  const mid = src.indexOf('Went') + 2;
+  const r = shiftLines(src, mid, mid);
+  assert.equal(r.text, 'mindmap m {\n  - Sprint\n    - Went well\n}');
+  assert.equal(r.text.slice(r.from), 'nt well\n}');
+  // Shift+Tab lifts it back, caret stays on the same character
+  const back = shiftLines(r.text, r.from, r.to, true);
+  assert.equal(back.text, src);
+  assert.equal(back.from, mid);
+  // an empty line gets an indent, a caret inside the indent clamps on outdent
+  assert.deepEqual(shiftLines('a\n', 2, 2), { text: 'a\n  ', from: 4, to: 4 });
+  assert.deepEqual(shiftLines('    x', 1, 1, true), { text: '  x', from: 0, to: 0 });
+  assert.equal(shiftLines('x', 0, 0, true).text, 'x');
+});
+
+test('shiftLines shifts every selected line and keeps the selection on them', () => {
+  const src = 'a\n\nb\nc\n';
+  // a, blank, b selected; the selection ends at the start of c, which stays put
+  const r = shiftLines(src, 0, src.indexOf('c'));
+  assert.equal(r.text, '  a\n\n  b\nc\n');
+  assert.equal(r.text.slice(r.from, r.to), '  a\n\n  b\n');
+  const back = shiftLines(r.text, r.from, r.to, true);
+  assert.equal(back.text, src);
+  assert.equal(back.text.slice(back.from, back.to), 'a\n\nb\n');
 });
 
 test('newlinePrefix continues an outline bullet', () => {

@@ -97,7 +97,26 @@
         "command": "yuhwa.restartServer",
         "title": "yuhwa: Restart language server"
       }
-    ]
+    ],
+    "keybindings": [
+      {
+        "key": "tab",
+        "command": "editor.action.indentLines",
+        "when": "editorTextFocus && editorLangId == yuhwa && !editorReadonly && !editorTabMovesFocus && !suggestWidgetVisible && !inSnippetMode && !inlineSuggestionVisible && !inlineEditIsVisible"
+      },
+      {
+        "key": "shift+tab",
+        "command": "editor.action.outdentLines",
+        "when": "editorTextFocus && editorLangId == yuhwa && !editorReadonly && !editorTabMovesFocus && !suggestWidgetVisible && !inSnippetMode && !inlineSuggestionVisible && !inlineEditIsVisible"
+      }
+    ],
+    "configurationDefaults": {
+      "[yuhwa]": {
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false
+      }
+    }
   },
   "activationEvents": [
     "onLanguage:yuhwa"

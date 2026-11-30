@@ -30,7 +30,7 @@ import { SourceTyping, SaveQueue } from './editing.ts';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
-import { enterEdit, closeIndent, type KeyEdit } from 'yuhwa/lsp';
+import { enterEdit, closeIndent, shiftLines, type KeyEdit } from 'yuhwa/lsp';
 import { Drags, midHandles, type Move } from './drag.ts';
 
 // ---- dom ----------------------------------------------------------------------
@@ -1560,10 +1560,21 @@ ta.addEventListener('keyup', (e) => {
 ta.addEventListener('keydown', (e) => {
   if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
   const { value, selectionStart: from, selectionEnd: to } = ta;
+  if (e.key === 'Tab') {
+    // Tab moves the whole line (an outline item nests deeper), Shift+Tab lifts it
+    e.preventDefault();
+    const next = shiftLines(value, from, to, e.shiftKey);
+    if (next.text === value) return;
+    const scroll = ta.scrollTop;
+    ta.value = next.text;
+    ta.setSelectionRange(next.from, next.to);
+    ta.scrollTop = scroll;
+    ta.dispatchEvent(new Event('input'));
+    return;
+  }
   const lineStart = value.lastIndexOf('\n', from - 1) + 1;
   let edit: KeyEdit | undefined;
-  if (e.key === 'Tab' && !e.shiftKey) edit = { start: from, end: to, insert: '  ' };
-  else if (e.key === 'Enter' && !e.shiftKey) edit = enterEdit(value, from, to);
+  if (e.key === 'Enter' && !e.shiftKey) edit = enterEdit(value, from, to);
   else if (e.key === '}' && from === to && !value.slice(lineStart, from).trim())
     // a `}` alone on its line lines up with its opener
     edit = { start: lineStart, end: to, insert: closeIndent(value, from) + '}' };

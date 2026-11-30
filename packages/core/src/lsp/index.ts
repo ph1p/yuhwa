@@ -5,6 +5,7 @@ export {
   newlinePrefix,
   enterEdit,
   closeIndent,
+  shiftLines,
   onTypeEdits,
   diffEdits,
   applyChange,
