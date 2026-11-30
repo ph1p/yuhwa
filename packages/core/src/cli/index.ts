@@ -2,13 +2,13 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { diskResolve } from '../integrations/node.ts';
 import { createServer } from 'node:http';
-import { dirname, join, resolve, basename, extname } from 'node:path';
+import { dirname, join, resolve, basename, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { render, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, processMarkdown } from '../markdown.ts';
 import { GUIDE } from '../core/guide.ts';
-import { serve, encodeSource } from './server.ts';
+import { serve, encodeSource, readBody } from './server.ts';
 import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
@@ -211,7 +211,15 @@ function cmdEdit(a: Args) {
     }
     if (url.pathname === '/api/source') {
       if (req.method === 'GET') {
-        const source = readSource();
+        let source: string;
+        try {
+          source = readSource();
+        } catch (e) {
+          // the file was deleted or the markdown block is gone: report it, keep serving
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: String(e) }));
+          return;
+        }
         // imported files load as extra tabs; paths stay relative to the main file
         void fetchImports(
           source,
@@ -225,24 +233,22 @@ function cmdEdit(a: Args) {
         return;
       }
       if (req.method === 'PUT') {
-        let body = '';
-        req.on('data', (c) => (body += c));
-        req.on('end', () => {
-          try {
+        readBody(req, 16 << 20)
+          .then((body) => {
             const j = JSON.parse(body) as { source?: string; files?: Record<string, string> };
             const written = saveEditorFiles(file, mainName, isMd ? blockIdx : undefined, loaded, j);
             res.end(JSON.stringify({ ok: true, written }));
-          } catch (e) {
-            res.statusCode = 400;
+          })
+          .catch((e) => {
+            res.statusCode = e.status ?? 400;
             res.end(JSON.stringify({ error: String(e) }));
-          }
-        });
+          });
         return;
       }
     }
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const p = join(dir, name);
-    if (!p.startsWith(dir) || !existsSync(p) || statSync(p).isDirectory()) {
+    if (!p.startsWith(dir + sep) || !existsSync(p) || statSync(p).isDirectory()) {
       res.statusCode = 404;
       res.end('not found');
       return;

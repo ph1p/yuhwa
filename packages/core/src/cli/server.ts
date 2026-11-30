@@ -31,16 +31,20 @@ export function decodeSource(encoded: string, compressed: boolean): string {
   }
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+export function readBody(req: IncomingMessage, max: number = MAX_BODY): Promise<string> {
   return new Promise((ok, fail) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) fail(Object.assign(new Error('body too large'), { status: 413 }));
-      else chunks.push(c);
+      if (size <= max) chunks.push(c);
     });
-    req.on('end', () => ok(Buffer.concat(chunks).toString('utf8')));
+    // drain the rest before answering: a reply mid-upload makes Node reset the socket
+    req.on('end', () =>
+      size > max
+        ? fail(Object.assign(new Error('body too large'), { status: 413 }))
+        : ok(Buffer.concat(chunks).toString('utf8')),
+    );
     req.on('error', fail);
   });
 }
