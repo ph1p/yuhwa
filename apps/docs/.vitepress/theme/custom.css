@@ -33,6 +33,19 @@
   height: auto;
   border-radius: 8px;
 }
+/* ```yuhwa zoom: the view fills the figure; the viewer's toolbar takes the
+   top right corner, so the Edit link moves to the bottom */
+.yuhwa-example .yuhwa-figure[data-zoom] {
+  place-items: stretch;
+}
+.yuhwa-example .yuhwa-view {
+  --yuhwa-zoom-bg: var(--vp-c-bg-soft);
+}
+.yuhwa-example .yuhwa-figure[data-zoom] .yuhwa-open {
+  top: auto;
+  bottom: 26px;
+  right: 26px;
+}
 .yuhwa-example .yuhwa-dark,
 .dark .yuhwa-example .yuhwa-light {
   display: none;

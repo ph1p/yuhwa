@@ -43,6 +43,7 @@ import { parseProps, serializeProps } from '../core/parse.ts';
 import { esc, f, inkColor, parseInline, segsW, tspans } from '../core/inline.ts';
 import type { Theme } from '../core/theme.ts';
 import { isSafeCss } from '../core/theme.ts';
+import { dashFor } from '../core/style.ts';
 
 export interface TreeEntry {
   /** the name as written, minus prefixes, note and props */
@@ -66,7 +67,6 @@ export interface TreeEntry {
 }
 
 type Status = 'added' | 'modified' | 'deleted' | 'renamed' | 'ignored';
-const STATUSES: Status[] = ['added', 'modified', 'deleted', 'renamed', 'ignored'];
 const STATUS_TONE: Record<Status, string> = {
   added: 'green',
   modified: 'amber',
@@ -74,12 +74,13 @@ const STATUS_TONE: Record<Status, string> = {
   renamed: 'blue',
   ignored: 'gray',
 };
+const STATUSES = Object.keys(STATUS_TONE) as Status[];
 const STATUS_MARK: Record<Status, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', ignored: '' };
 const FLAGS = ['collapsed', 'highlight', 'dim', 'folder', 'file', ...STATUSES];
 const KEYS = ['color', 'icon', 'badge', 'note', 'size', 'status'];
 
 /** the icons drawn as vector glyphs; anything else in `icon:` is shown as text */
-export const TREE_ICONS: string[] = [
+const TREE_ICONS: string[] = [
   'folder',
   'folder-open',
   'file',
@@ -470,14 +471,19 @@ function rollupOf(n: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> 
   return set;
 }
 
+const ICONS = ['color', 'mono', 'emoji', 'none'] as const;
+const SORTS = ['none', 'name', 'folders'] as const;
+const COUNTS = ['collapsed', 'all', 'none'] as const;
+const MARKS = ['letter', 'dot', 'none'] as const;
+
 const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.92;
-  const icons = pick(props.icons, ['color', 'mono', 'emoji', 'none'] as const, 'color');
-  const sort = pick(props.sort, ['none', 'name', 'folders'] as const, 'none');
-  const counts =
-    props.counts === 'true' ? 'all' : pick(props.counts, ['collapsed', 'all', 'none'] as const, 'collapsed');
-  const marks = pick(props.marks, ['letter', 'dot', 'none'] as const, 'letter');
+  // the first value of each list is the default
+  const icons = pick(props.icons, ICONS, ICONS[0]);
+  const sort = pick(props.sort, SORTS, SORTS[0]);
+  const counts = props.counts === 'true' ? 'all' : pick(props.counts, COUNTS, COUNTS[0]);
+  const marks = pick(props.marks, MARKS, MARKS[0]);
   const rollup = props.rollup !== 'false' && marks !== 'none';
   const compact = on(props.compact);
   const chevrons = on(props.chevrons);
@@ -614,8 +620,10 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   };
 });
 
-const dash = (s: string | undefined) =>
-  s === 'dashed' ? ' stroke-dasharray="4 3"' : s === 'dotted' ? ' stroke-dasharray="1 3" stroke-linecap="round"' : '';
+const dash = (s: string | undefined) => {
+  const d = dashFor(s, 1);
+  return d ? ` stroke-dasharray="${d}"${s === 'dotted' ? ' stroke-linecap="round"' : ''}` : '';
+};
 
 function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   if (!roots.length) return '';
@@ -751,21 +759,23 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
   guide:
     'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of `tree` output are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` or `name  # note` adds a note. Trailing props: a colour, `icon: ' +
     TREE_ICONS.join('|') +
-    '|<emoji>`, `badge: text`, `size: text`, `collapsed`, `highlight`, `dim`, `added|modified|deleted|renamed|ignored`. `match <glob> [props]` gives every matching entry those props (`*`, `**`, `?`, `{a,b}`; a trailing `/` matches folders only).',
+    '|<emoji>`, `badge: text`, `size: text`, `collapsed`, `highlight`, `dim`, `' +
+    STATUSES.join('|') +
+    '`. `match <glob> [props]` gives every matching entry those props (`*`, `**`, `?`, `{a,b}`; a trailing `/` matches folders only).',
   syntax:
     'treeview id "Title" [icons: color] { match *.test.ts [dim]\\n  src/\\n  index.ts: entry\\n  util.ts [modified] }',
   options: {
-    icons: ['color', 'mono', 'emoji', 'none'],
+    icons: [...ICONS],
     lines: ['solid', 'dashed', 'dotted', 'none'],
-    sort: ['none', 'name', 'folders'],
+    sort: [...SORTS],
     notes: ['column', 'inline'],
     chevrons: ['true', 'false'],
     rows: ['plain', 'striped'],
     spacing: ['compact', 'normal', 'relaxed'],
     slashes: ['true', 'false'],
     compact: ['true', 'false'],
-    counts: ['collapsed', 'all', 'none'],
-    marks: ['letter', 'dot', 'none'],
+    counts: [...COUNTS],
+    marks: [...MARKS],
     rollup: ['true', 'false'],
     depth: [],
     indent: [],

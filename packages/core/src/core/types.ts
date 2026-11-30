@@ -288,6 +288,10 @@ export interface LaidGroup extends Box {
   decl: GroupDecl;
   depth: number;
   style: { fill: string; stroke: string; text: string; dash: string | null };
+  /** the label's lines, when it wraps (or has `\n`) */
+  lines?: string[];
+  /** header height when it is taller than one line (default GROUP_HEADER) */
+  header?: number;
 }
 
 export interface LaidEdge {

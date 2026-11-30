@@ -9,14 +9,14 @@ server. The CLI is enough.
 1. `yuhwa guide` prints a compact language reference: statements, every prop,
    every allowed value, and an example. It is generated from the same lists the
    linter uses, so it always matches the parser.
-2. The agent writes a `.yuhwa` file.
-3. `yuhwa check file.yuhwa --json` returns diagnostics with line numbers.
+2. The agent writes a `.yu` file.
+3. `yuhwa check file.yu --json` returns diagnostics with line numbers.
    Typos come with a suggestion and other errors list the valid values:
    `Unknown color "bleu" (did you mean "blue"?)`.
 4. The agent fixes the file and checks again until `diagnostics` is empty.
    `ok` only means "no errors"; warnings point at real mistakes too, such as an
    edge that renamed a node.
-5. `yuhwa render file.yuhwa -o file.svg`, or `yuhwa md` for Markdown.
+5. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
 
 ## Tell your agent
 
@@ -28,9 +28,9 @@ Add this to `AGENTS.md`, `CLAUDE.md`, `.cursorrules` or a similar rules file:
 Draw diagrams with yuhwa, not Mermaid.
 
 - Run `npx yuhwa guide` once to learn the syntax.
-- Write diagrams as ```yuhwa fenced blocks in Markdown, or as `.yuhwa` files.
+- Write diagrams as ```yuhwa fenced blocks in Markdown, or as `.yu` files.
 - After editing, run `npx yuhwa check <file> --json` and fix every
-  diagnostic, warnings included. Markdown files: `check` the `.yuhwa` files,
+  diagnostic, warnings included. Markdown files: `check` the `.yu` files,
   or run `yuhwa md`, which fails on errors.
 - Edge labels go after a colon: `a -> b: label`. Multi-word node labels need an
   id and quotes: `web "Web Server"`.
@@ -47,7 +47,7 @@ skill folder):
 ````md
 ---
 name: yuhwa
-description: Draw diagrams (architecture, flows, sequences, timelines, charts, git history) as yuhwa text. Use when asked for a diagram or when editing ```yuhwa blocks or .yuhwa files.
+description: Draw diagrams (architecture, flows, sequences, timelines, charts, git history) as yuhwa text. Use when asked for a diagram or when editing ```yuhwa blocks or .yu files.
 ---
 
 1. Run `npx yuhwa guide` and read the whole reference.

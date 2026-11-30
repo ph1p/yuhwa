@@ -21,7 +21,7 @@ flowchart LR
 Convert one to yuhwa source to restyle it:
 
 ```sh
-yuhwa convert flow.mmd -o flow.yuhwa
+yuhwa convert flow.mmd -o flow.yu
 ```
 
 ### What converts

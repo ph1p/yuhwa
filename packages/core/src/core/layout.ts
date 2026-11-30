@@ -1,6 +1,7 @@
 import type {
   Box,
   Diagram,
+  GroupDecl,
   PanelDecl,
   Direction,
   LaidGroup,
@@ -20,6 +21,7 @@ import { cardBlock, type CardBlock } from './card.ts';
 import { parseInline, segsW } from './inline.ts';
 import { registry, type PanelCtx } from './plugin.ts';
 import { AFTER_LAYOUT } from './extend.ts';
+import { placementOf } from './lint.ts';
 
 export interface LayoutOptions {
   measure?: Measure;
@@ -377,17 +379,21 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
     const len = Math.max(1, Math.min(12, Math.round(num(e.props.length, 1))));
     rankEdges.push({ from: e.from, to: e.to, idx, reversed: false, len });
   });
+  // placement props: a hidden rank edge, or a shared rank plus a fixed order
+  const placed = placements(d, nodes, dir);
+  // first in the list, so a cycle with a real edge turns the real edge round
+  rankEdges.unshift(...placed.edges);
   breakCycles(ids, rankEdges);
   const rank = assignRanks(ids, rankEdges);
   // `rank a b c` in the layout block: those nodes share a rank
-  const sameRank = (d.layout.ranks ?? [])
+  const sameRank = [...(d.layout.ranks ?? []), ...placed.same]
     .map((set) => set.filter((id) => nodes.has(id)))
     .filter((set) => set.length > 1);
   if (sameRank.length) alignRanks(rank, rankEdges, sameRank);
   // a node tied in only by constraint:false edges (a note, a legend) sits in
   // its partner's rank, next to it, instead of drifting to rank 0
   const ranked = new Set(rankEdges.flatMap((e) => [e.from, e.to]));
-  const attach = new Map<string, string>();
+  const attach = new Map<string, [string, number]>();
   for (const e of d.edges) {
     if (e.props.constraint !== 'false' || !nodes.has(e.from) || !nodes.has(e.to)) continue;
     for (const [loose, anchor] of [
@@ -395,10 +401,17 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
       [e.to, e.from],
     ])
       if (!ranked.has(loose) && ranked.has(anchor) && !attach.has(loose)) {
-        attach.set(loose, anchor);
+        attach.set(loose, [anchor, 1]);
         rank.set(loose, rank.get(anchor)!);
       }
   }
+  // `below: a` in a left-to-right diagram: same rank as a, right after it
+  if (placed.order.size) {
+    // the `rank` sets again, so pushing these along cannot split them
+    alignRanks(rank, rankEdges, [...sameRank, ...[...placed.order].map(([id, [anchor]]) => [id, anchor])]);
+    for (const [id, a] of placed.order) attach.set(id, a);
+  }
+  checkPlacements(d, placed, rank);
 
   // ---- virtual graph with dummies ------------------------------------------
   const vnodes = new Map<string, VNode>();
@@ -420,6 +433,11 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
     const [u, v] = re.reversed ? [re.to, re.from] : [re.from, re.to];
     const ru = rank.get(u)!;
     const rv = rank.get(v)!;
+    // a placement edge draws nothing: no dummies, just a pull towards its anchor
+    if (re.hidden) {
+      vedges.push([u, v, 2]);
+      continue;
+    }
     if (rv - ru <= 1) {
       vedges.push([u, v, 1]);
       continue;
@@ -588,12 +606,27 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
       }
   }
 
+  // ---- max-width: wrap the ranks into rows -----------------------------------
+  const maxW = num(d.settings['max-width'], 0);
+  const channels = new Set<string>();
+  // pinned nodes keep their place, so wrapping the rest around them would only tangle the edges
+  const pins = [...nodes.keys()].some((id) => d.layout.nodes[id]?.x !== undefined);
+  if (maxW > 0 && horiz && nodes.size && !pins) {
+    const dummyRank = new Map<number, number[]>();
+    for (const [idx, chain] of chains)
+      dummyRank.set(
+        idx,
+        chain.map((id) => vnodes.get(id)!.rank),
+      );
+    wrapRows(d, nodes, rank, dummyPts, dummyRank, channels, { maxW, dir, rankGap: baseRankGap });
+  }
+
   // ---- manual overrides ----------------------------------------------------
   applyOverrides(d, nodes, horiz, gap);
   const anyPinned = [...nodes.values()].some((n) => n.pinned);
 
   // ---- groups ---------------------------------------------------------------
-  const groups = layoutGroups(d, nodes, theme);
+  const groups = layoutGroups(d, nodes, theme, measure);
 
   // ---- edges ---------------------------------------------------------------
   const dummyVia = new Map<string, Point[]>();
@@ -604,8 +637,12 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
     direction: dir,
     defaultCurve,
     dummyVia,
+    channels: anyPinned ? undefined : channels,
     obstacles: [...nodes.values()],
-    groups: groups.map((g) => ({ box: g, header: { x: g.x, y: g.y, w: g.w, h: GROUP_HEADER + GROUP_PAD / 2 } })),
+    groups: groups.map((g) => ({
+      box: g,
+      header: { x: g.x, y: g.y, w: g.w, h: (g.header ?? GROUP_HEADER) + GROUP_PAD / 2 },
+    })),
   });
 
   // ---- bounds --------------------------------------------------------------
@@ -615,6 +652,144 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
   return L;
 }
 
+/**
+ * `max-width` for left-to-right and right-to-left diagrams: when the graph is
+ * wider than that, cut it into rows of whole ranks and stack the rows top to
+ * bottom. A cut never falls inside a group, so a group wider than the limit
+ * stays one row. An edge between rows leaves its node in the flow direction,
+ * runs through the gap above the target's row and enters the target from
+ * the other side.
+ */
+function wrapRows(
+  d: Diagram,
+  nodes: Map<string, LaidNode>,
+  rank: Map<string, number>,
+  dummyPts: Map<number, Point[]>,
+  dummyRank: Map<number, number[]>,
+  channels: Set<string>,
+  o: { maxW: number; dir: Direction; rankGap: number },
+): void {
+  const pad = num(d.settings.padding, 24);
+  const maxRank = Math.max(...[...nodes.keys()].map((id) => rank.get(id)!));
+  // each node's box with the frames of the groups around it
+  const outer = new Map<string, Box>();
+  for (const n of nodes.values()) {
+    const k = groupPath(d, n.decl.group).length;
+    outer.set(n.id, {
+      x: n.x - k * GROUP_PAD,
+      y: n.y - k * (GROUP_PAD + GROUP_HEADER),
+      w: n.w + 2 * k * GROUP_PAD,
+      h: n.h + k * (2 * GROUP_PAD + GROUP_HEADER),
+    });
+  }
+  // no cut between r and r+1 when a group has members on both sides
+  const joined = new Array(maxRank + 1).fill(false);
+  const span = new Map<string, [number, number]>();
+  for (const n of nodes.values())
+    for (const g of groupPath(d, n.decl.group)) {
+      const r = rank.get(n.id)!;
+      const sp = span.get(g) ?? [r, r];
+      span.set(g, [Math.min(sp[0], r), Math.max(sp[1], r)]);
+    }
+  for (const [r0, r1] of span.values()) for (let r = r0; r < r1; r++) joined[r] = true;
+  const byRank: Box[][] = Array.from({ length: maxRank + 1 }, () => []);
+  for (const n of nodes.values()) byRank[rank.get(n.id)!].push(outer.get(n.id)!);
+  const ext = (bs: Box[]) => ({
+    x0: Math.min(...bs.map((b) => b.x)),
+    x1: Math.max(...bs.map((b) => b.x + b.w)),
+    y0: Math.min(...bs.map((b) => b.y)),
+    y1: Math.max(...bs.map((b) => b.y + b.h)),
+  });
+  const all = ext([...outer.values()]);
+  if (all.x1 - all.x0 + 2 * pad <= o.maxW) return;
+  // room for the channels at both ends of a row, where edges to other rows turn
+  const room = Math.min(o.rankGap / 2, 36);
+  // blocks of ranks that must stay together, packed greedily into rows
+  const rowOf = new Array(maxRank + 1).fill(0);
+  let row = 0;
+  let rowBoxes: Box[] = [];
+  let r = 0;
+  while (r <= maxRank) {
+    let end = r;
+    while (end < maxRank && joined[end]) end++;
+    const block = byRank.slice(r, end + 1).flat();
+    const next = [...rowBoxes, ...block];
+    if (rowBoxes.length && block.length) {
+      const e = ext(next);
+      if (e.x1 - e.x0 + 2 * pad + 2 * room > o.maxW) {
+        row++;
+        rowBoxes = [];
+      }
+    }
+    rowBoxes.push(...block);
+    for (let k = r; k <= end; k++) rowOf[k] = row;
+    r = end + 1;
+  }
+  if (row === 0) return;
+  // shift each row to the start of the flow and below the previous one
+  const rows = Array.from({ length: row + 1 }, (_, k) => ext(byRank.filter((_, rr) => rowOf[rr] === k).flat()));
+  const shift: Point[] = [];
+  const top: number[] = [];
+  let y = all.y0;
+  for (const e of rows) {
+    if (!Number.isFinite(e.x0)) {
+      shift.push({ x: 0, y: 0 });
+      top.push(y);
+      continue;
+    }
+    shift.push({ x: o.dir === 'left' ? all.x1 - e.x1 : all.x0 - e.x0, y: y - e.y0 });
+    top.push(y);
+    y += e.y1 - e.y0 + o.rankGap;
+  }
+  const rowOfNode = (id: string) => rowOf[rank.get(id)!];
+  for (const n of nodes.values()) {
+    const s = shift[rowOfNode(n.id)];
+    n.x += s.x;
+    n.y += s.y;
+  }
+  // the room between ranks, after the shift: where edges between rows turn
+  const rankBox = byRank.map((_, rr) => {
+    const ns = [...nodes.values()].filter((n) => rank.get(n.id) === rr);
+    return ns.length ? ext(ns) : undefined;
+  });
+  const fwd = o.dir === 'left' ? -1 : 1;
+  /** the x of the channel after (side 1) or before (side -1) rank rr, in flow order */
+  const channel = (rr: number, side: number): number => {
+    const b = rankBox[rr]!;
+    const edge = fwd * side > 0 ? b.x1 : b.x0;
+    const nb = rankBox[rr + side];
+    if (nb && rowOf[rr + side] === rowOf[rr]) return (edge + (fwd * side > 0 ? nb.x0 : nb.x1)) / 2;
+    return edge + fwd * side * room;
+  };
+  d.edges.forEach((e, idx) => {
+    if (!nodes.has(e.from) || !nodes.has(e.to) || e.from === e.to) return;
+    const [ra, rb] = [rowOfNode(e.from), rowOfNode(e.to)];
+    if (ra === rb) {
+      const s = shift[ra];
+      const pts = dummyPts.get(idx);
+      if (pts && dummyRank.get(idx)!.every((rr) => rowOf[rr] === ra))
+        for (const p of pts) {
+          p.x += s.x;
+          p.y += s.y;
+        }
+      else dummyPts.delete(idx);
+      return;
+    }
+    const a = nodes.get(e.from)!;
+    const b = nodes.get(e.to)!;
+    const xa = channel(rank.get(e.from)!, 1);
+    const xb = channel(rank.get(e.to)!, -1);
+    const gy = top[Math.max(ra, rb)] - o.rankGap / 2;
+    channels.add(e.key);
+    dummyPts.set(idx, [
+      { x: xa, y: a.y + a.h / 2 },
+      { x: xa, y: gy },
+      { x: xb, y: gy },
+      { x: xb, y: b.y + b.h / 2 },
+    ]);
+  });
+}
+
 interface RankEdge {
   from: string;
   to: string;
@@ -622,6 +797,65 @@ interface RankEdge {
   reversed: boolean;
   /** minimum rank distance */
   len?: number;
+  /** from a placement prop: ranks the nodes, but is not drawn */
+  hidden?: boolean;
+  /** the node whose placement prop made this edge */
+  byNode?: string;
+}
+
+/**
+ * Placement props, turned into what the ranking understands. Along the rank
+ * axis (`right-of` in a left-to-right diagram) a node goes one rank past its
+ * anchor: a hidden edge. Across it (`below` there) the node shares the
+ * anchor's rank and sits right after it (+1) or before it (-1). `rank` only
+ * shares the rank. Unknown ids and self references are skipped; lint reports them.
+ */
+/**
+ * A placement that loses to the edges (`a -> b` and `b [left-of: a]` in a
+ * left-to-right diagram) gets a warning instead of failing silently.
+ */
+function checkPlacements(d: Diagram, placed: ReturnType<typeof placements>, rank: Map<string, number>): void {
+  const bad: [string, string][] = [];
+  for (const e of placed.edges)
+    if (rank.get(e.to)! <= rank.get(e.from)!) bad.push([e.byNode!, e.from === e.byNode ? e.to : e.from]);
+  for (const [id, [anchor]] of placed.order) if (rank.get(id) !== rank.get(anchor)) bad.push([id, anchor]);
+  for (const [id, anchor] of placed.same) if (rank.get(id) !== rank.get(anchor)) bad.push([id, anchor]);
+  for (const [id, anchor] of bad) {
+    const n = d.nodes.get(id)!;
+    const key = placementOf(effectiveProps(d, n))?.[0];
+    if (!n.ref || !key) continue;
+    const line = (n.ref.propLines?.[key] ?? n.ref.line) + 1;
+    const message = `${id} [${key}: ${anchor}] cannot be met: the edges between them run the other way, and the edges win`;
+    if (!d.diagnostics.some((x) => x.line === line && x.message === message))
+      d.diagnostics.push({ line, message, severity: 'warning' });
+  }
+}
+
+function placements(
+  d: Diagram,
+  nodes: Map<string, LaidNode>,
+  dir: Direction,
+): { edges: RankEdge[]; order: Map<string, [string, number]>; same: string[][] } {
+  const edges: RankEdge[] = [];
+  const order = new Map<string, [string, number]>();
+  const same: string[][] = [];
+  const horiz = isHorizontal(dir);
+  // the screen direction that is "one rank further"
+  const forward = { right: 'right-of', left: 'left-of', down: 'below', up: 'above' }[dir];
+  const back = { right: 'left-of', left: 'right-of', down: 'above', up: 'below' }[dir];
+  for (const n of nodes.values()) {
+    const p = placementOf(effectiveProps(d, n.decl));
+    if (!p) continue;
+    const [key, anchor] = p;
+    if (anchor === n.id || !nodes.has(anchor)) continue;
+    const edge = { idx: -1, reversed: false, len: 1, hidden: true, byNode: n.id };
+    if (key === forward) edges.push({ from: anchor, to: n.id, ...edge });
+    else if (key === back) edges.push({ from: n.id, to: anchor, ...edge });
+    else if (key === 'rank') same.push([n.id, anchor]);
+    // the order axis runs down (left-to-right diagrams) or right (top-to-bottom ones)
+    else order.set(n.id, [anchor, key === (horiz ? 'below' : 'right-of') ? 1 : -1]);
+  }
+  return { edges, order, same };
 }
 
 /**
@@ -731,14 +965,15 @@ function orderLayers(
   layers: VNode[][],
   preds: Map<string, [string, number][]>,
   succs: Map<string, [string, number][]>,
-  attach: Map<string, string> = new Map(),
+  attach: Map<string, [string, number]> = new Map(),
 ) {
   const index = new Map<string, number>();
   const reindex = () => layers.forEach((l) => l.forEach((v, i) => index.set(v.id, i)));
-  /** attached nodes ride right after their partner */
+  /** attached nodes ride right after (or before) their partner; repeat so chains follow */
   const pin = (bary: Map<string, number>) => {
-    for (const [loose, anchor] of attach)
-      if (bary.has(anchor) && bary.has(loose)) bary.set(loose, bary.get(anchor)! + 0.001);
+    for (let pass = 0; pass < Math.min(attach.size, 8); pass++)
+      for (const [loose, [anchor, side]] of attach)
+        if (bary.has(anchor) && bary.has(loose)) bary.set(loose, bary.get(anchor)! + side * 0.001);
     return bary;
   };
 
@@ -908,7 +1143,90 @@ function applyOverrides(d: Diagram, nodes: Map<string, LaidNode>, horiz: boolean
   }
 }
 
-function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme): LaidGroup[] {
+/**
+ * The header text of a group: its label (bold, left) and `meta` (right) on
+ * the first line. Font sizes match `renderGroup`.
+ */
+export function groupHeadText(
+  g: GroupDecl,
+  theme: Theme,
+  measure: Measure,
+): { text: string; width: (l: string) => number; meta: number; lineHeight: number } {
+  const p = g.props;
+  const caps = p.caps !== undefined && p.caps !== 'false';
+  const fs = theme.fontSize * 0.82;
+  const size = caps ? fs * 0.92 : fs;
+  const spacing = size * (caps ? 0.1 : 0.02);
+  const text = caps ? g.label.toUpperCase() : g.label;
+  const width = (l: string) => measure(l, size, 600, theme.mono) + spacing * [...l].length;
+  const meta = p.meta ? measure(p.meta, fs, 400, theme.mono) : 0;
+  return { text, width, meta, lineHeight: Math.round(size * 1.3 * 10) / 10 };
+}
+
+/** room for the header text: the label starts and the meta ends this far in */
+const HEAD_INSET = GROUP_PAD - 4;
+const META_GAP = 12;
+
+/**
+ * Groups wrap their members. A label that does not fit widens the group into
+ * the free space to its right, then to its left, like a node grows to fit its
+ * label. When neighbours leave too little room, the label wraps and the header
+ * grows upward.
+ */
+function fitGroupHead(
+  d: Diagram,
+  gid: string,
+  box: Box,
+  nodes: Map<string, LaidNode>,
+  laid: Map<string, Box>,
+  theme: Theme,
+  measure: Measure,
+): { lines: string[]; header: number } | undefined {
+  const g = d.groups.get(gid)!;
+  if (!g.label) return;
+  const head = groupHeadText(g, theme, measure);
+  const labelW = Math.max(...head.text.split('\n').map(head.width));
+  const need = 2 * HEAD_INSET + labelW + (head.meta ? head.meta + META_GAP : 0);
+  if (need <= box.w && !head.text.includes('\n')) return;
+  if (need > box.w) {
+    // the free strip left and right of the group, at the group's height
+    const inside = (gr: string | undefined) => groupPath(d, gr).includes(gid);
+    const others: Box[] = [];
+    // a node in a group not laid out yet stands for that group's box: pad it per level
+    const own = groupPath(d, gid);
+    for (const n of nodes.values()) {
+      if (inside(n.decl.group)) continue;
+      const path = groupPath(d, n.decl.group);
+      let c = 0;
+      while (c < path.length && path[c] === own[c]) c++;
+      const pad = (path.length - c) * GROUP_PAD;
+      others.push({ x: n.x - pad, y: n.y - pad, w: n.w + 2 * pad, h: n.h + 2 * pad });
+    }
+    for (const [cid, b] of laid) if (!inside(cid) && !groupPath(d, gid).includes(cid)) others.push(b);
+    const m = GROUP_PAD / 2;
+    let lo = -Infinity;
+    let hi = Infinity;
+    for (const o of others) {
+      if (o.y >= box.y + box.h + m || o.y + o.h <= box.y - m) continue;
+      if (o.x + o.w <= box.x + 1) lo = Math.max(lo, o.x + o.w + m);
+      else if (o.x >= box.x + box.w - 1) hi = Math.min(hi, o.x - m);
+    }
+    const extra = need - box.w;
+    const right = Math.max(0, Math.min(extra, hi - box.x - box.w));
+    const left = Math.max(0, Math.min(extra - right, box.x - lo));
+    box.x = Math.floor(box.x - left);
+    box.w = Math.ceil(box.w + left + right);
+  }
+  const room = box.w - 2 * HEAD_INSET - (head.meta ? head.meta + META_GAP : 0);
+  const wrapped = wrapText(head.text, Math.max(room, 40), head.width);
+  if (wrapped.length === 1) return;
+  const grow = (wrapped.length - 1) * head.lineHeight;
+  box.y -= grow;
+  box.h += grow;
+  return { lines: wrapped, header: GROUP_HEADER + grow };
+}
+
+function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, measure: Measure): LaidGroup[] {
   const depth = (id: string) => groupPath(d, id).length;
   const ids = [...d.groups.keys()].sort((a, b) => depth(b) - depth(a));
   const boxes = new Map<string, Box>();
@@ -923,6 +1241,7 @@ function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme): L
     const x1 = Math.max(...members.map((b) => b.x + b.w)) + GROUP_PAD;
     const y1 = Math.max(...members.map((b) => b.y + b.h)) + GROUP_PAD;
     const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    const head = fitGroupHead(d, gid, box, nodes, boxes, theme, measure);
     boxes.set(gid, box);
     const g = d.groups.get(gid)!;
     out.push({
@@ -930,6 +1249,7 @@ function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme): L
       decl: g,
       depth: depth(gid),
       ...box,
+      ...(head ? { lines: head.lines, header: head.header } : {}),
       style: resolveGroupStyle({ ...g, props: effectiveProps(d, g) }, theme),
     });
   }

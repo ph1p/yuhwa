@@ -13,7 +13,7 @@ import { applyChange } from './format.ts';
 export interface ServerOptions {
   /** Source of a file that is not open in the editor, for imports; undefined when missing. */
   readFile?: (path: string) => string | undefined;
-  /** Path of a document URI, as imports name it. Default: the URI's path (`file:///a.yuhwa` → `/a.yuhwa`). */
+  /** Path of a document URI, as imports name it. Default: the URI's path (`file:///a.yu` → `/a.yu`). */
   toPath?: (uri: string) => string;
   /** URI of a path, the reverse of `toPath`. */
   toUri?: (path: string) => string;

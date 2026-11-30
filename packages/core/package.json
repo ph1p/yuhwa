@@ -35,7 +35,9 @@
     "./dist/yuhwa.iife.js",
     "./dist/src-*.js",
     "./src/index.ts",
-    "./src/setup.ts"
+    "./src/setup.ts",
+    "./dist/zoom.js",
+    "./src/integrations/zoom.ts"
   ],
   "types": "./dist/index.d.ts",
   "unpkg": "./dist/yuhwa.iife.js",
@@ -104,6 +106,11 @@
       "yuhwa-source": "./src/integrations/ironmark.ts",
       "types": "./dist/ironmark.d.ts",
       "default": "./dist/ironmark.js"
+    },
+    "./zoom": {
+      "yuhwa-source": "./src/integrations/zoom.ts",
+      "types": "./dist/zoom.d.ts",
+      "default": "./dist/zoom.js"
     },
     "./style.css": {
       "yuhwa-source": "./src/integrations/style.css",

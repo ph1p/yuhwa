@@ -10,7 +10,7 @@ for (const dir of ['right', 'down', 'left', 'up']) {
   test(`no node overlap (${dir})`, () => {
     const src =
       `direction: ${dir}\n` +
-      readFileSync(new URL('./fixtures/checkout.yuhwa', import.meta.url), 'utf8').replace(/^direction:.*$/m, '');
+      readFileSync(new URL('./fixtures/checkout.yu', import.meta.url), 'utf8').replace(/^direction:.*$/m, '');
     const L = layout(parse(src));
     const ns = [...L.nodes.values()];
     for (let i = 0; i < ns.length; i++)
@@ -87,4 +87,35 @@ test('an edge label inside a filled group keeps the group tint behind it', () =>
   const chip = svg.match(/<rect [^>]*fill="#0d1117"\/>\s*<rect [^>]*fill="([^"]+)"\/>\s*<text[^>]*><tspan[^>]*>calls/);
   assert.ok(chip, 'label chip followed by a tint rect');
   assert.equal(chip[1], fill);
+});
+
+test('a long group label widens the group when the space is free', () => {
+  const src =
+    'group vps "vps · Ubuntu 24.04 · no agent installed, a really long label here" [meta: /opt/landfall] {\n  a "A"\n}\n';
+  const L = layout(parse(src));
+  const g = L.groups[0];
+  const a = L.nodes.get('a')!;
+  // wider than its one member needs, and one line
+  assert.ok(g.w > a.w + 200, `group is ${g.w} wide`);
+  assert.equal(g.lines, undefined);
+  const svg = render(src).svg;
+  assert.match(svg, /no agent installed, a really long label here<\/text>/);
+});
+
+test('a group label wraps when neighbours leave no room', () => {
+  const src =
+    'direction: down\ntop "Top"\nl "Left"\ngroup mid "vps · Ubuntu 24.04 · no agent installed, a really long label here" [meta: /opt/landfall] {\n  a "A"\n}\nr "Right"\ntop -> l\ntop -> a\ntop -> r\n';
+  const L = layout(parse(src));
+  const g = L.groups[0];
+  assert.ok(g.lines && g.lines.length > 1, 'label wraps');
+  assert.ok(g.header! > 26, 'header grows');
+  for (const id of ['top', 'l', 'r']) assert.ok(!overlap(L.nodes.get(id)!, g), `${id} inside group`);
+  assert.match(render(src).svg, /<tspan x="[\d.]+" y="[\d.]+">vps · /);
+});
+
+test('sibling groups widened for their labels do not overlap', () => {
+  const src =
+    'direction: down\ntop "Top"\ngroup one "one · a long label that overflows the box quite a bit" [meta: /srv] {\n  a "A"\n}\ngroup two "two · also with a long label right here" {\n  b "B"\n}\ntop -> a\ntop -> b\n';
+  const [one, two] = layout(parse(src)).groups;
+  assert.ok(!overlap(one, two), 'groups overlap');
 });

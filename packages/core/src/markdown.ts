@@ -39,6 +39,11 @@ export interface MdOptions {
   resolve?: (path: string) => string | undefined;
   /** path of the markdown file; imports in blocks resolve against its folder */
   file?: string;
+  /**
+   * Link each image to this URL, such as a page that pans and zooms the
+   * diagram (`yuhwa md --view`). Gets the block's source.
+   */
+  view?: (source: string) => string;
 }
 
 export interface MdResult {
@@ -48,13 +53,21 @@ export interface MdResult {
   diagnostics: { block: string; line: number; message: string; severity: string }[];
 }
 
-const COMMENT_OPEN = /^<!--\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
+export const COMMENT_OPEN: RegExp = /^<!--\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
 const FENCE_OPEN = /^(```+|~~~+)\s*yuhwa(?:\s+([\w.-]+))?\s*$/;
-function imageRef(name: string, lightPath: string, darkPath?: string): string {
-  if (darkPath)
-    return `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
-  return `![${name}](${lightPath})`;
+function imageRef(name: string, lightPath: string, darkPath?: string, href?: string): string {
+  if (darkPath) {
+    const pic = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
+    return href ? `<a href="${href.replace(/"/g, '%22')}">${pic}</a>` : pic;
+  }
+  return href ? `[![${name}](${lightPath})](${href})` : `![${name}](${lightPath})`;
 }
+
+/** an image reference without the link `view` wraps it in */
+const unlinked = (ref: string) =>
+  ref.match(/^\[(!\[[^\]]*\]\([^)]*\))\]\([^)]*\)$/)?.[1] ??
+  ref.match(/^<a href="[^"]*">(<picture>.*<\/picture>)<\/a>$/)?.[1] ??
+  ref;
 
 export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'): MdBlock[] {
   const lines = md.split('\n');
@@ -87,7 +100,7 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
     // generated image: next non-blank line
     let k = j + 1;
     while (k < lines.length && lines[k].trim() === '' && k <= j + 1) k++;
-    const candidate = lines[k]?.trim();
+    const candidate = unlinked(lines[k]?.trim() ?? '');
     const path = joinPath(outDir, `${n}.svg`);
     if (candidate === imageRef(n, path) || candidate === imageRef(n, path, joinPath(outDir, `${n}.dark.svg`)))
       b.image = [k, k];
@@ -113,12 +126,14 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
       diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
     const lightPath = joinPath(outDir, `${b.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
-    let ref = imageRef(b.name, lightPath);
+    // the viewer gets the text only, so a block with imports keeps a plain image
+    const href = light.diagram.imports?.length ? undefined : opts.view?.(b.source);
+    let ref = imageRef(b.name, lightPath, undefined, href);
     if (opts.dark) {
       const dark = render(b.source, { ...io, theme: 'midnight' });
       const darkPath = joinPath(outDir, `${b.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
-      ref = imageRef(b.name, lightPath, darkPath);
+      ref = imageRef(b.name, lightPath, darkPath, href);
     }
     const replacement: string[] = [];
     if (b.kind === 'fence' && !opts.keepFences) replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');

@@ -44,6 +44,7 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'curve',
   'gap',
   'rank-gap',
+  'max-width',
   'font',
   'font-size',
   'background',
@@ -112,10 +113,10 @@ export interface ParseOptions {
 }
 
 /**
- * Imports only read `.yuhwa` files: a diagram must not pull other files
+ * Imports only read `.yu` (or the older `.yuhwa`) files: a diagram must not pull other files
  * (keys, configs) into its output or errors, whatever the resolver.
  */
-export const isYuhwaPath = (path: string): boolean => /\.yuhwa$/i.test(path);
+export const isYuhwaPath = (path: string): boolean => /\.(yu|yuhwa)$/i.test(path);
 
 /** Join an import path to the importing file's folder and normalise `.`/`..`. */
 export function joinPath(from: string | undefined, rel: string): string {
@@ -528,7 +529,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     if (!opts.resolve)
       return warn(li, `Cannot import "${rel}": no resolver (pass { resolve } to render, or use the CLI)`, 'error');
     const path = joinPath(opts.file, rel);
-    if (!isYuhwaPath(path)) return warn(li, `Cannot import "${rel}": imports must be .yuhwa files`, 'error');
+    if (!isYuhwaPath(path)) return warn(li, `Cannot import "${rel}": imports must be .yu files`, 'error');
     const chain = [...(opts.chain ?? (opts.file ? [opts.file] : []))];
     if (chain.includes(path)) return warn(li, `Import cycle: ${[...chain, path].join(' -> ')}`, 'error');
     const key = names ? `${path}{${names.map((n) => n.join(' as ')).join(',')}}` : path;
@@ -738,10 +739,10 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     lastDecl = null;
   };
 
-  /** import "./shared.yuhwa"  |  import { api, db as store, .svc } from "./shared.yuhwa" */
+  /** import "./shared.yu"  |  import { api, db as store, .svc } from "./shared.yu" */
   const importStmt = (t: Tok[], li: number, selective: boolean): void => {
     if (stack.length) warn(li, 'import must be at the top level', 'error');
-    else if (!t[1]) warn(li, 'import needs a path: import "./shared.yuhwa"', 'error');
+    else if (!t[1]) warn(li, 'import needs a path: import "./shared.yu"', 'error');
     else if (!selective) {
       if (t.length > 2) warn(li, `Unexpected "${t[2].value}" after import path`, 'error');
       importFile(t[1].value, li);
@@ -1196,7 +1197,7 @@ function readImportList(
   warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
 ): { path: string; names: [string, string][] } | null {
   const close = t.findIndex((x) => x.value === '}');
-  const fail = (msg: string) => (warn(li, `${msg}: import { a, b as c, .style } from "./file.yuhwa"`, 'error'), null);
+  const fail = (msg: string) => (warn(li, `${msg}: import { a, b as c, .style } from "./file.yu"`, 'error'), null);
   if (close < 0) return fail('import list is missing "}"');
   const names: [string, string][] = [];
   let k = 2;
@@ -1248,7 +1249,7 @@ function narrow(sub: Diagram, wanted: [string, string][] | undefined, fail: (msg
   if (wanted)
     for (const [name, alias] of wanted) {
       const id = name.replace(/^\./, '');
-      // a shared setting: `import { theme } from "./kit.yuhwa"`
+      // a shared setting: `import { theme } from "./kit.yu"`
       if (sub.sharedSettings?.includes(name) && !sub.nodes.has(name) && !sub.groups.has(name)) {
         if (alias !== name) fail(`a setting keeps its name: import { ${name} }`);
         else names.add(name);

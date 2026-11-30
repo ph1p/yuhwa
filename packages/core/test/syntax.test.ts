@@ -5,15 +5,15 @@ import { parse, render, use, formatLayout, type Diagnostic, type YuhwaPlugin } f
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
 const files: Record<string, string> = {
-  'styles.yuhwa': '.svc [tone: blue]\n.store [tone: amber]\n.secret [tone: red]\nexport .svc, .store\n',
-  'svc.yuhwa':
-    'import { .svc, .store } from "./styles.yuhwa"\nexport api, data, worker\napi "API" .svc\ndb "DB" .store\nhidden "Hidden"\nworker "W"\ngroup data "Data" {\n  pg .store\n  redis\n}\napi -> worker\napi -> hidden\n',
-  'prefix.yuhwa': 'export a "A"\nb "B"\nexport .x [tone: green]\na -> b\n',
+  'styles.yu': '.svc [tone: blue]\n.store [tone: amber]\n.secret [tone: red]\nexport .svc, .store\n',
+  'svc.yu':
+    'import { .svc, .store } from "./styles.yu"\nexport api, data, worker\napi "API" .svc\ndb "DB" .store\nhidden "Hidden"\nworker "W"\ngroup data "Data" {\n  pg .store\n  redis\n}\napi -> worker\napi -> hidden\n',
+  'prefix.yu': 'export a "A"\nb "B"\nexport .x [tone: green]\na -> b\n',
 };
 const resolve = (p: string) => files[p];
 
 test('selective import takes only the named things', () => {
-  const d = parse('import { api, data } from "./svc.yuhwa"\n', { resolve, file: 'main.yuhwa' });
+  const d = parse('import { api, data } from "./svc.yu"\n', { resolve, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.deepEqual([...d.nodes.keys()].sort(), ['api', 'pg', 'redis']);
   assert.deepEqual([...d.groups.keys()], ['data']);
@@ -24,36 +24,36 @@ test('selective import takes only the named things', () => {
 });
 
 test('import ... as renames ids, classes and edge keys', () => {
-  const d = parse('import { api as gateway, worker as jobs } from "./svc.yuhwa"\n', { resolve });
+  const d = parse('import { api as gateway, worker as jobs } from "./svc.yu"\n', { resolve });
   assert.deepEqual(errors(d), []);
   assert.deepEqual([...d.nodes.keys()].sort(), ['gateway', 'jobs']);
   assert.equal(d.edges[0].key, 'gateway->jobs');
-  const c = parse('import { .svc as .service } from "./styles.yuhwa"\nx .service\n', { resolve });
+  const c = parse('import { .svc as .service } from "./styles.yu"\nx .service\n', { resolve });
   assert.deepEqual(c.diagnostics, []);
   assert.deepEqual(Object.keys(c.classes), ['service']);
 });
 
 test('import errors name the exports', () => {
-  const hidden = errors(parse('import { hidden } from "./svc.yuhwa"\n', { resolve }));
+  const hidden = errors(parse('import { hidden } from "./svc.yu"\n', { resolve }));
   assert.match(hidden[0].message, /"hidden" is not exported \(exports: api, data, worker\)/);
-  const missing = errors(parse('import { nope } from "./svc.yuhwa"\n', { resolve }));
+  const missing = errors(parse('import { nope } from "./svc.yu"\n', { resolve }));
   assert.match(missing[0].message, /no "nope" to import/);
-  const secret = errors(parse('import { .secret } from "./styles.yuhwa"\n', { resolve }));
+  const secret = errors(parse('import { .secret } from "./styles.yu"\n', { resolve }));
   assert.match(secret[0].message, /not exported/);
 });
 
 test('a plain import of a file with exports takes only the exports', () => {
-  const d = parse('import "./styles.yuhwa"\n', { resolve });
+  const d = parse('import "./styles.yu"\n', { resolve });
   assert.deepEqual(Object.keys(d.classes).sort(), ['store', 'svc']);
 });
 
 test('export before a declaration', () => {
-  const d = parse(files['prefix.yuhwa']);
+  const d = parse(files['prefix.yu']);
   assert.deepEqual(errors(d), []);
   assert.deepEqual(d.exports, ['a', '.x']);
   assert.equal(d.nodes.get('a')!.label, 'A');
   assert.deepEqual(d.classes.x, { color: 'green' });
-  const imp = parse('import "./prefix.yuhwa"\n', { resolve });
+  const imp = parse('import "./prefix.yu"\n', { resolve });
   assert.deepEqual([...imp.nodes.keys()], ['a']);
 });
 
@@ -63,7 +63,7 @@ test('export of an unknown name warns; export is top level only', () => {
 });
 
 test('selective then full import of one file is not deduped away', () => {
-  const d = parse('import { api } from "./svc.yuhwa"\nimport { worker } from "./svc.yuhwa"\n', { resolve });
+  const d = parse('import { api } from "./svc.yu"\nimport { worker } from "./svc.yu"\n', { resolve });
   assert.deepEqual([...d.nodes.keys()].sort(), ['api', 'worker']);
   assert.equal(d.edges.length, 0);
 });
@@ -256,11 +256,11 @@ test('def components expand where they are called', () => {
 
 test('variables and components export and import', () => {
   const kit: Record<string, string> = {
-    'kit.yuhwa':
+    'kit.yu':
       '$brand: violet\n$secret: x\n.svc [tone: $brand]\ndef store(id) {\n  $id [shape: cylinder, tone: $brand]\n}\nexport def service(id) {\n  $id .svc\n  store(${id}_db)\n  $id -> ${id}_db\n}\nexport $brand, .svc\n',
   };
   const r = (p: string) => kit[p];
-  const d = parse('import { service as svc, $brand as $main } from "./kit.yuhwa"\nsvc(b)\ny [tone: $main]\n', {
+  const d = parse('import { service as svc, $brand as $main } from "./kit.yu"\nsvc(b)\ny [tone: $main]\n', {
     resolve: r,
   });
   assert.deepEqual(d.diagnostics, []);
@@ -268,8 +268,8 @@ test('variables and components export and import', () => {
   assert.equal(d.nodes.get('b_db')!.props.color, 'violet');
   assert.deepEqual(d.classes.svc, { color: 'violet' });
   assert.equal(d.nodes.get('y')!.props.color, 'violet');
-  assert.match(errors(parse('import { $secret } from "./kit.yuhwa"\n', { resolve: r }))[0].message, /not exported/);
-  assert.deepEqual(parse(kit['kit.yuhwa']).exports, ['service', '$brand', '.svc']);
+  assert.match(errors(parse('import { $secret } from "./kit.yu"\n', { resolve: r }))[0].message, /not exported/);
+  assert.deepEqual(parse(kit['kit.yu']).exports, ['service', '$brand', '.svc']);
 });
 
 test('setProp on a generated node adds a line instead of splicing', async () => {

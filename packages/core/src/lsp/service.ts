@@ -59,7 +59,7 @@ const SYMBOL = {
 export interface ServiceOptions {
   /** Source of an imported file by its resolved path, as for `parse`; undefined when missing. */
   resolve?: (path: string) => string | undefined;
-  /** Paths of the `.yuhwa` files an import may name, for completing import paths. */
+  /** Paths of the `.yu` files an import may name, for completing import paths. */
   files?: () => string[];
 }
 
@@ -340,8 +340,8 @@ export class YuhwaService {
     const { codeEnd } = lex(line);
     const start = Math.max(0, line.search(/\S/));
     const end = Math.max(start, line.slice(0, codeEnd).trimEnd().length);
-    // `./other.yuhwa:3: …` describes a line of the imported file
-    const quoted = /^\S+\.yuhwa:\d+:/i.test(message) ? undefined : message.match(/"([^"\n]+)"/)?.[1];
+    // `./other.yu:3: …` describes a line of the imported file
+    const quoted = /^\S+\.(yu|yuhwa):\d+:/i.test(message) ? undefined : message.match(/"([^"\n]+)"/)?.[1];
     const at = quoted ? line.indexOf(quoted) : -1;
     return at >= 0 && at < codeEnd ? range(li, at, at + quoted!.length) : range(li, start, end);
   }

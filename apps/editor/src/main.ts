@@ -83,8 +83,8 @@ let frozen: { viewBox: string; w: number; h: number } | null = null;
 let undoStack: string[] = [];
 let redoStack: string[] = [];
 // several files: the open one is `current`, its text lives in `source`;
-// `import "./other.yuhwa"` reads the others
-const MAIN = 'main.yuhwa';
+// `import "./other.yu"` reads the others
+const MAIN = 'main.yu';
 let files: Record<string, string> = { [MAIN]: '' };
 let current = MAIN;
 const histories = new Map<string, { undo: string[]; redo: string[] }>();
@@ -1607,7 +1607,7 @@ const fileName = (raw: string) => {
     .trim()
     .replace(/^\.?\//, '')
     .replace(/\s+/g, '-');
-  return !n ? '' : /\.\w+$/.test(n) ? n : `${n}.yuhwa`;
+  return !n ? '' : /\.\w+$/.test(n) ? n : `${n}.yu`;
 };
 
 function addFile(name: string, text: string) {
@@ -1637,7 +1637,7 @@ function renameFile(old: string) {
   const text = files[old];
   delete files[old];
   files[next] = text;
-  // keep `import "./old.yuhwa"` lines (and commented-out ones) working
+  // keep `import "./old.yu"` lines (and commented-out ones) working
   const base = (p: string) => p.split('/').pop()!;
   for (const k of Object.keys(files))
     files[k] = files[k].replace(
@@ -1695,7 +1695,7 @@ function renderTabs() {
 
 const addFileBtn = $<HTMLButtonElement>('#add-file');
 addFileBtn.onclick = () => {
-  const name = fileName(prompt('New file name', 'shared.yuhwa') ?? '');
+  const name = fileName(prompt('New file name', 'shared.yu') ?? '');
   if (!name) return;
   const from = current;
   const n = addFile(
@@ -1784,9 +1784,9 @@ const importDlg = $<HTMLDialogElement>('#import-dlg');
 const importText = $<HTMLTextAreaElement>('#import-text');
 const importMsg = $<HTMLDivElement>('#import-msg');
 const importNew = $<HTMLInputElement>('#import-new');
-let importName = 'imported.yuhwa';
+let importName = 'imported.yu';
 
-function openImport(text = '', name = 'imported.yuhwa') {
+function openImport(text = '', name = 'imported.yu') {
   importText.value = text;
   importName = name;
   importMsg.textContent = '';

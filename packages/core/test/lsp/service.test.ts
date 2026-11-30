@@ -33,7 +33,7 @@ const svc = () => new YuhwaService();
 
 test('diagnostics point at the quoted word and offer a fix', () => {
   const s = svc();
-  const ds = s.diagnostics(SRC, '/main.yuhwa');
+  const ds = s.diagnostics(SRC, '/main.yu');
   const d = ds.find((x) => String(x.message).includes('colr'));
   assert.ok(d, JSON.stringify(ds));
   assert.equal(d.severity, 2);
@@ -85,11 +85,11 @@ test('layout completions', () => {
 
 test('hover describes nodes, classes and settings', () => {
   const s = svc();
-  const h = s.hover(SRC, at(SRC, 'api ->'), '/main.yuhwa');
+  const h = s.hover(SRC, at(SRC, 'api ->'), '/main.yu');
   assert.match((h!.contents as { value: string }).value, /\*\*node\*\* `api` "API"/);
-  const c = s.hover(SRC, at(SRC, '.svc [', 1), '/main.yuhwa');
+  const c = s.hover(SRC, at(SRC, '.svc [', 1), '/main.yu');
   assert.match((c!.contents as { value: string }).value, /class.*(color: )?blue/s);
-  const t = s.hover(SRC, at(SRC, 'theme'), '/main.yuhwa');
+  const t = s.hover(SRC, at(SRC, 'theme'), '/main.yu');
   assert.match((t!.contents as { value: string }).value, /setting/);
 });
 
@@ -149,16 +149,16 @@ test('folding covers blocks', () => {
 });
 
 test('imports: diagnostics, definition and path completion', () => {
-  const files: Record<string, string> = { '/lib/shared.yuhwa': 'cache "Cache"\n' };
+  const files: Record<string, string> = { '/lib/shared.yu': 'cache "Cache"\n' };
   const s = new YuhwaService({ resolve: (p) => files[p], files: () => Object.keys(files) });
-  const src = 'import "./lib/shared.yuhwa"\napi -> cache\n';
-  assert.deepEqual(s.diagnostics(src, '/main.yuhwa'), []);
-  const def = s.definition(src, { line: 0, character: 10 }, '/main.yuhwa');
-  assert.equal(def?.file, '/lib/shared.yuhwa');
-  assert.ok('error' in s.prepareRename(src, { line: 1, character: 8 }, '/main.yuhwa'));
-  const items = s.completion('import "', { line: 0, character: 8 }, '/main.yuhwa');
-  assert.deepEqual(labels(items), ['./lib/shared.yuhwa']);
-  const missing = s.diagnostics('import "./nope.yuhwa"\n', '/main.yuhwa');
+  const src = 'import "./lib/shared.yu"\napi -> cache\n';
+  assert.deepEqual(s.diagnostics(src, '/main.yu'), []);
+  const def = s.definition(src, { line: 0, character: 10 }, '/main.yu');
+  assert.equal(def?.file, '/lib/shared.yu');
+  assert.ok('error' in s.prepareRename(src, { line: 1, character: 8 }, '/main.yu'));
+  const items = s.completion('import "', { line: 0, character: 8 }, '/main.yu');
+  assert.deepEqual(labels(items), ['./lib/shared.yu']);
+  const missing = s.diagnostics('import "./nope.yu"\n', '/main.yu');
   assert.equal(missing.length, 1);
 });
 

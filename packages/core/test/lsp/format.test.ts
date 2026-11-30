@@ -12,16 +12,17 @@ const read = (p: string) => readFileSync(new URL(p, root), 'utf8');
 async function corpus(): Promise<[string, string][]> {
   const out: [string, string][] = [];
   for (const p of [
-    'packages/core/test/fixtures/checkout.yuhwa',
-    'apps/docs/guide/shared/services.yuhwa',
-    'apps/docs/.vitepress/theme/overview.yuhwa',
+    'packages/core/test/fixtures/checkout.yu',
+    'apps/docs/guide/shared/services.yu',
+    'apps/docs/.vitepress/theme/overview.yu',
   ])
     if (existsSync(new URL(p, root))) out.push([p, read(p)]);
   const guide = new URL('apps/docs/guide/', root);
   for (const f of readdirSync(guide).filter((x) => x.endsWith('.md'))) {
     const md = read(`apps/docs/guide/${f}`);
     let k = 0;
-    for (const m of md.matchAll(/^```yuhwa[^\n]*\n([\s\S]*?)^```/gm)) out.push([`${f}#${++k}`, m[1]]);
+    // `file=` blocks are empty on purpose
+    for (const m of md.matchAll(/^```yuhwa[^\n]*\n([\s\S]*?)^```/gm)) if (m[1].trim()) out.push([`${f}#${++k}`, m[1]]);
   }
   const tpl = new URL('apps/editor/src/templates.ts', root);
   if (existsSync(tpl)) {

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { defineConfig, type UserConfig } from 'vitepress';
 import { createRequire } from 'node:module';
@@ -9,6 +9,16 @@ import { yuhwaFence, yuhwaFigure, yuhwaGrammar } from './yuhwa.ts';
 const FULL = [
   'guide/syntax',
   'guide/panels',
+  'diagrams/flowchart',
+  'diagrams/sequence',
+  'diagrams/timeline',
+  'diagrams/chart',
+  'diagrams/git',
+  'diagrams/mindmap',
+  'diagrams/treeview',
+  'diagrams/gantt',
+  'diagrams/quadrant',
+  'diagrams/kanban',
   'guide/themes',
   'guide/examples',
   'guide/mermaid',
@@ -33,8 +43,14 @@ const base = process.env.DOCS_BASE ?? '/yuhwa/';
 // no public repo yet: set DOCS_REPO to show the GitHub icon and "Edit this page"
 const repo = process.env.DOCS_REPO;
 // the editor build ships inside the package (`yuhwa edit` serves it)
-const editorDist = join(dirname(createRequire(import.meta.url).resolve('yuhwa/package.json')), 'dist/editor');
-const overview = resolve(import.meta.dirname, 'theme/overview.yuhwa');
+const pkgDist = join(dirname(createRequire(import.meta.url).resolve('yuhwa/package.json')), 'dist');
+const editorDist = join(pkgDist, 'editor');
+// the hosted pan and zoom viewer (`yuhwa url --view`): a static page plus the script-tag build
+const viewer: Record<string, () => string | Buffer> = {
+  '/': () => readFileSync(resolve(import.meta.dirname, 'view.html'), 'utf8'),
+  '/yuhwa.js': () => readFileSync(join(pkgDist, 'yuhwa.iife.js')),
+};
+const overview = resolve(import.meta.dirname, 'theme/overview.yu');
 const MIME: Record<string, string> = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -47,8 +63,8 @@ export default defineConfig({
   description: 'Text diagrams that look good and stay where you put them. A friendlier alternative to Mermaid.',
   base,
   cleanUrls: true,
-  // the editor and the llms files are copied in by buildEnd, not VitePress pages
-  ignoreDeadLinks: [(url: string) => /(^|\/)(editor\/|llms(-full)?\.txt$)/.test(url)],
+  // the editor, the viewer and the llms files are copied in by buildEnd, not VitePress pages
+  ignoreDeadLinks: [(url: string) => /(^|\/)((editor|view)\/|llms(-full)?\.txt$)/.test(url)],
   lastUpdated: true,
   head: [['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }]],
   vite: {
@@ -62,7 +78,7 @@ export default defineConfig({
         load(id) {
           if (id !== '\0virtual:yuhwa-overview') return;
           this.addWatchFile(overview);
-          return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yuhwa' }))};`;
+          return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yu' }))};`;
         },
       },
       {
@@ -76,6 +92,13 @@ export default defineConfig({
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
               res.end(text());
             });
+          server.middlewares.use(`${base}view`, (req, res, next) => {
+            const path = (req.url ?? '/').split(/[?#]/)[0];
+            const file = viewer[path === '/index.html' ? '/' : path];
+            if (!file) return next();
+            res.setHeader('Content-Type', MIME[path === '/yuhwa.js' ? '.js' : '.html']);
+            res.end(file());
+          });
           server.middlewares.use(`${base}editor`, (req, res, next) => {
             const path = (req.url ?? '/').split(/[?#]/)[0];
             const file = join(editorDist, path.endsWith('/') ? path + 'index.html' : path);
@@ -106,6 +129,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
       { text: 'Syntax', link: '/guide/syntax' },
+      { text: 'Diagrams', link: '/diagrams/', activeMatch: '/diagrams/' },
       { text: 'Examples', link: '/guide/examples' },
       { text: 'API', link: '/api' },
       { text: 'Editor', link: '/editor/', target: '_self' },
@@ -122,6 +146,22 @@ export default defineConfig({
           { text: 'Plugins', link: '/guide/plugins' },
           { text: 'Examples', link: '/guide/examples' },
           { text: 'Visual editor', link: '/guide/editor' },
+        ],
+      },
+      {
+        text: 'Diagram types',
+        items: [
+          { text: 'Overview', link: '/diagrams/' },
+          { text: 'Flowchart', link: '/diagrams/flowchart' },
+          { text: 'Sequence', link: '/diagrams/sequence' },
+          { text: 'Timeline', link: '/diagrams/timeline' },
+          { text: 'Chart', link: '/diagrams/chart' },
+          { text: 'Git', link: '/diagrams/git' },
+          { text: 'Mind map', link: '/diagrams/mindmap' },
+          { text: 'Tree view', link: '/diagrams/treeview' },
+          { text: 'Gantt', link: '/diagrams/gantt' },
+          { text: 'Quadrant', link: '/diagrams/quadrant' },
+          { text: 'Kanban', link: '/diagrams/kanban' },
         ],
       },
       {
@@ -144,7 +184,7 @@ export default defineConfig({
     outline: [2, 3],
     footer: { message: 'Released under the MIT License.' },
   },
-  // the editor is a separate Vite app (pnpm build); ship it and the llms files with the site
+  // the editor is a separate Vite app (pnpm build); ship it, the viewer and the llms files with the site
   buildEnd({ outDir }) {
     writeFileSync(join(outDir, 'llms.txt'), GUIDE);
     writeFileSync(join(outDir, 'llms-full.txt'), llmsFull());
@@ -152,5 +192,8 @@ export default defineConfig({
     if (!existsSync(editor))
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');
     cpSync(editor, join(outDir, 'editor'), { recursive: true });
+    mkdirSync(join(outDir, 'view'), { recursive: true });
+    writeFileSync(join(outDir, 'view/index.html'), viewer['/']());
+    writeFileSync(join(outDir, 'view/yuhwa.js'), viewer['/yuhwa.js']());
   },
 }) as UserConfig;

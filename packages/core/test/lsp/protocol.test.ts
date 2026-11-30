@@ -67,7 +67,7 @@ function start(args: string[] = ['--stdio']) {
   };
 }
 
-const uri = 'file:///tmp/main.yuhwa';
+const uri = 'file:///tmp/main.yu';
 const SRC = 'group g {\n      a "A" [shape: nope]\n}\n';
 
 test('push diagnostics, incremental sync and formatting over stdio', async () => {

@@ -13,12 +13,12 @@ test('a late import or fetch failure cannot replace the active diagram', async (
   let finishImport!: (value: Response) => void;
   let failRequest!: (reason: Error) => void;
   t.mock.method(globalThis, 'fetch', async (path: string) => {
-    if (path.endsWith('/first.yuhwa')) return new Response('import "./dep.yuhwa"');
-    if (path.endsWith('/dep.yuhwa')) return new Promise<Response>((resolve) => (finishImport = resolve));
-    if (path.endsWith('/failed.yuhwa')) return new Promise<Response>((_, reject) => (failRequest = reject));
+    if (path.endsWith('/first.yu')) return new Response('import "./dep.yu"');
+    if (path.endsWith('/dep.yu')) return new Promise<Response>((resolve) => (finishImport = resolve));
+    if (path.endsWith('/failed.yu')) return new Promise<Response>((_, reject) => (failRequest = reject));
     return new Response('current -> diagram');
   });
-  let src = 'first.yuhwa';
+  let src = 'first.yu';
   const el = Object.assign(new YuhwaDiagram(), {
     isConnected: true,
     getAttribute: (name: string) => (name === 'src' ? src : null),
@@ -31,9 +31,9 @@ test('a late import or fetch failure cannot replace the active diagram', async (
   });
   el.attributeChangedCallback();
   await setImmediate();
-  src = 'failed.yuhwa';
+  src = 'failed.yu';
   el.attributeChangedCallback();
-  src = 'current.yuhwa';
+  src = 'current.yu';
   el.attributeChangedCallback();
   await setImmediate();
   const svg = el.innerHTML;

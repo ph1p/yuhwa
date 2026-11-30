@@ -93,18 +93,18 @@ test('panels take a custom theme', () => {
 
 test('exported themes come through imports', () => {
   const fs: Record<string, string> = {
-    'kit.yuhwa': 'export theme brand {\n  accent: orange\n}\ntheme local [accent: red]\nk\n',
+    'kit.yu': 'export theme brand {\n  accent: orange\n}\ntheme local [accent: red]\nk\n',
   };
   const resolve = (p: string) => fs[p];
-  let d = parse('import "./kit.yuhwa"\ntheme: brand\na\n', { resolve, file: 'main.yuhwa' });
+  let d = parse('import "./kit.yu"\ntheme: brand\na\n', { resolve, file: 'main.yu' });
   assert.deepEqual(d.diagnostics, []);
   assert.ok(d.themes?.brand);
   assert.ok(d.themes?.local, 'themes travel like classes, exported or not');
-  d = parse('import { brand } from "./kit.yuhwa"\ntheme: brand\n', { resolve, file: 'main.yuhwa' });
+  d = parse('import { brand } from "./kit.yu"\ntheme: brand\n', { resolve, file: 'main.yu' });
   assert.deepEqual(d.diagnostics, []);
   assert.ok(d.themes?.brand);
   // the importer's own definition wins
-  d = parse('theme brand [accent: blue]\nimport "./kit.yuhwa"\n', { resolve, file: 'main.yuhwa' });
+  d = parse('theme brand [accent: blue]\nimport "./kit.yu"\n', { resolve, file: 'main.yu' });
   assert.equal(d.themes?.brand.accent, 'blue');
 });
 

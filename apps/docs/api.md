@@ -11,19 +11,20 @@ import { render } from 'yuhwa';
 The package is ESM with TypeScript types. The core has no DOM access and no
 dependencies.
 
-| import                | contents                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `yuhwa`               | the core API below                                                                                                        |
-| `yuhwa/browser`       | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element                                            |
-| `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa`                                                                    |
-| `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy, Slidev)                                                                          |
-| `yuhwa/remark`        | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX)                                                          |
-| `yuhwa/astro`         | Astro and Starlight integration                                                                                           |
-| `yuhwa/vuepress`      | VuePress 2 plugin                                                                                                         |
-| `yuhwa/vite`          | Vite plugin: `import svg from './x.yuhwa'`                                                                                |
-| `yuhwa/lsp`           | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser) |
-| `yuhwa/style.css`     | light/dark switching for the docs plugins                                                                                 |
-| `yuhwa/llms.txt`      | the language reference as text                                                                                            |
+| import                | contents                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yuhwa`               | the core API below                                                                                                                                      |
+| `yuhwa/browser`       | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element                                                                          |
+| `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa`                                                                                                  |
+| `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy, Slidev)                                                                                                        |
+| `yuhwa/remark`        | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX)                                                                                        |
+| `yuhwa/astro`         | Astro and Starlight integration                                                                                                                         |
+| `yuhwa/vuepress`      | VuePress 2 plugin                                                                                                                                       |
+| `yuhwa/vite`          | Vite plugin: `import svg from './x.yu'`                                                                                                                 |
+| `yuhwa/lsp`           | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser)                               |
+| `yuhwa/style.css`     | light/dark switching for the docs plugins                                                                                                               |
+| `yuhwa/zoom`          | pan and zoom for the docs plugins; exports `zoomable`, `zoomHeight`, `zoomScript` and `installZoom`, see [Zoom and pan](./guide/embedding#zoom-and-pan) |
+| `yuhwa/llms.txt`      | the language reference as text                                                                                                                          |
 
 The docs plugins are described in [Docs sites and frameworks](./guide/integrations).
 
@@ -64,12 +65,12 @@ interface Result {
 }
 ```
 
-`import "./shared.yuhwa"` needs `resolve`. It gets the path joined to
+`import "./shared.yu"` needs `resolve`. It gets the path joined to
 `file` and returns the source, or `undefined` when it does not exist. In Node:
 
 ```ts
 const resolve = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : undefined);
-render(readFileSync('docs/checkout.yuhwa', 'utf8'), { file: 'docs/checkout.yuhwa', resolve });
+render(readFileSync('docs/checkout.yu', 'utf8'), { file: 'docs/checkout.yu', resolve });
 ```
 
 In the browser, look the path up in a map you filled earlier.
@@ -79,7 +80,7 @@ import, and their imports, before the synchronous `render`.
 ```ts
 import { fetchImports, render } from 'yuhwa/browser';
 
-const file = '/docs/checkout.yuhwa';
+const file = '/docs/checkout.yu';
 const source = await (await fetch(file)).text();
 const files = await fetchImports(source, file);
 render(source, { file, resolve: (p) => files[p] });

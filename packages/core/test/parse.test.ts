@@ -141,9 +141,15 @@ test('a node and a group with one name warn once', () => {
   );
 });
 
-test('imports only read .yuhwa files, whatever the resolver', () => {
+test('imports only read .yu files, whatever the resolver', () => {
   const d = parse('import "./keys.txt"\n', { resolve: () => 'x' });
-  assert.match(d.diagnostics[0].message, /imports must be \.yuhwa files/);
+  assert.match(d.diagnostics[0].message, /imports must be \.yu files/);
+});
+
+test('the older .yuhwa extension still imports', () => {
+  const d = parse('import "./old.yuhwa"\na -> x\n', { resolve: () => 'x "X"' });
+  assert.deepEqual(d.diagnostics, []);
+  assert.ok(d.nodes.has('x'));
 });
 
 test('`//` is the only comment; `#` lines are errors', () => {

@@ -10,9 +10,9 @@ charts, git graph, mind map, three Gantt charts in different styles, quadrant
 and Kanban board. Some panels use their own theme, background and border, and
 `panels: wrap` lays them out in rows under the graph. Colours mix palette
 names, `#hex`, `rgb()`, `hsl()` and CSS names. The file is
-`examples/showcase.yuhwa` in the repository.
+`examples/showcase.yu` in the repository.
 
-```yuhwa
+```yuhwa zoom=560
 title: **Shopfront** platform
 subtitle: everything yuhwa can draw, in one file
 direction: right
@@ -709,11 +709,11 @@ chart conv "Conversion" [type: line, unit: %] {
 
 ## Shared services
 
-The services live in [`shared/services.yuhwa`](./panels#imports). This file
+The services live in [`shared/services.yu`](./panels#imports). This file
 imports them, restyles one node and adds its own edges and a chart.
 
 ```yuhwa
-import "./shared/services.yuhwa"
+import "./shared/services.yu"
 title: Checkout traffic
 
 api [purple]

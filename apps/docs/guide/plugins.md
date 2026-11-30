@@ -15,10 +15,10 @@ small, and you can add your own pieces the same way.
 | `frames`   | the `frame` node prop: `browser`, `window`, `terminal`                                              |
 | `legend`   | the `legend` setting                                                                                |
 | `footer`   | the `footer` setting                                                                                |
-| `sequence` | `sequence { }` panels, see [Combining diagrams](./panels)                                           |
-| `timeline` | `timeline { }` panels                                                                               |
-| `chart`    | `chart { }` panels: bar, column, line, pie, donut                                                   |
-| `git`      | `git { }` panels: branches, merges, tags and cherry-picks                                           |
+| `sequence` | `sequence { }` panels, see [Sequence](../diagrams/sequence)                                         |
+| `timeline` | `timeline { }` panels, see [Timeline](../diagrams/timeline)                                         |
+| `chart`    | `chart { }` panels: bar, column, line, pie, donut, see [Chart](../diagrams/chart)                   |
+| `git`      | `git { }` panels, see [Git](../diagrams/git)                                                        |
 
 ## Charts
 

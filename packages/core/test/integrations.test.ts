@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -44,10 +44,10 @@ test('markdown-it: errors fail the build, or show with strict: false', () => {
 
 test('markdown-it: imports resolve against env.path', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
-  writeFileSync(join(dir, 'shared.yuhwa'), '.svc [tone: blue]\ndb "Shared DB"\n');
+  writeFileSync(join(dir, 'shared.yu'), '.svc [tone: blue]\ndb "Shared DB"\n');
   const html = new MarkdownIt()
     .use(yuhwaMarkdownIt)
-    .render('```yuhwa\nimport "./shared.yuhwa"\napi .svc -> db\n```', { path: join(dir, 'page.md') });
+    .render('```yuhwa\nimport "./shared.yu"\napi .svc -> db\n```', { path: join(dir, 'page.md') });
   assert.match(decodeURIComponent(html), /Shared DB/);
 });
 
@@ -71,9 +71,9 @@ test('remark: title becomes alt, own theme renders one image', () => {
   assert.equal(html.match(/<img/g)?.length, 1);
 });
 
-test('vite: .yuhwa modules export svg strings', () => {
+test('vite: .yu modules export svg strings', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
-  const file = join(dir, 'a.yuhwa');
+  const file = join(dir, 'a.yu');
   writeFileSync(file, 'title: A\na -> b\n');
   const watched: string[] = [];
   const ctx = {
@@ -132,4 +132,178 @@ test('ironmark: .mdx gets JSX attribute names', async () => {
   assert.match(mdx, /<figure className="yuhwa"/);
   assert.match(mdx, /srcSet="data:/);
   assert.doesNotMatch(mdx, / class="| srcset="/);
+});
+
+/** a docs tree: pages/page.md next to diagrams/ with an import inside it */
+function site() {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
+  mkdirSync(join(dir, 'pages'));
+  mkdirSync(join(dir, 'diagrams'));
+  writeFileSync(join(dir, 'diagrams/shared.yu'), 'db "Shared DB"\n');
+  writeFileSync(join(dir, 'diagrams/arch.yu'), 'title: Arch\nimport "./shared.yu"\napi -> db\n');
+  writeFileSync(join(dir, 'diagrams/old.yuhwa'), 'old "Old Ext"\n');
+  writeFileSync(join(dir, 'diagrams/notes.txt'), 'secret\n');
+  return { dir, page: join(dir, 'pages/page.md') };
+}
+const text = (html: string) => decodeURIComponent(html);
+
+test('file=: markdown-it renders the file, imports resolve against it', () => {
+  const { page } = site();
+  const md = new MarkdownIt().use(yuhwaMarkdownIt);
+  const html = md.render('```yuhwa file="../diagrams/arch.yu"\n```\n', { path: page });
+  assert.match(html, /alt="Arch"/);
+  assert.match(text(html), /Shared DB/);
+  assert.match(text(md.render("```yuhwa file='../diagrams/old.yuhwa'\n```\n", { path: page })), /Old Ext/);
+});
+
+test('file=: remark and ironmark resolve against the markdown file', async () => {
+  const { page } = site();
+  const out = String(
+    await unified()
+      .use(remarkParse)
+      .use(remarkYuhwa)
+      .use(remarkRehype)
+      .use(rehypeStringify)
+      .process({ path: page, value: '```yuhwa file=../diagrams/arch.yu\n```\n' }),
+  );
+  assert.match(text(out), /Shared DB/);
+  const { renderFences } = await import('../src/integrations/ironmark.ts');
+  assert.match(text(renderFences('```yuhwa file="../diagrams/arch.yu"\n```\n', {}, page)), /Shared DB/);
+});
+
+test('file=: a missing or non-diagram file fails like a broken diagram', () => {
+  const { page } = site();
+  const md = new MarkdownIt().use(yuhwaMarkdownIt);
+  assert.throws(
+    () => md.render('x\n\n```yuhwa file="../diagrams/nope.yu"\n```\n', { path: page }),
+    /yuhwa block at .*page\.md:3:\n {2}file="..\/diagrams\/nope.yu" not found \(.*diagrams\/nope.yu\)/,
+  );
+  assert.throws(
+    () => md.render('```yuhwa file="../diagrams/notes.txt"\n```\n', { path: page }),
+    /must be a .yu or .yuhwa file/,
+  );
+  const soft = new MarkdownIt().use(yuhwaMarkdownIt, { strict: false });
+  assert.match(
+    soft.render('```yuhwa file="nope.yu"\n```\n', { path: page }),
+    /<pre class="yuhwa-error">[^<]*not found/,
+  );
+  // errors inside the file name the file
+  writeFileSync(join(dirname(page), 'bad.yu'), 'a -> \n');
+  assert.throws(
+    () => md.render('```yuhwa file="bad.yu"\n```\n', { path: page }),
+    /page\.md:1 \(.*bad\.yu\):\n {2}line 1/,
+  );
+});
+
+test('file=: a body next to file= is ignored with a warning', (t) => {
+  const { page } = site();
+  const warn = t.mock.method(console, 'warn', () => {});
+  const html = new MarkdownIt()
+    .use(yuhwaMarkdownIt)
+    .render('```yuhwa file="../diagrams/arch.yu"\nx -> y\n```\n', { path: page });
+  assert.match(html, /alt="Arch"/);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /the block's own text is ignored/);
+});
+
+test('file=: root confines files and imports, and anchors /paths', () => {
+  const { dir, page } = site();
+  const md = (root: string) => new MarkdownIt().use(yuhwaMarkdownIt, { root });
+  // /path resolves against the root, also without a markdown path
+  assert.match(text(md(dir).render('```yuhwa file="/diagrams/arch.yu"\n```\n')), /Shared DB/);
+  assert.throws(
+    () => md(join(dir, 'pages')).render('```yuhwa file="../diagrams/arch.yu"\n```\n', { path: page }),
+    /is outside the root folder/,
+  );
+  // the file is inside, its import is not
+  writeFileSync(join(dir, 'pages/up.yu'), 'import "../diagrams/shared.yu"\na -> db\n');
+  assert.throws(
+    () => md(join(dir, 'pages')).render('```yuhwa file="up.yu"\n```\n', { path: page }),
+    /outside the root folder \(.*pages\): .*shared\.yu/,
+  );
+  assert.match(text(md(dir).render('```yuhwa file="up.yu"\n```\n', { path: page })), /Shared DB/);
+});
+
+test('zoom: true wraps the images in a view, adds no script', () => {
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { zoom: true });
+  const html = md.render('```yuhwa\na -> b\n```\n');
+  assert.match(html, /<figure class="yuhwa" data-yuhwa data-zoom><div class="yuhwa-view"><img/);
+  assert.doesNotMatch(html, /<script|tabindex/);
+  assert.doesNotMatch(new MarkdownIt().use(yuhwaMarkdownIt).render('```yuhwa\na -> b\n```\n'), /data-zoom|yuhwa-view/);
+  // errors stay outside the view, so they are not panned away
+  const broken = new MarkdownIt()
+    .use(yuhwaMarkdownIt, { zoom: true, strict: false })
+    .render('```yuhwa\nbroken ->\n```\n');
+  assert.match(broken, /<\/div><pre/);
+});
+
+test('zoom: fence flags and zoomHeight set the viewer height', () => {
+  const block = (info: string, opts = {}) =>
+    new MarkdownIt().use(yuhwaMarkdownIt, opts).render(`\`\`\`yuhwa ${info}\na -> b\n\`\`\`\n`);
+  assert.match(block('zoom'), /data-zoom>/);
+  assert.match(block('zoom=480'), /data-zoom="480px"/);
+  assert.match(block('zoom="60vh"'), /data-zoom="60vh"/);
+  assert.match(block('', { zoom: true, zoomHeight: 320 }), /data-zoom="320px"/);
+  assert.match(block('zoom=200', { zoom: true, zoomHeight: 320 }), /data-zoom="200px"/);
+  assert.doesNotMatch(block('no-zoom', { zoom: true }), /data-zoom|yuhwa-view/);
+});
+
+test("zoom: 'inline' adds the script once per page", async () => {
+  const two = '```yuhwa\na -> b\n```\n\n```yuhwa\nc -> d\n```\n';
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { zoom: 'inline' });
+  assert.equal(md.render(two).match(/<script>\(function installZoom/g)?.length, 1);
+  assert.equal(md.render(two).match(/<script>/g)?.length, 1, 'again on the next page');
+  assert.doesNotMatch(md.render('no diagrams'), /<script/);
+
+  const out = String(
+    await unified()
+      .use(remarkParse)
+      .use(remarkYuhwa, { zoom: 'inline' })
+      .use(remarkRehype)
+      .use(rehypeStringify)
+      .process(two),
+  );
+  assert.equal(out.match(/<script>\(function installZoom/g)?.length, 1);
+  assert.match(out, /<figure class="yuhwa" data-yuhwa="" data-zoom="">/);
+
+  const { renderFences } = await import('../src/integrations/ironmark.ts');
+  const page = renderFences(two, { zoom: 'inline' }, 'p.md');
+  assert.equal(page.match(/<script>/g)?.length, 1);
+  assert.doesNotMatch(page, /\n\s*\n<\/script>|<script>[^]*\n\n[^]*<\/script>/);
+  // MDX cannot take the script: figures get JSX names, the site imports yuhwa/zoom
+  const mdx = renderFences(two, { zoom: 'inline' }, 'p.mdx');
+  assert.doesNotMatch(mdx, /<script|tabIndex/);
+  assert.match(mdx, /<figure className="yuhwa" data-yuhwa data-zoom><div className="yuhwa-view">/);
+});
+
+test('zoom: MDX compiles a zoomable figure', async () => {
+  const js = String(await compile(doc, { remarkPlugins: [[remarkYuhwa, { zoom: true }]] }));
+  assert.match(js, /"data-zoom": ""/);
+  assert.match(js, /className: "yuhwa-view"/);
+});
+
+test('zoom: the client script is valid, dependency-free JS', async () => {
+  const { zoomScript, installZoom } = await import('../src/integrations/zoom.ts');
+  assert.doesNotThrow(() => new Function(zoomScript));
+  assert.doesNotMatch(zoomScript, /\n\s*\n|<\/script|import /);
+  assert.equal(typeof installZoom, 'function');
+  // the viewer travels as an argument, not as a bundler-renamed name
+  assert.match(zoomScript, /^\(function installZoom\(make[^]*\)\(function zoomable\(/);
+});
+
+test('zoom: Astro and VuePress load the client script', async () => {
+  const { default: astro } = await import('../src/integrations/astro.ts');
+  const scripts: string[] = [];
+  let plugins: unknown[] = [];
+  astro({ zoom: 'inline' }).hooks['astro:config:setup']({
+    updateConfig: (c) => (plugins = c.markdown.remarkPlugins),
+    injectScript: (stage, s) => scripts.push(`${stage}: ${s}`),
+  });
+  assert.deepEqual(scripts, ["page-ssr: import 'yuhwa/style.css';", "page: import 'yuhwa/zoom';"]);
+  assert.equal((plugins[0] as [unknown, { zoom: unknown }])[1].zoom, true);
+
+  const { yuhwaPlugin } = await import('../src/integrations/vuepress.ts');
+  const writeTemp = async (_: string, s: string) => s;
+  assert.match(await yuhwaPlugin({ zoom: true }).clientConfigFile({ writeTemp }), /import 'yuhwa\/zoom';/);
+  assert.doesNotMatch(await yuhwaPlugin().clientConfigFile({ writeTemp }), /zoom/);
 });

@@ -4,12 +4,16 @@
 npm install -g yuhwa   # or run: npx yuhwa <command>
 ```
 
+In a project that has `yuhwa` installed, `npx yuhwa` runs that installed
+version. `pnpm dlx yuhwa` always fetches the latest release. Use
+`pnpm exec yuhwa` for the project's version.
+
 | command                                              | does                             |
 | ---------------------------------------------------- | -------------------------------- |
 | `yuhwa <file>`                                       | same as `yuhwa render <file>`    |
 | `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG                    |
-| `yuhwa check <file...> [--json]`                     | validate without rendering       |
-| `yuhwa convert <file\|-> [-o out.yuhwa]`             | Mermaid or JSON to yuhwa         |
+| `yuhwa check <file...> [--json] [--lang a,b]`        | validate without rendering       |
+| `yuhwa convert <file\|-> [-o out.yu]`                | Mermaid or JSON to yuhwa         |
 | `yuhwa md <file.md...>`                              | render blocks in Markdown        |
 | `yuhwa edit <file> [--block n]`                      | open the visual editor           |
 | `yuhwa serve`, `yuhwa url <file>`                    | HTTP render service and its URLs |
@@ -20,28 +24,42 @@ npm install -g yuhwa   # or run: npx yuhwa <command>
 Every command that reads a diagram accepts yuhwa, a Mermaid flowchart or JSON.
 The format is detected from the content. Pass `-` to read from stdin.
 
-Imports only read `.yuhwa` files.
+Imports only read `.yu` files.
 
-`import "./other.yuhwa"` lines are read from disk, relative to the file that
+`import "./other.yu"` lines are read from disk, relative to the file that
 imports them. From stdin, they resolve against the current directory. See
 [Imports](./panels#imports).
 
 ## render
 
 ```sh
-yuhwa render diagram.yuhwa -o diagram.svg [--theme midnight]
-yuhwa render - < diagram.yuhwa > diagram.svg
+yuhwa render diagram.yu -o diagram.svg [--theme midnight]
+yuhwa render - < diagram.yu > diagram.svg
 ```
 
 Writes the SVG to stdout unless `-o` is given. `--theme` overrides the
 `theme:` setting.
 
+`--html`, or an `-o` path ending in `.html`, writes a page instead: the
+diagram in a full-window pan and zoom viewer, with no files to load.
+
+```sh
+yuhwa render big.yu -o big.html
+```
+
+From a Markdown file, `render` draws one block. `--block n` picks it,
+counting from 0. The default is the first block.
+
+```sh
+yuhwa render README.md --block 1 -o second.svg
+```
+
 ## check
 
 ```sh
-yuhwa check diagram.yuhwa
-yuhwa check docs/*.yuhwa
-yuhwa check diagram.yuhwa --json
+yuhwa check diagram.yu
+yuhwa check docs/*.yu
+yuhwa check diagram.yu --json
 ```
 
 Validates without rendering and takes several files. Each file gets a
@@ -51,7 +69,7 @@ stdout:
 
 ```json
 {
-  "file": "diagram.yuhwa",
+  "file": "diagram.yu",
   "ok": true,
   "format": "yuhwa",
   "nodes": 2,
@@ -63,6 +81,62 @@ stdout:
 
 With several files, `--json` prints an array of these reports.
 
+### Markdown files
+
+```sh
+yuhwa check README.md docs/*.md
+yuhwa check docs/*.mdx --lang yuhwa,yu,mermaid
+```
+
+A `.md`, `.mdx` or `.markdown` file is checked block by block. These blocks
+count:
+
+- fences in the languages `yuhwa` and `yu`;
+- `<!--yuhwa name … -->` comments, as written by `yuhwa md`.
+
+`--lang` replaces the fence languages, comma-separated. Fences with
+`no-render` are skipped, like the docs integrations skip them. A fence in
+another language is skipped with everything inside it, so a ` ```markdown `
+fence that shows a yuhwa block is not checked.
+
+Line numbers point into the Markdown file. The summary line reads
+`file.md: ok (markdown, N block(s), N diagnostic(s))`. A page without blocks
+is ok and says `no yuhwa blocks found`.
+
+`--json` prints one report per Markdown file. It has the same keys, with
+`format: "markdown"` and the counts summed over all blocks. Each diagnostic
+also has `block`, the block's index. `blocks` lists every block:
+
+```json
+{
+  "file": "README.md",
+  "ok": false,
+  "format": "markdown",
+  "nodes": 5,
+  "edges": 2,
+  "groups": 0,
+  "diagnostics": [{ "line": 15, "message": "…", "severity": "error", "block": 1 }],
+  "blocks": [
+    {
+      "index": 0,
+      "lang": "yuhwa",
+      "name": "checkout",
+      "line": 3,
+      "ok": true,
+      "format": "yuhwa",
+      "nodes": 2,
+      "edges": 1,
+      "groups": 0
+    },
+    { "index": 1, "lang": "yu", "line": 13, "ok": false, "format": "yuhwa", "nodes": 3, "edges": 1, "groups": 0 }
+  ]
+}
+```
+
+`line` is the line of the opening fence. `lang` is `comment` for a
+`<!--yuhwa -->` block. A page without blocks has `blocks: []` and
+`note: "no yuhwa blocks found"`.
+
 `render` and `check` exit with status 1 when the source has errors.
 Warnings do not change the exit status, but they point at real mistakes: a
 node renamed by an edge, a node moved between groups, a `layout` line for a
@@ -71,7 +145,7 @@ node that no longer exists. Fix them too.
 ## convert
 
 ```sh
-yuhwa convert flow.mmd -o flow.yuhwa
+yuhwa convert flow.mmd -o flow.yu
 yuhwa convert diagram.json
 ```
 
@@ -80,8 +154,11 @@ Turns a Mermaid flowchart or a JSON diagram into yuhwa source.
 ## md
 
 ```sh
-yuhwa md README.md docs/*.md [--out-dir diagrams] [--dark] [--keep-fences]
+yuhwa md README.md docs/*.md [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
 ```
+
+`--view` links each image to a pan and zoom viewer of the diagram. See
+[Zoom and pan on GitHub](./embedding#on-github).
 
 Renders every yuhwa block in Markdown files. See
 [Markdown and GitHub](./markdown).
@@ -89,22 +166,24 @@ Renders every yuhwa block in Markdown files. See
 ## edit
 
 ```sh
-yuhwa edit diagram.yuhwa [--port 4747] [--no-open]
+yuhwa edit diagram.yu [--port 4747] [--no-open]
 yuhwa edit README.md --block 1
 ```
 
 Opens the [visual editor](./editor) on a local file. Saving writes back into
-the file and into imported `.yuhwa` files you changed. `--block n` picks the n-th diagram (from 0) in a Markdown file.
+the file and into imported `.yu` files you changed. `--block n` picks the n-th diagram (from 0) in a Markdown file.
 
 ## serve and url
 
 ```sh
 yuhwa serve [--port 4749] [--host 127.0.0.1]
-yuhwa url diagram.yuhwa [--base http://localhost:4749]
+yuhwa url diagram.yu [--base http://localhost:4749] [--view]
 ```
 
 The HTTP render service and its image URLs. See
-[Image URLs](./embedding#image-urls).
+[Image URLs](./embedding#image-urls). `url --view` prints a link to a pan and
+zoom viewer instead: the hosted one, or `/yuhwa/view/…` on your server with
+`--base`.
 
 ## guide and themes
 

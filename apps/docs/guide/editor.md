@@ -6,7 +6,7 @@ one update the other.
 - **Online:** [open the editor](/editor/){target="_self"}. Diagrams are kept
   in local storage. **Share** copies a link with the source in the URL, and
   with every file when there are several.
-- **Local files:** `yuhwa edit diagram.yuhwa` starts a local server, opens the
+- **Local files:** `yuhwa edit diagram.yu` starts a local server, opens the
   editor and saves back into the file. `yuhwa edit README.md --block 1` edits
   the second diagram in a Markdown file.
 
@@ -28,16 +28,16 @@ The tabs above the source are files. One diagram can be split over them with
   that imports it. The toolbar's theme picker edits the current file.
 - **Templates** with several files open every file as a tab. The _Shop
   platform_ template splits styles, components and the page.
-- `yuhwa edit main.yuhwa` loads every file it imports as a tab. Saving writes
+- `yuhwa edit main.yu` loads every file it imports as a tab. Saving writes
   each changed tab back to its file on disk.
 
 ```yuhwa no-render
-// shared.yuhwa
+// shared.yu
 .svc [blue]
 api "API" .svc
 
-// main.yuhwa
-import "./shared.yuhwa"
+// main.yu
+import "./shared.yu"
 web "Web" .svc -> api
 ```
 
@@ -73,8 +73,8 @@ Conversion warnings show in the status bar. See
 - **Drag an edge label** to move it. **Reset route** in the sidebar puts it
   back.
 - **Select a panel** to see its handles, when its kind has any. A
-  [git history](./panels#adjusting-the-layout) has one per lane, commit and
-  branch line, a [sequence](./panels#sequence) one per participant and row, a
+  [git history](../diagrams/git#adjusting-the-layout) has one per lane, commit and
+  branch line, a [sequence](../diagrams/sequence) one per participant and row, a
   timeline one per event and a chart one to resize it. Drag a handle to move
   that part. Dragging a quadrant point edits its coordinates on the existing point line; Undo restores the previous values. Double-click a layout handle to reset its offset. The sidebar sets panel options
   such as `direction`, `numbered` or `type`, plus `color` and `frame`, and

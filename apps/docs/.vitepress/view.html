@@ -1,0 +1,130 @@
+<!doctype html>
+<!--
+  The hosted pan and zoom viewer, copied to <site>/view/ by buildEnd. It reads
+  the diagram from the hash, so the source never reaches a server:
+
+    #z=<deflate + base64url>   what `yuhwa url --view` and `yuhwa md --view` write
+    #src=<base64url>           plain text, like the editor's links
+    #url=<address of a .yu>    fetched (the host must allow CORS)
+    &theme=<name>              optional theme
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>yuhwa viewer</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg, #fff);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      yuhwa-diagram {
+        display: block;
+        height: 100%;
+        --yuhwa-zoom-bg: var(--bg, #fff);
+      }
+      #links {
+        position: fixed;
+        left: 10px;
+        top: 10px;
+        display: flex;
+        gap: 6px;
+      }
+      #links a {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: color-mix(in srgb, #fff 86%, transparent);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+        color: #333;
+        font-size: 12px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      #links a:hover {
+        color: #2563eb;
+      }
+      #empty {
+        max-width: 34em;
+        margin: 15vh auto;
+        padding: 0 16px;
+        color: #333;
+      }
+      #empty code {
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="empty" hidden>
+      <h1>yuhwa viewer</h1>
+      <p>
+        Pan and zoom a diagram. The diagram travels in the link after the <code>#</code>, so it never reaches a server.
+        Make a link with <code>yuhwa url --view file.yu</code>, or let <code>yuhwa md --view</code> link every diagram
+        in a README to it.
+      </p>
+      <p><a href="../">yuhwa docs</a> · <a href="../editor/">editor</a></p>
+    </div>
+    <script src="yuhwa.js"></script>
+    <script>
+      const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const inflate = (bytes) =>
+        new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+      const editLink = (source) => {
+        const bytes = new TextEncoder().encode(source);
+        let bin = '';
+        for (const b of bytes) bin += String.fromCharCode(b);
+        return '../editor/#src=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      };
+
+      async function show() {
+        document.querySelector('yuhwa-diagram')?.remove();
+        document.getElementById('links')?.remove();
+        const q = new URLSearchParams(location.hash.slice(1));
+        const empty = document.getElementById('empty');
+        empty.hidden = q.has('z') || q.has('src') || q.has('url');
+        if (!empty.hidden) return;
+
+        const el = document.createElement('yuhwa-diagram');
+        el.setAttribute('zoom', '100%');
+        el.setAttribute('wheel', '');
+        if (q.get('theme')) el.setAttribute('theme', q.get('theme'));
+        el.addEventListener('yuhwa:render', () => {
+          const svg = el.querySelector('svg');
+          const bg = svg?.querySelector('rect')?.getAttribute('fill');
+          if (bg) document.documentElement.style.setProperty('--bg', bg);
+          const title = svg?.querySelector('title')?.textContent || el.getAttribute('aria-label');
+          if (title) document.title = title + ' · yuhwa';
+        });
+
+        let source;
+        try {
+          if (q.has('z')) source = await inflate(b64(q.get('z')));
+          else if (q.has('src')) source = new TextDecoder().decode(b64(q.get('src')));
+        } catch {
+          source =
+            'title: "This link is damaged"\n\nbroken "The diagram in this link could not be decoded" [color: red]';
+        }
+        document.body.append(el);
+        if (source === undefined) el.setAttribute('src', q.get('url'));
+        else el.source = source;
+
+        if (source !== undefined) {
+          const links = document.createElement('nav');
+          links.id = 'links';
+          links.innerHTML = '<a target="_blank" rel="noopener">Open in editor</a>';
+          links.firstChild.href = editLink(source);
+          document.body.append(links);
+        }
+      }
+      addEventListener('hashchange', show);
+      show();
+    </script>
+  </body>
+</html>

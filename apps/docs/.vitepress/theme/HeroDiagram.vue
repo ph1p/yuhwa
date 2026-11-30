@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// ./overview.yuhwa, rendered by the yuhwa-overview Vite plugin
+// ./overview.yu, rendered by the yuhwa-overview Vite plugin
 import figure from 'virtual:yuhwa-overview';
 </script>
 

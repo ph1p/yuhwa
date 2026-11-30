@@ -23,13 +23,13 @@ For every other editor:
 2. Add the snippet for your editor from below. They all say the same three
    things:
 
-   | what           | value               |
-   | -------------- | ------------------- |
-   | command        | `yuhwa-lsp --stdio` |
-   | file extension | `.yuhwa`            |
-   | language id    | `yuhwa`             |
+   | what           | value                |
+   | -------------- | -------------------- |
+   | command        | `yuhwa-lsp --stdio`  |
+   | file extension | `.yu` (`.yuhwa` too) |
+   | language id    | `yuhwa`              |
 
-3. Open a `.yuhwa` file and type `a [color: bleu]`. A warning with the quick
+3. Open a `.yu` file and type `a [color: bleu]`. A warning with the quick
    fix _blue_ should appear. If nothing happens, see
    [Troubleshooting](#troubleshooting).
 
@@ -66,7 +66,7 @@ For Cursor use `cursor --install-extension`, for VSCodium `codium
 Neovim 0.11 or later:
 
 ```lua
-vim.filetype.add({ extension = { yuhwa = 'yuhwa' } })
+vim.filetype.add({ extension = { yu = 'yuhwa', yuhwa = 'yuhwa' } })
 
 vim.lsp.config('yuhwa', {
   cmd = { 'yuhwa-lsp', '--stdio' },
@@ -91,21 +91,21 @@ config, or upgrade.
 In `~/.config/helix/languages.toml`:
 
 ```toml
-[language-server.yuhwa]
+[language-server.yu]
 command = "yuhwa-lsp"
 args = ["--stdio"]
 
 [[language]]
 name = "yuhwa"
 scope = "source.yuhwa"
-file-types = ["yuhwa"]
+file-types = ["yu", "yuhwa"]
 comment-token = "//"
 indent = { tab-width = 2, unit = "  " }
 language-servers = ["yuhwa"]
 ```
 
 Run `hx --health yuhwa` to check that Helix finds the server. Helix does not
-colour files from semantic tokens and has no yuhwa grammar, so `.yuhwa`
+colour files from semantic tokens and has no yuhwa grammar, so `.yu`
 files show uncoloured. Diagnostics, completion, hover, rename and formatting
 work.
 
@@ -145,19 +145,19 @@ extension's `extension.toml`, so a grammar change needs a pushed commit first.
 ## Sublime Text
 
 Install the [LSP](https://packagecontrol.io/packages/LSP) package. Sublime
-needs a syntax that claims `.yuhwa` files; save this as
+needs a syntax that claims `.yu` files; save this as
 `Packages/User/yuhwa.sublime-syntax`:
 
 ```yaml
 %YAML 1.2
 ---
 name: yuhwa
-file_extensions: [yuhwa]
+file_extensions: [yu, yuhwa]
 scope: source.yuhwa
 contexts:
   main:
     - match: '(^|\s)//.*$'
-      scope: comment.line.yuhwa
+      scope: comment.line.yu
 ```
 
 Then in _Preferences › Package Settings › LSP › Settings_:
@@ -181,7 +181,7 @@ With eglot (built in since Emacs 29):
 ```elisp
 (define-derived-mode yuhwa-mode prog-mode "yuhwa"
   (setq-local comment-start "// "))
-(add-to-list 'auto-mode-alist '("\\.yuhwa\\'" . yuhwa-mode))
+(add-to-list 'auto-mode-alist '("\\.yu\\'" . yuhwa-mode))
 
 (with-eval-after-load 'eglot
   (add-to-list 'eglot-server-programs '(yuhwa-mode "yuhwa-lsp" "--stdio")))
@@ -200,8 +200,8 @@ With lsp-mode, keep `yuhwa-mode` from above and add:
 
 ## Kate
 
-First give `.yuhwa` files a mode: _Settings › Configure Kate › Open/Save ›
-Modes & Filetypes_, add a filetype `yuhwa` with the extension `*.yuhwa`.
+First give `.yu` files a mode: _Settings › Configure Kate › Open/Save ›
+Modes & Filetypes_, add a filetype `yuhwa` with the extension `*.yu`.
 Then add a server in _LSP Client › User Server Settings_:
 
 ```json
@@ -221,14 +221,14 @@ Install the [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij)
 plugin. In _Settings › Languages & Frameworks › Language Servers_, add a server:
 
 - **Command**: `yuhwa-lsp --stdio`
-- **Mappings › File name patterns**: `*.yuhwa`, language id `yuhwa`
+- **Mappings › File name patterns**: `*.yu`, language id `yuhwa`
 
 ## Vim
 
 With [vim-lsp](https://github.com/prabirshrestha/vim-lsp):
 
 ```vim
-autocmd BufRead,BufNewFile *.yuhwa setfiletype yuhwa
+autocmd BufRead,BufNewFile *.yu setfiletype yuhwa
 
 if executable('yuhwa-lsp')
   autocmd User lsp_setup call lsp#register_server({
@@ -257,7 +257,7 @@ With [coc.nvim](https://github.com/neoclide/coc.nvim), in `coc-settings.json`
 ## Other editors
 
 Any client that can start a server over stdio works the same way: the
-command is `yuhwa-lsp --stdio`, the file extension is `.yuhwa`, the
+command is `yuhwa-lsp --stdio`, the file extension is `.yu`, the
 language id is `yuhwa`.
 
 ## Features
@@ -275,7 +275,7 @@ language id is `yuhwa`.
 | semantic tokens              | colouring that knows names from keywords and values                  |
 | formatting                   | two-space indents, trimmed lines, one blank line at most             |
 
-Files are matched by the `.yuhwa` extension. Imports are read from disk
+Files are matched by the `.yu` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.
 
 Formatting only changes whitespace. The lines inside a panel or node body
@@ -304,7 +304,7 @@ editors started from the Dock or a launcher often do not see your shell's
 
 **No diagnostics, no completion.** The editor has not mapped the file to the
 `yuhwa` language. Check the language shown in the status bar (`:set ft?` in
-Vim and Neovim). The file must end in `.yuhwa`.
+Vim and Neovim). The file must end in `.yu`.
 
 **The server starts and stops.** Run `yuhwa-lsp --stdio` in a terminal. It
 should wait silently for input; <kbd>Ctrl-C</kbd> quits. An error there is the
@@ -315,7 +315,7 @@ the _yuhwa_ output channel. Neovim: `:checkhealth vim.lsp` shows the attached
 clients and the log file. Helix: `hx --health yuhwa`, then `:log-open`.
 
 **An import is not found.** Imports are read from disk relative to the
-importing file and must end in `.yuhwa`. An open, unsaved file wins over the
+importing file and must end in `.yu`. An open, unsaved file wins over the
 copy on disk.
 
 ## In the browser
@@ -345,11 +345,11 @@ lsp.on('textDocument/publishDiagnostics', ({ uri, diagnostics }) => {
   console.log(uri, diagnostics);
 });
 
-lsp.open('file:///main.yuhwa', source);
-lsp.change('file:///main.yuhwa', newSource);
+lsp.open('file:///main.yu', source);
+lsp.change('file:///main.yu', newSource);
 
 const items = await lsp.request('textDocument/completion', {
-  textDocument: { uri: 'file:///main.yuhwa' },
+  textDocument: { uri: 'file:///main.yu' },
   position: { line: 3, character: 7 },
 });
 ```
@@ -367,6 +367,6 @@ results. Use it to build editor features without a connection.
 import { YuhwaService } from 'yuhwa/lsp';
 
 const service = new YuhwaService();
-service.diagnostics(source, '/main.yuhwa');
-service.completion(source, { line: 3, character: 7 }, '/main.yuhwa');
+service.diagnostics(source, '/main.yu');
+service.completion(source, { line: 3, character: 7 }, '/main.yu');
 ```

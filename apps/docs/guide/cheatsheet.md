@@ -41,7 +41,7 @@ worker ..> db: [dashed]
 | `group core "Core" { ... }`                        | group, may nest                                       |
 | `$brand: #2563eb` then `[fill: $brand]`            | variable                                              |
 | `def svc(id, name) { ... }` then `svc(api, "API")` | component                                             |
-| `import "./shared.yuhwa"`                          | pull in another file                                  |
+| `import "./shared.yu"`                             | pull in another file                                  |
 | `# comment` / `// comment`                         | comment                                               |
 
 ## Arrows
@@ -71,6 +71,8 @@ worker ..> db: [dashed]
 | `curve`                    | edge, setting          | smooth, orthogonal, straight                                                     |
 | `exit`, `enter`            | edge                   | top, right, bottom, left, auto                                                   |
 | `constraint`               | edge                   | `false`: the edge does not affect layout                                         |
+| `below`, `right-of`, ...   | node                   | a node id: place this node next to it, without an edge                           |
+| `max-width`                | setting                | px: wide right/left diagrams wrap into rows                                      |
 
 `yuhwa guide` lists every prop and every allowed value. Tones: slate, gray,
 red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
@@ -87,6 +89,7 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 | `quadrant id "Title" { ... }`          | 2x2 matrix with points                       |
 | `mindmap id "Title" { ... }`           | mind map from an indented outline            |
 | `kanban id "Title" { ... }`            | board of columns and cards                   |
+| `treeview id "Title" { ... }`          | file tree or outline, with icons             |
 
 Panel bodies hold one statement per line. A line's `[props]` go before its
 colon or at its end: `EU [green]: 46` and `EU: 46 [green]` are the same.
@@ -94,6 +97,7 @@ Where the end is free text (timeline titles, quadrant labels), a bracket
 at the end counts only when it is a colour, so `2025: Launch [beta]` keeps
 its text. Sequence messages take their props at the end only:
 `a -> b: hi [red]`.
+Every kind has its own page under [Diagram types](../diagrams/).
 `panels: row|column|grid|wrap` arranges them next to the graph. See
 [Combining diagrams](./panels).
 
@@ -111,6 +115,7 @@ its text. Sequence messages take their props at the end only:
 | `pie p { ... }`               | `chart p [type: pie] { ... }` | Mermaid syntax                            |
 | `a -> b [red]: hi` (sequence) | `a -> b: hi [red]`            | message props go at the end               |
 | `core -> db` (group)          | `api -> db`                   | edges connect nodes, not groups           |
+| `a -> x: [opacity: 0]`        | `x [right-of: a]`             | placement needs no invisible edge         |
 
 Every one of these gets a diagnostic that names the fix. Run
-`yuhwa check file.yuhwa` and fix everything it reports.
+`yuhwa check file.yu` and fix everything it reports.

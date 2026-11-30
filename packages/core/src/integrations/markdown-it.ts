@@ -7,9 +7,10 @@
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
+ * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
-import { renderFigure, wantsRender, type YuhwaDocsOptions } from './figure.ts';
-import { diskResolve } from './node.ts';
+import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { renderBlock } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -40,8 +41,11 @@ export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions =
       return fence(tokens, idx, options, env, self);
     }
     const file = fileOf(env);
-    return renderFigure(token.content, { resolve: diskResolve, ...opts }, { file, line: (token.map?.[0] ?? 0) + 1 })
-      .html;
+    const { html } = renderBlock(token.content, meta.join(' '), opts, { file, line: (token.map?.[0] ?? 0) + 1 });
+    // the zoom script goes in once per page, after the first figure
+    if (opts.zoom !== 'inline' || !env || env.yuhwaZoom) return html;
+    env.yuhwaZoom = true;
+    return html + toHtml(zoomTag());
   };
 }
 

@@ -42,7 +42,7 @@ Each ` ```yuhwa ` block becomes:
 - **Images, not inline SVG.** Vue-based sites strip the `<style>` inside an
   SVG, MDX rejects raw HTML, and diagram text would clutter the search index.
   The `title:` setting becomes the `alt` text.
-- **Imports.** `import "./shared.yuhwa"` resolves against the Markdown file,
+- **Imports.** `import "./shared.yu"` resolves against the Markdown file,
   so pages can share classes and nodes.
 - **Errors fail the build** with the file, line and message. Set
   `strict: false` to show them under the diagram instead.
@@ -61,11 +61,111 @@ All integrations take the same options:
 | `output`              | `'img'`      | `'svg'` inlines the SVG (markdown-it only; not for Vue-based sites)                                                   |
 | `strict`              | `true`       | `false` shows errors under the diagram instead of failing the build                                                   |
 | `languages`           | `['yuhwa']`  | fence languages to render                                                                                             |
+| `root`                |              | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                             |
+| `zoom`                | `false`      | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                         |
+| `zoomHeight`          |              | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                  |
 | `snapGrid`, `measure` |              | passed to [`render`](../api#render)                                                                                   |
 
 `style.css` switches to dark mode under `.dark`, `[data-theme="dark"]`,
 `[data-mode="dark"]` or `.theme-dark` on any ancestor. That covers the toggles
 of every generator on this page. On a page without a toggle it follows the OS.
+
+### Diagrams from files
+
+A block can render a `.yu` or `.yuhwa` file instead of its own text:
+
+````md
+```yuhwa file="../diagrams/arch.yu"
+
+```
+````
+
+- The path is relative to the Markdown file.
+- Imports inside the file resolve relative to that file.
+- Leave the block empty. If it has text, the text is ignored with a warning.
+- A missing file fails the build, like a broken diagram.
+- Set `root` to keep paths inside one folder. A path outside it is an error.
+- With `root` set, `file="/arch.yu"` starts at `root`.
+
+```ts
+remarkYuhwa({ root: 'docs' });
+```
+
+`yuhwa md` does not read `file=` blocks.
+
+### Zoom and pan
+
+Large diagrams get small on a docs page. A `zoom` flag on a block turns it
+into a viewer: drag to pan, pinch or Ctrl/⌘ + scroll to zoom, double-click to
+zoom in, and buttons for zoom and full screen. The keys `+`, `-`, `0` and the
+arrows work once it has focus. A plain scroll still scrolls the page.
+
+````md
+```yuhwa zoom
+web -> api -> db
+```
+
+```yuhwa zoom=480
+web -> api -> db
+```
+````
+
+`zoom` alone keeps the diagram's own height. `zoom=480` makes the viewer 480
+pixels high and fits the diagram inside, `zoom="60vh"` takes any CSS length.
+
+Set the `zoom` option to make every block a viewer, and `zoomHeight` for their
+height. A `no-zoom` flag then leaves one block out.
+
+```yuhwa zoom=360 no-code
+title: **Shopfront**
+direction: right
+
+group edge "Edge" [color: blue] {
+  cdn "CDN"
+  waf "WAF"
+}
+group app "App" [color: green] {
+  web "Web"
+  api "API"
+  jobs "Jobs"
+}
+group data "Data" [color: amber] {
+  db "Orders" [shape: cylinder]
+  cache "Cache" [shape: cylinder]
+  queue "Queue" [shape: queue]
+}
+cdn -> waf -> web -> api
+api -> db
+api -> cache
+api -> queue: enqueue
+queue -> jobs -> db
+```
+
+The page needs a small script. Astro and VuePress add it for you.
+Elsewhere, import `yuhwa/zoom` once in the client:
+
+```ts
+// .vitepress/theme/index.ts
+import 'yuhwa/zoom';
+```
+
+Or put the script in the page head. `zoomScript` holds it as a string:
+
+```ts
+// vocs.config.ts
+import { zoomScript } from 'yuhwa/zoom';
+
+export default defineConfig({
+  head: <script dangerouslySetInnerHTML={{ __html: zoomScript }} />,
+  markdown: { remarkPlugins: [[remarkYuhwa, { zoom: true }]] },
+});
+```
+
+For plain HTML output, set `zoom: 'inline'`. Each page with a diagram then
+carries the script itself. Do not use `'inline'` with MDX or Vue sites.
+
+The viewer uses the light or dark colours of the page. Set `--yuhwa-zoom-bg`
+to change its background in full screen.
 
 ## VitePress
 
@@ -256,7 +356,7 @@ instead of `class`.
 
 ## Vite apps
 
-Import `.yuhwa` files as SVG strings in React, Vue, Svelte or Solid apps:
+Import `.yu` files as SVG strings in React, Vue, Svelte or Solid apps:
 
 ```ts
 // vite.config.ts
@@ -267,7 +367,7 @@ export default defineConfig({ plugins: [yuhwa()] });
 ```
 
 ```tsx
-import svg, { darkSvg, title } from './architecture.yuhwa';
+import svg, { darkSvg, title } from './architecture.yu';
 
 export const Architecture = () => <div role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} />;
 ```

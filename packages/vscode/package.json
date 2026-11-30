@@ -49,6 +49,7 @@
           "yuhwa"
         ],
         "extensions": [
+          ".yu",
           ".yuhwa"
         ],
         "configuration": "./language-configuration.json"

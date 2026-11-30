@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { render, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, processMarkdown } from '../markdown.ts';
+import { isMarkdown, pageBlocks, parseLanguages, type PageBlock } from './blocks.ts';
 import { GUIDE } from '../core/guide.ts';
-import { serve, encodeSource, readBody } from './server.ts';
+import { serve, encodeSource, readBody, viewUrl } from './server.ts';
+import { viewerPage } from './view.ts';
 import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
@@ -16,13 +18,13 @@ import { fetchImports } from '../browser.ts';
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
-  yuhwa render <file|-> [-o out.svg] [--theme name]
-  yuhwa check <file|-...> [--json]
-  yuhwa convert <file.mmd|file.json|-> [-o out.yuhwa]
-  yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences]
-  yuhwa edit <file.yuhwa|file.md> [--block n] [--port 4747] [--no-open]
+  yuhwa render <file|-> [-o out.svg|out.html] [--html] [--theme name] [--block n]
+  yuhwa check <file|-...> [--json] [--lang yuhwa,yu]
+  yuhwa convert <file.mmd|file.json|-> [-o out.yu]
+  yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
+  yuhwa edit <file.yu|file.md> [--block n] [--port 4747] [--no-open]
   yuhwa serve [--port 4749] [--host 127.0.0.1]
-  yuhwa url <file|-> [--base http://localhost:4749]
+  yuhwa url <file|-> [--base http://localhost:4749] [--view]
   yuhwa <file>                 same as yuhwa render <file>
   yuhwa guide                  language reference for AI tools (alias: llms)
   yuhwa themes
@@ -31,15 +33,24 @@ Usage
 
 Input can be yuhwa, a Mermaid flowchart or JSON; the format is detected.
 
-render   Render one diagram to SVG (stdout unless -o is given).
+render   Render one diagram to SVG (stdout unless -o is given). From a
+         Markdown file it renders block --block n (from 0, default 0).
+         -o x.html or --html writes a page that pans and zooms instead.
 check    Validate without rendering. --json prints machine-readable diagnostics.
+         A .md/.mdx/.markdown file is checked block by block: every
+         \`\`\`yuhwa and \`\`\`yu fence (--lang picks others) and every
+         <!--yuhwa --> comment, with line numbers in the Markdown file.
 convert  Turn a Mermaid flowchart or JSON diagram into yuhwa source.
 md       Render every yuhwa block in Markdown files, write the SVGs and
-         insert or update the image reference below each block.
+         insert or update the image reference below each block. --view
+         links each image to a page that pans and zooms it (the hosted
+         viewer, or --view=<base> for your own \`serve\`).
 edit     Open the visual editor in your browser. Drag boxes, bend edges,
          move labels; saving writes the layout back into your file.
 serve    HTTP render service: <img src="http://host/svg?src=..."> anywhere.
 url      Print an embeddable image URL for a diagram (for \`serve\`).
+         --view prints a link to a page that pans and zooms it instead:
+         the hosted viewer, or your \`serve\` with --base.
 guide    Print the language reference (same as llms.txt). AI agents: read
          this first, then write source and run \`check --json\` until it is clean.
 `;
@@ -62,7 +73,7 @@ function parseArgs(argv: string[]): Args {
       else if (
         argv[i + 1] &&
         !argv[i + 1].startsWith('-') &&
-        ['theme', 'out', 'out-dir', 'block', 'port', 'host', 'base'].includes(k)
+        ['theme', 'out', 'out-dir', 'block', 'port', 'host', 'base', 'lang'].includes(k)
       )
         a[k] = argv[++i];
       else a[k] = true;
@@ -80,9 +91,28 @@ function printDiagnostics(file: string, ds: { line: number; message: string; sev
 function cmdRender(a: Args) {
   const file = a._[1];
   if (!file) throw new Error('render: missing input file');
-  const r = render(readInput(file), { theme: str(a.theme), ...fileOpts(file) });
-  printDiagnostics(file, r.diagnostics);
-  writeOut(str(a.out), r.svg + '\n');
+  let source = readInput(file);
+  let at = 0;
+  if (isMarkdown(file)) {
+    const blocks = pageBlocks(source, parseLanguages(a.lang));
+    const n = Number(str(a.block) ?? 0);
+    const b = blocks[n];
+    if (!b)
+      throw new Error(
+        blocks.length ? `${file} has no yuhwa block #${n} (it has ${blocks.length})` : `${file} has no yuhwa blocks`,
+      );
+    ({ source, line: at } = b);
+  }
+  const r = render(source, { theme: str(a.theme), ...fileOpts(file) });
+  printDiagnostics(file, shiftLines(r.diagnostics, at));
+  const out = str(a.out);
+  const html = !!a.html || /\.html?$/i.test(out ?? '');
+  writeOut(
+    out,
+    html
+      ? viewerPage(r.svg, { title: r.diagram.settings.title ?? basename(file), background: r.layout.theme.background })
+      : r.svg + '\n',
+  );
   if (r.diagnostics.some((d) => d.severity === 'error')) process.exitCode = 1;
 }
 
@@ -97,10 +127,58 @@ function writeOut(out: string | undefined, text: string) {
   process.stderr.write(`wrote ${out}\n`);
 }
 
+/** block diagnostics carry block lines; `at` is the opening fence's page line */
+const shiftLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
+  at ? ds.map((d) => ({ ...d, line: at + Math.max(d.line, 1) })) : ds;
+
+/** `check` on a Markdown page: one report for the page, one entry per block */
+function checkPage(file: string, a: Args) {
+  const blocks = pageBlocks(readInput(file), parseLanguages(a.lang));
+  const diagnostics: { line: number; message: string; severity: string; block: number }[] = [];
+  const counts = { nodes: 0, edges: 0, groups: 0 };
+  const entries = blocks.map((b: PageBlock) => {
+    const r = render(b.source, { theme: str(a.theme), ...fileOpts(file) });
+    for (const d of shiftLines(r.diagnostics, b.line)) diagnostics.push({ ...d, block: b.index });
+    const { nodes, edges, groups } = r.diagram;
+    counts.nodes += nodes.size;
+    counts.edges += edges.length;
+    counts.groups += groups.size;
+    const { source: _, ...where } = b;
+    return {
+      ...where,
+      ok: !r.diagnostics.some((d) => d.severity === 'error'),
+      format: r.format,
+      nodes: nodes.size,
+      edges: edges.length,
+      groups: groups.size,
+    };
+  });
+  const ok = entries.every((e) => e.ok);
+  if (!ok) process.exitCode = 1;
+  if (!a.json) {
+    printDiagnostics(file, diagnostics);
+    process.stderr.write(
+      blocks.length
+        ? `${file}: ${ok ? 'ok' : 'errors'} (markdown, ${blocks.length} block(s), ${diagnostics.length} diagnostic(s))\n`
+        : `${file}: ok (markdown, no yuhwa blocks found)\n`,
+    );
+  }
+  return {
+    file,
+    ok,
+    format: 'markdown',
+    ...counts,
+    diagnostics,
+    blocks: entries,
+    ...(blocks.length ? {} : { note: 'no yuhwa blocks found' }),
+  };
+}
+
 function cmdCheck(a: Args) {
   const files = a._.slice(1);
   if (!files.length) throw new Error('check: missing input file');
   const reports = files.map((file) => {
+    if (isMarkdown(file)) return checkPage(file, a);
     const r = render(readInput(file), { theme: str(a.theme), ...fileOpts(file) });
     const ok = !r.diagnostics.some((d) => d.severity === 'error');
     if (!ok) process.exitCode = 1;
@@ -135,8 +213,10 @@ function cmdConvert(a: Args) {
 function cmdUrl(a: Args) {
   const file = a._[1];
   if (!file) throw new Error('url: missing input file');
+  const source = readInput(file);
+  if (a.view) return void process.stdout.write(`${viewUrl(source, str(a.base))}\n`);
   const base = (str(a.base) ?? 'http://localhost:4749').replace(/\/$/, '');
-  process.stdout.write(`${base}/yuhwa/svg/${encodeSource(readInput(file))}\n`);
+  process.stdout.write(`${base}/yuhwa/svg/${encodeSource(source)}\n`);
 }
 
 function cmdMd(a: Args) {
@@ -149,6 +229,7 @@ function cmdMd(a: Args) {
       baseName: basename(file, extname(file)).toLowerCase(),
       dark: !!a.dark,
       keepFences: !!a['keep-fences'],
+      view: a.view ? (src: string) => viewUrl(src, str(a.view)) : undefined,
       ...fileOpts(file),
     });
     for (const d of res.diagnostics)
@@ -181,7 +262,7 @@ function openBrowser(url: string) {
 function cmdEdit(a: Args) {
   const file = a._[1];
   if (!file) throw new Error('edit: missing file');
-  const isMd = /\.(md|markdown|mdx)$/i.test(file);
+  const isMd = isMarkdown(file);
   if (!existsSync(file)) {
     if (isMd) throw new Error(`${file} does not exist`);
     writeFileSync(file, 'direction: right\n\nhello "Hello" -> world "World"\n');

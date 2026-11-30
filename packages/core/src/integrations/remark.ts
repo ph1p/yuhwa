@@ -8,9 +8,10 @@
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
+ * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
-import { renderFigure, wantsRender, type YuhwaDocsOptions } from './figure.ts';
-import { diskResolve } from './node.ts';
+import { wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { renderBlock } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -33,14 +34,15 @@ interface VFileLike {
 export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, file?: any) => void {
   return (tree: Node, file?: VFileLike): void => {
     const path = file?.path ?? file?.history?.at(-1);
+    let rendered = false;
     const walk = (node: Node) => {
       node.children?.forEach((child, i) => {
         if (child.type === 'code' && wantsRender(child.lang, child.meta, opts.languages)) {
-          const { hast } = renderFigure(
-            child.value ?? '',
-            { resolve: diskResolve, ...opts },
-            { file: path, line: child.position?.start.line },
-          );
+          const { hast } = renderBlock(child.value ?? '', child.meta, opts, {
+            file: path,
+            line: child.position?.start.line,
+          });
+          rendered = true;
           // mdast-util-to-hast turns an unknown node with hName/hChildren into that element
           node.children![i] = {
             type: 'yuhwa',
@@ -51,6 +53,13 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
       });
     };
     walk(tree);
+    if (rendered && opts.zoom === 'inline') {
+      const script = zoomTag();
+      tree.children?.push({
+        type: 'yuhwaZoom',
+        data: { hName: script.tagName, hProperties: script.properties, hChildren: script.children },
+      });
+    }
   };
 }
 

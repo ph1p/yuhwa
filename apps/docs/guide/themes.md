@@ -284,19 +284,19 @@ Themes travel with imports, like classes. Keep your themes in a kit file and
 import it wherever you need them:
 
 ```yuhwa no-render
-// brand.yuhwa
+// brand.yu
 theme brand [base: paper, accent: orange, edge-color: orange]
 export theme: brand
 ```
 
 ```yuhwa no-render
-import "./brand.yuhwa"
+import "./brand.yu"
 a -> b
 ```
 
 `export theme: brand` also makes it the theme of every file that imports the
 kit. Leave it out to only make `brand` available. Pick one theme with
-`import { brand } from "./brand.yuhwa"`.
+`import { brand } from "./brand.yu"`.
 
 A panel can use a custom theme too: `chart sales [theme: brand] { … }`.
 
@@ -317,7 +317,7 @@ use({
 
 `theme: brand` then works in every diagram that script renders.
 `--theme` on the command line also accepts a theme defined in the file:
-`yuhwa render diagram.yuhwa --theme brand`.
+`yuhwa render diagram.yu --theme brand`.
 
 ## Tones
 

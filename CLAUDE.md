@@ -82,7 +82,7 @@ message and severity. Errors fail `yuhwa check`, warnings do not.
 
 - themes and card body rows;
 - node frames and decorations;
-- panels (sequence, timeline, chart, git, gantt, kanban, mindmap, quadrant, …);
+- panels (sequence, timeline, chart, git, gantt, kanban, mindmap, quadrant, treeview, …);
 - statements, shapes, markers and transforms;
 - after-layout and post-render hooks.
 

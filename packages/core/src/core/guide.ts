@@ -38,7 +38,7 @@ yuhwa is a text diagram language that renders to a self-contained SVG. One
 statement per line. \`//\` at line start or after a space starts a comment, so
 URLs in labels stay text. There is no \`#\` comment.
 
-Workflow: write the source, run \`yuhwa check file.yuhwa --json\` (or read the
+Workflow: write the source, run \`yuhwa check file.yu --json\` (or read the
 \`diagnostics\` of \`render\`), fix every error and warning, then render. Done
 when it reports 0 diagnostics; they name the fix ("did you mean ...").
 
@@ -120,6 +120,9 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 \`sub\` is a second, smaller line; \`icon\` an emoji before the label; \`link\`
 makes a node clickable; \`flow: true\` animates an edge; \`constraint: false\`
 keeps an edge out of the layout; \`shape: text\` is an annotation without a box.
+\`below: <id>\`, \`above\`, \`right-of\`, \`left-of\` and \`rank\` place a node next to another
+node without drawing an edge; do not use invisible edges for that. The \`max-width: <px>\` setting
+wraps the ranks of a right or left diagram into rows that fit that width.
 \`frame: <kind> <text>\` draws window chrome: ${list(registry.frames.keys())}.
 
 ## Card bodies
@@ -174,10 +177,10 @@ ${panelLines}
 
 ## Imports
 
-\`import "./shared.yuhwa"\` at top level pulls in another file's classes,
+\`import "./shared.yu"\` at top level pulls in another file's classes,
 nodes, groups, edges, panels, variables and components; paths resolve against
 the importing file, and the importing file wins on conflicts.
-\`import { api, .svc as .service, $brand } from "./x.yuhwa"\` takes only those.
+\`import { api, .svc as .service, $brand } from "./x.yu"\` takes only those.
 A file with \`export api, .svc\` (or \`export\` before a declaration:
 \`export def ...\`, \`export $x: 1\`, \`export theme brand {\`) offers only those.
 Custom themes come along with every import. Settings stay in their file unless

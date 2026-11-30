@@ -4,6 +4,8 @@
  *   // .vuepress/config.ts
  *   import { yuhwaPlugin } from 'yuhwa/vuepress';
  *   export default defineUserConfig({ plugins: [yuhwaPlugin()] });
+ *
+ * `yuhwaPlugin({ zoom: true })` also loads the pan and zoom script.
  */
 import yuhwaMarkdownIt from './markdown-it.ts';
 import type { YuhwaDocsOptions } from './figure.ts';
@@ -25,9 +27,13 @@ export interface VuePressPlugin {
 export function yuhwaPlugin(opts: YuhwaDocsOptions = {}): VuePressPlugin {
   return {
     name: 'yuhwa',
-    extendsMarkdown: (md) => yuhwaMarkdownIt(md, opts),
+    // an inline <script> would land in a Vue template: load the client script instead
+    extendsMarkdown: (md) => yuhwaMarkdownIt(md, opts.zoom ? { ...opts, zoom: true } : opts),
     clientConfigFile: (app: App): Promise<string> =>
-      app.writeTemp('yuhwa/client.js', `import 'yuhwa/style.css';\nexport default {};\n`),
+      app.writeTemp(
+        'yuhwa/client.js',
+        `import 'yuhwa/style.css';\n${opts.zoom ? `import 'yuhwa/zoom';\n` : ''}export default {};\n`,
+      ),
   };
 }
 

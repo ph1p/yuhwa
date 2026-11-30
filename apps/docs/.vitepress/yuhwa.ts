@@ -5,10 +5,12 @@
  *
  *   ```yuhwa no-code     diagram only
  *   ```yuhwa no-render   source only (for fragments and broken examples)
+ *   ```yuhwa zoom        pan and zoom viewer (`zoom=420` sets its height)
  *
  * A block with errors fails the build, so the docs cannot drift from the parser.
  */
 import type { MarkdownRenderer } from 'vitepress';
+import { zoomHeight } from 'yuhwa/zoom';
 import { readFileSync } from 'node:fs';
 import { render } from 'yuhwa';
 
@@ -25,7 +27,9 @@ export function yuhwaFence(md: MarkdownRenderer, base: string): void {
     if (flags.includes('no-render')) return code;
 
     const where = `${env.relativePath ?? 'docs'}:${(token.map?.[0] ?? 0) + 1}`;
-    return yuhwaFigure(token.content, base, { file: env.path as string | undefined, where, code });
+    const zoomFlag = flags.find((f) => f === 'zoom' || f.startsWith('zoom='));
+    const zoom = zoomFlag === undefined ? undefined : zoomFlag.slice(5);
+    return yuhwaFigure(token.content, base, { file: env.path as string | undefined, where, code, zoom });
   };
 }
 
@@ -39,7 +43,7 @@ const escapeHtml = (s: string) =>
 export function yuhwaFigure(
   source: string,
   base: string,
-  opts: { file?: string; where?: string; code?: string } = {},
+  opts: { file?: string; where?: string; code?: string; zoom?: string } = {},
 ): string {
   const code = opts.code ?? '';
   // imports resolve against the markdown file at build time
@@ -72,7 +76,10 @@ export function yuhwaFigure(
   // the editor cannot read imported files, so no Edit link for those blocks
   const editable = !light.diagram.imports?.length;
   const href = `${base}editor/#src=${Buffer.from(source, 'utf8').toString('base64url')}`;
-  return `<div class="yuhwa-example${code ? '' : ' no-code'}"><figure class="yuhwa-figure">${imgs}${editable ? `<a class="yuhwa-open" href="${href}" target="_blank" rel="noopener" title="Open this diagram in the yuhwa editor"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7 9M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Edit</span></a>` : ''}</figure>${code}</div>`;
+  // `zoom`: the client script (theme/index.ts) turns the view into a pan and zoom viewer
+  const zoom = opts.zoom === undefined ? '' : ` data-zoom="${escapeHtml(zoomHeight(opts.zoom) ?? '')}"`;
+  const view = zoom ? `<div class="yuhwa-view">${imgs}</div>` : imgs;
+  return `<div class="yuhwa-example${code ? '' : ' no-code'}"><figure class="yuhwa-figure"${zoom}>${view}${editable ? `<a class="yuhwa-open" href="${href}" target="_blank" rel="noopener" title="Open this diagram in the yuhwa editor"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7 9M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Edit</span></a>` : ''}</figure>${code}</div>`;
 }
 
 /** the VS Code extension's TextMate grammar, so the docs highlight like the editor */

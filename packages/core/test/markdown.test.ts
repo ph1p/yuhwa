@@ -69,3 +69,22 @@ test('replaceBlockSource swaps one block', () => {
   assert.equal(findBlocks(next)[0].source, 'a -> c');
   assert.match(next, /!\[checkout\]/);
 });
+
+test('view links each image to the viewer, stays idempotent and can be removed', () => {
+  const view = (src: string) => `https://v/#${encodeURIComponent(src)}`;
+  const linked = processMarkdown(MD, { view }).markdown;
+  assert.match(linked, /\n\[!\[checkout\]\(diagrams\/checkout\.svg\)\]\(https:\/\/v\/#a%20-%3E%20b(%0A)?\)/);
+  assert.equal(processMarkdown(linked, { view }).markdown, linked);
+  // without the option the link goes again, and nothing doubles up
+  assert.equal(processMarkdown(linked).markdown, processMarkdown(MD).markdown);
+
+  const dark = processMarkdown(MD, { view, dark: true }).markdown;
+  assert.match(dark, /<a href="https:\/\/v\/#[^"]+"><picture>[^]*<\/picture><\/a>/);
+  assert.equal(processMarkdown(dark, { view, dark: true }).markdown, dark);
+});
+
+test('view leaves blocks with imports unlinked', () => {
+  const md = '```yuhwa\nimport "./shared.yu"\na -> b\n```\n';
+  const out = processMarkdown(md, { view: () => 'https://v/', resolve: () => 'x "X"' }).markdown;
+  assert.doesNotMatch(out, /https:\/\/v\//);
+});

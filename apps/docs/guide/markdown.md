@@ -41,10 +41,11 @@ again. Only the SVG and the image line change.
 | `--dark`        | also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
 | `--keep-fences` | keeps the fenced block visible and adds the image below it                              |
 | `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                   |
+| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram       |
 
 Name a block with `<!--yuhwa my-name` to get a stable file name.
 
-A block can `import "./shared.yuhwa"`. The path is relative to the Markdown
+A block can `import "./shared.yu"`. The path is relative to the Markdown
 file, so several documents can share one set of classes and nodes. See
 [Imports](./panels#imports).
 

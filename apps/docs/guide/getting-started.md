@@ -15,7 +15,7 @@ Every diagram on this site has an **Open in editor** link in its corner.
 
 ## Install
 
-yuhwa needs [Node.js](https://nodejs.org) 20 or later.
+yuhwa needs [Node.js](https://nodejs.org) 22 or later.
 
 ```sh
 npm install -g yuhwa
@@ -28,7 +28,7 @@ command instead of `yuhwa`, or add it to a project with
 
 ## Your first diagram
 
-Create a file `hello.yuhwa`:
+Create a file `hello.yu`:
 
 ```yuhwa
 web "Web app" -> api "API" -> db "Postgres" [cylinder]
@@ -38,7 +38,7 @@ api -> cache "Redis": read-through [dashed]
 Render it:
 
 ```sh
-yuhwa render hello.yuhwa -o hello.svg
+yuhwa render hello.yu -o hello.svg
 ```
 
 Open `hello.svg` in a browser. That's it.
@@ -59,9 +59,9 @@ What the two lines mean:
 `db "Postgres" [cylinder, color: bleu]`, and check:
 
 ```sh
-$ yuhwa check hello.yuhwa
-hello.yuhwa:1: warning: Unknown color "bleu" (did you mean "blue"?)
-hello.yuhwa: ok (yuhwa, 1 diagnostic(s))
+$ yuhwa check hello.yu
+hello.yu:1: warning: Unknown color "bleu" (did you mean "blue"?)
+hello.yu: ok (yuhwa, 1 diagnostic(s))
 ```
 
 Errors exit with status 1, so `check` works in CI and pre-commit hooks.
@@ -70,11 +70,11 @@ Warnings do not fail, but they point at real mistakes: fix them too.
 ## Edit it visually
 
 ```sh
-yuhwa edit hello.yuhwa
+yuhwa edit hello.yu
 ```
 
 This opens the editor on your file. Drag boxes, bend edges, move labels.
-<kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd>) saves back to `hello.yuhwa`; hand-placed positions go into a small
+<kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd>) saves back to `hello.yu`; hand-placed positions go into a small
 `layout { }` block at the end. See [Visual editor](./editor).
 
 ## Grow the diagram
@@ -125,7 +125,8 @@ git release "Branches" {
 }
 ```
 
-[Combining diagrams](./panels) covers every panel kind, and `import`, which
+[Diagram types](../diagrams/) has a page for every panel kind, and
+[Combining diagrams](./panels) covers arranging them and `import`, which
 splits a diagram over several files. The [examples](./examples) show them in
 use.
 
@@ -151,7 +152,7 @@ Get diagnostics, completion, hover and rename while you type:
 | diagrams in a GitHub or GitLab README                                                | [`yuhwa md`](./markdown) writes SVGs next to the file             |
 | diagrams in a docs site (VitePress, VuePress, Starlight, Docusaurus, Vocs, Nextra …) | a [build plugin](./integrations), one line of config              |
 | diagrams on any web page                                                             | the [script tag or web component](./embedding)                    |
-| `.yuhwa` files in a React, Vue or Svelte app                                         | the [Vite plugin](./integrations#vite-apps)                       |
+| `.yu` files in a React, Vue or Svelte app                                            | the [Vite plugin](./integrations#vite-apps)                       |
 | diagrams in wikis, chat or issue trackers                                            | the [render service](./embedding#image-urls) and plain image URLs |
 | SVG from JavaScript                                                                  | [`render()`](../api)                                              |
 | an AI agent that writes diagrams                                                     | [`yuhwa guide` and `yuhwa check --json`](./ai)                    |

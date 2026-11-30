@@ -1,5 +1,5 @@
 /**
- * Starts the yuhwa language server for `.yuhwa` files. Every language
+ * Starts the yuhwa language server for `.yu` files. Every language
  * feature comes from the server; this file only connects VS Code to it.
  */
 import * as vscode from 'vscode';

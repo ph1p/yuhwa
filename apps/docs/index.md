@@ -79,8 +79,8 @@ The diagram follows the site's light or dark mode. Hover it and choose
 
 ```sh
 npm install -g yuhwa
-echo 'web -> api -> db [cylinder]' > hello.yuhwa
-yuhwa render hello.yuhwa -o hello.svg   # or: yuhwa edit hello.yuhwa
+echo 'web -> api -> db [cylinder]' > hello.yu
+yuhwa render hello.yu -o hello.svg   # or: yuhwa edit hello.yu
 ```
 
 Then [set up your editor](/guide/lsp) for completion and diagnostics, or

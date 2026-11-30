@@ -63,6 +63,7 @@ A setting is `key: value` on its own line, usually at the top of the file.
 | `curve`        | `smooth` `orthogonal` `straight`                                                                                                                                            | `smooth`                |
 | `gap`          | space between nodes in a rank, px                                                                                                                                           | `36`                    |
 | `rank-gap`     | space between ranks, px                                                                                                                                                     | `72` (`96` with groups) |
+| `max-width`    | fit the diagram into this width, px: ranks wrap into rows ([more](#fitting-a-narrow-column))                                                                                | none                    |
 | `padding`      | space around the diagram, px                                                                                                                                                | `24`                    |
 | `shape`        | default node shape                                                                                                                                                          | `rounded`               |
 | `font`         | font family, e.g. `Inter`, `JetBrains Mono`                                                                                                                                 | theme font              |
@@ -408,6 +409,9 @@ fill, border and text from it.
 | `caps`                      | small-caps header label                                                                                           |
 | `mono`                      | `false` sets a card body in the diagram font                                                                      |
 | `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))  |
+| `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                         |
+| `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                         |
+| `rank`                      | node id: put this node in the same rank as that one                                                               |
 
 `shape: text` draws only the label, with no box. Use it for annotations.
 
@@ -447,6 +451,9 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 | `dashed`       | shorthand for `border-style: dashed` |
 | `meta`         | muted text at the top right          |
 | `caps`         | small-caps title                     |
+
+A group is as wide as its label and `meta` need. When other nodes leave too
+little room beside the group, the label wraps onto more lines instead.
 
 ## Cards
 
@@ -509,6 +516,52 @@ Inline markup inside a line:
 `meta` puts muted text at the top right, `caps` turns the header into small
 caps. With `shape: text` the card has no frame.
 
+## Placement
+
+A placement prop puts one node next to another. The value is the other node's id.
+
+```yuhwa
+firewall -> traefik -> app
+journal [below: traefik]
+cron [right-of: app]
+```
+
+| prop       | where the node goes                           |
+| ---------- | --------------------------------------------- |
+| `below`    | under the other node                          |
+| `above`    | over the other node                           |
+| `right-of` | to the right of the other node                |
+| `left-of`  | to the left of the other node                 |
+| `rank`     | in the same rank (column or row) as the other |
+
+The directions are on screen. They do not turn with `direction`.
+A placement draws no edge.
+It replaces the old trick of an invisible edge (`a -> b: [opacity: 0]`).
+Placement works inside groups, and across them.
+
+A node takes one placement prop.
+An unknown id, a group id, the node's own id and a loop of placements each give a warning with the line.
+Edges win over placement.
+When an edge runs the other way, the placement is dropped with a warning.
+
+## Fitting a narrow column
+
+The `max-width` setting keeps a wide diagram inside a column.
+When the diagram is wider than the limit, its ranks wrap into rows, like words in a paragraph.
+Each row starts at the left. Edges to the next row run through the gap between the rows.
+
+```yuhwa
+max-width: 640
+commit -> lint -> test -> build -> scan -> stage -> e2e -> prod
+```
+
+A diagram that already fits does not change.
+A group is never split: all its ranks stay in one row.
+Only `direction: right` and `direction: left` wrap.
+A `down` or `up` diagram grows in height, so it is left as it is.
+A single rank or group wider than the limit stays wider.
+Pinned nodes (the `layout` block) turn wrapping off.
+
 ## The `layout` block
 
 The visual editor writes manual positions into a `layout` block at the end of
@@ -527,18 +580,18 @@ layout {
 }
 ```
 
-| line                     | meaning                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `id at X Y`              | pin a node or group at this top-left position                                                                                   |
-| `id ... size W H`        | fixed size                                                                                                                      |
-| `a->b via X Y [X Y ...]` | waypoints the edge passes through                                                                                               |
-| `a->b ... ports S S`     | start and end sides: `top` `right` `bottom` `left` (`auto` to let the router pick)                                              |
-| `a->b ... label DX DY`   | move the label from its default place                                                                                           |
-| `a->b#2 ...`             | the second edge from `a` to `b`, when there are several                                                                         |
-| `rank a b c`             | keep these nodes in the same rank (row or column)                                                                               |
-| `panel at X Y`           | pin a [panel](./panels) at this top-left position (panels take no `size`)                                                       |
-| `panel:part D`           | nudge one part of a panel along the axis it moves on; the panel kind names its parts (see [git](./panels#adjusting-the-layout)) |
-| `panel:part DX DY`       | nudge a part that moves freely in both directions                                                                               |
+| line                     | meaning                                                                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `id at X Y`              | pin a node or group at this top-left position                                                                                          |
+| `id ... size W H`        | fixed size                                                                                                                             |
+| `a->b via X Y [X Y ...]` | waypoints the edge passes through                                                                                                      |
+| `a->b ... ports S S`     | start and end sides: `top` `right` `bottom` `left` (`auto` to let the router pick)                                                     |
+| `a->b ... label DX DY`   | move the label from its default place                                                                                                  |
+| `a->b#2 ...`             | the second edge from `a` to `b`, when there are several                                                                                |
+| `rank a b c`             | keep these nodes in the same rank (row or column)                                                                                      |
+| `panel at X Y`           | pin a [panel](./panels) at this top-left position (panels take no `size`)                                                              |
+| `panel:part D`           | nudge one part of a panel along the axis it moves on; the panel kind names its parts (see [git](../diagrams/git#adjusting-the-layout)) |
+| `panel:part DX DY`       | nudge a part that moves freely in both directions                                                                                      |
 
 Nodes without a position are still laid out automatically around the pinned
 ones. Delete the block to return to full auto-layout.
@@ -552,7 +605,7 @@ Sequence diagrams, timelines, charts and git histories can sit next to the
 graph in the same file. A diagram can be split over files:
 
 ```
-import "./styles.yuhwa"                       // everything the file exports
+import "./styles.yu"                       // everything the file exports
 import { api, .svc as .service } from "./x"    // only some things, renamed
 import { service, $brand } from "./kit"        // components and variables
 export api, data, .svc                         // what importers may take

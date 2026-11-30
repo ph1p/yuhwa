@@ -15,6 +15,7 @@ export default defineConfig([
       astro: 'src/integrations/astro.ts',
       vuepress: 'src/integrations/vuepress.ts',
       vite: 'src/integrations/vite.ts',
+      zoom: 'src/integrations/zoom.ts',
       lsp: 'src/lsp/index.ts',
       'lsp-server': 'src/lsp/server.ts',
       'lsp-browser': 'src/lsp/browser.ts',

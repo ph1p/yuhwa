@@ -6,11 +6,18 @@
 import type { Diagram, Props } from './types.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
-import { LINE_STYLES } from './style.ts';
+import { LINE_STYLES, effectiveProps } from './style.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
 const HEADS = ['arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
 const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
+
+/**
+ * Node props that place a node next to another one: the value is that node's
+ * id. `below`/`above`/`right-of`/`left-of` are screen directions, whatever the
+ * diagram's `direction`; `rank` puts the node in the other node's rank.
+ */
+export const PLACEMENT_PROPS: string[] = ['below', 'above', 'right-of', 'left-of', 'rank'];
 
 export const NODE_PROPS: string[] = [
   'shape',
@@ -41,6 +48,7 @@ export const NODE_PROPS: string[] = [
   'caps',
   'mono',
   'max-width',
+  ...PLACEMENT_PROPS,
 ];
 export const EDGE_PROPS: string[] = [
   'style',
@@ -205,10 +213,65 @@ function checkProps(
   }
 }
 
+/**
+ * The placement prop a node uses (the first one written) and its anchor id.
+ * Layout reads the same choice, so the warnings below describe what it does.
+ */
+export function placementOf(props: Props): [string, string] | undefined {
+  for (const [k, v] of Object.entries(props)) if (PLACEMENT_PROPS.includes(k) && v) return [k, v.trim()];
+}
+
+/** placement props: the anchor must be another node, one prop per node, no loops */
+function checkPlacement(d: Diagram, warn: (l: number, m: string) => void) {
+  const anchor = new Map<string, string>();
+  for (const n of d.nodes.values()) {
+    const p = effectiveProps(d, n);
+    const used = placementOf(p);
+    if (!used) continue;
+    const at = (k: string) => n.ref?.propLines?.[k] ?? n.ref?.line;
+    const [key, id] = used;
+    const line = at(key);
+    for (const k of Object.keys(p))
+      if (k !== key && PLACEMENT_PROPS.includes(k) && n.ref)
+        warn(at(k)!, `${n.id} already has ${key}: ${id}, so ${k} is ignored. A node takes one placement prop`);
+    if (id === n.id) {
+      if (n.ref) warn(line!, `${key}: ${id} places ${n.id} next to itself; use another node's id`);
+      continue;
+    }
+    if (!d.nodes.has(id)) {
+      if (!n.ref) continue;
+      if (d.groups.has(id)) warn(line!, `${key}: ${id} names a group; placement takes a node id`);
+      else warn(line!, `${key}: unknown node "${id}"${didYouMean(id, [...d.nodes.keys()])}`);
+      continue;
+    }
+    anchor.set(n.id, id);
+  }
+  // each node has at most one anchor, so a loop is a chain that comes back
+  const reported = new Set<string>();
+  for (const start of anchor.keys()) {
+    const chain: string[] = [];
+    let cur: string | undefined = start;
+    while (cur !== undefined && !chain.includes(cur)) {
+      chain.push(cur);
+      cur = anchor.get(cur);
+    }
+    if (cur !== start || reported.has(start)) continue;
+    chain.forEach((id) => reported.add(id));
+    const n = d.nodes.get(start)!;
+    const key = placementOf(effectiveProps(d, n))![0];
+    if (n.ref)
+      warn(
+        n.ref.propLines?.[key] ?? n.ref.line,
+        `placement loop: ${[...chain, start].join(' → ')}. These nodes cannot all be placed; remove one placement prop`,
+      );
+  }
+}
+
 export function lint(d: Diagram): void {
   const warn = (line: number, message: string) => d.diagnostics.push({ line: line + 1, message, severity: 'warning' });
   for (const n of d.nodes.values())
     if (n.ref) checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, n.ref.propLines);
+  checkPlacement(d, warn);
   const seen = new Set<number>();
   for (const e of d.edges) {
     if (!e.ref) continue; // imported: checked in its own file

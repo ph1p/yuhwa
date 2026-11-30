@@ -26,7 +26,7 @@
 ; title: Shop, revenue: 23
 (line . (identifier) @property . (label))
 
-; group api { / chart traffic "Traffic" { / import "./kit.yuhwa"
+; group api { / chart traffic "Traffic" { / import "./kit.yu"
 ((line . (identifier) @keyword . [(identifier) (string) (props)])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
@@ -50,7 +50,7 @@
   (#eq? @_export "export")
   (#eq? @_kw "def"))
 
-; import { brand } from "./kit.yuhwa"
+; import { brand } from "./kit.yu"
 ((line . (identifier) @_import (identifier) @keyword)
   (#eq? @_import "import")
   (#any-of? @keyword "from" "as"))

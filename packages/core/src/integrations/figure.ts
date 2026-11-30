@@ -9,6 +9,8 @@
  */
 import { render, type Options, type Result } from '../index.ts';
 import type { Diagnostic } from '../core/types.ts';
+import { zoomScript } from './zoom-script.ts';
+import { zoomHeight } from '../zoom.ts';
 
 export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
   /** theme for light mode (default `paper`) */
@@ -34,6 +36,26 @@ export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
   strict?: boolean;
   /** fence languages handled (default `['yuhwa']`) */
   languages?: string[];
+  /**
+   * Folder that `file="..."` blocks and imports must stay inside. A `file`
+   * path that starts with `/` resolves against it. Unset: any `.yu` file.
+   */
+  root?: string;
+  /**
+   * Pan and zoom every diagram in a small viewer: drag, Ctrl/⌘ + wheel,
+   * pinch, buttons and full screen (default `false`). A fence turns it on or
+   * off for one block with `zoom`, `zoom=480` or `no-zoom`.
+   * - `true`: marks the figures; load `yuhwa/zoom` once in the site's client
+   *   code (Astro and VuePress do that for you)
+   * - `'inline'`: also adds the script inline, once per page; for plain HTML
+   *   output, not for MDX or Vue-based sites
+   */
+  zoom?: boolean | 'inline';
+  /**
+   * Height of the zoom viewer, a CSS length or a number of pixels. Unset: the
+   * diagram's own height. `zoom=480` on a fence sets it for one block.
+   */
+  zoomHeight?: string | number;
 }
 
 export interface HastText {
@@ -43,7 +65,7 @@ export interface HastText {
 export interface HastElement {
   type: 'element';
   tagName: string;
-  properties: Record<string, string | string[] | boolean | undefined>;
+  properties: Record<string, string | string[] | number | boolean | undefined>;
   children: (HastElement | HastText)[];
 }
 
@@ -55,8 +77,11 @@ export interface Figure {
 
 /** where a block came from, for error messages and relative imports */
 export interface BlockInfo {
+  /** the markdown file */
   file?: string;
   line?: number;
+  /** the diagram file a `file="..."` block renders; imports resolve against it */
+  diagram?: string;
 }
 
 const el = (
@@ -72,10 +97,49 @@ const el = (
 
 const dataUri = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
+const where = (at: BlockInfo) =>
+  `${at.file ?? 'markdown'}${at.line ? `:${at.line}` : ''}${at.diagram ? ` (${at.diagram})` : ''}`;
+
 export function errorMessage(errors: Diagnostic[], at: BlockInfo): string {
-  const where = `${at.file ?? 'markdown'}${at.line ? `:${at.line}` : ''}`;
-  return `yuhwa block at ${where}:\n${errors.map((d) => `  line ${d.line}: ${d.message}`).join('\n')}`;
+  return `yuhwa block at ${where(at)}:\n${errors.map((d) => `  line ${d.line}: ${d.message}`).join('\n')}`;
 }
+
+/** a problem with the block itself (not its diagram), worded like `errorMessage` */
+export function blockMessage(message: string, at: BlockInfo): string {
+  return `yuhwa block at ${where(at)}:\n  ${message}`;
+}
+
+/** the figure for a block that could not be read: throws when `strict`, else shows the message */
+export function errorFigure(message: string, opts: YuhwaDocsOptions = {}): Figure {
+  if (opts.strict ?? true) throw new Error(message);
+  const hast = el('figure', { className: ['yuhwa'], dataYuhwa: '' }, [
+    el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: message }]),
+  ]);
+  return { hast, html: toHtml(hast, false), result: render('') };
+}
+
+/** `file="path"` (or `file='path'`, `file=path`) in a fence's meta */
+export function fenceFile(meta: string | null | undefined): string | undefined {
+  const m = /(?:^|\s)file=(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(meta ?? '');
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+}
+
+/**
+ * `zoom`, `zoom=<height>` and `no-zoom` in a fence's meta, over the options.
+ * A `zoom` flag keeps `zoom: 'inline'` when that is set.
+ */
+export function fenceZoom(
+  meta: string | null | undefined,
+  opts: YuhwaDocsOptions = {},
+): Pick<YuhwaDocsOptions, 'zoom' | 'zoomHeight'> {
+  const m = /(?:^|\s)(no-zoom|zoom(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?)(?=\s|$)/.exec(meta ?? '');
+  if (!m) return { zoom: opts.zoom, zoomHeight: opts.zoomHeight };
+  if (m[1] === 'no-zoom') return { zoom: false };
+  return { zoom: opts.zoom || true, zoomHeight: m[2] ?? m[3] ?? m[4] ?? opts.zoomHeight };
+}
+
+/** the pan and zoom script as an inline `<script>`, once per page */
+export const zoomTag = (): HastElement => el('script', {}, [{ type: 'text', value: zoomScript }]);
 
 export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: BlockInfo = {}): Figure {
   const {
@@ -85,9 +149,12 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     output = 'img',
     strict = true,
     languages: _,
+    root: __,
+    zoom,
+    zoomHeight: zoomHeightOpt,
     ...rest
   } = opts;
-  const base: Options = { ...rest, file: at.file };
+  const base: Options = { ...rest, file: at.diagram ?? at.file };
   const light = render(source, { ...base, theme });
   const errors = light.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length && strict) throw new Error(errorMessage(errors, at));
@@ -111,21 +178,29 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
       ]),
     );
   else children.push(one(light.svg, ['yuhwa-svg', 'yuhwa-light']), one(dark.svg, ['yuhwa-svg', 'yuhwa-dark']));
+  // the viewer goes around the diagram only, not the error list
+  if (zoom) children.splice(0, children.length, el('div', { className: ['yuhwa-view'] }, [...children]));
   if (errors.length)
     children.push(el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: errorMessage(errors, at) }]));
 
-  const hast = el('figure', { className: ['yuhwa'], dataYuhwa: '' }, children);
+  const height = zoom ? (zoomHeight(String(zoomHeightOpt ?? '')) ?? '') : undefined;
+  const hast = el('figure', { className: ['yuhwa'], dataYuhwa: '', dataZoom: height }, children);
   return { hast, html: toHtml(hast, output === 'svg'), result: light };
 }
 
-const ATTR: Record<string, string> = { className: 'class', srcSet: 'srcset', dataYuhwa: 'data-yuhwa' };
+const ATTR: Record<string, string> = {
+  className: 'class',
+  srcSet: 'srcset',
+  dataYuhwa: 'data-yuhwa',
+  dataZoom: 'data-zoom',
+};
 const escape = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const VOID = new Set(['img', 'source']);
 
 /** minimal hast → HTML; with `raw`, text inside a `div` is the inline SVG and stays unescaped */
-function toHtml(node: HastElement | HastText, raw: boolean, parent = ''): string {
-  if (node.type === 'text') return raw && parent === 'div' ? node.value : escape(node.value);
+export function toHtml(node: HastElement | HastText, raw = false, parent = ''): string {
+  if (node.type === 'text') return (raw && parent === 'div') || parent === 'script' ? node.value : escape(node.value);
   const attrs = Object.entries(node.properties)
     .filter(([, v]) => v !== undefined && v !== false)
     .map(

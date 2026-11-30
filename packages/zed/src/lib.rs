@@ -1,4 +1,4 @@
-//! Starts yuhwa-lsp for `.yuhwa` files. Lookup order:
+//! Starts yuhwa-lsp for `.yu` files. Lookup order:
 //! 1. `lsp.yuhwa-lsp.binary` in the Zed settings
 //! 2. `yuhwa-lsp` on the PATH
 //! 3. `yuhwa` installed from npm into the extension's folder, run with Zed's Node

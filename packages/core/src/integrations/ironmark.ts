@@ -15,12 +15,15 @@
  * integrations; void tags are self-closed and `.mdx` files get `className`, so
  * MDX takes it as JSX.
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
+ * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
+ * `zoom: 'inline'` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
  */
-import { renderFigure, wantsRender, type YuhwaDocsOptions } from './figure.ts';
-import { diskResolve } from './node.ts';
+import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { renderBlock } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
+const JSX_ATTR: Record<string, string> = { class: 'className', srcset: 'srcSet' };
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)(.*)$/;
 
 /** replaces every yuhwa fence in `md` with its rendered figure */
@@ -28,6 +31,7 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
   const lines = md.split('\n');
   const out: string[] = [];
   const jsx = /\.mdx$/i.test(file ?? '');
+  let script = opts.zoom === 'inline' && !jsx;
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(FENCE);
     if (!m) {
@@ -46,10 +50,13 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
       continue;
     }
     const source = lines.slice(i + 1, j).join('\n');
-    let { html } = renderFigure(source, { resolve: diskResolve, ...opts }, { file, line: i + 1 });
+    let { html } = renderBlock(source, meta.trim(), opts, { file, line: i + 1 });
     // MDX keeps written JSX verbatim, so use the JSX attribute names there
-    if (jsx)
-      html = html.replace(/ (class|srcset)="/g, (_, a: string) => ` ${a === 'class' ? 'className' : 'srcSet'}="`);
+    if (jsx) html = html.replace(/ (class|srcset)="/g, (_, a: string) => ` ${JSX_ATTR[a]}="`);
+    if (script) {
+      html += toHtml(zoomTag());
+      script = false;
+    }
     // an HTML block ends at a blank line: keep the figure on one block
     out.push('', html.replace(/\n\s*\n/g, '\n'), '');
     i = j;

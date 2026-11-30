@@ -36,7 +36,7 @@ The same script defines `<yuhwa-diagram>`:
 ```html
 <yuhwa-diagram theme="pastel"> web "Web" -> api "API" -> db "DB" [shape: cylinder] </yuhwa-diagram>
 
-<yuhwa-diagram src="docs/architecture.yuhwa"></yuhwa-diagram>
+<yuhwa-diagram src="docs/architecture.yu"></yuhwa-diagram>
 ```
 
 - Setting `el.source = '…'` or changing the `theme` or `src` attribute
@@ -45,6 +45,7 @@ The same script defines `<yuhwa-diagram>`:
   diagnostics and the detected format.
 - The diagram renders into light DOM, so page CSS can size it.
 - The element gets `role="img"` and an `aria-label` from the `title:` setting.
+- `zoom` makes it a pan and zoom viewer, see [Zoom and pan](#zoom-and-pan).
 
 ### Imports
 
@@ -52,8 +53,8 @@ With `src`, the element also fetches every `import "..."` in the file, and
 their imports, relative to the `src` URL. Then it renders once.
 
 ```html
-<!-- docs/checkout.yuhwa starts with: import "./shared/services.yuhwa" -->
-<yuhwa-diagram src="docs/checkout.yuhwa"></yuhwa-diagram>
+<!-- docs/checkout.yu starts with: import "./shared/services.yu" -->
+<yuhwa-diagram src="docs/checkout.yu"></yuhwa-diagram>
 ```
 
 Inline source has no file to resolve against. Use `src`, or call
@@ -65,6 +66,103 @@ With a bundler, import the module once to register the element:
 ```js
 import 'yuhwa/browser';
 ```
+
+## Zoom and pan
+
+A large diagram in a small column is hard to read. A viewer keeps it on the
+page at a fixed height and lets the reader look around:
+
+- drag to pan;
+- pinch, or Ctrl/⌘ + scroll, to zoom (a plain scroll still scrolls the page);
+- double-click to zoom in at the cursor;
+- `+`, `-`, `0` and the arrow keys once it has focus;
+- buttons for zoom, reset and full screen.
+
+```yuhwa zoom=320 no-code
+title: Order flow
+direction: right
+
+shop "Shop" -> cart "Cart" -> checkout "Checkout" -> pay "Payment" [shape: hexagon]
+pay -> bank "Bank" [shape: cloud]
+pay -> orders "Orders" [shape: cylinder]
+orders -> ship "Shipping" -> mail "Mail" [shape: document]
+orders -> invoice "Invoice" [shape: document]
+orders -> stats "Stats" [shape: cylinder]
+```
+
+### Web component
+
+Add `zoom` to `<yuhwa-diagram>`. Its value is the height: a number of pixels
+or any CSS length. Without one the viewer keeps the diagram's own height.
+`wheel` lets the plain mouse wheel zoom, for pages where the viewer is the
+whole point.
+
+```html
+<yuhwa-diagram src="docs/architecture.yu" zoom="480"></yuhwa-diagram>
+<yuhwa-diagram src="docs/architecture.yu" zoom="100vh" wheel></yuhwa-diagram>
+```
+
+### Script tag
+
+Blocks rendered by the script tag take a `data-zoom` attribute:
+
+```html
+<pre class="yuhwa" data-zoom="400">
+…
+</pre>
+```
+
+### Any element
+
+`zoomable` turns any element that holds a diagram, inline SVG or `<img>`, into
+a viewer. It returns a handle with `zoom`, `reset` and `destroy`.
+
+```js
+import { zoomable } from 'yuhwa/zoom'; // or Yuhwa.zoomable from the script tag
+
+const viewer = zoomable(document.querySelector('#map'), { height: '480px' });
+viewer.zoom(2); // zoom in around the centre
+viewer.destroy(); // back to the plain diagram
+```
+
+| option     | default | effect                                                         |
+| ---------- | ------- | -------------------------------------------------------------- |
+| `height`   |         | fixed height, any CSS length; the diagram is fitted inside it  |
+| `min`      | `1`     | smallest zoom; the diagram never shrinks below its fitted size |
+| `max`      | `8`     | largest zoom                                                   |
+| `wheel`    | `false` | zoom on a plain wheel, not only with Ctrl/⌘                    |
+| `controls` | `true`  | show the zoom and full-screen buttons                          |
+
+### Docs sites
+
+The docs integrations take a `zoom` flag on a fence, ` ```yuhwa zoom=480 `, and
+`zoom` and `zoomHeight` options. See
+[Zoom and pan](./integrations#zoom-and-pan) there.
+
+### On GitHub
+
+A README on GitHub cannot run scripts, so it cannot hold a viewer. It can link
+to one. `yuhwa md --view` links each rendered image to the hosted viewer, so a
+click opens the diagram full window:
+
+```sh
+npx yuhwa md README.md --view
+```
+
+```md
+[![architecture](diagrams/readme-1.svg)](https://ph1p.github.io/yuhwa/view/#z=eNpLVNC1U0gCEckADtgCfQ)
+```
+
+The diagram travels in the link after the `#`. Browsers do not send that part,
+so it never reaches a server. `yuhwa url --view diagram.yu` prints such a link
+for one file. With `--view=http://localhost:4749` (or `url --view --base …`)
+the links point at your own `yuhwa serve` instead.
+
+Blocks that import other files get no link, because the viewer only sees the
+link's text.
+
+`yuhwa render big.yu -o big.html` writes the same viewer as a single HTML
+file, for sharing or attaching.
 
 ## JavaScript and TypeScript
 
@@ -96,7 +194,7 @@ then show a diagram: wikis, issue trackers, chat, email, slides.
 
 ```sh
 npx yuhwa serve --port 4749
-npx yuhwa url diagram.yuhwa   # prints the image URL for a file
+npx yuhwa url diagram.yu   # prints the image URL for a file
 ```
 
 ```md
@@ -104,15 +202,16 @@ npx yuhwa url diagram.yuhwa   # prints the image URL for a file
 ![flow](http://localhost:4749/yuhwa/svg/eNpLVNC1U0gCEckADtgCfQ)
 ```
 
-| route                                | input                                                     |
-| ------------------------------------ | --------------------------------------------------------- |
-| `GET /svg?src=…&theme=…`             | URL-encoded source                                        |
-| `GET /svg/<base64url>`               | base64url source, optional `.svg` suffix                  |
-| `GET /yuhwa/svg/<deflate+base64url>` | compressed source, [Kroki](https://kroki.io)-compatible   |
-| `POST /svg`                          | source as the body                                        |
-| `POST /check`                        | source as the body; returns `{ ok, format, diagnostics }` |
-| `GET /llms.txt`, `GET /guide`        | language reference                                        |
-| `GET /health`                        | `{ "ok": true }`                                          |
+| route                                                                     | input                                                     |
+| ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `GET /svg?src=…&theme=…`                                                  | URL-encoded source                                        |
+| `GET /svg/<base64url>`                                                    | base64url source, optional `.svg` suffix                  |
+| `GET /yuhwa/svg/<deflate+base64url>`                                      | compressed source, [Kroki](https://kroki.io)-compatible   |
+| `GET /view?src=…`, `/view/<base64url>`, `/yuhwa/view/<deflate+base64url>` | an HTML page with the diagram in a pan and zoom viewer    |
+| `POST /svg`                                                               | source as the body                                        |
+| `POST /check`                                                             | source as the body; returns `{ ok, format, diagnostics }` |
+| `GET /llms.txt`, `GET /guide`                                             | language reference                                        |
+| `GET /health`                                                             | `{ "ok": true }`                                          |
 
 A POST body is the raw source, a JSON object `{ "source": "…" }` (with
 `content-type: application/json`) or a form field `source=…`. `?theme=` works

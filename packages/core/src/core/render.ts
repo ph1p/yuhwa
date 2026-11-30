@@ -178,8 +178,17 @@ function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
   const p = g.decl.props;
   const caps = p.caps !== undefined && p.caps !== 'false';
   const text = caps ? g.decl.label.toUpperCase() : g.decl.label;
+  // a wrapped label (see fitGroupHead) gets one line per tspan
+  const lines = g.lines ?? [text];
+  const lh = Math.round((caps ? fs * 0.92 : fs) * 1.3 * 10) / 10;
+  const body =
+    lines.length > 1
+      ? lines
+          .map((l, i) => `<tspan x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17 + i * lh)}">${esc(l)}</tspan>`)
+          .join('')
+      : esc(text);
   const label = text
-    ? `<text x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17)}" font-size="${f(caps ? fs * 0.92 : fs)}" font-weight="600" letter-spacing="${caps ? '0.1em' : '0.02em'}" fill="${s.text}">${esc(text)}</text>`
+    ? `<text x="${f(g.x + GROUP_PAD - 4)}" y="${f(g.y + 17)}" font-size="${f(caps ? fs * 0.92 : fs)}" font-weight="600" letter-spacing="${caps ? '0.1em' : '0.02em'}" fill="${s.text}">${body}</text>`
     : '';
   const meta = p.meta
     ? `<text x="${f(g.x + g.w - GROUP_PAD + 4)}" y="${f(g.y + 17)}" text-anchor="end" font-size="${f(fs)}" fill="${T.node.sub}">${esc(p.meta)}</text>`

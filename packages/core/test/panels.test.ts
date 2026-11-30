@@ -4,26 +4,26 @@ import { parse, render, joinPath, setPartTone } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
 
 const files: Record<string, string> = {
-  'lib/base.yuhwa': '.svc [tone: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
-  'lib/a.yuhwa': 'import "./base.yuhwa"\na "A"\n',
-  'lib/b.yuhwa': 'import "./base.yuhwa"\nb "B"\n',
-  'lib/loop1.yuhwa': 'import "./loop2.yuhwa"\n',
-  'lib/loop2.yuhwa': 'import "./loop1.yuhwa"\n',
-  'lib/bad.yuhwa': 'x [shape: nope\n',
+  'lib/base.yu': '.svc [tone: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
+  'lib/a.yu': 'import "./base.yu"\na "A"\n',
+  'lib/b.yu': 'import "./base.yu"\nb "B"\n',
+  'lib/loop1.yu': 'import "./loop2.yu"\n',
+  'lib/loop2.yu': 'import "./loop1.yu"\n',
+  'lib/bad.yu': 'x [shape: nope\n',
 };
 const resolve = (p: string) => files[p];
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
 test('joinPath resolves relative to the importing file', () => {
-  assert.equal(joinPath('docs/a.yuhwa', './b.yuhwa'), 'docs/b.yuhwa');
-  assert.equal(joinPath('docs/sub/a.yuhwa', '../b.yuhwa'), 'docs/b.yuhwa');
-  assert.equal(joinPath('/abs/a.yuhwa', 'b.yuhwa'), '/abs/b.yuhwa');
-  assert.equal(joinPath(undefined, './b.yuhwa'), 'b.yuhwa');
-  assert.equal(joinPath('docs/a.yuhwa', 'https://x.dev/s.yuhwa'), 'https://x.dev/s.yuhwa');
+  assert.equal(joinPath('docs/a.yu', './b.yu'), 'docs/b.yu');
+  assert.equal(joinPath('docs/sub/a.yu', '../b.yu'), 'docs/b.yu');
+  assert.equal(joinPath('/abs/a.yu', 'b.yu'), '/abs/b.yu');
+  assert.equal(joinPath(undefined, './b.yu'), 'b.yu');
+  assert.equal(joinPath('docs/a.yu', 'https://x.dev/s.yu'), 'https://x.dev/s.yu');
 });
 
 test('import merges classes, nodes and edges; the importer wins', () => {
-  const d = parse('import "./lib/base.yuhwa"\ntitle: Mine\napi [tone: red]\n', { resolve, file: 'main.yuhwa' });
+  const d = parse('import "./lib/base.yu"\ntitle: Mine\napi [tone: red]\n', { resolve, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.equal(d.settings.title, 'Mine');
   assert.deepEqual(d.classes.svc, { color: 'blue' });
@@ -32,66 +32,66 @@ test('import merges classes, nodes and edges; the importer wins', () => {
   assert.deepEqual(api.classes, ['svc']);
   assert.equal(api.props.color, 'red');
   assert.equal(d.edges.length, 1);
-  assert.deepEqual(d.imports, ['lib/base.yuhwa']);
+  assert.deepEqual(d.imports, ['lib/base.yu']);
 });
 
 test('settings stay in their file unless exported', async () => {
   const { setSetting } = await import('../src/index.ts');
   const fs: Record<string, string> = {
-    'kit.yuhwa': 'export theme: midnight\nexport accent: violet\ntitle: Kit\ndirection: down\n.svc [blue]\nkit-node\n',
-    'part.yuhwa': 'theme: pastel\ntitle: Part\nimport "./kit.yuhwa"\np "P"\n',
+    'kit.yu': 'export theme: midnight\nexport accent: violet\ntitle: Kit\ndirection: down\n.svc [blue]\nkit-node\n',
+    'part.yu': 'theme: pastel\ntitle: Part\nimport "./kit.yu"\np "P"\n',
   };
   const res = (p: string) => fs[p];
   // a plain import takes only the shared settings; the kit's nodes stay importable
-  let d = parse('import "./kit.yuhwa"\n', { resolve: res, file: 'main.yuhwa' });
+  let d = parse('import "./kit.yu"\n', { resolve: res, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.deepEqual(d.settings, { theme: 'midnight', accent: 'violet' });
   assert.ok(d.nodes.has('kit-node'));
   // the importer's own setting wins
-  d = parse('import "./kit.yuhwa"\ntheme: terminal\n', { resolve: res, file: 'main.yuhwa' });
+  d = parse('import "./kit.yu"\ntheme: terminal\n', { resolve: res, file: 'main.yu' });
   assert.equal(d.settings.theme, 'terminal');
   // a file's own theme never leaks, and kit settings do not pass through it
-  d = parse('import "./part.yuhwa"\n', { resolve: res, file: 'main.yuhwa' });
+  d = parse('import "./part.yu"\n', { resolve: res, file: 'main.yu' });
   assert.deepEqual(d.settings, {});
   assert.ok(d.nodes.has('p'));
   // the file itself still sees its own theme
-  assert.equal(parse(fs['part.yuhwa'], { resolve: res, file: 'part.yuhwa' }).settings.theme, 'pastel');
+  assert.equal(parse(fs['part.yu'], { resolve: res, file: 'part.yu' }).settings.theme, 'pastel');
   // pick one setting
-  d = parse('import { theme, .svc } from "./kit.yuhwa"\n', { resolve: res, file: 'main.yuhwa' });
+  d = parse('import { theme, .svc } from "./kit.yu"\n', { resolve: res, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.deepEqual(d.settings, { theme: 'midnight' });
   assert.ok(!d.nodes.has('kit-node'));
   assert.match(
-    errors(parse('import { theme as t } from "./kit.yuhwa"\n', { resolve: res, file: 'm.yuhwa' }))[0].message,
+    errors(parse('import { theme as t } from "./kit.yu"\n', { resolve: res, file: 'm.yu' }))[0].message,
     /keeps its name/,
   );
   // the editor changes an exported setting in place and keeps the export
-  assert.match(setSetting(fs['kit.yuhwa'], 'theme', 'paper'), /^export theme: paper$/m);
+  assert.match(setSetting(fs['kit.yu'], 'theme', 'paper'), /^export theme: paper$/m);
   assert.equal(setSetting('a\n  curve: straight\n', 'curve', 'smooth').split('\n')[0], 'curve: smooth');
 });
 
 test('a file imported twice through different paths merges once', () => {
-  const d = parse('import "lib/a.yuhwa"\nimport "lib/b.yuhwa"\n', { resolve });
+  const d = parse('import "lib/a.yu"\nimport "lib/b.yu"\n', { resolve });
   assert.deepEqual(errors(d), []);
   assert.equal(d.edges.length, 1);
   assert.deepEqual([...d.nodes.keys()].sort(), ['a', 'api', 'b', 'db']);
 });
 
 test('import errors: no resolver, missing file, cycle, nested error', () => {
-  assert.match(errors(parse('import "x.yuhwa"\n'))[0].message, /no resolver/);
-  const missing = errors(parse('a\nimport "nope.yuhwa"\n', { resolve }));
+  assert.match(errors(parse('import "x.yu"\n'))[0].message, /no resolver/);
+  const missing = errors(parse('a\nimport "nope.yu"\n', { resolve }));
   assert.equal(missing[0].line, 2);
-  assert.match(missing[0].message, /nope\.yuhwa/);
-  assert.match(errors(parse('import "lib/loop1.yuhwa"\n', { resolve }))[0].message, /cycle|circular/i);
-  const nested = parse('import "lib/bad.yuhwa"\n', { resolve });
+  assert.match(missing[0].message, /nope\.yu/);
+  assert.match(errors(parse('import "lib/loop1.yu"\n', { resolve }))[0].message, /cycle|circular/i);
+  const nested = parse('import "lib/bad.yu"\n', { resolve });
   assert.ok(
-    nested.diagnostics.some((x) => x.line === 1 && x.message.includes('bad.yuhwa:1')),
+    nested.diagnostics.some((x) => x.line === 1 && x.message.includes('bad.yu:1')),
     JSON.stringify(nested.diagnostics),
   );
 });
 
 test('import is top level only', () => {
-  const d = parse('group g {\n  import "lib/base.yuhwa"\n}\n', { resolve });
+  const d = parse('group g {\n  import "lib/base.yu"\n}\n', { resolve });
   assert.equal(errors(d)[0].line, 2);
 });
 
@@ -197,21 +197,21 @@ test('git: branches, merges, tags and warnings', () => {
 test('fetchImports loads nested imports once and skips missing files', async () => {
   const { fetchImports } = await import('../src/browser.ts');
   const web: Record<string, string> = {
-    '/d/base.yuhwa': 'import "./lib/x.yuhwa"\nimport "../gone.yuhwa"\n.svc [tone: blue]\n',
-    '/d/lib/x.yuhwa': 'import "../../d/lib/y.yuhwa"\nx "X"\n',
-    '/d/lib/y.yuhwa': '.y [tone: red]\n',
+    '/d/base.yu': 'import "./lib/x.yu"\nimport "../gone.yu"\n.svc [tone: blue]\n',
+    '/d/lib/x.yu': 'import "../../d/lib/y.yu"\nx "X"\n',
+    '/d/lib/y.yu': '.y [tone: red]\n',
   };
   const loads: string[] = [];
-  const files = await fetchImports('import "./base.yuhwa"\na -> x\n', '/d/main.yuhwa', async (p) => {
+  const files = await fetchImports('import "./base.yu"\na -> x\n', '/d/main.yu', async (p) => {
     loads.push(p);
     if (!(p in web)) throw new Error('404');
     return web[p];
   });
-  assert.deepEqual(Object.keys(files).sort(), ['/d/base.yuhwa', '/d/lib/x.yuhwa', '/d/lib/y.yuhwa']);
-  assert.deepEqual(loads.sort(), ['/d/base.yuhwa', '/d/lib/x.yuhwa', '/d/lib/y.yuhwa', '/gone.yuhwa']);
-  const d = parse('import "./base.yuhwa"\na -> x\n', { file: '/d/main.yuhwa', resolve: (p) => files[p] });
+  assert.deepEqual(Object.keys(files).sort(), ['/d/base.yu', '/d/lib/x.yu', '/d/lib/y.yu']);
+  assert.deepEqual(loads.sort(), ['/d/base.yu', '/d/lib/x.yu', '/d/lib/y.yu', '/gone.yu']);
+  const d = parse('import "./base.yu"\na -> x\n', { file: '/d/main.yu', resolve: (p) => files[p] });
   assert.equal(d.nodes.get('x')?.label, 'X');
-  assert.match(errors(d)[0].message, /gone\.yuhwa/);
+  assert.match(errors(d)[0].message, /gone\.yu/);
 });
 
 test('git: layout offsets, handles, direction: down and a pinned panel', async () => {

@@ -58,7 +58,7 @@ test('statements, props, comments and edges', async () => {
     [
       'title: Orders',
       '// a comment',
-      'import .svc, $brand from "./shared.yuhwa"',
+      'import .svc, $brand from "./shared.yu"',
       '$brand: violet',
       '.svc [color: #7c3aed, rounded]',
       'group backend "Backend" {',

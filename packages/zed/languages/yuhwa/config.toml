@@ -1,6 +1,6 @@
 name = "yuhwa"
 grammar = "yuhwa"
-path_suffixes = ["yuhwa"]
+path_suffixes = ["yu", "yuhwa"]
 line_comments = ["// "]
 tab_size = 2
 brackets = [

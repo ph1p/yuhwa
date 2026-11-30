@@ -28,7 +28,7 @@ with a visual editor that writes your tweaks back into the source.
 </div>
 
 <details>
-<summary><b>The source of this picture</b>: one <code>.yuhwa</code> file</summary>
+<summary><b>The source of this picture</b>: one <code>.yu</code> file</summary>
 
 ```yuhwa
 title: How **yuhwa** works
@@ -41,7 +41,7 @@ footer: `npx yuhwa render` | 0 runtime deps | light + dark | {green: 0 diagnosti
 .tool [blue]
 .you [purple]
 
-src "1. Write text" .you [frame: window diagram.yuhwa] {
+src "1. Write text" .you [frame: window diagram.yu] {
   web -> api -> db
   db [cylinder, amber]
   api -> cache: read [dashed]
@@ -49,7 +49,7 @@ src "1. Write text" .you [frame: window diagram.yuhwa] {
 
 group yuhwa "yuhwa" [blue, dashed] {
   cli "2. Render" .tool [frame: terminal ~/docs, meta: 1ms] {
-    $$ yuhwa render diagram.yuhwa
+    $$ yuhwa render diagram.yu
     ✓ parse || [[green: ok]]
     ✓ layout || [[green: ok]]
     ✓ route || [[green: ok]]
@@ -129,17 +129,17 @@ above and change something. Drag a box and watch the source update.
 fetch the CLI (Node.js 22+):
 
 ```bash
-echo 'web "Web app" -> api "API" -> db "Postgres" [cylinder]' > hello.yuhwa
+echo 'web "Web app" -> api "API" -> db "Postgres" [cylinder]' > hello.yu
 
-npx yuhwa render hello.yuhwa -o hello.svg       # npm
-pnpm dlx yuhwa render hello.yuhwa -o hello.svg  # pnpm
+npx yuhwa render hello.yu -o hello.svg       # npm
+pnpm dlx yuhwa render hello.yu -o hello.svg  # pnpm
 ```
 
 **3. Edit it visually and check it:**
 
 ```bash
-npx yuhwa edit hello.yuhwa    # visual editor, saves back to the file
-npx yuhwa check hello.yuhwa   # diagnostics, exit 1 on errors
+npx yuhwa edit hello.yu    # visual editor, saves back to the file
+npx yuhwa check hello.yu   # diagnostics, exit 1 on errors
 ```
 
 **4. Keep it around.** Install globally to drop the `npx`, or add it to a
@@ -173,7 +173,8 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
   Positions land in the source as a small `layout { }` block, so the diagram
   stays put on every re-render and in every diff.
 - **One language, every diagram.** Flowcharts, sequence, timeline, gantt,
-  kanban, mindmap, quadrant, git history and charts, side by side in one file.
+  kanban, mindmap, quadrant, file trees, git history and charts, side by side
+  in one file.
 - **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, MDX
   and more. Light and dark variants, and a broken diagram fails the build.
 - **Built for AI agents.** `yuhwa guide` prints the language reference.
@@ -245,7 +246,7 @@ Also: an [HTTP render service](https://ph1p.github.io/yuhwa/guide/embedding) for
 
 ```bash
 npx yuhwa guide                  # language reference, written for agents
-npx yuhwa check x.yuhwa --json   # diagnostics that name the fix
+npx yuhwa check x.yu --json   # diagnostics that name the fix
 ```
 
 Point your agent at `yuhwa guide`, let it write source, loop on `check --json`
@@ -259,7 +260,7 @@ completion, hover, rename, formatting and semantic colouring.
 
 - **VS Code, Cursor, VSCodium:** the extension in [`packages/vscode`](packages/vscode) bundles the server.
 - **Zed:** extension in [`packages/zed`](packages/zed).
-- **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** point the editor at `yuhwa-lsp --stdio` for `.yuhwa` files.
+- **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** point the editor at `yuhwa-lsp --stdio` for `.yu` files.
 
 Per-editor config: [editor setup](https://ph1p.github.io/yuhwa/guide/lsp).
 

@@ -4,6 +4,8 @@
  *   GET  /svg?src=<urlencoded source>[&theme=midnight]
  *   GET  /svg/<base64url source>[.svg]
  *   GET  /yuhwa/svg/<deflate + base64url source>   (Kroki-compatible)
+ *   GET  /view?src=…, /view/<base64url>, /yuhwa/view/<deflate + base64url>
+ *                        the same as a page with pan and zoom
  *   POST /svg            body: source (yuhwa, Mermaid or JSON)
  *   POST /check          body: source → { ok, format, diagnostics }
  *   GET  /llms.txt       language reference for AI tools
@@ -11,14 +13,25 @@
  * Output is deterministic, so GET responses are cacheable forever.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { inflateSync, inflateRawSync, deflateSync } from 'node:zlib';
 import { render } from '../index.ts';
 import { GUIDE } from '../core/guide.ts';
+import { viewerPage } from './view.ts';
 
 const MAX_BODY = 1 << 20;
 
 export function encodeSource(source: string): string {
   return deflateSync(Buffer.from(source, 'utf8'), { level: 9 }).toString('base64url');
+}
+
+/** the hosted viewer: a static page that decodes the hash, so it needs no server */
+export const VIEWER: string = 'https://ph1p.github.io/yuhwa/view/';
+
+/** a link to a page that pans and zooms `source`: your `yuhwa serve` at `base`, else the hosted viewer */
+export function viewUrl(source: string, base?: string): string {
+  const enc = encodeSource(source);
+  return base ? `${base.replace(/\/$/, '')}/yuhwa/view/${enc}` : `${VIEWER}#z=${enc}`;
 }
 
 export function decodeSource(encoded: string, compressed: boolean): string {
@@ -75,7 +88,8 @@ const HOME = (origin: string) => `<!doctype html><meta charset="utf-8"><title>yu
 <ul>
 <li><code>GET /svg?src=…&amp;theme=…</code> URL-encoded source</li>
 <li><code>GET /svg/&lt;base64url&gt;</code> base64url source</li>
-<li><code>GET /yuhwa/svg/&lt;deflate+base64url&gt;</code> Kroki-compatible; <code>yuhwa url file.yuhwa</code> prints one</li>
+<li><code>GET /yuhwa/svg/&lt;deflate+base64url&gt;</code> Kroki-compatible; <code>yuhwa url file.yu</code> prints one</li>
+<li><code>GET /view?src=…</code>, <code>/view/&lt;base64url&gt;</code>, <code>/yuhwa/view/&lt;deflate+base64url&gt;</code> the same diagram as a page you can pan and zoom; <code>yuhwa url --view --base …</code> prints one</li>
 <li><code>POST /svg</code> source as body</li>
 <li><code>POST /check</code> JSON diagnostics</li>
 <li><code>GET /llms.txt</code> language reference for AI tools</li>
@@ -111,6 +125,25 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     if (cache && !errors.length) res.setHeader('cache-control', 'public, max-age=31536000, immutable');
     res.end(r.svg);
   };
+  const sendView = (source: string) => {
+    const r = render(source, { theme });
+    const nonce = randomBytes(16).toString('base64');
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    // the page's one script carries the nonce; the SVG inside it can run nothing
+    res.setHeader(
+      'content-security-policy',
+      `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'`,
+    );
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('x-yuhwa-format', r.format);
+    res.end(
+      viewerPage(r.svg, {
+        title: r.diagram.settings.title ?? 'yuhwa diagram',
+        nonce,
+        background: r.layout.theme.background,
+      }),
+    );
+  };
   const sendJson = (status: number, body: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body, null, 2));
   };
@@ -133,6 +166,14 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
       if (m) return sendSvg(decodeSource(m[1], false), true);
       m = path.match(/^\/yuhwa\/svg\/([\w-]+)$/);
       if (m) return sendSvg(decodeSource(m[1], true), true);
+      if (path === '/view') {
+        const src = url.searchParams.get('src');
+        return src === null ? fail(400, 'missing ?src=') : sendView(src);
+      }
+      m = path.match(/^\/view\/([\w-]+)$/);
+      if (m) return sendView(decodeSource(m[1], false));
+      m = path.match(/^\/yuhwa\/view\/([\w-]+)$/);
+      if (m) return sendView(decodeSource(m[1], true));
     }
     if (req.method === 'POST' && ['/svg', '/yuhwa/svg', '/check', '/'].includes(path)) {
       readBody(req).then(

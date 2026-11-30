@@ -26,6 +26,8 @@ export interface RouteCtx {
   obstacles: Box[];
   /** group boxes and their header strips: labels slide along the edge to stay off them */
   groups?: { box: Box; header: Box }[];
+  /** edges that run in the channels between wrapped rows (`max-width`): always drawn with right angles */
+  channels?: Set<string>;
 }
 
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
@@ -224,7 +226,13 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
     E = portPoint(b.shape, b, it.sides[1], it.t[1]);
     const n0 = SIDE_NORMAL[it.sides[0]];
     const n1 = SIDE_NORMAL[it.sides[1]];
-    if (style.curve === 'orthogonal') {
+    if (ctx.channels?.has(it.e.key) && it.via.length >= 2) {
+      // leave and enter level with the ports, so fanned ports do not jog into the channel
+      const via = it.via.map((q) => ({ ...q }));
+      via[0].y = S.y;
+      via[via.length - 1].y = E.y;
+      geo = { kind: 'poly', pts: orthoRoute(S, n0, E, n1, via, a, b, ctx.obstacles), radius: 10 };
+    } else if (style.curve === 'orthogonal') {
       geo = { kind: 'poly', pts: orthoRoute(S, n0, E, n1, it.via, a, b, ctx.obstacles), radius: 10 };
     } else if (style.curve === 'straight') {
       geo = { kind: 'poly', pts: [S, ...it.via, E], radius: it.via.length ? 6 : 0 };

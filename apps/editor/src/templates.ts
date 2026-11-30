@@ -234,13 +234,13 @@ mindmap ideas "Launch plan" [layout: both] {
 subtitle: three files, one diagram
 legend: .svc Service | .store Datastore | .ext External | --> async
 
-// the shared look: only what styles.yuhwa exports
-import { theme, .svc, .store, .ext, .async, $brand } from "./shared/styles.yuhwa"
+// the shared look: only what styles.yu exports
+import { theme, .svc, .store, .ext, .async, $brand } from "./shared/styles.yu"
 accent: $brand
 // the orders group (with its members) and payments, renamed
-import { orders, payments as billing } from "./services.yuhwa"
+import { orders, payments as billing } from "./services.yu"
 // the release history panel
-import "./release.yuhwa"
+import "./release.yu"
 
 user "Shopper" [circle, purple]
 web "Storefront" .svc
@@ -253,7 +253,7 @@ orders-api -> billing: charge
 billing -> stripe: API .async
 `,
     files: {
-      'shared/styles.yuhwa': `// shared classes, imported by every diagram
+      'shared/styles.yu': `// shared classes, imported by every diagram
 // one theme for every file that imports it (a plain theme: line would stay here)
 export theme: pastel
 export $brand: blue
@@ -270,7 +270,7 @@ export $brand: blue
 // .internal stays private to this file
 export .svc, .store, .ext, .async
 `,
-      'services.yuhwa': `import { theme, .svc, .store } from "./shared/styles.yuhwa"
+      'services.yu': `import { theme, .svc, .store } from "./shared/styles.yu"
 
 // one service: its API, its database and the line between them
 def service(id, label, store, lang = Go) {
@@ -290,7 +290,7 @@ payments "Payments" .svc
   sub: Go
 search "Search" .svc
 `,
-      'release.yuhwa': `git release "Releases" {
+      'release.yu': `git release "Releases" {
   commit "init" [tag: v0.1.0]
   branch feature/cart
   commit "cart model"

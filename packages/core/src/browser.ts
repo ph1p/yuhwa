@@ -5,15 +5,18 @@
  * custom element:
  *
  *   <yuhwa-diagram theme="midnight">a -> b -> c</yuhwa-diagram>
- *   <yuhwa-diagram src="docs/arch.yuhwa"></yuhwa-diagram>
+ *   <yuhwa-diagram src="docs/arch.yu"></yuhwa-diagram>
+ *   <yuhwa-diagram src="big.yu" zoom="480px"></yuhwa-diagram>   // pan and zoom
  *   el.source = 'a -> b'   // re-renders
  */
 import { render as renderCore, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
+import { zoomable, zoomHeight } from './zoom.ts';
 
 // everything from the core API; `render` below adds browser defaults (canvas text
 // measuring, auto dark theme). The IIFE build exposes this module as `Yuhwa`.
 export * from './index.ts';
+export { zoomable, zoomHeight, type ZoomOptions, type Zoomer } from './zoom.ts';
 
 const SELECTOR = 'pre > code.language-yuhwa, pre > code.lang-yuhwa, pre.yuhwa, div.yuhwa:not([data-rendered])';
 
@@ -36,7 +39,7 @@ const IMPORT_RE = /^\s*import\s+(?:\{[^}]*\}\s*from\s+)?"([^"]+)"/gm;
 /**
  * Fetches every file that `source` imports, and what those import, so
  * `render` can resolve them synchronously. Paths join against `file` (a URL
- * path such as `/docs/arch.yuhwa`); a file that fails to load is left out and
+ * path such as `/docs/arch.yu`); a file that fails to load is left out and
  * shows up as a diagnostic on its import line.
  */
 export async function fetchImports(
@@ -85,24 +88,32 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
     out.className = 'yuhwa';
     out.dataset.rendered = 'true';
     out.dataset.source = source;
+    let ok = false;
     try {
       const r = render(source, { theme: host.dataset.theme, ...opts });
       out.innerHTML = r.svg;
       fit(out.querySelector('svg'));
       for (const d of r.diagnostics) console.warn(`yuhwa:${d.line}: ${d.message}`);
+      ok = true;
     } catch (e) {
       out.textContent = `yuhwa error: ${(e as Error).message}`;
       out.style.color = 'crimson';
     }
     host.replaceWith(out);
+    // `data-zoom` (optionally a height) on the block: pan and zoom
+    if (ok && host.dataset.zoom !== undefined) zoomable(out, { height: zoomHeight(host.dataset.zoom) });
   });
 }
 
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
-/** <yuhwa-diagram [theme] [src]>source</yuhwa-diagram>; fires `yuhwa:render` with the diagnostics */
+/**
+ * <yuhwa-diagram [theme] [src] [zoom[=height]] [wheel]>source</yuhwa-diagram>;
+ * fires `yuhwa:render` with the diagnostics. `zoom` makes it a pan and zoom
+ * viewer, `wheel` lets the plain mouse wheel zoom it.
+ */
 export class YuhwaDiagram extends Base {
-  static observedAttributes: string[] = ['theme', 'src'];
+  static observedAttributes: string[] = ['theme', 'src', 'zoom', 'wheel'];
   #source: string | null = null;
   #fetched: string | null = null;
   #request = 0;
@@ -161,9 +172,13 @@ export class YuhwaDiagram extends Base {
         file: this.#file,
         resolve: (p) => files[p],
       });
+      (this as any).yuhwaZoom?.destroy();
       this.innerHTML = r.svg;
       fit(this.querySelector('svg'));
-      this.setAttribute('role', 'img');
+      const zoom = this.getAttribute('zoom');
+      // the viewer's buttons cannot live inside role=img
+      this.setAttribute('role', zoom === null ? 'img' : 'group');
+      if (zoom !== null) zoomable(this, { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') });
       // label from `title:` unless the page set its own
       if (!this.hasAttribute('aria-label') || this.dataset.autoLabel) {
         const t = r.diagram.settings.title;

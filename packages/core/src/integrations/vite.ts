@@ -1,17 +1,17 @@
 /**
- * Vite plugin: `import diagram from './arch.yuhwa'` gives the rendered SVG
+ * Vite plugin: `import diagram from './arch.yu'` gives the rendered SVG
  * string, for apps (React, Vue, Svelte ...) and Vite-based docs sites.
  *
  *   import yuhwa from 'yuhwa/vite';
  *   export default defineConfig({ plugins: [yuhwa({ theme: 'midnight' })] });
  *
- *   import svg, { source, darkSvg } from './arch.yuhwa';
+ *   import svg, { source, darkSvg } from './arch.yu';
  *
- * Errors fail the build; imported .yuhwa files are watched.
+ * Errors fail the build; imported .yu files are watched.
  */
 import { readFileSync } from 'node:fs';
 import { diskResolve } from './node.ts';
-import { render } from '../index.ts';
+import { isYuhwaPath, render } from '../index.ts';
 import { errorMessage, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
@@ -33,7 +33,7 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
     enforce: 'pre',
     load(id) {
       const [path] = id.split('?');
-      if (!path.endsWith('.yuhwa')) return null;
+      if (!isYuhwaPath(path)) return null;
       const source = readFileSync(path, 'utf8');
       // light and dark renders share one read per import
       const cache = new Map<string, string | undefined>();
