@@ -153,6 +153,8 @@ interface VNode {
   rExt: number;
   rank: number;
   pos: number; // order-axis centre
+  /** dense index into orderLayers' typed arrays */
+  u: number;
 }
 
 /** mean relative position of each group across all layers: its place among its siblings */
@@ -447,6 +449,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       rExt: horiz ? n.w : n.h,
       rank: rank.get(id)!,
       pos: 0,
+      u: 0,
     });
   }
   const vedges: [string, string, number][] = []; // from, to, weight
@@ -472,7 +475,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const chain: string[] = [];
     for (let r = ru + 1; r < rv; r++) {
       const id = `\u0000${re.idx}:${r}`;
-      vnodes.set(id, { id, real: false, path: common, oExt: 6, rExt: 0, rank: r, pos: 0 });
+      vnodes.set(id, { id, real: false, path: common, oExt: 6, rExt: 0, rank: r, pos: 0, u: 0 });
       vedges.push([prev, id, prev === u ? 1 : 2]);
       chain.push(id);
       prev = id;
@@ -523,31 +526,38 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const off = (widest - span(l)) / 2;
     for (const v of l) v.pos += off;
   }
+  // the order is fixed from here on: resolve neighbours and separations once
+  const toNb = (es: [string, number][]): [VNode, number][] => es.map(([id, w]) => [vnodes.get(id)!, w]);
+  const predNb: [VNode, number][][] = [];
+  const succNb: [VNode, number][][] = [];
+  const bothNb: [VNode, number][][] = [];
+  for (const v of vnodes.values()) {
+    predNb[v.u] = toNb(preds.get(v.id)!);
+    succNb[v.u] = toNb(succs.get(v.id)!);
+    bothNb[v.u] = [...predNb[v.u], ...succNb[v.u]];
+  }
+  const layerSeps = layers.map((layer) => layer.slice(1).map((v, i) => sepOf(layer[i], v)));
+  const reversed = layers.map((_, i) => layers.length - 1 - i);
+  const forward = layers.map((_, i) => i);
   for (let iter = 0; iter < 16; iter++) {
     const mode = iter < 12 ? (iter % 2 === 0 ? 'down' : 'up') : 'both';
-    const order = mode === 'up' ? [...layers].reverse() : layers;
-    for (const layer of order) {
+    const nbs = mode === 'down' ? predNb : mode === 'up' ? succNb : bothNb;
+    for (const r of mode === 'up' ? reversed : forward) {
+      const layer = layers[r];
       if (!layer.length) continue;
       const desired: number[] = [];
       const weights: number[] = [];
       for (const v of layer) {
-        const nb =
-          mode === 'down'
-            ? preds.get(v.id)!
-            : mode === 'up'
-              ? succs.get(v.id)!
-              : [...preds.get(v.id)!, ...succs.get(v.id)!];
         let sw = 0;
         let s = 0;
-        for (const [id, w] of nb) {
-          s += vnodes.get(id)!.pos * w;
+        for (const [u, w] of nbs[v.u]) {
+          s += u.pos * w;
           sw += w;
         }
         desired.push(sw ? s / sw : v.pos);
         weights.push(sw ? sw : 0.25);
       }
-      const seps = layer.slice(1).map((v, i) => sepOf(layer[i], v));
-      const solved = isotonic(desired, weights, seps);
+      const solved = isotonic(desired, weights, layerSeps[r]);
       layer.forEach((v, i) => (v.pos = solved[i]));
     }
   }
@@ -1009,27 +1019,68 @@ function orderLayers(
   succs: Map<string, [string, number][]>,
   attach: Map<string, [string, number]> = new Map(),
 ) {
-  const index = new Map<string, number>();
-  const reindex = () => layers.forEach((l) => l.forEach((v, i) => index.set(v.id, i)));
+  // this loop runs 24 sweeps over every layer: work on dense indices and
+  // typed arrays rather than string-keyed maps
+  const uid = new Map<string, number>();
+  for (const l of layers)
+    for (const v of l) {
+      v.u = uid.size;
+      uid.set(v.id, v.u);
+    }
+  const n = uid.size;
+  const predU: number[][] = new Array(n);
+  const succU: number[][] = new Array(n);
+  for (const [id, u] of uid) {
+    predU[u] = preds.get(id)!.map(([w]) => uid.get(w)!);
+    succU[u] = succs.get(id)!.map(([w]) => uid.get(w)!);
+  }
+  const index = new Int32Array(n);
+  const reindex = (l: VNode[]) => l.forEach((v, i) => (index[v.u] = i));
+  const bary = new Float64Array(n);
+  // which layer each node sits in, so pin only touches pairs in the current one
+  const layerOf = new Int32Array(n);
+  layers.forEach((l, r) => l.forEach((v) => (layerOf[v.u] = r)));
+  const pins: [number, number, number][] = [];
+  for (const [loose, [anchor, side]] of attach) {
+    const lu = uid.get(loose);
+    const au = uid.get(anchor);
+    if (lu !== undefined && au !== undefined) pins.push([lu, au, side]);
+  }
   /** attached nodes ride right after (or before) their partner; repeat so chains follow */
-  const pin = (bary: Map<string, number>) => {
+  const pin = (r: number) => {
     for (let pass = 0; pass < Math.min(attach.size, 8); pass++)
-      for (const [loose, [anchor, side]] of attach)
-        if (bary.has(anchor) && bary.has(loose)) bary.set(loose, bary.get(anchor)! + side * 0.001);
-    return bary;
+      for (const [lu, au, side] of pins) if (layerOf[lu] === r && layerOf[au] === r) bary[lu] = bary[au] + side * 0.001;
   };
 
   // initial: keep declaration order but cluster groups
-  for (const l of layers) sortLayer(l, pin(new Map(l.map((v, i) => [v.id, i]))));
-  reindex();
+  layers.forEach((l, r) => {
+    l.forEach((v, i) => (bary[v.u] = i));
+    pin(r);
+    sortLayer(l, bary);
+    reindex(l);
+  });
 
+  // count strictly crossing edge pairs between adjacent layers in O(E log V):
+  // walk the edges by source (layer order) then target, and a Fenwick tree
+  // over target positions counts earlier edges whose target lies further on
   const crossings = (): number => {
     let c = 0;
     for (let r = 0; r < layers.length - 1; r++) {
-      const es: [number, number][] = [];
-      for (const v of layers[r]) for (const [w] of succs.get(v.id)!) es.push([index.get(v.id)!, index.get(w)!]);
-      for (let i = 0; i < es.length; i++)
-        for (let j = i + 1; j < es.length; j++) if ((es[i][0] - es[j][0]) * (es[i][1] - es[j][1]) < 0) c++;
+      const size = layers[r + 1].length;
+      const tree = new Int32Array(size + 1);
+      let seen = 0;
+      for (const v of layers[r]) {
+        const ts = succU[v.u].map((w) => index[w]);
+        if (ts.length > 1) ts.sort((a, b) => a - b);
+        // edges sharing a source never cross: count them all before adding any
+        for (const t of ts) {
+          let le = 0;
+          for (let i = t + 1; i > 0; i -= i & -i) le += tree[i];
+          c += seen - le;
+        }
+        for (const t of ts) for (let i = t + 1; i <= size; i += i & -i) tree[i]++;
+        seen += ts.length;
+      }
     }
     return c;
   };
@@ -1037,22 +1088,19 @@ function orderLayers(
   let bestC = crossings();
   for (let iter = 0; iter < 24 && bestC > 0; iter++) {
     const down = iter % 2 === 0;
-    const range = down
-      ? layers.map((_, i) => i).slice(1)
-      : layers
-          .map((_, i) => i)
-          .reverse()
-          .slice(1);
-    for (const r of range) {
+    const nbs = down ? predU : succU;
+    for (let k = 1; k < layers.length; k++) {
+      const r = down ? k : layers.length - 1 - k;
       const layer = layers[r];
-      const bary = new Map<string, number>();
       for (const v of layer) {
-        const nb = down ? preds.get(v.id)! : succs.get(v.id)!;
-        const ps = nb.map(([id]) => index.get(id)!);
-        bary.set(v.id, ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : index.get(v.id)!);
+        const nb = nbs[v.u];
+        let s = 0;
+        for (const w of nb) s += index[w];
+        bary[v.u] = nb.length ? s / nb.length : index[v.u];
       }
-      sortLayer(layer, pin(bary));
-      layer.forEach((v, i) => index.set(v.id, i));
+      pin(r);
+      sortLayer(layer, bary);
+      reindex(layer);
     }
     const c = crossings();
     if (c < bestC) {
@@ -1092,37 +1140,44 @@ function alignGroupOrder(layers: VNode[][]) {
   for (let r = 0; r < layers.length; r++) layers[r] = reorder(layers[r], 0);
 }
 
-/** Sort a layer by barycentre while keeping members of each group contiguous. */
-function sortLayer(layer: VNode[], bary: Map<string, number>) {
+/** Sort a layer by barycentre (indexed by `VNode.u`) while keeping members of each group contiguous. */
+function sortLayer(layer: VNode[], bary: Float64Array) {
+  // decorate once so the comparator does no map lookups or allocation
+  if (layer.every((v) => !v.path.length)) {
+    const keyed = layer.map((v, orig) => ({ v, orig, b: bary[v.u] }));
+    keyed.sort((ka, kb) => ka.b - kb.b || ka.orig - kb.orig);
+    keyed.forEach((k, i) => (layer[i] = k.v));
+    return;
+  }
   const groupAvg = new Map<string, number>();
   const sums = new Map<string, [number, number]>();
   for (const v of layer)
     for (const g of v.path) {
       const s = sums.get(g) ?? [0, 0];
-      s[0] += bary.get(v.id)!;
+      s[0] += bary[v.u];
       s[1]++;
       sums.set(g, s);
     }
   for (const [g, [s, c]] of sums) groupAvg.set(g, s / c);
-  const key = (v: VNode) => ({
+  const keyed = layer.map((v, orig) => ({
+    v,
+    orig,
     ent: [...v.path, v.id],
-    val: [...v.path.map((g) => groupAvg.get(g)!), bary.get(v.id)!],
-  });
-  const keys = new Map(layer.map((v) => [v.id, key(v)]));
-  const orig = new Map(layer.map((v, i) => [v.id, i]));
-  layer.sort((a, b) => {
-    const ka = keys.get(a.id)!;
-    const kb = keys.get(b.id)!;
-    for (let i = 0; i < Math.max(ka.ent.length, kb.ent.length); i++) {
+    val: [...v.path.map((g) => groupAvg.get(g)!), bary[v.u]],
+  }));
+  keyed.sort((ka, kb) => {
+    const n = Math.max(ka.ent.length, kb.ent.length);
+    for (let i = 0; i < n; i++) {
       if (ka.ent[i] === kb.ent[i]) continue;
       const va = ka.val[i] ?? 0;
       const vb = kb.val[i] ?? 0;
       if (va !== vb) return va - vb;
       // tie: keep stable by first appearance of the entity
-      return orig.get(a.id)! - orig.get(b.id)!;
+      return ka.orig - kb.orig;
     }
-    return orig.get(a.id)! - orig.get(b.id)!;
+    return ka.orig - kb.orig;
   });
+  keyed.forEach((k, i) => (layer[i] = k.v));
 }
 
 /**
