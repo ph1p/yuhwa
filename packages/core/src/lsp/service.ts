@@ -905,6 +905,7 @@ export class YuhwaService {
     const t = lex(name).tokens;
     if (t.length !== 1 || t[0].end !== name.length || t[0].kind !== (isClass ? 'class' : 'ident') || name[0] === '$')
       return { error: `"${newName}" is not a valid ${isClass ? 'class name' : 'id'}` };
+    if (HEAD_KEYWORDS.has(name) || PANELS.has(name)) return { error: `"${name}" is a keyword` };
     if (name !== o.key && a.kinds.has(name)) return { error: `"${name}" already exists` };
     return a.occ.filter((x) => x.key === o.key).map((x) => ({ range: range(x.line, x.start, x.end), newText: name }));
   }

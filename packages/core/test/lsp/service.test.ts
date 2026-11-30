@@ -372,3 +372,12 @@ test('export-prefixed statements complete props like their plain form', () => {
   }
   assert.ok(labels('export theme t []\n').includes('base'));
 });
+
+test('rename refuses statement keywords and panel names', () => {
+  const s = new YuhwaService();
+  for (const name of ['group', 'export', 'theme', 'timeline'])
+    assert.deepEqual(s.rename('a [color: red]\na -> b\n', { line: 0, character: 0 }, name), {
+      error: `"${name}" is a keyword`,
+    });
+  assert.ok(Array.isArray(s.rename('a\n', { line: 0, character: 0 }, 'groups')));
+});
