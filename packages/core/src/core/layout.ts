@@ -103,8 +103,12 @@ export function textBlock(
   const letterSpacing = caps ? fontSize * 0.1 : 0;
   const subSize = Math.round(fontSize * 0.82 * 10) / 10;
   // lines keep their markup and case; render applies both
-  const labelW = (l: string) => richW(l, fontSize, weight, theme.mono, measure, caps, letterSpacing);
-  const subW = (l: string) => richW(l, subSize, 400, theme.mono, measure);
+  const memo = (w: (l: string) => number) => {
+    const seen = new Map<string, number>();
+    return (l: string) => seen.get(l) ?? (seen.set(l, w(l)), seen.get(l)!);
+  };
+  const labelW = memo((l) => richW(l, fontSize, weight, theme.mono, measure, caps, letterSpacing));
+  const subW = memo((l) => richW(l, subSize, 400, theme.mono, measure));
   const lines = wrapText(label, maxWidth, labelW);
   const subLines = sub ? wrapText(sub, maxWidth, subW) : [];
   // a `{size: …}` span makes every line of its block that tall
