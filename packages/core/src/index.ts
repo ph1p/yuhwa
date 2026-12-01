@@ -92,26 +92,29 @@ export function render(input: string | DiagramJSON, opts: Options = {}): Result 
 
 export {
   parse,
-  parseProps,
-  serializeProps,
-  onlyColor,
-  setLineProp,
-  setTrailingProp,
-  splitTrailingProps,
   joinPath,
   isYuhwaPath,
   KNOWN_SETTINGS,
   SETTING_HELP,
   SETTING_VALUES,
   PANELS,
+  type ParseOptions,
+} from './core/parse.ts';
+export {
+  parseProps,
+  serializeProps,
+  onlyColor,
+  setLineProp,
+  setTrailingProp,
+  splitTrailingProps,
   lex,
   blockBraces,
-  type ParseOptions,
   type Tok,
   type TokKind,
   type LexedLine,
-} from './core/parse.ts';
-export { layout, GRID } from './core/layout.ts';
+} from './core/lex.ts';
+export { layout } from './core/layout.ts';
+export { GRID } from './core/order.ts';
 export { renderSvg } from './core/render.ts';
 export {
   THEMES,

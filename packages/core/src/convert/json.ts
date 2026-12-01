@@ -15,7 +15,7 @@
  *
  * Any key that is not structural is a prop. Settings may also go in "settings".
  */
-import { quote, serializeProps } from '../core/parse.ts';
+import { quote, serializeProps } from '../core/lex.ts';
 
 type Scalar = string | number | boolean;
 type PropBag = Record<string, unknown>;

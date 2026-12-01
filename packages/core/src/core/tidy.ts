@@ -4,7 +4,7 @@
  * components, and edges written twice. A file that draws nothing is a library
  * for importers, so its definitions count as used.
  */
-import { lex, type Tok } from './parse.ts';
+import { lex, type Tok } from './lex.ts';
 import type { Diagnostic, Diagram } from './types.ts';
 
 /** `toks`: per-line tokens the caller already has; an empty line entry is lexed here */

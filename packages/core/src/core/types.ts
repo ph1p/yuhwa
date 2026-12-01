@@ -1,6 +1,6 @@
 import type { PanelCtx } from './plugin.ts';
 import type { Theme } from './theme.ts';
-import type { TextBlock } from './layout.ts';
+import type { TextBlock } from './metrics.ts';
 export type Direction = 'right' | 'down' | 'left' | 'up';
 export type Curve = 'smooth' | 'orthogonal' | 'straight';
 export type Side = 'top' | 'right' | 'bottom' | 'left';

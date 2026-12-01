@@ -50,8 +50,8 @@ Anything that resolves the plain package, such as the docs build or `node` witho
 `render()` in `index.ts` runs these steps in order:
 
 1. `toSource`: detects Mermaid or JSON input and converts it with `convert/`.
-2. `parse`: `core/parse.ts` turns the source into a `Diagram`.
-3. `layout`: `core/layout.ts` produces a `Layout`, and `core/route.ts` routes the edges.
+2. `parse`: `core/parse.ts` turns the source into a `Diagram`. The lexer and prop reader live in `core/lex.ts`, imports in `core/merge.ts`, edge and layout lines in `core/statements.ts`.
+3. `layout`: `core/layout.ts` produces a `Layout`, and `core/route.ts` routes the edges. Ranking and layer order live in `core/order.ts`; group frames, bounds and panels in `core/bounds.ts`; shared sizes in `core/metrics.ts`.
 4. `renderSvg`: `core/render.ts` draws the SVG.
 
 It never throws. Every problem becomes an entry in `diagnostics` with a line,

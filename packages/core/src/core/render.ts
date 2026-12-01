@@ -2,7 +2,9 @@ import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout } from '
 import { shapePath, shapeDetail, textOffset } from './shapes.ts';
 import { effectiveProps, resolvePanelStyle, size, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
-import { GRID, GROUP_PAD, PANEL_PAD, groupFont, titleBlock } from './layout.ts';
+import { GRID } from './order.ts';
+import { GROUP_PAD, titleBlock } from './metrics.ts';
+import { PANEL_PAD, groupFont } from './bounds.ts';
 import { renderCard } from './card.ts';
 import {
   type InkColors,
