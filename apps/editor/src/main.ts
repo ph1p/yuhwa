@@ -47,6 +47,7 @@ import { attachLsp } from './lsp.ts';
 import { enterEdit, closeIndent, shiftLines, type KeyEdit } from 'yuhwa/lsp';
 import { Drags, midHandles, type Move } from './drag.ts';
 import { FONT_SUGGESTIONS, available, shownFont } from './fonts.ts';
+import { spacingPaths, type Spacing } from './spacing.ts';
 
 // ---- dom ----------------------------------------------------------------------
 
@@ -97,6 +98,8 @@ let source = '';
 let diagram: Diagram;
 let L: Layout;
 let selection: Sel = null;
+/** the spacing field under the pointer or in focus: its spaces are shaded on the canvas */
+let spacing: Spacing | null = null;
 let zoom = 0; // 0 = fit
 let frozen: { viewBox: string; w: number; h: number } | null = null;
 let undoStack: string[] = [];
@@ -422,7 +425,7 @@ let accentColor = '';
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => (accentColor = ''));
 
 function drawOverlay(svg: SVGSVGElement) {
-  if (!selection) {
+  if (!selection && !spacing) {
     return;
   }
   const g = el('g', { class: 'overlay' });
@@ -430,6 +433,30 @@ function drawOverlay(svg: SVGSVGElement) {
   const k = L.bounds.w / (svg.width.baseVal.value || L.bounds.w);
   const accent = (accentColor ||=
     getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2563eb');
+  if (spacing) {
+    const pad = Number(diagram.settings.padding ?? 24);
+    // a group's gap also spaces its ranks
+    const kinds: Spacing[] =
+      spacing.kind === 'gap' && spacing.group ? [spacing, { ...spacing, kind: 'rank-gap' }] : [spacing];
+    for (const d of kinds.flatMap((s) => spacingPaths(L, s, pad))) {
+      g.append(
+        el('path', {
+          d,
+          'fill-rule': 'evenodd',
+          fill: accent,
+          'fill-opacity': 0.22,
+          stroke: accent,
+          'stroke-width': k,
+          'stroke-dasharray': `${3 * k} ${2 * k}`,
+          'pointer-events': 'none',
+        }),
+      );
+    }
+  }
+  if (!selection) {
+    svg.append(g);
+    return;
+  }
   const outline = (b: { x: number; y: number; w: number; h: number }, pad: number, rx: number) =>
     g.append(
       el('rect', {
@@ -639,15 +666,34 @@ function inheritedGap(parent: string | undefined): string {
   return `${diagram.settings.gap ?? '36'} from diagram`;
 }
 
-/** a hover note on a field */
-function tipped(el: HTMLElement, note: string): HTMLElement {
-  el.title = note.replace(/`/g, '');
-  return el;
+/** under the inspector title: what the fields below apply to */
+function scope(text: string): HTMLElement {
+  const p = document.createElement('p');
+  p.className = 'scope';
+  p.textContent = text;
+  return p;
 }
 
-/** a diagram setting's field, with what the setting does as its hover note */
+/** shade the spaces a field controls on the canvas while it is hovered or focused */
+function shades(field: HTMLElement, s: Spacing): HTMLElement {
+  const show = (on: boolean) => {
+    spacing = on ? s : null;
+    const svg = svgEl();
+    if (svg) {
+      svg.querySelector(':scope > .overlay')?.remove();
+      drawOverlay(svg);
+    }
+  };
+  field.addEventListener('mouseenter', () => show(true));
+  field.addEventListener('mouseleave', () => show(field.contains(document.activeElement)));
+  field.addEventListener('focusin', () => show(true));
+  field.addEventListener('focusout', () => show(false));
+  return field;
+}
+
+/** a diagram setting's field: an ⓘ note on what it does */
 function help(key: string, el: HTMLElement): HTMLElement {
-  return tipped(el, `${SETTING_HELP[key]} (whole diagram)`);
+  return explained(el, SETTING_HELP[key]?.replace(/`/g, ''));
 }
 
 function textField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
@@ -1085,7 +1131,10 @@ function renderSettings() {
   const head = document.createElement('div');
   head.className = 'title';
   head.innerHTML = '<small>diagram</small>settings';
-  inspector.append(head);
+  inspector.append(
+    head,
+    scope('Whole diagram. Groups, nodes and edges can override some of these with their own props.'),
+  );
   section(
     'Text',
     textField('title', s.title ?? '', set('title')),
@@ -1110,13 +1159,18 @@ function renderSettings() {
     select('direction', ['', 'right', 'down', 'left', 'up'], s.direction ?? '', set('direction')),
     select('curve', CURVES, s.curve ?? '', set('curve')),
     select('merge', ['', ...SETTING_VALUES.merge], s.merge ?? '', set('merge')),
-    help('gap', numberField('node gap', s.gap ?? '', set('gap'), '36')),
+    shades(help('gap', numberField('node gap', s.gap ?? '', set('gap'), '36')), { kind: 'gap' }),
     // a rank is a column when the flow runs sideways, a row when it runs down or up
-    help('rank-gap', numberField(vertical ? 'row gap' : 'column gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto')),
-    help('padding', numberField('padding', s.padding ?? '', set('padding'), '24')),
+    shades(
+      help('rank-gap', numberField(vertical ? 'row gap' : 'column gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto')),
+      { kind: 'rank-gap' },
+    ),
+    shades(help('padding', numberField('padding', s.padding ?? '', set('padding'), '24')), { kind: 'padding' }),
     help('wrap', numberField('wrap', s.wrap ?? '', set('wrap'), 'off')),
     help('panels', select('panels', ['', 'row', 'column', 'grid', 'wrap'], s.panels ?? '', set('panels'))),
-    help('panel-gap', numberField('panel gap', s['panel-gap'] ?? '', set('panel-gap'), '48')),
+    shades(help('panel-gap', numberField('panel gap', s['panel-gap'] ?? '', set('panel-gap'), '48')), {
+      kind: 'panel-gap',
+    }),
     toggle('grid', !!s.grid && s.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
   );
   inspector.append(hint(SETTING_HINT));
@@ -1146,7 +1200,10 @@ function renderInspector() {
   );
   clear.title = 'deselect (Esc)';
   title.append(kind, name, del, clear);
-  inspector.append(title);
+  inspector.append(
+    title,
+    scope(`Only this ${sel.kind}. Empty fields fall back to its classes, then the diagram settings.`),
+  );
   const target = { kind: sel.kind, id: sel.id };
   const set = (key: string) => (v: string) => commit(setProp(source, target, key, v || null));
   const flag = (key: string, props: Record<string, string>) =>
@@ -1354,13 +1411,19 @@ function renderInspector() {
       'Layout',
       ...arrange(g.props, {}, true),
       // this group only; empty takes the parent group's value, then the diagram's
-      tipped(
-        numberField('gap', v('gap'), set('gap'), inheritedGap(g.parent)),
-        "space between this group's members, px. Empty: the parent group's gap, else the diagram's",
+      shades(
+        explained(
+          numberField('gap', v('gap'), set('gap'), inheritedGap(g.parent)),
+          "Space between this group's members and between its ranks, px. Only this group. Empty: the parent group's gap, else the diagram's node gap.",
+        ),
+        { kind: 'gap', group: sel.id },
       ),
-      tipped(
-        textField('padding', v('padding'), set('padding'), '18, or y x, or top right bottom left'),
-        "space inside this group's border, px, like CSS: all, y x, top x bottom, or top right bottom left",
+      shades(
+        explained(
+          textField('padding', v('padding'), set('padding'), '18, or y x, or top right bottom left'),
+          "Space inside this group's border, px, like CSS: all, y x, top x bottom, or top right bottom left. Only this group.",
+        ),
+        { kind: 'padding', group: sel.id },
       ),
     );
   }
