@@ -61,10 +61,10 @@ export function spacingPaths(L: Layout, s: Spacing, diagramPadding: number): str
   if (s.kind === 'gap') {
     // between neighbours in one rank
     const out: string[] = [];
-    for (const a of members) {
-      const next = members
-        .filter((b) => b !== a && overlap(a, b) && b[op] >= a[op] + a[ol])
-        .sort((x, y) => x[op] - y[op])[0];
+    const sorted = [...members].sort((x, y) => x[op] - y[op]);
+    for (const [i, a] of sorted.entries()) {
+      // the nearest node after this one that shares its rank
+      const next = sorted.slice(i + 1).find((b) => overlap(a, b) && b[op] >= a[op] + a[ol]);
       if (next) {
         const r0 = Math.max(a[rp], next[rp]);
         const r1 = Math.min(a[rp] + a[rl], next[rp] + next[rl]);
@@ -75,6 +75,9 @@ export function spacingPaths(L: Layout, s: Spacing, diagramPadding: number): str
   }
 
   // rank-gap: between the ranks, across the whole width of the members
+  if (!members.length) {
+    return [];
+  }
   const spans = members.map((n) => [n[rp], n[rp] + n[rl]] as const).sort((a, b) => a[0] - b[0]);
   const ranks: [number, number][] = [];
   for (const [a, b] of spans) {
@@ -84,9 +87,6 @@ export function spacingPaths(L: Layout, s: Spacing, diagramPadding: number): str
     } else {
       ranks.push([a, b]);
     }
-  }
-  if (!members.length) {
-    return [];
   }
   const o0 = Math.min(...members.map((n) => n[op]));
   const o1 = Math.max(...members.map((n) => n[op] + n[ol]));

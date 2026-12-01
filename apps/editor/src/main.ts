@@ -32,6 +32,7 @@ import {
   ENUMS,
   ALIGN_SIDES,
   SETTING_HELP,
+  groupProp,
   SETTING_VALUES,
   type Diagram,
   type Layout,
@@ -656,14 +657,8 @@ function input(value: string, onChange: (v: string) => void, type = 'text', plac
 
 /** what an empty group `gap` falls back to, and where it comes from */
 function inheritedGap(parent: string | undefined): string {
-  for (let id = parent, n = 0; id && n < 50; n++) {
-    const p = diagram.groups.get(id);
-    if (p?.props.gap) {
-      return `${p.props.gap} from ${id}`;
-    }
-    id = p?.parent;
-  }
-  return `${diagram.settings.gap ?? '36'} from diagram`;
+  const p = groupProp(diagram, parent, 'gap');
+  return p ? `${p.value} from ${p.group}` : `${diagram.settings.gap ?? '36'} from diagram`;
 }
 
 /** under the inspector title: what the fields below apply to */

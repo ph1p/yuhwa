@@ -65,7 +65,7 @@ export function autoSide(box: Box, target: Point, other: Box | null, dir: Direct
   return dy >= 0 ? 'bottom' : 'top';
 }
 
-const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+export const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 
 /** Facing side on the other axis, e.g. right -> top/bottom towards the target. */
 function altSide(box: Box, target: Point, s: Side): Side {
@@ -176,7 +176,8 @@ const MERGE_ENDS: Record<string, [boolean, boolean]> = {
 };
 
 /** the side a node's edges leave by when they follow the layout direction */
-const FORWARD: Record<Direction, Side> = { right: 'right', down: 'bottom', left: 'left', up: 'top' };
+/** the side a node's edges leave by in each direction */
+export const FORWARD: Record<Direction, Side> = { right: 'right', down: 'bottom', left: 'left', up: 'top' };
 
 /** whether `b` lies wholly past `a` in the layout direction */
 function ahead(a: Box, b: Box, dir: Direction): boolean {
@@ -458,8 +459,6 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   const caption = it.e.props.caption;
   const branch = it.e.label || caption ? sample(geo) : undefined;
   const [tail, head] = it.merged;
-  const ownTail = !tail || tail.lead === it;
-  const ownHead = !head || head.lead === it;
   const trunkStart = tail?.lead === it;
   const trunkEnd = head?.lead === it;
   if (trunkStart) {
@@ -515,11 +514,11 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   const hl = headSize(style.width);
   const endDir = endDirection(geo, 'end');
   const startDir = endDirection(geo, 'start');
-  if (it.headKind !== 'none' && ownHead) {
+  if (it.headKind !== 'none' && (!head || trunkEnd)) {
     heads.push({ at: E, angle: Math.atan2(endDir.y, endDir.x), kind: it.headKind });
     trim(geo, 'end', trimFor(it.headKind, hl, style.width));
   }
-  if (it.tailKind !== 'none' && ownTail) {
+  if (it.tailKind !== 'none' && (!tail || trunkStart)) {
     heads.push({ at: S, angle: Math.atan2(startDir.y, startDir.x), kind: it.tailKind });
     trim(geo, 'start', trimFor(it.tailKind, hl, style.width));
   }

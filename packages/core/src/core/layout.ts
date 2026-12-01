@@ -13,6 +13,7 @@ import type {
   PanelHandle,
   Point,
   Curve,
+  Side,
 } from './types.ts';
 import { bool, fontStack, getTheme, resolveColor, type Theme } from './theme.ts';
 import { approxMeasure, type Measure } from './measure.ts';
@@ -34,8 +35,7 @@ import {
   groupPadding,
   groupPath,
 } from './style.ts';
-export { groupPath };
-import { routeEdges, type EdgeEnd } from './route.ts';
+import { routeEdges, FORWARD, OPPOSITE, type EdgeEnd } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
 import { lineHeight as linesHeight, parseInline, richW, segsW, splitWords } from './inline.ts';
 import { registry, type PanelCtx } from './plugin.ts';
@@ -69,6 +69,28 @@ function frameOf(pads: Map<string, Pad>, path: string[]): Pad {
     out.left += p.left;
   }
   return out;
+}
+
+/** how many outer groups two group paths share */
+function commonDepth(a: string[], b: string[]): number {
+  let c = 0;
+  while (c < a.length && c < b.length && a[c] === b[c]) {
+    c++;
+  }
+  return c;
+}
+
+/** these nodes bucketed by rank */
+function nodesByRank(ids: string[], nodes: Map<string, LaidNode>, rank: Map<string, number>): LaidNode[][] {
+  const out = new Map<number, LaidNode[]>();
+  for (const id of ids) {
+    const n = nodes.get(id);
+    if (n) {
+      const r = rank.get(id)!;
+      out.get(r)?.push(n) ?? out.set(r, [n]);
+    }
+  }
+  return [...out.values()];
 }
 
 export interface TextBlock {
@@ -625,26 +647,18 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   // each group's padding, and how much of it lies on each end of the order and rank axes
   const pads = new Map([...d.groups.keys()].map((g) => [g, groupPadding(d, g, GROUP_PAD)]));
   const gaps = new Map([...d.groups.keys()].map((g) => [g, groupGap(d, g, gap)]));
+  const padOn = (g: string, side: Side) => pads.get(g)![side] + (side === 'top' ? GROUP_HEADER : 0);
   const inset = {
     // the order axis runs top to bottom in a horizontal diagram (header first), else left to right
-    low: (g: string) => (horiz ? pads.get(g)!.top + GROUP_HEADER : pads.get(g)!.left),
-    high: (g: string) => (horiz ? pads.get(g)!.bottom : pads.get(g)!.right),
+    low: (g: string) => padOn(g, horiz ? 'top' : 'left'),
+    high: (g: string) => padOn(g, horiz ? 'bottom' : 'right'),
     // rank 0 sits on the side the diagram flows from
-    start: (g: string) => {
-      const p = pads.get(g)!;
-      return dir === 'right' ? p.left : dir === 'left' ? p.right : dir === 'down' ? p.top + GROUP_HEADER : p.bottom;
-    },
-    end: (g: string) => {
-      const p = pads.get(g)!;
-      return dir === 'right' ? p.right : dir === 'left' ? p.left : dir === 'down' ? p.bottom : p.top + GROUP_HEADER;
-    },
+    start: (g: string) => padOn(g, OPPOSITE[FORWARD[dir]]),
+    end: (g: string) => padOn(g, FORWARD[dir]),
   };
   const sum = (gs: string[], f: (g: string) => number) => gs.reduce((t, g) => t + f(g), 0);
   const sepOf = (a: VNode, b: VNode): number => {
-    let c = 0;
-    while (c < a.path.length && c < b.path.length && a.path[c] === b.path[c]) {
-      c++;
-    }
+    const c = commonDepth(a.path, b.path);
     const leave = a.path.slice(c);
     const enter = b.path.slice(c);
     const extra = sum(leave, inset.high) + sum(enter, inset.low) + (leave.length + enter.length > 0 ? 10 : 0);
@@ -769,18 +783,15 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   // own edges cross (an arrow keeps 20px); any other edge keeps the rank gap
   const crossing: number[] = new Array(layers.length).fill(-1);
   const anyEdge: boolean[] = new Array(layers.length).fill(false);
+  const ownGap = new Map([...d.groups.keys()].map((g) => [g, groupGap(d, g, NaN)]));
   for (const e of d.edges) {
     const [a, b] = [rank.get(e.from), rank.get(e.to)];
     if (a === undefined || b === undefined || a === b) {
       continue;
     }
-    const pa = groupPath(d, nodes.get(e.from)!.decl.group);
-    const pb = groupPath(d, nodes.get(e.to)!.decl.group);
-    let c = 0;
-    while (c < pa.length && pa[c] === pb[c]) {
-      c++;
-    }
-    const own = c ? groupGap(d, pa[c - 1], NaN) : NaN;
+    const pa = vnodes.get(e.from)!.path;
+    const c = commonDepth(pa, vnodes.get(e.to)!.path);
+    const own = c ? ownGap.get(pa[c - 1])! : NaN;
     const want = Number.isNaN(own) ? baseRankGap : Math.max(own, 20);
     for (let r = Math.min(a, b); r < Math.max(a, b); r++) {
       crossing[r] = Math.max(crossing[r], want);
@@ -833,7 +844,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   }
 
   // normalise so the auto layout starts near the origin
-  const frames = new Map([...nodes.values()].map((n) => [n.id, frameOf(pads, groupPath(d, n.decl.group))]));
+  const frames = new Map([...nodes.values()].map((n) => [n.id, frameOf(pads, vnodes.get(n.id)!.path)]));
   let minX = Infinity;
   let minY = Infinity;
   for (const n of nodes.values()) {
@@ -1282,16 +1293,8 @@ function rows(units: VNode[][]): VNode[][] {
 /** `align top a b` in a down diagram: the nodes of one rank share their top edge */
 function alignInRank(aligns: Align[], nodes: Map<string, LaidNode>, rank: Map<string, number>): void {
   for (const { side, ids } of aligns) {
-    const byRank = new Map<number, LaidNode[]>();
-    for (const id of ids) {
-      const n = nodes.get(id);
-      if (n) {
-        const r = rank.get(id)!;
-        byRank.get(r)?.push(n) ?? byRank.set(r, [n]);
-      }
-    }
     const [key, len] = side === 'top' || side === 'bottom' ? (['y', 'h'] as const) : (['x', 'w'] as const);
-    for (const ns of byRank.values()) {
+    for (const ns of nodesByRank(ids, nodes, rank)) {
       if (side === 'top' || side === 'left') {
         const lo = Math.min(...ns.map((n) => n[key]));
         ns.forEach((n) => (n[key] = lo));
@@ -1687,24 +1690,22 @@ function keepGroupLayout(
   rankAligns: Align[],
 ): void {
   const [pos, len] = horiz ? (['y', 'h'] as const) : (['x', 'w'] as const);
-  const byRank = (ids: string[]) => {
-    const out = new Map<number, LaidNode[]>();
-    for (const id of ids) {
-      const n = nodes.get(id);
-      if (n) {
-        const r = rank.get(id)!;
-        out.get(r)?.push(n) ?? out.set(r, [n]);
-      }
+  const byRank = (ids: string[]) => nodesByRank(ids, nodes, rank).map((ns) => ns.sort((a, b) => a[pos] - b[pos]));
+  const members = new Map<string, string[]>();
+  for (const n of nodes.values()) {
+    if (n.decl.group) {
+      members.get(n.decl.group)?.push(n.id) ?? members.set(n.decl.group, [n.id]);
     }
-    return [...out.values()].map((ns) => ns.sort((a, b) => a[pos] - b[pos]));
-  };
-  for (const gid of d.groups.keys()) {
-    const gap = groupGap(d, gid, NaN);
-    const members = [...nodes.values()].filter((n) => n.decl.group === gid);
-    if (Number.isNaN(gap) || !members.some((n) => n.pinned)) {
+  }
+  for (const [gid, ids] of members) {
+    if (!ids.some((id) => nodes.get(id)!.pinned)) {
       continue;
     }
-    for (const ns of byRank(members.map((n) => n.id))) {
+    const gap = groupGap(d, gid, NaN);
+    if (Number.isNaN(gap)) {
+      continue;
+    }
+    for (const ns of byRank(ids)) {
       ns.forEach((n, i) => i && (n[pos] = ns[i - 1][pos] + ns[i - 1][len] + gap));
     }
   }
@@ -1795,10 +1796,7 @@ function fitGroupHead(
     // group's own ancestors will wrap it too: pad per level on either side
     const own = groupPath(d, gid);
     const padded = (b: Box, path: string[], self: number) => {
-      let c = 0;
-      while (c < path.length && path[c] === own[c]) {
-        c++;
-      }
+      const c = commonDepth(path, own);
       const levels = [...path.slice(c, path.length - self), ...own.slice(c, own.length - 1)];
       const pad = levels.reduce((t, l) => {
         const p = groupPadding(d, l, GROUP_PAD);
@@ -1807,8 +1805,9 @@ function fitGroupHead(
       others.push({ x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad });
     };
     for (const n of nodes.values()) {
-      if (!inside(n.decl.group)) {
-        padded(n, groupPath(d, n.decl.group), 0);
+      const path = groupPath(d, n.decl.group);
+      if (!path.includes(gid)) {
+        padded(n, path, 0);
       }
     }
     // a laid group's box already holds its own padding

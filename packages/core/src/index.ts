@@ -111,7 +111,7 @@ export {
   type TokKind,
   type LexedLine,
 } from './core/parse.ts';
-export { layout, groupPath, GRID } from './core/layout.ts';
+export { layout, GRID } from './core/layout.ts';
 export { renderSvg } from './core/render.ts';
 export {
   THEMES,
@@ -125,7 +125,7 @@ export {
 } from './core/theme.ts';
 export { SHAPES, portOn } from './core/shapes.ts';
 export { ALIGN_SIDES } from './core/align.ts';
-export { dashFor, lineStyle, type LineStyle } from './core/style.ts';
+export { dashFor, lineStyle, groupPath, groupProp, type LineStyle } from './core/style.ts';
 export {
   formatLayout,
   writeLayout,

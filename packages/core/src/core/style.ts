@@ -123,14 +123,19 @@ export function groupPath(d: Diagram, groupId: string | undefined): string[] {
 
 /** a prop a node takes from itself (or its classes), else from its innermost group that sets it */
 export function inheritedProp(d: Diagram, n: NodeDecl, key: string): string | undefined {
-  const own = effectiveProps(d, n)[key];
-  if (own !== undefined) {
-    return own;
-  }
-  for (const g of groupPath(d, n.group).reverse()) {
-    const v = effectiveProps(d, d.groups.get(g)!)[key];
-    if (v !== undefined) {
-      return v;
+  return effectiveProps(d, n)[key] ?? groupProp(d, n.group, key)?.value;
+}
+
+/** the innermost group from `gid` outward that sets `key`, with its value */
+export function groupProp(
+  d: Diagram,
+  gid: string | undefined,
+  key: string,
+): { group: string; value: string } | undefined {
+  for (const g of groupPath(d, gid).reverse()) {
+    const value = effectiveProps(d, d.groups.get(g)!)[key];
+    if (value !== undefined) {
+      return { group: g, value };
     }
   }
 }
@@ -176,13 +181,8 @@ export function groupPadding(d: Diagram, gid: string, fallback: number): Pad {
 
 /** the `gap` between a group's members: its own, else the nearest enclosing group's, else `fallback` */
 export function groupGap(d: Diagram, gid: string | undefined, fallback: number): number {
-  for (const g of groupPath(d, gid).reverse()) {
-    const v = effectiveProps(d, d.groups.get(g)!).gap;
-    if (v !== undefined) {
-      return size(v, fallback);
-    }
-  }
-  return fallback;
+  const own = groupProp(d, gid, 'gap');
+  return own ? size(own.value, fallback) : fallback;
 }
 
 /** the `stroke-dasharray` of a line style at a stroke width; null for solid */
