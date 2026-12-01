@@ -307,6 +307,9 @@ function propInfo(key: string, panel?: string): string {
   if (COLORS.includes(key)) {
     return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
   }
+  if (key === 'padding') {
+    return '1 to 4 numbers like CSS: all sides, y x, top x bottom, or top right bottom left';
+  }
   return 'text';
 }
 

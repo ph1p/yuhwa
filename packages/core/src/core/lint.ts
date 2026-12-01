@@ -7,6 +7,7 @@ import type { Diagram, NodeDecl, Props } from './types.ts';
 import { ALIGN_SIDES_HINT, alignProps } from './align.ts';
 import type { PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
+import { parsePadding } from './style.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
 import { LINE_STYLES, effectiveProps } from './style.ts';
 import { table } from './guard.ts';
@@ -104,6 +105,8 @@ export const GROUP_PROPS: string[] = [
   'caps',
   'align',
   'merge',
+  'gap',
+  'padding',
 ];
 
 /** frame props every panel takes, next to the plugin's own */
@@ -199,6 +202,7 @@ export const NUMBERS: string[] = [
   'body-size',
   'body-weight',
   'line-height',
+  'gap',
 ];
 
 function distance(a: string, b: string): number {
@@ -270,6 +274,8 @@ function checkProps(
       warn(line, `${k} expects true or false, got "${v}"`);
     } else if (NUMBERS.includes(k) && !(parseFloat(v) >= 0 && Number.isFinite(parseFloat(v)))) {
       warn(line, `${k} expects a number of 0 or more, got "${v}"`);
+    } else if (k === 'padding' && !parsePadding(v)) {
+      warn(line, `padding expects 1 to 4 numbers of 0 or more, like CSS (top right bottom left), got "${v}"`);
     } else if (k === 'link' && !isSafeLink(v)) {
       warn(line, `link "${v}" is not rendered: use http(s), mailto, an #anchor or a relative path`);
     }

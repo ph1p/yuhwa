@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, layout, render } from '../src/index.ts';
 import { readFileSync } from 'node:fs';
+import type { Box } from '../src/index.ts';
 
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -223,4 +224,121 @@ test('align top or bottom in a down diagram puts nodes in one rank', () => {
   const bottom = (id: string) => L.nodes.get(id)!.y + L.nodes.get(id)!.h;
   assert.equal(bottom('b'), bottom('d'));
   assert.equal(bottom('d'), bottom('x'));
+});
+
+const inset = (src: string, gid = 'g') => {
+  const L = layout(parse(src));
+  const g = L.groups.find((x) => x.id === gid)!;
+  const ns = [...L.nodes.values()].filter((n) => ['a', 'b'].includes(n.id));
+  const x0 = Math.min(...ns.map((n) => n.x));
+  const y0 = Math.min(...ns.map((n) => n.y));
+  const x1 = Math.max(...ns.map((n) => n.x + n.w));
+  const y1 = Math.max(...ns.map((n) => n.y + n.h));
+  return { top: y0 - g.y, right: g.x + g.w - x1, bottom: g.y + g.h - y1, left: x0 - g.x, L };
+};
+
+test('group padding works like CSS shorthand', () => {
+  const base = inset('group g {\n  a\n  b\n}\n');
+  assert.equal(base.left, 18);
+  assert.equal(base.right, 18);
+  assert.equal(base.bottom, 18);
+  const head = base.top - 18;
+  const one = inset('group g [padding: 30] {\n  a\n  b\n}\n');
+  assert.deepEqual([one.top - head, one.right, one.bottom, one.left], [30, 30, 30, 30]);
+  const two = inset('group g [padding: 8 40] {\n  a\n  b\n}\n');
+  assert.deepEqual([two.top - head, two.right, two.bottom, two.left], [8, 40, 8, 40]);
+  const four = inset('group g [padding: 4 12 20 28] {\n  a\n  b\n}\n');
+  assert.deepEqual([four.top - head, four.right, four.bottom, four.left], [4, 12, 20, 28]);
+  const cls = inset('.roomy [padding: 32]\ngroup g .roomy {\n  a\n  b\n}\n');
+  assert.equal(cls.left, 32);
+});
+
+test('padded groups keep their neighbours clear', () => {
+  for (const dir of ['right', 'down', 'left', 'up']) {
+    const src = `direction: ${dir}\nx -> a\na -> b\nb -> y\nz\ngroup g [padding: 60 50] {\n  a\n  b\n}\n`;
+    const { L } = inset(src);
+    const g = L.groups[0];
+    for (const id of ['x', 'y', 'z']) {
+      assert.ok(!overlap(L.nodes.get(id)!, g), `${dir}: ${id} inside padded group`);
+    }
+  }
+});
+
+test('group gap spaces only its own members and nested groups inherit it', () => {
+  const gapOf = (src: string, a = 'a', b = 'b') => {
+    const L = layout(parse(src));
+    const [p, q] = [L.nodes.get(a)!, L.nodes.get(b)!].sort((m, n) => m.y - n.y);
+    return q.y - (p.y + p.h);
+  };
+  const base = gapOf('group g {\n  a\n  b\n}\nc\nd\n');
+  const wide = 'group g [gap: 80] {\n  a\n  b\n}\nc\nd\n';
+  assert.ok(gapOf(wide) > base + 30, `${gapOf(wide)} vs ${base}`);
+  assert.equal(gapOf(wide, 'c', 'd'), gapOf('group g {\n  a\n  b\n}\nc\nd\n', 'c', 'd'));
+  const nested = 'group g [gap: 80] {\n  group h {\n    a\n    b\n  }\n}\n';
+  assert.ok(gapOf(nested) > base + 30, `${gapOf(nested)} vs ${base}`);
+  const tight = 'group g [gap: 4] {\n  a\n  b\n}\n';
+  assert.ok(gapOf(tight) < base, `${gapOf(tight)} vs ${base}`);
+});
+
+test("a group's lone align lines up its members on that side and keeps their ranks", () => {
+  const src = (dir: string, side: string) =>
+    `direction: ${dir}\ngroup g [align: ${side}] {\n  a "A"\n  b "Bee\\nmore\\nlines" [width: 200]\n  c "C"\n}\na -> c\n`;
+  const edge = {
+    left: (n: Box) => n.x,
+    right: (n: Box) => n.x + n.w,
+    top: (n: Box) => n.y,
+    bottom: (n: Box) => n.y + n.h,
+  };
+  for (const dir of ['down', 'right']) {
+    const free = layout(parse(src(dir, 'center')));
+    const rankOf = (L: typeof free, id: string) => (dir === 'down' ? L.nodes.get(id)!.y : L.nodes.get(id)!.x);
+    for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+      const L = layout(parse(src(dir, side)));
+      const [a, b, c] = ['a', 'b', 'c'].map((id) => L.nodes.get(id)!);
+      assert.notEqual(rankOf(L, 'a'), rankOf(L, 'c'), `${dir} ${side}: a -> c lost its rank step`);
+      assert.equal(rankOf(L, 'c'), rankOf(free, 'c'), `${dir} ${side}: c changed rank`);
+      // the side across the members' rows: a row's outer edge; along it: every member
+      const across = (dir === 'down') === (side === 'left' || side === 'right');
+      const row = (ns: Box[]) => (side === 'left' || side === 'top' ? Math.min : Math.max)(...ns.map(edge[side]));
+      if (across) {
+        assert.equal(row([a, b]), row([c]), `${dir} ${side}`);
+      } else {
+        assert.equal(edge[side](a), edge[side](b), `${dir} ${side}`);
+      }
+    }
+  }
+});
+
+test('group gap also spaces ranks joined by its own edges', () => {
+  const step = (src: string) => {
+    const L = layout(parse(src));
+    return L.nodes.get('b')!.y - (L.nodes.get('a')!.y + L.nodes.get('a')!.h);
+  };
+  const chain = (p: string) => `direction: down\ngroup g ${p} {\n  a -> b\n}\n`;
+  assert.equal(step(chain('[gap: 120]')), 120);
+  assert.equal(step(chain('[gap: 4]')), 20);
+  assert.ok(step(chain('')) > 60);
+  // an outside edge across the same ranks keeps the rank gap
+  assert.equal(step(chain('[gap: 4]') + 'x -> y\n'), step(chain('')));
+});
+
+test('group align and gap still apply to members pinned in the layout block', () => {
+  const src = `direction: right
+group g [gap: 40, align: left] {
+  a "A"
+  b "Bee wide"
+  c "C"
+}
+layout {
+  a at 100 0
+  b at 130 90
+  c at 112 170
+}
+`;
+  const L = layout(parse(src));
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => L.nodes.get(id)!);
+  assert.deepEqual([a.x, b.x, c.x], [100, 100, 100]);
+  assert.equal(a.y, 0);
+  assert.equal(b.y, a.y + a.h + 40);
+  assert.equal(c.y, b.y + b.h + 40);
 });

@@ -280,6 +280,7 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 | `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                    |
 | `TONES`                                            | tone names                                                                           |
 | `SHAPES`                                           | node shape names                                                                     |
+| `ALIGN_SIDES`                                      | the sides `align` takes                                                              |
 | `portOn(box, side, t, spread?, depth?)`            | where an edge meets a shape's outline, for `ShapeKind.port`                          |
 | `KNOWN_SETTINGS`                                   | setting keys                                                                         |
 | `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                         |

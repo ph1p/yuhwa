@@ -123,6 +123,7 @@ export {
   isGenericFont,
 } from './core/theme.ts';
 export { SHAPES, portOn } from './core/shapes.ts';
+export { ALIGN_SIDES } from './core/align.ts';
 export { dashFor, lineStyle, type LineStyle } from './core/style.ts';
 export {
   formatLayout,

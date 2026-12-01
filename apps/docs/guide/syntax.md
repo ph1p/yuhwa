@@ -492,25 +492,48 @@ when the setting is off, `in` or `out` merges only that end.
 
 ### Group props
 
-| prop           | values                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `color`        | palette name or any CSS colour                                                         |
-| `fill`         | background colour                                                                      |
-| `stroke`       | border colour                                                                          |
-| `text`         | title colour                                                                           |
-| `font`         | title font: `sans` `serif` `mono`                                                      |
-| `font-size`    | title font size, px                                                                    |
-| `font-weight`  | title weight, default `600`                                                            |
-| `italic`       | italic title                                                                           |
-| `border-style` | `solid` `dashed` `dotted`                                                              |
-| `dashed`       | shorthand for `border-style: dashed`                                                   |
-| `meta`         | muted text at the top right                                                            |
-| `caps`         | small-caps title                                                                       |
-| `align`        | `side` lines up the members; `[side] id` lines up the group with another node or group |
-| `merge`        | `in` `out` `both` `none` for every node inside                                         |
+| prop           | values                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------- |
+| `color`        | palette name or any CSS colour                                                          |
+| `fill`         | background colour                                                                       |
+| `stroke`       | border colour                                                                           |
+| `text`         | title colour                                                                            |
+| `font`         | title font: `sans` `serif` `mono`                                                       |
+| `font-size`    | title font size, px                                                                     |
+| `font-weight`  | title weight, default `600`                                                             |
+| `italic`       | italic title                                                                            |
+| `border-style` | `solid` `dashed` `dotted`                                                               |
+| `dashed`       | shorthand for `border-style: dashed`                                                    |
+| `meta`         | muted text at the top right                                                             |
+| `caps`         | small-caps title                                                                        |
+| `align`        | `side` lines up the members; `[side] id` lines up the group with another node or group  |
+| `merge`        | `in` `out` `both` `none` for every node inside                                          |
+| `gap`          | space between the members, px; default the parent group's `gap`, else the `gap` setting |
+| `padding`      | space inside the border, px, written like CSS: `18`, `8 24`, `8 24 16`, `8 24 16 32`    |
 
 A group is as wide as its label and `meta` need. When other nodes leave too
 little room beside the group, the label wraps onto more lines instead.
+
+The defaults fit most diagrams. `gap` and `padding` change one group without
+touching the rest. `gap` is the space between members side by side and,
+where only the group's own edges cross, between its ranks too. An edge keeps
+at least 20px for its arrow. `padding` takes one to four numbers in CSS order: one value
+for every side, two for top and bottom then left and right, three for top,
+left and right, bottom, and four for top, right, bottom, left. The top padding
+is measured below the title. Nested groups take their parent's `gap` unless
+they set their own.
+
+```yuhwa
+direction: right
+group renderers "Renderers" [align: left, gap: 16, padding: 28 24] {
+  svg "SVG"
+  png "PNG"
+  pdf "PDF"
+}
+core "Core" -> svg
+core -> png
+core -> pdf
+```
 
 ### Text
 
@@ -727,18 +750,43 @@ in a `down` diagram), `center`, `left` and `right` line up the boxes and
 diagram the roles swap. A group lines up by the box around its members.
 
 The `align` prop does the same from a node or group: `queue [align: left worker]`
-lines `queue` up with `worker`, `align: api` centres it on `api`. On a group,
-`align: left` alone lines up the group's own members. Sets that share an id
-on the same side join into one.
+lines `queue` up with `worker`, `align: api` centres it on `api`. Sets that
+share an id on the same side join into one.
+
+#### Lining up a group's members
+
+On a group, a side without an id lines up the group's own members inside its
+box. The side is where they line up, in any direction:
+
+- `left` and `right` put the members' left or right edges on one line.
+- `top` and `bottom` do the same for the top or bottom edges.
+- `center` centres them on one line.
+
+Members joined by edges stay in their ranks. Members side by side line up as
+one row, like a line of text, so `align: left` in a `down` diagram starts every
+row at the left side of the group.
+
+A group's `gap` and `align` also hold for members you dragged into place in the
+editor (`a at x y` in the layout block). The members of each rank keep the
+first one's place, restack with the group's gap and line up on the side.
 
 ```yuhwa
 direction: right
-group tier "Storage" [align: center] {
-  db "Postgres" [shape: cylinder]
-  cache "Redis" [shape: cylinder]
+group renderers "Renderers" [align: left] {
+  svg "SVG"
+  png "PNG image"
+  pdf "PDF document"
 }
-api -> db
-api -> worker -> cache
+core "Core" -> svg
+core -> png
+core -> pdf
+```
+
+```yuhwa
+direction: down
+group steps "Steps" [align: left] {
+  a "Parse" -> b "Lay out the graph" -> c "Draw"
+}
 ```
 
 ```yuhwa

@@ -144,6 +144,47 @@ export function effectiveProps(d: Diagram, decl: { props: Props; classes?: strin
   return Object.assign(out, decl.props);
 }
 
+/** space on each side of a box, in px */
+export interface Pad {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * `padding` as in CSS: one value for every side, two for top/bottom and
+ * left/right, three for top, left/right and bottom, four clockwise from the
+ * top. Null unless it is one to four numbers of 0 or more.
+ */
+export function parsePadding(v: string | undefined): Pad | null {
+  const parts = v?.split(/[\s,]+/).filter(Boolean) ?? [];
+  const ns = parts.map((x) => Number(x.replace(/px$/, '')));
+  if (!parts.length || parts.length > 4 || ns.some((n) => !(n >= 0) || !Number.isFinite(n))) {
+    return null;
+  }
+  const [top, right = top, bottom = top, left = right] = ns;
+  return { top, right, bottom, left };
+}
+
+/** a group's `padding` (its own or from a class), else `fallback` on every side */
+export function groupPadding(d: Diagram, gid: string, fallback: number): Pad {
+  const g = d.groups.get(gid);
+  const pad = g && parsePadding(effectiveProps(d, g).padding);
+  return pad ?? { top: fallback, right: fallback, bottom: fallback, left: fallback };
+}
+
+/** the `gap` between a group's members: its own, else the nearest enclosing group's, else `fallback` */
+export function groupGap(d: Diagram, gid: string | undefined, fallback: number): number {
+  for (const g of groupPath(d, gid).reverse()) {
+    const v = effectiveProps(d, d.groups.get(g)!).gap;
+    if (v !== undefined) {
+      return size(v, fallback);
+    }
+  }
+  return fallback;
+}
+
 /** the `stroke-dasharray` of a line style at a stroke width; null for solid */
 export function dashFor(style: string | undefined, width: number): string | null {
   switch (style) {

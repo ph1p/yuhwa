@@ -131,6 +131,11 @@ export type AlignSide = 'center' | 'left' | 'right' | 'top' | 'bottom';
 export interface Align {
   side: AlignSide;
   ids: string[];
+  /**
+   * set by a group's lone `align: side`: the ids are that group's members,
+   * which line up inside it and keep their ranks
+   */
+  within?: string;
 }
 
 export interface LayoutOverrides {

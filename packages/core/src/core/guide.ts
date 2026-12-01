@@ -133,7 +133,9 @@ trunk with a single arrow head: as a setting, on a node or group (the edges endi
 edge (its own ends); \`shape: text\` is an annotation without a box.
 \`below: <id>\`, \`above\`, \`right-of\`, \`left-of\` and \`rank\` place a node next to another
 node without drawing an edge; do not use invisible edges for that. \`align: [side] <id>\` lines a
-node or group up with another; on a group, \`align: <side>\` alone lines up its members. The \`max-width: <px>\` setting
+node or group up with another; on a group, \`align: <side>\` alone puts its members' <side> edges on one line, keeping their ranks. A group's
+\`gap: <px>\` spaces its members, also between ranks its own edges join (nested groups inherit it) and \`padding\` takes 1 to 4 numbers like
+CSS (\`8 24\` = top/bottom 8, left/right 24). The \`max-width: <px>\` setting
 wraps the ranks of a right or left diagram into rows that fit that width.
 \`frame: <kind> <text>\` draws window chrome: ${list(registry.frames.keys())}.
 

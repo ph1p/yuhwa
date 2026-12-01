@@ -55,7 +55,8 @@ export function alignProps(d: Diagram): AlignProp[] {
 /**
  * Every `align` set: the layout block's lines plus the props. `align: [side] id`
  * lines a node or group up with that id; a group's lone `align: side` lines up
- * its own members. Sets on the same side that share an id become one set.
+ * its own members without moving them to another rank (`within`). Sets on the
+ * same side that share an id become one set; member sets stay on their own.
  */
 export function alignSets(d: Diagram): Align[] {
   const sets = [...(d.layout.aligns ?? [])];
@@ -66,15 +67,16 @@ export function alignSets(d: Diagram): Align[] {
     d.nodes.forEach((n) => add(n.group, n.id));
     d.groups.forEach((g) => add(g.parent, g.id));
   }
+  const out: Align[] = [];
   for (const { decl, group, side, rest } of props) {
-    const ids = rest[0] ? [decl.id, rest[0]] : group ? (members.get(decl.id) ?? []) : [];
-    if (ids.length > 1) {
-      sets.push({ side, ids });
+    if (rest[0]) {
+      sets.push({ side, ids: [decl.id, rest[0]] });
+    } else if (group && (members.get(decl.id)?.length ?? 0) > 1) {
+      out.push({ side, ids: members.get(decl.id)!, within: decl.id });
     }
   }
-  const out: Align[] = [];
   for (const s of sets) {
-    const joined = out.filter((o) => o.side === s.side && o.ids.some((x) => s.ids.includes(x)));
+    const joined = out.filter((o) => !o.within && o.side === s.side && o.ids.some((x) => s.ids.includes(x)));
     const ids = new Set([...joined.flatMap((o) => o.ids), ...s.ids]);
     out.splice(0, out.length, ...out.filter((o) => !joined.includes(o)), { side: s.side, ids: [...ids] });
   }

@@ -443,3 +443,12 @@ test('hover explains panel options and the frame size', () => {
   assert.match(at(src, 'marks')!, /letter/);
   assert.match(at(src, 'width')!, /smallest width of the panel's frame/);
 });
+
+test('groups complete gap and padding, and hover explains padding', () => {
+  const src = 'group g "G" [';
+  const keys = labels(svc().completion(src, { line: 0, character: src.length }));
+  assert.ok(keys.includes('gap') && keys.includes('padding'), keys.join());
+  const pad = 'group g "G" [padding: 8 16] {\n  a\n}\n';
+  const h = svc().hover(pad, at(pad, 'padding'));
+  assert.match(JSON.stringify(h?.contents), /1 to 4 numbers like CSS/);
+});

@@ -30,6 +30,7 @@ import {
   fontFamilies,
   getTheme,
   ENUMS,
+  ALIGN_SIDES,
   SETTING_VALUES,
   type Diagram,
   type Layout,
@@ -1132,11 +1133,20 @@ function renderInspector() {
     numberField('font weight', props['font-weight'] ?? '', set('font-weight'), c['font-weight'] ?? 'auto'),
     flag('italic', props),
   ];
-  // how a node or group lines up and joins its edges; class values show as placeholders
-  const arrange = (props: Record<string, string>, c: Record<string, string>, alignHint: string) => [
-    select('merge', ['', ...ENUMS.merge], props.merge ?? '', set('merge')),
-    textField('align', props.align ?? '', set('align'), c.align ?? alignHint),
-  ];
+  // how a node or group lines up and joins its edges; class values show as placeholders.
+  // `align: [side] [id]` is split into a side and the id to line up with: on a
+  // group, a side without an id lines up the group's own members
+  const arrange = (props: Record<string, string>, c: Record<string, string>, group: boolean) => {
+    const words = (props.align ?? '').trim().split(/\s+/).filter(Boolean);
+    const side = (ALIGN_SIDES as string[]).includes(words[0]) ? words[0] : '';
+    const id = words.slice(side ? 1 : 0).join(' ');
+    const write = (s: string, i: string) => set('align')([s, i.trim()].filter(Boolean).join(' '));
+    return [
+      select('merge', ['', ...ENUMS.merge], props.merge ?? '', set('merge')),
+      select(group && !id ? 'align members' : 'align', ['', ...ALIGN_SIDES], side, (s) => write(s, id)),
+      textField('align with', id, (i) => write(side, i), c.align ?? (group ? 'id, or empty for the members' : 'id')),
+    ];
+  };
   const label = labelOf(target);
   const labelField =
     label !== null && textField(sel.kind === 'panel' ? 'title' : 'label', label, (v) => commitLabel(target, v));
@@ -1260,7 +1270,7 @@ function renderInspector() {
     );
     section(
       'Layout',
-      ...arrange(n.props, c, 'left other-id'),
+      ...arrange(n.props, c, false),
       resetButton('Unpin', diagram.layout.nodes[sel.id], () => delete diagram.layout.nodes[sel.id]),
     );
     if (c.shape && !n.props.shape) {
@@ -1314,7 +1324,12 @@ function renderInspector() {
       'Content',
       button('+ Node inside', () => addNodeAt({ group: sel.id })),
     );
-    section('Layout', ...arrange(g.props, {}, 'left, or left other-id'));
+    section(
+      'Layout',
+      ...arrange(g.props, {}, true),
+      numberField('gap', v('gap'), set('gap'), diagram.settings.gap ?? '36'),
+      textField('padding', v('padding'), set('padding'), '18, or y x, or top right bottom left'),
+    );
   }
 }
 
