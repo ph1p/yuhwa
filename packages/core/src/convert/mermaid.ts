@@ -17,11 +17,12 @@ import {
   type Line,
   DIRECTIONS,
   DIRECTION_RE,
-  RESERVED,
   classDefLines,
   cleanLabel,
-  cssProps,
   q,
+  styleOf,
+  titleOf,
+  toId,
 } from './mermaid/util.ts';
 import { table } from '../core/guard.ts';
 
@@ -478,18 +479,15 @@ function splitStatements(line: string): string[] {
 // Flowchart: writing yuhwa
 // ---------------------------------------------------------------------------
 
-const TITLE_RE = /^title\s*:?\s*(.*)$/i;
 const SUBGRAPH_RE = /^subgraph\s+(.*)$/;
 const SUBGRAPH_ID_TITLE_RE = /^([\w-]+)\s*\[(.*)\]$/;
 const CLASS_ASSIGN_RE = /^class\s+([\w,\s-]+?)\s+([\w-]+)$/;
-const STYLE_RE = /^style\s+([\w-]+)\s+(.*)$/;
 const UNSUPPORTED_STATEMENT_RE = /^(linkStyle|click|accTitle|accDescr|callback|interpolate)\b/;
 /** edge labels that read fine without quotes */
 const PLAIN_LABEL_RE = /^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u;
 
-/** the edge line written last, kept so the next edge from the same node can join it */
+/** an edge line; later edges with the same head and tail join its targets */
 interface OpenEdgeLine {
-  index: number;
   head: string;
   targets: string[];
   tail: string;
@@ -498,13 +496,8 @@ interface OpenEdgeLine {
 /** Mermaid flowchart → yuhwa nodes, edges and groups */
 function fromFlowchart(source: string): ConvertResult {
   const lines = source.split('\n');
-  const writer = new FlowchartWriter();
-  const frontMatterEnd = frontMatterLines(lines);
-  for (let index = 0; index < lines.length; index++) {
-    if (index < frontMatterEnd) {
-      writer.frontMatter(lines[index]);
-      continue;
-    }
+  const writer = new FlowchartWriter(frontMatterTitle(lines));
+  for (let index = frontMatterLines(lines); index < lines.length; index++) {
     for (const statement of splitStatements(stripComment(lines[index]))) {
       writer.statement(statement.trim(), index + 1);
     }
@@ -516,22 +509,23 @@ class FlowchartWriter {
   readonly warnings: ConvertResult['warnings'] = [];
   private readonly settings: string[] = [];
   private readonly classDefs: string[] = [];
-  private readonly body: string[] = [];
+  /** written lines; edge lines stay open so later edges can join them */
+  private readonly body: (string | OpenEdgeLine)[] = [];
   /** Mermaid id → yuhwa id */
   private readonly ids = new Map<string, string>();
   /** node ids already written or created by an edge */
   private readonly declared = new Set<string>();
   private readonly groupIds = new Set<string>();
   private depth = 0;
-  private openEdge?: OpenEdgeLine;
+  /** edge lines of the current block, by head and tail */
+  private openEdges = new Map<string, OpenEdgeLine>();
   /** 1-based number of the line being read, for warnings */
   private line = 0;
 
-  /** front matter: keep the title, Mermaid's config does not apply */
-  frontMatter(line: string): void {
-    const title = line.match(FRONT_MATTER_TITLE_RE);
-    if (title) {
-      this.settings.push(`title: ${title[1].trim().replace(/^(["'])(.*)\1$/, '$2')}`);
+  /** `title` is the front matter title; Mermaid's config does not apply */
+  constructor(title: string | undefined) {
+    if (title !== undefined) {
+      this.settings.push(`title: ${title}`);
     }
   }
 
@@ -569,7 +563,8 @@ class FlowchartWriter {
       }
     }
     const head = [...this.settings, ...(this.classDefs.length ? ['', ...this.classDefs] : [])];
-    const source = [...head, ...(head.length ? [''] : []), ...this.body].join('\n') + '\n';
+    const body = this.body.map((line) => (typeof line === 'string' ? line : edgeLine(line)));
+    const source = [...head, ...(head.length ? [''] : []), ...body].join('\n') + '\n';
     return { source, warnings: this.warnings };
   }
 
@@ -586,11 +581,11 @@ class FlowchartWriter {
 
   /** `title` inside a subgraph is a node id, not a setting */
   private title(text: string): boolean {
-    const match = text.match(TITLE_RE);
-    if (!match || this.depth > 0) {
+    const title = titleOf(text);
+    if (title === undefined || this.depth > 0) {
       return false;
     }
-    this.settings.push(`title: ${match[1]}`);
+    this.settings.push(`title: ${title}`);
     return true;
   }
 
@@ -616,6 +611,7 @@ class FlowchartWriter {
     this.groupIds.add(id);
     this.write(`group ${id} ${q(title)} {`);
     this.depth++;
+    this.openEdges = new Map();
     return true;
   }
 
@@ -649,6 +645,7 @@ class FlowchartWriter {
 
   private closeGroup(): void {
     this.depth--;
+    this.openEdges = new Map();
     this.write('}');
   }
 
@@ -670,15 +667,11 @@ class FlowchartWriter {
   }
 
   private style(text: string): boolean {
-    const match = text.match(STYLE_RE);
-    if (!match) {
-      return false;
+    const style = styleOf(text, (message) => this.warn(message));
+    if (style?.props) {
+      this.write(`${this.toId(style.target)} [${style.props}]`);
     }
-    const props = cssProps(match[2], (message) => this.warn(message));
-    if (props) {
-      this.write(`${this.toId(match[1])} [${props}]`);
-    }
-    return true;
+    return !!style;
   }
 
   private unsupported(text: string): boolean {
@@ -733,18 +726,19 @@ class FlowchartWriter {
     }
   }
 
-  /** consecutive edges from one node with the same arrow and tail fan out: `a -> b, c` */
+  /** edges in one block from one node with the same arrow and tail fan out: `a -> b, c` */
   private writeEdge(edge: FlowEdge): void {
     const tail = edgeTail(edge);
     const head = `${this.indent()}${edge.from} ${edge.arrow} `;
-    const open = this.openEdge;
-    if (open?.head === head && open.tail === tail && open.index === this.body.length - 1) {
+    const key = `${head}\0${tail}`;
+    const open = this.openEdges.get(key);
+    if (open) {
       open.targets.push(edge.to);
-      this.body[open.index] = edgeLine(open);
       return;
     }
-    this.openEdge = { index: this.body.length, head, targets: [edge.to], tail };
-    this.body.push(edgeLine(this.openEdge));
+    const line = { head, targets: [edge.to], tail };
+    this.openEdges.set(key, line);
+    this.body.push(line);
   }
 
   private warn(message: string): void {
@@ -759,20 +753,13 @@ class FlowchartWriter {
     return '  '.repeat(this.depth);
   }
 
-  /** a valid, unique yuhwa id for a Mermaid id; the same input gives the same id */
+  /** a valid yuhwa id for a Mermaid id; the same input gives the same id */
   private toId(raw: string): string {
-    const known = this.ids.get(raw);
-    if (known) {
-      return known;
+    let id = this.ids.get(raw);
+    if (id === undefined) {
+      id = toId(raw);
+      this.ids.set(raw, id);
     }
-    let id = raw.replace(/[^\p{L}\p{N}_-]/gu, '_').replace(/-+$/, '');
-    if (!/^[\p{L}_]/u.test(id)) {
-      id = 'n' + id;
-    }
-    if (RESERVED.has(id)) {
-      id += '_';
-    }
-    this.ids.set(raw, id);
     return id;
   }
 }

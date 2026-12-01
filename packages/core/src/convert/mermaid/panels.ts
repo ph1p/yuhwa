@@ -9,6 +9,7 @@ import {
   PALETTE,
   cleanLabel,
   common,
+  readLines,
   oneLine,
   panel,
   panelId,
@@ -41,14 +42,7 @@ function takeTitle(l: Line, state: TitleState): boolean {
  * title line to `read`, and warns about each one `read` does not recognise.
  */
 function readStatements(lines: Line[], ctx: Ctx, state: TitleState, read: (l: Line) => boolean): void {
-  for (const l of lines) {
-    if (common(l, ctx) || takeTitle(l, state)) {
-      continue;
-    }
-    if (!read(l)) {
-      ctx.warn(l.line, `could not read "${l.text}"`);
-    }
-  }
+  readLines({ lines, index: 0 }, ctx, (l) => takeTitle(l, state) || read(l));
 }
 
 /** `head [a, b]`, or just `head` without options */

@@ -8,17 +8,19 @@
  */
 import {
   type Converter,
+  type Cursor,
   type Ctx,
   type Line,
   DIRECTIONS,
   DIRECTION_RE,
   classDefLines,
   cleanLabel,
-  common,
-  cssProps,
   edgeLabel,
   oneLine,
   q,
+  readLines,
+  styleOf,
+  titleOf,
   toId,
 } from './util.ts';
 
@@ -57,14 +59,12 @@ const CLASS_OF: Partial<Record<Kind, string>> = {
   choice: 'state-choice',
 };
 
-const TITLE_RE = /^title\s*:?\s*(.*)$/;
 const IGNORED_RE = /^(hide empty description|scale\b)/;
 const COMPOSITE_RE = /^state\s+(?:"([^"]*)"\s+as\s+)?([^\s{]+)\s*\{$/;
 const PSEUDO_KIND_RE = /^state\s+(\S+)\s+<<(fork|join|choice)>>$/;
 const STATE_ALIAS_RE = /^state\s+"([^"]*)"\s+as\s+(\S+)$/;
 const STATE_DECL_RE = /^state\s+([^\s:]+)\s*(?::\s*(.*))?$/;
 const CLASS_RE = /^class\s+([\w,\s-]+?)\s+([\w-]+)$/;
-const STYLE_RE = /^style\s+([\w-]+)\s+(.*)$/;
 const NOTE_RE = /^note\s+(?:right of|left of|over)\s+([^:]+?)\s*(?::\s*(.*))?$/i;
 const TRANSITION_RE = /^(\S+)\s*-->\s*(\S+?)\s*(?::\s*(.*))?$/;
 const DESCRIPTION_RE = /^([^\s:]+)\s*:\s*(.*)$/;
@@ -83,23 +83,23 @@ class StateDiagram {
   private direction = 'down';
   private title: string | undefined;
   private noteCount = 0;
-  private index = 0;
 
-  private readonly lines: Line[];
+  /** the line being read; a multi-line note moves it past its `end note` */
+  private readonly cursor: Cursor;
   private readonly ctx: Ctx;
 
   constructor(lines: Line[], ctx: Ctx) {
-    this.lines = lines;
+    this.cursor = { lines, index: 0 };
     this.ctx = ctx;
     this.title = ctx.title;
   }
 
   convert(): string[] {
-    for (this.index = 0; this.index < this.lines.length; this.index++) {
-      this.readStatement(this.lines[this.index]);
-    }
+    readLines(this.cursor, this.ctx, (line) =>
+      StateDiagram.HANDLERS.some((handler) => handler.call(this, line.text, line)),
+    );
     if (this.stack.length > 1) {
-      this.ctx.warn(this.lines[this.lines.length - 1]?.line ?? 1, 'composite state is missing "}"');
+      this.ctx.warn(this.cursor.lines[this.cursor.lines.length - 1]?.line ?? 1, 'composite state is missing "}"');
     }
     this.attachCompositeEdges();
     return this.write();
@@ -125,16 +125,6 @@ class StateDiagram {
     StateDiagram.prototype.readClick,
     StateDiagram.prototype.readBareName,
   ];
-
-  /** One statement, read by the first handler that matches. */
-  private readStatement(line: Line): void {
-    for (const handler of StateDiagram.HANDLERS) {
-      if (handler.call(this, line.text, line)) {
-        return;
-      }
-    }
-    this.ctx.warn(line.line, `could not read "${line.text}"`);
-  }
 
   private get current(): Box {
     return this.stack[this.stack.length - 1];
@@ -190,16 +180,16 @@ class StateDiagram {
     return target.id;
   }
 
-  private readSkipped(text: string, line: Line): boolean {
-    return common(line, this.ctx) || IGNORED_RE.test(text);
+  private readSkipped(text: string): boolean {
+    return IGNORED_RE.test(text);
   }
 
   private readTitle(text: string): boolean {
-    const match = text.match(TITLE_RE);
-    if (match) {
-      this.title = cleanLabel(match[1]);
+    const title = titleOf(text, false);
+    if (title !== undefined) {
+      this.title = title;
     }
-    return !!match;
+    return title !== undefined;
   }
 
   private readDirection(text: string, line: Line): boolean {
@@ -302,11 +292,11 @@ class StateDiagram {
   }
 
   private readStyle(text: string, line: Line): boolean {
-    const match = text.match(STYLE_RE);
-    if (match) {
-      this.node(match[1]).style = cssProps(match[2], (message) => this.ctx.warn(line.line, message));
+    const style = styleOf(text, (message) => this.ctx.warn(line.line, message));
+    if (style) {
+      this.node(style.target).style = style.props;
     }
-    return !!match;
+    return !!style;
   }
 
   /** A note becomes a note-shaped node with a dotted line to its state. */
@@ -327,8 +317,8 @@ class StateDiagram {
   /** the lines up to `end note`, consumed from the input */
   private readNoteBody(): string {
     const body: string[] = [];
-    while (++this.index < this.lines.length && this.lines[this.index].text !== 'end note') {
-      body.push(this.lines[this.index].text);
+    while (++this.cursor.index < this.cursor.lines.length && this.cursor.lines[this.cursor.index].text !== 'end note') {
+      body.push(this.cursor.lines[this.cursor.index].text);
     }
     return body.join('\n');
   }

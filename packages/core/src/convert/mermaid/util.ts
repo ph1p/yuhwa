@@ -95,24 +95,38 @@ export function panel(kind: string, id: string, title: string | undefined, props
   return [head.join(' '), ...body.map((l) => (l ? '  ' + l : l)), '}'];
 }
 
-/** `title x`, `title: x` or `title "x"` */
-export function titleOf(text: string): string | undefined {
-  const m = text.match(/^title\b\s*:?\s*(.*)$/i);
+/**
+ * `title x`, `title: x` or `title "x"`. Class and state diagrams match only a
+ * lowercase `title`, so a `Title : x` member or description stays one.
+ */
+export function titleOf(text: string, ignoreCase = true): string | undefined {
+  const m = text.match(ignoreCase ? /^title\b\s*:?\s*(.*)$/i : /^title\b\s*:?\s*(.*)$/);
   return m ? cleanLabel(m[1]) : undefined;
 }
 
 /** statements every diagram type shares; true when handled */
 export function common(l: Line, ctx: Ctx): boolean {
-  return skipAccessibility(l.text, l.line, ctx);
+  if (/^(accTitle|accDescr)\b/.test(l.text)) {
+    ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
+    return true;
+  }
+  return false;
 }
 
-/** `accTitle` and `accDescr` have no yuhwa equivalent: warn once, report handled */
-export function skipAccessibility(text: string, line: number, ctx: Ctx): boolean {
-  if (!/^(accTitle|accDescr)\b/.test(text)) {
-    return false;
+/** a position in the body lines; a reader that takes a whole block moves `index` past it */
+export interface Cursor {
+  lines: Line[];
+  index: number;
+}
+
+/** Runs `read` on every line `common` does not handle, and warns about each line it does not read. */
+export function readLines(cursor: Cursor, ctx: Ctx, read: (l: Line) => boolean): void {
+  for (; cursor.index < cursor.lines.length; cursor.index++) {
+    const l = cursor.lines[cursor.index];
+    if (!common(l, ctx) && !read(l)) {
+      ctx.warn(l.line, `could not read "${l.text}"`);
+    }
   }
-  ctx.warnOnce('acc', line, 'accessibility titles (accTitle, accDescr) are skipped');
-  return true;
 }
 
 /** Mermaid direction → yuhwa direction */
@@ -120,6 +134,14 @@ export const DIRECTIONS: Record<string, string> = { TD: 'down', TB: 'down', BT: 
 
 /** a `direction LR` statement */
 export const DIRECTION_RE: RegExp = /^direction\s+(TD|TB|BT|LR|RL)$/i;
+
+const STYLE_RE = /^style\s+(\S+)\s+(.*)$/;
+
+/** `style id fill:#f00` → its target and yuhwa props; undefined when not a style */
+export function styleOf(text: string, warn: (message: string) => void): { target: string; props: string } | undefined {
+  const match = text.match(STYLE_RE);
+  return match ? { target: match[1], props: cssProps(match[2], warn) } : undefined;
+}
 
 const CLASS_DEF_RE = /^classDef\s+([\w,-]+)\s+(.*)$/;
 

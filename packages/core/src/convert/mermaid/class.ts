@@ -13,11 +13,12 @@ import {
   DIRECTION_RE,
   classDefLines,
   cleanLabel,
-  cssProps,
   edgeLabel,
   oneLine,
   q,
-  skipAccessibility,
+  readLines,
+  styleOf,
+  titleOf,
   toId,
 } from './util.ts';
 import { table } from '../../core/guard.ts';
@@ -64,7 +65,6 @@ interface DiagramState {
 /** Reads one statement. Returns true when it recognised the statement. */
 type Statement<S extends DiagramState> = (text: string, state: S, line: number) => boolean;
 
-const TITLE_RE = /^title\s*:?\s*(.*)$/;
 const QUOTED_RE = /^"(.*)"$/;
 
 function newCard(id: string): Card {
@@ -84,14 +84,9 @@ function newState(lines: Line[], ctx: Ctx): DiagramState {
   };
 }
 
-/** Runs the first matching statement reader on every line; unread lines are reported. */
-function readLines<S extends DiagramState>(state: S, statements: Statement<S>[]): void {
-  for (; state.index < state.lines.length; state.index++) {
-    const { text, line } = state.lines[state.index];
-    if (!statements.some((read) => read(text, state, line))) {
-      state.ctx.warn(line, `could not read "${text}"`);
-    }
-  }
+/** Runs the first matching statement reader on every line. */
+function readStatements<S extends DiagramState>(state: S, statements: Statement<S>[]): void {
+  readLines(state, state.ctx, ({ text, line }) => statements.some((read) => read(text, state, line)));
 }
 
 /** Calls `onLine` for each line up to the closing `}`, leaving the index on it. */
@@ -103,14 +98,12 @@ function readBlock(state: DiagramState, onLine: (line: Line) => void): void {
 
 // ---------------------------------------------------------------- shared statements
 
-const readAccessibility: Statement<DiagramState> = (text, state, line) => skipAccessibility(text, line, state.ctx);
-
 const readTitle: Statement<DiagramState> = (text, state) => {
-  const match = text.match(TITLE_RE);
-  if (match) {
-    state.title = cleanLabel(match[1]);
+  const title = titleOf(text, false);
+  if (title !== undefined) {
+    state.title = title;
   }
-  return !!match;
+  return title !== undefined;
 };
 
 const readDirection: Statement<DiagramState> = (text, state) => {
@@ -213,7 +206,6 @@ const ANNOTATION_FOR_RE = /^<<(.+)>>\s+(\S+)$/;
 const NOTE_FOR_RE = /^note\s+for\s+(\S+)\s+"(.*)"$/;
 const NOTE_RE = /^note\s+"(.*)"$/;
 const CSS_CLASS_RE = /^cssClass\s+"([^"]+)"\s+([\w-]+)$/;
-const STYLE_RE = /^style\s+(\S+)\s+(.*)$/;
 const INTERACTION_RE = /^(click|callback|link)\b/;
 const MEMBER_RE = /^([^\s:]+)\s*:\s*(.*)$/;
 
@@ -347,11 +339,11 @@ const readCssClass: Statement<ClassState> = (text, state) => {
 };
 
 const readStyle: Statement<ClassState> = (text, state, line) => {
-  const match = text.match(STYLE_RE);
-  if (match) {
-    classCard(state, match[1]).style = cssProps(match[2], (m) => state.ctx.warn(line, m));
+  const style = styleOf(text, (message) => state.ctx.warn(line, message));
+  if (style) {
+    classCard(state, style.target).style = style.props;
   }
-  return !!match;
+  return !!style;
 };
 
 const skipInteraction: Statement<ClassState> = (text, state, line) => {
@@ -403,7 +395,6 @@ const readMember: Statement<ClassState> = (text, state) => {
 };
 
 const CLASS_STATEMENTS: Statement<ClassState>[] = [
-  readAccessibility,
   readTitle,
   readDirection,
   readNamespace,
@@ -423,7 +414,7 @@ const CLASS_STATEMENTS: Statement<ClassState>[] = [
 export const classDiagram: Converter = (lines, ctx) => {
   const base = newState(lines, ctx);
   const state: ClassState = { ...base, scopes: [], scope: base.root, classDefs: [], notes: 0 };
-  readLines(state, CLASS_STATEMENTS);
+  readStatements(state, CLASS_STATEMENTS);
   return emit(state, state.classDefs, state.scopes);
 };
 
@@ -527,7 +518,6 @@ const readEntityName: Statement<DiagramState> = (text, state) => {
 };
 
 const ER_STATEMENTS: Statement<DiagramState>[] = [
-  readAccessibility,
   readTitle,
   readDirection,
   readEntityBlock,
@@ -539,6 +529,6 @@ const ER_STATEMENTS: Statement<DiagramState>[] = [
 
 export const erDiagram: Converter = (lines, ctx) => {
   const state = newState(lines, ctx);
-  readLines(state, ER_STATEMENTS);
+  readStatements(state, ER_STATEMENTS);
   return emit(state, [], []);
 };

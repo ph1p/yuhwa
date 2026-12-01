@@ -72,6 +72,21 @@ test('mermaid flowchart output stays compact', () => {
   assert.equal(nested.nodes.get('A')!.group, undefined);
   assert.equal(nested.nodes.get('B')!.group, 's');
   assert.equal(nested.nodes.get('C')!.group, 's');
+  const interleaved = fromMermaid('graph TD\nA-->B\nC-->D\nA-->E\nsubgraph s\nA-->F\nend\n');
+  assert.equal(interleaved.source, 'direction: down\n\nA -> B, E\nC -> D\ngroup s "s" {\n  A\n  F\n  A -> F\n}\n');
+});
+
+test('mermaid title, ids and style read the same in every diagram type', () => {
+  assert.equal(fromMermaid('graph TD\ntitleNode-->B\n').source, 'direction: down\n\ntitleNode -> B\n');
+  const front = fromMermaid('---\ntitle: "My <b>chart</b>"\n---\ngraph TD\nA-->B\n');
+  assert.equal(front.source, 'title: My chart\ndirection: down\n\nA -> B\n');
+  assert.equal(fromMermaid('graph TD\nfoo.bar-->baz\n').source, 'direction: down\n\nfoo_bar -> baz\n');
+  const state = parse(fromMermaid('stateDiagram-v2\nTitle : the desc\n[*] --> Title\n').source);
+  assert.equal(state.settings.title, undefined);
+  assert.ok(state.nodes.has('Title'));
+  const cls = fromMermaid('classDiagram\nclass Animal\nstyle Animal fill:#f00\naccTitle: x\n');
+  assert.match(cls.source, /^Animal \[fill: #f00\]/m);
+  assert.equal(cls.warnings.length, 1);
 });
 
 test('json converts to yuhwa', () => {
