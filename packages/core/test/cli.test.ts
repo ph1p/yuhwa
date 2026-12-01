@@ -70,6 +70,15 @@ test('cli: check takes several files; --json prints an array', () => {
   });
 });
 
+test('cli: check --strict fails on warnings; --json counts panels', () => {
+  assert.equal(run(['check', '-', '--strict'], 'a -> b\n').status, 0);
+  const warned = run(['check', '-', '--strict', '--json'], 'a [tone: bleu]\n');
+  assert.equal(warned.status, 1);
+  assert.equal(JSON.parse(warned.stdout).ok, false);
+  const seq = JSON.parse(run(['check', '-', '--json'], 'sequence s {\n  a -> b: hi\n}\n').stdout);
+  assert.equal(seq.panels, 1);
+});
+
 test('cli: imports read only .yu files', () => {
   withDir((dir) => {
     writeFileSync(join(dir, 'shared.yu'), 'export db "DB"\n');

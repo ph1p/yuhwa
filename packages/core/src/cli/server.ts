@@ -7,7 +7,7 @@
  *   GET  /view?src=…, /view/<base64url>, /yuhwa/view/<deflate + base64url>
  *                        the same as a page with pan and zoom
  *   POST /svg            body: source (yuhwa, Mermaid or JSON)
- *   POST /check          body: source → { ok, format, diagnostics }
+ *   POST /check          body: source → { ok, format, nodes, edges, groups, panels, diagnostics }
  *   GET  /llms.txt       language reference for AI tools
  *
  * Output is deterministic, so GET responses are cacheable forever.
@@ -18,6 +18,7 @@ import { inflateSync, inflateRawSync, deflateSync } from 'node:zlib';
 import { render } from '../index.ts';
 import { GUIDE } from '../core/guide.ts';
 import { viewerPage } from './view.ts';
+import { stats, passes } from './report.ts';
 
 const MAX_BODY = 1 << 20;
 
@@ -210,8 +211,9 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
           }
           const r = render(source, { theme });
           sendJson(200, {
-            ok: !r.diagnostics.some((d) => d.severity === 'error'),
+            ok: passes(r.diagnostics),
             format: r.format,
+            ...stats(r.diagram),
             diagnostics: r.diagnostics,
           });
         })

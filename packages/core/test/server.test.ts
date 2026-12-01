@@ -69,3 +69,21 @@ test('viewerPage escapes the title and runs as plain JS', async () => {
   const script = html.match(/<script>([^]*)<\/script>/)![1];
   assert.doesNotThrow(() => new Function(script));
 });
+
+test('POST /check reports diagnostics and counts, panels included', async () => {
+  const { serve } = await import('../src/cli/server.ts');
+  const server = serve(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const { port } = server.address() as { port: number };
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/check`, {
+      method: 'POST',
+      body: 'a -> b\nsequence s {\n  a -> b: hi\n}\n',
+    });
+    const j = await res.json();
+    assert.equal(j.ok, true);
+    assert.deepEqual([j.nodes, j.edges, j.panels], [2, 1, 1]);
+  } finally {
+    server.close();
+  }
+});

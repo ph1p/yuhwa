@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { render, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
+import { stats, passes } from './report.ts';
 import { GUIDE } from '../core/guide.ts';
 import { tidy } from '../core/tidy.ts';
 import { format, formatPage } from '../lsp/format.ts';
@@ -22,7 +23,7 @@ const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
   yuhwa render <file|-> [-o out.svg|out.html|out.png] [--html] [--png] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
-  yuhwa check <file|-...> [--json] [--lang yuhwa,yu]
+  yuhwa check <file|-...> [--json] [--strict] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|-> [-o out.yu]
   yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
@@ -45,6 +46,7 @@ render   Render one diagram to SVG (stdout unless -o is given). From a
          uses system fonts; --font adds a font file or folder (repeatable),
          --no-system-fonts uses only those, the same on every machine.
 check    Validate without rendering. --json prints machine-readable diagnostics.
+         --strict fails on warnings too (exit code 1, \`ok: false\`).
          A .md/.mdx/.markdown file is checked block by block: every
          \`\`\`yuhwa and \`\`\`yu fence (--lang picks others) and every
          <!--yuhwa --> comment, with line numbers in the Markdown file.
@@ -143,7 +145,7 @@ function cmdRender(a: Args) {
   } else {
     writeOut(out, r.svg + '\n');
   }
-  if (r.diagnostics.some((d) => d.severity === 'error')) {
+  if (!passes(r.diagnostics)) {
     process.exitCode = 1;
   }
 }
@@ -175,25 +177,18 @@ const blocksOf = (a: Args, file: string, source = readInput(file)) => pageBlocks
 function checkPage(file: string, a: Args) {
   const blocks = blocksOf(a, file);
   const diagnostics: { line: number; message: string; severity: string; block: number }[] = [];
-  const counts = { nodes: 0, edges: 0, groups: 0 };
+  const counts = { nodes: 0, edges: 0, groups: 0, panels: 0 };
   const entries = blocks.map((b) => {
     const r = renderAs(a, file, b.source);
     for (const d of shiftLines(r.diagnostics, b.line)) {
       diagnostics.push({ ...d, block: b.index });
     }
-    const { nodes, edges, groups } = r.diagram;
-    counts.nodes += nodes.size;
-    counts.edges += edges.length;
-    counts.groups += groups.size;
+    const n = stats(r.diagram);
+    for (const k of Object.keys(counts) as (keyof typeof counts)[]) {
+      counts[k] += n[k];
+    }
     const { source: _, ...where } = b;
-    return {
-      ...where,
-      ok: !r.diagnostics.some((d) => d.severity === 'error'),
-      format: r.format,
-      nodes: nodes.size,
-      edges: edges.length,
-      groups: groups.size,
-    };
+    return { ...where, ok: passes(r.diagnostics, !!a.strict), format: r.format, ...n };
   });
   const ok = entries.every((e) => e.ok);
   if (!ok) {
@@ -236,11 +231,10 @@ function cmdCheck(a: Args) {
       return checkPage(file, a);
     }
     const r = renderAs(a, file, readInput(file));
-    const ok = !r.diagnostics.some((d) => d.severity === 'error');
+    const ok = passes(r.diagnostics, !!a.strict);
     if (!ok) {
       process.exitCode = 1;
     }
-    const { nodes, edges, groups } = r.diagram;
     if (!a.json) {
       printDiagnostics(file, r.diagnostics);
       process.stderr.write(`${file}: ${ok ? 'ok' : 'errors'} (${r.format}, ${r.diagnostics.length} diagnostic(s))\n`);
@@ -249,9 +243,7 @@ function cmdCheck(a: Args) {
       file,
       ok,
       format: r.format,
-      nodes: nodes.size,
-      edges: edges.length,
-      groups: groups.size,
+      ...stats(r.diagram),
       diagnostics: r.diagnostics,
     };
   });
@@ -312,7 +304,7 @@ function cmdConvert(a: Args) {
   }
   const r = toSource(readInput(file));
   printDiagnostics(file, r.diagnostics);
-  if (r.diagnostics.some((d) => d.severity === 'error')) {
+  if (!passes(r.diagnostics)) {
     return void (process.exitCode = 1);
   }
   writeOut(str(a.out), r.source);
@@ -349,7 +341,7 @@ function cmdMd(a: Args) {
     for (const d of res.diagnostics) {
       process.stderr.write(`${file} [${d.block}]:${d.line}: ${d.severity}: ${d.message}\n`);
     }
-    if (res.diagnostics.some((d) => d.severity === 'error')) {
+    if (!passes(res.diagnostics)) {
       process.exitCode = 1;
     }
     const base = dirname(resolve(file));
