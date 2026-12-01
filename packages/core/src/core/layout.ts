@@ -203,20 +203,68 @@ interface VNode {
   u: number;
 }
 
-/** mean relative position of each group across all layers: its place among its siblings */
+/**
+ * Each group's place among its siblings. Layers where two siblings meet vote
+ * on their order; the mean relative position only breaks ties, because a group
+ * alone in a short layer would otherwise jump ahead of the groups it follows.
+ */
 function groupRanks(layers: VNode[][]): Map<string, number> {
+  // mean relative position: only the tie-break, since layers differ in size
   const sum = new Map<string, [number, number]>();
+  // votes.get(a).get(b): layers where sibling a comes before sibling b
+  const votes = new Map<string, Map<string, number>>();
   for (const l of layers) {
+    const seen = new Set<string>();
+    const siblings = new Map<string, string[]>();
     l.forEach((v, i) => {
-      for (const g of v.path) {
+      v.path.forEach((g, d) => {
         const s = sum.get(g) ?? [0, 0];
         s[0] += (i + 0.5) / l.length;
         s[1]++;
         sum.set(g, s);
-      }
+        if (!seen.has(g)) {
+          seen.add(g);
+          const parent = d ? v.path[d - 1] : '';
+          siblings.set(parent, [...(siblings.get(parent) ?? []), g]);
+        }
+      });
     });
+    for (const list of siblings.values()) {
+      list.forEach((a, i) => {
+        const va = votes.get(a) ?? new Map<string, number>();
+        votes.set(a, va);
+        for (const b of list.slice(i + 1)) {
+          va.set(b, (va.get(b) ?? 0) + 1);
+        }
+      });
+    }
   }
-  return new Map([...sum].map(([g, [s, n]]) => [g, s / n]));
+  const mean = new Map([...sum].map(([g, [s, n]]) => [g, s / n]));
+  // a before b when more shared layers say so (Kahn's order); the mean breaks ties and cycles
+  const after = new Map<string, string[]>();
+  const indeg = new Map([...mean.keys()].map((g) => [g, 0]));
+  for (const [a, va] of votes) {
+    for (const [b, n] of va) {
+      if (n > (votes.get(b)?.get(a) ?? 0)) {
+        after.set(a, [...(after.get(a) ?? []), b]);
+        indeg.set(b, indeg.get(b)! + 1);
+      }
+    }
+  }
+  const left = [...mean.keys()].sort((a, b) => mean.get(a)! - mean.get(b)!);
+  const rank = new Map<string, number>();
+  while (left.length) {
+    const i = Math.max(
+      0,
+      left.findIndex((g) => indeg.get(g) === 0),
+    );
+    const g = left.splice(i, 1)[0];
+    rank.set(g, rank.size);
+    for (const b of after.get(g) ?? []) {
+      indeg.set(b, indeg.get(b)! - 1);
+    }
+  }
+  return rank;
 }
 
 /**

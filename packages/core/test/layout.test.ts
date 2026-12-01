@@ -68,6 +68,22 @@ test('sibling groups keep one order across layers (no runaway height)', () => {
   assert.ok(b.h < 1200 && b.w < 1200, `bounds ${b.w}x${b.h}`);
 });
 
+test('a group that starts a layer later follows the group it hangs off', () => {
+  // pay sits alone at the head of its last layer; that must not lift it above ord
+  const group = (id: string, a: string, b: string) => `group ${id} {\n  ${a}\n  ${b}\n}\n`;
+  const src =
+    'direction: right\ngw\n' +
+    group('id', 'auth', 'authdb') +
+    group('cat', 'catalog', 'catalogdb') +
+    group('ord', 'orders', 'ordersdb') +
+    group('pay', 'payments', 'paymentsdb') +
+    'gw -> auth, catalog, orders\nauth -> authdb\ncatalog -> catalogdb\ncatalog -> redis\n' +
+    'orders -> ordersdb\norders -> payments -> paymentsdb\npayments -> stripe\norders, payments --> kafka\n';
+  const L = layout(parse(src));
+  const y = (g: string) => L.groups.find((x) => x.id === g)!.y;
+  assert.ok(y('cat') < y('ord') && y('ord') < y('pay'), `cat ${y('cat')}, ord ${y('ord')}, pay ${y('pay')}`);
+});
+
 test('interleaved groups with cross edges stay bounded and apart', () => {
   let seed = 1;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
