@@ -21,7 +21,7 @@ interface Token {
   content: string;
   map: [number, number] | null;
 }
-type Rule = (tokens: any[], idx: number, options: any, env: any, self: any) => string;
+type Rule = (tokens: any[], idx: number, options: any, env: any, self: any) => string | Promise<string>;
 interface MarkdownIt {
   renderer: { rules: { fence?: Rule } };
 }

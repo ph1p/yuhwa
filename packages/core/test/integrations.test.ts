@@ -26,6 +26,21 @@ test('markdown-it: renders fences, keeps no-render as code', () => {
   assert.match(html, /<code class="language-yuhwa">broken -&gt;/);
 });
 
+test('markdown-it: preserves async fallback renderers without making diagrams async', async () => {
+  const pending = Promise.resolve('<pre>fallback</pre>');
+  const md: Parameters<typeof yuhwaMarkdownIt>[0] = {
+    renderer: { rules: { fence: () => pending } },
+  };
+  yuhwaMarkdownIt(md);
+  const fence = md.renderer.rules.fence!;
+  const renderFence = (info: string) => fence([{ info, content: 'a -> b', map: null }], 0, {}, {}, {});
+
+  assert.equal(renderFence('js'), pending);
+  assert.equal(renderFence('yuhwa no-render'), pending);
+  assert.match(String(renderFence('yuhwa')), /<figure class="yuhwa"/);
+  assert.equal(await pending, '<pre>fallback</pre>');
+});
+
 test('markdown-it and remark: ```yu renders too; no-render names it yuhwa', () => {
   const md = '```yu\na -> b\n```\n\n```yu no-render\nbroken ->\n```\n';
   const html = new MarkdownIt().use(yuhwaMarkdownIt).render(md);
