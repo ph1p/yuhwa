@@ -232,6 +232,12 @@ test('semantic tokens: names, keys, values, labels and comments', () => {
   ]);
 });
 
+test('semantic tokens: a setting whose value holds an arrow is still a key', () => {
+  const got = tokens('.svc [blue]\nlegend: .svc Service | --> async\n');
+  assert.ok(got.includes('legend:property'), got.join(' '));
+  assert.ok(got.includes('-->:operator'), got.join(' '));
+});
+
 test('semantic tokens colour panel bodies', () => {
   const got = tokens(
     'git g {\n  commit "init" [tag: v1]\n  branch feature/login  // b\n}\nsequence s {\n  a -> b: hi\n  --- part ---\n}\ntimeline t {\n  Jan [blue]: Design\n}\n',

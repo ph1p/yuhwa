@@ -1020,8 +1020,10 @@ export class YuhwaService {
       const layout = li > ls && li < le;
       const h = t[0]?.value === 'export' ? 1 : 0;
       const head = t[h]?.value;
-      // `key: value`: a setting at the top level, a prop inside a block
-      const keyed = !layout && t[h]?.kind === 'ident' && t[h + 1]?.value === ':' && !t.some((x) => x.kind === 'arrow');
+      // `key: value`: a setting at the top level, a prop inside a block. The
+      // colon right after the first word rules out an edge, so the value may
+      // hold arrows (a legend's `--> async` swatch)
+      const keyed = !layout && t[h]?.kind === 'ident' && t[h + 1]?.value === ':';
       const keywordHead = !!t.length && isKeywordHead(t);
       let arrow = false;
       let label = false;
