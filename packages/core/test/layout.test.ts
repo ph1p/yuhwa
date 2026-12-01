@@ -127,7 +127,7 @@ test('a group label wraps when neighbours leave no room', () => {
   for (const id of ['top', 'l', 'r']) {
     assert.ok(!overlap(L.nodes.get(id)!, g), `${id} inside group`);
   }
-  assert.match(render(src).svg, /<tspan x="[\d.]+" y="[\d.]+">vps · /);
+  assert.match(render(src).svg, /<tspan x="[\d.]+" y="[\d.]+"[^>]*>vps · /);
 });
 
 test('sibling groups widened for their labels do not overlap', () => {

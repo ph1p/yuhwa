@@ -261,9 +261,16 @@ export const LINE_HEIGHT = 1.3;
 /** the line height of a block of label lines: its largest font size times `k` */
 export const lineHeight = (lines: string[], fs: number, k: number = LINE_HEIGHT): number => linesSize(lines, fs) * k;
 
+/**
+ * Safari (WebKit) does not pass `dominant-baseline` from a `<text>` down to its
+ * `<tspan>`s, so they fall back to the alphabetic baseline and sit too high.
+ * Every tspan restates it as `inherit`.
+ */
+const BASELINE = 'dominant-baseline="inherit"';
+
 /** one `<tspan>` per line at `x`, line `i` at `y(i)` */
 export const textLines = (lines: string[], x: number, y: (i: number) => number, body: (l: string) => string): string =>
-  lines.map((l, i) => `<tspan x="${f(x)}" y="${f(y(i))}">${body(l)}</tspan>`).join('');
+  lines.map((l, i) => `<tspan x="${f(x)}" y="${f(y(i))}" ${BASELINE}>${body(l)}</tspan>`).join('');
 
 /**
  * The inside of a `<text>`/`<tspan>` for a label line: escaped text when it
@@ -406,7 +413,7 @@ export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false)
   return segs
     .map((s) => {
       const c = segColor(s, col, theme, muted);
-      const a = [`fill="${c}"`];
+      const a = [`fill="${c}"`, BASELINE];
       if (s.size) {
         a.push(`font-size="${f(s.size)}"`);
       }

@@ -116,7 +116,7 @@ test('mindmap: node text props and a header font-size', () => {
   const { svg, diagnostics } = render(src);
   assert.deepEqual(diagnostics, []);
   assert.match(svg, /font-size="24" font-weight="700"[^>]*><tspan[^>]*>Root</);
-  assert.match(svg, /font-size="30" font-weight="300"[^>]*><tspan fill="#ff0000">A</);
+  assert.match(svg, /font-size="30" font-weight="300"[^>]*><tspan fill="#ff0000"[^>]*>A</);
   // a bracket with a value that is not a number stays text
   assert.match(svg, /font-size="20" font-weight="600"[^>]*><tspan[^>]*>B \[font-size: big\]</);
 });
