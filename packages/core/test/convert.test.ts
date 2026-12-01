@@ -9,11 +9,12 @@ test('lint checks every colour prop and lets CSS through', () => {
     'a [fill: blah, text: wat, sub-color: nope]\na -> b: x [label-bg: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
       'sequence s [background: yy] {\n  a -> b: hi\n}\n',
   );
-  for (const k of ['fill', 'text', 'sub-color', 'label-bg', 'stroke', 'background'])
+  for (const k of ['fill', 'text', 'sub-color', 'label-bg', 'stroke', 'background']) {
     assert.ok(
       w.some((m) => m.startsWith(`Unknown ${k} `)),
       `${k}: ${w.join('\n')}`,
     );
+  }
   const ok = warnings(
     'a [fill: none, stroke: currentColor, text: var(--ink), sub-color: rgb(1,2,3), body-color: white]\na -> b: x [label-color: blue-600, label-bg: transparent]\n',
   );
@@ -60,6 +61,17 @@ test('mermaid flowchart converts to yuhwa', () => {
   assert.equal(d.groups.get('s1')!.label, 'Cloud');
   assert.ok(d.edges.some((e) => e.from === 'B' && e.to === 'C' && e.label === 'yes'));
   assert.ok(w.some((x) => x.message.includes('click')));
+});
+
+test('mermaid flowchart output stays compact', () => {
+  const { source } = fromMermaid('graph TD;\n    A-->B;\n    A-->C;\n    B-->D;\n    C-->D;\n');
+  assert.equal(source, 'direction: down\n\nA -> B, C\nB -> D\nC -> D\n');
+  const labelled = fromMermaid('graph LR\n  A[Start] -->|go| B\n  A -->|go| C\n  A --> D\n  E\n');
+  assert.equal(labelled.source, 'direction: right\n\nA "Start"\nA -> B, C: go\nA -> D\nE\n');
+  const nested = parse(fromMermaid('graph TD\n  A --> B\n  subgraph s\n    B --> C\n  end\n').source);
+  assert.equal(nested.nodes.get('A')!.group, undefined);
+  assert.equal(nested.nodes.get('B')!.group, 's');
+  assert.equal(nested.nodes.get('C')!.group, 's');
 });
 
 test('json converts to yuhwa', () => {
@@ -257,7 +269,9 @@ test('mermaid classDiagram and erDiagram convert to cards and tables', () => {
 });
 
 test('mermaid mindmap, gantt, quadrant and kanban convert to plugin panels', async () => {
-  for (const n of ['gantt', 'quadrant', 'kanban']) use((await import(`../src/plugins/${n}.ts`))[n]);
+  for (const n of ['gantt', 'quadrant', 'kanban']) {
+    use((await import(`../src/plugins/${n}.ts`))[n]);
+  }
   const mind = convert('mindmap\n  root((Ideas))\n    Origins\n      History\n    Tools\n      id1[Pen]\n');
   assert.equal(mind.d.panels[0].kind, 'mindmap');
 

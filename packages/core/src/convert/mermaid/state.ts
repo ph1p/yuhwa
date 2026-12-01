@@ -6,9 +6,21 @@
  * edges to a composite go to its inner start (or first child), since yuhwa
  * edges connect nodes, not groups.
  */
-import { type Converter, cleanLabel, cssProps, edgeLabel, oneLine, q, toId } from './util.ts';
-
-const DIRECTIONS: Record<string, string> = { TD: 'down', TB: 'down', BT: 'up', LR: 'right', RL: 'left' };
+import {
+  type Converter,
+  type Ctx,
+  type Line,
+  DIRECTIONS,
+  DIRECTION_RE,
+  classDefLines,
+  cleanLabel,
+  common,
+  cssProps,
+  edgeLabel,
+  oneLine,
+  q,
+  toId,
+} from './util.ts';
 
 type Kind = 'state' | 'start' | 'end' | 'fork' | 'choice' | 'note';
 
@@ -30,6 +42,14 @@ interface Box {
   end?: string;
 }
 
+interface Edge {
+  from: string;
+  to: string;
+  label?: string;
+  dotted?: boolean;
+  line?: number;
+}
+
 const CLASS_OF: Partial<Record<Kind, string>> = {
   start: 'state-start',
   end: 'state-end',
@@ -37,239 +57,442 @@ const CLASS_OF: Partial<Record<Kind, string>> = {
   choice: 'state-choice',
 };
 
-export const state: Converter = (lines, ctx) => {
-  const nodes = new Map<string, SNode>();
-  const boxes = new Map<string, Box>();
-  const root: Box = { id: '', label: '', items: [] };
-  const stack: Box[] = [root];
-  const edges: { from: string; to: string; label?: string; dotted?: boolean; line?: number }[] = [];
-  const classDefs: string[] = [];
-  let direction = 'down';
-  let title = ctx.title;
-  let notes = 0;
-  const cur = () => stack[stack.length - 1];
+const TITLE_RE = /^title\s*:?\s*(.*)$/;
+const IGNORED_RE = /^(hide empty description|scale\b)/;
+const COMPOSITE_RE = /^state\s+(?:"([^"]*)"\s+as\s+)?([^\s{]+)\s*\{$/;
+const PSEUDO_KIND_RE = /^state\s+(\S+)\s+<<(fork|join|choice)>>$/;
+const STATE_ALIAS_RE = /^state\s+"([^"]*)"\s+as\s+(\S+)$/;
+const STATE_DECL_RE = /^state\s+([^\s:]+)\s*(?::\s*(.*))?$/;
+const CLASS_RE = /^class\s+([\w,\s-]+?)\s+([\w-]+)$/;
+const STYLE_RE = /^style\s+([\w-]+)\s+(.*)$/;
+const NOTE_RE = /^note\s+(?:right of|left of|over)\s+([^:]+?)\s*(?::\s*(.*))?$/i;
+const TRANSITION_RE = /^(\S+)\s*-->\s*(\S+?)\s*(?::\s*(.*))?$/;
+const DESCRIPTION_RE = /^([^\s:]+)\s*:\s*(.*)$/;
+const CLICK_RE = /^(click|link|callback)\b/;
+const BARE_NAME_RE = /^[\p{L}\p{N}_-]+$/u;
+const ENDPOINT_RE = /^(.+?)(?::::([\w-]+))?$/;
 
-  const node = (raw: string, kind: Kind = 'state'): SNode => {
+/** Parses state diagram lines into nodes, composite boxes and edges, then writes yuhwa. */
+class StateDiagram {
+  private readonly nodes = new Map<string, SNode>();
+  private readonly boxes = new Map<string, Box>();
+  private readonly root: Box = { id: '', label: '', items: [] };
+  private readonly stack: Box[] = [this.root];
+  private readonly edges: Edge[] = [];
+  private readonly classDefs: string[] = [];
+  private direction = 'down';
+  private title: string | undefined;
+  private noteCount = 0;
+  private index = 0;
+
+  private readonly lines: Line[];
+  private readonly ctx: Ctx;
+
+  constructor(lines: Line[], ctx: Ctx) {
+    this.lines = lines;
+    this.ctx = ctx;
+    this.title = ctx.title;
+  }
+
+  convert(): string[] {
+    for (this.index = 0; this.index < this.lines.length; this.index++) {
+      this.readStatement(this.lines[this.index]);
+    }
+    if (this.stack.length > 1) {
+      this.ctx.warn(this.lines[this.lines.length - 1]?.line ?? 1, 'composite state is missing "}"');
+    }
+    this.attachCompositeEdges();
+    return this.write();
+  }
+
+  /** statement readers; the first match wins, so the order matters */
+  private static readonly HANDLERS: ((this: StateDiagram, text: string, line: Line) => boolean)[] = [
+    StateDiagram.prototype.readSkipped,
+    StateDiagram.prototype.readTitle,
+    StateDiagram.prototype.readDirection,
+    StateDiagram.prototype.readCompositeClose,
+    StateDiagram.prototype.readConcurrency,
+    StateDiagram.prototype.readCompositeOpen,
+    StateDiagram.prototype.readPseudoState,
+    StateDiagram.prototype.readStateAlias,
+    StateDiagram.prototype.readStateDeclaration,
+    StateDiagram.prototype.readClassDef,
+    StateDiagram.prototype.readClass,
+    StateDiagram.prototype.readStyle,
+    StateDiagram.prototype.readNote,
+    StateDiagram.prototype.readTransition,
+    StateDiagram.prototype.readDescription,
+    StateDiagram.prototype.readClick,
+    StateDiagram.prototype.readBareName,
+  ];
+
+  /** One statement, read by the first handler that matches. */
+  private readStatement(line: Line): void {
+    for (const handler of StateDiagram.HANDLERS) {
+      if (handler.call(this, line.text, line)) {
+        return;
+      }
+    }
+    this.ctx.warn(line.line, `could not read "${line.text}"`);
+  }
+
+  private get current(): Box {
+    return this.stack[this.stack.length - 1];
+  }
+
+  /** The node for a state name, created in the current box on first mention. */
+  private node(raw: string, kind: Kind = 'state'): SNode {
     const id = toId(raw);
-    let n = nodes.get(id);
-    if (!n) {
-      n = { id, kind, descs: [], classes: [] };
-      if (id !== raw.trim()) n.label = cleanLabel(raw);
-      nodes.set(id, n);
-      if (!boxes.has(id)) cur().items.push(id);
-    } else if (kind !== 'state') n.kind = kind;
-    return n;
-  };
+    const existing = this.nodes.get(id);
+    if (existing) {
+      if (kind !== 'state') {
+        existing.kind = kind;
+      }
+      return existing;
+    }
+    const created: SNode = { id, kind, descs: [], classes: [] };
+    if (id !== raw.trim()) {
+      created.label = cleanLabel(raw);
+    }
+    this.nodes.set(id, created);
+    if (!this.boxes.has(id)) {
+      this.current.items.push(id);
+    }
+    return created;
+  }
 
   /** `[*]` in the current box, as its start or end node */
-  const pseudo = (end: boolean): string => {
-    const b = cur();
-    const key = end ? 'end' : 'start';
-    if (!b[key]) {
-      const id = b.id ? `${b.id}_${key}` : key;
-      b[key] = id;
-      nodes.set(id, { id, label: '', kind: key, descs: [], classes: [] });
-      b.items.push(id);
+  private pseudo(isEnd: boolean): string {
+    const box = this.current;
+    const key = isEnd ? 'end' : 'start';
+    if (!box[key]) {
+      const id = box.id ? `${box.id}_${key}` : key;
+      box[key] = id;
+      this.nodes.set(id, { id, label: '', kind: key, descs: [], classes: [] });
+      box.items.push(id);
     }
-    return b[key]!;
-  };
+    return box[key]!;
+  }
 
   /** an endpoint name: `[*]`, `X:::cls` or a plain state */
-  const endpoint = (raw: string, end: boolean): string => {
-    if (raw === '[*]') return pseudo(end);
-    const m = raw.match(/^(.+?)(?::::([\w-]+))?$/)!;
-    if (boxes.has(toId(m[1]))) return toId(m[1]);
-    const n = node(m[1]);
-    if (m[2] && !n.classes.includes(m[2])) n.classes.push(m[2]);
-    return n.id;
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    const t = l.text;
-    const warn = (m: string) => ctx.warn(l.line, m);
-    if (/^(accTitle|accDescr)\b/.test(t)) {
-      ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
-      continue;
+  private endpoint(raw: string, isEnd: boolean): string {
+    if (raw === '[*]') {
+      return this.pseudo(isEnd);
     }
-    const tt = t.match(/^title\s*:?\s*(.*)$/);
-    if (tt) {
-      title = cleanLabel(tt[1]);
-      continue;
+    const [, name, className] = raw.match(ENDPOINT_RE)!;
+    if (this.boxes.has(toId(name))) {
+      return toId(name);
     }
-    const d = t.match(/^direction\s+(TD|TB|BT|LR|RL)$/i);
-    if (d) {
-      if (stack.length > 1) ctx.warnOnce('subdir', l.line, 'direction inside a composite state is skipped');
-      else direction = DIRECTIONS[d[1].toUpperCase()];
-      continue;
+    const target = this.node(name);
+    if (className && !target.classes.includes(className)) {
+      target.classes.push(className);
     }
-    if (/^(hide empty description|scale\b)/.test(t)) continue;
-    if (t === '}') {
-      if (stack.length > 1) stack.pop();
-      else warn('"}" without a composite state');
-      continue;
-    }
-    if (t === '--') {
-      ctx.warnOnce('conc', l.line, 'concurrent regions (--) are drawn as one region');
-      continue;
-    }
-    const comp = t.match(/^state\s+(?:"([^"]*)"\s+as\s+)?([^\s{]+)\s*\{$/);
-    if (comp) {
-      const id = toId(comp[2]);
-      // a state used before its block: the block replaces it
-      if (nodes.delete(id)) for (const b of [root, ...boxes.values()]) b.items = b.items.filter((x) => x !== id);
-      const box: Box = { id, label: comp[1] !== undefined ? cleanLabel(comp[1]) : comp[2], items: [] };
-      boxes.set(id, box);
-      cur().items.push(box);
-      stack.push(box);
-      continue;
-    }
-    const pk = t.match(/^state\s+(\S+)\s+<<(fork|join|choice)>>$/);
-    if (pk) {
-      node(pk[1], pk[2] === 'choice' ? 'choice' : 'fork').label = '';
-      continue;
-    }
-    const as = t.match(/^state\s+"([^"]*)"\s+as\s+(\S+)$/);
-    if (as) {
-      node(as[2]).label = oneLine(as[1]);
-      continue;
-    }
-    const sd = t.match(/^state\s+([^\s:]+)\s*(?::\s*(.*))?$/);
-    if (sd) {
-      const n = node(sd[1]);
-      if (sd[2]) n.descs.push(oneLine(sd[2]));
-      continue;
-    }
-    const cd = t.match(/^classDef\s+([\w,-]+)\s+(.*)$/);
-    if (cd) {
-      const props = cssProps(cd[2], warn);
-      for (const name of cd[1].split(',')) classDefs.push(`.${name.trim()} [${props}]`);
-      continue;
-    }
-    const cl = t.match(/^class\s+([\w,\s-]+?)\s+([\w-]+)$/);
-    if (cl) {
-      for (const name of cl[1].split(',')) node(name.trim()).classes.push(cl[2]);
-      continue;
-    }
-    const sty = t.match(/^style\s+([\w-]+)\s+(.*)$/);
-    if (sty) {
-      node(sty[1]).style = cssProps(sty[2], warn);
-      continue;
-    }
-    const note = t.match(/^note\s+(?:right of|left of|over)\s+([^:]+?)\s*(?::\s*(.*))?$/i);
-    if (note) {
-      let text = note[2];
-      if (text === undefined) {
-        const body: string[] = [];
-        while (++i < lines.length && lines[i].text !== 'end note') body.push(lines[i].text);
-        text = body.join('\n');
-      }
-      const target = endpoint(note[1].trim(), false);
-      const id = `note${++notes}`;
-      nodes.set(id, { id, label: cleanLabel(text), kind: 'note', descs: [], classes: [] });
-      cur().items.push(id);
-      edges.push({ from: id, to: target, dotted: true });
-      continue;
-    }
-    const e = t.match(/^(\S+)\s*-->\s*(\S+?)\s*(?::\s*(.*))?$/);
-    if (e) {
-      const from = endpoint(e[1], false);
-      const to = endpoint(e[2], true);
-      edges.push({ from, to, label: e[3] ? oneLine(e[3]) : undefined, line: l.line });
-      continue;
-    }
-    const desc = t.match(/^([^\s:]+)\s*:\s*(.*)$/);
-    if (desc) {
-      node(desc[1]).descs.push(oneLine(desc[2]));
-      continue;
-    }
-    if (/^(click|link|callback)\b/.test(t)) {
-      ctx.warnOnce('click', l.line, 'click handlers are skipped');
-      continue;
-    }
-    // a bare name declares a state
-    if (/^[\p{L}\p{N}_-]+$/u.test(t)) {
-      node(t);
-      continue;
-    }
-    warn(`could not read "${t}"`);
+    return target.id;
   }
-  if (stack.length > 1) ctx.warn(lines[lines.length - 1]?.line ?? 1, 'composite state is missing "}"');
+
+  private readSkipped(text: string, line: Line): boolean {
+    return common(line, this.ctx) || IGNORED_RE.test(text);
+  }
+
+  private readTitle(text: string): boolean {
+    const match = text.match(TITLE_RE);
+    if (match) {
+      this.title = cleanLabel(match[1]);
+    }
+    return !!match;
+  }
+
+  private readDirection(text: string, line: Line): boolean {
+    const match = text.match(DIRECTION_RE);
+    if (!match) {
+      return false;
+    }
+    if (this.stack.length > 1) {
+      this.ctx.warnOnce('subdir', line.line, 'direction inside a composite state is skipped');
+    } else {
+      this.direction = DIRECTIONS[match[1].toUpperCase()];
+    }
+    return true;
+  }
+
+  private readCompositeClose(text: string, line: Line): boolean {
+    if (text !== '}') {
+      return false;
+    }
+    if (this.stack.length > 1) {
+      this.stack.pop();
+    } else {
+      this.ctx.warn(line.line, '"}" without a composite state');
+    }
+    return true;
+  }
+
+  private readConcurrency(text: string, line: Line): boolean {
+    if (text !== '--') {
+      return false;
+    }
+    this.ctx.warnOnce('conc', line.line, 'concurrent regions (--) are drawn as one region');
+    return true;
+  }
+
+  private readCompositeOpen(text: string): boolean {
+    const match = text.match(COMPOSITE_RE);
+    if (!match) {
+      return false;
+    }
+    const [, quotedLabel, name] = match;
+    const id = toId(name);
+    // a state used before its block: the block replaces it
+    if (this.nodes.delete(id)) {
+      for (const box of [this.root, ...this.boxes.values()]) {
+        box.items = box.items.filter((item) => item !== id);
+      }
+    }
+    const box: Box = { id, label: quotedLabel !== undefined ? cleanLabel(quotedLabel) : name, items: [] };
+    this.boxes.set(id, box);
+    this.current.items.push(box);
+    this.stack.push(box);
+    return true;
+  }
+
+  /** `state x <<fork>>`, `<<join>>` or `<<choice>>` */
+  private readPseudoState(text: string): boolean {
+    const match = text.match(PSEUDO_KIND_RE);
+    if (match) {
+      this.node(match[1], match[2] === 'choice' ? 'choice' : 'fork').label = '';
+    }
+    return !!match;
+  }
+
+  private readStateAlias(text: string): boolean {
+    const match = text.match(STATE_ALIAS_RE);
+    if (match) {
+      this.node(match[2]).label = oneLine(match[1]);
+    }
+    return !!match;
+  }
+
+  private readStateDeclaration(text: string): boolean {
+    const match = text.match(STATE_DECL_RE);
+    if (!match) {
+      return false;
+    }
+    const declared = this.node(match[1]);
+    if (match[2]) {
+      declared.descs.push(oneLine(match[2]));
+    }
+    return true;
+  }
+
+  private readClassDef(text: string, line: Line): boolean {
+    const lines = classDefLines(text, (message) => this.ctx.warn(line.line, message));
+    this.classDefs.push(...(lines ?? []));
+    return !!lines;
+  }
+
+  private readClass(text: string): boolean {
+    const match = text.match(CLASS_RE);
+    if (!match) {
+      return false;
+    }
+    for (const name of match[1].split(',')) {
+      this.node(name.trim()).classes.push(match[2]);
+    }
+    return true;
+  }
+
+  private readStyle(text: string, line: Line): boolean {
+    const match = text.match(STYLE_RE);
+    if (match) {
+      this.node(match[1]).style = cssProps(match[2], (message) => this.ctx.warn(line.line, message));
+    }
+    return !!match;
+  }
+
+  /** A note becomes a note-shaped node with a dotted line to its state. */
+  private readNote(text: string): boolean {
+    const match = text.match(NOTE_RE);
+    if (!match) {
+      return false;
+    }
+    const body = match[2] ?? this.readNoteBody();
+    const target = this.endpoint(match[1].trim(), false);
+    const id = `note${++this.noteCount}`;
+    this.nodes.set(id, { id, label: cleanLabel(body), kind: 'note', descs: [], classes: [] });
+    this.current.items.push(id);
+    this.edges.push({ from: id, to: target, dotted: true });
+    return true;
+  }
+
+  /** the lines up to `end note`, consumed from the input */
+  private readNoteBody(): string {
+    const body: string[] = [];
+    while (++this.index < this.lines.length && this.lines[this.index].text !== 'end note') {
+      body.push(this.lines[this.index].text);
+    }
+    return body.join('\n');
+  }
+
+  private readTransition(text: string, line: Line): boolean {
+    const match = text.match(TRANSITION_RE);
+    if (!match) {
+      return false;
+    }
+    const from = this.endpoint(match[1], false);
+    const to = this.endpoint(match[2], true);
+    this.edges.push({ from, to, label: match[3] ? oneLine(match[3]) : undefined, line: line.line });
+    return true;
+  }
+
+  private readDescription(text: string): boolean {
+    const match = text.match(DESCRIPTION_RE);
+    if (match) {
+      this.node(match[1]).descs.push(oneLine(match[2]));
+    }
+    return !!match;
+  }
+
+  private readClick(text: string, line: Line): boolean {
+    if (!CLICK_RE.test(text)) {
+      return false;
+    }
+    this.ctx.warnOnce('click', line.line, 'click handlers are skipped');
+    return true;
+  }
+
+  // a bare name declares a state
+  private readBareName(text: string): boolean {
+    if (!BARE_NAME_RE.test(text)) {
+      return false;
+    }
+    this.node(text);
+    return true;
+  }
 
   // yuhwa edges connect nodes: an edge to a composite goes to its start inside
-  for (const e of edges) {
-    const a = boxes.get(e.from);
-    const b = boxes.get(e.to);
-    if (a || b) ctx.warnOnce('composite', e.line ?? 1, 'edges to a composite state attach to its start or end inside');
-    if (a) e.from = a.end ?? lastNode(a) ?? e.from;
-    if (b) e.to = b.start ?? firstNode(b) ?? e.to;
+  private attachCompositeEdges(): void {
+    for (const edge of this.edges) {
+      const fromBox = this.boxes.get(edge.from);
+      const toBox = this.boxes.get(edge.to);
+      if (fromBox || toBox) {
+        this.ctx.warnOnce('composite', edge.line ?? 1, 'edges to a composite state attach to its start or end inside');
+      }
+      if (fromBox) {
+        edge.from = fromBox.end ?? lastNode(fromBox) ?? edge.from;
+      }
+      if (toBox) {
+        edge.to = toBox.start ?? firstNode(toBox) ?? edge.to;
+      }
+    }
   }
 
-  const used = new Set([...nodes.values()].map((n) => n.kind));
-  const across = direction === 'right' || direction === 'left';
-  const pseudoDefs: string[] = [];
-  if (used.has('start'))
-    pseudoDefs.push('.state-start [shape: circle, fill: slate-700, stroke: slate-700, width: 16, height: 16]');
-  if (used.has('end'))
-    pseudoDefs.push(
-      '.state-end [shape: circle, fill: slate-700, stroke: slate-300, stroke-width: 3, width: 20, height: 20]',
-    );
-  if (used.has('fork'))
-    pseudoDefs.push(
-      `.state-bar [shape: box, fill: slate-700, stroke: slate-700, width: ${across ? 8 : 70}, height: ${across ? 70 : 8}]`,
-    );
-  if (used.has('choice')) pseudoDefs.push('.state-choice [shape: diamond, width: 28, height: 28]');
+  private write(): string[] {
+    const out: string[] = [];
+    this.writeBox(this.root, 0, out);
+    if (this.edges.length) {
+      out.push('');
+    }
+    for (const edge of this.edges) {
+      out.push(writeEdge(edge));
+    }
+    const head = [this.title ? `title: ${this.title}` : '', `direction: ${this.direction}`].filter(Boolean);
+    const defs = [...this.pseudoClassDefs(), ...this.classDefs];
+    return [...head, ...(defs.length ? ['', ...defs] : []), '', ...out];
+  }
 
-  const out: string[] = [];
-  const emit = (b: Box, depth: number) => {
+  private writeBox(box: Box, depth: number, out: string[]): void {
     const pad = '  '.repeat(depth);
-    for (const it of b.items) {
-      if (typeof it !== 'string') {
-        out.push(`${pad}group ${it.id} ${q(it.label)} {`);
-        emit(it, depth + 1);
-        out.push(`${pad}}`);
+    for (const item of box.items) {
+      if (typeof item === 'string') {
+        out.push(pad + writeNode(this.nodes.get(item)!));
         continue;
       }
-      const n = nodes.get(it)!;
-      const parts = [n.id];
-      const label = n.label ?? n.id;
-      if (label !== n.id || n.kind === 'note') parts.push(q(label));
-      const cls = CLASS_OF[n.kind];
-      if (cls) parts.push(`.${cls}`);
-      for (const c of n.classes) parts.push(`.${c}`);
-      const props: string[] = [];
-      if (n.kind === 'note') props.push('shape: note');
-      if (n.descs.length) props.push(`sub: ${q(n.descs.join(' / '))}`);
-      if (n.style) props.push(n.style);
-      if (props.length) parts.push(`[${props.join(', ')}]`);
-      out.push(pad + parts.join(' '));
+      out.push(`${pad}group ${item.id} ${q(item.label)} {`);
+      this.writeBox(item, depth + 1, out);
+      out.push(`${pad}}`);
     }
-  };
-  emit(root, 0);
-  if (edges.length) out.push('');
-  for (const e of edges) {
-    const arrow = e.dotted ? '..' : '->';
-    out.push(`${e.from} ${arrow} ${e.to}${e.label ? ': ' + edgeLabel(e.label) : ''}`);
   }
 
-  const head = [title ? `title: ${title}` : '', `direction: ${direction}`].filter(Boolean);
-  const defs = [...pseudoDefs, ...classDefs];
-  return [...head, ...(defs.length ? ['', ...defs] : []), '', ...out];
-};
+  /** classes for the pseudo-states that occur, sized for the diagram direction */
+  private pseudoClassDefs(): string[] {
+    const used = new Set([...this.nodes.values()].map((n) => n.kind));
+    const across = this.direction === 'right' || this.direction === 'left';
+    const defs: string[] = [];
+    if (used.has('start')) {
+      defs.push('.state-start [shape: circle, fill: slate-700, stroke: slate-700, width: 16, height: 16]');
+    }
+    if (used.has('end')) {
+      defs.push(
+        '.state-end [shape: circle, fill: slate-700, stroke: slate-300, stroke-width: 3, width: 20, height: 20]',
+      );
+    }
+    if (used.has('fork')) {
+      defs.push(
+        `.state-bar [shape: box, fill: slate-700, stroke: slate-700, width: ${across ? 8 : 70}, height: ${across ? 70 : 8}]`,
+      );
+    }
+    if (used.has('choice')) {
+      defs.push('.state-choice [shape: diamond, width: 28, height: 28]');
+    }
+    return defs;
+  }
+}
 
-function firstNode(b: Box): string | undefined {
-  for (const it of b.items) {
-    const n = typeof it === 'string' ? it : (it.start ?? firstNode(it));
-    if (n) return n;
+export const state: Converter = (lines, ctx) => new StateDiagram(lines, ctx).convert();
+
+function writeNode(node: SNode): string {
+  const parts = [node.id];
+  const label = node.label ?? node.id;
+  if (label !== node.id || node.kind === 'note') {
+    parts.push(q(label));
+  }
+  const kindClass = CLASS_OF[node.kind];
+  if (kindClass) {
+    parts.push(`.${kindClass}`);
+  }
+  for (const className of node.classes) {
+    parts.push(`.${className}`);
+  }
+  const props: string[] = [];
+  if (node.kind === 'note') {
+    props.push('shape: note');
+  }
+  if (node.descs.length) {
+    props.push(`sub: ${q(node.descs.join(' / '))}`);
+  }
+  if (node.style) {
+    props.push(node.style);
+  }
+  if (props.length) {
+    parts.push(`[${props.join(', ')}]`);
+  }
+  return parts.join(' ');
+}
+
+function writeEdge(edge: Edge): string {
+  const arrow = edge.dotted ? '..' : '->';
+  return `${edge.from} ${arrow} ${edge.to}${edge.label ? ': ' + edgeLabel(edge.label) : ''}`;
+}
+
+/** the first node of a box, descending into child boxes */
+function firstNode(box: Box): string | undefined {
+  for (const item of box.items) {
+    const found = typeof item === 'string' ? item : (item.start ?? firstNode(item));
+    if (found) {
+      return found;
+    }
   }
   return undefined;
 }
 
-function lastNode(b: Box): string | undefined {
-  for (let i = b.items.length - 1; i >= 0; i--) {
-    const it = b.items[i];
-    const n = typeof it === 'string' ? it : (it.end ?? lastNode(it));
-    if (n) return n;
+/** the last node of a box, descending into child boxes */
+function lastNode(box: Box): string | undefined {
+  for (let i = box.items.length - 1; i >= 0; i--) {
+    const item = box.items[i];
+    const found = typeof item === 'string' ? item : (item.end ?? lastNode(item));
+    if (found) {
+      return found;
+    }
   }
   return undefined;
 }

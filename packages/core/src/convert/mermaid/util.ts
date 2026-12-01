@@ -30,7 +30,9 @@ export const pv = (s: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(s) ? s : 
 /** Mermaid label text: quotes, `<br>`, entities and inline HTML removed */
 export function cleanLabel(s: string, keepMarkdown = false): string {
   let t = s.trim();
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) t = t.slice(1, -1);
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    t = t.slice(1, -1);
+  }
   t = t
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/?(b|i|em|strong|span|code)[^>]*>/gi, '')
@@ -39,7 +41,9 @@ export function cleanLabel(s: string, keepMarkdown = false): string {
     .replace(/#59;/g, ';')
     .replace(/\bfa[bsr]?:fa-[\w-]+\s*/g, '')
     .replace(/^`(.*)`$/s, '$1');
-  if (!keepMarkdown) t = t.replace(/\*\*(.+?)\*\*/g, '$1');
+  if (!keepMarkdown) {
+    t = t.replace(/\*\*(.+?)\*\*/g, '$1');
+  }
   return t.trim();
 }
 
@@ -54,8 +58,12 @@ export function toId(raw: string, reserved: Set<string> = RESERVED): string {
     .replace(/^"(.*)"$/, '$1')
     .replace(/[^\p{L}\p{N}_-]+/gu, '_')
     .replace(/^[-_]+(?=.)|-+$/g, '');
-  if (!/^[\p{L}_]/u.test(id)) id = 'n' + id;
-  if (reserved.has(id)) id += '_';
+  if (!/^[\p{L}_]/u.test(id)) {
+    id = 'n' + id;
+  }
+  if (reserved.has(id)) {
+    id += '_';
+  }
   return id;
 }
 
@@ -77,8 +85,12 @@ export function panelId(title: string | undefined, fallback: string): string {
 /** `kind id "Title" [props] {`, the body indented, `}` */
 export function panel(kind: string, id: string, title: string | undefined, props: string[], body: string[]): string[] {
   const head = [kind, id];
-  if (title) head.push(q(title));
-  if (props.length) head.push(`[${props.join(', ')}]`);
+  if (title) {
+    head.push(q(title));
+  }
+  if (props.length) {
+    head.push(`[${props.join(', ')}]`);
+  }
   head.push('{');
   return [head.join(' '), ...body.map((l) => (l ? '  ' + l : l)), '}'];
 }
@@ -91,11 +103,34 @@ export function titleOf(text: string): string | undefined {
 
 /** statements every diagram type shares; true when handled */
 export function common(l: Line, ctx: Ctx): boolean {
-  if (/^(accTitle|accDescr)\b/.test(l.text)) {
-    ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
-    return true;
+  return skipAccessibility(l.text, l.line, ctx);
+}
+
+/** `accTitle` and `accDescr` have no yuhwa equivalent: warn once, report handled */
+export function skipAccessibility(text: string, line: number, ctx: Ctx): boolean {
+  if (!/^(accTitle|accDescr)\b/.test(text)) {
+    return false;
   }
-  return false;
+  ctx.warnOnce('acc', line, 'accessibility titles (accTitle, accDescr) are skipped');
+  return true;
+}
+
+/** Mermaid direction → yuhwa direction */
+export const DIRECTIONS: Record<string, string> = { TD: 'down', TB: 'down', BT: 'up', LR: 'right', RL: 'left' };
+
+/** a `direction LR` statement */
+export const DIRECTION_RE: RegExp = /^direction\s+(TD|TB|BT|LR|RL)$/i;
+
+const CLASS_DEF_RE = /^classDef\s+([\w,-]+)\s+(.*)$/;
+
+/** `classDef a,b fill:#f00` → one yuhwa class line per name; undefined when not a classDef */
+export function classDefLines(text: string, warn: (message: string) => void): string[] | undefined {
+  const match = text.match(CLASS_DEF_RE);
+  if (!match) {
+    return undefined;
+  }
+  const props = cssProps(match[2], warn);
+  return match[1].split(',').map((name) => `.${name.trim()} [${props}]`);
 }
 
 /** `[a, "b c", 3]` → ['a', 'b c', '3'] */
@@ -105,13 +140,18 @@ export function splitList(s: string): string[] {
   let cur = '';
   let quote = false;
   for (const c of inner) {
-    if (c === '"') quote = !quote;
-    else if (c === ',' && !quote) {
+    if (c === '"') {
+      quote = !quote;
+    } else if (c === ',' && !quote) {
       out.push(cur.trim());
       cur = '';
-    } else cur += c;
+    } else {
+      cur += c;
+    }
   }
-  if (cur.trim()) out.push(cur.trim());
+  if (cur.trim()) {
+    out.push(cur.trim());
+  }
   return out;
 }
 
@@ -138,14 +178,19 @@ export function cssProps(css: string, warn: (m: string) => void): string {
     const [k0, ...rest] = decl.split(':');
     const k = k0?.trim();
     let v = rest.join(':').trim();
-    if (!k) continue;
+    if (!k) {
+      continue;
+    }
     const prop = CSS_MAP[k];
     if (!prop) {
       warn(`style "${k}" is not supported and was skipped`);
       continue;
     }
-    if (prop === 'border-style') v = 'dashed';
-    else v = v.replace(/px$/, '');
+    if (prop === 'border-style') {
+      v = 'dashed';
+    } else {
+      v = v.replace(/px$/, '');
+    }
     if (prop === 'font-weight' && v === 'bold') {
       parts.push('bold');
       continue;
