@@ -105,8 +105,11 @@ export function titleOf(text: string, ignoreCase = true): string | undefined {
 }
 
 /** statements every diagram type shares; true when handled */
+/** `accTitle` and `accDescr` lines, which yuhwa skips */
+export const ACC_RE: RegExp = /^(accTitle|accDescr)\b/;
+
 export function common(l: Line, ctx: Ctx): boolean {
-  if (/^(accTitle|accDescr)\b/.test(l.text)) {
+  if (ACC_RE.test(l.text)) {
     ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
     return true;
   }

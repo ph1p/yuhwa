@@ -89,6 +89,22 @@ test('mermaid title, ids and style read the same in every diagram type', () => {
   assert.equal(cls.warnings.length, 1);
 });
 
+test('mermaid start-only links keep thick and dotted lines', () => {
+  const { source } = fromMermaid('graph LR\nA <== B\nC <-.- D\n');
+  assert.equal(source, 'direction: right\n\nA -- B: [width: 3, tail: arrow]\nC -- D: [style: dotted, tail: arrow]\n');
+});
+
+test('mermaid gantt skips accessibility lines without reading them as tasks', () => {
+  const { source, warnings } = fromMermaid(
+    'gantt\naccTitle: hi\naccDescr: there\ndateFormat YYYY-MM-DD\na :2024-01-01, 1d\n',
+  );
+  assert.match(source, /^ {2}t1 "a": 2024-01-01, 1d$/m);
+  assert.deepEqual(
+    warnings.map((w) => w.message),
+    ['accessibility titles (accTitle, accDescr) are skipped'],
+  );
+});
+
 test('json converts to yuhwa', () => {
   const { source, errors } = fromJSON({
     direction: 'down',

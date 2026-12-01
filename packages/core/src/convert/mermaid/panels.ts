@@ -3,6 +3,7 @@
  * gitGraph, pie, xychart, journey, mindmap, gantt, quadrantChart, kanban.
  */
 import {
+  ACC_RE,
   type Converter,
   type Ctx,
   type Line,
@@ -527,7 +528,7 @@ function ganttTasks(lines: Line[]): { tasks: GanttTask[]; taken: Set<string> } {
   const tasks: GanttTask[] = [];
   for (const l of lines) {
     const m = l.text.match(GANTT_TASK_RE);
-    if (!m || /^(title|dateFormat|section)\b/.test(l.text) || GANTT_SKIP.test(l.text)) {
+    if (!m || /^(title|dateFormat|section)\b/.test(l.text) || GANTT_SKIP.test(l.text) || ACC_RE.test(l.text)) {
       continue;
     }
     const items = m[2]
@@ -761,7 +762,7 @@ function kanbanProps(meta: Record<string, string>, ctx: Ctx, line: number): stri
 
 export const kanban: Converter = (lines, ctx) => {
   const body: string[] = [];
-  const columnIndent = Math.min(...lines.filter((l) => !/^(accTitle|accDescr)\b/.test(l.text)).map((l) => l.indent));
+  const columnIndent = Math.min(...lines.filter((l) => !ACC_RE.test(l.text)).map((l) => l.indent));
   for (const l of lines) {
     if (common(l, ctx)) {
       continue;

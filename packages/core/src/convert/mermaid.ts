@@ -403,8 +403,8 @@ function edgeStyle({ start, body, end }: Link): { arrow: string; props: string[]
   const dotted = body.includes('.');
   const arrow = start && end ? '<->' : !end ? '--' : thick ? '=>' : dotted ? '..>' : '->';
   const props: string[] = [];
-  // `=>` and `..>` carry width and dash themselves; "<--" alone is drawn without them
-  if (arrow === '<->' || (arrow === '--' && !start)) {
+  // `=>` and `..>` carry width and dash themselves
+  if (arrow === '<->' || arrow === '--') {
     pushLineProps(props, thick, dotted);
   }
   pushMarkerProps(props, start, end);
