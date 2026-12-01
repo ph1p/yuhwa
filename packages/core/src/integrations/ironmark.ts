@@ -45,7 +45,9 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
     // CommonMark: the closing fence uses the same char, at least as many
     const close = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}\\s*$`);
     let j = i + 1;
-    while (j < lines.length && !close.test(lines[j])) j++;
+    while (j < lines.length && !close.test(lines[j])) {
+      j++;
+    }
     // other fences (```markdown showing a yuhwa block) and unclosed ones stay as written
     if (j >= lines.length || !wantsRender(lang, meta.trim(), opts.languages)) {
       out.push(...lines.slice(i, j + 1));
@@ -56,13 +58,16 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
     // MDX reads an inline SVG's `<style>` and attributes as JSX, so it always gets images
     const figure = renderBlock(source, meta.trim(), jsx ? { ...opts, output: 'img' } : opts, { file, line: i + 1 });
     let { html } = figure;
-    for (const f of figure.files) files?.add(f);
+    for (const f of figure.files) {
+      files?.add(f);
+    }
     // MDX keeps written JSX verbatim, so use the JSX attribute names there, and
     // braces (in titles or error text) would start a JS expression
-    if (jsx)
+    if (jsx) {
       html = html
         .replace(/ (class|srcset)="/g, (_, a: string) => ` ${JSX_ATTR[a]}="`)
         .replace(/[{}]/g, (c) => (c === '{' ? '&#123;' : '&#125;'));
+    }
     if (script) {
       html += toHtml(zoomTag());
       script = false;
@@ -92,12 +97,16 @@ export default function yuhwaIronmark(opts: YuhwaDocsOptions & { include?: RegEx
     enforce: 'pre',
     transform(code, id) {
       const [file] = id.split('?');
-      if (!include.test(file)) return null;
+      if (!include.test(file)) {
+        return null;
+      }
       try {
         const files = new Set<string>();
         const out = renderFences(code, docs, file, files);
         // the dev server reloads the page when a diagram file it read changes
-        for (const f of files) this.addWatchFile?.(f);
+        for (const f of files) {
+          this.addWatchFile?.(f);
+        }
         return out;
       } catch (e) {
         return this.error((e as Error).message);

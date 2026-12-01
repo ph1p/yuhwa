@@ -80,15 +80,23 @@ function parseArgs(argv: string[]): Args {
   const a: Args = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const s = argv[i];
-    if (s === '-o') a.out = argv[++i];
-    else if (s === '-h') a.help = true;
-    else if (s === '-v') a.version = true;
-    else if (s.startsWith('--')) {
+    if (s === '-o') {
+      a.out = argv[++i];
+    } else if (s === '-h') {
+      a.help = true;
+    } else if (s === '-v') {
+      a.version = true;
+    } else if (s.startsWith('--')) {
       const [k, v] = s.slice(2).split('=', 2);
       const value = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') && VALUE_FLAGS.has(k) ? argv[++i] : true);
-      if (REPEATABLE.has(k) && typeof value === 'string') a[k] = [...list(a[k]), value];
-      else a[k] = value;
-    } else a._.push(s);
+      if (REPEATABLE.has(k) && typeof value === 'string') {
+        a[k] = [...list(a[k]), value];
+      } else {
+        a[k] = value;
+      }
+    } else {
+      a._.push(s);
+    }
   }
   return a;
 }
@@ -97,22 +105,27 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
 const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
 
 function printDiagnostics(file: string, ds: { line: number; message: string; severity: string }[], prefix = '') {
-  for (const d of ds) process.stderr.write(`${file}:${d.line}: ${d.severity}: ${prefix}${d.message}\n`);
+  for (const d of ds) {
+    process.stderr.write(`${file}:${d.line}: ${d.severity}: ${prefix}${d.message}\n`);
+  }
 }
 
 function cmdRender(a: Args) {
   const file = a._[1];
-  if (!file) throw new Error('render: missing input file');
+  if (!file) {
+    throw new Error('render: missing input file');
+  }
   let source = readInput(file);
   let at = 0;
   if (isMarkdown(file)) {
     const blocks = blocksOf(a, file, source);
     const n = Number(str(a.block) ?? 0);
     const b = blocks[n];
-    if (!b)
+    if (!b) {
       throw new Error(
         blocks.length ? `${file} has no yuhwa block #${n} (it has ${blocks.length})` : `${file} has no yuhwa blocks`,
       );
+    }
     ({ source, line: at } = b);
   }
   const r = renderAs(a, file, source);
@@ -127,8 +140,12 @@ function cmdRender(a: Args) {
   } else if (kind === 'html') {
     const title = r.diagram.settings.title ?? basename(file);
     writeOut(out, viewerPage(r.svg, { title, background: r.layout.theme.background }));
-  } else writeOut(out, r.svg + '\n');
-  if (r.diagnostics.some((d) => d.severity === 'error')) process.exitCode = 1;
+  } else {
+    writeOut(out, r.svg + '\n');
+  }
+  if (r.diagnostics.some((d) => d.severity === 'error')) {
+    process.exitCode = 1;
+  }
 }
 
 const fileOpts = (file: string) => ({ resolve: diskResolve, file: file === '-' ? undefined : file });
@@ -136,7 +153,9 @@ const fileOpts = (file: string) => ({ resolve: diskResolve, file: file === '-' ?
 const readInput = (file: string) => (file === '-' ? readFileSync(0, 'utf8') : readFileSync(file, 'utf8'));
 
 function writeOut(out: string | undefined, text: string | Uint8Array) {
-  if (!out) return void process.stdout.write(text);
+  if (!out) {
+    return void process.stdout.write(text);
+  }
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, text);
   process.stderr.write(`wrote ${out}\n`);
@@ -159,7 +178,9 @@ function checkPage(file: string, a: Args) {
   const counts = { nodes: 0, edges: 0, groups: 0 };
   const entries = blocks.map((b) => {
     const r = renderAs(a, file, b.source);
-    for (const d of shiftLines(r.diagnostics, b.line)) diagnostics.push({ ...d, block: b.index });
+    for (const d of shiftLines(r.diagnostics, b.line)) {
+      diagnostics.push({ ...d, block: b.index });
+    }
     const { nodes, edges, groups } = r.diagram;
     counts.nodes += nodes.size;
     counts.edges += edges.length;
@@ -175,7 +196,9 @@ function checkPage(file: string, a: Args) {
     };
   });
   const ok = entries.every((e) => e.ok);
-  if (!ok) process.exitCode = 1;
+  if (!ok) {
+    process.exitCode = 1;
+  }
   if (!a.json) {
     printDiagnostics(file, diagnostics);
     process.stderr.write(
@@ -198,17 +221,25 @@ function checkPage(file: string, a: Args) {
 /** run `one` per input file; `--json` prints one report, or an array for several files */
 function perFile(a: Args, cmd: string, one: (file: string) => object) {
   const files = a._.slice(1);
-  if (!files.length) throw new Error(`${cmd}: missing input file`);
+  if (!files.length) {
+    throw new Error(`${cmd}: missing input file`);
+  }
   const reports = files.map(one);
-  if (a.json) process.stdout.write(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2) + '\n');
+  if (a.json) {
+    process.stdout.write(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2) + '\n');
+  }
 }
 
 function cmdCheck(a: Args) {
   perFile(a, 'check', (file) => {
-    if (isMarkdown(file)) return checkPage(file, a);
+    if (isMarkdown(file)) {
+      return checkPage(file, a);
+    }
     const r = renderAs(a, file, readInput(file));
     const ok = !r.diagnostics.some((d) => d.severity === 'error');
-    if (!ok) process.exitCode = 1;
+    if (!ok) {
+      process.exitCode = 1;
+    }
     const { nodes, edges, groups } = r.diagram;
     if (!a.json) {
       printDiagnostics(file, r.diagnostics);
@@ -254,12 +285,16 @@ function cmdLint(a: Args) {
       if (a.fix && file !== '-') {
         writeFileSync(file, formatted);
         fixed = true;
-      } else
-        for (const at of unformatted)
+      } else {
+        for (const at of unformatted) {
           diagnostics.push({ ...at, message: 'Not formatted: run yuhwa lint --fix', severity: 'warning' });
+        }
+      }
     }
     diagnostics.sort((x, y) => x.line - y.line);
-    if (diagnostics.length) process.exitCode = 1;
+    if (diagnostics.length) {
+      process.exitCode = 1;
+    }
     if (!a.json) {
       printDiagnostics(file, diagnostics);
       process.stderr.write(
@@ -272,25 +307,35 @@ function cmdLint(a: Args) {
 
 function cmdConvert(a: Args) {
   const file = a._[1];
-  if (!file) throw new Error('convert: missing input file');
+  if (!file) {
+    throw new Error('convert: missing input file');
+  }
   const r = toSource(readInput(file));
   printDiagnostics(file, r.diagnostics);
-  if (r.diagnostics.some((d) => d.severity === 'error')) return void (process.exitCode = 1);
+  if (r.diagnostics.some((d) => d.severity === 'error')) {
+    return void (process.exitCode = 1);
+  }
   writeOut(str(a.out), r.source);
 }
 
 function cmdUrl(a: Args) {
   const file = a._[1];
-  if (!file) throw new Error('url: missing input file');
+  if (!file) {
+    throw new Error('url: missing input file');
+  }
   const source = readInput(file);
-  if (a.view) return void process.stdout.write(`${viewUrl(source, str(a.base))}\n`);
+  if (a.view) {
+    return void process.stdout.write(`${viewUrl(source, str(a.base))}\n`);
+  }
   const base = (str(a.base) ?? 'http://localhost:4749').replace(/\/$/, '');
   process.stdout.write(`${base}/yuhwa/svg/${encodeSource(source)}\n`);
 }
 
 function cmdMd(a: Args) {
   const files = a._.slice(1);
-  if (!files.length) throw new Error('md: missing markdown file');
+  if (!files.length) {
+    throw new Error('md: missing markdown file');
+  }
   for (const file of files) {
     const md = readFileSync(file, 'utf8');
     const res = processMarkdown(md, {
@@ -301,24 +346,34 @@ function cmdMd(a: Args) {
       view: a.view ? (src: string) => viewUrl(src, str(a.view)) : undefined,
       ...fileOpts(file),
     });
-    for (const d of res.diagnostics)
+    for (const d of res.diagnostics) {
       process.stderr.write(`${file} [${d.block}]:${d.line}: ${d.severity}: ${d.message}\n`);
-    if (res.diagnostics.some((d) => d.severity === 'error')) process.exitCode = 1;
+    }
+    if (res.diagnostics.some((d) => d.severity === 'error')) {
+      process.exitCode = 1;
+    }
     const base = dirname(resolve(file));
     for (const f of res.files) {
       const p = join(base, f.path);
       mkdirSync(dirname(p), { recursive: true });
-      if (!existsSync(p) || readFileSync(p, 'utf8') !== f.svg) writeFileSync(p, f.svg);
+      if (!existsSync(p) || readFileSync(p, 'utf8') !== f.svg) {
+        writeFileSync(p, f.svg);
+      }
     }
-    if (res.markdown !== md) writeFileSync(file, res.markdown);
+    if (res.markdown !== md) {
+      writeFileSync(file, res.markdown);
+    }
     process.stderr.write(`${file}: ${res.blocks.length} diagram(s)\n`);
   }
 }
 
 function editorDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const p of [join(here, 'editor'), join(here, '..', 'dist', 'editor')])
-    if (existsSync(join(p, 'index.html'))) return p;
+  for (const p of [join(here, 'editor'), join(here, '..', 'dist', 'editor')]) {
+    if (existsSync(join(p, 'index.html'))) {
+      return p;
+    }
+  }
   throw new Error('editor assets not found — run `npm run build` first');
 }
 
@@ -330,15 +385,20 @@ function openBrowser(url: string) {
 
 function cmdEdit(a: Args) {
   const file = a._[1];
-  if (!file) throw new Error('edit: missing file');
+  if (!file) {
+    throw new Error('edit: missing file');
+  }
   const isMd = isMarkdown(file);
   if (!existsSync(file)) {
-    if (isMd) throw new Error(`${file} does not exist`);
+    if (isMd) {
+      throw new Error(`${file} does not exist`);
+    }
     writeFileSync(file, 'direction: right\n\nhello "Hello" -> world "World"\n');
   }
   const blockIdx = Number(str(a.block) ?? 0);
-  if (isMd && !findBlocks(readFileSync(file, 'utf8'))[blockIdx])
+  if (isMd && !findBlocks(readFileSync(file, 'utf8'))[blockIdx]) {
     throw new Error(`${file} has no yuhwa block #${blockIdx}`);
+  }
   const dir = editorDir();
   const port = Number(str(a.port) ?? 4747);
 
@@ -377,7 +437,9 @@ function cmdEdit(a: Args) {
           async (p) => diskResolve(join(base, p)) ?? Promise.reject(new Error(`cannot import ${p}`)),
         )
           .then((files) => {
-            for (const p of Object.keys(files)) loaded.add(p);
+            for (const p of Object.keys(files)) {
+              loaded.add(p);
+            }
             res.setHeader('content-type', 'application/json');
             res.end(JSON.stringify({ source, files, name: mainName, mtime: statSync(file).mtimeMs }));
           })
@@ -417,7 +479,9 @@ function cmdEdit(a: Args) {
   server.listen(port, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${port}/?server=1`;
     process.stderr.write(`editing ${file}${isMd ? ` (block #${blockIdx})` : ''} — ${url}\nctrl+c to stop\n`);
-    if (!a['no-open']) openBrowser(url);
+    if (!a['no-open']) {
+      openBrowser(url);
+    }
   });
 }
 
@@ -425,20 +489,35 @@ function main() {
   const a = parseArgs(process.argv.slice(2));
   const cmd = a._[0];
   try {
-    if (a.version || cmd === 'version') process.stdout.write(VERSION + '\n');
-    else if (!cmd || cmd === 'help' || a.help) process.stdout.write(HELP);
-    else if (cmd === 'render') cmdRender(a);
-    else if (cmd === 'md') cmdMd(a);
-    else if (cmd === 'edit') cmdEdit(a);
-    else if (cmd === 'check') cmdCheck(a);
-    else if (cmd === 'lint') cmdLint(a);
-    else if (cmd === 'convert') cmdConvert(a);
-    else if (cmd === 'url') cmdUrl(a);
-    else if (cmd === 'serve') serve(Number(str(a.port) ?? 4749), str(a.host) ?? '127.0.0.1');
-    else if (cmd === 'guide' || cmd === 'llms') process.stdout.write(GUIDE);
-    else if (cmd === 'themes') process.stdout.write(THEME_NAMES.join('\n') + '\n');
-    else if (existsSync(cmd)) cmdRender({ ...a, _: ['render', ...a._] });
-    else throw new Error(`unknown command "${cmd}"`);
+    if (a.version || cmd === 'version') {
+      process.stdout.write(VERSION + '\n');
+    } else if (!cmd || cmd === 'help' || a.help) {
+      process.stdout.write(HELP);
+    } else if (cmd === 'render') {
+      cmdRender(a);
+    } else if (cmd === 'md') {
+      cmdMd(a);
+    } else if (cmd === 'edit') {
+      cmdEdit(a);
+    } else if (cmd === 'check') {
+      cmdCheck(a);
+    } else if (cmd === 'lint') {
+      cmdLint(a);
+    } else if (cmd === 'convert') {
+      cmdConvert(a);
+    } else if (cmd === 'url') {
+      cmdUrl(a);
+    } else if (cmd === 'serve') {
+      serve(Number(str(a.port) ?? 4749), str(a.host) ?? '127.0.0.1');
+    } else if (cmd === 'guide' || cmd === 'llms') {
+      process.stdout.write(GUIDE);
+    } else if (cmd === 'themes') {
+      process.stdout.write(THEME_NAMES.join('\n') + '\n');
+    } else if (existsSync(cmd)) {
+      cmdRender({ ...a, _: ['render', ...a._] });
+    } else {
+      throw new Error(`unknown command "${cmd}"`);
+    }
   } catch (e) {
     process.stderr.write(`yuhwa: ${(e as Error).message}\n`);
     process.exitCode = 1;

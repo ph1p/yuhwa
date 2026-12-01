@@ -32,7 +32,9 @@ export type InputFormat = 'yuhwa' | 'mermaid' | 'json';
 /** Stable short hash, used for deterministic SVG ids. */
 export function hash(s: string): string {
   let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  for (let i = 0; i < s.length; i++) {
+    h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  }
   return (h >>> 0).toString(36);
 }
 
@@ -54,7 +56,7 @@ export function toSource(input: string | DiagramJSON): {
     };
   }
   const other = isOtherMermaid(input);
-  if (other)
+  if (other) {
     return {
       source: '',
       format: 'mermaid',
@@ -66,6 +68,7 @@ export function toSource(input: string | DiagramJSON): {
         },
       ],
     };
+  }
   if (isMermaid(input)) {
     const r = fromMermaid(input);
     return {

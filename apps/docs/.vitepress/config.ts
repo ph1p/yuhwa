@@ -101,7 +101,9 @@ export default defineConfig({
         name: 'yuhwa-overview',
         resolveId: (id) => (id === 'virtual:yuhwa-overview' ? '\0virtual:yuhwa-overview' : undefined),
         load(id) {
-          if (id !== '\0virtual:yuhwa-overview') return;
+          if (id !== '\0virtual:yuhwa-overview') {
+            return;
+          }
           this.addWatchFile(overview);
           return `export default ${JSON.stringify(yuhwaFigure(readFileSync(overview, 'utf8'), base, { file: overview, where: 'theme/overview.yu', zoom: '' }))};`;
         },
@@ -114,22 +116,27 @@ export default defineConfig({
           for (const [file, text] of [
             ['llms.txt', () => GUIDE],
             ['llms-full.txt', llmsFull],
-          ] as const)
+          ] as const) {
             server.middlewares.use(`${base}${file}`, (_req, res) => {
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
               res.end(text());
             });
+          }
           server.middlewares.use(`${base}view`, (req, res, next) => {
             const path = (req.url ?? '/').split(/[?#]/)[0];
             const file = viewer[path === '/index.html' ? '/' : path];
-            if (!file) return next();
+            if (!file) {
+              return next();
+            }
             res.setHeader('Content-Type', MIME[path === '/yuhwa.js' ? '.js' : '.html']);
             res.end(file());
           });
           server.middlewares.use(`${base}editor`, (req, res, next) => {
             const path = (req.url ?? '/').split(/[?#]/)[0];
             const file = join(editorDist, path.endsWith('/') ? path + 'index.html' : path);
-            if (!file.startsWith(editorDist) || !existsSync(file) || !statSync(file).isFile()) return next();
+            if (!file.startsWith(editorDist) || !existsSync(file) || !statSync(file).isFile()) {
+              return next();
+            }
             res.setHeader('Content-Type', MIME[extname(file)] ?? 'application/octet-stream');
             res.end(readFileSync(file));
           });
@@ -145,8 +152,9 @@ export default defineConfig({
       const open = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.renderToken(t, i, o));
       md.renderer.rules.link_open = (t, i, o, e, self) => {
         const href = t[i].attrGet('href');
-        if (t[i].attrGet('target') && href?.startsWith('/') && !href.startsWith(base))
+        if (t[i].attrGet('target') && href?.startsWith('/') && !href.startsWith(base)) {
           t[i].attrSet('href', base + href.slice(1));
+        }
         return open(t, i, o, e, self);
       };
     },
@@ -224,8 +232,9 @@ export default defineConfig({
   buildEnd({ outDir }) {
     writeFileSync(join(outDir, 'llms.txt'), GUIDE);
     writeFileSync(join(outDir, 'llms-full.txt'), llmsFull());
-    if (!existsSync(editorDist))
+    if (!existsSync(editorDist)) {
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');
+    }
     cpSync(editorDist, join(outDir, 'editor'), { recursive: true });
     mkdirSync(join(outDir, 'view'), { recursive: true });
     writeFileSync(join(outDir, 'view/index.html'), viewer['/']());

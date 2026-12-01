@@ -126,7 +126,9 @@ test('createTheme builds a theme from the flat keys', () => {
   assert.equal(t.shadow, null);
   assert.equal(t.mono, true);
   assert.ok(t.node.fill.startsWith('#'));
-  for (const k of ['base', 'background', 'node-fill', 'edge-color', 'accent']) assert.ok(k in THEME_KEYS, k);
+  for (const k of ['base', 'background', 'node-fill', 'edge-color', 'accent']) {
+    assert.ok(k in THEME_KEYS, k);
+  }
   use({ name: 'brand-theme', themes: [t] });
   assert.deepEqual(render('theme: brand\na\n').diagnostics, []);
 });

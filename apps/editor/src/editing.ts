@@ -46,14 +46,18 @@ export class SaveQueue {
   }
 
   async save(): Promise<void> {
-    if (this.active || !this.dirty) return;
+    if (this.active || !this.dirty) {
+      return;
+    }
     this.active = true;
     try {
       while (this.dirty) {
         const revision = this.revision;
         const message = await this.write();
         this.acknowledged = revision;
-        if (!this.dirty) this.status(message);
+        if (!this.dirty) {
+          this.status(message);
+        }
       }
     } catch {
       this.status('save failed');

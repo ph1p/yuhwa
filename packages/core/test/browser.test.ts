@@ -7,15 +7,24 @@ test('a late import or fetch failure cannot replace the active diagram', async (
   const original = Object.getOwnPropertyDescriptor(globalThis, 'location');
   Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://example.test/') });
   t.after(() => {
-    if (original) Object.defineProperty(globalThis, 'location', original);
-    else Reflect.deleteProperty(globalThis, 'location');
+    if (original) {
+      Object.defineProperty(globalThis, 'location', original);
+    } else {
+      Reflect.deleteProperty(globalThis, 'location');
+    }
   });
   let finishImport!: (value: Response) => void;
   let failRequest!: (reason: Error) => void;
   t.mock.method(globalThis, 'fetch', async (path: string) => {
-    if (path.endsWith('/first.yu')) return new Response('import "./dep.yu"');
-    if (path.endsWith('/dep.yu')) return new Promise<Response>((resolve) => (finishImport = resolve));
-    if (path.endsWith('/failed.yu')) return new Promise<Response>((_, reject) => (failRequest = reject));
+    if (path.endsWith('/first.yu')) {
+      return new Response('import "./dep.yu"');
+    }
+    if (path.endsWith('/dep.yu')) {
+      return new Promise<Response>((resolve) => (finishImport = resolve));
+    }
+    if (path.endsWith('/failed.yu')) {
+      return new Promise<Response>((_, reject) => (failRequest = reject));
+    }
     return new Response('current -> diagram');
   });
   let src = 'first.yu';

@@ -15,8 +15,8 @@ const SIDE: Record<string, (x: Box, b: Box) => boolean> = {
   'left-of': (x, b) => mid(x).x < mid(b).x - b.w / 2,
 };
 
-for (const dir of ['right', 'left', 'down', 'up'])
-  for (const key of Object.keys(SIDE))
+for (const dir of ['right', 'left', 'down', 'up']) {
+  for (const key of Object.keys(SIDE)) {
     test(`${key} places a node on that side (${dir})`, () => {
       const d = parse(`direction: ${dir}\na -> b -> c\nx [${key}: b]\n`);
       const L = layout(d);
@@ -24,9 +24,14 @@ for (const dir of ['right', 'left', 'down', 'up'])
       assert.ok(SIDE[key](x, b), `x at ${JSON.stringify(mid(x))}, b at ${JSON.stringify(mid(b))}`);
       assert.deepEqual(d.diagnostics, []);
       const ns = [...L.nodes.values()];
-      for (let i = 0; i < ns.length; i++)
-        for (let j = i + 1; j < ns.length; j++) assert.ok(!overlap(ns[i], ns[j]), `${ns[i].id} overlaps ${ns[j].id}`);
+      for (let i = 0; i < ns.length; i++) {
+        for (let j = i + 1; j < ns.length; j++) {
+          assert.ok(!overlap(ns[i], ns[j]), `${ns[i].id} overlaps ${ns[j].id}`);
+        }
+      }
     });
+  }
+}
 
 test('rank puts a node in the same rank as another', () => {
   const L = layout(parse('a -> b -> c\nx [rank: b]\n'));
@@ -69,14 +74,15 @@ test('placement diagnostics carry the line and never throw', () => {
   assert.match(messages('x [below: y]\ny [below: x]').join('\n'), /placement loop: /);
   assert.match(messages('x [rank: y]\ny [rank: x]').join('\n'), /placement loop: /);
   assert.match(messages('a -> b\nb [left-of: a]').join('\n'), /^2: b \[left-of: a\] cannot be met/m);
-  for (const v of ['', ' ', '"a b"', 'a.b', '-1'])
+  for (const v of ['', ' ', '"a b"', 'a.b', '-1']) {
     assert.doesNotThrow(() => render(`a -> b\nx [below: ${v}]\n`), `below: ${v}`);
+  }
 });
 
 const pipeline =
   'max-width: 700\ncommit "Commit" -> lint "Lint" -> test "Unit tests" -> build "Build image" -> scan "Security scan" -> stage "Staging" -> e2e "E2E" -> prod "Production"\ntest -> cover "Coverage report"\nbuild -> cache "Layer cache" [cylinder]\n';
 
-for (const dir of ['right', 'left'])
+for (const dir of ['right', 'left']) {
   test(`max-width wraps ranks into rows (${dir})`, () => {
     const r = render(`direction: ${dir}\n${pipeline}`);
     assert.deepEqual(r.diagnostics, []);
@@ -85,12 +91,16 @@ for (const dir of ['right', 'left'])
     assert.ok(wide.layout.bounds.w > 700, 'the test diagram must be wider than the limit without max-width');
     assert.ok(r.layout.bounds.h > wide.layout.bounds.h);
     const ns = [...r.layout.nodes.values()];
-    for (let i = 0; i < ns.length; i++)
-      for (let j = i + 1; j < ns.length; j++) assert.ok(!overlap(ns[i], ns[j]), `${ns[i].id} overlaps ${ns[j].id}`);
+    for (let i = 0; i < ns.length; i++) {
+      for (let j = i + 1; j < ns.length; j++) {
+        assert.ok(!overlap(ns[i], ns[j]), `${ns[i].id} overlaps ${ns[j].id}`);
+      }
+    }
     // rows run in reading order: commit's row is above prod's row
     assert.ok(mid(r.layout.nodes.get('commit')!).y < mid(r.layout.nodes.get('prod')!).y);
     assert.ok(!/NaN|Infinity/.test(r.svg));
   });
+}
 
 test('max-width keeps a group in one row', () => {
   const src =
@@ -99,11 +109,18 @@ test('max-width keeps a group in one row', () => {
   assert.ok(r.layout.bounds.w <= 760, `width ${r.layout.bounds.w}`);
   for (const g of r.layout.groups) {
     const members = [...r.layout.nodes.values()].filter((n) => n.decl.group === g.id);
-    for (const n of members) assert.ok(n.y >= g.y && n.y + n.h <= g.y + g.h, `${n.id} outside ${g.id}`);
+    for (const n of members) {
+      assert.ok(n.y >= g.y && n.y + n.h <= g.y + g.h, `${n.id} outside ${g.id}`);
+    }
     assert.equal(new Set(members.map((n) => n.y)).size, 1, `${g.id} split across rows`);
   }
-  for (const n of r.layout.nodes.values())
-    for (const g of r.layout.groups) if (n.decl.group !== g.id) assert.ok(!overlap(n, g), `${n.id} inside ${g.id}`);
+  for (const n of r.layout.nodes.values()) {
+    for (const g of r.layout.groups) {
+      if (n.decl.group !== g.id) {
+        assert.ok(!overlap(n, g), `${n.id} inside ${g.id}`);
+      }
+    }
+  }
 });
 
 test('max-width changes nothing when the diagram fits', () => {

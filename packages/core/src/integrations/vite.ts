@@ -34,26 +34,34 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
     enforce: 'pre',
     load(id) {
       const [path] = id.split('?');
-      if (!isYuhwaPath(path)) return null;
+      if (!isYuhwaPath(path)) {
+        return null;
+      }
       const source = readFileSync(path, 'utf8');
       // light and dark renders share one read per import
       const cache = new Map<string, string | undefined>();
       const resolve = (p: string) => {
         if (!cache.has(p)) {
           cache.set(p, diskResolve(p));
-          if (cache.get(p) !== undefined) this.addWatchFile(p);
+          if (cache.get(p) !== undefined) {
+            this.addWatchFile(p);
+          }
         }
         return cache.get(p);
       };
       const r = render(source, { theme: opts.theme, measure: opts.measure, file: path, resolve });
       const errors = r.diagnostics.filter((d) => d.severity === 'error');
-      if (errors.length) this.error(errorMessage(errors, { file: path }));
+      if (errors.length) {
+        this.error(errorMessage(errors, { file: path }));
+      }
       // like the docs integrations: a diagram with its own theme looks the same in both schemes
       let dark = r.svg;
       if (opts.darkTheme !== false && !('theme' in r.diagram.settings)) {
         const d = render(source, { theme: opts.darkTheme ?? 'midnight', measure: opts.measure, file: path, resolve });
         const darkErrors = d.diagnostics.filter((x) => x.severity === 'error');
-        if (darkErrors.length) this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
+        if (darkErrors.length) {
+          this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
+        }
         dark = d.svg;
       }
       return [

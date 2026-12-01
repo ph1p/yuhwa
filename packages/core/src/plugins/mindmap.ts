@@ -86,11 +86,14 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
   const stack: { indent: number; node: MNode }[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     let indent = raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;
     const [text, p] = splitNode(line.replace(BULLET, ''));
-    if (p.shape && !SHAPES.includes(p.shape))
+    if (p.shape && !SHAPES.includes(p.shape)) {
       warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
+    }
     const node: MNode = {
       text: text.trim(),
       tone: p.color,
@@ -101,7 +104,9 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
       line: i,
       children: [],
     };
-    if (!node.text) return warn(i, 'mindmap: a node needs some text');
+    if (!node.text) {
+      return warn(i, 'mindmap: a node needs some text');
+    }
     if (!root) {
       root = node;
       rootIndent = indent;
@@ -112,7 +117,9 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
       warn(i, `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`);
       indent = rootIndent + 1;
     }
-    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
+    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) {
+      stack.pop();
+    }
     stack[stack.length - 1].node.children.push(node);
     stack.push({ indent, node });
   });
@@ -126,7 +133,9 @@ function walk(root: MNode): MNode[] {
   while (todo.length) {
     const n = todo.pop()!;
     out.push(n);
-    for (let k = n.children.length - 1; k >= 0; k--) todo.push(n.children[k]);
+    for (let k = n.children.length - 1; k >= 0; k--) {
+      todo.push(n.children[k]);
+    }
   }
   return out;
 }
@@ -136,7 +145,9 @@ const maxOf = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), -Infinity);
 
 function nodeParts(nodes: MNode[]): string[] {
   const counts = new Map<string, number>();
-  for (const n of nodes) counts.set(n.text, (counts.get(n.text) ?? 0) + 1);
+  for (const n of nodes) {
+    counts.set(n.text, (counts.get(n.text) ?? 0) + 1);
+  }
   return nodes.map((n, i) =>
     /^[\w-]+$/.test(n.text) && counts.get(n.text) === 1 && !/^n\d+$/.test(n.text) ? n.text : `n${i + 1}`,
   );
@@ -184,7 +195,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     const pad = shape === 'plain' ? { x: fs * 0.15, y: fs * 0.3 } : { x: font * (depth ? 0.8 : 1.1), y: font * 0.5 };
     let w = tw + pad.x * 2;
     let h = font * 1.25 + pad.y * 2;
-    if (shape === 'circle') w = h = Math.max(w, h);
+    if (shape === 'circle') {
+      w = h = Math.max(w, h);
+    }
     const p: Placed = {
       node: n,
       part: partOf.get(n)!,
@@ -228,7 +241,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     return Math.max(across(p), sum);
   };
   // children before parents
-  for (let i = nodes.length - 1; i >= 0; i--) ext.set(nodes[i], extent(nodes[i], nodes[i].children));
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    ext.set(nodes[i], extent(nodes[i], nodes[i].children));
+  }
 
   // root children: split between the sides by extent so both halves balance
   const kids = root.children;
@@ -242,7 +257,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     for (let k = 1; k < kids.length; k++) {
       acc += ext.get(kids[k - 1])!;
       const diff = Math.abs(total - 2 * acc);
-      if (diff < best) [best, cut] = [diff, k];
+      if (diff < best) {
+        [best, cut] = [diff, k];
+      }
     }
     first = kids.slice(0, cut);
     rest = kids.slice(cut);
@@ -275,7 +292,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   };
   const r = placed.get(root)!;
   todo.push([r, first, firstSide], [r, rest, -firstSide]);
-  while (todo.length) place(...todo.pop()!);
+  while (todo.length) {
+    place(...todo.pop()!);
+  }
 
   const all = nodes.map((n) => placed.get(n)!);
   const x0 = minOf(all.map((p) => p.x));
@@ -295,7 +314,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
 const ink = (T: Theme, c: string | undefined) => inkColor(c, T, T.accent);
 
 function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
-  if (!root) return '';
+  if (!root) {
+    return '';
+  }
   const T = ctx.theme;
   const g = geometry(root, ctx);
   const links: string[] = [];
@@ -307,7 +328,9 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
    * top): that edge's middle, or a plain node's underline end
    */
   const anchor = (p: Placed, dir: number): [number, number] => {
-    if (g.vert) return [p.x + p.w / 2, dir > 0 ? p.y + p.h : p.y];
+    if (g.vert) {
+      return [p.x + p.w / 2, dir > 0 ? p.y + p.h : p.y];
+    }
     return [dir > 0 ? p.x + p.w : p.x, p.shape === 'plain' ? p.y + p.h : p.y + p.h / 2];
   };
   for (const p of g.all) {
@@ -332,11 +355,11 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
       (p.shape === 'plain' ? T.node.text : (tc?.text ?? T.node.text));
     const x = X(p.x);
     const y = Y(p.y);
-    if (p.shape === 'plain')
+    if (p.shape === 'plain') {
       shapes.push(
         `<path d="M${f(x)},${f(y + p.h)}H${f(x + p.w)}" stroke="${c}" stroke-width="${f(Math.max(1.4, 3.6 - p.depth * 0.7))}" stroke-linecap="round"/>`,
       );
-    else {
+    } else {
       const rx = p.shape === 'pill' || p.shape === 'circle' ? p.h / 2 : Math.min(T.radius + 2, p.h / 2);
       shapes.push(
         `<rect x="${f(x)}" y="${f(y)}" width="${f(p.w)}" height="${f(p.h)}" rx="${f(rx)}" fill="${fill}" stroke="${stroke}" stroke-width="${p.depth === 0 ? 2.5 : 1.5}"/>`,
@@ -359,16 +382,24 @@ export const mindmapKind: PanelKind<MNode | null> = {
   options: { layout: LAYOUTS, colors: ['branches', 'mono'] },
   parse: parseMindmap,
   measure(root, ctx) {
-    if (!root) return { w: 0, h: 0 };
+    if (!root) {
+      return { w: 0, h: 0 };
+    }
     const g = geometry(root, ctx);
     return { w: g.w, h: g.h };
   },
   render: renderMindmap,
   parts(root) {
-    if (!root) return [];
+    if (!root) {
+      return [];
+    }
     const nodes = walk(root);
     const depth = new Map<MNode, number>([[root, 0]]);
-    for (const n of nodes) for (const c of n.children) depth.set(c, depth.get(n)! + 1);
+    for (const n of nodes) {
+      for (const c of n.children) {
+        depth.set(c, depth.get(n)! + 1);
+      }
+    }
     return nodeParts(nodes).map((id, i) => ({
       id,
       label: nodes[i].text,
@@ -377,10 +408,14 @@ export const mindmapKind: PanelKind<MNode | null> = {
     }));
   },
   editPart: recolor((body, id, tone, root) => {
-    if (!root) return null;
+    if (!root) {
+      return null;
+    }
     const nodes = walk(root);
     const n = nodes[nodeParts(nodes).indexOf(id)];
-    if (!n) return null;
+    if (!n) {
+      return null;
+    }
     const out = [...body];
     // only a props tail is replaced; a bracket that is text stays put
     const [head, { color: _, ...rest }] = splitNode(body[n.line]);
@@ -389,16 +424,22 @@ export const mindmapKind: PanelKind<MNode | null> = {
     return out;
   }),
   handles(root, box, ctx) {
-    if (!root) return [];
+    if (!root) {
+      return [];
+    }
     const g = geometry(root, ctx);
     const out: PanelHandle[] = [];
     for (const p of g.all) {
       // the first child of each parent has nothing above it to make room from
-      if (!p.parent || p.parent.node.children[0] === p.node) continue;
+      if (!p.parent || p.parent.node.children[0] === p.node) {
+        continue;
+      }
       if (p.parent.depth === 0 && p.parent.node.children.indexOf(p.node) > 0) {
         const prev = g.all.find((q) => q.node === p.parent!.node.children[p.parent!.node.children.indexOf(p.node) - 1]);
         // first node on the second side of a two-sided map
-        if (prev && prev.side !== p.side) continue;
+        if (prev && prev.side !== p.side) {
+          continue;
+        }
       }
       out.push({
         part: p.part,

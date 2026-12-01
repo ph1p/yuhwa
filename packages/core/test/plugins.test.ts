@@ -7,8 +7,9 @@ const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < 
 
 test('built-in plugins are registered once', () => {
   const names = registry.plugins.map((p) => p.name);
-  for (const n of ['themes', 'charts', 'tables', 'frames', 'footer'])
+  for (const n of ['themes', 'charts', 'tables', 'frames', 'footer']) {
     assert.equal(names.filter((x) => x === n).length, 1);
+  }
   use(...registry.plugins);
   assert.equal(registry.plugins.length, names.length);
 });
@@ -81,8 +82,11 @@ for (const dir of ['right', 'down']) {
   test(`sibling groups do not overlap (${dir})`, () => {
     const r = render(team.replace('direction: right', `direction: ${dir}`));
     const gs = r.layout.groups;
-    for (let i = 0; i < gs.length; i++)
-      for (let j = i + 1; j < gs.length; j++) assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
+    for (let i = 0; i < gs.length; i++) {
+      for (let j = i + 1; j < gs.length; j++) {
+        assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
+      }
+    }
   });
 }
 

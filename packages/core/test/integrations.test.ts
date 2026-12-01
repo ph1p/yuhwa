@@ -456,7 +456,9 @@ test('vite: an error that only the dark render hits fails the build', (t) => {
   use({
     name,
     postRender: (svg, _d, L) => {
-      if (L.theme.name === 'midnight') throw new Error('dark broke');
+      if (L.theme.name === 'midnight') {
+        throw new Error('dark broke');
+      }
       return svg;
     },
   });

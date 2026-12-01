@@ -71,7 +71,11 @@ function svgProp(svg: string, name: string): string[] {
 /** lower-cased family names the SVG asks for, from font-family attributes and styles */
 export function svgFamilies(svg: string): Set<string> {
   const out = new Set<string>();
-  for (const v of svgProp(svg, 'font-family')) for (const f of v.split(',')) out.add(unquote(f).toLowerCase());
+  for (const v of svgProp(svg, 'font-family')) {
+    for (const f of v.split(',')) {
+      out.add(unquote(f).toLowerCase());
+    }
+  }
   return out;
 }
 
@@ -90,11 +94,17 @@ interface FontUsage {
 function fontUsage(svg: string): FontUsage {
   const chars = new Set<number>();
   const text = svg.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '').match(/>[^<]+</g) ?? [];
-  for (const t of text) for (const ch of decode(t.slice(1, -1))) chars.add(ch.codePointAt(0)!);
+  for (const t of text) {
+    for (const ch of decode(t.slice(1, -1))) {
+      chars.add(ch.codePointAt(0)!);
+    }
+  }
   const weights = new Set([400]);
   for (const v of svgProp(svg, 'font-weight')) {
     const w = WEIGHT_WORDS[v] ?? Number(v);
-    if (w > 0) weights.add(w);
+    if (w > 0) {
+      weights.add(w);
+    }
   }
   const italic = svgProp(svg, 'font-style').some((v) => /^(?:italic|oblique)/.test(v));
   return { families: svgFamilies(svg), chars, weights, italic };
@@ -111,10 +121,14 @@ function weightRange(weight: string | undefined): [number, number] {
 
 /** how badly a face's weight range serves weight `w`, in the order CSS font matching tries faces; 0 is exact */
 function weightMiss(w: number, [lo, hi]: [number, number]): number {
-  if (w >= lo && w <= hi) return 0;
+  if (w >= lo && w <= hi) {
+    return 0;
+  }
   const v = w < lo ? lo : hi;
   const d = Math.abs(v - w);
-  if (w >= 400 && w <= 500) return (v > w && v <= 500 ? 1000 : v < w ? 2000 : 3000) + d;
+  if (w >= 400 && w <= 500) {
+    return (v > w && v <= 500 ? 1000 : v < w ? 2000 : 3000) + d;
+  }
   return ((w < 400 ? v < w : v > w) ? 1000 : 2000) + d;
 }
 
@@ -130,37 +144,51 @@ function pickFaces(faces: FontSource[], { weights, italic }: FontUsage): FontSou
   }
   const out = new Set<FontSource>();
   const isItalic = (f: FontSource) => /italic|oblique/i.test(f.style ?? '');
-  for (const group of groups.values())
+  for (const group of groups.values()) {
     for (const wantItalic of italic ? [false, true] : [false]) {
       const styled = group.filter((f) => isItalic(f) === wantItalic);
       // no face in this style: the browser slants or uses another style's face
       const pool = styled.length ? styled : group;
       for (const w of weights) {
         let best = pool[0];
-        for (const f of pool)
-          if (weightMiss(w, weightRange(f.weight)) < weightMiss(w, weightRange(best.weight))) best = f;
+        for (const f of pool) {
+          if (weightMiss(w, weightRange(f.weight)) < weightMiss(w, weightRange(best.weight))) {
+            best = f;
+          }
+        }
         out.add(best);
       }
     }
+  }
   return faces.filter((f) => out.has(f));
 }
 
 /** does a CSS unicode-range (`U+0000-00FF, U+0131, U+02??`) cover any of `chars`? */
 export function inUnicodeRange(range: string | undefined, chars: Set<number>): boolean {
-  if (!range?.trim()) return true;
+  if (!range?.trim()) {
+    return true;
+  }
   const spans = range.split(',').map((part) => {
     const [a, b] = part.trim().replace(/^u\+/i, '').split('-');
-    if (b !== undefined) return [parseInt(a, 16), parseInt(b.replace(/^u\+/i, ''), 16)];
+    if (b !== undefined) {
+      return [parseInt(a, 16), parseInt(b.replace(/^u\+/i, ''), 16)];
+    }
     return [parseInt(a.replace(/\?/g, '0'), 16), parseInt(a.replace(/\?/g, 'f'), 16)];
   });
-  for (const c of chars) if (spans.some(([lo, hi]) => c >= lo && c <= hi)) return true;
+  for (const c of chars) {
+    if (spans.some(([lo, hi]) => c >= lo && c <= hi)) {
+      return true;
+    }
+  }
   return false;
 }
 
 /** first downloadable `url(...)` in an @font-face src, resolved against `base` */
 function srcUrl(src: string, base: string): string | undefined {
   const m = src.match(/url\(\s*(['"]?)(.*?)\1\s*\)/);
-  if (!m) return undefined;
+  if (!m) {
+    return undefined;
+  }
   try {
     return new URL(m[2], base).href;
   } catch {
@@ -171,7 +199,9 @@ function srcUrl(src: string, base: string): string | undefined {
 function faceFrom(get: (prop: string) => string, base: string): FontSource | undefined {
   const url = srcUrl(get('src'), base);
   const family = unquote(get('font-family'));
-  if (!url || !family) return undefined;
+  if (!url || !family) {
+    return undefined;
+  }
   return {
     family,
     url,
@@ -188,7 +218,9 @@ export function parseFontFaces(css: string, base: string): FontSource[] {
     const body = m[1];
     const get = (prop: string) => body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`, 'i'))?.[1] ?? '';
     const face = faceFrom(get, base);
-    if (face) out.push(face);
+    if (face) {
+      out.push(face);
+    }
   }
   return out;
 }
@@ -199,9 +231,13 @@ const CACHE_SIZE = 32;
 /** one promise per key, so a stylesheet or font file is fetched once per page */
 function cached<T>(map: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
   let p = map.get(key);
-  if (p) return p;
+  if (p) {
+    return p;
+  }
   map.set(key, (p = load()));
-  if (map.size > CACHE_SIZE) map.delete(map.keys().next().value!);
+  if (map.size > CACHE_SIZE) {
+    map.delete(map.keys().next().value!);
+  }
   return p;
 }
 
@@ -216,17 +252,25 @@ function pageFonts(): Promise<FontSource[]> {
 
 /** readable sheets directly, cross-origin ones fetched */
 async function walkSheets(): Promise<FontSource[]> {
-  if (typeof document === 'undefined') return [];
+  if (typeof document === 'undefined') {
+    return [];
+  }
   const out: FontSource[] = [];
   const pending: Promise<FontSource[]>[] = [];
   const walk = (rules: CSSRuleList, base: string) => {
     for (const rule of Array.from(rules)) {
       if (rule instanceof CSSFontFaceRule) {
         const face = faceFrom((p) => rule.style.getPropertyValue(p), base);
-        if (face) out.push(face);
+        if (face) {
+          out.push(face);
+        }
       } else if (rule instanceof CSSImportRule) {
-        if (rule.styleSheet) sheet(rule.styleSheet);
-      } else if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules, base);
+        if (rule.styleSheet) {
+          sheet(rule.styleSheet);
+        }
+      } else if ('cssRules' in rule) {
+        walk((rule as CSSGroupingRule).cssRules, base);
+      }
     }
   };
   const sheet = (s: CSSStyleSheet) => {
@@ -236,7 +280,9 @@ async function walkSheets(): Promise<FontSource[]> {
     } catch {
       // cross-origin sheet (Google Fonts without crossorigin): read its text instead
       const href = s.href;
-      if (!href) return;
+      if (!href) {
+        return;
+      }
       pending.push(
         cached(cssCache, href, () =>
           fetch(href)
@@ -247,16 +293,24 @@ async function walkSheets(): Promise<FontSource[]> {
       );
     }
   };
-  for (const s of Array.from(document.styleSheets)) sheet(s);
-  for (const faces of await Promise.all(pending)) out.push(...faces);
+  for (const s of Array.from(document.styleSheets)) {
+    sheet(s);
+  }
+  for (const faces of await Promise.all(pending)) {
+    out.push(...faces);
+  }
   return out;
 }
 
 export function base64(bytes: Uint8Array): string {
   const native = (bytes as Uint8Array & { toBase64?: () => string }).toBase64;
-  if (native) return native.call(bytes);
+  if (native) {
+    return native.call(bytes);
+  }
   let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
   return btoa(bin);
 }
 
@@ -264,7 +318,9 @@ const fileCache = new Map<string, Promise<string | undefined>>();
 
 /** a font file as a data: URL, typed by its extension; undefined when it cannot be fetched (CORS, 404) */
 function fontData(url: string): Promise<string | undefined> {
-  if (url.startsWith('data:')) return Promise.resolve(url);
+  if (url.startsWith('data:')) {
+    return Promise.resolve(url);
+  }
   return cached(fileCache, url, () =>
     fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
@@ -294,8 +350,9 @@ export async function embedFonts(svg: string, fonts: 'page' | FontSource[] = 'pa
   const byUrl = new Map<string, FontSource>();
   for (const f of wanted) {
     const prev = byUrl.get(f.url);
-    if (!prev) byUrl.set(f.url, f);
-    else {
+    if (!prev) {
+      byUrl.set(f.url, f);
+    } else {
       const [a, b] = [weightRange(prev.weight), weightRange(f.weight)];
       byUrl.set(f.url, { ...prev, weight: `${Math.min(a[0], b[0])} ${Math.max(a[1], b[1])}` });
     }
@@ -303,7 +360,9 @@ export async function embedFonts(svg: string, fonts: 'page' | FontSource[] = 'pa
   const rules = await Promise.all(
     [...byUrl.values()].map(async (f) => {
       const data = await fontData(f.url);
-      if (!data) return '';
+      if (!data) {
+        return '';
+      }
       return (
         `@font-face{font-family:${cssString(f.family)};src:url(${data});` +
         (f.weight ? `font-weight:${cssValue(f.weight)};` : '') +
@@ -314,7 +373,9 @@ export async function embedFonts(svg: string, fonts: 'page' | FontSource[] = 'pa
     }),
   );
   const css = rules.join('');
-  if (!css) return svg;
+  if (!css) {
+    return svg;
+  }
   return svg.replace(/<svg\b[^>]*>/, (open) => `${open}<style>${css}</style>`);
 }
 
@@ -326,14 +387,19 @@ export async function embedFonts(svg: string, fonts: 'page' | FontSource[] = 'pa
  */
 export async function loadFonts(svg: string): Promise<boolean> {
   const fonts = typeof document === 'undefined' ? undefined : document.fonts;
-  if (!fonts) return false;
+  if (!fonts) {
+    return false;
+  }
   const { families, chars, weights, italic } = fontUsage(svg);
   const text = String.fromCodePoint(...chars) || 'a';
   const specs: string[] = [];
-  for (const family of families)
-    for (const w of weights)
-      for (const style of italic ? ['normal', 'italic'] : ['normal'])
+  for (const family of families) {
+    for (const w of weights) {
+      for (const style of italic ? ['normal', 'italic'] : ['normal']) {
         specs.push(`${style} ${w} 16px ${cssString(family)}`);
+      }
+    }
+  }
   const missing = specs.filter((s) => {
     try {
       return !fonts.check(s, text);
@@ -341,7 +407,9 @@ export async function loadFonts(svg: string): Promise<boolean> {
       return false;
     }
   });
-  if (!missing.length) return false;
+  if (!missing.length) {
+    return false;
+  }
   const loaded = await Promise.all(missing.map((s) => fonts.load(s, text).catch(() => [])));
   return loaded.some((faces) => faces.length > 0);
 }
@@ -368,7 +436,9 @@ export async function svgToCanvas(svg: string, opts: RasterOptions = {}): Promis
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('yuhwa: no 2d canvas context');
+  if (!ctx) {
+    throw new Error('yuhwa: no 2d canvas context');
+  }
   if (opts.background) {
     ctx.fillStyle = opts.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -392,17 +462,25 @@ export async function swapForRaster(
 ): Promise<HTMLElement | undefined> {
   const canvas = await svgToCanvas(svg);
   const stale = () => !current() || !node.isConnected;
-  if (stale()) return;
+  if (stale()) {
+    return;
+  }
   let out: HTMLElement = canvas;
   if (mode === 'png') {
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
-    if (!blob) throw new Error('the canvas gave no PNG');
-    if (stale()) return;
+    if (!blob) {
+      throw new Error('the canvas gave no PNG');
+    }
+    if (stale()) {
+      return;
+    }
     const img = new Image();
     img.src = URL.createObjectURL(blob);
     img.alt = label;
     out = img;
-  } else (canvas.setAttribute('role', 'img'), canvas.setAttribute('aria-label', label));
+  } else {
+    (canvas.setAttribute('role', 'img'), canvas.setAttribute('aria-label', label));
+  }
   out.style.width = `${svgSize(svg).width}px`;
   node.replaceWith(out);
   return out;

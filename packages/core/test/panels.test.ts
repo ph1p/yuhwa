@@ -143,7 +143,9 @@ test('panels lay out as row, column and grid', () => {
   const body = (n: number) => Array.from({ length: n }, (_, i) => `chart c${i} {\n  x: ${i + 1}\n}`).join('\n');
   const row = render(`a -> b\n${body(2)}\n`).layout;
   assert.equal(row.panels.length, 2);
-  for (const p of row.panels) assert.ok(p.box.x > 0);
+  for (const p of row.panels) {
+    assert.ok(p.box.x > 0);
+  }
   assert.ok(row.panels[1].box.x > row.panels[0].box.x + row.panels[0].box.w);
 
   const col = boxes(`panels: column\na -> b\n${body(2)}\n`);
@@ -223,7 +225,9 @@ test('fetchImports loads nested imports once and skips missing files', async () 
   const loads: string[] = [];
   const files = await fetchImports('import "./base.yu"\na -> x\n', '/d/main.yu', async (p) => {
     loads.push(p);
-    if (!(p in web)) throw new Error('404');
+    if (!(p in web)) {
+      throw new Error('404');
+    }
     return web[p];
   });
   assert.deepEqual(Object.keys(files).sort(), ['/d/base.yu', '/d/lib/x.yu', '/d/lib/y.yu']);
@@ -332,7 +336,9 @@ test('panels: wrap flows panels in rows under the graph', () => {
     ).join('\n');
   const L = render(`panels: wrap\na -> b\n${body(6)}\n`).layout;
   const graphBottom = Math.max(...[...L.nodes.values()].map((n) => n.y + n.h));
-  for (const p of L.panels) assert.ok(p.box.y > graphBottom);
+  for (const p of L.panels) {
+    assert.ok(p.box.y > graphBottom);
+  }
   // source order, left to right, then a new row
   const ys = [...new Set(L.panels.map((p) => p.box.y))];
   assert.ok(ys.length >= 2);

@@ -39,8 +39,12 @@ function items(v: string): Item[] {
     .map((s) => {
       const [key, ...rest] = s.split(/\s+/);
       const label = rest.join(' ');
-      if (ARROW.test(key)) return { kind: 'arrow', key, label };
-      if (key.startsWith('.')) return { kind: 'class', key: key.slice(1), label: label || key.slice(1) };
+      if (ARROW.test(key)) {
+        return { kind: 'arrow', key, label };
+      }
+      if (key.startsWith('.')) {
+        return { kind: 'class', key: key.slice(1), label: label || key.slice(1) };
+      }
       return { kind: 'color', key, label: label || key };
     });
 }
@@ -118,7 +122,9 @@ const legendDec: Decoration = {
   setting: 'legend',
   measure(v, theme) {
     const list = items(v);
-    if (!list.length) return null;
+    if (!list.length) {
+      return null;
+    }
     const { fs, space } = metrics(theme);
     // the approximate measure on both sides, so measure and render agree on rows
     const ws = widths(list, theme, approxMeasure);
@@ -138,10 +144,11 @@ const legendDec: Decoration = {
       for (const i of row) {
         const it = list[i];
         out.push(swatch(it, x, y, theme, d));
-        if (it.label)
+        if (it.label) {
           out.push(
             `<text x="${f(x + sw + gap)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(it.label), ink, theme, true)}</text>`,
           );
+        }
         x += ws[i] + space;
       }
     });

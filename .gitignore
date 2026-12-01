@@ -13,6 +13,7 @@ packages/core/LICENSE
 # zed extension build output
 /packages/zed/target/
 /packages/zed/extension.wasm
+/packages/zed/grammars/
 
 # node --cpu-prof output
 *.cpuprofile

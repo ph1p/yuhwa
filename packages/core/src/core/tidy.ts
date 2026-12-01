@@ -30,25 +30,35 @@ export function tidy(source: string, d: Diagram, toks?: Tok[][]): Diagnostic[] {
             )
         : [],
     );
-    for (const [c, line] of classes)
-      if (!exported.has('.' + c) && !applied.has(c))
+    for (const [c, line] of classes) {
+      if (!exported.has('.' + c) && !applied.has(c)) {
         warn('unused-class', line, `Class .${c} is never used: apply it (node .${c}) or remove it`);
-    for (const [v, line] of Object.entries(d.varLines ?? {}))
-      if (!exported.has('$' + v) && !used.has('$' + v))
+      }
+    }
+    for (const [v, line] of Object.entries(d.varLines ?? {})) {
+      if (!exported.has('$' + v) && !used.has('$' + v)) {
         warn('unused-variable', line, `Variable $${v} is never used: use it ($${v}) or remove it`);
-    for (const [f, line] of Object.entries(d.defLines ?? {}))
-      if (!exported.has(f) && !used.has(f))
+      }
+    }
+    for (const [f, line] of Object.entries(d.defLines ?? {})) {
+      if (!exported.has(f) && !used.has(f)) {
         warn('unused-component', line, `Component ${f}() is never called: call it or remove it`);
+      }
+    }
   }
 
   const seen = new Map<string, number>();
   for (const e of d.edges) {
-    if (!e.ref || e.ref.generated) continue;
+    if (!e.ref || e.ref.generated) {
+      continue;
+    }
     const key = [e.from, e.to, e.label ?? '', e.line, e.startHead, e.endHead].join('\0');
     const first = seen.get(key);
-    if (first === undefined) seen.set(key, e.ref.line);
-    else if (first !== e.ref.line)
+    if (first === undefined) {
+      seen.set(key, e.ref.line);
+    } else if (first !== e.ref.line) {
       warn('duplicate-edge', e.ref.line, `Edge ${e.from} -> ${e.to} is already drawn on line ${first + 1}: remove one`);
+    }
   }
   return out;
 }

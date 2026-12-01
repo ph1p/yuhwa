@@ -126,7 +126,9 @@ export function blockMessage(message: string, at: BlockInfo): string {
 
 /** the figure for a block that could not be read: throws when `strict`, else shows the message */
 export function errorFigure(message: string, opts: YuhwaDocsOptions = {}): Figure {
-  if (opts.strict ?? true) throw new Error(message);
+  if (opts.strict ?? true) {
+    throw new Error(message);
+  }
   const hast = el('figure', { className: ['yuhwa'], dataYuhwa: '' }, [
     el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: message }]),
   ]);
@@ -148,8 +150,12 @@ export function fenceZoom(
   opts: YuhwaDocsOptions = {},
 ): Pick<YuhwaDocsOptions, 'zoom' | 'zoomHeight'> {
   const m = /(?:^|\s)(no-zoom|zoom(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?)(?=\s|$)/.exec(meta ?? '');
-  if (!m) return { zoom: opts.zoom, zoomHeight: opts.zoomHeight };
-  if (m[1] === 'no-zoom') return { zoom: false };
+  if (!m) {
+    return { zoom: opts.zoom, zoomHeight: opts.zoomHeight };
+  }
+  if (m[1] === 'no-zoom') {
+    return { zoom: false };
+  }
   return { zoom: opts.zoom || true, zoomHeight: m[2] ?? m[3] ?? m[4] ?? opts.zoomHeight };
 }
 
@@ -203,7 +209,9 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
   const base: Options = { ...rest, file: at.diagram ?? at.file };
   const light = render(source, { ...base, theme });
   const errors = light.diagnostics.filter((d) => d.severity === 'error');
-  if (errors.length && strict) throw new Error(errorMessage(errors, at));
+  if (errors.length && strict) {
+    throw new Error(errorMessage(errors, at));
+  }
 
   const alt = light.diagram.settings.title ?? 'diagram';
   // a block with its own theme looks the same in both colour schemes
@@ -225,19 +233,25 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     });
   const inline = (svg: string, cls: string[]) => el('div', { className: cls }, [{ type: 'text', value: svg }]);
   const one = output === 'svg' ? inline : img;
-  if (!dark) children.push(one(light.svg, ['yuhwa-svg']));
-  else if (darkMode === 'media' && (output === 'img' || asPng))
+  if (!dark) {
+    children.push(one(light.svg, ['yuhwa-svg']));
+  } else if (darkMode === 'media' && (output === 'img' || asPng)) {
     children.push(
       el('picture', {}, [
         el('source', { media: '(prefers-color-scheme: dark)', srcSet: src(dark.svg) }),
         img(light.svg, ['yuhwa-svg']),
       ]),
     );
-  else children.push(one(light.svg, ['yuhwa-svg', 'yuhwa-light']), one(dark.svg, ['yuhwa-svg', 'yuhwa-dark']));
+  } else {
+    children.push(one(light.svg, ['yuhwa-svg', 'yuhwa-light']), one(dark.svg, ['yuhwa-svg', 'yuhwa-dark']));
+  }
   // the viewer goes around the diagram only, not the error list
-  if (zoom) children.splice(0, children.length, el('div', { className: ['yuhwa-view'] }, [...children]));
-  if (errors.length)
+  if (zoom) {
+    children.splice(0, children.length, el('div', { className: ['yuhwa-view'] }, [...children]));
+  }
+  if (errors.length) {
     children.push(el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: errorMessage(errors, at) }]));
+  }
 
   const height = zoom ? (zoomHeight(String(zoomHeightOpt ?? '')) ?? '') : undefined;
   const hast = el(
@@ -261,7 +275,9 @@ const VOID = new Set(['img', 'source']);
 
 /** minimal hast → HTML; with `raw`, text inside a `div` is the inline SVG and stays unescaped */
 export function toHtml(node: HastElement | HastText, raw = false, parent = ''): string {
-  if (node.type === 'text') return (raw && parent === 'div') || parent === 'script' ? node.value : escape(node.value);
+  if (node.type === 'text') {
+    return (raw && parent === 'div') || parent === 'script' ? node.value : escape(node.value);
+  }
   const attrs = Object.entries(node.properties)
     .filter(([, v]) => v !== undefined && v !== false)
     .map(
@@ -269,7 +285,9 @@ export function toHtml(node: HastElement | HastText, raw = false, parent = ''): 
         ` ${ATTR[k] ?? k}${v === '' || v === true ? '' : `="${escape(Array.isArray(v) ? v.join(' ') : String(v))}"`}`,
     )
     .join('');
-  if (VOID.has(node.tagName)) return `<${node.tagName}${attrs} />`; // self-closed: valid HTML and JSX (MDX)
+  if (VOID.has(node.tagName)) {
+    return `<${node.tagName}${attrs} />`;
+  } // self-closed: valid HTML and JSX (MDX)
   const inner = node.children.map((c) => toHtml(c, raw, node.tagName)).join('');
   return `<${node.tagName}${attrs}>${inner}</${node.tagName}>`;
 }

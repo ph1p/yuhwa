@@ -57,7 +57,9 @@ test('lint findings are hints, unused definitions fade', () => {
 test('completes node ids at line start, settings and keywords at top level', () => {
   const src = SRC + 'a';
   const items = labels(svc().completion(src, { line: src.split('\n').length - 1, character: 1 }));
-  for (const x of ['api', 'db', 'user', 'theme', 'group', 'layout']) assert.ok(items.includes(x), x);
+  for (const x of ['api', 'db', 'user', 'theme', 'group', 'layout']) {
+    assert.ok(items.includes(x), x);
+  }
 });
 
 test('completes panel ids as edge ends', () => {
@@ -238,8 +240,9 @@ test('semantic tokens colour panel bodies', () => {
     'Jan:property',
     'blue:enumMember',
     'Design:string',
-  ])
+  ]) {
     assert.ok(got.includes(t), `missing ${t} in ${got.join(' ')}`);
+  }
 });
 
 test('theme definitions: keys, values and custom names', () => {
@@ -388,10 +391,11 @@ test('export-prefixed statements complete props like their plain form', () => {
 
 test('rename refuses statement keywords and panel names', () => {
   const s = new YuhwaService();
-  for (const name of ['group', 'export', 'theme', 'timeline'])
+  for (const name of ['group', 'export', 'theme', 'timeline']) {
     assert.deepEqual(s.rename('a [color: red]\na -> b\n', { line: 0, character: 0 }, name), {
       error: `"${name}" is a keyword`,
     });
+  }
   assert.ok(Array.isArray(s.rename('a\n', { line: 0, character: 0 }, 'groups')));
 });
 

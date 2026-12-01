@@ -113,13 +113,17 @@ const serverMode = new URLSearchParams(location.search).has('server');
 const snap = (v: number, e?: { altKey: boolean }) => (e?.altKey ? Math.round(v) : Math.round(v / GRID) * GRID);
 const status = (s: string) => {
   statusEl.textContent = s;
-  if (s) setTimeout(() => statusEl.textContent === s && (statusEl.textContent = ''), 2000);
+  if (s) {
+    setTimeout(() => statusEl.textContent === s && (statusEl.textContent = ''), 2000);
+  }
 };
 
 function b64encode(s: string): string {
   const bytes = new TextEncoder().encode(s);
   let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
+  for (const b of bytes) {
+    bin += String.fromCharCode(b);
+  }
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function b64decode(s: string): string {
@@ -140,7 +144,9 @@ function toSvg(e: { clientX: number; clientY: number }): Point {
 // ---- render -------------------------------------------------------------------
 
 function rebuild(reparse = true) {
-  if (reparse) diagram = parse(source, { file: current, resolve: (p) => (p === current ? source : files[p]) });
+  if (reparse) {
+    diagram = parse(source, { file: current, resolve: (p) => (p === current ? source : files[p]) });
+  }
   L = layout(diagram, { measureFor: (t) => canvasMeasure(t.font) });
   const drawn = renderSvg(diagram, L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
   stage.innerHTML = drawn;
@@ -156,7 +162,9 @@ function rebuild(reparse = true) {
   }
   const svg = svgEl()!;
   sizeSvg(svg);
-  if (selection && !exists(selection)) selection = null;
+  if (selection && !exists(selection)) {
+    selection = null;
+  }
   drawOverlay(svg);
   if (reparse) {
     // web fonts the page declares load on first use; `loadingdone` redraws
@@ -173,7 +181,9 @@ function rebuild(reparse = true) {
     // shade the selection's source; scroll to it only when the selection changed
     lsp.mark(lines, shown !== inspected);
     const key = inspectorKey(lines);
-    if (shown !== inspected || !key || key !== inspectedSource) renderInspector();
+    if (shown !== inspected || !key || key !== inspectedSource) {
+      renderInspector();
+    }
     inspected = shown;
     inspectedSource = key;
   }
@@ -183,7 +193,9 @@ let inspectedSource = '';
 
 /** what the selection's inspector shows, as text; '' when it must always be rebuilt */
 function inspectorKey(lines: [number, number] | null): string {
-  if (!selection || !lines) return '';
+  if (!selection || !lines) {
+    return '';
+  }
   const text = source
     .split('\n')
     .slice(lines[0], lines[1] + 1)
@@ -198,7 +210,11 @@ const selKey = (s: Sel) => (s ? `${s.kind}:${s.id}${s.k ? `#${s.k}` : ''}` : '')
 /** the k-th of `list` with the selection's id */
 const nth = <T>(list: T[], id: (x: T) => string, s: { id: string; k?: number }): T | undefined => {
   let k = s.k ?? 0;
-  for (const x of list) if (id(x) === s.id && !k--) return x;
+  for (const x of list) {
+    if (id(x) === s.id && !k--) {
+      return x;
+    }
+  }
   return undefined;
 };
 const panelDecl = (s: { id: string; k?: number }) => nth(diagram.panels, (p) => p.id, s);
@@ -216,20 +232,29 @@ function blockEnd(line: number): number {
   let depth = 0;
   for (let i = line; i < ls.length; i++) {
     for (const ch of ls[i].replace(/"[^"]*"/g, '')) {
-      if (ch === '{') depth++;
-      else if (ch === '}' && --depth === 0) return i;
+      if (ch === '{') {
+        depth++;
+      } else if (ch === '}' && --depth === 0) {
+        return i;
+      }
     }
-    if (!depth) return line;
+    if (!depth) {
+      return line;
+    }
   }
   return line;
 }
 
 /** 0-based source lines of an element of the open file, null when it has none (imported) */
 function selLines(s: Sel): [number, number] | null {
-  if (!s) return null;
+  if (!s) {
+    return null;
+  }
   if (s.kind === 'node') {
     const n = diagram.nodes.get(s.id);
-    if (!n) return null;
+    if (!n) {
+      return null;
+    }
     if (!n.ref || n.implicit) {
       // declared only by edges: point at the first edge that names it
       const l = diagram.edges.find((e) => (e.from === s.id || e.to === s.id) && e.ref)?.ref!.line;
@@ -260,9 +285,17 @@ function elementAt(line: number): Sel {
       size = r[1] - r[0];
     }
   };
-  for (const n of diagram.nodes.values()) if (!n.implicit) consider({ kind: 'node', id: n.id });
-  for (const e of diagram.edges) consider({ kind: 'edge', id: e.key });
-  for (const id of diagram.groups.keys()) consider({ kind: 'group', id });
+  for (const n of diagram.nodes.values()) {
+    if (!n.implicit) {
+      consider({ kind: 'node', id: n.id });
+    }
+  }
+  for (const e of diagram.edges) {
+    consider({ kind: 'edge', id: e.key });
+  }
+  for (const id of diagram.groups.keys()) {
+    consider({ kind: 'group', id });
+  }
   const seen = new Map<string, number>();
   for (const p of diagram.panels) {
     const k = seen.get(p.id) ?? 0;
@@ -276,10 +309,14 @@ function elementAt(line: number): Sel {
 function revealOnCanvas(s: NonNullable<Sel>) {
   const attr = { node: 'data-node', edge: 'data-edge', group: 'data-group', panel: 'data-panel' }[s.kind];
   const el = svgEl()?.querySelectorAll(`[${attr}="${CSS.escape(s.id)}"]`)[s.k ?? 0];
-  if (!el) return;
+  if (!el) {
+    return;
+  }
   const r = el.getBoundingClientRect();
   const b = stage.getBoundingClientRect();
-  if (r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom) return;
+  if (r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom) {
+    return;
+  }
   stage.scrollBy({
     left: r.left + r.width / 2 - (b.left + b.width / 2),
     top: r.top + r.height / 2 - (b.top + b.height / 2),
@@ -289,12 +326,18 @@ function revealOnCanvas(s: NonNullable<Sel>) {
 
 /** the caret moved in the source: select what it sits on */
 function selectFromCaret() {
-  if (ta.value !== source) return; // still typing: the parse is stale
+  if (ta.value !== source) {
+    return;
+  } // still typing: the parse is stale
   const next = elementAt(source.slice(0, ta.selectionStart).split('\n').length - 1);
-  if (selKey(next) === selKey(selection)) return;
+  if (selKey(next) === selKey(selection)) {
+    return;
+  }
   selection = next;
   rebuild(false);
-  if (next) revealOnCanvas(next);
+  if (next) {
+    revealOnCanvas(next);
+  }
 }
 
 const MIN_ZOOM = 0.1;
@@ -326,9 +369,13 @@ function sizeSvg(svg: SVGSVGElement) {
  */
 function setZoom(z: number, at?: { clientX: number; clientY: number }) {
   const svg = svgEl();
-  if (!svg || frozen) return;
+  if (!svg || frozen) {
+    return;
+  }
   const next = z ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) : 0;
-  if (next === zoom) return;
+  if (next === zoom) {
+    return;
+  }
   const sr = stage.getBoundingClientRect();
   const ax = at?.clientX ?? sr.left + sr.width / 2;
   const ay = at?.clientY ?? sr.top + sr.height / 2;
@@ -339,23 +386,33 @@ function setZoom(z: number, at?: { clientX: number; clientY: number }) {
   sizeSvg(svg);
   svg.querySelector(':scope > .overlay')?.remove();
   drawOverlay(svg);
-  if (!zoom) return;
+  if (!zoom) {
+    return;
+  }
   const r2 = svg.getBoundingClientRect();
   stage.scrollLeft += r2.left + fx * r2.width - ax;
   stage.scrollTop += r2.top + fy * r2.height - ay;
 }
 
 function exists(s: NonNullable<Sel>): boolean {
-  if (s.kind === 'node') return L.nodes.has(s.id);
-  if (s.kind === 'group') return L.groups.some((g) => g.id === s.id);
-  if (s.kind === 'panel') return !!laidPanel(s);
+  if (s.kind === 'node') {
+    return L.nodes.has(s.id);
+  }
+  if (s.kind === 'group') {
+    return L.groups.some((g) => g.id === s.id);
+  }
+  if (s.kind === 'panel') {
+    return !!laidPanel(s);
+  }
   return L.edges.some((e) => e.key === s.id);
 }
 
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag: string, attrs: Record<string, string | number>): SVGElement {
   const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  for (const [k, v] of Object.entries(attrs)) {
+    e.setAttribute(k, String(v));
+  }
   return e;
 }
 
@@ -363,7 +420,9 @@ let accentColor = '';
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => (accentColor = ''));
 
 function drawOverlay(svg: SVGSVGElement) {
-  if (!selection) return;
+  if (!selection) {
+    return;
+  }
   const g = el('g', { class: 'overlay' });
   // handles keep their on-screen size at any zoom
   const k = L.bounds.w / (svg.width.baseVal.value || L.bounds.w);
@@ -386,11 +445,11 @@ function drawOverlay(svg: SVGSVGElement) {
     );
   const handle = (x: number, y: number, kind: string, i: number, shape: 'circle' | 'square' | 'ring' = 'circle') => {
     const common = { 'data-handle': kind, 'data-i': i, stroke: accent, 'stroke-width': 1.5 * k, style: 'cursor:move' };
-    if (shape === 'square')
+    if (shape === 'square') {
       g.append(
         el('rect', { x: x - 5 * k, y: y - 5 * k, width: 10 * k, height: 10 * k, rx: 2 * k, fill: '#fff', ...common }),
       );
-    else
+    } else {
       g.append(
         el('circle', {
           cx: x,
@@ -400,6 +459,7 @@ function drawOverlay(svg: SVGSVGElement) {
           ...common,
         }),
       );
+    }
   };
   if (selection.kind === 'node') {
     const n = L.nodes.get(selection.id)!;
@@ -504,7 +564,9 @@ function syncToolbar() {
   const names = themeNames(diagram.themes);
   if ([...themeSel.options].map((o) => o.value).join() !== names.join()) {
     themeSel.replaceChildren();
-    for (const t of names) themeSel.append(new Option(t, t));
+    for (const t of names) {
+      themeSel.append(new Option(t, t));
+    }
   }
   themeSel.value = names.includes(diagram.settings.theme) ? diagram.settings.theme : 'paper';
   dirSel.value = diagram.settings.direction || 'right';
@@ -526,9 +588,13 @@ function row(label: string, control: HTMLElement, unset = false, cls = ''): HTML
 
 function select(label: string, options: string[], value: string, onChange: (v: string) => void): HTMLElement {
   const s = document.createElement('select');
-  for (const o of options) s.append(new Option(o || 'default', o));
+  for (const o of options) {
+    s.append(new Option(o || 'default', o));
+  }
   // keep a value the list does not know (from a newer syntax, or a typo) visible
-  if (value && !options.includes(value)) s.append(new Option(value, value));
+  if (value && !options.includes(value)) {
+    s.append(new Option(value, value));
+  }
   s.value = value;
   s.onchange = () => onChange(s.value);
   return row(label, s, !value);
@@ -543,12 +609,15 @@ function input(value: string, onChange: (v: string) => void, type = 'text', plac
   el.value = type === 'text' ? toField(value) : value;
   el.placeholder = placeholder;
   el.spellcheck = false;
-  if (type === 'number') el.step = 'any';
+  if (type === 'number') {
+    el.step = 'any';
+  }
   el.onchange = () => onChange(type === 'text' ? fromField(el.value.trim()) : el.value);
   el.onkeydown = (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') el.blur();
-    else if (e.key === 'Escape') {
+    if (e.key === 'Enter') {
+      el.blur();
+    } else if (e.key === 'Escape') {
       el.value = type === 'text' ? toField(value) : value;
       el.blur();
     }
@@ -567,7 +636,9 @@ function textField(label: string, value: string, onChange: (v: string) => void, 
 /** the id of the `<datalist>` font inputs suggest from: installed suggestions and loaded web fonts */
 function fontList(): string {
   const id = 'font-list';
-  if (document.getElementById(id)) return id;
+  if (document.getElementById(id)) {
+    return id;
+  }
   const list = Object.assign(document.createElement('datalist'), { id });
   const fill = () => {
     const web = [...document.fonts].flatMap((f) => fontFamilies(f.family));
@@ -584,7 +655,9 @@ function fontList(): string {
 function fontField(value: string, onChange: (v: string) => void, own = false): HTMLElement[] {
   const field = textField('font', value, onChange, own ? 'diagram font' : 'theme font');
   field.querySelector('input')!.setAttribute('list', fontList());
-  if (own && !value) return [field];
+  if (own && !value) {
+    return [field];
+  }
   const stack = value ? fontStack(value).font : getTheme(diagram.settings.theme, diagram.themes).font;
   const { shown, missing } = shownFont(stack);
   const note = document.createElement('p');
@@ -610,14 +683,18 @@ function toggle(label: string, on: boolean, onChange: (on: boolean) => void): HT
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 /** what a colour value paints: a tone name (optionally `-200`), a #hex or any CSS colour */
 function cssColor(v: string, level = 400): string | undefined {
-  if (!v) return undefined;
+  if (!v) {
+    return undefined;
+  }
   const m = v.match(/^([a-z]+)(?:-(\d{2,3}))?$/);
   const r = m && ramp(m[1], (m[2] ? Number(m[2]) : level) as Parameters<typeof ramp>[1]);
   return r ?? (CSS.supports('color', v) ? v : undefined);
 }
 /** `<input type=color>` only takes #rrggbb */
 const hex6 = (c: string | undefined) => {
-  if (!c || !HEX.test(c)) return '#888888';
+  if (!c || !HEX.test(c)) {
+    return '#888888';
+  }
   return c.length === 4
     ? `#${c
         .slice(1)
@@ -630,7 +707,9 @@ const hex6 = (c: string | undefined) => {
 function swatch(v: string): HTMLElement {
   const i = document.createElement('i');
   i.className = v ? 'swatch' : 'swatch none';
-  if (v) i.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+  if (v) {
+    i.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+  }
   return i;
 }
 
@@ -644,7 +723,9 @@ function palette(value: string, onChange: (v: string) => void): HTMLElement {
     b.className = `dot${v ? '' : ' none'}${v === value ? ' on' : ''}`;
     b.title = title;
     b.setAttribute('aria-label', title);
-    if (v) b.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+    if (v) {
+      b.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+    }
     b.onclick = () => onChange(v);
     return b;
   };
@@ -653,7 +734,9 @@ function palette(value: string, onChange: (v: string) => void): HTMLElement {
   const own = !!value && !TONES.includes(value);
   custom.className = `dot custom${own ? ' on' : ''}`;
   custom.title = 'custom colour';
-  if (own) custom.style.setProperty('--sw', cssColor(value) ?? 'transparent');
+  if (own) {
+    custom.style.setProperty('--sw', cssColor(value) ?? 'transparent');
+  }
   const pick = document.createElement('input');
   pick.type = 'color';
   pick.value = hex6(cssColor(value, 500));
@@ -699,7 +782,9 @@ function colorField(label: string, value: string, onChange: (v: string) => void,
   dot.append(pick);
   const text = input(value, onChange, 'text', placeholder || 'none');
   wrap.append(name, dot, text);
-  if (value) wrap.append(button('×', () => onChange(''), 'clear'));
+  if (value) {
+    wrap.append(button('×', () => onChange(''), 'clear'));
+  }
   return wrap;
 }
 
@@ -713,19 +798,25 @@ function labelOf(t: Target): string | null {
         : t.kind === 'panel'
           ? panelDecl(t)
           : diagram.edges.find((e) => e.key === t.id);
-  if (!d) return null;
+  if (!d) {
+    return null;
+  }
   const editable = d.labelRef ? !d.labelRef.generated : t.kind === 'node' && !d.ref;
   return editable ? (d.label ?? '') : null;
 }
 
 function commitLabel(t: Target, text: string) {
-  if (text !== labelOf(t)) commit(setLabel(source, t, text, diagram));
+  if (text !== labelOf(t)) {
+    commit(setLabel(source, t, text, diagram));
+  }
 }
 
 /** Edit a label in place: an input over the element, Enter saves, Esc cancels. */
 function editLabelInline(t: Target, el: Element) {
   const current = labelOf(t);
-  if (current === null) return;
+  if (current === null) {
+    return;
+  }
   // groups and panels: sit on the title (or where it would go), not the middle
   const title = t.kind === 'group' || t.kind === 'panel' ? el.querySelector(':scope > text') : null;
   const r = (title ?? el).getBoundingClientRect();
@@ -743,15 +834,22 @@ function editLabelInline(t: Target, el: Element) {
   input.select();
   let done = false;
   const finish = (save: boolean) => {
-    if (done) return;
+    if (done) {
+      return;
+    }
     done = true;
     input.remove();
-    if (save) commitLabel(t, fromField(input.value));
+    if (save) {
+      commitLabel(t, fromField(input.value));
+    }
   };
   input.onkeydown = (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter') finish(true);
-    else if (e.key === 'Escape') finish(false);
+    if (e.key === 'Enter') {
+      finish(true);
+    } else if (e.key === 'Escape') {
+      finish(false);
+    }
   };
   input.onblur = () => finish(true);
 }
@@ -760,7 +858,9 @@ function button(text: string, onClick: () => void, cls = ''): HTMLElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = text;
-  if (cls) b.className = cls;
+  if (cls) {
+    b.className = cls;
+  }
   b.onclick = onClick;
   return b;
 }
@@ -789,7 +889,9 @@ const folded = new Set<string>(
 /** a titled block in the sidebar that folds shut on a click; empty ones are left out */
 function section(title: string, ...items: (HTMLElement | null | false | undefined)[]) {
   const kids = items.filter((x): x is HTMLElement => !!x);
-  if (!kids.length) return;
+  if (!kids.length) {
+    return;
+  }
   const s = document.createElement('section');
   s.classList.toggle('folded', folded.has(title));
   const h = document.createElement('h3');
@@ -800,8 +902,11 @@ function section(title: string, ...items: (HTMLElement | null | false | undefine
   toggle.onclick = () => {
     const shut = s.classList.toggle('folded');
     toggle.setAttribute('aria-expanded', String(!shut));
-    if (shut) folded.add(title);
-    else folded.delete(title);
+    if (shut) {
+      folded.add(title);
+    } else {
+      folded.delete(title);
+    }
     try {
       localStorage.setItem('yuhwa-folded', JSON.stringify([...folded]));
     } catch {}
@@ -816,7 +921,9 @@ function section(title: string, ...items: (HTMLElement | null | false | undefine
 
 /** `field` with an ⓘ after its name that shows what it does on hover or focus */
 function explained(field: HTMLElement, help: string | undefined): HTMLElement {
-  if (!help) return field;
+  if (!help) {
+    return field;
+  }
   const info = document.createElement('i');
   info.className = 'info';
   info.tabIndex = 0;
@@ -883,7 +990,9 @@ function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElem
   /** apply one edit; `keep` leaves the edited part (wherever it is now) open */
   const apply = (edit: PartEdit, keep = true) => {
     const r = editPart(source, panelId, edit, diagram);
-    if (r.source === source) return status('this part cannot be changed here');
+    if (r.source === source) {
+      return status('this part cannot be changed here');
+    }
     openPart = keep && r.id ? `${panelId}:${r.id}` : null;
     commit(r.source);
   };
@@ -900,7 +1009,9 @@ function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElem
     const item = document.createElement('div');
     item.className = 'part';
     // tree-shaped parts (treeview entries) are indented by how deep they nest
-    if (part.depth) item.style.marginLeft = `${Math.min(part.depth, 8) * 12}px`;
+    if (part.depth) {
+      item.style.marginLeft = `${Math.min(part.depth, 8) * 12}px`;
+    }
     const head = document.createElement('button');
     head.type = 'button';
     head.title = `edit ${part.id}`;
@@ -985,7 +1096,9 @@ function renderSettings() {
 
 function renderInspector() {
   inspector.innerHTML = '';
-  if (!selection) return renderSettings();
+  if (!selection) {
+    return renderSettings();
+  }
   const sel = selection;
   const title = document.createElement('div');
   title.className = 'title';
@@ -1077,13 +1190,14 @@ function renderInspector() {
     }
     const parts = (!p.failed && pk?.parts?.(p.data as never)) || [];
     const canStyle = editable && !!pk?.editPart && !!p.lines && p.lines[1] - p.lines[0] - 1 === p.body.length;
-    if (parts.length)
+    if (parts.length) {
       section(
         'Parts',
         canStyle
           ? partsList(sel.id, parts, pk?.adds)
           : hint('Write the panel body on its own lines to colour its parts here.'),
       );
+    }
     const o = diagram.layout.panels?.[sel.id];
     section(
       'Layout',
@@ -1139,7 +1253,9 @@ function renderInspector() {
       numberField('max width', v('max-width'), set('max-width'), 'auto'),
       resetButton('Unpin', diagram.layout.nodes[sel.id], () => delete diagram.layout.nodes[sel.id]),
     );
-    if (c.shape && !n.props.shape) title.title = `shape ${c.shape} from class`;
+    if (c.shape && !n.props.shape) {
+      title.title = `shape ${c.shape} from class`;
+    }
   } else if (sel.kind === 'edge') {
     const e = diagram.edges.find((x) => x.key === sel.id)!;
     const v = (k: string) => e.props[k] ?? '';
@@ -1169,8 +1285,9 @@ function renderInspector() {
       flag('constraint', e.props),
       resetButton('Reset route', diagram.layout.edges[sel.id], () => delete diagram.layout.edges[sel.id]),
     );
-    if (e.ref && diagram.edges.filter((x) => x.ref === e.ref).length > 1)
+    if (e.ref && diagram.edges.filter((x) => x.ref === e.ref).length > 1) {
       inspector.append(hint('Style applies to every edge on this line.'));
+    }
   } else {
     const g = diagram.groups.get(sel.id)!;
     const v = (k: string) => g.props[k] ?? '';
@@ -1192,15 +1309,23 @@ function renderInspector() {
 // ---- source updates -----------------------------------------------------------
 
 function pushUndo(prev: string) {
-  if (undoStack[undoStack.length - 1] !== prev) undoStack.push(prev);
-  if (undoStack.length > 200) undoStack.shift();
+  if (undoStack[undoStack.length - 1] !== prev) {
+    undoStack.push(prev);
+  }
+  if (undoStack.length > 200) {
+    undoStack.shift();
+  }
   redoStack.length = 0;
 }
 
 function setSource(next: string, recordUndo = true) {
-  if (next === source) return;
+  if (next === source) {
+    return;
+  }
   typing.end();
-  if (recordUndo) pushUndo(source);
+  if (recordUndo) {
+    pushUndo(source);
+  }
   source = next;
   const st = ta.scrollTop;
   ta.value = next;
@@ -1220,10 +1345,14 @@ function commitLayout() {
 
 /** Delete the selected element from the source; refused when it shares a line it can't be cut from. */
 function deleteSelection() {
-  if (!selection) return;
+  if (!selection) {
+    return;
+  }
   const { kind, id } = selection;
   const next = removeElement(source, { kind, id }, diagram);
-  if (next === source) return status(`this ${kind} cannot be deleted here, edit the source`);
+  if (next === source) {
+    return status(`this ${kind} cannot be deleted here, edit the source`);
+  }
   selection = null;
   commit(next);
   status(`${kind} ${id} deleted`);
@@ -1236,7 +1365,9 @@ function deleteSelection() {
 function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
   const id = freeId('node');
   const next = addNode(source, { id, label: 'New node', ...opts }, diagram);
-  if (next === source) return status('cannot add a node here');
+  if (next === source) {
+    return status('cannot add a node here');
+  }
   selection = { kind: 'node', id };
   commit(next);
   if (at && L.nodes.has(id)) {
@@ -1248,7 +1379,9 @@ function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
     rebuild(true);
   }
   const el = stage.querySelector(`[data-node="${CSS.escape(id)}"]`);
-  if (el) editLabelInline({ kind: 'node', id }, el);
+  if (el) {
+    editLabelInline({ kind: 'node', id }, el);
+  }
 }
 
 let saveTimer = 0;
@@ -1269,13 +1402,17 @@ function persist() {
 
 const saves = new SaveQueue(async () => {
   const res = await fetch('/api/source', { method: 'PUT', body: JSON.stringify({ files }) });
-  if (!res.ok) throw new Error('save failed');
+  if (!res.ok) {
+    throw new Error('save failed');
+  }
   const { written = [] } = (await res.json()) as { written?: string[] };
   return written.length ? `saved ${written.join(', ')}` : 'saved';
 }, status);
 
 function save() {
-  if (!serverMode) return;
+  if (!serverMode) {
+    return;
+  }
   clearTimeout(saveTimer);
   return saves.save();
 }
@@ -1313,7 +1450,9 @@ stage.addEventListener(
   'wheel',
   (e) => {
     // ⌘/ctrl + wheel and trackpad pinch zoom; a plain wheel scrolls
-    if (!(e.ctrlKey || e.metaKey) || drag || !svgEl()) return;
+    if (!(e.ctrlKey || e.metaKey) || drag || !svgEl()) {
+      return;
+    }
     e.preventDefault();
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     setZoom(currentScale() * Math.min(2, Math.max(0.5, Math.exp(-dy * 0.01))), e);
@@ -1324,9 +1463,13 @@ stage.addEventListener(
 stage.addEventListener(
   'pointerdown',
   (e) => {
-    if (e.pointerType !== 'touch') return;
+    if (e.pointerType !== 'touch') {
+      return;
+    }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size !== 2) return;
+    if (touches.size !== 2) {
+      return;
+    }
     // a second finger: stop whatever the first one started and pinch instead
     stopDrag();
     pan = null;
@@ -1340,9 +1483,13 @@ stage.addEventListener(
 stage.addEventListener(
   'pointermove',
   (e) => {
-    if (!touches.has(e.pointerId)) return;
+    if (!touches.has(e.pointerId)) {
+      return;
+    }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!pinch || touches.size !== 2) return;
+    if (!pinch || touches.size !== 2) {
+      return;
+    }
     const m = touchMid();
     setZoom((pinch.z * m.d) / Math.max(1, pinch.d), { clientX: m.x, clientY: m.y });
     stage.scrollLeft -= m.x - pinch.mid.x;
@@ -1355,20 +1502,30 @@ stage.addEventListener(
 
 const dropTouch = (e: PointerEvent) => {
   touches.delete(e.pointerId);
-  if (touches.size < 2) pinch = null;
+  if (touches.size < 2) {
+    pinch = null;
+  }
 };
 stage.addEventListener('pointerup', dropTouch, { capture: true });
 stage.addEventListener('pointercancel', dropTouch, { capture: true });
 
 stage.addEventListener('pointerdown', (e) => {
-  if (!svgEl() || pinch) return;
+  if (!svgEl() || pinch) {
+    return;
+  }
   // middle button or space + drag pans from anywhere
-  if (e.button === 1 || (e.button === 0 && spaceDown)) return startPan(e, false);
-  if (e.button !== 0) return;
+  if (e.button === 1 || (e.button === 0 && spaceDown)) {
+    return startPan(e, false);
+  }
+  if (e.button !== 0) {
+    return;
+  }
   const t = e.target as Element;
   const hit = t.closest('[data-handle],[data-node],[data-edge-label],[data-edge],[data-group],[data-panel]');
   // empty canvas: drag pans, a click clears the selection
-  if (!hit) return startPan(e, true);
+  if (!hit) {
+    return startPan(e, true);
+  }
   const start = toSvg(e);
   const svg = svgEl()!;
   frozen = { viewBox: svg.getAttribute('viewBox')!, w: svg.width.baseVal.value, h: svg.height.baseVal.value };
@@ -1392,10 +1549,14 @@ stage.addEventListener('pointerdown', (e) => {
         const { width, height } = decl.props;
         commit(setProp(setProp(source, target, 'width', width), target, 'height', height));
       };
-    } else if (selection?.kind === 'node' && kind === 'resize') move = g.resize(selection.id);
-    else if (selection?.kind === 'edge') {
-      if (kind === 'via' || kind === 'mid') move = g.via(selection.id, i, kind === 'mid' ? start : null);
-      else if (kind === 'end') move = g.port(selection.id, i === 0 ? 0 : 1);
+    } else if (selection?.kind === 'node' && kind === 'resize') {
+      move = g.resize(selection.id);
+    } else if (selection?.kind === 'edge') {
+      if (kind === 'via' || kind === 'mid') {
+        move = g.via(selection.id, i, kind === 'mid' ? start : null);
+      } else if (kind === 'end') {
+        move = g.port(selection.id, i === 0 ? 0 : 1);
+      }
     }
   } else if (hit.hasAttribute('data-node')) {
     const id = hit.getAttribute('data-node')!;
@@ -1429,16 +1590,22 @@ stage.addEventListener('pointermove', (e) => {
   if (pan) {
     const dx = e.clientX - pan.x;
     const dy = e.clientY - pan.y;
-    if (!pan.moved && Math.hypot(dx, dy) < 3) return;
+    if (!pan.moved && Math.hypot(dx, dy) < 3) {
+      return;
+    }
     pan.moved = true;
     stage.scrollLeft = pan.left - dx;
     stage.scrollTop = pan.top - dy;
     return;
   }
-  if (!drag) return;
+  if (!drag) {
+    return;
+  }
   const p = toSvg(e);
   const d = { x: p.x - drag.start.x, y: p.y - drag.start.y };
-  if (!drag.moved && Math.hypot(d.x, d.y) < 3) return;
+  if (!drag.moved && Math.hypot(d.x, d.y) < 3) {
+    return;
+  }
   drag.moved = true;
   stage.classList.add('dragging');
   drag.move(p, d, e);
@@ -1465,13 +1632,16 @@ function endDrag() {
 }
 
 function stopDrag() {
-  if (!drag) return;
+  if (!drag) {
+    return;
+  }
   const { moved, finish } = drag;
   drag = null;
   frozen = null;
   stage.classList.remove('dragging');
-  if (moved) finish();
-  else {
+  if (moved) {
+    finish();
+  } else {
     // a click: discard pins/overrides that pinAll may have introduced
     rebuild();
   }
@@ -1483,13 +1653,19 @@ stage.addEventListener('pointercancel', endDrag);
 function resetEdgeHandle(key: string, h: Element): boolean {
   const o = diagram.layout.edges[key];
   const i = Number(h.getAttribute('data-i'));
-  if (!o) return false;
+  if (!o) {
+    return false;
+  }
   if (h.getAttribute('data-handle') === 'via' && o.via) {
     o.via.splice(i, 1);
-    if (!o.via.length) delete o.via;
+    if (!o.via.length) {
+      delete o.via;
+    }
   } else if (h.getAttribute('data-handle') === 'end' && o.ports) {
     o.ports[i] = 'auto';
-  } else return false;
+  } else {
+    return false;
+  }
   commitLayout();
   return true;
 }
@@ -1499,12 +1675,16 @@ stage.addEventListener('contextmenu', (e) => {
   const t = e.target as Element;
   const h = t.closest('[data-handle]');
   if (selection?.kind === 'edge' && h) {
-    if (resetEdgeHandle(selection.id, h)) e.preventDefault();
+    if (resetEdgeHandle(selection.id, h)) {
+      e.preventDefault();
+    }
     return;
   }
   const key = t.closest('[data-edge]')?.getAttribute('data-edge');
   const o = key ? diagram.layout.edges[key] : undefined;
-  if (!key || !o?.via) return;
+  if (!key || !o?.via) {
+    return;
+  }
   e.preventDefault();
   delete o.via;
   selection = { kind: 'edge', id: key };
@@ -1519,9 +1699,13 @@ stage.addEventListener('dblclick', (e) => {
     const id = selection.id;
     const part = laidPanel(selection)?.handles[Number(h.getAttribute('data-i'))]?.part;
     const o = diagram.layout.panels?.[id];
-    if (!part || !o?.parts?.[part]) return;
+    if (!part || !o?.parts?.[part]) {
+      return;
+    }
     delete o.parts[part];
-    if (!Object.keys(o.parts).length) delete o.parts;
+    if (!Object.keys(o.parts).length) {
+      delete o.parts;
+    }
     commitLayout();
   } else if (selection?.kind === 'panel' && h?.getAttribute('data-handle') === 'resize') {
     const target: Target = { kind: 'panel', id: selection.id };
@@ -1531,7 +1715,9 @@ stage.addEventListener('dblclick', (e) => {
   } else if (!h) {
     const hit = lbl ?? t.closest('[data-node],[data-edge],[data-group],[data-panel]');
     // double-click the empty canvas: a new node there
-    if (!hit) return addNodeAt({}, toSvg(e));
+    if (!hit) {
+      return addNodeAt({}, toSvg(e));
+    }
     const [kind, id] = lbl
       ? (['edge', lbl.getAttribute('data-edge-label')!] as const)
       : (['node', 'edge', 'group', 'panel'] as const)
@@ -1556,7 +1742,9 @@ document.addEventListener('keydown', (e) => {
     void save();
     return;
   }
-  if (inField) return;
+  if (inField) {
+    return;
+  }
   if (e.key === ' ' && !e.repeat) {
     spaceDown = true;
     stage.classList.add('can-pan');
@@ -1603,14 +1791,18 @@ document.addEventListener('keydown', (e) => {
 
 function doUndo() {
   const prev = undoStack.pop();
-  if (prev === undefined) return;
+  if (prev === undefined) {
+    return;
+  }
   redoStack.push(source);
   setSource(prev, false);
   rebuild(true);
 }
 function doRedo() {
   const next = redoStack.pop();
-  if (next === undefined) return;
+  if (next === undefined) {
+    return;
+  }
   undoStack.push(source);
   setSource(next, false);
   rebuild(true);
@@ -1618,18 +1810,28 @@ function doRedo() {
 
 // ---- toolbar ------------------------------------------------------------------
 
-for (const t of THEME_NAMES) themeSel.append(new Option(t, t));
-for (const t of TEMPLATES) templateSel.append(new Option(t.name, t.name));
+for (const t of THEME_NAMES) {
+  themeSel.append(new Option(t, t));
+}
+for (const t of TEMPLATES) {
+  templateSel.append(new Option(t.name, t.name));
+}
 templateSel.onchange = () => {
   const t = TEMPLATES.find((x) => x.name === templateSel.value);
   templateSel.value = '';
-  if (!t) return;
+  if (!t) {
+    return;
+  }
   if (t.files) {
     // replaces every tab, so ask first when there is work to lose
-    if (serverMode) return status('multi-file templates need the browser editor');
+    if (serverMode) {
+      return status('multi-file templates need the browser editor');
+    }
     files[current] = source;
     const work = Object.values(files).some((x) => x.trim() && x !== SAMPLE);
-    if (work && !confirm(`Replace all files with "${t.name}"?`)) return;
+    if (work && !confirm(`Replace all files with "${t.name}"?`)) {
+      return;
+    }
     loadFiles({ files: { [MAIN]: t.source, ...t.files }, current: MAIN });
     ta.value = source;
     persist();
@@ -1650,7 +1852,9 @@ dirSel.onchange = () => {
   diagram.layout.nodes = {};
   diagram.layout.edges = {};
   // panel pins go too; part nudges are named by meaning and survive the switch
-  for (const p of Object.values(diagram.layout.panels ?? {})) delete p.at;
+  for (const p of Object.values(diagram.layout.panels ?? {})) {
+    delete p.at;
+  }
   commit(setSetting(writeLayout(source, diagram.layout, diagram), 'direction', dirSel.value));
 };
 curveSel.onchange = () => commit(setSetting(source, 'curve', curveSel.value === 'smooth' ? null : curveSel.value));
@@ -1684,7 +1888,9 @@ function downloadBlob(blob: Blob, ext: string) {
 // a web font that finishes loading changes text widths: lay out again
 document.fonts?.addEventListener('loadingdone', () => {
   rebuild(false);
-  if (!selection) renderInspector();
+  if (!selection) {
+    renderInspector();
+  }
 });
 $('#download').onclick = () => downloadBlob(new Blob([exportSvg()], { type: 'image/svg+xml' }), '.svg');
 // twice the natural size, so the PNG stays sharp on high-density screens
@@ -1699,13 +1905,19 @@ $('#download-png').onclick = async () => {
 // the export menu shuts after a pick, on a click elsewhere and on Escape
 const exportMenu = $<HTMLDetailsElement>('#export');
 exportMenu.querySelector('.menu-list')!.addEventListener('click', (e) => {
-  if ((e.target as Element).closest('button')) exportMenu.open = false;
+  if ((e.target as Element).closest('button')) {
+    exportMenu.open = false;
+  }
 });
 document.addEventListener('pointerdown', (e) => {
-  if (exportMenu.open && !exportMenu.contains(e.target as Node)) exportMenu.open = false;
+  if (exportMenu.open && !exportMenu.contains(e.target as Node)) {
+    exportMenu.open = false;
+  }
 });
 exportMenu.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape') {
+    return;
+  }
   exportMenu.open = false;
   exportMenu.querySelector('summary')!.focus();
 });
@@ -1726,7 +1938,9 @@ function currentScale(): number {
 saveBtn.hidden = !serverMode;
 saveBtn.onclick = () => void save();
 window.addEventListener('beforeunload', (e) => {
-  if (serverMode && saves.dirty) e.preventDefault();
+  if (serverMode && saves.dirty) {
+    e.preventDefault();
+  }
 });
 window.addEventListener('resize', () => zoom || rebuild(false));
 const releaseSpace = () => {
@@ -1734,7 +1948,9 @@ const releaseSpace = () => {
   stage.classList.remove('can-pan');
 };
 document.addEventListener('keyup', (e) => {
-  if (e.key === ' ') releaseSpace();
+  if (e.key === ' ') {
+    releaseSpace();
+  }
 });
 window.addEventListener('blur', releaseSpace);
 
@@ -1742,7 +1958,9 @@ window.addEventListener('blur', releaseSpace);
 
 const typing = new SourceTyping(
   (next, startGroup) => {
-    if (startGroup) pushUndo(source);
+    if (startGroup) {
+      pushUndo(source);
+    }
     source = next;
     persist();
   },
@@ -1751,16 +1969,22 @@ const typing = new SourceTyping(
 ta.addEventListener('input', () => typing.input(ta.value));
 ta.addEventListener('click', selectFromCaret);
 ta.addEventListener('keyup', (e) => {
-  if (/^(Arrow|Page|Home|End)/.test(e.key)) selectFromCaret();
+  if (/^(Arrow|Page|Home|End)/.test(e.key)) {
+    selectFromCaret();
+  }
 });
 ta.addEventListener('keydown', (e) => {
-  if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
+    return;
+  }
   const { value, selectionStart: from, selectionEnd: to } = ta;
   if (e.key === 'Tab') {
     // Tab moves the whole line (an outline item nests deeper), Shift+Tab lifts it
     e.preventDefault();
     const next = shiftLines(value, from, to, e.shiftKey);
-    if (next.text === value) return;
+    if (next.text === value) {
+      return;
+    }
     const scroll = ta.scrollTop;
     ta.value = next.text;
     ta.setSelectionRange(next.from, next.to);
@@ -1770,14 +1994,21 @@ ta.addEventListener('keydown', (e) => {
   }
   const lineStart = value.lastIndexOf('\n', from - 1) + 1;
   let edit: KeyEdit | undefined;
-  if (e.key === 'Enter' && !e.shiftKey) edit = enterEdit(value, from, to);
-  else if (e.key === '}' && from === to && !value.slice(lineStart, from).trim())
-    // a `}` alone on its line lines up with its opener
+  if (e.key === 'Enter' && !e.shiftKey) {
+    edit = enterEdit(value, from, to);
+  } else if (e.key === '}' && from === to && !value.slice(lineStart, from).trim())
+  // a `}` alone on its line lines up with its opener
+  {
     edit = { start: lineStart, end: to, insert: closeIndent(value, from) + '}' };
-  if (!edit) return;
+  }
+  if (!edit) {
+    return;
+  }
   e.preventDefault();
   ta.setRangeText(edit.insert, edit.start, edit.end, 'end');
-  if (edit.caret !== undefined) ta.setSelectionRange(edit.caret, edit.caret);
+  if (edit.caret !== undefined) {
+    ta.setSelectionRange(edit.caret, edit.caret);
+  }
   ta.dispatchEvent(new Event('input'));
 });
 
@@ -1800,7 +2031,9 @@ function splitter(cls: string, place: (el: HTMLElement) => void, apply: (e: Poin
       try {
         localStorage.setItem('yuhwa-panes', JSON.stringify(panes));
       } catch {}
-      if (!zoom) rebuild(false);
+      if (!zoom) {
+        rebuild(false);
+      }
     };
     el.addEventListener('pointermove', apply);
     el.addEventListener('pointerup', up);
@@ -1813,8 +2046,12 @@ try {
   panes = JSON.parse(localStorage.getItem('yuhwa-panes') ?? '{}');
 } catch {}
 const sizePanes = () => {
-  if (panes.left) mainEl.style.gridTemplateColumns = `${panes.left}px 1fr var(--side)`;
-  if (panes.diag) Object.assign(diagBox.style, { height: `${panes.diag}px`, maxHeight: 'none' });
+  if (panes.left) {
+    mainEl.style.gridTemplateColumns = `${panes.left}px 1fr var(--side)`;
+  }
+  if (panes.diag) {
+    Object.assign(diagBox.style, { height: `${panes.diag}px`, maxHeight: 'none' });
+  }
 };
 splitter(
   'split-x',
@@ -1844,14 +2081,18 @@ const lsp = attachLsp({
   open: switchTo,
   status,
   onDiagnostics: (file) => {
-    if (file === current) showDiagnostics();
+    if (file === current) {
+      showDiagnostics();
+    }
   },
 });
 
 // ---- files ----------------------------------------------------------------------
 
 function switchTo(name: string) {
-  if (name === current || !(name in files)) return;
+  if (name === current || !(name in files)) {
+    return;
+  }
   files[current] = source;
   typing.end();
   histories.set(current, { undo: undoStack, redo: redoStack });
@@ -1878,7 +2119,9 @@ const fileName = (raw: string) => {
 
 function addFile(name: string, text: string) {
   let n = name;
-  for (let i = 2; n in files; i++) n = name.replace(/(\.\w+)?$/, `-${i}$1`);
+  for (let i = 2; n in files; i++) {
+    n = name.replace(/(\.\w+)?$/, `-${i}$1`);
+  }
   files[n] = text;
   switchTo(n);
   return n;
@@ -1889,15 +2132,21 @@ function importPath(target: string): string {
   const from = current.split('/').slice(0, -1);
   const to = target.split('/');
   let i = 0;
-  while (i < from.length && from[i] === to[i]) i++;
+  while (i < from.length && from[i] === to[i]) {
+    i++;
+  }
   const up = from.slice(i).map(() => '..');
   return (up.length ? up.join('/') + '/' : './') + to.slice(i).join('/');
 }
 
 function renameFile(old: string) {
   const next = fileName(prompt('Rename file', old) ?? '');
-  if (!next || next === old) return;
-  if (next in files) return status(`${next} exists`);
+  if (!next || next === old) {
+    return;
+  }
+  if (next in files) {
+    return status(`${next} exists`);
+  }
   files[current] = source;
   typing.end();
   const text = files[old];
@@ -1905,12 +2154,15 @@ function renameFile(old: string) {
   files[next] = text;
   // keep `import "./old.yu"` lines (and commented-out ones) working
   const base = (p: string) => p.split('/').pop()!;
-  for (const k of Object.keys(files))
+  for (const k of Object.keys(files)) {
     files[k] = files[k].replace(
       /^(\s*(?:\/\/\s*)?import\s+(?:\{[^}]*\}\s*from\s+)?")([^"]+)(")/gm,
       (m, a, path: string, b) => (base(path) === base(old) ? a + path.slice(0, -base(old).length) + base(next) + b : m),
     );
-  if (current === old) current = next;
+  }
+  if (current === old) {
+    current = next;
+  }
   source = files[current];
   ta.value = source;
   persist();
@@ -1919,9 +2171,15 @@ function renameFile(old: string) {
 }
 
 function deleteFile(name: string) {
-  if (Object.keys(files).length < 2) return;
-  if (files[name].trim() && !confirm(`Delete ${name}?`)) return;
-  if (name === current) switchTo(Object.keys(files).find((k) => k !== name)!);
+  if (Object.keys(files).length < 2) {
+    return;
+  }
+  if (files[name].trim() && !confirm(`Delete ${name}?`)) {
+    return;
+  }
+  if (name === current) {
+    switchTo(Object.keys(files).find((k) => k !== name)!);
+  }
   delete files[name];
   histories.delete(name);
   persist();
@@ -1951,7 +2209,9 @@ function renderTabs() {
       e.stopPropagation();
       deleteFile(name);
     };
-    if (!serverMode) b.append(x);
+    if (!serverMode) {
+      b.append(x);
+    }
     tabsEl.append(b);
   }
   tabsEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1962,7 +2222,9 @@ function renderTabs() {
 const addFileBtn = $<HTMLButtonElement>('#add-file');
 addFileBtn.onclick = () => {
   const name = fileName(prompt('New file name', 'shared.yu') ?? '');
-  if (!name) return;
+  if (!name) {
+    return;
+  }
   const n = addFile(
     name,
     `// Shared classes and nodes. Use them from ${current} with:\n//   import "${importPath(name).replace(/^(\.\.\/)+/, './')}"\n\n.svc [blue]\n`,
@@ -1983,7 +2245,9 @@ function freeId(prefix: string): string {
   ]);
   for (let i = 1; ; i++) {
     const id = i === 1 ? prefix : `${prefix}${i}`;
-    if (!taken.has(id) && !source.includes(`${id} `)) return id;
+    if (!taken.has(id) && !source.includes(`${id} `)) {
+      return id;
+    }
   }
 }
 
@@ -2003,9 +2267,16 @@ function fillInsert() {
   };
   SNIPPETS.forEach((sn, i) => opt(sn.group, sn.label, `s${i}`));
   // panel kinds from other plugins
-  for (const k of registry.panels.keys())
-    if (!SNIPPETS.some((sn) => sn.text.startsWith(k + ' '))) opt('Panels', k, `k${k}`);
-  for (const f of Object.keys(files)) if (f !== current) opt('Import a file', `import "${importPath(f)}"`, `f${f}`);
+  for (const k of registry.panels.keys()) {
+    if (!SNIPPETS.some((sn) => sn.text.startsWith(k + ' '))) {
+      opt('Panels', k, `k${k}`);
+    }
+  }
+  for (const f of Object.keys(files)) {
+    if (f !== current) {
+      opt('Import a file', `import "${importPath(f)}"`, `f${f}`);
+    }
+  }
 }
 
 function insertBlock(text: string, top = false) {
@@ -2038,7 +2309,9 @@ insertSel.onchange = () => {
     insertBlock(`${k.name} ${freeId(k.name)} "${k.name}" {\n  // ${k.syntax ?? ''}\n}`);
   } else if (v.startsWith('f')) {
     const line = `import "${importPath(v.slice(1))}"`;
-    if (source.includes(line)) return status('already imported');
+    if (source.includes(line)) {
+      return status('already imported');
+    }
     insertBlock(line, true);
   }
 };
@@ -2068,7 +2341,9 @@ async function readFile(file: File) {
 }
 $<HTMLInputElement>('#import-file').onchange = async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
-  if (file) await readFile(file);
+  if (file) {
+    await readFile(file);
+  }
   (e.target as HTMLInputElement).value = '';
 };
 
@@ -2078,7 +2353,9 @@ const fromMarkdown = (t: string) => t.match(/```(?:yuhwa|mermaid|json)[^\n]*\n([
 $('#import-go').onclick = (e) => {
   e.preventDefault();
   const raw = fromMarkdown(importText.value);
-  if (!raw.trim()) return importDlg.close();
+  if (!raw.trim()) {
+    return importDlg.close();
+  }
   const r = toSource(raw);
   const errs = r.diagnostics.filter((d) => d.severity === 'error');
   if (errs.length || !r.source.trim()) {
@@ -2087,8 +2364,11 @@ $('#import-go').onclick = (e) => {
     return;
   }
   const what = r.format === 'yuhwa' ? 'yuhwa' : r.format === 'json' ? 'JSON' : 'Mermaid';
-  if (importNew.checked) addFile(importName, r.source);
-  else commit(r.source);
+  if (importNew.checked) {
+    addFile(importName, r.source);
+  } else {
+    commit(r.source);
+  }
   importDlg.close();
   const warn = r.diagnostics.length;
   status(`imported ${what}${warn ? ` (${warn} warning${warn > 1 ? 's' : ''})` : ''}`);
@@ -2096,11 +2376,15 @@ $('#import-go').onclick = (e) => {
 
 // drop a file anywhere to import it
 addEventListener('dragover', (e) => {
-  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+  if (e.dataTransfer?.types.includes('Files')) {
+    e.preventDefault();
+  }
 });
 addEventListener('drop', (e) => {
   const file = e.dataTransfer?.files[0];
-  if (!file) return;
+  if (!file) {
+    return;
+  }
   e.preventDefault();
   void readFile(file);
 });
@@ -2122,9 +2406,13 @@ async function boot() {
       let stored: string | null = null;
       try {
         stored = localStorage.getItem('yuhwa-files');
-        if (stored) loadFiles(JSON.parse(stored));
+        if (stored) {
+          loadFiles(JSON.parse(stored));
+        }
         // older versions stored a single source
-        else loadFiles({ files: { [MAIN]: localStorage.getItem('yuhwa-source') ?? SAMPLE } });
+        else {
+          loadFiles({ files: { [MAIN]: localStorage.getItem('yuhwa-source') ?? SAMPLE } });
+        }
       } catch {
         loadFiles({ files: { [MAIN]: SAMPLE } });
       }
@@ -2141,9 +2429,13 @@ function loadHash(): boolean {
   const one = location.hash.match(/src=([\w-]+)/);
   const many = location.hash.match(/files=([\w-]+)/);
   try {
-    if (many) loadFiles(JSON.parse(b64decode(many[1])));
-    else if (one) loadFiles({ files: { [MAIN]: b64decode(one[1]) } });
-    else return false;
+    if (many) {
+      loadFiles(JSON.parse(b64decode(many[1])));
+    } else if (one) {
+      loadFiles({ files: { [MAIN]: b64decode(one[1]) } });
+    } else {
+      return false;
+    }
   } catch {
     status('broken link');
     return false;
@@ -2164,7 +2456,9 @@ void boot();
 
 // a second "Open in editor" link opened in this tab only changes the hash
 addEventListener('hashchange', () => {
-  if (serverMode || !loadHash()) return;
+  if (serverMode || !loadHash()) {
+    return;
+  }
   ta.value = source;
   renderTabs();
   rebuild(true);

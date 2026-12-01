@@ -43,16 +43,24 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
             file: path,
             line: child.position?.start.line,
           });
-          for (const f of figure.files) files.add(f);
+          for (const f of figure.files) {
+            files.add(f);
+          }
           rendered = true;
           node.children![i] = { ...mdastElement('yuhwa', figure.hast), position: child.position };
-        } else walk(child);
+        } else {
+          walk(child);
+        }
       });
     };
     walk(tree);
     // remark has no way to report dependencies; the Astro integration reads this
-    if (path) trackPage(path, files);
-    if (rendered && opts.zoom === 'inline') tree.children?.push(mdastElement('yuhwaZoom', zoomTag()));
+    if (path) {
+      trackPage(path, files);
+    }
+    if (rendered && opts.zoom === 'inline') {
+      tree.children?.push(mdastElement('yuhwaZoom', zoomTag()));
+    }
   };
 }
 

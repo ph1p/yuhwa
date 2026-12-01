@@ -38,7 +38,9 @@ export interface RenderOptions {
 
 /** wrap a node in its `link:`; unsafe schemes are dropped (lint reports them) */
 function withLink(g: string, link: string | undefined): string {
-  if (!link || !isSafeLink(link)) return g;
+  if (!link || !isSafeLink(link)) {
+    return g;
+  }
   const external = /^https?:/i.test(link.trim());
   return `<a href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
 }
@@ -55,7 +57,9 @@ function describe(d: Diagram): string {
   const edges = d.edges
     .slice(0, MAX)
     .map((e) => `${name(e.from)} to ${name(e.to)}${e.label ? ` (${plain(parseInline(e.label))})` : ''}`);
-  if (d.edges.length > MAX) edges.push(`${d.edges.length - MAX} more`);
+  if (d.edges.length > MAX) {
+    edges.push(`${d.edges.length - MAX} more`);
+  }
   const sub = d.settings.subtitle && plain(parseInline(d.settings.subtitle));
   const graph = d.nodes.size
     ? `${d.nodes.size} nodes, ${d.edges.length} edges${edges.length ? `: ${edges.join('; ')}` : ''}.`
@@ -88,36 +92,50 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
       (opts.width ? '' : attr('height', B.h)) +
       ` role="img"${attr('aria-label', plainTitle || 'diagram')}${desc ? attr('aria-describedby', `${id}-desc`) : ''} class="yuhwa" font-family="${esc(T.font)}">`,
   );
-  if (plainTitle) out.push(`<title>${esc(plainTitle)}</title>`);
-  if (desc) out.push(`<desc id="${id}-desc">${esc(desc)}</desc>`);
+  if (plainTitle) {
+    out.push(`<title>${esc(plainTitle)}</title>`);
+  }
+  if (desc) {
+    out.push(`<desc id="${id}-desc">${esc(desc)}</desc>`);
+  }
 
   const defs: string[] = [];
-  if (shadow)
+  if (shadow) {
     defs.push(
       `<filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="${T.shadow}"/></filter>`,
     );
-  if (T.grid)
+  }
+  if (T.grid) {
     defs.push(
       `<pattern id="${id}-grid" width="${GRID * 2}" height="${GRID * 2}" patternUnits="userSpaceOnUse"><path d="M${GRID * 2} 0H0V${GRID * 2}" fill="none" stroke="${T.grid}" stroke-width="1"/></pattern>`,
     );
+  }
   const sg = opts.snapGrid;
-  if (sg)
+  if (sg) {
     defs.push(
       // tiles shifted by half a step, so one dot in the middle of each lands on a grid point
       `<pattern id="${id}-snap" x="${-sg / 2}" y="${-sg / 2}" width="${sg}" height="${sg}" patternUnits="userSpaceOnUse"><circle cx="${sg / 2}" cy="${sg / 2}" r="0.9" fill="${T.node.sub}" opacity="0.35"/></pattern>`,
     );
-  if (defs.length) out.push(`<defs>${defs.join('')}</defs>`);
-  if (flows)
+  }
+  if (defs.length) {
+    out.push(`<defs>${defs.join('')}</defs>`);
+  }
+  if (flows) {
     out.push(
       `<style>@keyframes ${id}-flow{to{stroke-dashoffset:var(--mf,-40px)}}.${id}-flow{animation:${id}-flow 1.2s linear infinite}@media (prefers-reduced-motion:reduce){.${id}-flow{animation:none}}</style>`,
     );
+  }
 
   const bg = `x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}"`;
   if (!opts.transparent) {
     out.push(`<rect ${bg} fill="${T.background}"/>`);
-    if (T.grid) out.push(`<rect ${bg} fill="url(#${id}-grid)"/>`);
+    if (T.grid) {
+      out.push(`<rect ${bg} fill="url(#${id}-grid)"/>`);
+    }
   }
-  if (sg) out.push(`<rect ${bg} fill="url(#${id}-snap)" pointer-events="none"/>`);
+  if (sg) {
+    out.push(`<rect ${bg} fill="url(#${id}-snap)" pointer-events="none"/>`);
+  }
 
   const head = titleBlock(d, T);
   if (head) {
@@ -131,32 +149,48 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
       );
       y += head.titleSize * 1.3;
     }
-    if (d.settings.subtitle)
+    if (d.settings.subtitle) {
       out.push(
         `<text x="${f(B.x + pad)}" y="${f(y + head.subSize * 0.95)}" font-size="${f(head.subSize)}" xml:space="preserve">${tspans(parseInline(d.settings.subtitle), ink, T, true)}</text>`,
       );
+    }
   }
   for (const dc of L.decor ?? []) {
     const dec = registry.decorations.find((x) => x.name === dc.name);
-    if (dec) out.push(dec.render(dc.value, dc.area, T, { pad: size(d.settings.padding, 24), bounds: B, d }));
+    if (dec) {
+      out.push(dec.render(dc.value, dc.area, T, { pad: size(d.settings.padding, 24), bounds: B, d }));
+    }
   }
 
   out.push('<g class="groups">');
-  for (const g of [...L.groups].sort((a, b) => a.depth - b.depth)) out.push(renderGroup(g, L, !!opts.interactive));
+  for (const g of [...L.groups].sort((a, b) => a.depth - b.depth)) {
+    out.push(renderGroup(g, L, !!opts.interactive));
+  }
   out.push('</g><g class="edges">');
-  for (const e of L.edges) out.push(renderEdge(e, id, !!opts.interactive));
+  for (const e of L.edges) {
+    out.push(renderEdge(e, id, !!opts.interactive));
+  }
   out.push('</g>');
   const shadowId = shadow ? `${id}-sh` : null;
   // over the edges like nodes, under the labels so an edge into a panel keeps its label
-  if (L.panels?.length)
+  if (L.panels?.length) {
     out.push(`<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadowId, id)).join('')}</g>`);
+  }
   out.push('<g class="nodes">');
-  for (const n of L.nodes.values()) out.push(renderNode(d, n, L, shadowId));
+  for (const n of L.nodes.values()) {
+    out.push(renderNode(d, n, L, shadowId));
+  }
   out.push('</g><g class="labels">');
-  for (const e of L.edges) if (e.label) out.push(renderEdgeLabel(e, L));
+  for (const e of L.edges) {
+    if (e.label) {
+      out.push(renderEdgeLabel(e, L));
+    }
+  }
   out.push('</g></svg>');
   let svg = out.join('');
-  for (const hook of POST_RENDER) svg = hook(svg, d, L);
+  for (const hook of POST_RENDER) {
+    svg = hook(svg, d, L);
+  }
   return svg;
 }
 
@@ -169,7 +203,9 @@ function renderPanel(
 ): string {
   const base = L.theme;
   const kind = registry.panels.get(p.decl.kind);
-  if (!kind) return '';
+  if (!kind) {
+    return '';
+  }
   const T = p.ctx.theme;
   const s = resolvePanelStyle(p.decl.props, T, base);
   const { box } = p;
@@ -177,18 +213,21 @@ function renderPanel(
   const capMid = p.ctx.fs * 1.05 * 0.35;
   const tf = textFont(p.decl.props, p.ctx.fs, 650, T);
   const out: string[] = [`<g${attr('data-panel', p.decl.id)}${attr('class', `panel panel-${p.decl.kind}`)}>`];
-  if (s.framed)
+  if (s.framed) {
     out.push(
       `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="${f(s.radius)}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${f(s.width)}"${attr('stroke-dasharray', s.dash)}${s.shadow && shadow ? ` filter="url(#${shadow})"` : ''}/>`,
     );
-  if (p.decl.label)
+  }
+  if (p.decl.label) {
     out.push(
       `<text x="${f(box.x + PANEL_PAD)}" y="${f(box.y + PANEL_PAD + capMid)}" dominant-baseline="central" font-size="${f(p.ctx.fs * 1.05)}" font-weight="${tf.weight}"${fontAttrs(tf.italic, tf.family)} fill="${s.text}" xml:space="preserve">${tspans(parseInline(p.decl.label), nodeInk(T, s.text), T)}</text>`,
     );
+  }
   // layout's ctx, so the plugin's per-pass geometry is reused
   p.ctx.idPrefix = `${id}-${p.decl.id}`;
-  if (!p.decl.failed)
+  if (!p.decl.failed) {
     out.push(kind.render(p.decl.data, p.inner, !measure || measure === p.ctx.measure ? p.ctx : { ...p.ctx, measure }));
+  }
   out.push('</g>');
   return out.join('');
 }
@@ -247,8 +286,9 @@ function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
   const s = e.style;
   const parts: string[] = [];
   parts.push(`<g${attr('data-edge', e.key)}${s.opacity < 1 ? attr('opacity', s.opacity) : ''}>`);
-  if (interactive)
+  if (interactive) {
     parts.push(`<path d="${e.d}" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="round"/>`);
+  }
   const line = `<path d="${e.d}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.width)}" stroke-linecap="round" stroke-linejoin="round"`;
   if (s.flow && e.heads.length === 2) {
     const w = s.width;
@@ -261,7 +301,9 @@ function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
   } else {
     parts.push(line + attr('stroke-dasharray', s.dash) + (s.flow && s.dash ? flowAttrs(id, s.dash) : '') + '/>');
   }
-  for (const h of e.heads) parts.push(renderHead(h.at, h.angle, h.kind, s.stroke, s.width));
+  for (const h of e.heads) {
+    parts.push(renderHead(h.at, h.angle, h.kind, s.stroke, s.width));
+  }
   parts.push('</g>');
   return parts.join('');
 }
@@ -272,7 +314,9 @@ function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
  * behind it instead of punching a page-coloured hole into it.
  */
 function groupTint(x: number, y: number, e: LaidEdge, L: Layout): string[] {
-  if (e.style.labelBg !== L.theme.background || L.theme.edge.labelStroke) return [];
+  if (e.style.labelBg !== L.theme.background || L.theme.edge.labelStroke) {
+    return [];
+  }
   return L.groups
     .filter((g) => g.style.fill !== 'none' && x >= g.x && x <= g.x + g.w && y >= g.y && y <= g.y + g.h)
     .sort((a, b) => a.depth - b.depth)
@@ -343,12 +387,14 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
         '/>',
     );
     const det = shapeDetail(n.shape, n);
-    if (det) parts.push(`<path d="${det}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.strokeWidth)}"/>`);
+    if (det) {
+      parts.push(`<path d="${det}" fill="none" stroke="${s.stroke}" stroke-width="${f(s.strokeWidth)}"/>`);
+    }
   }
 
   if (tb.card) {
     const fr = tb.card.frame && registry.frames.get(tb.card.frame.name);
-    if (fr)
+    if (fr) {
       parts.push(
         fr.render(n, {
           theme: L.theme,
@@ -358,6 +404,7 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
           fs: s.fontSize,
         }),
       );
+    }
     const col = { text: s.text, sub: s.sub, stroke: s.stroke, body: s.body };
     parts.push(renderCard(tb.card, n.x, n.y, n.w, n.h, col, L.theme));
     parts.push('</g>');

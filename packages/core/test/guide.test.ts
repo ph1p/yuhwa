@@ -10,21 +10,28 @@ import { THEME_KEYS, THEME_NAMES } from '../src/core/theme.ts';
 test('every yuhwa snippet in the AI guide parses cleanly', () => {
   const blocks = [...GUIDE.matchAll(/```yuhwa\n([\s\S]*?)```/g)].map((m) => m[1]);
   assert.ok(blocks.length >= 2);
-  for (const b of blocks) assert.deepEqual(parse(b).diagnostics, [], b);
+  for (const b of blocks) {
+    assert.deepEqual(parse(b).diagnostics, [], b);
+  }
   const json = [...GUIDE.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]);
-  for (const j of json) assert.deepEqual(render(j).diagnostics, [], j);
+  for (const j of json) {
+    assert.deepEqual(render(j).diagnostics, [], j);
+  }
 });
 
 test('the AI guide names every setting, prop, theme key and panel', () => {
   const names = [...KNOWN_SETTINGS, ...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS, ...PANEL_PROPS];
-  for (const n of [...names, ...Object.keys(THEME_KEYS), ...THEME_NAMES])
+  for (const n of [...names, ...Object.keys(THEME_KEYS), ...THEME_NAMES]) {
     assert.match(GUIDE, new RegExp(`\\b${n}\\b`), n);
+  }
 });
 
 test('every built-in panel describes its body and its layout parts', () => {
   for (const p of registry.panels.values()) {
     assert.ok(p.guide, `${p.name}: no guide`);
     assert.ok(GUIDE.includes(p.guide), p.name);
-    if (p.handles) assert.ok(p.layoutParts && GUIDE.includes(p.layoutParts), `${p.name}: no layoutParts`);
+    if (p.handles) {
+      assert.ok(p.layoutParts && GUIDE.includes(p.layoutParts), `${p.name}: no layoutParts`);
+    }
   }
 });

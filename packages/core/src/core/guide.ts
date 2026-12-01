@@ -24,7 +24,9 @@ const panelLines = panels
   .map((p) => {
     const header = Object.entries(p.options ?? {}).map(([k, v]) => {
       const o = optionKind(v);
-      if (o.kind === 'select') return `${k}: ${o.values.join('|')}`;
+      if (o.kind === 'select') {
+        return `${k}: ${o.values.join('|')}`;
+      }
       return o.kind === 'flag' ? k : `${k}: ${PLACEHOLDER[o.kind]}`;
     });
     const body = p.guide ?? (p.syntax ? '`' + p.syntax + '`' : '');

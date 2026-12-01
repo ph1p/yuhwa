@@ -42,12 +42,19 @@ test('every regex in both grammars compiles', async () => {
   await onig;
   for (const file of ['syntaxes/yuhwa.tmLanguage.json', 'syntaxes/yuhwa-markdown.tmLanguage.json']) {
     const walk = (v: unknown): void => {
-      if (Array.isArray(v)) return v.forEach(walk);
-      if (!v || typeof v !== 'object') return;
-      for (const [k, x] of Object.entries(v))
-        if (['match', 'begin', 'end', 'while'].includes(k) && typeof x === 'string')
+      if (Array.isArray(v)) {
+        return v.forEach(walk);
+      }
+      if (!v || typeof v !== 'object') {
+        return;
+      }
+      for (const [k, x] of Object.entries(v)) {
+        if (['match', 'begin', 'end', 'while'].includes(k) && typeof x === 'string') {
           assert.doesNotThrow(() => new oniguruma.OnigScanner([x]), `${file}: ${x}`);
-        else walk(x);
+        } else {
+          walk(x);
+        }
+      }
     };
     walk(JSON.parse(read(file)));
   }

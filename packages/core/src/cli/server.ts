@@ -36,7 +36,9 @@ export function viewUrl(source: string, base?: string): string {
 
 export function decodeSource(encoded: string, compressed: boolean): string {
   const buf = Buffer.from(encoded.replace(/\.svg$/, ''), 'base64url');
-  if (!compressed) return buf.toString('utf8');
+  if (!compressed) {
+    return buf.toString('utf8');
+  }
   try {
     return inflateSync(buf).toString('utf8');
   } catch {
@@ -50,7 +52,9 @@ export function readBody(req: IncomingMessage, max: number = MAX_BODY): Promise<
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size <= max) chunks.push(c);
+      if (size <= max) {
+        chunks.push(c);
+      }
     });
     // drain the rest before answering: a reply mid-upload makes Node reset the socket
     req.on('end', () =>
@@ -65,13 +69,18 @@ export function readBody(req: IncomingMessage, max: number = MAX_BODY): Promise<
 /** form bodies (`source=...`) and JSON wrappers ({"source": "..."}) are unwrapped; anything else is the source */
 function unwrap(body: string, type = ''): string {
   // curl --data sends this type by default, so only unwrap a real `source=` field
-  if (type.includes('application/x-www-form-urlencoded') && body.startsWith('source='))
+  if (type.includes('application/x-www-form-urlencoded') && body.startsWith('source=')) {
     return new URLSearchParams(body).get('source') ?? '';
+  }
   if (type.includes('application/json')) {
     try {
       const j = JSON.parse(body);
-      if (typeof j?.source === 'string') return j.source;
-      if (j?.diagram_source) return String(j.diagram_source); // Kroki POST
+      if (typeof j?.source === 'string') {
+        return j.source;
+      }
+      if (j?.diagram_source) {
+        return String(j.diagram_source);
+      } // Kroki POST
     } catch {
       /* fall through: let the parser report it */
     }
@@ -100,7 +109,9 @@ const HOME = (origin: string) => `<!doctype html><meta charset="utf-8"><title>yu
 export function handler(req: IncomingMessage, res: ServerResponse): void {
   res.setHeader('access-control-allow-origin', '*');
   res.setHeader('access-control-allow-headers', 'content-type');
-  if (req.method === 'OPTIONS') return void res.writeHead(204).end();
+  if (req.method === 'OPTIONS') {
+    return void res.writeHead(204).end();
+  }
 
   const url = new URL(req.url ?? '/', 'http://localhost');
   const path = url.pathname;
@@ -114,7 +125,7 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('x-yuhwa-format', r.format);
-    if (errors.length)
+    if (errors.length) {
       res.setHeader(
         'x-yuhwa-errors',
         errors
@@ -122,7 +133,10 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
           .join(' | ')
           .slice(0, 2000),
       );
-    if (cache && !errors.length) res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+    }
+    if (cache && !errors.length) {
+      res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+    }
     res.end(r.svg);
   };
   const sendView = (source: string) => {
@@ -151,35 +165,49 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
 
   try {
     if (req.method === 'GET') {
-      if (path === '/')
+      if (path === '/') {
         return void res
           .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
           .end(HOME(`http://${req.headers.host ?? 'localhost'}`));
-      if (path === '/llms.txt' || path === '/guide')
+      }
+      if (path === '/llms.txt' || path === '/guide') {
         return void res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(GUIDE);
-      if (path === '/health') return sendJson(200, { ok: true });
+      }
+      if (path === '/health') {
+        return sendJson(200, { ok: true });
+      }
       if (path === '/svg' || path === '/svg.svg') {
         const src = url.searchParams.get('src');
         return src === null ? fail(400, 'missing ?src=') : sendSvg(src, true);
       }
       let m = path.match(/^\/svg\/([\w-]+(?:\.svg)?)$/);
-      if (m) return sendSvg(decodeSource(m[1], false), true);
+      if (m) {
+        return sendSvg(decodeSource(m[1], false), true);
+      }
       m = path.match(/^\/yuhwa\/svg\/([\w-]+)$/);
-      if (m) return sendSvg(decodeSource(m[1], true), true);
+      if (m) {
+        return sendSvg(decodeSource(m[1], true), true);
+      }
       if (path === '/view') {
         const src = url.searchParams.get('src');
         return src === null ? fail(400, 'missing ?src=') : sendView(src);
       }
       m = path.match(/^\/view\/([\w-]+)$/);
-      if (m) return sendView(decodeSource(m[1], false));
+      if (m) {
+        return sendView(decodeSource(m[1], false));
+      }
       m = path.match(/^\/yuhwa\/view\/([\w-]+)$/);
-      if (m) return sendView(decodeSource(m[1], true));
+      if (m) {
+        return sendView(decodeSource(m[1], true));
+      }
     }
     if (req.method === 'POST' && ['/svg', '/yuhwa/svg', '/check', '/'].includes(path)) {
       readBody(req)
         .then((body) => {
           const source = unwrap(body, req.headers['content-type']);
-          if (path !== '/check') return sendSvg(source, false);
+          if (path !== '/check') {
+            return sendSvg(source, false);
+          }
           const r = render(source, { theme });
           sendJson(200, {
             ok: !r.diagnostics.some((d) => d.severity === 'error'),
@@ -189,8 +217,11 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
         })
         // a throw while rendering must answer the request, not kill the process
         .catch((e) => {
-          if (!res.headersSent) fail(e.status ?? 400, e.message);
-          else res.end();
+          if (!res.headersSent) {
+            fail(e.status ?? 400, e.message);
+          } else {
+            res.end();
+          }
         });
       return;
     }

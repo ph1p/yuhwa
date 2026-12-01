@@ -143,7 +143,9 @@ test('plugins add statements, shapes, markers and hooks', () => {
         keyword: 'service',
         parse(args, d, { warn }) {
           const [id, ...rest] = args.trim().split(/\s+/);
-          if (!id) return warn('service: missing id');
+          if (!id) {
+            return warn('service: missing id');
+          }
           d.nodes.set(id, { id, label: rest.join(' ') || id, props: { shape: 'star' }, classes: [], implicit: false });
         },
       },
@@ -168,7 +170,9 @@ test('plugins add statements, shapes, markers and hooks', () => {
     },
     afterLayout(L) {
       calls.push('afterLayout');
-      for (const n of L.nodes.values()) n.x += 0;
+      for (const n of L.nodes.values()) {
+        n.x += 0;
+      }
     },
     postRender(svg) {
       calls.push('postRender');
@@ -194,7 +198,9 @@ test('legend lists classes, tones and arrows under the diagram', () => {
   const r = render('legend: .svc Service | red Deprecated | --> async\n.svc [tone: blue]\na .svc -> b\n');
   assert.deepEqual(r.diagnostics, []);
   assert.match(r.svg, /class="legend"/);
-  for (const t of ['Service', 'Deprecated', 'async']) assert.ok(r.svg.includes(t), t);
+  for (const t of ['Service', 'Deprecated', 'async']) {
+    assert.ok(r.svg.includes(t), t);
+  }
   const legend = r.layout.decor.find((x) => x.name === 'legend')!;
   const bottom = Math.max(...[...r.layout.nodes.values()].map((n) => n.y + n.h));
   assert.ok(legend.area.y >= bottom);

@@ -37,7 +37,9 @@ export function render(source: string, opts: Options = {}): Result {
   let theme = opts.theme;
   if (!theme || theme === 'auto') {
     const m = source.match(/^\s*theme\s*:\s*(\S+)/m);
-    if (!m || m[1] === 'auto') theme = prefersDark() ? 'midnight' : 'paper';
+    if (!m || m[1] === 'auto') {
+      theme = prefersDark() ? 'midnight' : 'paper';
+    }
   }
   return renderCore(source, { measureFor: (t) => canvasMeasure(t.font), ...opts, theme });
 }
@@ -49,7 +51,9 @@ export async function renderCanvas(
 ): Promise<Result & { canvas: HTMLCanvasElement }> {
   let r = render(source, opts);
   // web fonts load on first use: measure again once they are in
-  if (await loadFonts(r.svg)) r = render(source, opts);
+  if (await loadFonts(r.svg)) {
+    r = render(source, opts);
+  }
   return { ...r, canvas: await svgToCanvas(r.svg, opts) };
 }
 
@@ -93,7 +97,9 @@ const fetchText = (url: string) =>
   fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${url}: HTTP ${r.status}`))));
 
 function fit(el: HTMLElement | SVGSVGElement | null | undefined) {
-  if (!el) return;
+  if (!el) {
+    return;
+  }
   el.removeAttribute('height');
   el.style.maxWidth = '100%';
   el.style.height = 'auto';
@@ -112,15 +118,23 @@ let listening = false;
  */
 function redrawOnFonts(node: Element, svg: string, redraw: () => void): void {
   const fonts = typeof document === 'undefined' ? undefined : document.fonts;
-  if (!fonts) return;
+  if (!fonts) {
+    return;
+  }
   waiting.set(node, { families: svgFamilies(svg), redraw });
-  if (listening) return;
+  if (listening) {
+    return;
+  }
   listening = true;
   fonts.addEventListener('loadingdone', (e) => {
     const loaded = new Set((e as FontFaceSetLoadEvent).fontfaces.map((f) => unquote(f.family).toLowerCase()));
-    for (const [el, { families, redraw }] of waiting)
-      if (!el.isConnected) waiting.delete(el);
-      else if ([...families].some((f) => loaded.has(f))) redraw();
+    for (const [el, { families, redraw }] of waiting) {
+      if (!el.isConnected) {
+        waiting.delete(el);
+      } else if ([...families].some((f) => loaded.has(f))) {
+        redraw();
+      }
+    }
   });
 }
 
@@ -136,7 +150,9 @@ function show(host: HTMLElement, svg: string, mode: string | undefined, label: s
   fit(node);
   // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
   const fonts = loadFonts(svg);
-  if (!node || (mode !== 'png' && mode !== 'canvas')) return;
+  if (!node || (mode !== 'png' && mode !== 'canvas')) {
+    return;
+  }
   // fonts still loading: the redraw draws then
   void fonts
     .then((changed) => (changed ? undefined : swapForRaster(node, svg, mode, label, current)))
@@ -159,14 +175,18 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
       const draw = ++draws;
       show(out, r.svg, host.dataset.render, r.diagram.settings.title ?? 'diagram', () => draw === draws);
       // `data-zoom` (optionally a height) on the block: pan and zoom
-      if (host.dataset.zoom !== undefined) zoomable(out, { height: zoomHeight(host.dataset.zoom) });
+      if (host.dataset.zoom !== undefined) {
+        zoomable(out, { height: zoomHeight(host.dataset.zoom) });
+      }
       redrawOnFonts(out, r.svg, paint);
       return r;
     };
     host.replaceWith(out);
     try {
       const r = paint();
-      for (const d of r.diagnostics) console.warn(`yuhwa:${d.line}: ${d.message}`);
+      for (const d of r.diagnostics) {
+        console.warn(`yuhwa:${d.line}: ${d.message}`);
+      }
     } catch (e) {
       out.textContent = `yuhwa error: ${(e as Error).message}`;
       out.style.color = 'crimson';
@@ -201,40 +221,57 @@ export class YuhwaDiagram extends Base {
 
   connectedCallback(): void {
     // upgraded while the parser is still inside the element: children not there yet
-    if (document.readyState === 'loading' && !this.textContent?.trim() && !this.hasAttribute('src'))
+    if (document.readyState === 'loading' && !this.textContent?.trim() && !this.hasAttribute('src')) {
       return void document.addEventListener('DOMContentLoaded', () => this.connectedCallback(), { once: true });
-    if (this.#source === null && !this.hasAttribute('src')) this.#source = this.textContent ?? '';
+    }
+    if (this.#source === null && !this.hasAttribute('src')) {
+      this.#source = this.textContent ?? '';
+    }
     this.#update();
   }
   attributeChangedCallback(): void {
-    if (this.isConnected) this.#update();
+    if (this.isConnected) {
+      this.#update();
+    }
   }
 
   #update() {
     const src = this.getAttribute('src');
-    if (src === this.#fetched) return this.#draw();
+    if (src === this.#fetched) {
+      return this.#draw();
+    }
     const request = ++this.#request;
     this.#fetched = src;
-    if (!src) return this.#draw();
+    if (!src) {
+      return this.#draw();
+    }
     const url = new URL(src, location.href);
     // same origin: work with the path so `import "../x"` stays on this site
     const file = url.origin === location.origin ? url.pathname : url.href;
     fetchText(url.href)
       .then(async (t) => {
-        if (request !== this.#request) return;
+        if (request !== this.#request) {
+          return;
+        }
         const files = await fetchImports(t, file);
-        if (request !== this.#request) return;
+        if (request !== this.#request) {
+          return;
+        }
         this.#files = files;
         this.#file = file;
         this.source = t;
       })
       .catch((e: Error) => {
-        if (request === this.#request) this.#fail(e.message);
+        if (request === this.#request) {
+          this.#fail(e.message);
+        }
       });
   }
 
   #draw() {
-    if (this.#source === null) return;
+    if (this.#source === null) {
+      return;
+    }
     try {
       const files = this.#files;
       const r = render(this.#source, {
@@ -249,14 +286,21 @@ export class YuhwaDiagram extends Base {
       const zoom = this.getAttribute('zoom');
       // the viewer's buttons cannot live inside role=img
       this.setAttribute('role', zoom === null ? 'img' : 'group');
-      if (zoom !== null) zoomable(this, { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') });
+      if (zoom !== null) {
+        zoomable(this, { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') });
+      }
       // label from `title:` unless the page set its own
       if (!this.hasAttribute('aria-label') || this.dataset.autoLabel) {
         const t = r.diagram.settings.title;
-        if (t) (this.setAttribute('aria-label', t), (this.dataset.autoLabel = '1'));
-        else if (this.dataset.autoLabel) (this.removeAttribute('aria-label'), delete this.dataset.autoLabel);
+        if (t) {
+          (this.setAttribute('aria-label', t), (this.dataset.autoLabel = '1'));
+        } else if (this.dataset.autoLabel) {
+          (this.removeAttribute('aria-label'), delete this.dataset.autoLabel);
+        }
       }
-      for (const d of r.diagnostics) console.warn(`yuhwa:${d.line}: ${d.message}`);
+      for (const d of r.diagnostics) {
+        console.warn(`yuhwa:${d.line}: ${d.message}`);
+      }
       redrawOnFonts(this, r.svg, () => this.#draw());
       this.dispatchEvent(new CustomEvent('yuhwa:render', { detail: { diagnostics: r.diagnostics, format: r.format } }));
     } catch (e) {
@@ -270,13 +314,17 @@ export class YuhwaDiagram extends Base {
   }
 }
 
-if (typeof customElements !== 'undefined' && !customElements.get('yuhwa-diagram'))
+if (typeof customElements !== 'undefined' && !customElements.get('yuhwa-diagram')) {
   customElements.define('yuhwa-diagram', YuhwaDiagram);
+}
 
 if (typeof document !== 'undefined') {
   const script = document.currentScript as HTMLScriptElement | null;
   if (!script?.hasAttribute('data-manual')) {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => run());
-    else run();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => run());
+    } else {
+      run();
+    }
   }
 }

@@ -16,17 +16,23 @@ import { watchFigures } from './watch.ts';
 export function installCanvas(): void {
   const swap = async (img: HTMLImageElement): Promise<void> => {
     const svg = svgFromDataUri(img.getAttribute('src') ?? '');
-    if (svg === undefined) return;
+    if (svg === undefined) {
+      return;
+    }
     // the drawing code loads with the first diagram that needs it
     const { swapForRaster } = await import('../raster.ts');
     const canvas = await swapForRaster(img, svg, 'canvas', img.alt);
-    if (canvas) canvas.className = img.className;
+    if (canvas) {
+      canvas.className = img.className;
+    }
   };
   // draw only what comes near the viewport; hidden images (the other theme) never do
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
-        if (!e.isIntersecting) continue;
+        if (!e.isIntersecting) {
+          continue;
+        }
         near.unobserve(e.target);
         swap(e.target as HTMLImageElement).catch(() => {});
       }
@@ -35,11 +41,15 @@ export function installCanvas(): void {
   );
   watchFigures('__yuhwaCanvas', () => {
     document.querySelectorAll<HTMLImageElement>('figure[data-render="canvas"] img.yuhwa-svg').forEach((img) => {
-      if (img.dataset.yuhwaCanvas !== undefined) return;
+      if (img.dataset.yuhwaCanvas !== undefined) {
+        return;
+      }
       img.dataset.yuhwaCanvas = '';
       near.observe(img);
     });
   });
 }
 
-if (typeof document !== 'undefined') installCanvas();
+if (typeof document !== 'undefined') {
+  installCanvas();
+}

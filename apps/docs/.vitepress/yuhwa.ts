@@ -21,10 +21,14 @@ export function yuhwaFence(md: MarkdownRenderer, base: string): void {
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
     const [lang, ...flags] = token.info.trim().split(/\s+/);
-    if (!MD_LANGUAGES.includes(lang)) return fence(tokens, idx, options, env, self);
+    if (!MD_LANGUAGES.includes(lang)) {
+      return fence(tokens, idx, options, env, self);
+    }
     token.info = 'yuhwa';
     const code = flags.includes('no-code') ? '' : fence(tokens, idx, options, env, self);
-    if (flags.includes('no-render')) return code;
+    if (flags.includes('no-render')) {
+      return code;
+    }
 
     const where = `${env.relativePath ?? 'docs'}:${(token.map?.[0] ?? 0) + 1}`;
     const zoomFlag = flags.find((f) => f === 'zoom' || f.startsWith('zoom='));
@@ -57,7 +61,9 @@ export function yuhwaFigure(
   const io = {
     file: opts.file,
     resolve: (p: string) => {
-      if (isYuhwaPath(p)) opts.includes?.push(p);
+      if (isYuhwaPath(p)) {
+        opts.includes?.push(p);
+      }
       try {
         return readFileSync(p, 'utf8');
       } catch {
@@ -67,10 +73,11 @@ export function yuhwaFigure(
   };
   const light = render(source, io);
   const errors = light.diagnostics.filter((d) => d.severity === 'error');
-  if (errors.length)
+  if (errors.length) {
     throw new Error(
       `yuhwa block at ${opts.where ?? 'docs'}:\n${errors.map((d) => `  line ${d.line}: ${d.message}`).join('\n')}`,
     );
+  }
   // a block that sets its own theme looks the same in both colour schemes
   const fixedTheme = 'theme' in light.diagram.settings;
   const alt = escapeHtml(light.diagram.settings.title ?? 'yuhwa diagram');

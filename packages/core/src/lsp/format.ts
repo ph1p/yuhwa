@@ -22,21 +22,33 @@ function verbatimBlocks(text: string, lines: string[]): [number, number][] {
   const out: [number, number][] = [];
   const add = (r?: [number, number]) => {
     // generated panels (from a def) point at the call line: skip them
-    if (r && r[1] > r[0] && /\{\s*(\/\/.*)?$/.test(lines[r[0]] ?? '') && lines[r[1]]?.trim() === '}') out.push(r);
+    if (r && r[1] > r[0] && /\{\s*(\/\/.*)?$/.test(lines[r[0]] ?? '') && lines[r[1]]?.trim() === '}') {
+      out.push(r);
+    }
   };
-  for (const p of d.panels) add(p.lines);
-  for (const n of d.nodes.values()) add(n.bodyLines);
+  for (const p of d.panels) {
+    add(p.lines);
+  }
+  for (const n of d.nodes.values()) {
+    add(n.bodyLines);
+  }
   return out;
 }
 
 /** Format yuhwa source. Returns the new text; whitespace is all that changes. */
 export function format(text: string): string {
   // Mermaid and JSON input is converted, not edited
-  if (isMermaid(text) || /^\s*\{/.test(text)) return text;
+  if (isMermaid(text) || /^\s*\{/.test(text)) {
+    return text;
+  }
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text.split(/\r?\n/);
   const verbatim = new Map<number, number>(); // inner line → its block's open line
-  for (const [s, e] of verbatimBlocks(text, lines)) for (let i = s + 1; i < e; i++) verbatim.set(i, s);
+  for (const [s, e] of verbatimBlocks(text, lines)) {
+    for (let i = s + 1; i < e; i++) {
+      verbatim.set(i, s);
+    }
+  }
 
   // brace depth and the line that opened the enclosing block
   interface Frame {
@@ -62,9 +74,11 @@ export function format(text: string): string {
     parent.push(stack[stack.length - 1]);
     code.push(toks.length > 0);
     for (const b of blockBraces(toks)) {
-      if (b === '{')
+      if (b === '{') {
         stack.push({ open: i, def: /^\s*(export\s+)?def\b/.test(lines[i]) || !!stack[stack.length - 1]?.def });
-      else stack.pop();
+      } else {
+        stack.pop();
+      }
     }
   }
 
@@ -77,8 +91,12 @@ export function format(text: string): string {
     level.push(0);
     // after a closed block nothing above counts as a declaration any more
     const closed = closes[i] && parent[i];
-    if (closed) stacks.delete(parent[closed.open]?.open ?? -1);
-    if (verbatim.has(i) || !l.trim() || closes[i] || parent[i]?.def) return;
+    if (closed) {
+      stacks.delete(parent[closed.open]?.open ?? -1);
+    }
+    if (verbatim.has(i) || !l.trim() || closes[i] || parent[i]?.def) {
+      return;
+    }
     const k = parent[i]?.open ?? -1;
     const st = stacks.get(k) ?? [];
     stacks.set(k, st);
@@ -88,8 +106,12 @@ export function format(text: string): string {
       level[i] = Math.max(0, st.filter((x) => x <= w).length - 1);
       return;
     }
-    while (st.length && st[st.length - 1] > w) st.pop();
-    if (!st.length || st[st.length - 1] < w) st.push(w);
+    while (st.length && st[st.length - 1] > w) {
+      st.pop();
+    }
+    if (!st.length || st[st.length - 1] < w) {
+      st.push(w);
+    }
     level[i] = st.length - 1;
   });
 
@@ -101,7 +123,11 @@ export function format(text: string): string {
     let c = cuts.get(open);
     if (c === undefined) {
       c = Infinity;
-      for (let j = from; verbatim.get(j) === open; j++) if (lines[j].trim()) c = Math.min(c, leadTabs(lines[j]));
+      for (let j = from; verbatim.get(j) === open; j++) {
+        if (lines[j].trim()) {
+          c = Math.min(c, leadTabs(lines[j]));
+        }
+      }
       cuts.set(open, (c = Number.isFinite(c) ? c : 0));
     }
     return c;
@@ -126,8 +152,11 @@ export function format(text: string): string {
         let c = defCut.get(p.open);
         if (c === undefined) {
           c = Infinity;
-          for (let j = i; j < lines.length; j++)
-            if (parent[j] === p && lines[j].trim() && !closes[j]) c = Math.min(c, lead(lines[j]));
+          for (let j = i; j < lines.length; j++) {
+            if (parent[j] === p && lines[j].trim() && !closes[j]) {
+              c = Math.min(c, lead(lines[j]));
+            }
+          }
           defCut.set(p.open, (c = Number.isFinite(c) ? c : 0));
         }
         width = base + Math.max(0, lead(raw) - c);
@@ -144,10 +173,14 @@ export function format(text: string): string {
   for (const [i, l] of out.entries()) {
     const blank = !l;
     const inBody = verbatim.has(i);
-    if (blank && !inBody && (!kept.length || kept[kept.length - 1] === '')) continue;
+    if (blank && !inBody && (!kept.length || kept[kept.length - 1] === '')) {
+      continue;
+    }
     kept.push(l);
   }
-  while (kept.length && kept[kept.length - 1] === '') kept.pop();
+  while (kept.length && kept[kept.length - 1] === '') {
+    kept.pop();
+  }
   return kept.length ? kept.join(eol) + eol : '';
 }
 
@@ -167,7 +200,9 @@ export function formatPage(md: string, languages?: string[]): { text: string; ch
     const strip = indent && inner.every((l) => !l.trim() || l.startsWith(indent)) ? indent.length : 0;
     const source = inner.map((l) => l.slice(strip)).join('\n');
     const out = format(source).replace(/\n+$/, '');
-    if (out === source) continue;
+    if (out === source) {
+      continue;
+    }
     changed.unshift(b);
     const next = out ? out.split('\n').map((l) => (l && strip ? indent + l : l) + cr) : [];
     lines.splice(b.line, body.length, ...next);
@@ -177,11 +212,17 @@ export function formatPage(md: string, languages?: string[]): { text: string; ch
 
 /** One edit that turns `a` into `b`, covering only what differs. */
 export function diffEdits(a: string, b: string): TextEdit[] {
-  if (a === b) return [];
+  if (a === b) {
+    return [];
+  }
   let p = 0;
-  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  while (p < a.length && p < b.length && a[p] === b[p]) {
+    p++;
+  }
   let q = 0;
-  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) {
+    q++;
+  }
   return [{ range: { start: positionAt(a, p), end: positionAt(a, a.length - q) }, newText: b.slice(p, b.length - q) }];
 }
 
@@ -196,7 +237,9 @@ export function offsetAt(text: string, p: Position): number {
   let off = 0;
   for (let line = 0; line < p.line; line++) {
     const nl = text.indexOf('\n', off);
-    if (nl < 0) return text.length;
+    if (nl < 0) {
+      return text.length;
+    }
     off = nl + 1;
   }
   const end = text.indexOf('\n', off);
@@ -206,7 +249,9 @@ export function offsetAt(text: string, p: Position): number {
 
 /** Apply one `didChange` content change: a range edit, or the whole text when it has no range. */
 export function applyChange(text: string, change: { text: string; range?: Range }): string {
-  if (!change.range) return change.text;
+  if (!change.range) {
+    return change.text;
+  }
   const a = offsetAt(text, change.range.start);
   const b = Math.max(a, offsetAt(text, change.range.end));
   return text.slice(0, a) + change.text + text.slice(b);
@@ -221,7 +266,9 @@ export function newlineIndent(text: string, offset: number): string {
   const before = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset);
   const own = before.match(/^[ \t]*/)![0];
   let open = 0;
-  for (const b of blockBraces(lex(before).tokens)) open = Math.max(0, open + (b === '{' ? 1 : -1));
+  for (const b of blockBraces(lex(before).tokens)) {
+    open = Math.max(0, open + (b === '{' ? 1 : -1));
+  }
   return open ? own + INDENT : own;
 }
 
@@ -234,7 +281,9 @@ export function closeIndent(text: string, offset: number): string {
     const line = text.slice(start, text[end - 1] === '\r' ? end - 1 : end);
     for (const b of blockBraces(lex(line).tokens).reverse()) {
       depth += b === '}' ? 1 : -1;
-      if (!depth) return line.match(/^[ \t]*/)![0];
+      if (!depth) {
+        return line.match(/^[ \t]*/)![0];
+      }
     }
     end = start - 1;
   }
@@ -273,10 +322,13 @@ export function enterEdit(text: string, from: number, to: number): KeyEdit {
   const nl = text.indexOf('\n', to);
   const rest = text.slice(to, nl < 0 ? text.length : nl);
   // an empty bullet goes, its indent stays
-  if (/^[ \t]*[-*] *$/.test(before) && !rest.trim()) return { start: lineStart, end: to, insert: own };
+  if (/^[ \t]*[-*] *$/.test(before) && !rest.trim()) {
+    return { start: lineStart, end: to, insert: own };
+  }
   const insert = '\n' + newlinePrefix(text, from);
-  if (newlineIndent(text, from) !== own && /^[ \t]*\}/.test(rest))
+  if (newlineIndent(text, from) !== own && /^[ \t]*\}/.test(rest)) {
     return { start: from, end: to, insert: insert + '\n' + own, caret: from + insert.length };
+  }
   return { start: from, end: to, insert };
 }
 
@@ -313,8 +365,11 @@ export function shiftLines(
   const map = (p: number, anchor: boolean) => {
     let q = p;
     for (const [s, d] of shifts) {
-      if (d > 0 && (p > s || (p === s && !anchor))) q += d;
-      else if (d < 0 && p >= s) q -= Math.min(-d, p - s);
+      if (d > 0 && (p > s || (p === s && !anchor))) {
+        q += d;
+      } else if (d < 0 && p >= s) {
+        q -= Math.min(-d, p - s);
+      }
     }
     return q;
   };
@@ -342,10 +397,15 @@ export function onTypeEdits(text: string, pos: Position, ch: string): TextEdit[]
     want = newlinePrefix(text, start - (text[start - 2] === '\r' ? 2 : 1));
     // the client may have continued the bullet already
     const bullet = line.slice(end).match(/^[-*] +/)?.[0];
-    if (bullet && want.endsWith(bullet)) end += bullet.length;
-  } else if (ch === '}' && /^[ \t]*\}$/.test(line.slice(0, pos.character)))
+    if (bullet && want.endsWith(bullet)) {
+      end += bullet.length;
+    }
+  } else if (ch === '}' && /^[ \t]*\}$/.test(line.slice(0, pos.character))) {
     want = closeIndent(text, offsetAt(text, pos));
-  if (want === undefined || want === line.slice(0, end)) return [];
+  }
+  if (want === undefined || want === line.slice(0, end)) {
+    return [];
+  }
   return [
     {
       range: { start: { line: pos.line, character: 0 }, end: { line: pos.line, character: end } },

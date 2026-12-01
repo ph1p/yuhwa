@@ -41,19 +41,28 @@ export class LspClient {
   }
 
   private receive(msg: any): void {
-    if (!msg || typeof msg !== 'object') return;
+    if (!msg || typeof msg !== 'object') {
+      return;
+    }
     if ('id' in msg && !('method' in msg)) {
       const p = this.pending.get(msg.id);
-      if (!p) return;
+      if (!p) {
+        return;
+      }
       this.pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(msg.error.message));
-      else p.resolve(msg.result);
+      if (msg.error) {
+        p.reject(new Error(msg.error.message));
+      } else {
+        p.resolve(msg.result);
+      }
     } else if ('method' in msg) {
       if ('id' in msg) {
         // server → client requests (configuration, …): answer with nothing
         this.worker.postMessage({ jsonrpc: '2.0', id: msg.id, result: null });
       }
-      for (const h of this.handlers.get(msg.method) ?? []) h(msg.params);
+      for (const h of this.handlers.get(msg.method) ?? []) {
+        h(msg.params);
+      }
     }
   }
 
@@ -72,7 +81,9 @@ export class LspClient {
   /** Listen to a server notification, e.g. `textDocument/publishDiagnostics`. Returns an unsubscribe. */
   on(method: string, handler: Handler): () => void {
     let set = this.handlers.get(method);
-    if (!set) this.handlers.set(method, (set = new Set()));
+    if (!set) {
+      this.handlers.set(method, (set = new Set()));
+    }
     set.add(handler);
     return () => set.delete(handler);
   }
@@ -89,20 +100,26 @@ export class LspClient {
   }
 
   change(uri: string, text: string): void {
-    if (!this.versions.has(uri)) return this.open(uri, text);
+    if (!this.versions.has(uri)) {
+      return this.open(uri, text);
+    }
     const version = this.versions.get(uri)! + 1;
     this.versions.set(uri, version);
     this.notify('textDocument/didChange', { textDocument: { uri, version }, contentChanges: [{ text }] });
   }
 
   close(uri: string): void {
-    if (!this.versions.delete(uri)) return;
+    if (!this.versions.delete(uri)) {
+      return;
+    }
     this.notify('textDocument/didClose', { textDocument: { uri } });
   }
 
   dispose(): void {
     this.worker.terminate();
-    for (const p of this.pending.values()) p.reject(new Error('client disposed'));
+    for (const p of this.pending.values()) {
+      p.reject(new Error('client disposed'));
+    }
     this.pending.clear();
   }
 }

@@ -178,17 +178,27 @@ const isKeywordHead = (t: Tok[]) =>
   t[1].value !== ',';
 
 function settingValues(key: string, d?: Diagram): string[] {
-  if (key === 'theme') return themeNames(d?.themes);
-  if (key === 'accent') return TONES;
-  if (key === 'shape') return SHAPES;
+  if (key === 'theme') {
+    return themeNames(d?.themes);
+  }
+  if (key === 'accent') {
+    return TONES;
+  }
+  if (key === 'shape') {
+    return SHAPES;
+  }
   return SETTING_VALUES[key] ?? [];
 }
 
 /** values for a key of a `theme name { … }` definition */
 function themeValues(key: string, d: Diagram): string[] {
-  if (key === 'base') return themeNames(d.themes);
+  if (key === 'base') {
+    return themeNames(d.themes);
+  }
   const k = THEME_KEYS[key];
-  if (!k) return TONES;
+  if (!k) {
+    return TONES;
+  }
   return k.kind === 'color' ? [...(k.values ?? []), ...TONES] : [...(k.values ?? [])];
 }
 
@@ -216,12 +226,24 @@ function propValues(key: string, panel?: string, d?: Diagram): string[] {
         return o satisfies never;
     }
   }
-  if (panel && key === 'frame') return ['false'];
-  if (panel && key === 'theme') return themeNames(d?.themes);
-  if (panel && key === 'border') return ['none', ...TONES];
-  if (ENUMS[key]) return ENUMS[key];
-  if (BOOLS.includes(key)) return ['true', 'false'];
-  if (COLORS.includes(key)) return TONES;
+  if (panel && key === 'frame') {
+    return ['false'];
+  }
+  if (panel && key === 'theme') {
+    return themeNames(d?.themes);
+  }
+  if (panel && key === 'border') {
+    return ['none', ...TONES];
+  }
+  if (ENUMS[key]) {
+    return ENUMS[key];
+  }
+  if (BOOLS.includes(key)) {
+    return ['true', 'false'];
+  }
+  if (COLORS.includes(key)) {
+    return TONES;
+  }
   return [];
 }
 
@@ -235,16 +257,26 @@ function openSpan(before: string): string | undefined {
 function spanAt(line: string, ch: number): { spec: string; at: number } | undefined {
   for (const m of line.matchAll(/\{([^{}|\n]+?)[ ]?\|/g)) {
     const at = m.index! + 1;
-    if (ch >= at && ch <= at + m[1].length && parseSpanStyle(m[1])) return { spec: m[1], at };
+    if (ch >= at && ch <= at + m[1].length && parseSpanStyle(m[1])) {
+      return { spec: m[1], at };
+    }
   }
 }
 
 /** the values a panel option takes, in words */
 function valuesText(o: ReturnType<typeof optionKind>): string {
-  if (o.kind === 'select') return `one of: ${o.values.join(', ')}`;
-  if (o.kind === 'flag') return 'true or false';
-  if (o.kind === 'number') return 'a number';
-  if (o.kind === 'color') return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+  if (o.kind === 'select') {
+    return `one of: ${o.values.join(', ')}`;
+  }
+  if (o.kind === 'flag') {
+    return 'true or false';
+  }
+  if (o.kind === 'number') {
+    return 'a number';
+  }
+  if (o.kind === 'color') {
+    return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+  }
   return 'text';
 }
 
@@ -256,12 +288,24 @@ function propInfo(key: string, panel?: string): string {
     const values = valuesText(optionKind(opt));
     return help ? `${help}; ${values}` : values;
   }
-  if (panel && PANEL_PROP_HELP[key]) return PANEL_PROP_HELP[key];
-  if (BOOLS.includes(key)) return 'true or false';
-  if (NUMBERS.includes(key)) return 'a number';
-  if (ENUMS[key]) return `one of: ${ENUMS[key].join(', ')}`;
-  if (DEPRECATED_PROPS.has(key)) return 'old name of `color`';
-  if (COLORS.includes(key)) return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+  if (panel && PANEL_PROP_HELP[key]) {
+    return PANEL_PROP_HELP[key];
+  }
+  if (BOOLS.includes(key)) {
+    return 'true or false';
+  }
+  if (NUMBERS.includes(key)) {
+    return 'a number';
+  }
+  if (ENUMS[key]) {
+    return `one of: ${ENUMS[key].join(', ')}`;
+  }
+  if (DEPRECATED_PROPS.has(key)) {
+    return 'old name of `color`';
+  }
+  if (COLORS.includes(key)) {
+    return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+  }
   return 'text';
 }
 
@@ -273,7 +317,9 @@ function declAbove(a: Analysis, line: number): number {
   const indent = (l: number) => a.lines[l].match(/^\s*/)![0].length;
   for (let l = line - 1; l >= 0; l--) {
     const t = a.toks[l];
-    if (!t.length || (t[0].kind === 'ident' && t[1]?.value === ':')) continue;
+    if (!t.length || (t[0].kind === 'ident' && t[1]?.value === ':')) {
+      continue;
+    }
     // `}` closes a block and forgets the declaration
     return t[0].value !== '}' && indent(l) < indent(line) ? l : -1;
   }
@@ -283,8 +329,12 @@ function declAbove(a: Analysis, line: number): number {
 /** Props an indented line under the declaration on `line` can set. */
 function declProps(a: Analysis, line: number): string[] {
   const t = unexported(a.toks[line]);
-  if (t[0].kind === 'class') return ALL_PROPS;
-  if (t[0].value === 'group') return GROUP_PROPS;
+  if (t[0].kind === 'class') {
+    return ALL_PROPS;
+  }
+  if (t[0].value === 'group') {
+    return GROUP_PROPS;
+  }
   return t.some((x) => x.kind === 'arrow') ? EDGE_PROPS : NODE_PROPS;
 }
 
@@ -301,8 +351,12 @@ function findQuoted(code: string, q: string, props: boolean): number {
       .slice(0, m.index)
       .split('')
       .reduce((n, c) => n + (c === '[' ? 1 : c === ']' ? -1 : 0), 0);
-    if (props && depth > 0) return m.index;
-    if (first < 0) first = m.index;
+    if (props && depth > 0) {
+      return m.index;
+    }
+    if (first < 0) {
+      first = m.index;
+    }
   }
   return first >= 0 ? first : code.indexOf(q);
 }
@@ -312,7 +366,9 @@ function relPath(from: string | undefined, to: string): string {
   const a = (from ?? '').split('/').slice(0, -1);
   const b = to.split('/');
   let i = 0;
-  while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
+  while (i < a.length && i < b.length - 1 && a[i] === b[i]) {
+    i++;
+  }
   const up = a.slice(i).map(() => '..');
   return (up.length ? up.join('/') + '/' : './') + b.slice(i).join('/');
 }
@@ -333,15 +389,25 @@ export class YuhwaService {
   private analyze(text: string, file?: string): Analysis {
     const cacheKey = `${file ?? ''}\0${text}`;
     const hit = this.cache.get(cacheKey);
-    if (hit) return hit;
+    if (hit) {
+      return hit;
+    }
     const diagram = parse(text, { file, resolve: this.opts.resolve });
     const lines = text.split(/\r?\n/);
     const opaque = lines.map(() => false);
     const body = (r?: [number, number]) => {
-      if (r) for (let i = r[0] + 1; i < r[1]; i++) opaque[i] = true;
+      if (r) {
+        for (let i = r[0] + 1; i < r[1]; i++) {
+          opaque[i] = true;
+        }
+      }
     };
-    for (const p of diagram.panels) body(p.lines);
-    for (const n of diagram.nodes.values()) body(n.bodyLines);
+    for (const p of diagram.panels) {
+      body(p.lines);
+    }
+    for (const n of diagram.nodes.values()) {
+      body(n.bodyLines);
+    }
     const toks = lines.map((l, i) => (opaque[i] ? [] : lex(l).tokens));
 
     const depth: number[] = [];
@@ -351,31 +417,53 @@ export class YuhwaService {
     for (let i = 0; i < lines.length; i++) {
       depth.push(stack.length);
       open.push(stack.at(-1) ?? -1);
-      for (const b of blockBraces(toks[i]))
-        if (b === '{') stack.push(i);
-        else if (stack.length) blocks.push([stack.pop()!, i]);
+      for (const b of blockBraces(toks[i])) {
+        if (b === '{') {
+          stack.push(i);
+        } else if (stack.length) {
+          blocks.push([stack.pop()!, i]);
+        }
+      }
     }
 
     const kinds = new Map<string, NameKind>();
-    for (const id of diagram.nodes.keys()) kinds.set(id, 'node');
-    for (const id of diagram.groups.keys()) kinds.set(id, 'group');
-    for (const p of diagram.panels) kinds.set(p.id, 'panel');
-    for (const c of Object.keys(diagram.classes)) kinds.set('.' + c, 'class');
+    for (const id of diagram.nodes.keys()) {
+      kinds.set(id, 'node');
+    }
+    for (const id of diagram.groups.keys()) {
+      kinds.set(id, 'group');
+    }
+    for (const p of diagram.panels) {
+      kinds.set(p.id, 'panel');
+    }
+    for (const c of Object.keys(diagram.classes)) {
+      kinds.set('.' + c, 'class');
+    }
 
     const occ: Occ[] = [];
     const add = (line: number, t: Tok) => occ.push({ key: keyOf(t), line, start: t.start, end: t.end });
     const [ls, le] = diagram.layoutBlock ?? [-1, -1];
     for (let li = 0; li < lines.length; li++) {
       const t = toks[li];
-      if (!t.length) continue;
+      if (!t.length) {
+        continue;
+      }
       const known = (x: Tok | undefined): x is Tok => !!x && x.kind === 'ident' && kinds.has(x.value);
       if (li > ls && li < le) {
         // layout lines: `id at x y`, `a->b via …`, `rank a b`, `panel:part dx`
         if (t[0].value === 'rank' && t[1]?.value !== 'at' && t[1]?.value !== 'size') {
-          for (const x of t.slice(1)) if (known(x)) add(li, x);
+          for (const x of t.slice(1)) {
+            if (known(x)) {
+              add(li, x);
+            }
+          }
         } else {
-          if (known(t[0])) add(li, t[0]);
-          if (t[1]?.kind === 'arrow' && known(t[2])) add(li, t[2]);
+          if (known(t[0])) {
+            add(li, t[0]);
+          }
+          if (t[1]?.kind === 'arrow' && known(t[2])) {
+            add(li, t[2]);
+          }
         }
         continue;
       }
@@ -389,12 +477,18 @@ export class YuhwaService {
       let arrow = false;
       const skipHead = isKeywordHead(t);
       for (const [k, x] of t.entries()) {
-        if (x.kind === 'arrow') arrow = true;
+        if (x.kind === 'arrow') {
+          arrow = true;
+        }
         // after the colon of an edge comes its label
-        else if (x.kind === 'punct' && x.value === ':' && arrow) ids = false;
-        if (x.kind === 'class') add(li, x);
-        else if (ids && known(x) && !(k === 0 && skipHead)) add(li, x);
-        else if (x.kind === 'props') {
+        else if (x.kind === 'punct' && x.value === ':' && arrow) {
+          ids = false;
+        }
+        if (x.kind === 'class') {
+          add(li, x);
+        } else if (ids && known(x) && !(k === 0 && skipHead)) {
+          add(li, x);
+        } else if (x.kind === 'props') {
           // `[below: a]` names the node it is placed against
           // blank out quoted values first, so `sub: "x, below: a"` names nothing
           const bare = lines[li]
@@ -402,29 +496,51 @@ export class YuhwaService {
             .replace(/(["'])(?:\\.|(?!\1).)*\1?/g, (q) => ' '.repeat(q.length));
           for (const m of bare.matchAll(PLACED)) {
             const start = x.start + m.index + m[0].length - m[2].length;
-            if (kinds.get(m[2]) === 'node') occ.push({ key: m[2], line: li, start, end: start + m[2].length });
+            if (kinds.get(m[2]) === 'node') {
+              occ.push({ key: m[2], line: li, start, end: start + m[2].length });
+            }
           }
         }
       }
       // the indented line form: `  below: a`
-      if (PLACEMENT.has(head) && t[1]?.value === ':' && known(t[2]) && t.length === 3) add(li, t[2]);
+      if (PLACEMENT.has(head) && t[1]?.value === ':' && known(t[2]) && t.length === 3) {
+        add(li, t[2]);
+      }
     }
 
     const decl = new Map<string, Occ>();
     // first occurrence of each key on each line, so declaring stays linear
     const first = new Map<string, Occ>();
-    for (const x of occ) if (!first.has(`${x.line}\0${x.key}`)) first.set(`${x.line}\0${x.key}`, x);
+    for (const x of occ) {
+      if (!first.has(`${x.line}\0${x.key}`)) {
+        first.set(`${x.line}\0${x.key}`, x);
+      }
+    }
     const declare = (key: string, line: number | undefined) => {
       const o = line === undefined ? undefined : first.get(`${line}\0${key}`);
-      if (o) decl.set(key, o);
+      if (o) {
+        decl.set(key, o);
+      }
     };
-    for (const n of diagram.nodes.values()) declare(n.id, declLine(n));
-    for (const g of diagram.groups.values()) if (!g.ref?.generated && !g.labelRef?.id) declare(g.id, g.ref?.line);
-    for (const p of diagram.panels) declare(p.id, p.lines?.[0]);
-    for (const [c, line] of Object.entries(diagram.classLines ?? {})) declare('.' + c, line);
+    for (const n of diagram.nodes.values()) {
+      declare(n.id, declLine(n));
+    }
+    for (const g of diagram.groups.values()) {
+      if (!g.ref?.generated && !g.labelRef?.id) {
+        declare(g.id, g.ref?.line);
+      }
+    }
+    for (const p of diagram.panels) {
+      declare(p.id, p.lines?.[0]);
+    }
+    for (const [c, line] of Object.entries(diagram.classLines ?? {})) {
+      declare('.' + c, line);
+    }
 
     const a: Analysis = { diagram, file, lines, toks, opaque, depth, open, blocks, kinds, occ, decl };
-    if (this.cache.size > 16) this.cache.delete(this.cache.keys().next().value!);
+    if (this.cache.size > 16) {
+      this.cache.delete(this.cache.keys().next().value!);
+    }
     this.cache.set(cacheKey, a);
     return a;
   }
@@ -484,10 +600,14 @@ export class YuhwaService {
     for (const d of diagnostics) {
       const msg = typeof d.message === 'string' ? d.message : d.message.value;
       const m = msg.match(/"([^"\n]+)".*\(did you mean "([^"\n]+)"\?\)/);
-      if (!m) continue;
+      if (!m) {
+        continue;
+      }
       const { line, character } = d.range.start;
       const at = lines[line]?.indexOf(m[1], character) ?? -1;
-      if (at < 0) continue;
+      if (at < 0) {
+        continue;
+      }
       out.push({
         title: `Change "${m[1]}" to "${m[2]}"`,
         edits: [{ range: range(line, at, at + m[1].length), newText: m[2] }],
@@ -535,7 +655,9 @@ export class YuhwaService {
       }
       return Object.entries(SPAN_KEYS).map(([k, { info, flag }]) => item(k, ITEM.Property, info, flag ? k : `${k}: `));
     }
-    if (a.opaque[p.line]) return [];
+    if (a.opaque[p.line]) {
+      return [];
+    }
     const tok = toks.find((t) => t.start < p.character && p.character < t.end);
     // an unclosed `[` or `"` swallows the rest of the line
     const open = toks.find(
@@ -548,7 +670,9 @@ export class YuhwaService {
     const inside = tok ?? (open && !/["'\]]$/.test(line.slice(open.start + 1)) ? open : undefined);
 
     if (inside?.kind === 'string') {
-      if (toks[0]?.value !== 'import' || !this.opts.files) return [];
+      if (toks[0]?.value !== 'import' || !this.opts.files) {
+        return [];
+      }
       const r = range(p.line, inside.start + 1, p.character);
       return this.opts
         .files()
@@ -567,10 +691,14 @@ export class YuhwaService {
       const colon = seg.indexOf(':');
       if (colon >= 0) {
         const key = seg.slice(0, colon).trim().toLowerCase();
-        if (kind === 'theme') return values(themeValues(key, d));
+        if (kind === 'theme') {
+          return values(themeValues(key, d));
+        }
         return values(propValues(key, panel, d));
       }
-      if (kind === 'theme') return themeKeyItems();
+      if (kind === 'theme') {
+        return themeKeyItems();
+      }
       const keys =
         kind === 'edge'
           ? EDGE_PROPS
@@ -585,64 +713,96 @@ export class YuhwaService {
         .filter((k) => !DEPRECATED_PROPS.has(k))
         .map((k) => item(k, ITEM.Property, propInfo(k, panel), `${k}: `));
     }
-    if (inside) return [];
+    if (inside) {
+      return [];
+    }
 
     // `.cls`
-    if (/(^|[\s,:])\.$/.test(before.slice(0, wordStart)))
+    if (/(^|[\s,:])\.$/.test(before.slice(0, wordStart))) {
       return Object.entries(d.classes).map(([c, props]) => item(c, ITEM.Class, serializeProps(props) || undefined));
+    }
 
     // `key: value` lines: settings at the top, props below a statement
     const kv = before.match(/^(\s*)(?:export\s+)?([\w-]+)\s*:\s*[\p{L}\p{N}_-]*$/u);
     if (kv && !toks.some((t) => t.kind === 'arrow')) {
       const key = kv[2].toLowerCase();
-      if (a.depth[p.line] === 0 && declAbove(a, p.line) < 0) return values(settingValues(key, d));
-      if (inThemeBlock(a, p.line)) return values(themeValues(key, d));
+      if (a.depth[p.line] === 0 && declAbove(a, p.line) < 0) {
+        return values(settingValues(key, d));
+      }
+      if (inThemeBlock(a, p.line)) {
+        return values(themeValues(key, d));
+      }
       return values(propValues(key, undefined, d));
     }
 
     const [ls, le] = d.layoutBlock ?? [-1, -1];
     const lineStart = !before.slice(0, wordStart).trim();
     if (p.line > ls && p.line < le) {
-      if (lineStart)
+      if (lineStart) {
         return [
           ...ends(),
           ...[...new Set(d.edges.map((e) => e.key))].map((k) => item(k, ITEM.Variable, 'edge')),
           item('rank', ITEM.Keyword),
         ];
+      }
       const prev = toks.filter((t) => t.end <= wordStart);
-      if (prev[0]?.value === 'rank') return nodes();
+      if (prev[0]?.value === 'rank') {
+        return nodes();
+      }
       const last = prev[prev.length - 1]?.value;
       const before2 = prev[prev.length - 2]?.value;
-      if (last === 'ports' || before2 === 'ports') return values(SIDES);
+      if (last === 'ports' || before2 === 'ports') {
+        return values(SIDES);
+      }
       const edge = prev[1]?.kind === 'arrow';
       return (edge ? ['via', 'ports', 'label'] : ['at', 'size']).map((k) => item(k, ITEM.Keyword));
     }
 
-    if (lineStart && inThemeBlock(a, p.line)) return themeKeyItems();
+    if (lineStart && inThemeBlock(a, p.line)) {
+      return themeKeyItems();
+    }
     if (lineStart) {
       const out = ends();
       const decl = a.depth[p.line] === 0 ? declAbove(a, p.line) : -1;
       if (decl >= 0) {
         // indented under a declaration: its props, or another statement
-        for (const k of new Set(declProps(a, decl)))
-          if (!DEPRECATED_PROPS.has(k)) out.push(item(k, ITEM.Property, propInfo(k), `${k}: `));
+        for (const k of new Set(declProps(a, decl))) {
+          if (!DEPRECATED_PROPS.has(k)) {
+            out.push(item(k, ITEM.Property, propInfo(k), `${k}: `));
+          }
+        }
       } else if (a.depth[p.line] === 0) {
         out.push(...[...KNOWN_SETTINGS].map((k) => item(k, ITEM.Property, 'setting', `${k}: `)));
-        for (const k of HEAD_KEYWORDS) out.push(item(k, ITEM.Keyword));
-        for (const [k, kind] of PANELS) out.push(item(k, ITEM.Module, kind.syntax ?? 'panel'));
-        for (const name of Object.keys(d.defs ?? {})) out.push(item(name, ITEM.Function, 'component', `${name}(`));
-      } else out.push(item('group', ITEM.Keyword));
+        for (const k of HEAD_KEYWORDS) {
+          out.push(item(k, ITEM.Keyword));
+        }
+        for (const [k, kind] of PANELS) {
+          out.push(item(k, ITEM.Module, kind.syntax ?? 'panel'));
+        }
+        for (const name of Object.keys(d.defs ?? {})) {
+          out.push(item(name, ITEM.Function, 'component', `${name}(`));
+        }
+      } else {
+        out.push(item('group', ITEM.Keyword));
+      }
       return out;
     }
 
     // mid-statement: node ids, unless this is the text of an edge label
     let arrow = false;
     for (const t of toks) {
-      if (t.end > wordStart) break;
-      if (t.kind === 'arrow') arrow = true;
-      else if (t.kind === 'punct' && t.value === ':' && arrow) return [];
+      if (t.end > wordStart) {
+        break;
+      }
+      if (t.kind === 'arrow') {
+        arrow = true;
+      } else if (t.kind === 'punct' && t.value === ':' && arrow) {
+        return [];
+      }
     }
-    if (toks[0]?.value === 'def' || toks[0]?.value === 'import') return [];
+    if (toks[0]?.value === 'def' || toks[0]?.value === 'import') {
+      return [];
+    }
     return ends();
   }
 
@@ -650,16 +810,28 @@ export class YuhwaService {
   private statementKind(toks: Tok[], props: Tok): string {
     toks = unexported(toks);
     const head = toks[0];
-    if (head.kind === 'class') return 'class';
-    if (head.value === 'group') return 'group';
-    if (head.value === 'theme' && toks[1]?.kind === 'ident') return 'theme';
-    if (head.kind === 'ident' && PANELS.has(head.value) && toks[toks.length - 1].value === '{')
+    if (head.kind === 'class') {
+      return 'class';
+    }
+    if (head.value === 'group') {
+      return 'group';
+    }
+    if (head.value === 'theme' && toks[1]?.kind === 'ident') {
+      return 'theme';
+    }
+    if (head.kind === 'ident' && PANELS.has(head.value) && toks[toks.length - 1].value === '{') {
       return 'panel:' + head.value;
+    }
     let arrow = false;
     for (const t of toks) {
-      if (t === props) break;
-      if (t.kind === 'arrow') arrow = true;
-      else if (arrow && t.kind === 'punct' && t.value === ':') return 'edge';
+      if (t === props) {
+        break;
+      }
+      if (t.kind === 'arrow') {
+        arrow = true;
+      } else if (arrow && t.kind === 'punct' && t.value === ':') {
+        return 'edge';
+      }
     }
     return 'node';
   }
@@ -681,7 +853,9 @@ export class YuhwaService {
     if (o) {
       const name = o.key;
       const kind = a.kinds.get(name);
-      if (kind === 'class') return md(`**class** \`${name}\`${props(d.classes[name.slice(1)])}`, o);
+      if (kind === 'class') {
+        return md(`**class** \`${name}\`${props(d.classes[name.slice(1)])}`, o);
+      }
       if (kind === 'node') {
         const n = d.nodes.get(name)!;
         const extra = [
@@ -718,11 +892,17 @@ export class YuhwaService {
       });
     }
     const t = this.tokAt(a, p);
-    if (!t) return null;
-    if (t.kind === 'class') return md(`**class** \`.${t.value}\` is not defined`, t);
+    if (!t) {
+      return null;
+    }
+    if (t.kind === 'class') {
+      return md(`**class** \`.${t.value}\` is not defined`, t);
+    }
     if (t.kind === 'arrow') {
       const m = t.value.match(/^(<)?(--|-|\.\.|==|=)(>)?$/);
-      if (!m) return null;
+      if (!m) {
+        return null;
+      }
       const heads =
         m[1] && m[3] ? 'heads at both ends' : m[3] ? 'head at the end' : m[1] ? 'head at the start' : 'no heads';
       return md(`**edge** \`${t.value}\`: ${ARROWS[m[2]]}, ${heads}`, t);
@@ -736,12 +916,15 @@ export class YuhwaService {
       declAbove(a, p.line) < 0
     ) {
       const key = t.value.toLowerCase();
-      if (!KNOWN_SETTINGS.has(key)) return null;
+      if (!KNOWN_SETTINGS.has(key)) {
+        return null;
+      }
       const vs = settingValues(key, a.diagram);
       return md(`**setting** \`${key}\`${vs.length ? `\n\none of: ${vs.join(', ')}` : ''}`, t);
     }
-    if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':')
+    if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':') {
       return md(`**prop** \`${t.value}\`: ${propInfo(t.value.toLowerCase())}`, t);
+    }
     if (t.kind === 'props') {
       // the `key` of the `key: value` pair under the cursor
       const inner = a.lines[p.line].slice(t.start + 1, t.end);
@@ -749,7 +932,9 @@ export class YuhwaService {
       for (const part of inner.split(/[,;]/)) {
         const at = t.start + 1 + from;
         from += part.length + 1;
-        if (p.character < at || p.character > at + part.length) continue;
+        if (p.character < at || p.character > at + part.length) {
+          continue;
+        }
         const key = part.split(':')[0].trim().toLowerCase();
         const start = at + part.indexOf(part.trim());
         const kind = this.statementKind(toks, t);
@@ -774,7 +959,9 @@ export class YuhwaService {
       return { file: joinPath(file, t.value), range: range(0, 0, 0) };
     }
     const o = this.occAt(a, p);
-    if (!o) return null;
+    if (!o) {
+      return null;
+    }
     const target = a.decl.get(o.key) ?? a.occ.find((x) => x.key === o.key)!;
     return { range: range(target.line, target.start, target.end) };
   }
@@ -782,7 +969,9 @@ export class YuhwaService {
   references(text: string, p: Position, file?: string, includeDeclaration = true): Range[] {
     const a = this.analyze(text, file);
     const o = this.occAt(a, p);
-    if (!o) return [];
+    if (!o) {
+      return [];
+    }
     const decl = a.decl.get(o.key);
     return a.occ
       .filter((x) => x.key === o.key && (includeDeclaration || x !== decl))
@@ -794,7 +983,9 @@ export class YuhwaService {
     const a = this.analyze(text, file);
     const out: [number, number, number, number, number][] = [];
     const push = (line: number, start: number, end: number, type: string, decl = false) => {
-      if (end > start) out.push([line, start, end - start, TYPE[type], decl ? 1 : 0]);
+      if (end > start) {
+        out.push([line, start, end - start, TYPE[type], decl ? 1 : 0]);
+      }
     };
     const named = new Map(a.occ.map((o) => [`${o.line}:${o.start}`, o]));
     const decls = new Set(a.decl.values());
@@ -819,27 +1010,44 @@ export class YuhwaService {
           push(li, x.start, x.end, NAME_TYPE[a.kinds.get(o.key)!], decls.has(o));
           continue;
         }
-        if (x.kind === 'arrow') arrow = true;
-        else if (x.kind === 'punct' && x.value === ':' && arrow) label = true;
-        if (x.kind === 'props') this.propTokens(li, x, push);
-        else if (x.kind === 'string') push(li, x.start, x.end, 'string');
-        else if (x.kind === 'number')
+        if (x.kind === 'arrow') {
+          arrow = true;
+        } else if (x.kind === 'punct' && x.value === ':' && arrow) {
+          label = true;
+        }
+        if (x.kind === 'props') {
+          this.propTokens(li, x, push);
+        } else if (x.kind === 'string') {
+          push(li, x.start, x.end, 'string');
+        } else if (x.kind === 'number') {
           push(li, x.start, x.end, layout || keyed ? 'number' : label ? 'string' : 'number');
-        else if (x.kind === 'arrow') push(li, x.start, x.end, 'operator');
-        else if (x.kind === 'class') push(li, x.start, x.end, 'class');
-        else if (x.kind === 'punct') continue;
-        else if (label) push(li, x.start, x.end, 'string');
-        else if (k < h || (k === 0 && keywordHead) || (k === h && head === 'def')) push(li, x.start, x.end, 'keyword');
-        // `def name`: a new shape
-        else if (k === h + 1 && head === 'def') push(li, x.start, x.end, 'type', true);
-        else if ((head === 'import' || t[0]?.value === 'export') && (x.value === 'from' || x.value === 'as'))
+        } else if (x.kind === 'arrow') {
+          push(li, x.start, x.end, 'operator');
+        } else if (x.kind === 'class') {
+          push(li, x.start, x.end, 'class');
+        } else if (x.kind === 'punct') {
+          continue;
+        } else if (label) {
+          push(li, x.start, x.end, 'string');
+        } else if (k < h || (k === 0 && keywordHead) || (k === h && head === 'def')) {
           push(li, x.start, x.end, 'keyword');
-        else if (keyed) push(li, x.start, x.end, k === h ? 'property' : 'enumMember');
-        else if (layout && LAYOUT_WORDS.has(x.value)) push(li, x.start, x.end, 'keyword');
+        }
+        // `def name`: a new shape
+        else if (k === h + 1 && head === 'def') {
+          push(li, x.start, x.end, 'type', true);
+        } else if ((head === 'import' || t[0]?.value === 'export') && (x.value === 'from' || x.value === 'as')) {
+          push(li, x.start, x.end, 'keyword');
+        } else if (keyed) {
+          push(li, x.start, x.end, k === h ? 'property' : 'enumMember');
+        } else if (layout && LAYOUT_WORDS.has(x.value)) {
+          push(li, x.start, x.end, 'keyword');
+        }
       }
       const line = a.lines[li];
       const end = lex(line).codeEnd;
-      if (line.slice(end).trim()) push(li, end, line.length, 'comment');
+      if (line.slice(end).trim()) {
+        push(li, end, line.length, 'comment');
+      }
     }
     out.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
     const data: number[] = [];
@@ -859,15 +1067,19 @@ export class YuhwaService {
    */
   private bodyTokens(li: number, line: string, push: (line: number, start: number, end: number, type: string) => void) {
     const end = lex(line).codeEnd;
-    if (line.slice(end).trim()) push(li, end, line.length, 'comment');
+    if (line.slice(end).trim()) {
+      push(li, end, line.length, 'comment');
+    }
     // glue touching tokens: `feature/login` lexes as two
     const parts: Tok[] = [];
     for (const x of lex(line.slice(0, end)).tokens) {
       const prev = parts[parts.length - 1];
       const word = (k: string) => k === 'ident' || k === 'word' || k === 'number';
-      if (prev && prev.end === x.start && word(prev.kind) && word(x.kind))
+      if (prev && prev.end === x.start && word(prev.kind) && word(x.kind)) {
         parts[parts.length - 1] = { ...prev, kind: 'word', value: prev.value + x.value, end: x.end };
-      else parts.push(x);
+      } else {
+        parts.push(x);
+      }
     }
     const colon = parts.findIndex((x) => x.kind === 'punct' && x.value === ':');
     const arrow = parts.some((x) => x.kind === 'arrow' && x.value.includes('>'));
@@ -877,15 +1089,26 @@ export class YuhwaService {
     let first = true;
     for (const [k, x] of parts.entries()) {
       const after = colon >= 0 && k > colon;
-      if (x.kind === 'props') this.propTokens(li, x, push);
-      else if (x.kind === 'string') push(li, x.start, x.end, 'string');
-      else if (x.kind === 'arrow' || (x.kind === 'punct' && x.value === '|')) push(li, x.start, x.end, 'operator');
-      else if (x.kind === 'punct') continue;
-      else if (after || dash) push(li, x.start, x.end, x.kind === 'number' ? 'number' : 'string');
-      else if (x.kind === 'number') push(li, x.start, x.end, 'number');
-      else if (first && !arrow) push(li, x.start, x.end, colon >= 0 && head === 1 ? 'property' : 'keyword');
-      else push(li, x.start, x.end, TONES.includes(x.value) ? 'enumMember' : 'variable');
-      if (x.kind !== 'punct') first = false;
+      if (x.kind === 'props') {
+        this.propTokens(li, x, push);
+      } else if (x.kind === 'string') {
+        push(li, x.start, x.end, 'string');
+      } else if (x.kind === 'arrow' || (x.kind === 'punct' && x.value === '|')) {
+        push(li, x.start, x.end, 'operator');
+      } else if (x.kind === 'punct') {
+        continue;
+      } else if (after || dash) {
+        push(li, x.start, x.end, x.kind === 'number' ? 'number' : 'string');
+      } else if (x.kind === 'number') {
+        push(li, x.start, x.end, 'number');
+      } else if (first && !arrow) {
+        push(li, x.start, x.end, colon >= 0 && head === 1 ? 'property' : 'keyword');
+      } else {
+        push(li, x.start, x.end, TONES.includes(x.value) ? 'enumMember' : 'variable');
+      }
+      if (x.kind !== 'punct') {
+        first = false;
+      }
     }
   }
 
@@ -902,7 +1125,9 @@ export class YuhwaService {
   highlights(text: string, p: Position, file?: string): DocumentHighlight[] {
     const a = this.analyze(text, file);
     const o = this.occAt(a, p);
-    if (!o) return [];
+    if (!o) {
+      return [];
+    }
     const decl = a.decl.get(o.key);
     return a.occ
       .filter((x) => x.key === o.key)
@@ -915,9 +1140,13 @@ export class YuhwaService {
   prepareRename(text: string, p: Position, file?: string): { range: Range; placeholder: string } | { error: string } {
     const a = this.analyze(text, file);
     const o = this.occAt(a, p);
-    if (!o) return { error: 'Not a node, group, panel or class name' };
+    if (!o) {
+      return { error: 'Not a node, group, panel or class name' };
+    }
     const why = this.blocked(a, o.key);
-    if (why) return { error: why };
+    if (why) {
+      return { error: why };
+    }
     return { range: range(o.line, o.start, o.end), placeholder: o.key };
   }
 
@@ -925,27 +1154,44 @@ export class YuhwaService {
   rename(text: string, p: Position, newName: string, file?: string): TextEdit[] | { error: string } {
     const a = this.analyze(text, file);
     const o = this.occAt(a, p);
-    if (!o) return { error: 'Not a node, group, panel or class name' };
+    if (!o) {
+      return { error: 'Not a node, group, panel or class name' };
+    }
     const why = this.blocked(a, o.key);
-    if (why) return { error: why };
+    if (why) {
+      return { error: why };
+    }
     const isClass = o.key.startsWith('.');
     const name = isClass && !newName.startsWith('.') ? '.' + newName : newName;
     const t = lex(name).tokens;
-    if (t.length !== 1 || t[0].end !== name.length || t[0].kind !== (isClass ? 'class' : 'ident') || name[0] === '$')
+    if (t.length !== 1 || t[0].end !== name.length || t[0].kind !== (isClass ? 'class' : 'ident') || name[0] === '$') {
       return { error: `"${newName}" is not a valid ${isClass ? 'class name' : 'id'}` };
-    if (HEAD_KEYWORDS.has(name) || PANELS.has(name)) return { error: `"${name}" is a keyword` };
-    if (name !== o.key && a.kinds.has(name)) return { error: `"${name}" already exists` };
+    }
+    if (HEAD_KEYWORDS.has(name) || PANELS.has(name)) {
+      return { error: `"${name}" is a keyword` };
+    }
+    if (name !== o.key && a.kinds.has(name)) {
+      return { error: `"${name}" already exists` };
+    }
     return a.occ.filter((x) => x.key === o.key).map((x) => ({ range: range(x.line, x.start, x.end), newText: name }));
   }
 
   private blocked(a: Analysis, key: string): string | undefined {
-    if (a.decl.has(key)) return undefined;
+    if (a.decl.has(key)) {
+      return undefined;
+    }
     const n = a.diagram.nodes.get(key);
     const g = a.diagram.groups.get(key);
-    if (g?.labelRef?.id) return `Group "${key}" takes its id from its label: give it an id first`;
-    if (n?.ref?.generated || g?.ref?.generated) return `"${key}" comes from a variable or component`;
+    if (g?.labelRef?.id) {
+      return `Group "${key}" takes its id from its label: give it an id first`;
+    }
+    if (n?.ref?.generated || g?.ref?.generated) {
+      return `"${key}" comes from a variable or component`;
+    }
     // mentioned here but declared nowhere in this file: an import owns it
-    if (a.diagram.imports?.length && !(n?.implicit && !n.ref)) return `"${key}" is declared in an imported file`;
+    if (a.diagram.imports?.length && !(n?.implicit && !n.ref)) {
+      return `"${key}" is declared in an imported file`;
+    }
     return undefined;
   }
 
@@ -977,14 +1223,16 @@ export class YuhwaService {
 
     for (let li = 0; li < a.lines.length; li++) {
       const t = a.toks[li];
-      if (!t.length || a.depth[li] !== 0) continue;
+      if (!t.length || a.depth[li] !== 0) {
+        continue;
+      }
       const k = t[0].value === 'export' && t.length > 2 ? 1 : 0;
       if (t[k].kind === 'ident' && t[k + 1]?.value === ':' && KNOWN_SETTINGS.has(t[k].value.toLowerCase())) {
         const value = a.lines[li].slice(t[k + 1].end).trim();
         sym(t[k].value, SYMBOL.Property, li, li, range(li, t[k].start, t[k].end), value);
-      } else if (t[k].kind === 'ident' && t[k].value.startsWith('$') && t[k + 1]?.value === ':')
+      } else if (t[k].kind === 'ident' && t[k].value.startsWith('$') && t[k + 1]?.value === ':') {
         sym(t[k].value, SYMBOL.Variable, li, li, range(li, t[k].start, t[k].end));
-      else if (t[k].value === 'def' && t[k + 1]) {
+      } else if (t[k].value === 'def' && t[k + 1]) {
         const b = blockAt(li);
         sym(
           t[k + 1].value.replace(/\(.*$/, ''),
@@ -995,34 +1243,55 @@ export class YuhwaService {
         );
       }
     }
-    for (const [c, li] of Object.entries(d.classLines ?? {}))
+    for (const [c, li] of Object.entries(d.classLines ?? {})) {
       sym('.' + c, SYMBOL.Class, li, li, sel('.' + c), serializeProps(d.classes[c]) || undefined);
+    }
     for (const g of d.groups.values()) {
-      if (!g.ref || g.ref.generated) continue;
+      if (!g.ref || g.ref.generated) {
+        continue;
+      }
       const b = blockAt(g.ref.line);
       sym(g.id, SYMBOL.Namespace, g.ref.line, b?.[1] ?? g.ref.line, sel(g.id), g.label !== g.id ? g.label : undefined);
     }
     for (const n of d.nodes.values()) {
       const li = declLine(n);
-      if (li === undefined) continue;
+      if (li === undefined) {
+        continue;
+      }
       sym(n.id, SYMBOL.Object, li, n.bodyLines?.[1] ?? li, sel(n.id), n.label !== n.id ? n.label : undefined);
     }
-    for (const x of d.panels)
-      if (x.lines) sym(x.id, SYMBOL.Module, x.lines[0], x.lines[1], sel(x.id), x.label ?? x.kind);
-    if (d.layoutBlock) sym('layout', SYMBOL.Namespace, d.layoutBlock[0], d.layoutBlock[1], undefined);
+    for (const x of d.panels) {
+      if (x.lines) {
+        sym(x.id, SYMBOL.Module, x.lines[0], x.lines[1], sel(x.id), x.label ?? x.kind);
+      }
+    }
+    if (d.layoutBlock) {
+      sym('layout', SYMBOL.Namespace, d.layoutBlock[0], d.layoutBlock[1], undefined);
+    }
 
     // nest by line range: groups hold their nodes
     flat.sort((x, y) => x.range.start.line - y.range.start.line || y.range.end.line - x.range.end.line);
     const roots: DocumentSymbol[] = [];
     const stack: DocumentSymbol[] = [];
     for (const s of flat) {
-      while (stack.length && stack[stack.length - 1].range.end.line < s.range.start.line) stack.pop();
+      while (stack.length && stack[stack.length - 1].range.end.line < s.range.start.line) {
+        stack.pop();
+      }
       const parent = stack[stack.length - 1];
-      if (parent && parent.range.end.line >= s.range.end.line && parent !== s) parent.children!.push(s);
-      else roots.push(s);
-      if (s.range.end.line > s.range.start.line) stack.push(s);
+      if (parent && parent.range.end.line >= s.range.end.line && parent !== s) {
+        parent.children!.push(s);
+      } else {
+        roots.push(s);
+      }
+      if (s.range.end.line > s.range.start.line) {
+        stack.push(s);
+      }
     }
-    for (const s of flat) if (!s.children!.length) delete s.children;
+    for (const s of flat) {
+      if (!s.children!.length) {
+        delete s.children;
+      }
+    }
     return roots;
   }
 
@@ -1050,9 +1319,12 @@ export class YuhwaService {
     let run = -1;
     for (let i = 0; i <= a.lines.length; i++) {
       const comment = i < a.lines.length && !a.opaque[i] && /^\s*\/\//.test(a.lines[i]);
-      if (comment && run < 0) run = i;
-      else if (!comment && run >= 0) {
-        if (i - 1 > run) out.push({ startLine: run, endLine: i - 1, kind: 'comment' });
+      if (comment && run < 0) {
+        run = i;
+      } else if (!comment && run >= 0) {
+        if (i - 1 > run) {
+          out.push({ startLine: run, endLine: i - 1, kind: 'comment' });
+        }
         run = -1;
       }
     }

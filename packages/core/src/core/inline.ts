@@ -98,25 +98,37 @@ export function parseSpanStyle(spec: string): SpanStyle | undefined {
       continue;
     }
     const k = spanKey(name);
-    if (!k) return;
+    if (!k) {
+      return;
+    }
     const flag = SPAN_KEYS[k].flag;
     const v = rest.length ? rest.join(':').trim() : flag ? 'true' : '';
     if (flag) {
-      if (v !== 'true' && v !== 'false') return;
-      if (v === 'true') k === 'italic' ? (st.italic = true) : (st.weight = 700);
+      if (v !== 'true' && v !== 'false') {
+        return;
+      }
+      if (v === 'true') {
+        k === 'italic' ? (st.italic = true) : (st.weight = 700);
+      }
     } else if (k === 'color') {
-      if (!isColor(v)) return;
+      if (!isColor(v)) {
+        return;
+      }
       st.color = v;
     } else if (k === 'font') {
       const fam = textFamily(v);
-      if (!fam) return;
+      if (!fam) {
+        return;
+      }
       st.font = fam.font;
       st.mono = fam.mono;
     } else {
       // parseFloat like the props: `18px` reads as 18. Capped: `Infinity` or
       // 1e300 would put Infinity and NaN into the SVG coordinates
       const n = parseFloat(v);
-      if (!(n > 0 && n <= 1000)) return;
+      if (!(n > 0 && n <= 1000)) {
+        return;
+      }
       k === 'size' ? (st.size = n) : (st.weight = n);
     }
   }
@@ -133,29 +145,47 @@ export function parseInline(s: string): Seg[] {
   let last = 0;
   const push = (seg: Seg) => {
     const prev = out[out.length - 1];
-    if (seg.kind === 'text' && prev?.kind === 'text') prev.text += seg.text;
-    else if (seg.text) out.push(seg);
+    if (seg.kind === 'text' && prev?.kind === 'text') {
+      prev.text += seg.text;
+    } else if (seg.text) {
+      out.push(seg);
+    }
   };
   for (const m of s.matchAll(INLINE_RE)) {
     push({ kind: 'text', text: s.slice(last, m.index) });
     last = m.index! + m[0].length;
-    if (m[1] !== undefined) push({ kind: 'bold', text: m[1] });
-    else if (m[2] !== undefined) push({ kind: 'strike', text: m[2] });
-    else if (m[3] !== undefined) push({ kind: 'accent', text: m[3] });
-    else if (m[4] !== undefined) {
+    if (m[1] !== undefined) {
+      push({ kind: 'bold', text: m[1] });
+    } else if (m[2] !== undefined) {
+      push({ kind: 'strike', text: m[2] });
+    } else if (m[3] !== undefined) {
+      push({ kind: 'accent', text: m[3] });
+    } else if (m[4] !== undefined) {
       const c = m[4].match(/^([#\w-]+):\s*(.+)$/);
-      if (c && isColorName(c[1])) push({ kind: 'chip', text: c[2], color: c[1] });
-      else push({ kind: 'chip', text: m[4] });
+      if (c && isColorName(c[1])) {
+        push({ kind: 'chip', text: c[2], color: c[1] });
+      } else {
+        push({ kind: 'chip', text: m[4] });
+      }
     } else if (m[5] !== undefined) {
       const st = parseSpanStyle(m[5]);
       const legacy = st ? null : m[0].match(LEGACY_RE);
-      if (st) push({ kind: 'color', text: m[6], ...st });
-      else if (legacy && isColorName(legacy[1])) push({ kind: 'color', text: legacy[2], color: legacy[1] });
-      else push({ kind: 'text', text: m[0] });
+      if (st) {
+        push({ kind: 'color', text: m[6], ...st });
+      } else if (legacy && isColorName(legacy[1])) {
+        push({ kind: 'color', text: legacy[2], color: legacy[1] });
+      } else {
+        push({ kind: 'text', text: m[0] });
+      }
     } else if (m[7] !== undefined) {
-      if (isColorName(m[7])) push({ kind: 'color', text: m[8], color: m[7] });
-      else push({ kind: 'text', text: m[0] });
-    } else push({ kind: 'muted', text: m[9] });
+      if (isColorName(m[7])) {
+        push({ kind: 'color', text: m[8], color: m[7] });
+      } else {
+        push({ kind: 'text', text: m[0] });
+      }
+    } else {
+      push({ kind: 'muted', text: m[9] });
+    }
   }
   push({ kind: 'text', text: s.slice(last) });
   return out;
@@ -167,19 +197,29 @@ export function parseInline(s: string): Seg[] {
  */
 export function splitWords(para: string): string[] {
   const keep: [number, number][] = [];
-  for (const m of para.matchAll(INLINE_RE)) keep.push([m.index!, m.index! + m[0].length]);
+  for (const m of para.matchAll(INLINE_RE)) {
+    keep.push([m.index!, m.index! + m[0].length]);
+  }
   const out: string[] = [];
   let cur = '';
   let k = 0;
   for (let i = 0; i < para.length; i++) {
-    while (k < keep.length && keep[k][1] <= i) k++;
+    while (k < keep.length && keep[k][1] <= i) {
+      k++;
+    }
     const inside = k < keep.length && keep[k][0] <= i;
     if (para[i] === ' ' && !inside) {
-      if (cur) out.push(cur);
+      if (cur) {
+        out.push(cur);
+      }
       cur = '';
-    } else cur += para[i];
+    } else {
+      cur += para[i];
+    }
   }
-  if (cur) out.push(cur);
+  if (cur) {
+    out.push(cur);
+  }
   return out;
 }
 
@@ -189,7 +229,11 @@ const MARKUP_RE = /[*~`[{]/;
 /** segments of a label line; `caps` upper-cases the text, not the markup */
 function richSegs(line: string, caps = false): Seg[] {
   const segs: Seg[] = MARKUP_RE.test(line) ? parseInline(line) : line ? [{ kind: 'text', text: line }] : [];
-  if (caps) for (const x of segs) x.text = x.text.toUpperCase();
+  if (caps) {
+    for (const x of segs) {
+      x.text = x.text.toUpperCase();
+    }
+  }
   return segs;
 }
 
@@ -227,7 +271,9 @@ export const textLines = (lines: string[], x: number, y: (i: number) => number, 
  */
 export function richText(line: string, col: InkColors, theme: Theme, caps = false): string {
   const segs = richSegs(line, caps);
-  if (segs.every((x) => x.kind === 'text')) return esc(plain(segs));
+  if (segs.every((x) => x.kind === 'text')) {
+    return esc(plain(segs));
+  }
   return tspans(segs, col, theme);
 }
 
@@ -238,10 +284,18 @@ export const plain = (segs: Seg[]): string => segs.map((x) => x.text).join('');
 export function dedent(lines: string[]): string[] {
   // a loop, not Math.min(...): a spread of 100k+ lines overflows the stack
   let ind = Infinity;
-  for (const l of lines) if (l.trim()) ind = Math.min(ind, l.match(/^[ \t]*/)![0].length);
+  for (const l of lines) {
+    if (l.trim()) {
+      ind = Math.min(ind, l.match(/^[ \t]*/)![0].length);
+    }
+  }
   const cut = Number.isFinite(ind) ? ind : 0;
-  while (lines.length && !lines[0].trim()) lines.shift();
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  while (lines.length && !lines[0].trim()) {
+    lines.shift();
+  }
+  while (lines.length && !lines[lines.length - 1].trim()) {
+    lines.pop();
+  }
   return lines.map((l) => l.slice(cut).replace(/\t/g, '  '));
 }
 
@@ -284,7 +338,9 @@ export function segsW(segs: Seg[], fs: number, mono: boolean, m: Measure, weight
 export const sumW = (segs: Seg[]): number => segs.reduce((a, s) => a + (s.w ?? 0), 0);
 
 function segColor(s: Seg, col: InkColors, theme: Theme, muted: boolean): string {
-  if (s.color) return inkColor(s.color, theme, col.text);
+  if (s.color) {
+    return inkColor(s.color, theme, col.text);
+  }
   switch (s.kind) {
     case 'muted':
     case 'strike':
@@ -351,13 +407,26 @@ export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false)
     .map((s) => {
       const c = segColor(s, col, theme, muted);
       const a = [`fill="${c}"`];
-      if (s.size) a.push(`font-size="${f(s.size)}"`);
-      if (s.weight) a.push(`font-weight="${s.weight}"`);
-      else if (s.kind === 'bold') a.push('font-weight="750"');
-      if (s.italic) a.push('font-style="italic"');
-      if (s.font) a.push(`font-family="${esc(s.font)}"`);
-      if (s.kind === 'strike') a.push('text-decoration="line-through"');
-      if (s.kind === 'chip') a.push('font-weight="600"');
+      if (s.size) {
+        a.push(`font-size="${f(s.size)}"`);
+      }
+      if (s.weight) {
+        a.push(`font-weight="${s.weight}"`);
+      } else if (s.kind === 'bold') {
+        a.push('font-weight="750"');
+      }
+      if (s.italic) {
+        a.push('font-style="italic"');
+      }
+      if (s.font) {
+        a.push(`font-family="${esc(s.font)}"`);
+      }
+      if (s.kind === 'strike') {
+        a.push('text-decoration="line-through"');
+      }
+      if (s.kind === 'chip') {
+        a.push('font-weight="600"');
+      }
       return `<tspan ${a.join(' ')}>${esc(s.text)}</tspan>`;
     })
     .join('');

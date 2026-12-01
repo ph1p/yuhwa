@@ -113,7 +113,9 @@ test('setLabel rewrites edge labels', () => {
   assert.equal(S('a -> b: old\n', 'a [b] .c'), 'a -> b: "a [b] .c"\n');
   assert.equal(S('a -> b: old\n', ''), 'a -> b\n');
   assert.equal(S('a -> b: old .c\n', ''), 'a -> b: .c\n');
-  for (const t of ['x // y', 'see .cls', "it's", 'v1.2 ok']) assert.equal(parse(S('a -> b\n', t)).edges[0].label, t);
+  for (const t of ['x // y', 'see .cls', "it's", 'v1.2 ok']) {
+    assert.equal(parse(S('a -> b\n', t)).edges[0].label, t);
+  }
 });
 
 test('setLabel rewrites group and panel titles', () => {

@@ -30,7 +30,9 @@ test('every rendered yuhwa block in the docs is free of errors', () => {
   let count = 0;
   for (const file of markdownFiles(DOCS)) {
     for (const m of readFileSync(file, 'utf8').matchAll(/^```yuhwa([^\n]*)\n([\s\S]*?)^```/gm)) {
-      if (m[1].includes('no-render')) continue;
+      if (m[1].includes('no-render')) {
+        continue;
+      }
       count++;
       const errors = render(m[2], { file, resolve }).diagnostics.filter((d) => d.severity === 'error');
       assert.deepEqual(errors, [], `${file}\n${m[2]}`);
@@ -41,5 +43,7 @@ test('every rendered yuhwa block in the docs is free of errors', () => {
 
 test('the themes guide lists every theme key', () => {
   const md = readFileSync(join(DOCS, 'guide/themes.md'), 'utf8');
-  for (const k of Object.keys(THEME_KEYS)) assert.ok(md.includes(`\`${k}\``), k);
+  for (const k of Object.keys(THEME_KEYS)) {
+    assert.ok(md.includes(`\`${k}\``), k);
+  }
 });

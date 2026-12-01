@@ -117,22 +117,30 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
   let i = 0;
   const part = (id: string) => {
     let p = parts.find((x) => x.id === id);
-    if (!p) parts.push((p = { id, key: id, label: id, actor: false, first: i }));
+    if (!p) {
+      parts.push((p = { id, key: id, label: id, actor: false, first: i }));
+    }
     return p;
   };
   let n = 0;
   body.forEach((raw, at) => {
     i = at;
     const line = raw.trim();
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     let m: RegExpMatchArray | null;
     if ((m = line.match(PART_RE))) {
       const p = part(m[2]);
       p.decl = i;
       p.actor = m[1] === 'actor';
-      if (m[3] !== undefined) p.label = m[3];
+      if (m[3] !== undefined) {
+        p.label = m[3];
+      }
       const color = m[4] && parseProps(m[4]).color;
-      if (color) p.tone = color;
+      if (color) {
+        p.tone = color;
+      }
     } else if ((m = line.match(LIST_RE))) {
       // `participant a, b, c` fixes the order without labels
       for (const id of m[2].split(',')) {
@@ -161,21 +169,27 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
         props: rest,
         at: i,
       });
-    } else if ((m = line.match(DIV_RE))) steps.push({ kind: 'divider', text: m[1] });
-    else if ((m = line.match(MSG_PROPS_RE)))
+    } else if ((m = line.match(DIV_RE))) {
+      steps.push({ kind: 'divider', text: m[1] });
+    } else if ((m = line.match(MSG_PROPS_RE))) {
       warn(i, `sequence: props go at the end of a message: "${m[1]}${m[3] ? `: ${m[3]}` : ''} [${m[2]}]"`);
-    else
+    } else {
       warn(
         i,
         `sequence: cannot read "${line}" (expected "a -> b: message", "note a: text", "participant a \\"Label\\"" or "--- section ---")`,
       );
+    }
   });
   // participants and rows share the part namespace: a participant named like a row gets a prefix
   const taken = new Set(parts.map((p) => p.id));
   for (const p of parts) {
-    if (!ROW_ID.test(p.id)) continue;
+    if (!ROW_ID.test(p.id)) {
+      continue;
+    }
     let key = `p-${p.id}`;
-    while (taken.has(key)) key = `p-${key}`;
+    while (taken.has(key)) {
+      key = `p-${key}`;
+    }
     taken.add(key);
     p.key = key;
   }
@@ -205,7 +219,9 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   let tail = 0; // room right of the last lifeline for self loops
   const need = (a: number, b: number, w: number) => {
     const have = gaps.slice(a, b).reduce((x, y) => x + y, 0);
-    if (have < w) gaps[b - 1] += w - have;
+    if (have < w) {
+      gaps[b - 1] += w - have;
+    }
   };
   for (const st of s.steps) {
     if (st.kind === 'msg') {
@@ -213,13 +229,20 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
       const b = idx(st.to);
       const w = textW(num(st) + st.text) + 28;
       if (a === b) {
-        if (a < gaps.length) need(a, a + 1, w + 30);
-        else tail = Math.max(tail, w + 30 - widths[a] / 2);
-      } else need(Math.min(a, b), Math.max(a, b), w);
+        if (a < gaps.length) {
+          need(a, a + 1, w + 30);
+        } else {
+          tail = Math.max(tail, w + 30 - widths[a] / 2);
+        }
+      } else {
+        need(Math.min(a, b), Math.max(a, b), w);
+      }
     } else if (st.kind === 'note') {
       const ii = st.over.map(idx).sort((x, y) => x - y);
       const w = textW(st.text) + 24;
-      if (ii[0] !== ii[ii.length - 1]) need(ii[0], ii[ii.length - 1], w - 40);
+      if (ii[0] !== ii[ii.length - 1]) {
+        need(ii[0], ii[ii.length - 1], w - 40);
+      }
     }
   }
   // a dragged lifeline adds room before it, never less than its box needs
@@ -236,17 +259,24 @@ const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
   };
   // notes may stick out left of the first box: shift everything right so nothing starts below 0
   let shift = 0;
-  for (const st of s.steps) if (st.kind === 'note') shift = Math.max(shift, -noteX(st));
-  for (let i = 0; i < xs.length; i++) xs[i] += shift;
+  for (const st of s.steps) {
+    if (st.kind === 'note') {
+      shift = Math.max(shift, -noteX(st));
+    }
+  }
+  for (let i = 0; i < xs.length; i++) {
+    xs[i] += shift;
+  }
   let w = s.parts.length ? xs[xs.length - 1] + widths[widths.length - 1] / 2 + Math.max(0, tail) : 0;
   // notes may stick out on the right
-  for (const st of s.steps)
+  for (const st of s.steps) {
     if (st.kind === 'note') {
       const ii = st.over.map(idx);
       const x0 = noteX(st);
       const tw = textW(st.text) + 24;
       w = Math.max(w, x0 + tw, st.over.length > 1 ? xs[Math.max(...ii)] + 20 : 0);
     }
+  }
   const rowH = (st: Step) =>
     st.kind === 'msg' ? (st.from === st.to ? fs * 3.6 : fs * 2.6) : st.kind === 'note' ? fs * 2.6 : fs * 2.4;
   const parts = stepParts(s);
@@ -263,7 +293,9 @@ function dashArray(style: string | undefined, w: number): string {
 }
 
 function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
-  if (!s.parts.length) return '';
+  if (!s.parts.length) {
+    return '';
+  }
   const T = ctx.theme;
   const g = geometry(s, ctx);
   const { fs, boxH, xs } = g;
@@ -331,10 +363,11 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
           `<path d="M${f(X(a))},${f(ly)}H${f(X(b) - dir * 2)}" stroke="${stroke}" stroke-width="${f(sw)}"${dash}/>`,
         );
         out.push(renderHead({ x: X(b) - dir, y: ly }, dir > 0 ? 0 : Math.PI, head, stroke, sw, 5 + sw * 1.4));
-        if (st.text || g.num(st))
+        if (st.text || g.num(st)) {
           out.push(
             `<text x="${f((X(a) + X(b)) / 2)}" y="${f(ly - fs * 0.85)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, T)}</text>`,
           );
+        }
       }
     } else if (st.kind === 'note') {
       const ii = st.over.map(g.idx).sort((p, q) => p - q);
@@ -372,7 +405,9 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
 }
 
 function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
-  if (!s.parts.length) return [];
+  if (!s.parts.length) {
+    return [];
+  }
   const g = geometry(s, ctx);
   const X = (i: number) => box.x + g.xs[i];
   const out: PanelHandle[] = s.parts.slice(1).map((p, i) => ({
@@ -441,27 +476,36 @@ export const sequenceKind: PanelKind<Seq> = {
         out[p.decl] = setTrailingProp(body[p.decl], 'color', tone);
         return out;
       }
-      if (tone === null) return out;
+      if (tone === null) {
+        return out;
+      }
       // undeclared: declare it right after its list line, or before its first use
       const decl = `${p.actor ? 'actor' : 'participant'} ${p.id} [${serializeProps({ color: tone })}]`;
-      if (p.list !== undefined) out.splice(p.list + 1, 0, decl);
-      else out.splice(p.first, 0, decl);
+      if (p.list !== undefined) {
+        out.splice(p.list + 1, 0, decl);
+      } else {
+        out.splice(p.first, 0, decl);
+      }
       return out;
     }
     const k = stepParts(s).indexOf(id);
     const st = s.steps[k];
-    if (!st || st.kind === 'divider') return null;
+    if (!st || st.kind === 'divider') {
+      return null;
+    }
     // keep the other props of the tail, swap its colour
     const [head, rest] = splitTail(body[st.at]);
     let line = head;
     delete rest.color;
     const tail = serializeProps(tone ? { color: tone, ...rest } : rest);
-    if (tail)
+    if (tail) {
       line =
         /:/.test(line.replace(/^.*?(-->|->|\.\.>|=>)/, '')) || st.kind === 'note'
           ? `${line} [${tail}]`
           : `${line}: [${tail}]`;
-    else line = line.replace(/\s*:\s*$/, '');
+    } else {
+      line = line.replace(/\s*:\s*$/, '');
+    }
     out[st.at] = line;
     return out;
   }),

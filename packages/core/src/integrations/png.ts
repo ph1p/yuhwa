@@ -18,7 +18,9 @@ let resvg: Resvg | undefined;
 
 function builtin<T>(id: string): T {
   const get = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process?.getBuiltinModule;
-  if (!get) throw new Error('PNG output needs Node 22.3 or later');
+  if (!get) {
+    throw new Error('PNG output needs Node 22.3 or later');
+  }
   return get(id) as T;
 }
 
@@ -28,13 +30,19 @@ const pathCache = new Map<string, { fontFiles: string[]; fontDirs: string[] }>()
 function fontPaths(fonts: string[]): { fontFiles: string[]; fontDirs: string[] } {
   const key = fonts.join('\0');
   const hit = pathCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    return hit;
+  }
   const { existsSync, statSync } = builtin<typeof import('node:fs')>('node:fs');
   const { resolve } = builtin<typeof import('node:path')>('node:path');
   const paths = { fontFiles: [] as string[], fontDirs: [] as string[] };
   for (const f of fonts) {
-    if (!existsSync(f)) throw new Error(`no such font file or folder: ${f}`);
-    if (/\.woff2?$/i.test(f)) throw new Error(`PNG output reads ttf, otf and ttc fonts, not woff: ${f}`);
+    if (!existsSync(f)) {
+      throw new Error(`no such font file or folder: ${f}`);
+    }
+    if (/\.woff2?$/i.test(f)) {
+      throw new Error(`PNG output reads ttf, otf and ttc fonts, not woff: ${f}`);
+    }
     (statSync(f).isDirectory() ? paths.fontDirs : paths.fontFiles).push(resolve(f));
   }
   pathCache.set(key, paths);
@@ -42,7 +50,9 @@ function fontPaths(fonts: string[]): { fontFiles: string[]; fontDirs: string[] }
 }
 
 export function svgToPng(svg: string, { scale = 2, fonts = [], systemFonts = true }: PngOptions = {}): Uint8Array {
-  if (!(scale > 0)) throw new Error('the PNG scale must be a number above 0');
+  if (!(scale > 0)) {
+    throw new Error('the PNG scale must be a number above 0');
+  }
   if (!resvg) {
     const { createRequire } = builtin<typeof import('node:module')>('node:module');
     try {

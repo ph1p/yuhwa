@@ -49,7 +49,9 @@ function watchDiagrams(): DevPlugin {
       // files outside the project root are not watched yet
       onTrack((files) => watcher.add(files));
       const changed = (file: string) => {
-        for (const page of pagesUsing(file)) watcher.emit('change', page);
+        for (const page of pagesUsing(file)) {
+          watcher.emit('change', page);
+        }
       };
       watcher.on('change', changed);
       watcher.on('add', changed);
@@ -69,11 +71,18 @@ export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
     hooks: {
       'astro:config:setup': ({ command, config, updateConfig, injectScript }: SetupParams) => {
         const processor = config?.markdown?.processor;
-        if (processor?.name === 'satteri') (processor.options.mdastPlugins ??= []).push(satteriYuhwa(docs));
-        else updateConfig({ markdown: { remarkPlugins: [[remarkYuhwa, docs]] } });
-        if (command === 'dev') updateConfig({ vite: { plugins: [watchDiagrams()] } });
+        if (processor?.name === 'satteri') {
+          (processor.options.mdastPlugins ??= []).push(satteriYuhwa(docs));
+        } else {
+          updateConfig({ markdown: { remarkPlugins: [[remarkYuhwa, docs]] } });
+        }
+        if (command === 'dev') {
+          updateConfig({ vite: { plugins: [watchDiagrams()] } });
+        }
         // `zoom: 'inline'` cannot go into MDX: load the client script instead
-        for (const m of clientImports(opts)) injectScript(m.endsWith('.css') ? 'page-ssr' : 'page', `import '${m}';`);
+        for (const m of clientImports(opts)) {
+          injectScript(m.endsWith('.css') ? 'page-ssr' : 'page', `import '${m}';`);
+        }
       },
     },
   };

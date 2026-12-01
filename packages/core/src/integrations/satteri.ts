@@ -47,16 +47,24 @@ export default function satteriYuhwa(opts: YuhwaDocsOptions = {}): (ctx: Factory
       name: 'yuhwa',
       options: { position: true },
       code(node, ctx) {
-        if (!wantsRender(node.lang, node.meta, opts.languages)) return;
+        if (!wantsRender(node.lang, node.meta, opts.languages)) {
+          return;
+        }
         const figure = renderBlock(node.value, node.meta, opts, { file: path, line: node.position?.start.line });
-        for (const f of figure.files) files.add(f);
+        for (const f of figure.files) {
+          files.add(f);
+        }
         rendered = true;
         // raw HTML keeps an inline SVG intact; braces in it are not MDX expressions
         ctx.replaceNode(node, { raw: figure.html, mdxExpressions: false });
       },
       after(root, ctx) {
-        if (path) trackPage(path, files);
-        if (rendered && opts.zoom === 'inline') ctx.appendChild(root, mdastElement('yuhwaZoom', zoomTag()));
+        if (path) {
+          trackPage(path, files);
+        }
+        if (rendered && opts.zoom === 'inline') {
+          ctx.appendChild(root, mdastElement('yuhwaZoom', zoomTag()));
+        }
       },
     };
   };

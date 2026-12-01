@@ -16,7 +16,9 @@ let client: LanguageClient | undefined;
 
 function serverOptions(context: vscode.ExtensionContext): ServerOptions {
   const path = vscode.workspace.getConfiguration('yuhwa').get<string>('server.path')?.trim();
-  if (path) return { command: path, args: ['--stdio'], transport: TransportKind.stdio };
+  if (path) {
+    return { command: path, args: ['--stdio'], transport: TransportKind.stdio };
+  }
   const module = context.asAbsolutePath('dist/server.mjs');
   return { run: { module, transport: TransportKind.ipc }, debug: { module, transport: TransportKind.ipc } };
 }
@@ -40,7 +42,9 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
 const markdownFormatter: vscode.DocumentFormattingEditProvider = {
   async provideDocumentFormattingEdits(doc, _options, token) {
     const c = client;
-    if (!c) return [];
+    if (!c) {
+      return [];
+    }
     const edits = await c.sendRequest<TextEdit[]>('yuhwa/formatMarkdown', { text: doc.getText() }, token);
     return c.protocol2CodeConverter.asTextEdits(edits);
   },
@@ -49,7 +53,9 @@ const markdownFormatter: vscode.DocumentFormattingEditProvider = {
 async function stop(): Promise<void> {
   const c = client;
   client = undefined;
-  if (c) await c.stop();
+  if (c) {
+    await c.stop();
+  }
 }
 
 async function restart(context: vscode.ExtensionContext): Promise<void> {
@@ -62,7 +68,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.languages.registerDocumentFormattingEditProvider({ language: 'markdown' }, markdownFormatter),
     vscode.commands.registerCommand('yuhwa.restartServer', () => restart(context)),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (e.affectsConfiguration('yuhwa.server.path')) await restart(context);
+      if (e.affectsConfiguration('yuhwa.server.path')) {
+        await restart(context);
+      }
     }),
   );
   await start(context);

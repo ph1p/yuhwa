@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "rules": {
+    "curly": "error",
     "no-unused-expressions": "off",
     "unicorn/no-new-array": "off"
   },

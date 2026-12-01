@@ -9,23 +9,32 @@
  */
 export function watchFigures(flag: string, attach: () => void): void {
   const w = window as unknown as Record<string, boolean>;
-  if (w[flag]) return;
+  if (w[flag]) {
+    return;
+  }
   w[flag] = true;
   let queued = false;
   const later = (): void => {
-    if (queued) return;
+    if (queued) {
+      return;
+    }
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
       attach();
     });
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, { once: true });
-  else attach();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attach, { once: true });
+  } else {
+    attach();
+  }
   addEventListener('load', later);
   addEventListener('pageshow', later);
   // only added elements can bring a new figure; skip text churn
   new MutationObserver((records) => {
-    if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1))) later();
+    if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1))) {
+      later();
+    }
   }).observe(document, { childList: true, subtree: true });
 }

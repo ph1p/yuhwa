@@ -38,9 +38,14 @@ function fileOf(env: any): string | undefined {
  * VuePress turns `env.importedFiles` into page dependencies.
  */
 function watchFiles(env: any, files: string[] = []): void {
-  if (!env || !files.length) return;
-  if (Array.isArray(env.includes)) env.includes.push(...files);
-  else if (env.filePath !== undefined || Array.isArray(env.importedFiles)) (env.importedFiles ??= []).push(...files);
+  if (!env || !files.length) {
+    return;
+  }
+  if (Array.isArray(env.includes)) {
+    env.includes.push(...files);
+  } else if (env.filePath !== undefined || Array.isArray(env.importedFiles)) {
+    (env.importedFiles ??= []).push(...files);
+  }
 }
 
 export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions = {}): void {
@@ -52,14 +57,18 @@ export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions =
     const meta = flags.join(' ');
     if (!wantsRender(lang, meta, languages)) {
       // drop the flags, and name the block `yuhwa` for the highlighter
-      if (lang && languages.includes(lang)) token.info = 'yuhwa';
+      if (lang && languages.includes(lang)) {
+        token.info = 'yuhwa';
+      }
       return fence(tokens, idx, options, env, self);
     }
     const file = fileOf(env);
     const { html, files } = renderBlock(token.content, meta, opts, { file, line: (token.map?.[0] ?? 0) + 1 });
     watchFiles(env, files);
     // the zoom script goes in once per page, after the first figure
-    if (opts.zoom !== 'inline' || !env || env.yuhwaZoom) return html;
+    if (opts.zoom !== 'inline' || !env || env.yuhwaZoom) {
+      return html;
+    }
     env.yuhwaZoom = true;
     return html + toHtml(zoomTag());
   };

@@ -83,7 +83,9 @@ export function wrapText(text: string, max: number, width: (s: string) => number
       if (line && width(next) > max) {
         out.push(line);
         line = word;
-      } else line = next;
+      } else {
+        line = next;
+      }
     }
     out.push(line);
   }
@@ -120,8 +122,12 @@ export function textBlock(
   const subLineHeight = linesHeight(subLines, subSize, 1.35);
   const iconSize = Math.round(fontSize * 1.6);
   let w = 0;
-  for (const l of lines) w = Math.max(w, labelW(l));
-  for (const l of subLines) w = Math.max(w, subW(l));
+  for (const l of lines) {
+    w = Math.max(w, labelW(l));
+  }
+  for (const l of subLines) {
+    w = Math.max(w, subW(l));
+  }
   let h = lines.length * lineHeight + subLines.length * subLineHeight + (subLines.length ? 3 : 0);
   if (icon) {
     h += iconSize + 4;
@@ -133,7 +139,9 @@ export function textBlock(
 /** Sizes of the diagram title and subtitle; null when there is neither. */
 export function titleBlock(d: Diagram, theme: Theme): { titleSize: number; subSize: number; h: number } | null {
   const { title, subtitle } = d.settings;
-  if (!title && !subtitle) return null;
+  if (!title && !subtitle) {
+    return null;
+  }
   const titleSize = theme.fontSize * 1.3;
   const subSize = theme.fontSize * 0.95;
   const h = (title ? titleSize * 1.3 : 0) + (subtitle ? subSize * 1.5 : 0) + 10;
@@ -168,7 +176,7 @@ interface VNode {
 /** mean relative position of each group across all layers: its place among its siblings */
 function groupRanks(layers: VNode[][]): Map<string, number> {
   const sum = new Map<string, [number, number]>();
-  for (const l of layers)
+  for (const l of layers) {
     l.forEach((v, i) => {
       for (const g of v.path) {
         const s = sum.get(g) ?? [0, 0];
@@ -177,6 +185,7 @@ function groupRanks(layers: VNode[][]): Map<string, number> {
         sum.set(g, s);
       }
     });
+  }
   return new Map([...sum].map(([g, [s, n]]) => [g, s / n]));
 }
 
@@ -193,24 +202,32 @@ function enforceGroupBands(layers: VNode[][], horiz: boolean, gap: number, sep: 
   const all = layers.flat();
   // one pass: each group's members, path from the root, rank span and parent
   const info = new Map<string, { members: VNode[]; gPath: string[]; r0: number; r1: number }>();
-  for (const v of all)
+  for (const v of all) {
     v.path.forEach((g, i) => {
       let x = info.get(g);
-      if (!x) info.set(g, (x = { members: [], gPath: v.path.slice(0, i + 1), r0: v.rank, r1: v.rank }));
+      if (!x) {
+        info.set(g, (x = { members: [], gPath: v.path.slice(0, i + 1), r0: v.rank, r1: v.rank }));
+      }
       x.members.push(v);
       x.r0 = Math.min(x.r0, v.rank);
       x.r1 = Math.max(x.r1, v.rank);
     });
+  }
   const groups = [...info.keys()];
-  if (!groups.length) return;
+  if (!groups.length) {
+    return;
+  }
   // first and last index of each group in each layer
   const extent = layers.map((l) => {
     const m = new Map<string, [number, number]>();
     l.forEach((v, i) => {
       for (const g of v.path) {
         const e = m.get(g);
-        if (e) e[1] = i;
-        else m.set(g, [i, i]);
+        if (e) {
+          e[1] = i;
+        } else {
+          m.set(g, [i, i]);
+        }
       }
     });
     return m;
@@ -221,7 +238,9 @@ function enforceGroupBands(layers: VNode[][], horiz: boolean, gap: number, sep: 
   const R = (g: string) => `\0R${g}`;
 
   const pos = new Map<string, number>(all.map((v) => [v.id, v.pos]));
-  for (const g of groups) pos.set(L(g), -Infinity).set(R(g), -Infinity);
+  for (const g of groups) {
+    pos.set(L(g), -Infinity).set(R(g), -Infinity);
+  }
   const out = new Map<string, [string, number][]>([...pos.keys()].map((k) => [k, []]));
   const indeg = new Map<string, number>([...pos.keys()].map((k) => [k, 0]));
   const add = (a: string, b: string, w: number) => {
@@ -229,7 +248,11 @@ function enforceGroupBands(layers: VNode[][], horiz: boolean, gap: number, sep: 
     indeg.set(b, indeg.get(b)! + 1);
   };
 
-  for (const l of layers) for (let i = 1; i < l.length; i++) add(l[i - 1].id, l[i].id, sep(l[i - 1], l[i]));
+  for (const l of layers) {
+    for (let i = 1; i < l.length; i++) {
+      add(l[i - 1].id, l[i].id, sep(l[i - 1], l[i]));
+    }
+  }
 
   for (const [g, { members, gPath, r0, r1 }] of info) {
     let lo = Infinity;
@@ -254,23 +277,34 @@ function enforceGroupBands(layers: VNode[][], horiz: boolean, gap: number, sep: 
       const l = layers[r];
       const here = extent[r].get(g);
       let split: [number, number];
-      if (here) split = [here[0] - 1, here[1] + 1];
-      else {
+      if (here) {
+        split = [here[0] - 1, here[1] + 1];
+      } else {
         // no member here: split the layer between "before" and "after"
         let lowS = 0;
         let highS = l.length;
         l.forEach((v, i) => {
           const s = fixedSide(v);
-          if (s === true) lowS = Math.max(lowS, i + 1);
-          if (s === false) highS = Math.min(highS, i);
+          if (s === true) {
+            lowS = Math.max(lowS, i + 1);
+          }
+          if (s === false) {
+            highS = Math.min(highS, i);
+          }
         });
         let s = lowS;
-        while (s < highS && l[s].pos < mid) s++;
+        while (s < highS && l[s].pos < mid) {
+          s++;
+        }
         split = [s - 1, s];
       }
       const [b, a] = split;
-      if (b >= 0) add(l[b].id, L(g), l[b].oExt / 2 + margin);
-      if (a < l.length) add(R(g), l[a].id, l[a].oExt / 2 + margin);
+      if (b >= 0) {
+        add(l[b].id, L(g), l[b].oExt / 2 + margin);
+      }
+      if (a < l.length) {
+        add(R(g), l[a].id, l[a].oExt / 2 + margin);
+      }
     }
   }
 
@@ -280,13 +314,17 @@ function enforceGroupBands(layers: VNode[][], horiz: boolean, gap: number, sep: 
     const p = x.gPath.slice(0, -1).join('\0');
     siblings.set(p, [...(siblings.get(p) ?? []), g]);
   }
-  for (const sib of siblings.values())
-    for (const g of sib)
+  for (const sib of siblings.values()) {
+    for (const g of sib) {
       for (const h of sib) {
         const [a, b] = [info.get(g)!, info.get(h)!];
-        if (rank.get(g)! >= rank.get(h)! || a.r1 < b.r0 || b.r1 < a.r0) continue;
+        if (rank.get(g)! >= rank.get(h)! || a.r1 < b.r0 || b.r1 < a.r0) {
+          continue;
+        }
         add(R(g), L(h), margin);
       }
+    }
+  }
 
   // longest path in topological order; on a cycle, release the least-blocked node
   const queue = [...indeg].filter(([, d]) => d === 0).map(([k]) => k);
@@ -295,20 +333,32 @@ function enforceGroupBands(layers: VNode[][], horiz: boolean, gap: number, sep: 
     if (!queue.length) {
       let pick = '';
       let best = Infinity;
-      for (const [k, d] of indeg) if (!done.has(k) && d < best) [pick, best] = [k, d];
+      for (const [k, d] of indeg) {
+        if (!done.has(k) && d < best) {
+          [pick, best] = [k, d];
+        }
+      }
       queue.push(pick);
     }
     const k = queue.pop()!;
-    if (done.has(k)) continue;
+    if (done.has(k)) {
+      continue;
+    }
     done.add(k);
     for (const [to, w] of out.get(k)!) {
-      if (done.has(to)) continue;
+      if (done.has(to)) {
+        continue;
+      }
       pos.set(to, Math.max(pos.get(to)!, pos.get(k)! + w));
       indeg.set(to, indeg.get(to)! - 1);
-      if (indeg.get(to) === 0) queue.push(to);
+      if (indeg.get(to) === 0) {
+        queue.push(to);
+      }
     }
   }
-  for (const v of all) v.pos = pos.get(v.id)!;
+  for (const v of all) {
+    v.pos = pos.get(v.id)!;
+  }
 }
 
 /** Diagram-level settings that override the theme (background, font, grid, ...). */
@@ -318,12 +368,20 @@ function applySettings(base: Theme, s: Record<string, string>): Theme {
   if (bg) {
     t.background = s.background === 'none' || s.background === 'transparent' ? 'none' : bg;
     // label chips blend into the page when the theme used the page colour for them
-    if (base.edge.labelBg === base.background && t.background !== 'none') t.edge = { ...base.edge, labelBg: bg };
+    if (base.edge.labelBg === base.background && t.background !== 'none') {
+      t.edge = { ...base.edge, labelBg: bg };
+    }
   }
-  if (s.font) ({ font: t.font, mono: t.mono } = fontStack(s.font));
+  if (s.font) {
+    ({ font: t.font, mono: t.mono } = fontStack(s.font));
+  }
   const accent = resolveColor(s.accent, base, base.dark ? 400 : 600);
-  if (accent) t.accent = accent;
-  if (s['font-size'] && Number.isFinite(parseFloat(s['font-size']))) t.fontSize = parseFloat(s['font-size']);
+  if (accent) {
+    t.accent = accent;
+  }
+  if (s['font-size'] && Number.isFinite(parseFloat(s['font-size']))) {
+    t.fontSize = parseFloat(s['font-size']);
+  }
   if (s.grid !== undefined) {
     t.grid = !bool(s.grid, true)
       ? null
@@ -331,8 +389,11 @@ function applySettings(base: Theme, s: Record<string, string>): Theme {
         ? (base.grid ?? (base.dark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.05)'))
         : (resolveColor(s.grid, base, base.dark ? 800 : 200) ?? base.grid);
   }
-  if (!bool(s.shadow, true)) t.shadow = null;
-  else if (s.shadow !== undefined && !t.shadow) t.shadow = base.dark ? 'rgba(0,0,0,.5)' : 'rgba(15,23,42,.12)';
+  if (!bool(s.shadow, true)) {
+    t.shadow = null;
+  } else if (s.shadow !== undefined && !t.shadow) {
+    t.shadow = base.dark ? 'rgba(0,0,0,.5)' : 'rgba(15,23,42,.12)';
+  }
   return withEdgeInk(t, s);
 }
 
@@ -403,7 +464,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
         measure,
       );
       sz = { w: tb.card.w, h: tb.card.h };
-    } else sz = sizeForShape(shape, tb.w, tb.h);
+    } else {
+      sz = sizeForShape(shape, tb.w, tb.h);
+    }
     blocks.set(n.id, tb);
     const o = d.layout.nodes[n.id];
     // even sizes keep centres (and so edge ports) on whole pixels
@@ -416,8 +479,12 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const ids = [...nodes.keys()];
   const rankEdges: RankEdge[] = [];
   d.edges.forEach((e, idx) => {
-    if (e.from === e.to || !nodes.has(e.from) || !nodes.has(e.to)) return;
-    if (e.props.constraint === 'false') return;
+    if (e.from === e.to || !nodes.has(e.from) || !nodes.has(e.to)) {
+      return;
+    }
+    if (e.props.constraint === 'false') {
+      return;
+    }
     // `length: 3` keeps the ends at least 3 ranks apart
     const len = Math.max(1, Math.min(12, Math.round(num(e.props.length, 1))));
     rankEdges.push({ from: e.from, to: e.to, idx, reversed: false, len });
@@ -432,27 +499,34 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const sameRank = [...(d.layout.ranks ?? []), ...placed.same]
     .map((set) => set.filter((id) => nodes.has(id)))
     .filter((set) => set.length > 1);
-  if (sameRank.length) alignRanks(rank, rankEdges, sameRank);
+  if (sameRank.length) {
+    alignRanks(rank, rankEdges, sameRank);
+  }
   // a node tied in only by constraint:false edges (a note, a legend) sits in
   // its partner's rank, next to it, instead of drifting to rank 0
   const ranked = new Set(rankEdges.flatMap((e) => [e.from, e.to]));
   const attach = new Map<string, [string, number]>();
   for (const e of d.edges) {
-    if (e.props.constraint !== 'false' || !nodes.has(e.from) || !nodes.has(e.to)) continue;
+    if (e.props.constraint !== 'false' || !nodes.has(e.from) || !nodes.has(e.to)) {
+      continue;
+    }
     for (const [loose, anchor] of [
       [e.from, e.to],
       [e.to, e.from],
-    ])
+    ]) {
       if (!ranked.has(loose) && ranked.has(anchor) && !attach.has(loose)) {
         attach.set(loose, [anchor, 1]);
         rank.set(loose, rank.get(anchor)!);
       }
+    }
   }
   // `below: a` in a left-to-right diagram: same rank as a, right after it
   if (placed.order.size) {
     // the `rank` sets again, so pushing these along cannot split them
     alignRanks(rank, rankEdges, [...sameRank, ...[...placed.order].map(([id, [anchor]]) => [id, anchor])]);
-    for (const [id, a] of placed.order) attach.set(id, a);
+    for (const [id, a] of placed.order) {
+      attach.set(id, a);
+    }
   }
   checkPlacements(d, placed, rank);
 
@@ -489,7 +563,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const pu = vnodes.get(u)!.path;
     const pv = vnodes.get(v)!.path;
     const common: string[] = [];
-    for (let i = 0; i < Math.min(pu.length, pv.length) && pu[i] === pv[i]; i++) common.push(pu[i]);
+    for (let i = 0; i < Math.min(pu.length, pv.length) && pu[i] === pv[i]; i++) {
+      common.push(pu[i]);
+    }
     let prev = u;
     const chain: string[] = [];
     for (let r = ru + 1; r < rv; r++) {
@@ -505,7 +581,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
 
   const maxRank = Math.max(0, ...[...vnodes.values()].map((v) => v.rank));
   const layers: VNode[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (const v of vnodes.values()) layers[v.rank].push(v);
+  for (const v of vnodes.values()) {
+    layers[v.rank].push(v);
+  }
 
   const preds = new Map<string, [string, number][]>();
   const succs = new Map<string, [string, number][]>();
@@ -523,18 +601,24 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   // ---- order-axis coordinates ----------------------------------------------
   const sepOf = (a: VNode, b: VNode): number => {
     let c = 0;
-    while (c < a.path.length && c < b.path.length && a.path[c] === b.path[c]) c++;
+    while (c < a.path.length && c < b.path.length && a.path[c] === b.path[c]) {
+      c++;
+    }
     const leave = a.path.length - c;
     const enter = b.path.length - c;
     let extra = (leave + enter) * GROUP_PAD + (leave + enter > 0 ? 10 : 0);
-    if (horiz) extra += enter * GROUP_HEADER;
+    if (horiz) {
+      extra += enter * GROUP_HEADER;
+    }
     const g = !a.real && !b.real ? 14 : !a.real || !b.real ? gap * 0.6 : gap;
     return (a.oExt + b.oExt) / 2 + g + extra;
   };
   for (const layer of layers) {
     let p = 0;
     layer.forEach((v, i) => {
-      if (i > 0) p += sepOf(layer[i - 1], v);
+      if (i > 0) {
+        p += sepOf(layer[i - 1], v);
+      }
       v.pos = p;
     });
   }
@@ -543,7 +627,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const widest = Math.max(...layers.map(span));
   for (const l of layers) {
     const off = (widest - span(l)) / 2;
-    for (const v of l) v.pos += off;
+    for (const v of l) {
+      v.pos += off;
+    }
   }
   // the order is fixed from here on: resolve neighbours and separations once
   const toNb = (es: [string, number][]): [VNode, number][] => es.map(([id, w]) => [vnodes.get(id)!, w]);
@@ -563,7 +649,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const nbs = mode === 'down' ? predNb : mode === 'up' ? succNb : bothNb;
     for (const r of mode === 'up' ? reversed : forward) {
       const layer = layers[r];
-      if (!layer.length) continue;
+      if (!layer.length) {
+        continue;
+      }
       const desired: number[] = [];
       const weights: number[] = [];
       for (const v of layer) {
@@ -587,9 +675,13 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const thick = layers.map((l) => Math.max(0, ...l.filter((v) => v.real).map((v) => v.rExt)));
   const labelRoom = new Array(layers.length).fill(0);
   d.edges.forEach((e) => {
-    if (!e.label || !rank.has(e.from) || !rank.has(e.to)) return;
+    if (!e.label || !rank.has(e.from) || !rank.has(e.to)) {
+      return;
+    }
     const r = Math.min(rank.get(e.from)!, rank.get(e.to)!);
-    if (Math.abs(rank.get(e.from)! - rank.get(e.to)!) !== 1) return;
+    if (Math.abs(rank.get(e.from)! - rank.get(e.to)!) !== 1) {
+      return;
+    }
     const font = edgeFont(effectiveProps(d, e), theme);
     const lines = e.label.split('\n');
     const ext = horiz
@@ -618,7 +710,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     }
   };
   for (const v of vnodes.values()) {
-    if (!v.real) continue;
+    if (!v.real) {
+      continue;
+    }
     const n = nodes.get(v.id)!;
     const c = toXY(rankPos[v.rank], v.pos);
     n.x = c.x - n.w / 2;
@@ -650,11 +744,12 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       n.x = Math.round(n.x + ox);
       n.y = Math.round(n.y + oy);
     }
-    for (const pts of dummyPts.values())
+    for (const pts of dummyPts.values()) {
       for (const p of pts) {
         p.x = Math.round(p.x + ox);
         p.y = Math.round(p.y + oy);
       }
+    }
   }
 
   // ---- max-width: wrap the ranks into rows -----------------------------------
@@ -664,11 +759,12 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const pins = [...nodes.keys()].some((id) => d.layout.nodes[id]?.x !== undefined);
   if (maxW > 0 && horiz && nodes.size && !pins) {
     const dummyRank = new Map<number, number[]>();
-    for (const [idx, chain] of chains)
+    for (const [idx, chain] of chains) {
       dummyRank.set(
         idx,
         chain.map((id) => vnodes.get(id)!.rank),
       );
+    }
     wrapRows(d, nodes, rank, dummyPts, dummyRank, channels, { maxW, dir, rankGap: baseRankGap });
   }
 
@@ -681,7 +777,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
 
   // ---- edges ---------------------------------------------------------------
   const dummyVia = new Map<string, Point[]>();
-  if (!anyPinned) d.edges.forEach((e, idx) => dummyPts.has(idx) && dummyVia.set(e.key, dummyPts.get(idx)!));
+  if (!anyPinned) {
+    d.edges.forEach((e, idx) => dummyPts.has(idx) && dummyVia.set(e.key, dummyPts.get(idx)!));
+  }
   const edges = routeEdges(d, nodes, {
     theme,
     measure,
@@ -698,11 +796,17 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
 
   // ---- edges to and from panels: routed once the panels have their place ---
   const linkPanels = (panels: LaidPanel[]): LaidEdge[] => {
-    if (!panels.length) return [];
+    if (!panels.length) {
+      return [];
+    }
     const linked = d.edges.filter((e) => !nodes.has(e.from) || !nodes.has(e.to));
-    if (!linked.length) return [];
+    if (!linked.length) {
+      return [];
+    }
     const ends = new Map<string, EdgeEnd>(nodes);
-    for (const p of panels) ends.set(p.decl.id, { ...p.box, id: p.decl.id, shape: 'box' });
+    for (const p of panels) {
+      ends.set(p.decl.id, { ...p.box, id: p.decl.id, shape: 'box' });
+    }
     return routeEdges({ ...d, edges: linked }, ends, {
       theme,
       measure,
@@ -719,7 +823,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   edges.push(...linkPanels(panels));
   const { bounds, decor } = computeBounds(extent(nodes, groups, edges, panels), d, theme, measure);
   const L: Layout = { nodes, groups, edges, bounds, direction: dir, theme, blocks, decor, panels };
-  for (const hook of AFTER_LAYOUT) hook(L, d);
+  for (const hook of AFTER_LAYOUT) {
+    hook(L, d);
+  }
   return L;
 }
 
@@ -756,15 +862,22 @@ function wrapRows(
   // no cut between r and r+1 when a group has members on both sides
   const joined = new Array(maxRank + 1).fill(false);
   const span = new Map<string, [number, number]>();
-  for (const n of nodes.values())
+  for (const n of nodes.values()) {
     for (const g of groupPath(d, n.decl.group)) {
       const r = rank.get(n.id)!;
       const sp = span.get(g) ?? [r, r];
       span.set(g, [Math.min(sp[0], r), Math.max(sp[1], r)]);
     }
-  for (const [r0, r1] of span.values()) for (let r = r0; r < r1; r++) joined[r] = true;
+  }
+  for (const [r0, r1] of span.values()) {
+    for (let r = r0; r < r1; r++) {
+      joined[r] = true;
+    }
+  }
   const byRank: Box[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (const n of nodes.values()) byRank[rank.get(n.id)!].push(outer.get(n.id)!);
+  for (const n of nodes.values()) {
+    byRank[rank.get(n.id)!].push(outer.get(n.id)!);
+  }
   const ext = (bs: Box[]) => ({
     x0: Math.min(...bs.map((b) => b.x)),
     x1: Math.max(...bs.map((b) => b.x + b.w)),
@@ -772,7 +885,9 @@ function wrapRows(
     y1: Math.max(...bs.map((b) => b.y + b.h)),
   });
   const all = ext([...outer.values()]);
-  if (all.x1 - all.x0 + 2 * pad <= o.maxW) return;
+  if (all.x1 - all.x0 + 2 * pad <= o.maxW) {
+    return;
+  }
   // room for the channels at both ends of a row, where edges to other rows turn
   const room = Math.min(o.rankGap / 2, 36);
   // blocks of ranks that must stay together, packed greedily into rows
@@ -782,7 +897,9 @@ function wrapRows(
   let r = 0;
   while (r <= maxRank) {
     let end = r;
-    while (end < maxRank && joined[end]) end++;
+    while (end < maxRank && joined[end]) {
+      end++;
+    }
     const block = byRank.slice(r, end + 1).flat();
     const next = [...rowBoxes, ...block];
     if (rowBoxes.length && block.length) {
@@ -793,10 +910,14 @@ function wrapRows(
       }
     }
     rowBoxes.push(...block);
-    for (let k = r; k <= end; k++) rowOf[k] = row;
+    for (let k = r; k <= end; k++) {
+      rowOf[k] = row;
+    }
     r = end + 1;
   }
-  if (row === 0) return;
+  if (row === 0) {
+    return;
+  }
   // shift each row to the start of the flow and below the previous one
   const rows = Array.from({ length: row + 1 }, (_, k) => ext(byRank.filter((_, rr) => rowOf[rr] === k).flat()));
   const shift: Point[] = [];
@@ -829,21 +950,27 @@ function wrapRows(
     const b = rankBox[rr]!;
     const edge = fwd * side > 0 ? b.x1 : b.x0;
     const nb = rankBox[rr + side];
-    if (nb && rowOf[rr + side] === rowOf[rr]) return (edge + (fwd * side > 0 ? nb.x0 : nb.x1)) / 2;
+    if (nb && rowOf[rr + side] === rowOf[rr]) {
+      return (edge + (fwd * side > 0 ? nb.x0 : nb.x1)) / 2;
+    }
     return edge + fwd * side * room;
   };
   d.edges.forEach((e, idx) => {
-    if (!nodes.has(e.from) || !nodes.has(e.to) || e.from === e.to) return;
+    if (!nodes.has(e.from) || !nodes.has(e.to) || e.from === e.to) {
+      return;
+    }
     const [ra, rb] = [rowOfNode(e.from), rowOfNode(e.to)];
     if (ra === rb) {
       const s = shift[ra];
       const pts = dummyPts.get(idx);
-      if (pts && dummyRank.get(idx)!.every((rr) => rowOf[rr] === ra))
+      if (pts && dummyRank.get(idx)!.every((rr) => rowOf[rr] === ra)) {
         for (const p of pts) {
           p.x += s.x;
           p.y += s.y;
         }
-      else dummyPts.delete(idx);
+      } else {
+        dummyPts.delete(idx);
+      }
       return;
     }
     const a = nodes.get(e.from)!;
@@ -880,18 +1007,32 @@ interface RankEdge {
  */
 function checkPlacements(d: Diagram, placed: ReturnType<typeof placements>, rank: Map<string, number>): void {
   const bad: [string, string][] = [];
-  for (const e of placed.edges)
-    if (rank.get(e.to)! <= rank.get(e.from)!) bad.push([e.byNode!, e.from === e.byNode ? e.to : e.from]);
-  for (const [id, [anchor]] of placed.order) if (rank.get(id) !== rank.get(anchor)) bad.push([id, anchor]);
-  for (const [id, anchor] of placed.same) if (rank.get(id) !== rank.get(anchor)) bad.push([id, anchor]);
+  for (const e of placed.edges) {
+    if (rank.get(e.to)! <= rank.get(e.from)!) {
+      bad.push([e.byNode!, e.from === e.byNode ? e.to : e.from]);
+    }
+  }
+  for (const [id, [anchor]] of placed.order) {
+    if (rank.get(id) !== rank.get(anchor)) {
+      bad.push([id, anchor]);
+    }
+  }
+  for (const [id, anchor] of placed.same) {
+    if (rank.get(id) !== rank.get(anchor)) {
+      bad.push([id, anchor]);
+    }
+  }
   for (const [id, anchor] of bad) {
     const n = d.nodes.get(id)!;
     const key = placementOf(effectiveProps(d, n))?.[0];
-    if (!n.ref || !key) continue;
+    if (!n.ref || !key) {
+      continue;
+    }
     const line = propLine(n, key)! + 1;
     const message = `${id} [${key}: ${anchor}] cannot be met: the edges between them run the other way, and the edges win`;
-    if (!d.diagnostics.some((x) => x.line === line && x.message === message))
+    if (!d.diagnostics.some((x) => x.line === line && x.message === message)) {
       d.diagnostics.push({ line, message, severity: 'warning' });
+    }
   }
 }
 
@@ -916,15 +1057,25 @@ function placements(
   const back = { right: 'left-of', left: 'right-of', down: 'above', up: 'below' }[dir];
   for (const n of nodes.values()) {
     const p = placementOf(effectiveProps(d, n.decl));
-    if (!p) continue;
+    if (!p) {
+      continue;
+    }
     const [key, anchor] = p;
-    if (anchor === n.id || !nodes.has(anchor)) continue;
+    if (anchor === n.id || !nodes.has(anchor)) {
+      continue;
+    }
     const edge = { idx: -1, reversed: false, len: 1, hidden: true, byNode: n.id };
-    if (key === forward) edges.push({ from: anchor, to: n.id, ...edge });
-    else if (key === back) edges.push({ from: n.id, to: anchor, ...edge });
-    else if (key === 'rank') same.push([n.id, anchor]);
+    if (key === forward) {
+      edges.push({ from: anchor, to: n.id, ...edge });
+    } else if (key === back) {
+      edges.push({ from: n.id, to: anchor, ...edge });
+    } else if (key === 'rank') {
+      same.push([n.id, anchor]);
+    }
     // the order axis runs down (left-to-right diagrams) or right (top-to-bottom ones)
-    else order.set(n.id, [anchor, key === (horiz ? 'below' : 'right-of') ? 1 : -1]);
+    else {
+      order.set(n.id, [anchor, key === (horiz ? 'below' : 'right-of') ? 1 : -1]);
+    }
   }
   return { edges, order, same };
 }
@@ -941,22 +1092,27 @@ function alignRanks(rank: Map<string, number>, edges: RankEdge[], sets: string[]
     let changed = false;
     for (const s of sets) {
       const r = Math.max(...s.map((id) => rank.get(id)!));
-      for (const id of s)
+      for (const id of s) {
         if (rank.get(id) !== r) {
           rank.set(id, r);
           changed = true;
         }
+      }
     }
     for (const e of edges) {
       const [u, v] = e.reversed ? [e.to, e.from] : [e.from, e.to];
-      if (setOf.has(u) && setOf.get(u) === setOf.get(v)) continue;
+      if (setOf.has(u) && setOf.get(u) === setOf.get(v)) {
+        continue;
+      }
       const need = rank.get(u)! + (e.len ?? 1);
       if (rank.get(v)! < need) {
         rank.set(v, need);
         changed = true;
       }
     }
-    if (!changed) return;
+    if (!changed) {
+      return;
+    }
   }
 }
 
@@ -967,8 +1123,12 @@ export const GRID = 12;
 
 function breakCycles(ids: string[], edges: { from: string; to: string; reversed: boolean }[]) {
   const out = new Map<string, typeof edges>();
-  for (const id of ids) out.set(id, []);
-  for (const e of edges) out.get(e.from)!.push(e);
+  for (const id of ids) {
+    out.set(id, []);
+  }
+  for (const e of edges) {
+    out.get(e.from)!.push(e);
+  }
   const state = new Map<string, number>(); // 1 = on stack, 2 = done
   const visit = (start: string) => {
     const stack: [string, number][] = [[start, 0]];
@@ -983,14 +1143,19 @@ function breakCycles(ids: string[], edges: { from: string; to: string; reversed:
       }
       const e = list[top[1]++];
       const s = state.get(e.to);
-      if (s === 1) e.reversed = true;
-      else if (!s) {
+      if (s === 1) {
+        e.reversed = true;
+      } else if (!s) {
         state.set(e.to, 1);
         stack.push([e.to, 0]);
       }
     }
   };
-  for (const id of ids) if (!state.get(id)) visit(id);
+  for (const id of ids) {
+    if (!state.get(id)) {
+      visit(id);
+    }
+  }
 }
 
 function assignRanks(ids: string[], edges: RankEdge[]): Map<string, number> {
@@ -1011,22 +1176,32 @@ function assignRanks(ids: string[], edges: RankEdge[]): Map<string, number> {
   const rank = new Map<string, number>();
   const queue = ids.filter((id) => indeg.get(id) === 0);
   const topo: string[] = [];
-  for (const id of queue) rank.set(id, 0);
+  for (const id of queue) {
+    rank.set(id, 0);
+  }
   while (queue.length) {
     const u = queue.shift()!;
     topo.push(u);
     for (const [v, len] of out.get(u)!) {
       rank.set(v, Math.max(rank.get(v) ?? 0, rank.get(u)! + len));
       indeg.set(v, indeg.get(v)! - 1);
-      if (indeg.get(v) === 0) queue.push(v);
+      if (indeg.get(v) === 0) {
+        queue.push(v);
+      }
     }
   }
-  for (const id of ids) if (!rank.has(id)) rank.set(id, 0);
+  for (const id of ids) {
+    if (!rank.has(id)) {
+      rank.set(id, 0);
+    }
+  }
   // pull source nodes towards their successors to avoid long edges
   for (let i = topo.length - 1; i >= 0; i--) {
     const u = topo[i];
     const o = out.get(u)!;
-    if (!o.length || inc.get(u)!.length) continue;
+    if (!o.length || inc.get(u)!.length) {
+      continue;
+    }
     rank.set(u, Math.max(0, Math.min(...o.map(([v, len]) => rank.get(v)! - len))));
   }
   return rank;
@@ -1041,11 +1216,12 @@ function orderLayers(
   // this loop runs 24 sweeps over every layer: work on dense indices and
   // typed arrays rather than string-keyed maps
   const uid = new Map<string, number>();
-  for (const l of layers)
+  for (const l of layers) {
     for (const v of l) {
       v.u = uid.size;
       uid.set(v.id, v.u);
     }
+  }
   const n = uid.size;
   const predU: number[][] = new Array(n);
   const succU: number[][] = new Array(n);
@@ -1063,12 +1239,19 @@ function orderLayers(
   for (const [loose, [anchor, side]] of attach) {
     const lu = uid.get(loose);
     const au = uid.get(anchor);
-    if (lu !== undefined && au !== undefined) pins.push([lu, au, side]);
+    if (lu !== undefined && au !== undefined) {
+      pins.push([lu, au, side]);
+    }
   }
   /** attached nodes ride right after (or before) their partner; repeat so chains follow */
   const pin = (r: number) => {
-    for (let pass = 0; pass < Math.min(attach.size, 8); pass++)
-      for (const [lu, au, side] of pins) if (layerOf[lu] === r && layerOf[au] === r) bary[lu] = bary[au] + side * 0.001;
+    for (let pass = 0; pass < Math.min(attach.size, 8); pass++) {
+      for (const [lu, au, side] of pins) {
+        if (layerOf[lu] === r && layerOf[au] === r) {
+          bary[lu] = bary[au] + side * 0.001;
+        }
+      }
+    }
   };
 
   // initial: keep declaration order but cluster groups
@@ -1090,14 +1273,22 @@ function orderLayers(
       let seen = 0;
       for (const v of layers[r]) {
         const ts = succU[v.u].map((w) => index[w]);
-        if (ts.length > 1) ts.sort((a, b) => a - b);
+        if (ts.length > 1) {
+          ts.sort((a, b) => a - b);
+        }
         // edges sharing a source never cross: count them all before adding any
         for (const t of ts) {
           let le = 0;
-          for (let i = t + 1; i > 0; i -= i & -i) le += tree[i];
+          for (let i = t + 1; i > 0; i -= i & -i) {
+            le += tree[i];
+          }
           c += seen - le;
         }
-        for (const t of ts) for (let i = t + 1; i <= size; i += i & -i) tree[i]++;
+        for (const t of ts) {
+          for (let i = t + 1; i <= size; i += i & -i) {
+            tree[i]++;
+          }
+        }
         seen += ts.length;
       }
     }
@@ -1114,7 +1305,9 @@ function orderLayers(
       for (const v of layer) {
         const nb = nbs[v.u];
         let s = 0;
-        for (const w of nb) s += index[w];
+        for (const w of nb) {
+          s += index[w];
+        }
         bary[v.u] = nb.length ? s / nb.length : index[v.u];
       }
       pin(r);
@@ -1140,7 +1333,9 @@ function orderLayers(
  */
 function alignGroupOrder(layers: VNode[][]) {
   const ranks = groupRanks(layers);
-  if (!ranks.size) return;
+  if (!ranks.size) {
+    return;
+  }
   const rank = (g: string) => ranks.get(g)!;
   const reorder = (seg: VNode[], depth: number): VNode[] => {
     // split into entities: a run of nodes sharing path[depth], or one loose node
@@ -1148,15 +1343,20 @@ function alignGroupOrder(layers: VNode[][]) {
     for (const v of seg) {
       const g = v.path[depth];
       const last = ents[ents.length - 1];
-      if (g !== undefined && last?.g === g) last.nodes.push(v);
-      else ents.push({ g, nodes: [v] });
+      if (g !== undefined && last?.g === g) {
+        last.nodes.push(v);
+      } else {
+        ents.push({ g, nodes: [v] });
+      }
     }
     const slots = ents.map((e, i) => (e.g !== undefined ? i : -1)).filter((i) => i >= 0);
     const sorted = slots.map((i) => ents[i]).sort((a, b) => rank(a.g!) - rank(b.g!));
     slots.forEach((slot, k) => (ents[slot] = sorted[k]));
     return ents.flatMap((e) => (e.g !== undefined ? reorder(e.nodes, depth + 1) : e.nodes));
   };
-  for (let r = 0; r < layers.length; r++) layers[r] = reorder(layers[r], 0);
+  for (let r = 0; r < layers.length; r++) {
+    layers[r] = reorder(layers[r], 0);
+  }
 }
 
 /** Sort a layer by barycentre (indexed by `VNode.u`) while keeping members of each group contiguous. */
@@ -1170,14 +1370,17 @@ function sortLayer(layer: VNode[], bary: Float64Array) {
   }
   const groupAvg = new Map<string, number>();
   const sums = new Map<string, [number, number]>();
-  for (const v of layer)
+  for (const v of layer) {
     for (const g of v.path) {
       const s = sums.get(g) ?? [0, 0];
       s[0] += bary[v.u];
       s[1]++;
       sums.set(g, s);
     }
-  for (const [g, [s, c]] of sums) groupAvg.set(g, s / c);
+  }
+  for (const [g, [s, c]] of sums) {
+    groupAvg.set(g, s / c);
+  }
   const keyed = layer.map((v, orig) => ({
     v,
     orig,
@@ -1187,10 +1390,14 @@ function sortLayer(layer: VNode[], bary: Float64Array) {
   keyed.sort((ka, kb) => {
     const n = Math.max(ka.ent.length, kb.ent.length);
     for (let i = 0; i < n; i++) {
-      if (ka.ent[i] === kb.ent[i]) continue;
+      if (ka.ent[i] === kb.ent[i]) {
+        continue;
+      }
       const va = ka.val[i] ?? 0;
       const vb = kb.val[i] ?? 0;
-      if (va !== vb) return va - vb;
+      if (va !== vb) {
+        return va - vb;
+      }
       // tie: keep stable by first appearance of the entity
       return ka.orig - kb.orig;
     }
@@ -1206,19 +1413,27 @@ function sortLayer(layer: VNode[], bary: Float64Array) {
 export function isotonic(d: number[], w: number[], seps: number[]): number[] {
   const n = d.length;
   const S = new Array(n).fill(0);
-  for (let i = 1; i < n; i++) S[i] = S[i - 1] + seps[i - 1];
+  for (let i = 1; i < n; i++) {
+    S[i] = S[i - 1] + seps[i - 1];
+  }
   const blocks: { sum: number; w: number; start: number; end: number }[] = [];
   for (let i = 0; i < n; i++) {
     blocks.push({ sum: (d[i] - S[i]) * w[i], w: w[i], start: i, end: i });
     while (blocks.length > 1) {
       const b = blocks[blocks.length - 1];
       const a = blocks[blocks.length - 2];
-      if (a.sum / a.w <= b.sum / b.w) break;
+      if (a.sum / a.w <= b.sum / b.w) {
+        break;
+      }
       blocks.splice(blocks.length - 2, 2, { sum: a.sum + b.sum, w: a.w + b.w, start: a.start, end: b.end });
     }
   }
   const out = new Array(n);
-  for (const b of blocks) for (let i = b.start; i <= b.end; i++) out[i] = b.sum / b.w + S[i];
+  for (const b of blocks) {
+    for (let i = b.start; i <= b.end; i++) {
+      out[i] = b.sum / b.w + S[i];
+    }
+  }
   return out;
 }
 
@@ -1232,7 +1447,9 @@ function applyOverrides(d: Diagram, nodes: Map<string, LaidNode>, horiz: boolean
   let count = 0;
   for (const n of nodes.values()) {
     const o = d.layout.nodes[n.id];
-    if (o?.x === undefined || o.y === undefined) continue;
+    if (o?.x === undefined || o.y === undefined) {
+      continue;
+    }
     dx += o.x - n.x;
     dy += o.y - n.y;
     count++;
@@ -1240,20 +1457,29 @@ function applyOverrides(d: Diagram, nodes: Map<string, LaidNode>, horiz: boolean
     n.y = o.y;
     n.pinned = true;
   }
-  if (!count || count === nodes.size) return;
+  if (!count || count === nodes.size) {
+    return;
+  }
   // move un-pinned nodes along with the pinned ones, then push them out of the way
   dx = Math.round(dx / count);
   dy = Math.round(dy / count);
   const placed: Box[] = [...nodes.values()].filter((n) => n.pinned);
   for (const n of nodes.values()) {
-    if (n.pinned) continue;
+    if (n.pinned) {
+      continue;
+    }
     n.x += dx;
     n.y += dy;
     for (let guard = 0; guard < 200; guard++) {
       const hit = placed.find((p) => overlaps(n, p, gap / 2));
-      if (!hit) break;
-      if (horiz) n.y = hit.y + hit.h + gap;
-      else n.x = hit.x + hit.w + gap;
+      if (!hit) {
+        break;
+      }
+      if (horiz) {
+        n.y = hit.y + hit.h + gap;
+      } else {
+        n.x = hit.x + hit.w + gap;
+      }
     }
     placed.push(n);
   }
@@ -1308,11 +1534,15 @@ function fitGroupHead(
   measure: Measure,
 ): { lines: string[]; header: number; lineHeight: number } | undefined {
   const g = d.groups.get(gid)!;
-  if (!g.label) return;
+  if (!g.label) {
+    return;
+  }
   const head = groupHeadText(g, theme, measure);
   const labelW = Math.max(...head.text.split('\n').map(head.width));
   const need = 2 * HEAD_INSET + labelW + (head.meta ? head.meta + META_GAP : 0);
-  if (need <= box.w && !head.text.includes('\n')) return;
+  if (need <= box.w && !head.text.includes('\n')) {
+    return;
+  }
   if (need > box.w) {
     // the free strip left and right of the group, at the group's height
     const inside = (gr: string | undefined) => groupPath(d, gr).includes(gid);
@@ -1322,20 +1552,35 @@ function fitGroupHead(
     const own = groupPath(d, gid);
     const padded = (b: Box, path: string[], self: number) => {
       let c = 0;
-      while (c < path.length && path[c] === own[c]) c++;
+      while (c < path.length && path[c] === own[c]) {
+        c++;
+      }
       const pad = (path.length - self - c + own.length - 1 - c) * GROUP_PAD;
       others.push({ x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad });
     };
-    for (const n of nodes.values()) if (!inside(n.decl.group)) padded(n, groupPath(d, n.decl.group), 0);
+    for (const n of nodes.values()) {
+      if (!inside(n.decl.group)) {
+        padded(n, groupPath(d, n.decl.group), 0);
+      }
+    }
     // a laid group's box already holds its own padding
-    for (const [cid, b] of laid) if (!inside(cid) && !own.includes(cid)) padded(b, groupPath(d, cid), 1);
+    for (const [cid, b] of laid) {
+      if (!inside(cid) && !own.includes(cid)) {
+        padded(b, groupPath(d, cid), 1);
+      }
+    }
     const m = GROUP_PAD / 2;
     let lo = -Infinity;
     let hi = Infinity;
     for (const o of others) {
-      if (o.y >= box.y + box.h + m || o.y + o.h <= box.y - m) continue;
-      if (o.x + o.w <= box.x + 1) lo = Math.max(lo, o.x + o.w + m);
-      else if (o.x >= box.x + box.w - 1) hi = Math.min(hi, o.x - m);
+      if (o.y >= box.y + box.h + m || o.y + o.h <= box.y - m) {
+        continue;
+      }
+      if (o.x + o.w <= box.x + 1) {
+        lo = Math.max(lo, o.x + o.w + m);
+      } else if (o.x >= box.x + box.w - 1) {
+        hi = Math.min(hi, o.x - m);
+      }
     }
     const extra = need - box.w;
     const right = Math.max(0, Math.min(extra, hi - box.x - box.w));
@@ -1345,7 +1590,9 @@ function fitGroupHead(
   }
   const room = box.w - 2 * HEAD_INSET - (head.meta ? head.meta + META_GAP : 0);
   const wrapped = wrapText(head.text, Math.max(room, 40), head.width);
-  if (wrapped.length === 1) return;
+  if (wrapped.length === 1) {
+    return;
+  }
   const grow = (wrapped.length - 1) * head.lineHeight;
   box.y -= grow;
   box.h += grow;
@@ -1359,9 +1606,19 @@ function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, me
   const out: LaidGroup[] = [];
   for (const gid of ids) {
     const members: Box[] = [];
-    for (const n of nodes.values()) if (n.decl.group === gid) members.push(n);
-    for (const [cid, b] of boxes) if (d.groups.get(cid)!.parent === gid) members.push(b);
-    if (!members.length) continue;
+    for (const n of nodes.values()) {
+      if (n.decl.group === gid) {
+        members.push(n);
+      }
+    }
+    for (const [cid, b] of boxes) {
+      if (d.groups.get(cid)!.parent === gid) {
+        members.push(b);
+      }
+    }
+    if (!members.length) {
+      continue;
+    }
     const x0 = Math.min(...members.map((b) => b.x)) - GROUP_PAD;
     const y0 = Math.min(...members.map((b) => b.y)) - GROUP_PAD - GROUP_HEADER;
     const x1 = Math.max(...members.map((b) => b.x + b.w)) + GROUP_PAD;
@@ -1394,13 +1651,23 @@ function extent(nodes: Map<string, LaidNode>, groups: LaidGroup[], edges: LaidEd
     x1 = Math.max(x1, b.x + (b.w ?? 0));
     y1 = Math.max(y1, b.y + (b.h ?? 0));
   };
-  for (const n of nodes.values()) add(n);
-  for (const g of groups) add(g);
-  for (const e of edges) {
-    for (const p of e.samples) add(p);
-    if (e.label) add(e.label);
+  for (const n of nodes.values()) {
+    add(n);
   }
-  for (const p of panels) add(p.box);
+  for (const g of groups) {
+    add(g);
+  }
+  for (const e of edges) {
+    for (const p of e.samples) {
+      add(p);
+    }
+    if (e.label) {
+      add(e.label);
+    }
+  }
+  for (const p of panels) {
+    add(p.box);
+  }
   return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
@@ -1420,22 +1687,30 @@ function computeBounds(
   const head = titleBlock(d, theme);
   if (head) {
     y0 -= head.h;
-    if (d.settings.title)
+    if (d.settings.title) {
       x1 = Math.max(
         x1,
         x0 + pad + segsW(parseInline(d.settings.title), head.titleSize, theme.mono, measure, 650) + pad,
       );
-    if (d.settings.subtitle)
+    }
+    if (d.settings.subtitle) {
       x1 = Math.max(x1, x0 + pad + segsW(parseInline(d.settings.subtitle), head.subSize, theme.mono, measure) + pad);
+    }
   }
   // plugin decorations (footers, …) stack below the diagram and above the title
   const decor: Layout['decor'] = [];
   for (const dec of registry.decorations) {
     const v = d.settings[dec.setting];
-    if (!v) continue;
+    if (!v) {
+      continue;
+    }
     const r = dec.measure(v, theme, measure, d);
-    if (!r) continue;
-    if (r.w) x1 = Math.max(x1, x0 + pad * 2 + r.w);
+    if (!r) {
+      continue;
+    }
+    if (r.w) {
+      x1 = Math.max(x1, x0 + pad * 2 + r.w);
+    }
     if (r.bottom) {
       decor.push({ name: dec.name, value: v, area: { x: x0, y: y1, w: 0, h: r.bottom } });
       y1 += r.bottom;
@@ -1473,7 +1748,9 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
   const out: LaidPanel[] = [];
   for (const decl of d.panels) {
     const kind = registry.panels.get(decl.kind);
-    if (!kind) continue;
+    if (!kind) {
+      continue;
+    }
     const offsets = d.layout.panels?.[decl.id]?.parts ?? {};
     const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props, d.themes), measure);
     const c = decl.failed ? { w: 0, h: 0 } : kind.measure(decl.data, ctx);
@@ -1498,7 +1775,9 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
       },
     });
   }
-  if (!out.length) return out;
+  if (!out.length) {
+    return out;
+  }
   const gap = size(d.settings['panel-gap'], 48);
   const mode = d.settings.panels ?? 'row';
   const cells: Box[] = [...(graph ? [graph] : []), ...out.map((p) => p.box)];
@@ -1533,7 +1812,9 @@ function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | nu
   });
   const sum = (xs: number[], n: number) => xs.slice(0, n).reduce((a, b) => a + b, 0) + n * gap;
   cells.forEach((c, i) => {
-    if ((graph && i === 0) || mode === 'wrap') return;
+    if ((graph && i === 0) || mode === 'wrap') {
+      return;
+    }
     c.x = Math.round(ox + sum(colW, i % cols));
     c.y = Math.round(oy + sum(rowH, Math.floor(i / cols)));
   });

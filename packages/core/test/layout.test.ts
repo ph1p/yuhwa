@@ -13,15 +13,20 @@ for (const dir of ['right', 'down', 'left', 'up']) {
       readFileSync(new URL('./fixtures/checkout.yu', import.meta.url), 'utf8').replace(/^direction:.*$/m, '');
     const L = layout(parse(src));
     const ns = [...L.nodes.values()];
-    for (let i = 0; i < ns.length; i++)
-      for (let j = i + 1; j < ns.length; j++) assert.ok(!overlap(ns[i], ns[j]), `${ns[i].id} overlaps ${ns[j].id}`);
+    for (let i = 0; i < ns.length; i++) {
+      for (let j = i + 1; j < ns.length; j++) {
+        assert.ok(!overlap(ns[i], ns[j]), `${ns[i].id} overlaps ${ns[j].id}`);
+      }
+    }
   });
 }
 
 test('non-members stay outside groups', () => {
   const L = layout(parse('a -> b -> c\na -> d -> c\ngroup g {\n  b\n  c\n}\n'));
   const g = L.groups.find((x) => x.id === 'g')!;
-  for (const id of ['a', 'd']) assert.ok(!overlap(L.nodes.get(id)!, g), `${id} inside group`);
+  for (const id of ['a', 'd']) {
+    assert.ok(!overlap(L.nodes.get(id)!, g), `${id} inside group`);
+  }
 });
 
 test('pinned positions are respected', () => {
@@ -69,16 +74,25 @@ test('interleaved groups with cross edges stay bounded and apart', () => {
   const lines: string[] = [];
   for (let g = 0; g < 4; g++) {
     lines.push(`group g${g} {`);
-    for (let i = g; i < n; i += 4) lines.push(`  n${i}`);
+    for (let i = g; i < n; i += 4) {
+      lines.push(`  n${i}`);
+    }
     lines.push('}');
   }
-  for (let i = 1; i < n; i++) lines.push(`n${Math.floor(rnd() * i)} -> n${i}`);
-  for (let k = 0; k < 10; k++) lines.push(`n${Math.floor(rnd() * n)} -> n${Math.floor(rnd() * n)}`);
+  for (let i = 1; i < n; i++) {
+    lines.push(`n${Math.floor(rnd() * i)} -> n${i}`);
+  }
+  for (let k = 0; k < 10; k++) {
+    lines.push(`n${Math.floor(rnd() * n)} -> n${Math.floor(rnd() * n)}`);
+  }
   const L = layout(parse(lines.join('\n')));
   assert.ok(L.bounds.w < 5000 && L.bounds.h < 5000, `bounds ${L.bounds.w}x${L.bounds.h}`);
   const gs = L.groups;
-  for (let i = 0; i < gs.length; i++)
-    for (let j = i + 1; j < gs.length; j++) assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
+  for (let i = 0; i < gs.length; i++) {
+    for (let j = i + 1; j < gs.length; j++) {
+      assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
+    }
+  }
 });
 
 test('an edge label inside a filled group keeps the group tint behind it', () => {
@@ -109,7 +123,9 @@ test('a group label wraps when neighbours leave no room', () => {
   const g = L.groups[0];
   assert.ok(g.lines && g.lines.length > 1, 'label wraps');
   assert.ok(g.header! > 26, 'header grows');
-  for (const id of ['top', 'l', 'r']) assert.ok(!overlap(L.nodes.get(id)!, g), `${id} inside group`);
+  for (const id of ['top', 'l', 'r']) {
+    assert.ok(!overlap(L.nodes.get(id)!, g), `${id} inside group`);
+  }
   assert.match(render(src).svg, /<tspan x="[\d.]+" y="[\d.]+">vps · /);
 });
 

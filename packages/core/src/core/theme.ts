@@ -284,7 +284,9 @@ export function registerTheme(input: ThemeInput): void {
   const t = input as Theme;
   t.edge.ink ??= t.edge.text;
   THEMES[t.name] = t;
-  if (!THEME_NAMES.includes(t.name)) THEME_NAMES.push(t.name);
+  if (!THEME_NAMES.includes(t.name)) {
+    THEME_NAMES.push(t.name);
+  }
 }
 
 const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -335,7 +337,7 @@ const channel = (v: string, max: number): number => (v.endsWith('%') ? (parseFlo
 export function cssHex(v: string): string | undefined {
   const c = v.trim().toLowerCase();
   const h = c.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/)?.[1];
-  if (h)
+  if (h) {
     return (
       '#' +
       (h.length <= 4
@@ -346,11 +348,14 @@ export function cssHex(v: string): string | undefined {
             .join('')
         : h.slice(0, 6))
     );
+  }
   const fn = c.match(/^(rgba?|hsla?)\(\s*([^)]*)\)$/);
   if (fn) {
     const a = fn[2].split(/\s*[,/]\s*|\s+/).filter(Boolean);
-    if (a.length < 3 || a.slice(0, 3).some((x) => !Number.isFinite(parseFloat(x)))) return undefined;
-    if (fn[1].startsWith('rgb'))
+    if (a.length < 3 || a.slice(0, 3).some((x) => !Number.isFinite(parseFloat(x)))) {
+      return undefined;
+    }
+    if (fn[1].startsWith('rgb')) {
       return (
         '#' +
         a
@@ -358,6 +363,7 @@ export function cssHex(v: string): string | undefined {
           .map((x) => hex2(channel(x, 255)))
           .join('')
       );
+    }
     const hue = (((parseFloat(a[0]) % 360) + 360) % 360) / 360;
     const sat = Math.min(1, channel(a[1], 1) / (a[1].endsWith('%') ? 1 : 100));
     const lig = Math.min(1, channel(a[2], 1) / (a[2].endsWith('%') ? 1 : 100));
@@ -400,7 +406,9 @@ const mix = (a: string, b: string, t: number): string => {
 /** colours for any CSS colour (not a palette name): a tint of it on the theme background */
 function hexTone(css: string, theme: Theme, group: boolean): ToneColors | undefined {
   const c = cssHex(css);
-  if (!c) return undefined;
+  if (!c) {
+    return undefined;
+  }
   const bg = HEX_RE.test(theme.background) ? theme.background : theme.dark ? '#000000' : '#ffffff';
   const tint = theme.dark ? (group ? 0.14 : 0.22) : group ? 0.07 : 0.12;
   return {
@@ -459,8 +467,9 @@ export function fontStack(font: string): FontStack {
   const mono = first === 'mono' || /mono|code|courier/i.test(first);
   const stack = names.map((f) => FONT_KEYWORDS[f] ?? f);
   const last = names.at(-1) ?? '';
-  if (!FONT_KEYWORDS[last] && !isGenericFont(last))
+  if (!FONT_KEYWORDS[last] && !isGenericFont(last)) {
     stack.push(mono ? 'ui-monospace, monospace' : 'ui-sans-serif, system-ui, sans-serif');
+  }
   return { font: stack.join(', '), mono };
 }
 
@@ -469,9 +478,13 @@ export function fontStack(font: string): FontStack {
  * names. Undefined when unset, or when it holds more than names, quotes and commas.
  */
 export function textFamily(v: string | undefined): FontStack | undefined {
-  if (!v || !/^[\w\s'",.-]+$/.test(v)) return undefined;
+  if (!v || !/^[\w\s'",.-]+$/.test(v)) {
+    return undefined;
+  }
   let stack = FAMILIES.get(v);
-  if (!stack) FAMILIES.set(v, (stack = fontStack(v)));
+  if (!stack) {
+    FAMILIES.set(v, (stack = fontStack(v)));
+  }
   return stack;
 }
 // a diagram uses a handful of font values; each is read once per element per render
@@ -611,9 +624,13 @@ export function getTheme(name: string | undefined, custom?: Record<string, Recor
   if (name && custom?.[name]) {
     // built once per definitions object, so `withLookups` hits its cache on later calls
     let built = customThemes.get(custom);
-    if (!built) customThemes.set(custom, (built = new Map()));
+    if (!built) {
+      customThemes.set(custom, (built = new Map()));
+    }
     let t = built.get(name);
-    if (!t) built.set(name, (t = withLookups(customTheme(name, custom))));
+    if (!t) {
+      built.set(name, (t = withLookups(customTheme(name, custom))));
+    }
     return t;
   }
   return withLookups(THEMES[name ?? 'paper'] ?? THEMES.paper);
@@ -646,7 +663,9 @@ export const COLOR_TOKEN: string = String.raw`#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\
 
 /** Resolve a colour value: tone names (`blue`, `blue-500`) or any CSS colour. */
 export function resolveColor(v: string | undefined, theme: Theme, fallbackLevel: Level): string | undefined {
-  if (!v) return undefined;
+  if (!v) {
+    return undefined;
+  }
   const m = v.match(/^([a-z]+)(?:-(\d{2,3}))?$/);
   if (m && RAMPS[m[1]]) {
     const lvl = (m[2] ? Number(m[2]) : fallbackLevel) as Level;

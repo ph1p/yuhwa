@@ -112,7 +112,9 @@ test('gantt: bar styles, bar labels and arrow routing', () => {
 }
 `;
   const r = (opts: string) => render(base.replace('OPTS', opts));
-  for (const bars of ['soft', 'solid', 'outline', 'thin']) assert.deepEqual(errs(r(`bars: ${bars}`)), []);
+  for (const bars of ['soft', 'solid', 'outline', 'thin']) {
+    assert.deepEqual(errs(r(`bars: ${bars}`)), []);
+  }
   // labels: bar drops the left label column
   assert.ok(r('labels: bar').layout.panels[0].box.w < r('labels: left').layout.panels[0].box.w);
   // elbows: straight runs with rounded corners; curved: one bezier; hide: none
@@ -156,7 +158,9 @@ test('gantt: an end past the Date range warns instead of hanging', () => {
 
 test('gantt: a long after-chain resolves without overflowing the stack', () => {
   const lines = ['gantt p {'];
-  for (let i = 0; i < 5000; i++) lines.push(`  t${i}: after t${i + 1}, 1d`);
+  for (let i = 0; i < 5000; i++) {
+    lines.push(`  t${i}: after t${i + 1}, 1d`);
+  }
   lines.push('  t5000: 2025-01-01, 1d', '}');
   const d = parse(lines.join('\n'));
   assert.deepEqual(d.diagnostics, []);

@@ -9,9 +9,11 @@ const core = new URL('../../../packages/core/', import.meta.url);
 const { exports } = JSON.parse(readFileSync(new URL('package.json', core), 'utf8'));
 
 const toSource = new Map();
-for (const target of Object.values(exports))
-  if (typeof target === 'object' && target['yuhwa-source'] && target.default)
+for (const target of Object.values(exports)) {
+  if (typeof target === 'object' && target['yuhwa-source'] && target.default) {
     toSource.set(new URL(target.default, core).href, new URL(target['yuhwa-source'], core).href);
+  }
+}
 
 registerHooks({
   resolve(specifier, context, nextResolve) {

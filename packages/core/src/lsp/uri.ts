@@ -5,7 +5,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * Windows), so import paths, which always use `/`, join and compare with it.
  */
 export function uriToPath(uri: string, windows: boolean = process.platform === 'win32'): string {
-  if (!uri.startsWith('file:')) return uri;
+  if (!uri.startsWith('file:')) {
+    return uri;
+  }
   const path = fileURLToPath(uri, { windows });
   return windows ? path.replace(/\\/g, '/') : path;
 }

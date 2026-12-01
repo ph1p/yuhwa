@@ -58,7 +58,9 @@ export function parseBody(lines: string[]): Row[] {
     let done = false;
     for (const rk of registry.rows) {
       const r = rk.parse(t, prev);
-      if (r === null || r === undefined) continue;
+      if (r === null || r === undefined) {
+        continue;
+      }
       if (r !== true) {
         rows.push(r);
         claimed.set(r, rk);
@@ -66,17 +68,23 @@ export function parseBody(lines: string[]): Row[] {
       done = true;
       break;
     }
-    if (done) continue;
+    if (done) {
+      continue;
+    }
     const split = line.indexOf(' || ');
-    if (split >= 0)
+    if (split >= 0) {
       rows.push({
         kind: 'text',
         left: parseInline(line.slice(0, split)),
         right: parseInline(line.slice(split + 4).trim()),
       });
-    else rows.push({ kind: 'text', left: parseInline(line), right: null });
+    } else {
+      rows.push({ kind: 'text', left: parseInline(line), right: null });
+    }
   }
-  for (const [r, rk] of claimed) rk.finish?.(r);
+  for (const [r, rk] of claimed) {
+    rk.finish?.(r);
+  }
   return rows;
 }
 
@@ -121,9 +129,11 @@ export function measureBody(
         w,
         segsW(t.left, fs, mono, m, weight) + (t.right ? fs * 2 + segsW(t.right, fs, mono, m, weight) : 0),
       );
-    } else if (r.kind === 'rule') h = fs * 1.1;
-    else if (r.kind === 'gap') h = fs * 0.6;
-    else {
+    } else if (r.kind === 'rule') {
+      h = fs * 1.1;
+    } else if (r.kind === 'gap') {
+      h = fs * 0.6;
+    } else {
       const size = rowKind(r)?.measure(r, ctx) ?? { w: 0, h: 0 };
       w = Math.max(w, size.w);
       h = size.h;
@@ -206,9 +216,15 @@ export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
     headW = Math.max(headW, spaced(l, labelSize, weight) + (i === 0 && c.icon ? iconSize + 8 : 0));
   });
   const subW = (t: string) => richW(t, subSize, 400, theme.mono, m);
-  for (const l of sub) headW = Math.max(headW, subW(l));
-  if (c.meta) headW += subSize * 2.4 + subW(c.meta);
-  if (!label.length && c.meta) headW = subW(c.meta);
+  for (const l of sub) {
+    headW = Math.max(headW, subW(l));
+  }
+  if (c.meta) {
+    headW += subSize * 2.4 + subW(c.meta);
+  }
+  if (!label.length && c.meta) {
+    headW = subW(c.meta);
+  }
   const headH =
     label.length || c.meta
       ? Math.max(label.length * labelLh, c.meta ? subLh : 0) + (sub.length ? sub.length * subLh + 2 : 0)
@@ -305,7 +321,7 @@ export function renderCard(
       );
       sy += cb.subLh;
     }
-    if (cb.meta)
+    if (cb.meta) {
       out.push(
         textEl(
           right,
@@ -316,12 +332,15 @@ export function renderCard(
           ' text-anchor="end" xml:space="preserve"',
         ),
       );
+    }
   }
   if (cb.divider) {
     const dy = top + cb.headH + cb.sep / 2;
     out.push(`<path d="M${f(x)},${f(dy)}H${f(x + w)}" stroke="${col.stroke}" stroke-width="1"/>`);
   }
-  if (cb.body) out.push(renderBody(cb.body, left, right, top + cb.headH + cb.sep, { ...col, text: col.body }, theme));
+  if (cb.body) {
+    out.push(renderBody(cb.body, left, right, top + cb.headH + cb.sep, { ...col, text: col.body }, theme));
+  }
   return out.join('');
 }
 
@@ -336,10 +355,14 @@ function renderBody(b: BodyMetrics, left: number, right: number, top: number, co
       const t = r as Extract<Row, { kind: 'text'; left: Seg[] }>;
       const cy = ry + rh / 2;
       out.push(renderSegs(t.left, left, cy, fs, col, theme, false, b.weight));
-      if (t.right) out.push(renderSegs(t.right, right - sumW(t.right), cy, fs, col, theme, false, b.weight));
-    } else if (r.kind === 'rule')
+      if (t.right) {
+        out.push(renderSegs(t.right, right - sumW(t.right), cy, fs, col, theme, false, b.weight));
+      }
+    } else if (r.kind === 'rule') {
       out.push(`<path d="M${f(left)},${f(ry + rh / 2)}H${f(right)}" stroke="${col.stroke}" stroke-width="1"/>`);
-    else if (r.kind !== 'gap') out.push(rowKind(r)?.render(r, { x: left, y: ry, w: right - left, h: rh }, ctx) ?? '');
+    } else if (r.kind !== 'gap') {
+      out.push(rowKind(r)?.render(r, { x: left, y: ry, w: right - left, h: rh }, ctx) ?? '');
+    }
   });
   const family = b.mono && !theme.mono ? ` font-family="${esc(MONO)}"` : '';
   return `<g class="body"${family}>${out.join('')}</g>`;

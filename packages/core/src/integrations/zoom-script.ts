@@ -17,7 +17,9 @@ export function installZoom(make: typeof zoomable = zoomable, watch: typeof watc
     document.querySelectorAll<HTMLElement>('[data-zoom] > .yuhwa-view').forEach((view) => {
       // a live viewer keeps its stage; hydration may have replaced the children
       const live = (view as any).yuhwaZoom && view.querySelector(':scope > .yuhwa-zoom-stage');
-      if (live) return;
+      if (live) {
+        return;
+      }
       const h = view.parentElement?.getAttribute('data-zoom');
       make(view, { height: h || undefined });
     });

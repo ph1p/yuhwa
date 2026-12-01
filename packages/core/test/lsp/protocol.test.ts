@@ -20,9 +20,13 @@ function start(args: string[] = ['--stdio']) {
     buf = Buffer.concat([buf, chunk]);
     for (;;) {
       const head = buf.indexOf('\r\n\r\n');
-      if (head < 0) return;
+      if (head < 0) {
+        return;
+      }
       const len = Number(/Content-Length: (\d+)/i.exec(buf.subarray(0, head).toString())![1]);
-      if (buf.length < head + 4 + len) return;
+      if (buf.length < head + 4 + len) {
+        return;
+      }
       const msg = JSON.parse(buf.subarray(head + 4, head + 4 + len).toString());
       buf = buf.subarray(head + 4 + len);
       if (msg.id !== undefined && msg.method) {
@@ -30,20 +34,22 @@ function start(args: string[] = ['--stdio']) {
         send({ jsonrpc: '2.0', id: msg.id, result: null });
         notes.push(msg);
         settle(msg);
-      } else if (msg.id !== undefined) pending.get(msg.id)?.(msg);
-      else {
+      } else if (msg.id !== undefined) {
+        pending.get(msg.id)?.(msg);
+      } else {
         notes.push(msg);
         settle(msg);
       }
     }
   });
   const settle = (msg: any) => {
-    for (const [i, [ok, res]] of waiters.entries())
+    for (const [i, [ok, res]] of waiters.entries()) {
       if (ok(msg)) {
         waiters.splice(i, 1);
         res(msg);
         break;
       }
+    }
   };
   const send = (m: unknown) => {
     const s = JSON.stringify(m);
@@ -61,7 +67,9 @@ function start(args: string[] = ['--stdio']) {
     next: (method: string) =>
       new Promise<any>((res) => {
         const seen = notes.find((n) => n.method === method);
-        if (seen) return res(seen);
+        if (seen) {
+          return res(seen);
+        }
         waiters.push([(m) => m.method === method, res]);
       }),
     async stop() {
@@ -209,11 +217,12 @@ test('a burst of edits is checked once it settles', async () => {
   await s.request('initialize', { processId: null, rootUri: null, capabilities: {} });
   s.notify('initialized', {});
   s.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'yuhwa', version: 1, text: 'a\n' } });
-  for (let v = 2; v < 12; v++)
+  for (let v = 2; v < 12; v++) {
     s.notify('textDocument/didChange', {
       textDocument: { uri, version: v },
       contentChanges: [{ range: { start: { line: 0, character: 1 }, end: { line: 0, character: 1 } }, text: 'b' }],
     });
+  }
   const d = await s.next('textDocument/publishDiagnostics');
   await new Promise((r) => setTimeout(r, 400));
   const sent = s.notes.filter((n) => n.method === 'textDocument/publishDiagnostics');

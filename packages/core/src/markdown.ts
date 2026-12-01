@@ -107,10 +107,16 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
       close = (l) => l.trim() === '-->';
       lang = 'comment';
       meta = m[1] ?? '';
-    } else continue;
+    } else {
+      continue;
+    }
     let j = i + 1;
-    while (j < lines.length && !close(lines[j].replace(/\r$/, ''))) j++;
-    if (j >= lines.length) break; // unterminated: the rest of the page is inside it
+    while (j < lines.length && !close(lines[j].replace(/\r$/, ''))) {
+      j++;
+    }
+    if (j >= lines.length) {
+      break;
+    } // unterminated: the rest of the page is inside it
     // `no-render` fences show source only (often a fragment); the docs integrations skip them too
     const wanted = lang === 'comment' || (languages.includes(lang) && !/(^|\s)no-render(\s|$)/.test(meta));
     if (wanted) {
@@ -148,7 +154,9 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
   const used = new Set<string>();
   return pageBlocks(md).map(({ index, name, source, lang, line, end }) => {
     let n = name ?? `${baseName}-${index + 1}`;
-    while (used.has(n)) n += '-' + (index + 1);
+    while (used.has(n)) {
+      n += '-' + (index + 1);
+    }
     used.add(n);
     const b: MdBlock = {
       index,
@@ -160,11 +168,14 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
     };
     // generated image: next non-blank line
     let k = b.end + 1;
-    while (k < lines.length && lines[k].trim() === '' && k <= b.end + 1) k++;
+    while (k < lines.length && lines[k].trim() === '' && k <= b.end + 1) {
+      k++;
+    }
     const candidate = unlinked(lines[k]?.trim() ?? '');
     const path = joinPath(outDir, `${n}.svg`);
-    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, joinPath(outDir, `${n}.dark.svg`)))
+    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, joinPath(outDir, `${n}.dark.svg`))) {
       b.image = [k, k];
+    }
     return b;
   });
 }
@@ -181,8 +192,9 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   for (const b of [...blocks].reverse()) {
     const io = { resolve: opts.resolve, file: opts.file };
     const light = render(b.source, io);
-    for (const dg of light.diagnostics)
+    for (const dg of light.diagnostics) {
       diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
+    }
     const lightPath = joinPath(outDir, `${b.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
     // the viewer gets the text only, so a block with imports keeps a plain image
@@ -195,8 +207,11 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
       ref = imageRef(b.name, lightPath, darkPath, href);
     }
     const replacement: string[] = [];
-    if (b.kind === 'fence' && !opts.keepFences) replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');
-    else replacement.push(...lines.slice(b.start, b.end + 1));
+    if (b.kind === 'fence' && !opts.keepFences) {
+      replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');
+    } else {
+      replacement.push(...lines.slice(b.start, b.end + 1));
+    }
     replacement.push(ref);
     const end = b.image ? b.image[1] : b.end;
     lines.splice(b.start, end - b.start + 1, ...replacement);
@@ -208,7 +223,9 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
 /** Replace the source of block `index` in a markdown document. */
 export function replaceBlockSource(md: string, index: number, source: string): string {
   const b = findBlocks(md)[index];
-  if (!b) throw new Error(`No yuhwa block #${index}`);
+  if (!b) {
+    throw new Error(`No yuhwa block #${index}`);
+  }
   const lines = md.split('\n');
   lines.splice(b.start + 1, b.end - b.start - 1, ...source.split('\n'));
   return lines.join('\n');

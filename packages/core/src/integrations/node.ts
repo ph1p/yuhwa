@@ -16,7 +16,9 @@ import {
 
 /** Reads an `import "..."` target from disk; like `parse`, only `.yu` files. */
 export function diskResolve(path: string): string | undefined {
-  if (!isYuhwaPath(path)) return undefined;
+  if (!isYuhwaPath(path)) {
+    return undefined;
+  }
   try {
     return readFileSync(path, 'utf8');
   } catch {
@@ -54,14 +56,22 @@ export function trackPage(page: string, files: Iterable<string>): void {
   }
   pageFiles.set(resolvePath(page), set);
   const added = [...set].filter((f) => !watched.has(f));
-  if (!added.length) return;
-  for (const f of added) watched.add(f);
-  for (const t of trackers) t(added);
+  if (!added.length) {
+    return;
+  }
+  for (const f of added) {
+    watched.add(f);
+  }
+  for (const t of trackers) {
+    t(added);
+  }
 }
 
 /** the markdown files whose blocks read `file` */
 export function pagesUsing(file: string): string[] {
-  if (!isYuhwaPath(file)) return [];
+  if (!isYuhwaPath(file)) {
+    return [];
+  }
   const abs = resolvePath(file);
   return [...pageFiles].filter(([, files]) => files.has(abs)).map(([page]) => page);
 }
@@ -69,7 +79,9 @@ export function pagesUsing(file: string): string[] {
 /** calls `fn` with every diagram file tracked so far, then with each newly tracked one, so a watcher can add them; returns the unsubscribe */
 export function onTrack(fn: (files: string[]) => void): () => void {
   trackers.add(fn);
-  if (watched.size) fn([...watched]);
+  if (watched.size) {
+    fn([...watched]);
+  }
   return () => trackers.delete(fn);
 }
 
@@ -91,14 +103,18 @@ export function renderBlock(
   // every diagram file the block asks for, found or not, so hosts can watch them
   const files = new Set<string>();
   const read = (p: string) => {
-    if (isYuhwaPath(p)) files.add(resolvePath(p));
+    if (isYuhwaPath(p)) {
+      files.add(resolvePath(p));
+    }
     return disk(p);
   };
   const root = opts.root === undefined ? undefined : resolvePath(opts.root);
   const outside: string[] = [];
   const resolve = root
     ? (p: string) => {
-        if (inside(root, resolvePath(p))) return read(p);
+        if (inside(root, resolvePath(p))) {
+          return read(p);
+        }
         outside.push(p);
         return undefined;
       }
@@ -115,16 +131,24 @@ export function renderBlock(
     const base =
       name.startsWith('/') && root ? root : at.file ? dirname(resolvePath(at.file)) : (root ?? process.cwd());
     const path = resolvePath(base, name.startsWith('/') && root ? `.${name}` : name);
-    if (!isYuhwaPath(path)) return fail(`file="${name}" must be a .yu or .yuhwa file`);
-    if (root && !inside(root, path)) return fail(`file="${name}" is outside the root folder (${root})`);
+    if (!isYuhwaPath(path)) {
+      return fail(`file="${name}" must be a .yu or .yuhwa file`);
+    }
+    if (root && !inside(root, path)) {
+      return fail(`file="${name}" is outside the root folder (${root})`);
+    }
     let text: string | undefined;
     try {
       text = read(path);
     } catch {
       text = undefined;
     }
-    if (text === undefined) return fail(`file="${name}" not found (${path})`);
-    if (body.trim()) console.warn(blockMessage(`file="${name}" is set, so the block's own text is ignored`, at));
+    if (text === undefined) {
+      return fail(`file="${name}" not found (${path})`);
+    }
+    if (body.trim()) {
+      console.warn(blockMessage(`file="${name}" is set, so the block's own text is ignored`, at));
+    }
     source = text;
     block = { ...at, diagram: path };
   }
@@ -138,8 +162,9 @@ export function renderBlock(
     return { ...figure, files: [...files] };
   } catch (e) {
     // an import outside the root reads as "not found"; say why
-    if (outside.length)
+    if (outside.length) {
       (e as Error).message += `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}`;
+    }
     throw e;
   }
 }

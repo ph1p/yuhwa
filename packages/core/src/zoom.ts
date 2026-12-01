@@ -84,7 +84,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
     host.classList.add('yuhwa-zoom-fixed');
     host.style.height = opts.height;
   }
-  if (addedTabIndex) host.tabIndex = 0;
+  if (addedTabIndex) {
+    host.tabIndex = 0;
+  }
 
   const stage = doc.createElement('div');
   stage.className = 'yuhwa-zoom-stage';
@@ -112,13 +114,16 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
   const plus = button('Zoom in (+)', icon('M3.5 8h9M8 3.5v9'), () => zoom(1.5, undefined, true));
   bar.append(minus, pct, plus);
   const canFullscreen = !!(doc.fullscreenEnabled && host.requestFullscreen);
-  if (canFullscreen)
+  if (canFullscreen) {
     bar.append(
       button('Full screen', icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10'), () =>
         doc.fullscreenElement === host ? doc.exitFullscreen() : host.requestFullscreen().catch(() => {}),
       ),
     );
-  if (opts.controls !== false) host.append(bar);
+  }
+  if (opts.controls !== false) {
+    host.append(bar);
+  }
 
   const hint = doc.createElement('div');
   hint.className = 'yuhwa-zoom-hint';
@@ -145,7 +150,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
     host.toggleAttribute('data-zoomed', s > 1.001);
     // only on change: a new text node on every frame wakes page-wide MutationObservers
     const label = `${Math.round(s * 100)}%`;
-    if (pct.textContent !== label) pct.textContent = label;
+    if (pct.textContent !== label) {
+      pct.textContent = label;
+    }
     minus.disabled = s <= min + 1e-3;
     plus.disabled = s >= max - 1e-3;
   };
@@ -182,8 +189,12 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       y -= dy;
       apply();
       // at the edge the page scrolls on
-      if (x !== ox || y !== oy) e.preventDefault();
-    } else if (Math.abs(dy) > Math.abs(dx)) showHint();
+      if (x !== ox || y !== oy) {
+        e.preventDefault();
+      }
+    } else if (Math.abs(dy) > Math.abs(dx)) {
+      showHint();
+    }
   };
 
   // pointers: one drags (when zoomed in), two pinch
@@ -195,12 +206,18 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
   const onDown = (e: PointerEvent) => {
-    if ((e.pointerType === 'mouse' && e.button !== 0) || bar.contains(e.target as Node)) return;
-    if (points.size === 0) moved = 0;
+    if ((e.pointerType === 'mouse' && e.button !== 0) || bar.contains(e.target as Node)) {
+      return;
+    }
+    if (points.size === 0) {
+      moved = 0;
+    }
     points.set(e.pointerId, local(e));
     if (points.size === 2) {
       pinch = pinchState();
-      for (const id of points.keys()) host.setPointerCapture?.(id);
+      for (const id of points.keys()) {
+        host.setPointerCapture?.(id);
+      }
     } else if (points.size === 1 && s > 1.001) {
       host.setPointerCapture?.(e.pointerId);
       host.setAttribute('data-dragging', '');
@@ -208,7 +225,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
   };
   const onMove = (e: PointerEvent) => {
     const last = points.get(e.pointerId);
-    if (!last) return;
+    if (!last) {
+      return;
+    }
     const p = local(e);
     points.set(e.pointerId, p);
     if (points.size >= 2 && pinch) {
@@ -228,7 +247,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
   const onUp = (e: PointerEvent) => {
     points.delete(e.pointerId);
     pinch = points.size >= 2 ? pinchState() : null;
-    if (points.size === 0) host.removeAttribute('data-dragging');
+    if (points.size === 0) {
+      host.removeAttribute('data-dragging');
+    }
   };
   // a drag over a linked node must not follow the link
   const onClick = (e: MouseEvent) => {
@@ -238,13 +259,20 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
     }
   };
   const onDblClick = (e: MouseEvent) => {
-    if (bar.contains(e.target as Node)) return;
+    if (bar.contains(e.target as Node)) {
+      return;
+    }
     e.preventDefault();
-    if (s >= max - 1e-3) reset();
-    else zoom(2, local(e), true);
+    if (s >= max - 1e-3) {
+      reset();
+    } else {
+      zoom(2, local(e), true);
+    }
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.target !== host || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target !== host || e.altKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
     const step = 60;
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [step, 0],
@@ -252,17 +280,24 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       ArrowUp: [0, step],
       ArrowDown: [0, -step],
     };
-    if (e.key === '+' || e.key === '=') zoom(1.5, undefined, true);
-    else if (e.key === '-' || e.key === '_') zoom(1 / 1.5, undefined, true);
-    else if (e.key === '0') reset();
-    else if (moves[e.key] && s > 1.001) {
+    if (e.key === '+' || e.key === '=') {
+      zoom(1.5, undefined, true);
+    } else if (e.key === '-' || e.key === '_') {
+      zoom(1 / 1.5, undefined, true);
+    } else if (e.key === '0') {
+      reset();
+    } else if (moves[e.key] && s > 1.001) {
       const ox = x;
       const oy = y;
       x += moves[e.key][0];
       y += moves[e.key][1];
       apply(true);
-      if (x === ox && y === oy) return;
-    } else return;
+      if (x === ox && y === oy) {
+        return;
+      }
+    } else {
+      return;
+    }
     e.preventDefault();
   };
   const onDragStart = (e: Event) => e.preventDefault();
@@ -304,7 +339,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       host.removeAttribute('data-zoomed');
       host.removeAttribute('data-dragging');
       host.style.height = oldHeight;
-      if (addedTabIndex) host.removeAttribute('tabindex');
+      if (addedTabIndex) {
+        host.removeAttribute('tabindex');
+      }
       delete (host as any).yuhwaZoom;
     },
   };
@@ -318,6 +355,8 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
  */
 export function zoomHeight(value: string | null | undefined): string | undefined {
   const v = value?.trim();
-  if (!v || v === 'true') return undefined;
+  if (!v || v === 'true') {
+    return undefined;
+  }
   return /^\d+(\.\d+)?$/.test(v) ? `${v}px` : v;
 }

@@ -14,17 +14,20 @@ const boom = () => {
 
 // every test plugin is named `t-…` and removed again
 afterEach(() => {
-  for (const p of registry.plugins.filter((p) => p.name.startsWith('t-'))) unuse(p.name);
+  for (const p of registry.plugins.filter((p) => p.name.startsWith('t-'))) {
+    unuse(p.name);
+  }
 });
 
 describe('unclosed panels', () => {
-  for (const kind of ['sequence', 'timeline', 'chart', 'git', 'mindmap', 'gantt', 'quadrant', 'kanban', 'treeview'])
+  for (const kind of ['sequence', 'timeline', 'chart', 'git', 'mindmap', 'gantt', 'quadrant', 'kanban', 'treeview']) {
     test(`${kind} at the end of the file is parsed, not dropped`, () => {
       const r = render(`${kind} p "P" {\n  a`);
       assert.ok(r.svg.startsWith('<svg'));
       assert.ok(r.diagnostics.some((d) => /never closed|missing|unclosed|\}/i.test(d.message)));
       assert.ok(r.diagram.panels.some((p) => p.id === 'p'));
     });
+  }
 });
 
 describe('a throwing plugin becomes an error diagnostic', () => {

@@ -43,8 +43,9 @@ test('mindmap: renders every layout with branch colours', () => {
   for (const layout of ['both', 'vertical', 'right', 'left', 'down', 'up']) {
     const r = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`));
     assert.deepEqual(r.diagnostics, [], layout);
-    for (const t of ['Launch', 'Marketing', 'Newsletter', 'Beta', 'Sales'])
+    for (const t of ['Launch', 'Marketing', 'Newsletter', 'Beta', 'Sales']) {
       assert.ok(r.svg.includes(t), `${layout}: ${t}`);
+    }
     assert.ok(r.layout.panels[0].box.w > 100);
   }
   // mono drops the palette for branches without a tone

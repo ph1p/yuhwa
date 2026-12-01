@@ -63,25 +63,34 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   const publish = () => {
     timer = undefined;
     if (pull) {
-      if (refresh) void connection.languages.diagnostics.refresh().catch(() => {});
+      if (refresh) {
+        void connection.languages.diagnostics.refresh().catch(() => {});
+      }
       return;
     }
-    for (const [path, src] of docs)
+    for (const [path, src] of docs) {
       void connection.sendDiagnostics({ uri: uris.get(path)!, diagnostics: service.diagnostics(src, path) });
+    }
   };
   // typing sends a change per key: check once the burst settles, not after every key
   const validate = () => {
-    if (timer !== undefined) clearTimeout(timer);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
     timer = setTimeout(publish, DEBOUNCE_MS);
   };
   // an edit can change what other files import: recheck every open file
   const changed = (uri: string, src: string | undefined) => {
     const path = toPath(uri);
-    if (isMarkdown(path)) return void (src === undefined ? pages.delete(path) : pages.set(path, src));
+    if (isMarkdown(path)) {
+      return void (src === undefined ? pages.delete(path) : pages.set(path, src));
+    }
     if (src === undefined) {
       docs.delete(path);
       uris.delete(path);
-      if (!pull) void connection.sendDiagnostics({ uri, diagnostics: [] });
+      if (!pull) {
+        void connection.sendDiagnostics({ uri, diagnostics: [] });
+      }
     } else {
       docs.set(path, src);
       uris.set(path, uri);
@@ -119,14 +128,17 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
 
   // imports read files that are not open: ask the client to report their changes
   connection.onInitialized(() => {
-    if (watch)
+    if (watch) {
       void connection.client
         .register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{yu,yuhwa}' }] })
         .catch(() => {});
+    }
   });
   connection.onDidOpenTextDocument((p) => changed(p.textDocument.uri, p.textDocument.text));
   connection.onDidChangeTextDocument((p) => {
-    if (!p.contentChanges.length) return;
+    if (!p.contentChanges.length) {
+      return;
+    }
     changed(
       p.textDocument.uri,
       p.contentChanges.reduce((t, ch) => applyChange(t, ch), pageText(p.textDocument.uri) ?? text(p.textDocument.uri)),
@@ -186,14 +198,18 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   connection.onPrepareRename(
     yu(null, (p, src, path) => {
       const r = service.prepareRename(src, p.position, path);
-      if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
+      if ('error' in r) {
+        throw new ResponseError(REQUEST_FAILED, r.error);
+      }
       return r;
     }),
   );
   connection.onRenameRequest(
     yu(null, (p, src, path) => {
       const r = service.rename(src, p.position, p.newName, path);
-      if ('error' in r) throw new ResponseError(REQUEST_FAILED, r.error);
+      if ('error' in r) {
+        throw new ResponseError(REQUEST_FAILED, r.error);
+      }
       return { changes: { [p.textDocument.uri]: r } };
     }),
   );

@@ -92,11 +92,12 @@ const TAG_RE = /^tag\s+(\S+)$/;
 /** `tag: v1, red, highlight` → { tag: 'v1', color: 'red', type: 'highlight' }: the core prop reader plus commit types */
 function readProps(s: string | undefined): Record<string, string> {
   const p = parseProps(s ?? '');
-  for (const t of TYPES)
+  for (const t of TYPES) {
     if (p[t] === 'true') {
       p.type = t;
       delete p[t];
     }
+  }
   return p;
 }
 
@@ -108,7 +109,9 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
   /** a branch name (its last commit), a commit id or a tag → commit index */
   const ref = (name: string): number | undefined => {
     const b = find(name);
-    if (b) return b.head >= 0 ? b.head : undefined;
+    if (b) {
+      return b.head >= 0 ? b.head : undefined;
+    }
     const i = commits.findIndex((c) => c.id === name || c.tags.includes(name));
     return i >= 0 ? i : undefined;
   };
@@ -118,25 +121,35 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
       warn(i, `git: unknown commit type "${type}" (use ${TYPES.join(', ')})`);
       type = undefined;
     }
-    if (p.id && commits.some((x) => x.id === p.id)) warn(i, `git: commit id "${p.id}" is used twice`);
+    if (p.id && commits.some((x) => x.id === p.id)) {
+      warn(i, `git: commit id "${p.id}" is used twice`);
+    }
     commits.push({ ...c, lane: cur.lane, tags: p.tag ? [p.tag] : [], id: p.id, tone: p.color, type, at: i });
     cur.head = commits.length - 1;
   };
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     let m: RegExpMatchArray | null;
     if ((m = line.match(BRANCH_RE))) {
-      if (find(m[1])) return warn(i, `git: branch "${m[1]}" already exists (use "checkout ${m[1]}")`);
+      if (find(m[1])) {
+        return warn(i, `git: branch "${m[1]}" already exists (use "checkout ${m[1]}")`);
+      }
       let head = cur.head;
       if (m[2]) {
         const at = find(m[2])?.head ?? ref(m[2]);
-        if (at === undefined) return warn(i, `git: unknown branch, commit or tag "${m[2]}"`);
+        if (at === undefined) {
+          return warn(i, `git: unknown branch, commit or tag "${m[2]}"`);
+        }
         head = at;
       }
       const p = readProps(m[3]);
       const order = p.order !== undefined ? Number(p.order) : undefined;
-      if (order !== undefined && !Number.isFinite(order)) warn(i, `git: order must be a number, got "${p.order}"`);
+      if (order !== undefined && !Number.isFinite(order)) {
+        warn(i, `git: order must be a number, got "${p.order}"`);
+      }
       const b: Branch = {
         name: m[1],
         lane: branches.length,
@@ -150,23 +163,35 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
       cur = b;
     } else if ((m = line.match(CHECKOUT_RE))) {
       const b = find(m[1]);
-      if (b) cur = b;
-      else warn(i, `git: unknown branch "${m[1]}" (create it with "branch ${m[1]}")`);
+      if (b) {
+        cur = b;
+      } else {
+        warn(i, `git: unknown branch "${m[1]}" (create it with "branch ${m[1]}")`);
+      }
     } else if ((m = line.match(MERGE_RE))) {
       const b = find(m[1]);
-      if (!b) return warn(i, `git: unknown branch "${m[1]}"`);
-      if (b === cur) return warn(i, `git: cannot merge "${m[1]}" into itself`);
-      if (b.head < 0) return warn(i, `git: "${m[1]}" has no commits to merge`);
+      if (!b) {
+        return warn(i, `git: unknown branch "${m[1]}"`);
+      }
+      if (b === cur) {
+        return warn(i, `git: cannot merge "${m[1]}" into itself`);
+      }
+      if (b.head < 0) {
+        return warn(i, `git: "${m[1]}" has no commits to merge`);
+      }
       const parents = [cur.head, b.head].filter((x) => x >= 0);
       add({ msg: unquote(m[2] ?? '') || `Merge ${b.name}`, parents, merge: true }, readProps(m[3]), i);
     } else if ((m = line.match(PICK_RE))) {
       const src = ref(m[1]);
-      if (src === undefined)
+      if (src === undefined) {
         return warn(
           i,
           `git: cherry-pick: unknown commit, tag or branch "${m[1]}" (give the commit an id: commit "msg" [id: abc])`,
         );
-      if (commits[src].lane === cur.lane) return warn(i, `git: cherry-pick: "${m[1]}" is already on ${cur.name}`);
+      }
+      if (commits[src].lane === cur.lane) {
+        return warn(i, `git: cherry-pick: "${m[1]}" is already on ${cur.name}`);
+      }
       add(
         {
           msg: unquote(m[2] ?? '') || commits[src].msg,
@@ -178,18 +203,25 @@ function parseGit(body: string[], props: Record<string, string>, warn: (i: numbe
         i,
       );
     } else if ((m = line.match(TAG_RE))) {
-      if (cur.head < 0) warn(i, 'git: nothing to tag yet');
-      else commits[cur.head].tags.push(m[1]);
+      if (cur.head < 0) {
+        warn(i, 'git: nothing to tag yet');
+      } else {
+        commits[cur.head].tags.push(m[1]);
+      }
     } else if ((m = line.match(COMMIT_RE))) {
       add({ msg: unquote(m[1] ?? ''), parents: cur.head >= 0 ? [cur.head] : [], merge: false }, readProps(m[2]), i);
-    } else warn(i, `git: cannot read "${line}" (expected commit, branch, checkout, merge, cherry-pick or tag)`);
+    } else {
+      warn(i, `git: cannot read "${line}" (expected commit, branch, checkout, merge, cherry-pick or tag)`);
+    }
   });
   return { branches, commits };
 }
 
 function laneColor(g: Graph, lane: number, ctx: PanelCtx): string {
   const tone = g.branches[lane]?.tone;
-  if (tone) return inkColor(tone, ctx.theme, ctx.theme.accent);
+  if (tone) {
+    return inkColor(tone, ctx.theme, ctx.theme.accent);
+  }
   return ramp(PALETTE[lane % PALETTE.length], ctx.theme.dark ? 400 : 500)!;
 }
 
@@ -204,14 +236,20 @@ function commitParts(g: Graph): string[] {
   // ids and tags first, so a `c<n>` fallback never takes one a commit names
   const out = g.commits.map((c) => {
     const k = c.id ?? c.tags[0];
-    if (!k || seen.has(k) || /\s/.test(k)) return '';
+    if (!k || seen.has(k) || /\s/.test(k)) {
+      return '';
+    }
     seen.add(k);
     return k;
   });
   return out.map((k, i) => {
-    if (k) return k;
+    if (k) {
+      return k;
+    }
     k = `c${i + 1}`;
-    for (let n = 2; seen.has(k); n++) k = `c${i + 1}-${n}`;
+    for (let n = 2; seen.has(k); n++) {
+      k = `c${i + 1}-${n}`;
+    }
     seen.add(k);
     return k;
   });
@@ -268,7 +306,9 @@ function computeGeometry(g: Graph, ctx: PanelCtx) {
     const textX = lanes + laneW + fs * 0.6;
     // branch names show next to the branch's last commit, like `git log --decorate`
     const heads = new Map<number, Branch[]>();
-    for (const b of used) heads.set(b.head, [...(heads.get(b.head) ?? []), b]);
+    for (const b of used) {
+      heads.set(b.head, [...(heads.get(b.head) ?? []), b]);
+    }
     const rowW = g.commits.map((c, i) => {
       const pills = [...(heads.get(i) ?? []).map((b) => b.label ?? b.name), ...c.tags].reduce(
         (a, t) => a + pillW(t) + fs * 0.4,
@@ -361,7 +401,9 @@ function routes(g: Graph, G: Geo, box: Box) {
   // nearest the middle so it misses the labels; `<commit>^pick` moves it
   const picks: (Route & { i: number })[] = [];
   g.commits.forEach((c, i) => {
-    if (c.pick === undefined) return;
+    if (c.pick === undefined) {
+      return;
+    }
     const a = pos[c.pick];
     const b = pos[i];
     const part = `${parts[i]}^pick`;
@@ -379,8 +421,11 @@ function routes(g: Graph, G: Geo, box: Box) {
     }
     const mid = (a.x + b.x) / 2;
     let cx = mid;
-    for (let j = c.pick + 1; j <= i; j++)
-      if (Math.abs(box.x + G.gap(j) - mid) < Math.abs(cx - mid) || cx === mid) cx = box.x + G.gap(j);
+    for (let j = c.pick + 1; j <= i; j++) {
+      if (Math.abs(box.x + G.gap(j) - mid) < Math.abs(cx - mid) || cx === mid) {
+        cx = box.x + G.gap(j);
+      }
+    }
     cx += o.x;
     picks.push({
       i,
@@ -393,7 +438,9 @@ function routes(g: Graph, G: Geo, box: Box) {
 }
 
 function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
-  if (!g.commits.length) return '';
+  if (!g.commits.length) {
+    return '';
+  }
   const T = ctx.theme;
   const G = geometry(g, ctx);
   const { fs, r } = G;
@@ -416,27 +463,30 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
   };
 
   // lane labels (horizontal only)
-  if (!G.vertical)
+  if (!G.vertical) {
     for (const b of G.used) {
       const y = box.y + G.top + G.lanePos[G.slot.get(b.lane)!];
       out.push(
         `<text x="${f(box.x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="600" fill="${laneColor(g, b.lane, ctx)}">${esc(b.label ?? b.name)}</text>`,
       );
     }
+  }
 
   // lane changes and cherry-picks first, so the straight lane lines cover where they overlap
   const sw = Math.max(2, T.edgeWidth * 1.4);
   const R = routes(g, G, box);
   const stroke = (i: number, k: number) =>
     laneColor(g, k ? g.commits[g.commits[i].parents[k]].lane : g.commits[i].lane, ctx);
-  for (const p of R.picks)
+  for (const p of R.picks) {
     out.push(
       `<path d="${p.d}" fill="none" stroke="${laneColor(g, g.commits[p.i].lane, ctx)}" stroke-width="${f(sw * 0.7)}" stroke-dasharray="${f(sw * 1.6)} ${f(sw * 1.6)}" opacity="0.8"/>`,
     );
-  for (const e of [...R.bends, ...R.lanes])
+  }
+  for (const e of [...R.bends, ...R.lanes]) {
     out.push(
       `<path d="${e.d}" fill="none" stroke="${stroke(e.i, e.k)}" stroke-width="${f(sw)}" stroke-linecap="round"${e.k ? ' opacity="0.85"' : ''}/>`,
     );
+  }
 
   g.commits.forEach((c, i) => {
     const { x, y } = pos[i];
@@ -452,18 +502,19 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
         `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(sw)}"/>` +
           `<path d="M${f(x - k)},${f(y - k)}L${f(x + k)},${f(y + k)}M${f(x + k)},${f(y - k)}L${f(x - k)},${f(y + k)}" stroke="${color}" stroke-width="${f(sw * 0.8)}" stroke-linecap="round"/>`,
       );
-    } else if (c.merge)
+    } else if (c.merge) {
       out.push(
         `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.05)}" fill="${color}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.4)}" fill="${bg}"/>`,
       );
-    else if (c.pick !== undefined)
+    } else if (c.pick !== undefined) {
       out.push(
         `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(sw)}" stroke-dasharray="${f(sw * 1.2)} ${f(sw)}"/>`,
       );
-    else
+    } else {
       out.push(
         `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(sw)}"/>`,
       );
+    }
 
     if (G.vertical) {
       let tx = box.x + G.textX;
@@ -482,16 +533,18 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
         out.push(pill(tx, y, t, color, true, 'start'));
         tx += G.pillW(t) + fs * 0.4;
       }
-      if (c.msg)
+      if (c.msg) {
         out.push(
           `<text x="${f(tx)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(c.msg), ink, T, c.merge)}</text>`,
         );
+      }
     } else {
       c.tags.forEach((t, k) => out.push(pill(x, y - fs * 1.45 - k * fs * 1.5, t, color, true, 'middle')));
-      if (c.msg)
+      if (c.msg) {
         out.push(
           `<text x="${f(x)}" y="${f(y + fs * 1.45)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" stroke="${bg}" stroke-width="7" stroke-linejoin="round" paint-order="stroke" xml:space="preserve">${tspans(parseInline(c.msg), ink, T, c.merge)}</text>`,
         );
+      }
     }
   });
   return out.join('');
@@ -520,19 +573,25 @@ export const gitKind: PanelKind<Graph> = {
   ],
   editPart: recolor((body, id, tone, g) => {
     const at = g.branches.find((b) => b.name === id)?.at ?? g.commits[commitParts(g).indexOf(id)]?.at;
-    if (at === undefined) return null;
+    if (at === undefined) {
+      return null;
+    }
     const out = [...body];
     out[at] = setTrailingProp(body[at], 'color', tone);
     return out;
   }),
   measure(g, ctx) {
-    if (!g.commits.length) return { w: 0, h: 0 };
+    if (!g.commits.length) {
+      return { w: 0, h: 0 };
+    }
     const G = geometry(g, ctx);
     return { w: G.w, h: G.h };
   },
   render: renderGit,
   handles(g, box, ctx) {
-    if (!g.commits.length) return [];
+    if (!g.commits.length) {
+      return [];
+    }
     const G = geometry(g, ctx);
     const time = G.vertical ? 'y' : 'x';
     const across = G.vertical ? 'x' : 'y';

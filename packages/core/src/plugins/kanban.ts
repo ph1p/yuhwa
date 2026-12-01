@@ -90,7 +90,9 @@ const CARD = /^[-*]\s+/;
 
 /** a WIP limit, or undefined when blank or not a number of 0 or more */
 function readLimit(v: string | undefined): number | undefined {
-  if (v === undefined || !v.trim()) return undefined;
+  if (v === undefined || !v.trim()) {
+    return undefined;
+  }
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
@@ -104,28 +106,42 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
   let last = -1;
   const seen = new Set<string>();
   const close = (b: Block | undefined, end: number) => {
-    if (b && b.end < 0) b.end = end;
+    if (b && b.end < 0) {
+      b.end = end;
+    }
   };
   body.forEach((raw, i) => {
-    if (skip(raw)) return;
+    if (skip(raw)) {
+      return;
+    }
     const line = raw.trim();
     const ind = indent(raw);
     const prev = last;
     last = i;
     if (CARD.test(line)) {
       const col = cols[cols.length - 1];
-      if (!col) return warn(i, 'kanban: a "- card" needs a column above it');
+      if (!col) {
+        return warn(i, 'kanban: a "- card" needs a column above it');
+      }
       close(card, prev + 1);
       const { text, props } = split(line.replace(CARD, ''));
       const chips: Card['chips'] = [];
       for (const [k, v] of Object.entries(props)) {
-        if (k === 'color') continue;
-        if (k === 'owner') chips.push({ text: `@${v}` });
-        else if (k === 'ticket') chips.push({ text: v, mono: true, tone: 'blue' });
-        else if (k === 'priority') {
-          if (!PRIORITY[v]) warn(i, `kanban: priority "${v}" (use low, medium or high)`);
+        if (k === 'color') {
+          continue;
+        }
+        if (k === 'owner') {
+          chips.push({ text: `@${v}` });
+        } else if (k === 'ticket') {
+          chips.push({ text: v, mono: true, tone: 'blue' });
+        } else if (k === 'priority') {
+          if (!PRIORITY[v]) {
+            warn(i, `kanban: priority "${v}" (use low, medium or high)`);
+          }
           chips.push({ text: v, tone: PRIORITY[v] ?? 'gray' });
-        } else chips.push({ text: v === 'true' ? k : `${k}: ${v}` });
+        } else {
+          chips.push({ text: v === 'true' ? k : `${k}: ${v}` });
+        }
       }
       card = { id: `k${++k}`, start: i, end: -1, text, tone: props.color, chips, details: [], props };
       cardIndent = ind;
@@ -136,15 +152,20 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
       card.details.push(line);
       return;
     }
-    if (ind > base) warn(i, `kanban: "${line}" is indented like a card; start cards with "- "`);
+    if (ind > base) {
+      warn(i, `kanban: "${line}" is indented like a card; start cards with "- "`);
+    }
     close(card, prev + 1);
     close(cols[cols.length - 1], prev + 1);
     const { text, props } = split(line);
     const limit = readLimit(props.limit);
-    if (props.limit !== undefined && limit === undefined)
+    if (props.limit !== undefined && limit === undefined) {
       warn(i, `kanban: limit expects a number of 0 or more, got "${props.limit}"`);
+    }
     let id = slug(text);
-    if (!id || seen.has(id) || /^[ck]\d+$/.test(id)) id = `c${cols.length + 1}`;
+    if (!id || seen.has(id) || /^[ck]\d+$/.test(id)) {
+      id = `c${cols.length + 1}`;
+    }
     seen.add(id);
     cols.push({
       id,
@@ -203,34 +224,51 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
   };
   /** the new body, with the id of the part now at `spot` (ids follow position) */
   const done = (out: string[], spot?: Spot): PartChange => {
-    if (!spot) return { body: out };
+    if (!spot) {
+      return { body: out };
+    }
     const c = parseKanban(out, {}, () => {})[spot[0]];
     return { body: out, id: spot[1] === undefined ? c?.id : c?.cards[spot[1] < 0 ? c.cards.length - 1 : spot[1]]?.id };
   };
   const here: Spot = col ? [ci] : [oi, ki];
   switch (edit.op) {
     case 'set': {
-      if (!part) return null;
+      if (!part) {
+        return null;
+      }
       const { key, value } = edit;
       if (card && key === 'column') {
         const ti = cols.findIndex((c) => c.id === value);
         const to = cols[ti];
-        if (!to || to === owner) return null;
+        if (!to || to === owner) {
+          return null;
+        }
         const pad = cardPad(to);
         const from = indent(body[card.start]);
         const add = lines(card).map((l) => (l.trim() ? pad + l.slice(Math.min(from, indent(l))) : l));
         return done(move(card, to.end, add), [ti, -1]);
       }
       const ok = key === 'text' || key === 'color' || (card ? CARD_KEYS : ['limit']).includes(key);
-      if (!ok) return null;
-      if (value && /[\r\n]/.test(value)) return null;
-      if (key === 'limit' && value && readLimit(value) === undefined) return null;
+      if (!ok) {
+        return null;
+      }
+      if (value && /[\r\n]/.test(value)) {
+        return null;
+      }
+      if (key === 'limit' && value && readLimit(value) === undefined) {
+        return null;
+      }
       const text = key === 'text' ? value?.trim() : undefined;
       const out = [...body];
       out[part.start] = rewrite(body[part.start], (t, p) => {
-        if (key === 'text') return text || t;
-        if (value === null || value === '') delete p[key];
-        else p[key] = value;
+        if (key === 'text') {
+          return text || t;
+        }
+        if (value === null || value === '') {
+          delete p[key];
+        } else {
+          p[key] = value;
+        }
         return t;
       });
       const change = done(out, here);
@@ -239,7 +277,9 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       if (text) {
         const c = parseKanban(out, {}, () => {})[here[0]];
         const now = here[1] === undefined ? c?.title : c?.cards[here[1]]?.text;
-        if (now !== text) return null;
+        if (now !== text) {
+          return null;
+        }
       }
       return change;
     }
@@ -248,11 +288,15 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       const list: Block[] = col ? cols : (owner?.cards ?? []);
       const i = col ? ci : ki;
       const j = edit.op === 'up' ? i - 1 : i + 1;
-      if (!part || !list[j]) return null;
+      if (!part || !list[j]) {
+        return null;
+      }
       return done(move(part, edit.op === 'up' ? list[j].start : list[j].end), col ? [j] : [oi, j]);
     }
     case 'remove': {
-      if (!part) return null;
+      if (!part) {
+        return null;
+      }
       const out = [...body];
       out.splice(part.start, part.end - part.start);
       return done(out);
@@ -264,7 +308,9 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
         out.splice(cols.length ? cols[cols.length - 1].end : body.length, 0, ' '.repeat(pad) + 'New column');
         return done(out, [cols.length]);
       }
-      if (!col) return null;
+      if (!col) {
+        return null;
+      }
       out.splice(col.end, 0, cardPad(col) + '- New card');
       return done(out, [ci, -1]);
     }
@@ -301,7 +347,9 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const at: number[] = [];
   let x = 0;
   cols.forEach((c, i) => {
-    if (i) x += gap + Math.max(-gap * 0.7, ctx.offsets[c.id]?.x ?? 0);
+    if (i) {
+      x += gap + Math.max(-gap * 0.7, ctx.offsets[c.id]?.x ?? 0);
+    }
     at.push(x);
     x += colW;
   });
@@ -310,7 +358,9 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
 });
 
 function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
-  if (!cols.length) return '';
+  if (!cols.length) {
+    return '';
+  }
   const T = ctx.theme;
   const G = geometry(cols, ctx);
   const { fs } = G;
@@ -347,10 +397,11 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
       out.push(
         `<rect x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(s.h)}" rx="${f(r)}" fill="${T.node.fill}" stroke="${tc?.stroke ?? T.node.stroke}"/>`,
       );
-      if (k.tone)
+      if (k.tone) {
         out.push(
           `<rect x="${f(cx)}" y="${f(cy + r / 2)}" width="3.5" height="${f(s.h - r)}" rx="1.75" fill="${inkColor(k.tone, T, T.accent)}"/>`,
         );
+      }
       let ty = cy + G.pad + fs * 0.6;
       out.push(
         `<text x="${f(cx + G.pad)}" y="${f(ty)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" xml:space="preserve">${tspans(parseInline(k.text), ink, T)}</text>`,
@@ -389,7 +440,9 @@ export const kanbanKind: PanelKind<Column[]> = {
   syntax: 'kanban id "Title" { Todo [gray]\n  - Write docs [owner: ana] }',
   parse: parseKanban,
   measure(cols, ctx) {
-    if (!cols.length) return { w: 0, h: 0 };
+    if (!cols.length) {
+      return { w: 0, h: 0 };
+    }
     const G = geometry(cols, ctx);
     return { w: G.w, h: G.h };
   },
@@ -421,7 +474,9 @@ export const kanbanKind: PanelKind<Column[]> = {
   editPart: editKanban,
   adds: 'column',
   handles(cols, box, ctx) {
-    if (!cols.length) return [];
+    if (!cols.length) {
+      return [];
+    }
     const G = geometry(cols, ctx);
     return cols.slice(1).map((c, k): PanelHandle => ({
       part: c.id,

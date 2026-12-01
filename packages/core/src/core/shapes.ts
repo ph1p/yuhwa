@@ -13,9 +13,13 @@ export const SHAPES: ShapeName[] = [];
 export const SHAPE_ALIASES: Record<string, ShapeName> = table({});
 
 export function normalizeShape(s: string | undefined): ShapeName {
-  if (!s) return 'rounded';
+  if (!s) {
+    return 'rounded';
+  }
   const k = s.toLowerCase();
-  if (SHAPE_KINDS.has(k)) return k as ShapeName;
+  if (SHAPE_KINDS.has(k)) {
+    return k as ShapeName;
+  }
   return SHAPE_ALIASES[k] ?? 'rounded';
 }
 
@@ -37,7 +41,9 @@ export function textOffset(shape: ShapeName): number {
 /** SVG path data for the outline of a shape; a rounded box when no plugin registered it. */
 export function shapePath(shape: ShapeName, b: Box, radius: number): string {
   const custom = SHAPE_KINDS.get(shape);
-  if (custom) return custom.path(b, radius);
+  if (custom) {
+    return custom.path(b, radius);
+  }
   return rectPath(b.x, b.y, b.w, b.h, Math.min(radius, b.w / 2, b.h / 2));
 }
 
@@ -47,7 +53,9 @@ export function shapeDetail(shape: ShapeName, b: Box): string | null {
 }
 
 export function rectPath(x: number, y: number, w: number, h: number, r: number): string {
-  if (r <= 0) return `M${f(x)},${f(y)}h${f(w)}v${f(h)}h${f(-w)}Z`;
+  if (r <= 0) {
+    return `M${f(x)},${f(y)}h${f(w)}v${f(h)}h${f(-w)}Z`;
+  }
   return (
     `M${f(x + r)},${f(y)}H${f(x + w - r)}A${f(r)},${f(r)} 0 0 1 ${f(x + w)},${f(y + r)}` +
     `V${f(y + h - r)}A${f(r)},${f(r)} 0 0 1 ${f(x + w - r)},${f(y + h)}` +
@@ -86,7 +94,9 @@ export function portOn(
   // u = offset along the side, v = distance from centre to boundary
   const u = s * (horiz ? b.w / 2 : b.h / 2);
   const v = depth ? depth(horiz, s, u) : horiz ? b.h / 2 : b.w / 2;
-  if (horiz) return { x: cx + u, y: cy + sign * v };
+  if (horiz) {
+    return { x: cx + u, y: cy + sign * v };
+  }
   return { x: cx + sign * v, y: cy + u };
 }
 

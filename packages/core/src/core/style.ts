@@ -36,7 +36,9 @@ export const num = (v: string | undefined, d: number): number => {
  */
 export function lineStyle(p: Props, key = 'border-style'): LineStyle | undefined {
   const v = p[key];
-  if (v && LINE_STYLES.includes(v)) return v as LineStyle;
+  if (v && LINE_STYLES.includes(v)) {
+    return v as LineStyle;
+  }
   return bool(p.dashed, false) ? 'dashed' : bool(p.dotted, false) ? 'dotted' : undefined;
 }
 
@@ -48,10 +50,16 @@ export function lineStyle(p: Props, key = 'border-style'): LineStyle | undefined
 export function withEdgeInk(t: Theme, p: Props): Theme {
   const color = resolveColor(p['edge-color'], t, t.dark ? 400 : 500);
   const width = edgeWidthOf(p);
-  if (!color && !width) return t;
+  if (!color && !width) {
+    return t;
+  }
   const out: Theme = Object.create(t);
-  if (color) out.edge = { ...t.edge, stroke: color, ink: color };
-  if (width) out.edgeWidth = width;
+  if (color) {
+    out.edge = { ...t.edge, stroke: color, ink: color };
+  }
+  if (width) {
+    out.edgeWidth = width;
+  }
   return out;
 }
 
@@ -103,7 +111,9 @@ export const edgeFont = (p: Props, theme: Theme): TextFont => textFont(p, theme.
 /** Merge class props then own props (own wins). */
 export function effectiveProps(d: Diagram, decl: { props: Props; classes?: string[] }): Props {
   const out: Props = {};
-  for (const c of decl.classes ?? []) Object.assign(out, d.classes[c]);
+  for (const c of decl.classes ?? []) {
+    Object.assign(out, d.classes[c]);
+  }
   return Object.assign(out, decl.props);
 }
 
@@ -178,7 +188,9 @@ function borderDash(p: Props, fallback: string | null): string | null {
  */
 export function panelTheme(base: Theme, p: Props, custom?: Record<string, Props>): Theme {
   const name = p.theme;
-  if (!name || !(THEMES[name] || custom?.[name]) || name === base.name) return withEdgeInk(base, p);
+  if (!name || !(THEMES[name] || custom?.[name]) || name === base.name) {
+    return withEdgeInk(base, p);
+  }
   const t: Theme = Object.create(getTheme(name, custom));
   t.font = base.font;
   t.mono = base.mono;

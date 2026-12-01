@@ -25,11 +25,15 @@ function start() {
     env: { ...process.env, YUHWA_SOURCE: '1' },
   });
   child.on('exit', (code) => {
-    if (stopping) process.exit(code ?? 0);
+    if (stopping) {
+      process.exit(code ?? 0);
+    }
     if (restarting) {
       restarting = false;
       start();
-    } else process.exit(code ?? 1);
+    } else {
+      process.exit(code ?? 1);
+    }
   });
 }
 
@@ -37,20 +41,25 @@ let timer;
 // the CLI and the language server never take part in rendering the docs
 const unused = /^(cli|lsp)[/\\]/;
 watch(src, { recursive: true }, (_event, file) => {
-  if (!file || unused.test(file) || !/\.(ts|css)$/.test(file)) return;
+  if (!file || unused.test(file) || !/\.(ts|css)$/.test(file)) {
+    return;
+  }
   clearTimeout(timer);
   timer = setTimeout(() => {
-    if (restarting) return;
+    if (restarting) {
+      return;
+    }
     console.log(`\n  yuhwa: ${file} changed, restarting the docs server…\n`);
     restarting = true;
     child.kill();
   }, 150);
 });
 
-for (const signal of ['SIGINT', 'SIGTERM'])
+for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     stopping = true;
     child.kill(signal);
   });
+}
 
 start();

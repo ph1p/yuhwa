@@ -213,7 +213,9 @@ export function perPass<D, G>(fn: (data: D, ctx: PanelCtx) => G): (data: D, ctx:
   const cache = new WeakMap<PanelCtx, { data: D; g: G }>();
   return (data, ctx) => {
     const hit = cache.get(ctx);
-    if (hit && hit.data === data) return hit.g;
+    if (hit && hit.data === data) {
+      return hit.g;
+    }
     const g = fn(data, ctx);
     cache.set(ctx, { data, g });
     return g;
@@ -228,7 +230,9 @@ export function recolor<P>(
   fn: (body: string[], id: string, tone: string | null, data: P) => string[] | null,
 ): (body: string[], edit: PartEdit, data: P) => PartChange | null {
   return (body, edit, data) => {
-    if (edit.op !== 'set' || edit.key !== 'color') return null;
+    if (edit.op !== 'set' || edit.key !== 'color') {
+      return null;
+    }
     const out = fn(body, edit.id, edit.value || null, data);
     return out && { body: out, id: edit.id };
   };
@@ -238,13 +242,19 @@ export function recolor<P>(
 export const registry: Registry = { plugins: [], rows: [], frames: new Map(), decorations: [], panels: PANELS };
 
 const addAll = (list: string[], items: string[] | undefined) => {
-  for (const i of items ?? []) if (!list.includes(i)) list.push(i);
+  for (const i of items ?? []) {
+    if (!list.includes(i)) {
+      list.push(i);
+    }
+  }
 };
 
 /** marker names go in front of `none`, so the choices list the drawn ones first */
 const addMarkers = (list: string[], markers: MarkerKind[] | undefined) => {
   for (const m of markers ?? []) {
-    if (list.includes(m.name)) continue;
+    if (list.includes(m.name)) {
+      continue;
+    }
     const none = list.indexOf('none');
     list.splice(none < 0 ? list.length : none, 0, m.name);
   }
@@ -277,7 +287,9 @@ function wrap<K extends object>(plugin: string, what: (method: string) => string
   const out = { ...k } as Record<string, unknown>;
   for (const [m, f] of Object.entries(fb)) {
     const fn = out[m];
-    if (typeof fn === 'function') out[m] = guard(plugin, what(m), fn.bind(k), f);
+    if (typeof fn === 'function') {
+      out[m] = guard(plugin, what(m), fn.bind(k), f);
+    }
   }
   return out as K;
 }
@@ -336,21 +348,33 @@ function snapshot(): () => void {
   return () => {
     for (const [s, v] of sets) {
       s.clear();
-      for (const x of v) s.add(x);
+      for (const x of v) {
+        s.add(x);
+      }
     }
     for (const [m, v] of maps) {
       m.clear();
-      for (const [k, x] of v) (m as Map<string, unknown>).set(k, x);
+      for (const [k, x] of v) {
+        (m as Map<string, unknown>).set(k, x);
+      }
     }
-    for (const [l, v] of lists) l.splice(0, l.length, ...v);
-    for (const k of Object.keys(ENUMS)) delete ENUMS[k];
+    for (const [l, v] of lists) {
+      l.splice(0, l.length, ...v);
+    }
+    for (const k of Object.keys(ENUMS)) {
+      delete ENUMS[k];
+    }
     for (const [k, arr, v] of enums) {
       arr.splice(0, arr.length, ...v);
       ENUMS[k] = arr;
     }
-    for (const k of Object.keys(THEMES)) delete THEMES[k];
+    for (const k of Object.keys(THEMES)) {
+      delete THEMES[k];
+    }
     Object.assign(THEMES, themes);
-    for (const k of Object.keys(SHAPE_ALIASES)) delete SHAPE_ALIASES[k];
+    for (const k of Object.keys(SHAPE_ALIASES)) {
+      delete SHAPE_ALIASES[k];
+    }
     Object.assign(SHAPE_ALIASES, aliases);
     clearOwners();
   };
@@ -359,15 +383,20 @@ function snapshot(): () => void {
 /** `item` replaces the entry with the same name where it was (order matters for rows), or goes last */
 function place<T>(list: T[], item: T, same: (x: T) => boolean): void {
   const at = list.findIndex(same);
-  if (at >= 0) list[at] = item;
-  else list.push(item);
+  if (at >= 0) {
+    list[at] = item;
+  } else {
+    list.push(item);
+  }
 }
 
 /** Register plugins. Registering the same plugin name twice is a no-op. */
 export function use(...plugins: YuhwaPlugin[]): void {
   baseline ??= snapshot();
   for (const p of plugins) {
-    if (registry.plugins.some((q) => q.name === p.name)) continue;
+    if (registry.plugins.some((q) => q.name === p.name)) {
+      continue;
+    }
     registry.plugins.push(p);
     const w = guarded(p);
     /** each item, under its name, into `into`: a map, or a function for more work */
@@ -380,11 +409,16 @@ export function use(...plugins: YuhwaPlugin[]): void {
       for (const x of items) {
         const k = key(x);
         claim(what, k, p.name);
-        if (typeof into === 'function') into(x, k);
-        else into.set(k, x);
+        if (typeof into === 'function') {
+          into(x, k);
+        } else {
+          into.set(k, x);
+        }
       }
     };
-    for (const t of p.themes ?? []) registerTheme(t);
+    for (const t of p.themes ?? []) {
+      registerTheme(t);
+    }
     own(
       'row',
       w.rows,
@@ -410,8 +444,12 @@ export function use(...plugins: YuhwaPlugin[]): void {
       (sh) => sh.name,
       (sh, k) => {
         SHAPE_KINDS.set(k, sh);
-        if (!SHAPES.includes(k)) SHAPES.push(k);
-        for (const a of sh.aliases ?? []) SHAPE_ALIASES[a] = k;
+        if (!SHAPES.includes(k)) {
+          SHAPES.push(k);
+        }
+        for (const a of sh.aliases ?? []) {
+          SHAPE_ALIASES[a] = k;
+        }
       },
     );
     addAll(
@@ -420,20 +458,34 @@ export function use(...plugins: YuhwaPlugin[]): void {
       [...(p.shapes?.map((x) => x.name) ?? []), ...(p.shapes?.flatMap((x) => x.aliases ?? []) ?? [])],
     );
     addMarkers((ENUMS.head ??= []), p.markers);
-    if (ENUMS.tail !== ENUMS.head) addMarkers((ENUMS.tail ??= []), p.markers);
+    if (ENUMS.tail !== ENUMS.head) {
+      addMarkers((ENUMS.tail ??= []), p.markers);
+    }
     const { transform, afterLayout, postRender } = w.hooks;
-    if (transform) TRANSFORMS.push(transform);
-    if (afterLayout) AFTER_LAYOUT.push(afterLayout);
-    if (postRender) POST_RENDER.push(postRender);
-    for (const s of p.settings ?? []) KNOWN_SETTINGS.add(s);
+    if (transform) {
+      TRANSFORMS.push(transform);
+    }
+    if (afterLayout) {
+      AFTER_LAYOUT.push(afterLayout);
+    }
+    if (postRender) {
+      POST_RENDER.push(postRender);
+    }
+    for (const s of p.settings ?? []) {
+      KNOWN_SETTINGS.add(s);
+    }
     addAll(NODE_PROPS, p.props?.node);
     addAll(EDGE_PROPS, p.props?.edge);
     addAll(GROUP_PROPS, p.props?.group);
-    for (const [k, v] of Object.entries(p.enums ?? {})) addAll((ENUMS[k] ??= []), v);
+    for (const [k, v] of Object.entries(p.enums ?? {})) {
+      addAll((ENUMS[k] ??= []), v);
+    }
     addAll(BOOLS, p.bools);
     addAll(NUMBERS, p.numbers);
   }
-  if (registry.frames.size) addAll((ENUMS.frame ??= []), [...registry.frames.keys()]);
+  if (registry.frames.size) {
+    addAll((ENUMS.frame ??= []), [...registry.frames.keys()]);
+  }
 }
 
 /**
@@ -442,7 +494,9 @@ export function use(...plugins: YuhwaPlugin[]): void {
  * Returns false when no plugin has that name.
  */
 export function unuse(name: string): boolean {
-  if (!baseline || !registry.plugins.some((p) => p.name === name)) return false;
+  if (!baseline || !registry.plugins.some((p) => p.name === name)) {
+    return false;
+  }
   const keep = registry.plugins.filter((p) => p.name !== name);
   registry.plugins.length = 0;
   baseline();

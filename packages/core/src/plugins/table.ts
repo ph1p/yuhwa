@@ -21,8 +21,12 @@ const NUM_RE = /^[-+~±]?[\d.,]+\s?(%|ms|s|m|h|d|k|kb|mb|gb|x|\/s)?$|^[-–—]$
 
 function splitCells(line: string): string[] {
   let t = line.trim();
-  if (t.startsWith('|')) t = t.slice(1);
-  if (t.endsWith('|')) t = t.slice(0, -1);
+  if (t.startsWith('|')) {
+    t = t.slice(1);
+  }
+  if (t.endsWith('|')) {
+    t = t.slice(0, -1);
+  }
   return t.split('|').map((c) => c.trim());
 }
 
@@ -32,11 +36,15 @@ export const tableRow: RowKind<TableRow> = {
   kind: 'table',
   syntax: '| a | b |',
   parse(line, prev) {
-    if (!line.startsWith('|')) return null;
+    if (!line.startsWith('|')) {
+      return null;
+    }
     const cells = splitCells(line);
     const t = prev?.kind === 'table' ? (prev as TableRow) : undefined;
     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) {
-      if (t && t.cells.length === 1) t.header = true;
+      if (t && t.cells.length === 1) {
+        t.header = true;
+      }
       return true;
     }
     const parsed = cells.map(parseInline);
@@ -48,7 +56,11 @@ export const tableRow: RowKind<TableRow> = {
   },
   finish(r) {
     const n = Math.max(...r.cells.map((c) => c.length));
-    for (const c of r.cells) while (c.length < n) c.push([]);
+    for (const c of r.cells) {
+      while (c.length < n) {
+        c.push([]);
+      }
+    }
     const body = r.header ? r.cells.slice(1) : r.cells;
     r.numeric = Array.from(
       { length: n },

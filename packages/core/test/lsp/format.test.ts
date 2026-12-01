@@ -27,14 +27,21 @@ async function corpus(): Promise<[string, string][]> {
     'packages/core/test/fixtures/checkout.yu',
     'apps/docs/guide/shared/services.yu',
     'apps/docs/.vitepress/theme/overview.yu',
-  ])
-    if (existsSync(new URL(p, root))) out.push([p, read(p)]);
+  ]) {
+    if (existsSync(new URL(p, root))) {
+      out.push([p, read(p)]);
+    }
+  }
   const guide = new URL('apps/docs/guide/', root);
   for (const f of readdirSync(guide).filter((x) => x.endsWith('.md'))) {
     const md = read(`apps/docs/guide/${f}`);
     let k = 0;
     // `file=` blocks are empty on purpose
-    for (const m of md.matchAll(/^```yuhwa[^\n]*\n([\s\S]*?)^```/gm)) if (m[1].trim()) out.push([`${f}#${++k}`, m[1]]);
+    for (const m of md.matchAll(/^```yuhwa[^\n]*\n([\s\S]*?)^```/gm)) {
+      if (m[1].trim()) {
+        out.push([`${f}#${++k}`, m[1]]);
+      }
+    }
   }
   const tpl = new URL('apps/editor/src/templates.ts', root);
   if (existsSync(tpl)) {
@@ -43,7 +50,9 @@ async function corpus(): Promise<[string, string][]> {
     };
     for (const t of TEMPLATES) {
       out.push([t.name, t.source]);
-      for (const [n, s] of Object.entries(t.files ?? {})) out.push([`${t.name}/${n}`, s]);
+      for (const [n, s] of Object.entries(t.files ?? {})) {
+        out.push([`${t.name}/${n}`, s]);
+      }
     }
   }
   return out;
@@ -77,7 +86,9 @@ test('format keeps the meaning of every example and is idempotent', async () => 
 });
 
 test('the docs, examples and templates are formatted', async () => {
-  for (const [name, src] of await corpus()) assert.equal(format(src), src, name);
+  for (const [name, src] of await corpus()) {
+    assert.equal(format(src), src, name);
+  }
 });
 
 test('braces in a label or value do not open a block', () => {

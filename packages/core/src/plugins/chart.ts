@@ -48,28 +48,39 @@ const MAX_VALUE = 1e300;
 /** largest of `init` and every value; a loop, since spreading 100k+ values overflows the stack */
 function maxOf(values: Iterable<number>, init: number): number {
   let m = init;
-  for (const v of values) if (v > m) m = v;
+  for (const v of values) {
+    if (v > m) {
+      m = v;
+    }
+  }
   return m;
 }
 
 function parseChart(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): ChartData {
   const t = (props.type ?? 'bar') as ChartData['type'];
-  if (!TYPES.includes(t)) warn(-1, `chart: unknown type "${props.type}" (use ${TYPES.join(', ')})`);
+  if (!TYPES.includes(t)) {
+    warn(-1, `chart: unknown type "${props.type}" (use ${TYPES.join(', ')})`);
+  }
   const items: Item[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const m = core.match(ITEM_RE);
     const value = m ? Number(m[3]) : NaN;
-    if (m && !(Math.abs(value) <= MAX_VALUE)) warn(i, `chart: "${m[3].slice(0, 24)}…" is too large a number`);
-    else if (m)
+    if (m && !(Math.abs(value) <= MAX_VALUE)) {
+      warn(i, `chart: "${m[3].slice(0, 24)}…" is too large a number`);
+    } else if (m) {
       items.push({
         label: m[1].trim().replace(/^"(.*)"$/, '$1'),
         tone: tail.color ?? parseProps(m[2]).color,
         value,
       });
-    else warn(i, `chart: cannot read "${line}" (expected "label: number")`);
+    } else {
+      warn(i, `chart: cannot read "${line}" (expected "label: number")`);
+    }
   });
   return { type: TYPES.includes(t) ? t : 'bar', items };
 }
@@ -77,8 +88,12 @@ function parseChart(body: string[], props: Record<string, string>, warn: (i: num
 const fmt = (v: number, unit = '') => `${Math.abs(v) < 1e15 ? Math.round(v * 100) / 100 : v}${unit}`;
 
 function colorOf(it: Item, i: number, ctx: PanelCtx, multi: boolean): string {
-  if (it.tone) return inkColor(it.tone, ctx.theme, ctx.theme.accent);
-  if (!multi) return ctx.theme.accent;
+  if (it.tone) {
+    return inkColor(it.tone, ctx.theme, ctx.theme.accent);
+  }
+  if (!multi) {
+    return ctx.theme.accent;
+  }
   return ramp(PALETTE[i % PALETTE.length], ctx.theme.dark ? 400 : 500)!;
 }
 
@@ -156,7 +171,9 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, ir: numb
 }
 
 function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
-  if (!c.items.length) return '';
+  if (!c.items.length) {
+    return '';
+  }
   const T = ctx.theme;
   const g = geometry(c, ctx);
   const { fs, unit } = g;
@@ -177,7 +194,9 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
     let a = 0;
     c.items.forEach((it, i) => {
       const v = Math.max(0, it.value);
-      if (!v || !g.total) return;
+      if (!v || !g.total) {
+        return;
+      }
       const a1 = a + (v / g.total) * Math.PI * 2;
       out.push(
         `<path d="${arc(cx, cy, g.r, a, a1, ir)}" fill="${colorOf(it, i, ctx, true)}" stroke="${bg}" stroke-width="2" stroke-linejoin="round"/>`,
@@ -197,8 +216,9 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
       );
       out.push(label(lx + fs * 1.6, y, it.label));
       out.push(label(lx + fs * 1.6 + g.lw + 14 + g.vw, y, fmt(it.value, unit), 'end', T.node.text, 600));
-      if (g.total && unit !== '%')
+      if (g.total && unit !== '%') {
         out.push(label(box.x + box.w, y, `${Math.round((Math.max(0, it.value) / g.total) * 100)}%`, 'end', T.node.sub));
+      }
       y += fs * 1.75;
     });
     return out.join('');
@@ -269,7 +289,9 @@ export const chartKind: PanelKind<ChartData> = {
   syntax: 'chart id "Title" [type: bar|column|line|pie|donut, unit: %] { label: 42 }',
   parse: parseChart,
   measure(c, ctx) {
-    if (!c.items.length) return { w: 0, h: 0 };
+    if (!c.items.length) {
+      return { w: 0, h: 0 };
+    }
     const g = geometry(c, ctx);
     return { w: g.w, h: g.h };
   },
@@ -283,13 +305,17 @@ export const chartKind: PanelKind<ChartData> = {
       return !/^(\/\/|#)/.test(line) && ITEM_RE.test(splitTrailingProps(line, onlyColor)[0]) ? [i] : [];
     });
     const i = at[n];
-    if (!/^i\d+$/.test(id) || i === undefined) return null;
+    if (!/^i\d+$/.test(id) || i === undefined) {
+      return null;
+    }
     const out = [...body];
     out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
     return out;
   }),
   handles(c, box, ctx) {
-    if (!c.items.length) return [];
+    if (!c.items.length) {
+      return [];
+    }
     const g = geometry(c, ctx);
     return [{ part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'resize chart' }];
   },

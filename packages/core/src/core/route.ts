@@ -54,9 +54,14 @@ export function autoSide(box: Box, target: Point, other: Box | null, dir: Direct
   const dy = target.y - c.y;
   let hgap = Math.abs(dx) - (box.w + (other?.w ?? 0)) / 2;
   let vgap = Math.abs(dy) - (box.h + (other?.h ?? 0)) / 2;
-  if (dir === 'right' || dir === 'left') hgap += 24;
-  else vgap += 24;
-  if (hgap >= vgap) return dx >= 0 ? 'right' : 'left';
+  if (dir === 'right' || dir === 'left') {
+    hgap += 24;
+  } else {
+    vgap += 24;
+  }
+  if (hgap >= vgap) {
+    return dx >= 0 ? 'right' : 'left';
+  }
   return dy >= 0 ? 'bottom' : 'top';
 }
 
@@ -65,7 +70,9 @@ const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'botto
 /** Facing side on the other axis, e.g. right -> top/bottom towards the target. */
 function altSide(box: Box, target: Point, s: Side): Side {
   const c = center(box);
-  if (s === 'left' || s === 'right') return target.y >= c.y ? 'bottom' : 'top';
+  if (s === 'left' || s === 'right') {
+    return target.y >= c.y ? 'bottom' : 'top';
+  }
   return target.x >= c.x ? 'right' : 'left';
 }
 
@@ -91,7 +98,9 @@ function avoidObstacles(
   const y = Math.min(a.y, b.y) - m;
   const near = { x, y, w: Math.max(a.x + a.w, b.x + b.w) + m - x, h: Math.max(a.y + a.h, b.y + b.h) + m - y };
   const others = obstacles.filter((o) => o !== a && o !== b && hits(o, near));
-  if (!others.length) return [s0, s1];
+  if (!others.length) {
+    return [s0, s1];
+  }
   const c0 = free0 ? turns(s0, a, center(b)) : [s0];
   const c1 = free1 ? turns(s1, b, center(a)) : [s1];
   // fewest side changes first: the first pair that crosses nothing wins
@@ -106,11 +115,18 @@ function avoidObstacles(
     const E = portPoint(b.shape, b, y, 0);
     const pts = sample({ kind: 'cubic', segs: smoothRoute(S, SIDE_NORMAL[x], E, SIDE_NORMAL[y], []) });
     let hits = 0;
-    for (const o of others)
-      if (pts.some((p) => p.x > o.x + 2 && p.x < o.x + o.w - 2 && p.y > o.y + 2 && p.y < o.y + o.h - 2)) hits++;
-    if (!hits) return pair;
+    for (const o of others) {
+      if (pts.some((p) => p.x > o.x + 2 && p.x < o.x + o.w - 2 && p.y > o.y + 2 && p.y < o.y + o.h - 2)) {
+        hits++;
+      }
+    }
+    if (!hits) {
+      return pair;
+    }
     // pairs are sorted: on a tie the earlier pair changes fewer sides
-    if (hits < bestHits) [best, bestHits] = [pair, hits];
+    if (hits < bestHits) {
+      [best, bestHits] = [pair, hits];
+    }
   }
   return best;
 }
@@ -139,9 +155,13 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
   const pairKey = (x: string, y: string) => (x < y ? `${x}\u0000${y}` : `${y}\u0000${x}`);
   const bundles = new Map<string, string[]>();
   for (const e of d.edges) {
-    if (e.from === e.to || d.layout.edges[e.key]?.via?.length || ctx.dummyVia.get(e.key)?.length) continue;
+    if (e.from === e.to || d.layout.edges[e.key]?.via?.length || ctx.dummyVia.get(e.key)?.length) {
+      continue;
+    }
     const k = pairKey(e.from, e.to);
-    if (!bundles.has(k)) bundles.set(k, []);
+    if (!bundles.has(k)) {
+      bundles.set(k, []);
+    }
     bundles.get(k)!.push(e.key);
   }
   const fanGap = ctx.theme.fontSize * 2.1;
@@ -150,7 +170,9 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
   for (const e of d.edges) {
     const a = nodes.get(e.from);
     const b = nodes.get(e.to);
-    if (!a || !b) continue;
+    if (!a || !b) {
+      continue;
+    }
     const p = effectiveProps(d, e);
     const style = resolveEdgeStyle(d, e, p, ctx.theme, ctx.defaultCurve);
     const o = d.layout.edges[e.key];
@@ -186,7 +208,9 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
       const off = offs.get(e.key)!;
       const ca = center(a);
       const cb = center(b);
-      if (off) via.push(add({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, { x: -dir.y, y: dir.x }, off));
+      if (off) {
+        via.push(add({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, { x: -dir.y, y: dir.x }, off));
+      }
     }
     const wantFrom = o?.ports?.[0] ?? p.exit ?? p['from-side'];
     const wantTo = o?.ports?.[1] ?? p.enter ?? p['to-side'];
@@ -194,8 +218,9 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
     const fixed1 = (SIDES as string[]).includes(wantTo) ? (wantTo as Side) : null;
     let s0 = fixed0 ?? autoSide(a, via[0] ?? center(b), via.length ? null : b, ctx.direction);
     let s1 = fixed1 ?? autoSide(b, via[via.length - 1] ?? center(a), via.length ? null : a, ctx.direction);
-    if (!via.length && a !== b && (!fixed0 || !fixed1))
+    if (!via.length && a !== b && (!fixed0 || !fixed1)) {
       [s0, s1] = avoidObstacles(a, b, s0, s1, !fixed0, !fixed1, ctx.obstacles);
+    }
     items.push({
       e,
       a,
@@ -214,12 +239,16 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
   // spread endpoints that share a side of the same node
   const slots = new Map<string, { it: Item; end: 0 | 1; other: Point }[]>();
   for (const it of items) {
-    if (it.a === it.b) continue;
+    if (it.a === it.b) {
+      continue;
+    }
     for (const end of [0, 1] as const) {
       const node = end === 0 ? it.a : it.b;
       const other = end === 0 ? (it.via[0] ?? center(it.b)) : (it.via[it.via.length - 1] ?? center(it.a));
       const k = `${node.id}\u0000${it.sides[end]}`;
-      if (!slots.has(k)) slots.set(k, []);
+      if (!slots.has(k)) {
+        slots.set(k, []);
+      }
       slots.get(k)!.push({ it, end, other });
     }
   }
@@ -356,16 +385,25 @@ function labelSpot(samples: Point[], boxAt: (p: Point) => Box, it: Item, ctx: Ro
     const p = pointAt(samples, t);
     const b = boxAt(p);
     let cost = Math.abs(t - 0.5);
-    for (const o of ctx.obstacles) if (hits(b, o)) cost += 4;
+    for (const o of ctx.obstacles) {
+      if (hits(b, o)) {
+        cost += 4;
+      }
+    }
     for (const g of ctx.groups ?? []) {
-      if (hits(b, g.header)) cost += 3;
-      else if (hits(b, g.box) && !inside(b, g.box)) cost += 2;
+      if (hits(b, g.header)) {
+        cost += 3;
+      } else if (hits(b, g.box) && !inside(b, g.box)) {
+        cost += 2;
+      }
     }
     if (cost < bestCost) {
       bestCost = cost;
       best = p;
     }
-    if (cost < 1) break;
+    if (cost < 1) {
+      break;
+    }
   }
   return best;
 }
@@ -374,7 +412,9 @@ export const headSize = (w: number): number => 7 + w * 2;
 
 function trimFor(kind: HeadKind, hl: number, w: number): number {
   const m = MARKER_KINDS.get(kind);
-  if (!m) return 0;
+  if (!m) {
+    return 0;
+  }
   return typeof m.inset === 'function' ? m.inset(hl, w) : (m.inset ?? 0);
 }
 
@@ -383,9 +423,18 @@ function endDirection(g: Geo, which: 'start' | 'end'): Point {
   if (g.kind === 'poly') {
     const p = g.pts;
     if (which === 'end') {
-      for (let i = p.length - 2; i >= 0; i--)
-        if (dist(p[i], p[p.length - 1]) > 0.5) return norm(sub(p[p.length - 1], p[i]));
-    } else for (let i = 1; i < p.length; i++) if (dist(p[i], p[0]) > 0.5) return norm(sub(p[0], p[i]));
+      for (let i = p.length - 2; i >= 0; i--) {
+        if (dist(p[i], p[p.length - 1]) > 0.5) {
+          return norm(sub(p[p.length - 1], p[i]));
+        }
+      }
+    } else {
+      for (let i = 1; i < p.length; i++) {
+        if (dist(p[i], p[0]) > 0.5) {
+          return norm(sub(p[0], p[i]));
+        }
+      }
+    }
     return { x: 1, y: 0 };
   }
   if (which === 'end') {
@@ -397,12 +446,16 @@ function endDirection(g: Geo, which: 'start' | 'end'): Point {
 }
 
 function trim(g: Geo, which: 'start' | 'end', amount: number) {
-  if (amount <= 0) return;
+  if (amount <= 0) {
+    return;
+  }
   if (g.kind === 'poly') {
     const p = g.pts;
     const [i, j] = which === 'end' ? [p.length - 1, p.length - 2] : [0, 1];
     const seg = dist(p[i], p[j]);
-    if (seg < 0.5) return;
+    if (seg < 0.5) {
+      return;
+    }
     p[i] = add(p[i], norm(sub(p[j], p[i])), Math.min(amount, seg * 0.9));
     return;
   }
@@ -410,7 +463,9 @@ function trim(g: Geo, which: 'start' | 'end', amount: number) {
     const s = g.segs[g.segs.length - 1];
     const dir = norm(sub(dist(s[2], s[3]) > 0.5 ? s[2] : s[0], s[3]));
     s[3] = add(s[3], dir, amount);
-    if (dist(s[2], s[3]) < amount) s[2] = add(s[3], dir, amount);
+    if (dist(s[2], s[3]) < amount) {
+      s[2] = add(s[3], dir, amount);
+    }
   } else {
     const s = g.segs[0];
     const dir = norm(sub(dist(s[1], s[0]) > 0.5 ? s[1] : s[3], s[0]));
@@ -428,8 +483,12 @@ function smoothRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[]): [P
   }
   const P = [S, ...via, E];
   const T: Point[] = P.map((_, i) => {
-    if (i === 0) return n0;
-    if (i === P.length - 1) return { x: -n1.x, y: -n1.y };
+    if (i === 0) {
+      return n0;
+    }
+    if (i === P.length - 1) {
+      return { x: -n1.x, y: -n1.y };
+    }
     return norm(sub(P[i + 1], P[i - 1]));
   });
   const segs: [Point, Point, Point, Point][] = [];
@@ -453,8 +512,9 @@ function orthoRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[], a: B
   let cur = A;
   let heading: 'h' | 'v' = n0.x !== 0 ? 'h' : 'v';
   for (const T of via) {
-    if (Math.abs(T.x - cur.x) < 0.5 || Math.abs(T.y - cur.y) < 0.5) pts.push(T);
-    else if (heading === 'h') {
+    if (Math.abs(T.x - cur.x) < 0.5 || Math.abs(T.y - cur.y) < 0.5) {
+      pts.push(T);
+    } else if (heading === 'h') {
       pts.push({ x: T.x, y: cur.y }, T);
       heading = 'v';
     } else {
@@ -466,16 +526,18 @@ function orthoRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[], a: B
   const xs = [(cur.x + B.x) / 2, Math.min(a.x, b.x) - 24, Math.max(a.x + a.w, b.x + b.w) + 24];
   const ys = [(cur.y + B.y) / 2, Math.min(a.y, b.y) - 24, Math.max(a.y + a.h, b.y + b.h) + 24];
   const candidates: Point[][] = [[{ x: B.x, y: cur.y }], [{ x: cur.x, y: B.y }]];
-  for (const mx of xs)
+  for (const mx of xs) {
     candidates.push([
       { x: mx, y: cur.y },
       { x: mx, y: B.y },
     ]);
-  for (const my of ys)
+  }
+  for (const my of ys) {
     candidates.push([
       { x: cur.x, y: my },
       { x: B.x, y: my },
     ]);
+  }
   // every candidate stays inside the box around its points: only obstacles reaching into it can be hit
   let x0 = Infinity,
     y0 = Infinity,
@@ -503,7 +565,11 @@ function orthoRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[], a: B
 
 function dedupe(p: Point[]): Point[] {
   const out: Point[] = [];
-  for (const q of p) if (!out.length || dist(out[out.length - 1], q) > 0.5) out.push(q);
+  for (const q of p) {
+    if (!out.length || dist(out[out.length - 1], q) > 0.5) {
+      out.push(q);
+    }
+  }
   return out;
 }
 
@@ -517,7 +583,9 @@ function simplify(p: Point[]): Point[] {
       const v1 = norm(sub(d[i], prev));
       const v2 = norm(sub(next, d[i]));
       // drop straight-through points but keep reversals so they get penalised
-      if (Math.abs(v1.x * v2.y - v1.y * v2.x) < 1e-6 && v1.x * v2.x + v1.y * v2.y > 0) continue;
+      if (Math.abs(v1.x * v2.y - v1.y * v2.x) < 1e-6 && v1.x * v2.x + v1.y * v2.y > 0) {
+        continue;
+      }
     }
     out.push(d[i]);
   }
@@ -531,11 +599,15 @@ function segHitsBox(p: Point, q: Point, b: Box): boolean {
   const y0 = b.y + m;
   const y1 = b.y + b.h - m;
   if (Math.abs(p.y - q.y) < 0.5) {
-    if (p.y <= y0 || p.y >= y1) return false;
+    if (p.y <= y0 || p.y >= y1) {
+      return false;
+    }
     return Math.max(p.x, q.x) > x0 && Math.min(p.x, q.x) < x1;
   }
   if (Math.abs(p.x - q.x) < 0.5) {
-    if (p.x <= x0 || p.x >= x1) return false;
+    if (p.x <= x0 || p.x >= x1) {
+      return false;
+    }
     return Math.max(p.y, q.y) > y0 && Math.min(p.y, q.y) < y1;
   }
   return false;
@@ -550,9 +622,15 @@ function scoreOrtho(p: Point[], obstacles: Box[]): number {
     if (i >= 2) {
       const v1 = norm(sub(p[i - 1], p[i - 2]));
       const v2 = norm(sub(p[i], p[i - 1]));
-      if (v1.x * v2.x + v1.y * v2.y < -0.5) reversals++;
+      if (v1.x * v2.x + v1.y * v2.y < -0.5) {
+        reversals++;
+      }
     }
-    for (const o of obstacles) if (segHitsBox(p[i - 1], p[i], o)) hits++;
+    for (const o of obstacles) {
+      if (segHitsBox(p[i - 1], p[i], o)) {
+        hits++;
+      }
+    }
   }
   return length + (p.length - 2) * 18 + reversals * 600 + hits * 400;
 }
@@ -560,10 +638,14 @@ function scoreOrtho(p: Point[], obstacles: Box[]): number {
 // ---- geometry helpers --------------------------------------------------------
 
 function sample(g: Geo): Point[] {
-  if (g.kind === 'poly') return g.pts.map((p) => ({ ...p }));
+  if (g.kind === 'poly') {
+    return g.pts.map((p) => ({ ...p }));
+  }
   const out: Point[] = [];
   for (const [p0, c1, c2, p1] of g.segs) {
-    for (let i = out.length ? 1 : 0; i <= 16; i++) out.push(bezier(p0, c1, c2, p1, i / 16));
+    for (let i = out.length ? 1 : 0; i <= 16; i++) {
+      out.push(bezier(p0, c1, c2, p1, i / 16));
+    }
   }
   return out;
 }
@@ -583,7 +665,9 @@ export function pointAtHalf(pts: Point[]): Point {
 /** the point at fraction `t` of the polyline's length */
 export function pointAt(pts: Point[], t: number): Point {
   let total = 0;
-  for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1], pts[i]);
+  for (let i = 1; i < pts.length; i++) {
+    total += dist(pts[i - 1], pts[i]);
+  }
   let half = total * t;
   for (let i = 1; i < pts.length; i++) {
     const l = dist(pts[i - 1], pts[i]);
@@ -599,8 +683,9 @@ export function pointAt(pts: Point[], t: number): Point {
 function pathData(g: Geo): string {
   if (g.kind === 'cubic') {
     let s = `M${r2(g.segs[0][0].x)},${r2(g.segs[0][0].y)}`;
-    for (const [, c1, c2, p1] of g.segs)
+    for (const [, c1, c2, p1] of g.segs) {
       s += `C${r2(c1.x)},${r2(c1.y)} ${r2(c2.x)},${r2(c2.y)} ${r2(p1.x)},${r2(p1.y)}`;
+    }
     return s;
   }
   const p = dedupe(g.pts);

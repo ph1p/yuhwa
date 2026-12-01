@@ -29,7 +29,9 @@ export type Report<A extends any[] = any[]> = (message: string, args: A) => void
 
 /** the default: an error on the diagram being processed, once per message */
 const toSink: Report = (message) => {
-  if (sink && !sink.some((d) => d.message === message)) sink.push({ line: 1, message, severity: 'error' });
+  if (sink && !sink.some((d) => d.message === message)) {
+    sink.push({ line: 1, message, severity: 'error' });
+  }
 };
 
 /** `fn`, but a throw is reported and returns `fallback(...args)` */
@@ -57,7 +59,9 @@ const owners = new Map<string, string>();
 export function claim(what: string, name: string, plugin: string): void {
   const key = `${what} ${name}`;
   const prev = owners.get(key);
-  if (prev && prev !== plugin) console.warn(`yuhwa: plugin "${plugin}" replaces ${what} "${name}" of plugin "${prev}"`);
+  if (prev && prev !== plugin) {
+    console.warn(`yuhwa: plugin "${plugin}" replaces ${what} "${name}" of plugin "${prev}"`);
+  }
   owners.set(key, plugin);
 }
 

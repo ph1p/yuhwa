@@ -35,5 +35,7 @@ test('onEnterRules continue the same bullets as newlinePrefix', () => {
     '    - deeper',
   ];
   // appendText cannot copy the spaces after the marker, so compare the marker alone
-  for (const line of lines) assert.equal(vscodeBullet(line).trim(), lspBullet(line).trim(), JSON.stringify(line));
+  for (const line of lines) {
+    assert.equal(vscodeBullet(line).trim(), lspBullet(line).trim(), JSON.stringify(line));
+  }
 });

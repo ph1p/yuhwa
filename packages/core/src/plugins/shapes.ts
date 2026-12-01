@@ -43,7 +43,9 @@ const kinds: ShapeKind[] = [
     path: (b) => rectPath(b.x, b.y, b.w, b.h, b.h / 2),
     port: (b, side, t) =>
       portOn(b, side, t, 0.55, (horiz, _rel, u) => {
-        if (horiz) return b.h / 2;
+        if (horiz) {
+          return b.h / 2;
+        }
         const r = b.h / 2;
         return b.w / 2 - r + Math.sqrt(Math.max(0, r * r - u * u));
       }),
@@ -110,7 +112,9 @@ const kinds: ShapeKind[] = [
     },
     port: (b, side, t) =>
       portOn(b, side, t, 0.75, (horiz, rel) => {
-        if (!horiz) return b.w / 2;
+        if (!horiz) {
+          return b.w / 2;
+        }
         // lid and base are ellipses of height 2 * ry
         const ry = Math.min(9, b.h / 6);
         return b.h / 2 - ry + ry * Math.sqrt(Math.max(0, 1 - rel * rel));

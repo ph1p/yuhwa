@@ -96,7 +96,9 @@ const SECTION_RE = /^(?:-{3,}\s*(.*?)\s*-{3,}|section\s+(.+))$/;
 /** UTC ms of `2025-01-06` or `2025-01-06 14:00`, NaN when invalid */
 export function parseDate(s: string): number {
   const m = s.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
-  if (!m) return NaN;
+  if (!m) {
+    return NaN;
+  }
   const [y, mo, d, h = '0', mi = '0'] = m.slice(1);
   // setUTCFullYear, not Date.UTC: that one maps years 0-99 to 1900-1999
   const back = new Date(0);
@@ -110,7 +112,9 @@ export function parseDate(s: string): number {
 /** ms of `3h`, `5d`, `2w`, NaN when not a length */
 function parseLength(s: string): number {
   const m = s.trim().match(/^(\d+(?:\.\d+)?)\s*(h|d|w)$/i);
-  if (!m) return NaN;
+  if (!m) {
+    return NaN;
+  }
   return +m[1] * { h: 3_600_000, d: DAY, w: 7 * DAY }[m[2].toLowerCase() as 'h' | 'd' | 'w'];
 }
 
@@ -129,7 +133,9 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
   const sectionTones: (string | undefined)[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     const sec = line.match(SECTION_RE);
     if (sec) {
       const name = (sec[1] ?? sec[2]).trim();
@@ -140,9 +146,13 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
     }
     const [core, tail] = splitTrailingProps(line);
     const m = core.match(TASK_RE);
-    if (!m) return warn(i, `gantt: cannot read "${line}" (expected "id: 2025-01-06, 5d" or "--- Section ---")`);
+    if (!m) {
+      return warn(i, `gantt: cannot read "${line}" (expected "id: 2025-01-06, 5d" or "--- Section ---")`);
+    }
     const [, id, label, rawProps, rest] = m;
-    if (tasks.some((t) => t.id === id)) warn(i, `gantt: task "${id}" is defined twice`);
+    if (tasks.some((t) => t.id === id)) {
+      warn(i, `gantt: task "${id}" is defined twice`);
+    }
     const p = { ...parseProps(rawProps), ...tail };
     const milestone = p.milestone === 'true';
     const spec: Spec = { line: i, date: NaN, after: [], len: NaN, endDate: NaN };
@@ -159,19 +169,25 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
     } else if (!Number.isNaN(date)) {
       spec.date = date;
       k = 1;
-    } else if (first && Number.isNaN(parseLength(first)))
+    } else if (first && Number.isNaN(parseLength(first))) {
       warn(i, `gantt: "${first}" is not a date (YYYY-MM-DD), "after id" or a length`);
+    }
     const second = parts[k];
     if (second !== undefined) {
       spec.len = parseLength(second);
       if (Number.isNaN(spec.len)) {
         spec.endDate = parseDate(second);
-        if (Number.isNaN(spec.endDate)) warn(i, `gantt: "${second}" is not a length (3h, 5d, 2w) or an end date`);
+        if (Number.isNaN(spec.endDate)) {
+          warn(i, `gantt: "${second}" is not a length (3h, 5d, 2w) or an end date`);
+        }
       }
-    } else if (!milestone && first) warn(i, `gantt: task "${id}" needs a length, e.g. "${first}, 3d"`);
+    } else if (!milestone && first) {
+      warn(i, `gantt: task "${id}" needs a length, e.g. "${first}, 3d"`);
+    }
     const progress = p.progress === undefined ? NaN : parseFloat(p.progress) / (p.progress.endsWith('%') ? 100 : 1);
-    if (p.progress !== undefined && !(progress >= 0 && progress <= 1))
+    if (p.progress !== undefined && !(progress >= 0 && progress <= 1)) {
       warn(i, `gantt: progress "${p.progress}" must be 0% to 100%`);
+    }
     tasks.push({
       id,
       label: label?.replace(/\\(.)/g, '$1') ?? id,
@@ -198,17 +214,21 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
   // what a task waits for: its `after` ids, or the task above when it has no date
   const depsOf = (i: number): (string | number)[] => {
     const s = specs[i];
-    if (s.after.length) return s.after;
+    if (s.after.length) {
+      return s.after;
+    }
     return Number.isNaN(s.date) && i > 0 ? [i - 1] : [];
   };
   const finish = (i: number, ends: number[]): number => {
     const t = tasks[i];
     const s = specs[i];
     let start = s.date;
-    if (s.after.length) start = ends.length ? ends.reduce((a, b) => Math.max(a, b)) : fallback;
-    else if (Number.isNaN(start)) {
-      if (i > 0) start = ends[0];
-      else {
+    if (s.after.length) {
+      start = ends.length ? ends.reduce((a, b) => Math.max(a, b)) : fallback;
+    } else if (Number.isNaN(start)) {
+      if (i > 0) {
+        start = ends[0];
+      } else {
         warn(s.line, `gantt: the first task needs a start date`);
         start = fallback;
       }
@@ -236,7 +256,9 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
     ends: number[];
   }
   const resolve = (root: number) => {
-    if (state[root] !== 0) return;
+    if (state[root] !== 0) {
+      return;
+    }
     state[root] = 1;
     const stack: Frame[] = [{ i: root, deps: depsOf(root), k: 0, ends: [] }];
     while (stack.length) {
@@ -244,9 +266,11 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
       if (fr.k < fr.deps.length) {
         const d = fr.deps[fr.k++];
         const j = typeof d === 'number' ? d : byId.get(d);
-        if (j === undefined) warn(specs[fr.i].line, `gantt: "after ${d}": no task "${d}"`);
-        else if (state[j] === 2) fr.ends.push(tasks[j].end);
-        else if (state[j] === 1) {
+        if (j === undefined) {
+          warn(specs[fr.i].line, `gantt: "after ${d}": no task "${d}"`);
+        } else if (state[j] === 2) {
+          fr.ends.push(tasks[j].end);
+        } else if (state[j] === 1) {
           warn(specs[j].line, `gantt: "${tasks[j].id}" depends on itself through "after"`);
           fr.ends.push(fallback);
         } else {
@@ -257,7 +281,9 @@ function parseGantt(body: string[], _props: Props, warn: (i: number, msg: string
       }
       stack.pop();
       const end = finish(fr.i, fr.ends);
-      if (stack.length) stack[stack.length - 1].ends.push(end);
+      if (stack.length) {
+        stack[stack.length - 1].ends.push(end);
+      }
     }
   };
   tasks.forEach((_, i) => resolve(i));
@@ -275,8 +301,9 @@ function taskLines(body: string[]): number[] {
   const out: number[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (line && !/^(\/\/|#)/.test(line) && !SECTION_RE.test(line) && TASK_RE.test(splitTrailingProps(line)[0]))
+    if (line && !/^(\/\/|#)/.test(line) && !SECTION_RE.test(line) && TASK_RE.test(splitTrailingProps(line)[0])) {
       out.push(i);
+    }
   });
   return out;
 }
@@ -284,7 +311,9 @@ function taskLines(body: string[]): number[] {
 /** black or white, whichever reads better on `c` */
 function contrast(c: string): string {
   const h = cssHex(c);
-  if (!h) return '#fff';
+  if (!h) {
+    return '#fff';
+  }
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#fff';
 }
@@ -296,7 +325,9 @@ const dateLabel = (t: number) => {
 
 const lengthLabel = (ms: number) => {
   const d = ms / DAY;
-  if (d < 1) return `${Math.round((ms / 3_600_000) * 10) / 10}h`;
+  if (d < 1) {
+    return `${Math.round((ms / 3_600_000) * 10) / 10}h`;
+  }
   return d >= 14 && d % 7 === 0 ? `${d / 7}w` : `${Math.round(d * 10) / 10}d`;
 };
 
@@ -309,18 +340,28 @@ interface Tick {
 function ticks(min: number, max: number, dayW: number, minGap: number): Tick[] {
   const out: Tick[] = [];
   for (const step of [1, 2, 7, 14]) {
-    if (step * dayW < minGap) continue;
+    if (step * dayW < minGap) {
+      continue;
+    }
     let t = Math.ceil(min / DAY) * DAY;
     // weeks start on Monday
-    if (step >= 7) for (let k = 0; k < 7 && new Date(t).getUTCDay() !== 1; k++) t += DAY;
+    if (step >= 7) {
+      for (let k = 0; k < 7 && new Date(t).getUTCDay() !== 1; k++) {
+        t += DAY;
+      }
+    }
     for (; t <= max && out.length < MAX_TICKS; t += step * DAY) {
-      if (!Number.isFinite(new Date(t).getTime())) break;
+      if (!Number.isFinite(new Date(t).getTime())) {
+        break;
+      }
       out.push({ t, label: dateLabel(t) });
     }
     return out;
   }
   for (const months of [1, 2, 3, 6, 12, 24, 60]) {
-    if (months * 30.4 * dayW < minGap) continue;
+    if (months * 30.4 * dayW < minGap) {
+      continue;
+    }
     const d0 = new Date(min);
     let y = d0.getUTCFullYear();
     let m = d0.getUTCMonth() + (d0.getUTCDate() > 1 || d0.getUTCHours() ? 1 : 0);
@@ -330,7 +371,9 @@ function ticks(min: number, max: number, dayW: number, minGap: number): Tick[] {
       y += Math.floor(m / 12);
       m %= 12;
       const t = Date.UTC(y, m, 1);
-      if (!Number.isFinite(t) || t > max || out.length >= MAX_TICKS) break;
+      if (!Number.isFinite(t) || t > max || out.length >= MAX_TICKS) {
+        break;
+      }
       out.push({ t, label: months >= 12 ? `${y}` : m === 0 || first ? `${MONTHS[m]} ${y}` : MONTHS[m] });
       first = false;
       m += months;
@@ -424,15 +467,24 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
     const lw = label ? tw(label, 500) : 0;
     if (label && lw <= room) {
       inner.push({ x: x0 + pad, s: label, kind: 'label', w: lw });
-      if (note && nw(note) <= noteRoom - lw - pad)
+      if (note && nw(note) <= noteRoom - lw - pad) {
         inner.push({ x: x1 - pad, s: note, kind: 'note', end: true, w: nw(note) });
-      else if (note) trail.push({ s: note, kind: 'note' });
+      } else if (note) {
+        trail.push({ s: note, kind: 'note' });
+      }
     } else {
-      if (label) trail.push({ s: label, kind: 'label' });
-      if (note && !label && nw(note) <= noteRoom) inner.push({ x: x0 + pad, s: note, kind: 'note', w: nw(note) });
-      else if (note) trail.push({ s: note, kind: 'note' });
+      if (label) {
+        trail.push({ s: label, kind: 'label' });
+      }
+      if (note && !label && nw(note) <= noteRoom) {
+        inner.push({ x: x0 + pad, s: note, kind: 'note', w: nw(note) });
+      } else if (note) {
+        trail.push({ s: note, kind: 'note' });
+      }
     }
-    if (t.owner) trail.push({ s: t.owner, kind: 'note' });
+    if (t.owner) {
+      trail.push({ s: t.owner, kind: 'note' });
+    }
     // room after the bar for a dependency line to turn down
     let cx = x1 + fs * 0.9;
     const after: Txt[] = trail.map((tr) => {
@@ -441,7 +493,9 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
       cx += w + fs * 0.7;
       return at;
     });
-    if (after.length) right = Math.max(right, cx - fs * 0.7);
+    if (after.length) {
+      right = Math.max(right, cx - fs * 0.7);
+    }
     return { inner, after };
   });
   return { fs, rowH, secH, axisH, labelW, min, max, dayW, x, plotW, rows, barH, ms, texts, name, w: right, h: y };
@@ -465,7 +519,9 @@ function rounded(pts: [number, number][], r: number): string {
 }
 
 function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
-  if (!g.tasks.length) return '';
+  if (!g.tasks.length) {
+    return '';
+  }
   const T = ctx.theme;
   const P = ctx.props;
   const G = geometry(g, ctx);
@@ -483,14 +539,16 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
 
   // weekends, then the tick grid and the axis labels
   // one rect per weekend day: skipped over very long spans
-  if (P.weekends === 'show' && G.dayW >= fs * 0.3 && (G.max - G.min) / DAY <= MAX_WEEKEND_DAYS)
+  if (P.weekends === 'show' && G.dayW >= fs * 0.3 && (G.max - G.min) / DAY <= MAX_WEEKEND_DAYS) {
     for (let t = G.min; t < G.max; t += DAY) {
       const wd = new Date(t).getUTCDay();
-      if (wd === 0 || wd === 6)
+      if (wd === 0 || wd === 6) {
         out.push(
           `<rect x="${f(X(t))}" y="${f(box.y + G.axisH * 0.8)}" width="${f(G.dayW)}" height="${f(G.h - G.axisH * 0.8)}" fill="${grid}" opacity="0.14"/>`,
         );
+      }
     }
+  }
   const today = P.today === 'now' ? Math.floor(Date.now() / DAY) * DAY : parseDate(P.today ?? '');
   const showToday = today >= G.min && today <= G.max;
   const tag = showToday ? `today · ${dateLabel(today)}` : '';
@@ -504,14 +562,16 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     // labels near the ends are pinned inside; those under the today tag drop out
     const lx = Math.max(box.x + G.labelW + lw / 2, Math.min(tx, plotR - lw / 2));
     const hidden = tag && lx + lw / 2 > tagX - fs * 0.4 && lx - lw / 2 < tagX + tagW + fs * 0.4;
-    if (P.grid !== 'none')
+    if (P.grid !== 'none') {
       out.push(
         `<path d="M${f(tx)},${f(box.y + G.axisH * 0.75)}V${f(bottom)}" stroke="${grid}" stroke-width="1" opacity="0.45"/>`,
       );
-    if (!hidden)
+    }
+    if (!hidden) {
       out.push(
         `<text x="${f(lx)}" y="${f(box.y + G.axisH * 0.35)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.82)}" fill="${T.node.sub}">${esc(tk.label)}</text>`,
       );
+    }
   }
   out.push(
     `<path d="M${f(box.x + G.labelW)},${f(box.y + G.axisH * 0.75)}H${f(box.x + G.labelW + G.plotW)}" stroke="${grid}" stroke-width="1.5"/>`,
@@ -519,7 +579,11 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
 
   // where each task's row sits
   const rowOf = new Map<number, number>();
-  for (const r of G.rows) if (r.task !== undefined) rowOf.set(r.task, r.y);
+  for (const r of G.rows) {
+    if (r.task !== undefined) {
+      rowOf.set(r.task, r.y);
+    }
+  }
   const top = (i: number) => box.y + rowOf.get(i)!;
   const cy = (i: number) => top(i) + G.rowH / 2;
 
@@ -529,14 +593,16 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
   if (P.rows !== 'plain') {
     let k = 0;
     for (const r of G.rows) {
-      if (r.section !== undefined) k = 0;
-      else if (k++ % 2)
+      if (r.section !== undefined) {
+        k = 0;
+      } else if (k++ % 2) {
         out.push(
           `<rect x="${f(box.x - fs * 0.4)}" y="${f(box.y + r.y)}" width="${f(rowW + fs * 0.4)}" height="${f(G.rowH)}" rx="3" fill="${grid}" opacity="0.16"/>`,
         );
+      }
     }
   }
-  for (const r of G.rows)
+  for (const r of G.rows) {
     if (r.section !== undefined) {
       const sy = box.y + r.y + G.secH / 2;
       const st = g.sectionTones[r.section];
@@ -557,12 +623,14 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
         );
       }
     }
+  }
 
   // the today line runs under the bars and labels; its tag goes on top last
-  if (showToday)
+  if (showToday) {
     out.push(
       `<path d="M${f(X(today))},${f(box.y + G.axisH * 0.35)}V${f(bottom)}" stroke="${inkColor('red', T, T.accent)}" stroke-width="1.5" stroke-dasharray="4 3"/>`,
     );
+  }
 
   // dependency arrows, under the bars, in the diagram's edge ink. A target
   // that starts right of its source gets an L: out, down, straight in. One
@@ -577,7 +645,9 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     g.tasks.forEach((t, i) => {
       for (const a of t.after) {
         const j = ids.get(a);
-        if (j === undefined || j === i) continue;
+        if (j === undefined || j === i) {
+          continue;
+        }
         const from = g.tasks[j];
         const sx = from.milestone ? X(from.start) + G.ms : X(from.end);
         const sy = cy(j);
@@ -641,15 +711,18 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     const base = toneOf(t);
     const tc = base ? T.tone(base) : undefined;
     const solid = inkColor(base, T, T.accent);
-    if (P.labels !== 'bar') out.push(text(box.x, y, G.name(t), 400, t.done ? T.node.sub : undefined));
+    if (P.labels !== 'bar') {
+      out.push(text(box.x, y, G.name(t), 400, t.done ? T.node.sub : undefined));
+    }
     const op = t.done ? ' opacity="0.55"' : '';
     const { inner, after } = G.texts[i];
-    for (const a of after)
+    for (const a of after) {
       out.push(
         a.kind === 'label'
           ? text(box.x + a.x, y, a.s, 400, t.done ? T.node.sub : undefined)
           : note(box.x + a.x, y, a.s, T.node.sub),
       );
+    }
     if (t.milestone) {
       const mx = X(t.start);
       out.push(
@@ -673,12 +746,15 @@ function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     out.push(rect(w, `fill="${fill}"${faint}${sw ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}`));
     // progress: the done share in the full colour
     const pw = hasProgress && t.progress > 0 ? Math.min(w, Math.max(rx * 2, w * t.progress)) : 0;
-    if (pw) out.push(rect(pw, `fill="${solid}"${style === 'soft' || style === 'outline' ? ' opacity="0.3"' : ''}`));
+    if (pw) {
+      out.push(rect(pw, `fill="${solid}"${style === 'soft' || style === 'outline' ? ' opacity="0.3"' : ''}`));
+    }
     // active: the work still open is striped
-    if (t.active && style !== 'thin' && w - pw > 2)
+    if (t.active && style !== 'thin' && w - pw > 2) {
       out.push(
         `<rect x="${f(x0 + pw)}" y="${f(bt)}" width="${f(w - pw)}" height="${f(bh)}" rx="${f(rx)}" fill="url(#${hatch(solid)})"/>`,
       );
+    }
     for (const a of inner) {
       // on a solid bar, text over the full colour gets the contrast ink
       const right = box.x + a.x + (a.end ? 0 : a.w);
@@ -722,7 +798,9 @@ export const ganttKind: PanelKind<Gantt> = {
   },
   parse: parseGantt,
   measure(g, ctx) {
-    if (!g.tasks.length) return { w: 0, h: 0 };
+    if (!g.tasks.length) {
+      return { w: 0, h: 0 };
+    }
     const G = geometry(g, ctx);
     return { w: G.w, h: G.h };
   },
@@ -736,13 +814,17 @@ export const ganttKind: PanelKind<Gantt> = {
     })),
   editPart: recolor((body, id, tone, g) => {
     const i = taskLines(body)[g.tasks.findIndex((t) => t.id === id)];
-    if (i === undefined) return null;
+    if (i === undefined) {
+      return null;
+    }
     const out = [...body];
     out[i] = setLineProp(body[i], HEAD_RE, 'color', tone);
     return out;
   }),
   handles(g, box, ctx) {
-    if (!g.tasks.length) return [];
+    if (!g.tasks.length) {
+      return [];
+    }
     const G = geometry(g, ctx);
     return G.rows.flatMap((r): PanelHandle[] =>
       r.task === undefined

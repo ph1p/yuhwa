@@ -22,8 +22,12 @@ function extent(values: number[]): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const v of values) {
-    if (v < lo) lo = v;
-    if (v > hi) hi = v;
+    if (v < lo) {
+      lo = v;
+    }
+    if (v > hi) {
+      hi = v;
+    }
   }
   return [lo, hi];
 }
@@ -81,7 +85,9 @@ const spark: RowKind<SparkRow> = {
   },
   measure: (r, { fs }) => ({ w: Math.max(fs * 8, r.values.length * fs * 0.9), h: fs * 3.2 }),
   render(r, box, ctx) {
-    if (!r.values.length) return '';
+    if (!r.values.length) {
+      return '';
+    }
     // a single value draws a flat line
     const v = r.values.length === 1 ? [r.values[0], r.values[0]] : r.values;
     const { fs } = ctx;
@@ -118,9 +124,13 @@ const progress: RowKind<ProgressRow> = {
   syntax: 'progress [color]: 72% Label',
   parse(line) {
     const m = head('progress', line);
-    if (!m) return null;
+    if (!m) {
+      return null;
+    }
     const v = m[2].match(/^(\d+(?:\.\d+)?)\s*(%|\/\s*(\d+(?:\.\d+)?))?\s*(.*)$/);
-    if (!v) return { kind: 'progress', ratio: 0, value: '', label: parseInline(m[2]), color: m[1] };
+    if (!v) {
+      return { kind: 'progress', ratio: 0, value: '', label: parseInline(m[2]), color: m[1] };
+    }
     const n = Number(v[1]);
     const ratio = v[3] ? n / (Number(v[3]) || 1) : n / 100;
     const value = v[3] ? `${v[1]}/${v[3]}` : `${v[1]}%`;
@@ -164,7 +174,9 @@ const stat: RowKind<StatRow> = {
   syntax: 'stat [color]: 99.9% uptime | 42ms p95',
   parse(line) {
     const m = head('stat', line);
-    if (!m) return null;
+    if (!m) {
+      return null;
+    }
     const items = m[2]
       .split('|')
       .map((s) => s.trim())

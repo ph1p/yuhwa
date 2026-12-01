@@ -15,6 +15,8 @@
 import { installZoom, zoomScript } from './zoom-script.ts';
 import { zoomable, zoomHeight, type ZoomOptions, type Zoomer } from '../zoom.ts';
 
-if (typeof document !== 'undefined') installZoom();
+if (typeof document !== 'undefined') {
+  installZoom();
+}
 
 export { installZoom, zoomScript, zoomable, zoomHeight, type ZoomOptions, type Zoomer };

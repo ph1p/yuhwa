@@ -42,7 +42,11 @@ interface Event {
 /** largest of `init` and every value; a loop, since spreading 100k+ values overflows the stack */
 function maxOf(values: number[], init: number): number {
   let m = init;
-  for (const v of values) if (v > m) m = v;
+  for (const v of values) {
+    if (v > m) {
+      m = v;
+    }
+  }
   return m;
 }
 
@@ -53,17 +57,25 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
   const out: Event[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) return;
+    if (!line) {
+      return;
+    }
     const det = line.match(/^[-*]\s+(.*)$/);
     if (det) {
-      if (out.length) out[out.length - 1].details.push(det[1]);
-      else warn(i, 'timeline: a "- detail" line needs an event above it');
+      if (out.length) {
+        out[out.length - 1].details.push(det[1]);
+      } else {
+        warn(i, 'timeline: a "- detail" line needs an event above it');
+      }
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const m = core.match(EVENT_RE);
-    if (m) out.push({ when: m[1].trim(), tone: tail.color ?? parseProps(m[2]).color, title: m[3], details: [] });
-    else warn(i, `timeline: cannot read "${line}" (expected "when: title" or "- detail")`);
+    if (m) {
+      out.push({ when: m[1].trim(), tone: tail.color ?? parseProps(m[2]).color, title: m[3], details: [] });
+    } else {
+      warn(i, `timeline: cannot read "${line}" (expected "when: title" or "- detail")`);
+    }
   });
   return out;
 }
@@ -83,7 +95,9 @@ function eventLines(body: string[]): number[] {
   body.forEach((raw, i) => {
     const line = raw.trim();
     // match the parser: trailing `[props]` come off before the event pattern
-    if (line && !/^(\/\/|#|[-*]\s)/.test(line) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) out.push(i);
+    if (line && !/^(\/\/|#|[-*]\s)/.test(line) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) {
+      out.push(i);
+    }
   });
   return out;
 }
@@ -121,7 +135,9 @@ const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
 });
 
 function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
-  if (!ev.length) return '';
+  if (!ev.length) {
+    return '';
+  }
   const T = ctx.theme;
   const g = geometry(ev, ctx);
   const { fs } = g;
@@ -177,7 +193,9 @@ export const timelineKind: PanelKind<Event[]> = {
   options: { direction: ['right', 'down'] },
   parse: parseTimeline,
   measure(ev, ctx) {
-    if (!ev.length) return { w: 0, h: 0 };
+    if (!ev.length) {
+      return { w: 0, h: 0 };
+    }
     const g = geometry(ev, ctx);
     return { w: g.w, h: g.h };
   },
@@ -186,13 +204,17 @@ export const timelineKind: PanelKind<Event[]> = {
     eventParts(ev).map((id, i) => ({ id, label: `${ev[i].when}: ${ev[i].title}`, kind: 'event', tone: ev[i].tone })),
   editPart: recolor((body, id, tone, ev) => {
     const i = eventLines(body)[eventParts(ev).indexOf(id)];
-    if (i === undefined) return null;
+    if (i === undefined) {
+      return null;
+    }
     const out = [...body];
     out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
     return out;
   }),
   handles(ev, box, ctx) {
-    if (!ev.length) return [];
+    if (!ev.length) {
+      return [];
+    }
     const g = geometry(ev, ctx);
     return ev.slice(1).map((e, k): PanelHandle =>
       g.vertical

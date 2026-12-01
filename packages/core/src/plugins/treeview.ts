@@ -106,7 +106,9 @@ const readStatus = (p: Props): Status | undefined =>
 
 /** drop every way of writing a status from `p` */
 function clearStatus(p: Props): void {
-  for (const s of STATUSES) delete p[s];
+  for (const s of STATUSES) {
+    delete p[s];
+  }
   delete p.status;
 }
 
@@ -196,13 +198,23 @@ export function compileGlob(glob: string): Glob {
           if (glob[i] === '/') {
             i++;
             cur.push({ t: '**/' });
-          } else cur.push({ t: '**' });
-        } else cur.push({ t: '*' });
-      } else if (c === '?') cur.push({ t: '?' });
-      else if (c === '{') cur.push({ t: 'alt', alts: seq(true) });
-      else if (c === '}' && inBraces) return alts;
-      else if (c === ',' && inBraces) alts.push([]);
-      else cur.push({ t: 'lit', c: c.toLowerCase() });
+          } else {
+            cur.push({ t: '**' });
+          }
+        } else {
+          cur.push({ t: '*' });
+        }
+      } else if (c === '?') {
+        cur.push({ t: '?' });
+      } else if (c === '{') {
+        cur.push({ t: 'alt', alts: seq(true) });
+      } else if (c === '}' && inBraces) {
+        return alts;
+      } else if (c === ',' && inBraces) {
+        alts.push([]);
+      } else {
+        cur.push({ t: 'lit', c: c.toLowerCase() });
+      }
     }
     // an unclosed `{` runs to the end
     return alts;
@@ -210,9 +222,11 @@ export function compileGlob(glob: string): Glob {
   const build = (items: Item[], next: number): number => {
     for (let k = items.length - 1; k >= 0; k--) {
       const it = items[k];
-      if (it.t === 'lit') next = add({ k: 'char', c: it.c, next });
-      else if (it.t === '?') next = add({ k: 'seg', next });
-      else if (it.t === '*' || it.t === '**') {
+      if (it.t === 'lit') {
+        next = add({ k: 'char', c: it.c, next });
+      } else if (it.t === '?') {
+        next = add({ k: 'seg', next });
+      } else if (it.t === '*' || it.t === '**') {
         const fork = add({ k: 'split', outs: [] });
         const loop = add({ k: it.t === '*' ? 'seg' : 'any', next: fork });
         (states[fork] as { outs: number[] }).outs.push(loop, next);
@@ -224,7 +238,9 @@ export function compileGlob(glob: string): Glob {
         const slash = add({ k: 'char', c: '/', next });
         (states[inner] as { outs: number[] }).outs.push(loop, slash);
         next = add({ k: 'split', outs: [inner, next] });
-      } else next = add({ k: 'split', outs: it.alts.map((a) => build(a, next)) });
+      } else {
+        next = add({ k: 'split', outs: it.alts.map((a) => build(a, next)) });
+      }
     }
     return next;
   };
@@ -236,10 +252,14 @@ export function compileGlob(glob: string): Glob {
     const todo = [...from];
     while (todo.length) {
       const n = todo.pop()!;
-      if (seen.has(n)) continue;
+      if (seen.has(n)) {
+        continue;
+      }
       seen.add(n);
       const st = states[n];
-      if (st.k === 'split') todo.push(...st.outs);
+      if (st.k === 'split') {
+        todo.push(...st.outs);
+      }
     }
     return seen;
   };
@@ -253,13 +273,23 @@ export function compileGlob(glob: string): Glob {
         const next: number[] = [];
         for (const n of cur) {
           const st = states[n];
-          if (st.k === 'split' || st.k === 'end') continue;
-          if (st.k === 'char' ? st.c === ch : st.k === 'seg' ? ch !== '/' : true) next.push(st.next);
+          if (st.k === 'split' || st.k === 'end') {
+            continue;
+          }
+          if (st.k === 'char' ? st.c === ch : st.k === 'seg' ? ch !== '/' : true) {
+            next.push(st.next);
+          }
         }
-        if (!next.length) return false;
+        if (!next.length) {
+          return false;
+        }
         cur = close(next);
       }
-      for (const n of cur) if (states[n].k === 'end') return true;
+      for (const n of cur) {
+        if (states[n].k === 'end') {
+          return true;
+        }
+      }
       return false;
     },
   };
@@ -273,12 +303,17 @@ function outsideBrackets(s: string): string {
 const bare = (text: string) => text.replace(/\/$/, '');
 
 function checkProps(props: Props, warn: (msg: string) => void) {
-  for (const k of Object.keys(props))
-    if (!FLAGS.includes(k) && !KEYS.includes(k))
+  for (const k of Object.keys(props)) {
+    if (!FLAGS.includes(k) && !KEYS.includes(k)) {
       warn(`treeview: unknown prop "${k}" (use a colour, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
-  if (props.status && !STATUSES.includes(props.status as Status))
+    }
+  }
+  if (props.status && !STATUSES.includes(props.status as Status)) {
     warn(`treeview: unknown status "${props.status}" (use one of: ${STATUSES.join(', ')})`);
-  if (props.color && !isSafeCss(props.color)) delete props.color;
+  }
+  if (props.color && !isSafeCss(props.color)) {
+    delete props.color;
+  }
 }
 
 const MAX_DEPTH = 100;
@@ -289,7 +324,9 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
   const rules: Rule[] = [];
   let tooDeep = false;
   body.forEach((raw, i) => {
-    if (!raw.trim() || /^\s*#/.test(raw)) return;
+    if (!raw.trim() || /^\s*#/.test(raw)) {
+      return;
+    }
     const rule = raw.trim().match(MATCH);
     if (rule) {
       const props = parseProps(rule[2]);
@@ -309,11 +346,15 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
     const prefix = raw.match(PREFIX)![0];
     let rest = raw.slice(prefix.length);
     const bullet = rest.match(BULLET);
-    if (bullet) rest = rest.slice(bullet[0].length);
+    if (bullet) {
+      rest = rest.slice(bullet[0].length);
+    }
     // where `rest` starts in the raw line, for the props span
     const base = raw.length - rest.trimStart().length;
     rest = rest.trim();
-    if (!rest || TREE_SUMMARY.test(rest)) return;
+    if (!rest || TREE_SUMMARY.test(rest)) {
+      return;
+    }
     const indent = (prefix + (bullet?.[0] ?? '')).replace(/\t/g, '  ').length;
 
     let props: Props = {};
@@ -349,11 +390,17 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       own: { props, note: props.note ?? note },
       children: [],
     };
-    if (propSpan) node.propSpan = propSpan;
-    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    if (propSpan) {
+      node.propSpan = propSpan;
+    }
+    while (stack.length && stack[stack.length - 1].indent >= indent) {
+      stack.pop();
+    }
     // the tree is walked recursively: past MAX_DEPTH an entry stays at the deepest level
     if (stack.length >= MAX_DEPTH) {
-      if (!tooDeep) warn(i, `treeview: entries nest at most ${MAX_DEPTH} levels deep`);
+      if (!tooDeep) {
+        warn(i, `treeview: entries nest at most ${MAX_DEPTH} levels deep`);
+      }
       tooDeep = true;
       stack.length = MAX_DEPTH - 1;
     }
@@ -370,16 +417,23 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
       const folder =
         mine.folder === 'true' || (mine.file !== 'true' && (n.children.length > 0 || n.text.endsWith('/')));
       const props: Props = {};
-      for (const r of rules)
+      for (const r of rules) {
         if ((!r.folders || folder) && r.re.test(r.path ? path : bare(n.text))) {
           r.hits++;
           Object.assign(props, r.props);
         }
+      }
       // the entry's own type flag replaces a rule's other one
-      if (mine.folder === 'true') delete props.file;
-      if (mine.file === 'true') delete props.folder;
+      if (mine.folder === 'true') {
+        delete props.file;
+      }
+      if (mine.file === 'true') {
+        delete props.folder;
+      }
       // a status written on the entry replaces any a rule gave
-      if (STATUSES.some((s) => mine[s] === 'true') || mine.status) clearStatus(props);
+      if (STATUSES.some((s) => mine[s] === 'true') || mine.status) {
+        clearStatus(props);
+      }
       Object.assign(props, mine);
       n.note = note ?? props.note;
       n.tone = props.color;
@@ -395,7 +449,11 @@ function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: s
     }
   };
   resolve(roots, '');
-  for (const r of rules) if (!r.hits) warn(r.line, `treeview: "match ${r.glob}" matches no entry`);
+  for (const r of rules) {
+    if (!r.hits) {
+      warn(r.line, `treeview: "match ${r.glob}" matches no entry`);
+    }
+  }
   return roots;
 }
 
@@ -418,7 +476,9 @@ const ext = (base: string) => {
 
 const BY_EXT: Record<string, [string, string]> = {};
 const byExt = (tone: string, icon: string, exts: string) => {
-  for (const e of exts.split(' ')) BY_EXT[e] = [icon, tone];
+  for (const e of exts.split(' ')) {
+    BY_EXT[e] = [icon, tone];
+  }
 };
 byExt('blue', 'code', 'ts tsx mts cts py c cpp');
 byExt('amber', 'code', 'js jsx mjs cjs zig');
@@ -454,14 +514,26 @@ const QUIET_FOLDERS = /^(node_modules|dist|build|out|target|coverage|vendor|\.gi
 /** icon and tone for a file by its name */
 function fileIcon(name: string): [string, string | undefined] {
   const base = bare(name).toLowerCase();
-  if (/(^|\.)lock$|-lock\.(json|yaml)$|^lockfile$/.test(base)) return ['lock', 'gray'];
-  if (/^\.git(ignore|attributes|modules|keep)?$/.test(base)) return ['git', 'orange'];
-  if (/^(package\.json|cargo\.toml|go\.mod|pyproject\.toml|gemfile|composer\.json|pom\.xml|build\.gradle)$/.test(base))
+  if (/(^|\.)lock$|-lock\.(json|yaml)$|^lockfile$/.test(base)) {
+    return ['lock', 'gray'];
+  }
+  if (/^\.git(ignore|attributes|modules|keep)?$/.test(base)) {
+    return ['git', 'orange'];
+  }
+  if (
+    /^(package\.json|cargo\.toml|go\.mod|pyproject\.toml|gemfile|composer\.json|pom\.xml|build\.gradle)$/.test(base)
+  ) {
     return ['package', 'red'];
-  if (/^(dockerfile|makefile|\.env.*|\.editorconfig|\.npmrc|\.prettierrc.*|tsconfig.*\.json)$/.test(base))
+  }
+  if (/^(dockerfile|makefile|\.env.*|\.editorconfig|\.npmrc|\.prettierrc.*|tsconfig.*\.json)$/.test(base)) {
     return ['config', 'slate'];
-  if (/^(readme|license|licence|changelog|contributing)(\..*)?$/.test(base)) return ['doc', 'blue'];
-  if (/\.(test|spec)\.[a-z]+$|^test_.*\.py$|_test\.go$/.test(base)) return ['test', 'green'];
+  }
+  if (/^(readme|license|licence|changelog|contributing)(\..*)?$/.test(base)) {
+    return ['doc', 'blue'];
+  }
+  if (/\.(test|spec)\.[a-z]+$|^test_.*\.py$|_test\.go$/.test(base)) {
+    return ['test', 'green'];
+  }
   return BY_EXT[ext(base)] ?? ['file', undefined];
 }
 
@@ -584,7 +656,9 @@ interface Row {
 
 function entryParts(nodes: TreeEntry[]): string[] {
   const counts = new Map<string, number>();
-  for (const n of nodes) counts.set(bare(n.text), (counts.get(bare(n.text)) ?? 0) + 1);
+  for (const n of nodes) {
+    counts.set(bare(n.text), (counts.get(bare(n.text)) ?? 0) + 1);
+  }
   return nodes.map((n, i) =>
     /^[\w.-]+$/.test(bare(n.text)) && counts.get(bare(n.text)) === 1 && !/^n\d+$/.test(bare(n.text))
       ? bare(n.text)
@@ -602,11 +676,17 @@ const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** the status a folder shows for the changes under it: one kind keeps its colour, a mix reads as modified */
 function rollupOf(n: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> {
   let set = memo.get(n);
-  if (set) return set;
+  if (set) {
+    return set;
+  }
   set = new Set();
   for (const c of n.children) {
-    if (c.status && c.status !== 'ignored') set.add(c.status);
-    for (const s of rollupOf(c, memo)) set.add(s);
+    if (c.status && c.status !== 'ignored') {
+      set.add(c.status);
+    }
+    for (const s of rollupOf(c, memo)) {
+      set.add(s);
+    }
   }
   memo.set(n, set);
   return set;
@@ -644,14 +724,18 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const sizes = new Map<TreeEntry, number>();
   const descendants = (n: TreeEntry): number => {
     let c = sizes.get(n);
-    if (c === undefined) sizes.set(n, (c = n.children.reduce((s, k) => s + 1 + descendants(k), 0)));
+    if (c === undefined) {
+      sizes.set(n, (c = n.children.reduce((s, k) => s + 1 + descendants(k), 0)));
+    }
     return c;
   };
   const smallFs = fs * 0.7;
   const pillW = (t: string) => measure(t, smallFs, 600, theme.mono) + fs * 0.8;
 
   const ordered = (list: TreeEntry[]) => {
-    if (sort === 'none') return list;
+    if (sort === 'none') {
+      return list;
+    }
     // `...` stays at the end of its folder
     const more = (n: TreeEntry) => Number(ELLIPSIS.test(n.text));
     return [...list].sort(
@@ -680,8 +764,11 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
       const more = !folder && ELLIPSIS.test(n.text);
       const open = folder && !closedAt(n) && n.children.length > 0;
       let label = more ? '…' : chain.length > 1 ? chain.join('/') + (n.text.endsWith('/') ? '/' : '') : n.text;
-      if (props.slashes === 'false') label = label.replace(/\/$/, '');
-      else if (props.slashes === 'true' && folder && !label.endsWith('/')) label += '/';
+      if (props.slashes === 'false') {
+        label = label.replace(/\/$/, '');
+      } else if (props.slashes === 'true' && folder && !label.endsWith('/')) {
+        label += '/';
+      }
       const [auto, autoTone] = folder
         ? [open ? 'folder-open' : 'folder', QUIET_FOLDERS.test(bare(n.text)) ? 'gray' : folderTone]
         : fileIcon(n.text);
@@ -714,7 +801,9 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
         x: depth * indent,
       };
       rows.push(r);
-      if (open) visit(n.children, depth + 1, r);
+      if (open) {
+        visit(n.children, depth + 1, r);
+      }
     });
   };
   visit(roots, 0);
@@ -726,7 +815,9 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const inline = props.notes === 'inline';
   const noteFs = fs * 0.88;
   let widest = 0;
-  for (const r of rows) widest = Math.max(widest, nameEnd(r));
+  for (const r of rows) {
+    widest = Math.max(widest, nameEnd(r));
+  }
   const noteCol = widest + fs * 1.6;
   const noteX = (r: Row) => (inline ? nameEnd(r) + fs * 0.9 : noteCol);
   const noteW = (r: Row) => (r.node.note ? segsW(parseInline(r.node.note), noteFs, theme.mono, measure, 400) : 0);
@@ -734,7 +825,9 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
     marks !== 'none' && ((r.node.status && STATUS_MARK[r.node.status] !== '') || r.rollup !== undefined);
   const anyMark = rows.some(mark);
   let contentW = fs * 4;
-  for (const r of rows) contentW = Math.max(contentW, r.node.note ? noteX(r) + noteW(r) : nameEnd(r));
+  for (const r of rows) {
+    contentW = Math.max(contentW, r.node.note ? noteX(r) + noteW(r) : nameEnd(r));
+  }
   const sizeW = Math.max(0, ...rows.map((r) => r.sizeW));
   const sizeRight = sizeW ? contentW + fs * 1.4 + sizeW : contentW;
   const markX = sizeRight + fs * 1.2;
@@ -767,7 +860,9 @@ const dash = (s: string | undefined) => {
 };
 
 function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
-  if (!roots.length) return '';
+  if (!roots.length) {
+    return '';
+  }
   const T: Theme = ctx.theme;
   const g = geometry(roots, ctx);
   const { props } = ctx;
@@ -806,10 +901,11 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
       bands.push(
         `<rect x="${bandX}" y="${f(Y(r.y + 1))}" width="${bandW}" height="${f(g.rowH - 2)}" rx="${f(props.radius ? bandR : Math.min(T.radius, g.rowH / 3))}" fill="${tc?.fill ?? T.accent}"${tc ? '' : ' fill-opacity="0.14"'}/>`,
       );
-    } else if (props.rows === 'striped' && k % 2 === 1)
+    } else if (props.rows === 'striped' && k % 2 === 1) {
       bands.push(
         `<rect x="${bandX}" y="${f(Y(r.y))}" width="${bandW}" height="${f(g.rowH)}" fill="${T.node.text}" fill-opacity="0.045"/>`,
       );
+    }
 
     // the guide: down from the parent's icon to the last child, then across to each row
     if (lines !== 'none' && r.parent) {
@@ -824,7 +920,9 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
             ? `<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy - rr))}Q${f(X(px))},${f(Y(cy))} ${f(X(px + rr))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`
             : `<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`,
         );
-      } else guides.push(`<path d="M${f(X(px))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
+      } else {
+        guides.push(`<path d="M${f(X(px))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
+      }
     }
 
     if (g.chevW && r.folder) {
@@ -841,11 +939,11 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
     if (g.iconW && !r.more) {
       const ix = X(r.x + g.chevW);
       const iy = Y(cy - g.iconW / 2);
-      if (r.iconText || g.icons === 'emoji')
+      if (r.iconText || g.icons === 'emoji') {
         row.push(
           `<text x="${f(ix + g.iconW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.95)}">${esc(r.iconText ?? EMOJI[r.icon] ?? '📄')}</text>`,
         );
-      else {
+      } else {
         const mono = g.icons === 'mono';
         const tc = !mono && r.iconTone ? T.tone(r.iconTone) : undefined;
         const stroke = mono || !r.iconTone ? T.node.sub : ink(r.iconTone, T.node.sub);
@@ -894,25 +992,28 @@ function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
       );
     }
 
-    if (n.note)
+    if (n.note) {
       row.push(
         `<text x="${f(X(g.noteX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.noteFs)}" xml:space="preserve">${tspans(parseInline(n.note), { text: noteInk, sub: noteInk, stroke: noteInk }, T, true)}</text>`,
       );
+    }
 
-    if (n.size)
+    if (n.size) {
       row.push(
         `<text x="${f(X(sizeRight))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="end" font-size="${f(g.fs * 0.82)}" fill="${T.node.sub}">${esc(n.size)}</text>`,
       );
+    }
 
     if (g.mark(r)) {
       const status = n.status ?? r.rollup!;
       const color = ink(STATUS_TONE[status], T.node.text);
-      if (g.marks === 'dot' || !n.status)
+      if (g.marks === 'dot' || !n.status) {
         row.push(`<circle cx="${f(X(markX))}" cy="${f(Y(cy))}" r="${f(g.fs * 0.22)}" fill="${color}"/>`);
-      else
+      } else {
         row.push(
           `<text x="${f(X(markX))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.85)}" font-weight="700" fill="${color}">${STATUS_MARK[status]}</text>`,
         );
+      }
     }
     out.push(n.dim ? `<g opacity="0.45">${row.join('')}</g>` : row.join(''));
   });
@@ -946,8 +1047,12 @@ function childLead(n: TreeEntry | undefined, roots: TreeEntry[]): string {
   const first = n ? n.children[0] : roots[0];
   // a `├──` prefix belongs to its row: a new row gets plain spaces of the same width
   const plain = (lead: string) => lead.replace(/[^\s\-*+]/gu, ' ').replace(/[-*+](?!\s)/g, ' ');
-  if (first) return plain(first.lead);
-  if (!n) return '';
+  if (first) {
+    return plain(first.lead);
+  }
+  if (!n) {
+    return '';
+  }
   const bullet = n.lead.match(/[-*+]\s+$/)?.[0] ?? '';
   return ' '.repeat(plain(n.lead).length - bullet.length + 2) + bullet;
 }
@@ -959,28 +1064,44 @@ function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[]): PartC
   const n = all[at];
   /** the new body, and the id of the entry now on body line `line` (ids follow position) */
   const done = (out: string[], line?: number, parsed?: TreeEntry[]): PartChange => {
-    if (line === undefined) return { body: out };
+    if (line === undefined) {
+      return { body: out };
+    }
     const list = walk(parsed ?? parseTreeview(out, {}, () => {}));
     return { body: out, id: entryParts(list)[list.findIndex((e) => e.line === line)] };
   };
   const siblings = (e: TreeEntry) => all.find((p) => p.children.includes(e))?.children ?? roots;
   switch (edit.op) {
     case 'set': {
-      if (!n) return null;
+      if (!n) {
+        return null;
+      }
       const { key } = edit;
       const value = edit.value?.trim() || null;
-      if (value && /[\r\n]/.test(value)) return null;
-      if (key !== 'color' && !(key in ENTRY_FIELDS)) return null;
-      if (ENTRY_FIELDS[key]?.length && value && !ENTRY_FIELDS[key].includes(value) && key !== 'icon') return null;
-      if (key === 'color' && value && !isSafeCss(value)) return null;
+      if (value && /[\r\n]/.test(value)) {
+        return null;
+      }
+      if (key !== 'color' && !(key in ENTRY_FIELDS)) {
+        return null;
+      }
+      if (ENTRY_FIELDS[key]?.length && value && !ENTRY_FIELDS[key].includes(value) && key !== 'icon') {
+        return null;
+      }
+      if (key === 'color' && value && !isSafeCss(value)) {
+        return null;
+      }
       const out = [...body];
       let text = n.text;
       let note = n.own.note;
       if (key === 'text' || key === 'note') {
         if (key === 'text') {
-          if (!value) return null;
+          if (!value) {
+            return null;
+          }
           text = value;
-        } else note = value ?? undefined;
+        } else {
+          note = value ?? undefined;
+        }
         const { note: _, ...props } = n.own.props;
         out[n.line] = writeEntry(n, text, note, props);
       } else {
@@ -988,10 +1109,15 @@ function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[]): PartC
         const { color: tone, ...props } = n.own.props;
         if (key === 'status') {
           clearStatus(props);
-          if (value) props[value] = 'true';
+          if (value) {
+            props[value] = 'true';
+          }
         } else if (key !== 'color') {
-          if (value) props[key] = value;
-          else delete props[key];
+          if (value) {
+            props[key] = value;
+          } else {
+            delete props[key];
+          }
         }
         const color = key === 'color' ? value : tone;
         const p = serializeProps(color ? { color, ...props } : props);
@@ -1002,17 +1128,23 @@ function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[]): PartC
       // text that reads back as something else (a note, props, a `match` rule) is refused
       const back = parseTreeview(out, {}, () => {});
       const now = walk(back)[at];
-      if (!now || now.text !== text || now.own.note !== note) return null;
+      if (!now || now.text !== text || now.own.note !== note) {
+        return null;
+      }
       return done(out, n.line, back);
     }
     case 'up':
     case 'down': {
-      if (!n) return null;
+      if (!n) {
+        return null;
+      }
       const list = siblings(n);
       const i = list.indexOf(n);
       const up = edit.op === 'up';
       const other = list[up ? i - 1 : i + 1];
-      if (!other) return null;
+      if (!other) {
+        return null;
+      }
       const [a, b] = up ? [other, n] : [n, other];
       const out = [...body];
       // swap the two neighbouring blocks: [a..b) and [b..end of b)
@@ -1022,13 +1154,17 @@ function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[]): PartC
       return done(out, up ? a.line : a.line + second.length);
     }
     case 'remove': {
-      if (!n) return null;
+      if (!n) {
+        return null;
+      }
       const out = [...body];
       out.splice(n.line, blockEnd(n) - n.line);
       return done(out);
     }
     case 'add': {
-      if (edit.id !== undefined && !n) return null;
+      if (edit.id !== undefined && !n) {
+        return null;
+      }
       const out = [...body];
       const where = n ? blockEnd(n) : roots.length ? blockEnd(roots[roots.length - 1]) : body.length;
       out.splice(where, 0, childLead(n, roots) + 'new-file');
@@ -1096,7 +1232,9 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
   },
   parse: parseTreeview,
   measure(roots, ctx) {
-    if (!roots.length) return { w: 0, h: 0 };
+    if (!roots.length) {
+      return { w: 0, h: 0 };
+    }
     const g = geometry(roots, ctx);
     return { w: g.w, h: g.h };
   },

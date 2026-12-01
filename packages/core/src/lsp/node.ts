@@ -29,7 +29,9 @@ Usage: yuhwa-lsp [--stdio | --node-ipc | --socket=<port> | --pipe=<name>]
   process.exit(0);
 }
 // no transport given: stdio, which is what most editors expect
-if (!args.some((a) => /^--(stdio|node-ipc|socket|pipe)(=|$)/.test(a))) process.argv.push('--stdio');
+if (!args.some((a) => /^--(stdio|node-ipc|socket|pipe)(=|$)/.test(a))) {
+  process.argv.push('--stdio');
+}
 
 startServer(createConnection(ProposedFeatures.all), {
   readFile: diskResolve,

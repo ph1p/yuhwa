@@ -30,11 +30,17 @@ const probed = new Map<string, boolean>();
 globalThis.document?.fonts?.addEventListener('loadingdone', () => probed.clear());
 /** whether the browser can draw `family`: an installed font or a loaded web font */
 export function available(family: string): boolean {
-  if (isGenericFont(family)) return true;
+  if (isGenericFont(family)) {
+    return true;
+  }
   ctx ??= document.createElement('canvas').getContext('2d');
-  if (!ctx) return true;
+  if (!ctx) {
+    return true;
+  }
   const known = probed.get(family);
-  if (known !== undefined) return known;
+  if (known !== undefined) {
+    return known;
+  }
   const c = ctx;
   const width = (font: string) => ((c.font = `72px ${font}`), c.measureText('mmmwwwiiilllQ@&10').width);
   const quoted = JSON.stringify(family);

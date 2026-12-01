@@ -10,7 +10,9 @@ test('switching files mid-typing preserves both sources and independent undo gro
   let current = files[0];
   const typing = new SourceTyping(
     (text, startGroup) => {
-      if (startGroup) current.undo.push(current.text);
+      if (startGroup) {
+        current.undo.push(current.text);
+      }
       current.text = text;
     },
     () => {},
@@ -54,7 +56,9 @@ test('failed writes leave unsaved edits available for retry', async () => {
   const status: string[] = [];
   const saves = new SaveQueue(
     async () => {
-      if (fail) throw Error('offline');
+      if (fail) {
+        throw Error('offline');
+      }
       return 'saved';
     },
     (message) => status.push(message),

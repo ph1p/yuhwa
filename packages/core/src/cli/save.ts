@@ -13,12 +13,18 @@ export function saveEditorFiles(
   const base = dirname(resolve(file));
   const entries = Object.entries(update.files ?? {});
   for (const [name, text] of entries) {
-    if (name !== mainName && !loaded.has(name)) throw new Error(`${name} is not part of this diagram`);
-    if (typeof text !== 'string') throw new Error(`invalid contents for ${name}`);
+    if (name !== mainName && !loaded.has(name)) {
+      throw new Error(`${name} is not part of this diagram`);
+    }
+    if (typeof text !== 'string') {
+      throw new Error(`invalid contents for ${name}`);
+    }
   }
   const written: string[] = [];
   for (const [name, text] of entries) {
-    if (name === mainName) continue;
+    if (name === mainName) {
+      continue;
+    }
     const path = join(base, name);
     if (!existsSync(path) || readFileSync(path, 'utf8') !== text) {
       writeFileSync(path, text);
@@ -28,10 +34,13 @@ export function saveEditorFiles(
   const source = update.files?.[mainName] ?? update.source;
   const previous = readFileSync(file, 'utf8');
   let next = previous;
-  if (block === undefined) next = source ?? previous;
-  else {
+  if (block === undefined) {
+    next = source ?? previous;
+  } else {
     const md = source === undefined ? previous : replaceBlockSource(previous, block, source);
-    if (md === previous && !written.length && update.source === undefined) return written;
+    if (md === previous && !written.length && update.source === undefined) {
+      return written;
+    }
     const result = processMarkdown(md, {
       baseName: basename(file, extname(file)).toLowerCase(),
       resolve: diskResolve,

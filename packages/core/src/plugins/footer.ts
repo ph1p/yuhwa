@@ -25,10 +25,14 @@ const footerDec: Decoration = {
   setting: 'footer',
   measure(v, theme, m) {
     const items = split(v);
-    if (!items.length) return null;
+    if (!items.length) {
+      return null;
+    }
     const fs = theme.fontSize * 0.82;
     const ws = widths(items, fs, theme.mono, m);
-    if (measured.size > 64) measured.clear();
+    if (measured.size > 64) {
+      measured.clear();
+    }
     measured.set(key(v, fs, theme.mono), ws);
     const w = ws.reduce((a, b) => a + b, 0) + fs * 3 * (items.length - 1);
     return { bottom: fs * 2.8, w };

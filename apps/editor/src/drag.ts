@@ -51,13 +51,17 @@ export class Drags {
     const n = this.L.nodes.get(id)!;
     const dx = (p.x - (n.x + n.w / 2)) / (n.w / 2);
     const dy = (p.y - (n.y + n.h / 2)) / (n.h / 2);
-    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+    if (Math.abs(dx) > Math.abs(dy)) {
+      return dx > 0 ? 'right' : 'left';
+    }
     return dy > 0 ? 'bottom' : 'top';
   }
 
   /** The layout entry of a node or panel, pinned where it is drawn now. */
   pinned(id: string, isNode: boolean): { o: { x?: number; y?: number }; w: number; h: number } {
-    if (isNode) this.pinAll();
+    if (isNode) {
+      this.pinAll();
+    }
     const box = isNode ? this.L.nodes.get(id)! : this.L.panels.find((x) => x.decl.id === id)!.box;
     const o = isNode
       ? (this.diagram.layout.nodes[id] ??= {})
@@ -120,9 +124,13 @@ export class Drags {
     const e0 = this.L.edges.find((x) => x.key === key)!;
     this.pinAll();
     const o = this.edgeOverride(key);
-    if (insert) keepSides(o, e0);
+    if (insert) {
+      keepSides(o, e0);
+    }
     const via = (o.via = e0.via.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })));
-    if (insert) via.splice(i, 0, { x: Math.round(insert.x), y: Math.round(insert.y) });
+    if (insert) {
+      via.splice(i, 0, { x: Math.round(insert.x), y: Math.round(insert.y) });
+    }
     const p0 = { ...via[i] };
     return (_p, d, ev) => {
       via[i] = { x: this.snap(p0.x + d.x, ev), y: this.snap(p0.y + d.y, ev) };
@@ -188,7 +196,9 @@ export class Drags {
         diagram.layout.nodes[m].x = starts[i].x! + dx;
         diagram.layout.nodes[m].y = starts[i].y! + dy;
       });
-      for (const v of viaStarts) v.o.via = v.via.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      for (const v of viaStarts) {
+        v.o.via = v.via.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      }
     };
   }
 }
@@ -198,7 +208,9 @@ export class Drags {
  * jump away from the pointer. Keep the sides it is drawn with.
  */
 function keepSides(o: EdgeOverride, e: LaidEdge): void {
-  if (e.manualVia || e.decl.from === e.decl.to) return;
+  if (e.manualVia || e.decl.from === e.decl.to) {
+    return;
+  }
   const [a, b] = o.ports ?? ['auto', 'auto'];
   o.ports = [a === 'auto' ? e.sides[0] : a, b === 'auto' ? e.sides[1] : b];
 }
@@ -231,7 +243,9 @@ function pointAlong(pts: Point[], s: number): Point {
     const a = pts[i - 1];
     const b = pts[i];
     const l = Math.hypot(b.x - a.x, b.y - a.y);
-    if (s <= l && l > 0) return { x: a.x + ((b.x - a.x) * s) / l, y: a.y + ((b.y - a.y) * s) / l };
+    if (s <= l && l > 0) {
+      return { x: a.x + ((b.x - a.x) * s) / l, y: a.y + ((b.y - a.y) * s) / l };
+    }
     s -= l;
   }
   return { ...pts[pts.length - 1] };
@@ -240,7 +254,9 @@ function pointAlong(pts: Point[], s: number): Point {
 /** where start, each waypoint and end sit along the drawn path */
 function stops(e: LaidEdge): number[] {
   const out = [0];
-  for (const v of e.via) out.push(along(e.samples, v, out[out.length - 1]));
+  for (const v of e.via) {
+    out.push(along(e.samples, v, out[out.length - 1]));
+  }
   out.push(along(e.samples, e.end, out[out.length - 1]));
   return out;
 }
@@ -256,6 +272,8 @@ export function segmentAt(e: LaidEdge, p: Point): number {
   const s = stops(e);
   const at = along(e.samples, p);
   let i = 0;
-  while (i < s.length - 2 && at > s[i + 1]) i++;
+  while (i < s.length - 2 && at > s[i + 1]) {
+    i++;
+  }
   return i;
 }
