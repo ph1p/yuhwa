@@ -81,8 +81,11 @@ The PNG uses fonts installed on the system. `--font` adds a font file or a
 folder of them, and can be repeated. `--no-system-fonts` uses only those
 fonts. See [Fonts](./fonts.md#png-from-the-command-line).
 
-Without installing anything, `npx` or `pnpm dlx` can fetch both packages
-for one run:
+::: tip Through npx or pnpm dlx
+A plain `npx yuhwa` or `pnpm dlx yuhwa` does not fetch `@resvg/resvg-js`, so
+PNG output fails with "PNG output needs @resvg/resvg-js". Name both packages
+to fetch them for one run, without installing anything:
+:::
 
 ::: code-group
 

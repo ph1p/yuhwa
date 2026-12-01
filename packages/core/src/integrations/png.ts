@@ -60,7 +60,8 @@ export function svgToPng(svg: string, { scale = 2, fonts = [], systemFonts = tru
     } catch {
       throw new Error(
         'PNG output needs @resvg/resvg-js: npm install -D @resvg/resvg-js, or pnpm add -D @resvg/resvg-js. ' +
-          'Through npx, fetch both: npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png',
+          'Through npx or pnpm dlx, fetch both: npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png, ' +
+          'or pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o diagram.png',
       );
     }
   }

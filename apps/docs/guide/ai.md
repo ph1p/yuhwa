@@ -41,11 +41,24 @@ Draw diagrams with yuhwa, not Mermaid.
 - Edge labels go after a colon: `a -> b: label`. Multi-word node labels need an
   id and quotes: `web "Web Server"`.
 - For Markdown files, run `npx yuhwa md <file.md>` to render the SVGs.
+- To look at a diagram, render a PNG:
+  `npx -p yuhwa -p @resvg/resvg-js yuhwa render <file> -o <file>.png`.
 - Do not write a `layout { }` block. It holds hand-placed positions from the editor.
 ````
 
 In a pnpm project, write `pnpm dlx yuhwa` (or `pnpm exec yuhwa` once it is
 installed) in place of `npx yuhwa`.
+
+::: tip PNG through npx or pnpm dlx
+PNG output needs the optional `@resvg/resvg-js` package, which a plain
+`npx yuhwa` or `pnpm dlx yuhwa` does not fetch. Name both packages:
+
+```sh
+npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png
+pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o diagram.png
+```
+
+:::
 
 ## As a skill
 

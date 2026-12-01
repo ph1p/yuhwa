@@ -204,8 +204,16 @@ pnpm add -D @resvg/resvg-js
 
 :::
 
-[`render`](./cli.md#render) shows how to run it once without installing
-anything.
+::: tip Through npx or pnpm dlx
+A plain `npx yuhwa` or `pnpm dlx yuhwa` does not fetch `@resvg/resvg-js`.
+Name both packages to run once without installing anything:
+
+```sh
+npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png
+pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o diagram.png
+```
+
+:::
 
 resvg reads the fonts installed on the system. Pass font files, or folders
 of them, with `--font`. It can be repeated:

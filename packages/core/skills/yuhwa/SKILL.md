@@ -15,6 +15,7 @@ description: Draw diagrams (architecture, flows, sequences, timelines, charts, g
 5. If you can read images, look at the result as a PNG:
    `npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png`.
    PNG output needs `@resvg/resvg-js`; `-p` fetches it for this one run.
+   With pnpm: `pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render …`.
 6. Starting from a Mermaid flowchart? `npx yuhwa convert file.mmd -o file.yu`
    turns it into yuhwa source.
 7. Never write a `layout { }` block; keep any existing one unchanged.
