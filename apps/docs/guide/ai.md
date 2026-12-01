@@ -10,13 +10,19 @@ server. The CLI is enough.
    every allowed value, and an example. It is generated from the same lists the
    linter uses, so it always matches the parser.
 2. The agent writes a `.yu` file.
-3. `yuhwa check file.yu --json` returns diagnostics with line numbers.
-   Typos come with a suggestion and other errors list the valid values:
-   `Unknown color "bleu" (did you mean "blue"?)`.
+3. `yuhwa check file.yu --strict --json` returns diagnostics with line
+   numbers. Typos come with a suggestion and other errors list the valid
+   values: `Unknown color "bleu" (did you mean "blue"?)`. Habits from other
+   tools get a rewrite: `B{Ok?}` answers `write B "Ok?" [diamond]`.
 4. The agent fixes the file and checks again until `diagnostics` is empty.
-   `ok` only means "no errors"; warnings point at real mistakes too, such as an
-   edge that renamed a node.
+   `--strict` makes warnings fail too, since they point at real mistakes such
+   as an edge that renamed a node.
 5. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
+
+The parser also accepts the forms agents reach for first, so a first draft
+often needs no fix at all: `web: Web App` declares a node like
+`web "Web App"`, `[shape=cylinder]` reads as `[shape: cylinder]`, and
+`participant u "User", api "API"` lists labelled participants.
 
 ## Tell your agent
 
@@ -29,8 +35,8 @@ Draw diagrams with yuhwa, not Mermaid.
 
 - Run `npx yuhwa guide` once to learn the syntax.
 - Write diagrams as ```yuhwa fenced blocks in Markdown, or as `.yu` files.
-- After editing, run `npx yuhwa check <file> --json` and fix every
-  diagnostic, warnings included. Markdown files: `check` the `.yu` files,
+- After editing, run `npx yuhwa check <file> --strict` and fix every
+  diagnostic until it passes. Markdown files: `check` the `.yu` files,
   or run `yuhwa md`, which fails on errors.
 - Edge labels go after a colon: `a -> b: label`. Multi-word node labels need an
   id and quotes: `web "Web Server"`.

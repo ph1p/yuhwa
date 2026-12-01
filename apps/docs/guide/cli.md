@@ -19,19 +19,19 @@ In a project that has `yuhwa` installed, `npx yuhwa` runs that installed
 version. `pnpm dlx yuhwa` always fetches the latest release. Use
 `pnpm exec yuhwa` for the project's version.
 
-| command                                              | does                             |
-| ---------------------------------------------------- | -------------------------------- |
-| `yuhwa <file>`                                       | same as `yuhwa render <file>`    |
-| `yuhwa render <file\|-> [-o out.svg] [--theme name]` | render to SVG, HTML or PNG       |
-| `yuhwa check <file...> [--json] [--lang a,b]`        | validate without rendering       |
-| `yuhwa lint <file...> [--fix] [--json]`              | check plus hygiene and format    |
-| `yuhwa convert <file\|-> [-o out.yu]`                | Mermaid or JSON to yuhwa         |
-| `yuhwa md <file.md...>`                              | render blocks in Markdown        |
-| `yuhwa edit <file> [--block n]`                      | open the visual editor           |
-| `yuhwa serve`, `yuhwa url <file>`                    | HTTP render service and its URLs |
-| `yuhwa guide` (alias `llms`)                         | language reference for AI agents |
-| `yuhwa themes`                                       | list themes                      |
-| `yuhwa -v`, `yuhwa -h`                               | version, help                    |
+| command                                                  | does                             |
+| -------------------------------------------------------- | -------------------------------- |
+| `yuhwa <file>`                                           | same as `yuhwa render <file>`    |
+| `yuhwa render <file\|-> [-o out.svg] [--theme name]`     | render to SVG, HTML or PNG       |
+| `yuhwa check <file...> [--json] [--strict] [--lang a,b]` | validate without rendering       |
+| `yuhwa lint <file...> [--fix] [--json]`                  | check plus hygiene and format    |
+| `yuhwa convert <file\|-> [-o out.yu]`                    | Mermaid or JSON to yuhwa         |
+| `yuhwa md <file.md...>`                                  | render blocks in Markdown        |
+| `yuhwa edit <file> [--block n]`                          | open the visual editor           |
+| `yuhwa serve`, `yuhwa url <file>`                        | HTTP render service and its URLs |
+| `yuhwa guide` (alias `llms`)                             | language reference for AI agents |
+| `yuhwa themes`                                           | list themes                      |
+| `yuhwa -v`, `yuhwa -h`                                   | version, help                    |
 
 Every command that reads a diagram accepts yuhwa, a Mermaid flowchart or JSON.
 The format is detected from the content. Pass `-` to read from stdin.
@@ -109,6 +109,7 @@ yuhwa render README.md --block 1 -o second.svg
 yuhwa check diagram.yu
 yuhwa check docs/*.yu
 yuhwa check diagram.yu --json
+yuhwa check diagram.yu --strict
 ```
 
 Validates without rendering and takes several files. Each file gets a
@@ -124,6 +125,7 @@ stdout:
   "nodes": 2,
   "edges": 1,
   "groups": 0,
+  "panels": 0,
   "diagnostics": [{ "line": 1, "severity": "warning", "message": "Unknown color \"bleu\" (did you mean \"blue\"?)" }]
 }
 ```
@@ -190,6 +192,8 @@ also has `block`, the block's index. `blocks` lists every block:
 Warnings do not change the exit status, but they point at real mistakes: a
 node renamed by an edge, a node moved between groups, a `layout` line for a
 node that no longer exists, an edge to a misspelled node id. Fix them too.
+`check --strict` fails on warnings as well: exit status 1 and `ok: false`.
+Use it in CI and in agent loops.
 
 ## lint
 
