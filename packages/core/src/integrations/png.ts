@@ -59,7 +59,8 @@ export function svgToPng(svg: string, { scale = 2, fonts = [], systemFonts = tru
       resvg = (createRequire(import.meta.url)('@resvg/resvg-js') as { Resvg: Resvg }).Resvg;
     } catch {
       throw new Error(
-        'PNG output needs @resvg/resvg-js: npm install -D @resvg/resvg-js, or pnpm add -D @resvg/resvg-js',
+        'PNG output needs @resvg/resvg-js: npm install -D @resvg/resvg-js, or pnpm add -D @resvg/resvg-js. ' +
+          'Through npx, fetch both: npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png',
       );
     }
   }

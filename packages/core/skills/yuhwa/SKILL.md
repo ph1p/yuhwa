@@ -12,4 +12,9 @@ description: Draw diagrams (architecture, flows, sequences, timelines, charts, g
    the fix. Apply it and run again until the check passes.
 4. Render: `npx yuhwa render diagram.yu -o diagram.svg`, or
    `npx yuhwa md <file.md>` for Markdown.
-5. Never write a `layout { }` block; keep any existing one unchanged.
+5. If you can read images, look at the result as a PNG:
+   `npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png`.
+   PNG output needs `@resvg/resvg-js`; `-p` fetches it for this one run.
+6. Starting from a Mermaid flowchart? `npx yuhwa convert file.mmd -o file.yu`
+   turns it into yuhwa source.
+7. Never write a `layout { }` block; keep any existing one unchanged.
