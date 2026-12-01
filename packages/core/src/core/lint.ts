@@ -4,6 +4,7 @@
  * tool can fix the source from the diagnostic alone.
  */
 import type { Diagram, NodeDecl, Props } from './types.ts';
+import { ALIGN_SIDES_HINT, alignProps } from './align.ts';
 import type { PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
@@ -61,6 +62,8 @@ export const NODE_PROPS: string[] = [
   'line-height',
   'max-width',
   ...PLACEMENT_PROPS,
+  'align',
+  'merge',
 ];
 export const EDGE_PROPS: string[] = [
   'style',
@@ -87,6 +90,7 @@ export const EDGE_PROPS: string[] = [
   'caption',
   'rotate',
   'length',
+  'merge',
 ];
 export const GROUP_PROPS: string[] = [
   'color',
@@ -98,6 +102,8 @@ export const GROUP_PROPS: string[] = [
   'dotted',
   'meta',
   'caps',
+  'align',
+  'merge',
 ];
 
 /** frame props every panel takes, next to the plugin's own */
@@ -141,6 +147,9 @@ export const ENUMS: Record<string, string[]> = table({
   'from-side': SIDES,
   enter: SIDES,
   'to-side': SIDES,
+  // which ends join a trunk (route.ts MERGE_ENDS): on an edge its own ends,
+  // on a node or group the edges that end there, as a setting every edge
+  merge: ['none', 'in', 'out', 'both'],
 });
 /** props whose value must be a colour (or `none`/`transparent`), on nodes, edges, groups and panels */
 export const COLORS: string[] = [
@@ -304,7 +313,7 @@ function checkPanelOptions(
 }
 
 /** the 0-based line where a node's prop `key` was written: its own line below, its `[...]`, or the declaration */
-export const propLine = (n: NodeDecl, key: string): number | undefined =>
+export const propLine = (n: Pick<NodeDecl, 'ref' | 'propAt'>, key: string): number | undefined =>
   n.ref?.propLines?.[key] ?? n.propAt?.[key] ?? n.ref?.line;
 
 /**
@@ -315,6 +324,31 @@ export function placementOf(props: Props): [string, string] | undefined {
   for (const [k, v] of Object.entries(props)) {
     if (PLACEMENT_PROPS.includes(k) && v) {
       return [k, v.trim()];
+    }
+  }
+}
+
+/** `align` props: the id must name another node or group; a lone side only fits a group */
+function checkAlign(d: Diagram, warn: (l: number, m: string) => void) {
+  const known = (id: string) => d.nodes.has(id) || d.groups.has(id);
+  for (const { decl, group, value, rest } of alignProps(d)) {
+    const line = decl.ref && propLine(decl, 'align');
+    const [target] = rest;
+    if (line === undefined) {
+      continue;
+    } else if (rest.length > 1) {
+      warn(line, `align takes one id: align: ${ALIGN_SIDES_HINT} id`);
+    } else if (!target) {
+      if (!group) {
+        warn(line, `align: ${value} needs an id to line up with: align: ${value} other`);
+      }
+    } else if (target === decl.id) {
+      warn(line, `align: ${target} lines ${decl.id} up with itself; use another id`);
+    } else if (!known(target)) {
+      warn(
+        line,
+        `align: unknown node or group "${target}"${didYouMean(target, [...d.nodes.keys(), ...d.groups.keys()])}`,
+      );
     }
   }
 }
@@ -436,6 +470,7 @@ export function lint(d: Diagram, panelOptions?: PanelOptions): void {
     }
   }
   checkPlacement(d, warn);
+  checkAlign(d, warn);
   const seen = new Set<number>();
   for (const e of d.edges) {
     if (!e.ref) {

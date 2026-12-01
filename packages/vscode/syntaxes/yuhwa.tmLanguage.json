@@ -189,7 +189,7 @@
           }
         },
         {
-          "match": "^\\s*(title|subtitle|theme|accent|direction|curve|gap|rank-gap|max-width|font|font-size|background|padding|shadow|radius|stroke-width|shape|grid|panels|panel-gap|wrap|edge-color|edge-width|legend|footer)\\s*(:)(?:\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?))?(?=\\s*(?:\\s//.*)?$)",
+          "match": "^\\s*(title|subtitle|theme|accent|direction|curve|gap|rank-gap|max-width|font|font-size|background|padding|shadow|radius|stroke-width|shape|grid|panels|panel-gap|wrap|edge-color|edge-width|merge|legend|footer)\\s*(:)(?:\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?))?(?=\\s*(?:\\s//.*)?$)",
           "captures": {
             "1": {
               "name": "support.type.property-name.setting.yuhwa"
@@ -747,7 +747,7 @@
           "include": "#comment"
         },
         {
-          "match": "\\b(via|ports|label|at|offset|rank|size)\\b",
+          "match": "\\b(via|ports|label|at|offset|rank|align|size)\\b",
           "name": "keyword.other.layout.yuhwa"
         },
         {

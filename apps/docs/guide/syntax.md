@@ -78,6 +78,7 @@ A setting is `key: value` on its own line, usually at the top of the file.
 | `accent`       | colour of `` `code` ``, chips and bars in cards                                                                                                                             | theme accent            |
 | `panels`       | `row` `column` `grid`: how [panels](./panels#arranging) line up next to the graph                                                                                           | `row`                   |
 | `panel-gap`    | space between the graph and panels, px                                                                                                                                      | `48`                    |
+| `merge`        | `in` `out` `both`: edges that share a node, side and look join into one line there ([more](#merging-edges))                                                                 | `none`                  |
 | `wrap`         | wrap node labels wider than this, px                                                                                                                                        | none                    |
 | `legend`       | `.class Label \| color Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend))                                                                            | none                    |
 
@@ -416,6 +417,8 @@ fill, border and text from it.
 | `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                         |
 | `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                         |
 | `rank`                      | node id: put this node in the same rank as that one                                                               |
+| `align`                     | `[side] id`: line this node up with another node or group ([aligning](#aligning-nodes))                           |
+| `merge`                     | `in` `out` `both` `none`: merge the edges that end at this node ([merging](#merging-edges))                       |
 
 `shape: text` draws only the label, with no box. Use it for annotations.
 
@@ -444,6 +447,7 @@ fill, border and text from it.
 | `length`             | ranks the edge spans, 1 to 12 (default 1): pushes the target further away |
 | `caption`            | small muted text under the label                                          |
 | `rotate`             | `true` turns the label to run vertically                                  |
+| `merge`              | `both`, `in`, `out`: which of its ends join shared lines; `none` never    |
 
 The `curve:` setting picks the default for the whole diagram. An edge's own
 `curve` overrides it, so one diagram can mix all three. A class works too:
@@ -462,22 +466,48 @@ queue -> worker "Worker"
 
 Use `constraint: false` for feedback edges that would pull the layout apart.
 
+### Merging edges
+
+When many edges leave or enter the same node, `merge` draws them as one
+line next to that node that splits (or joins) further out, with a single
+arrow head. `in` merges the edges arriving at a node, `out` those leaving
+it, `both` does both. Only edges on the same side with the same colour,
+width, dash and heads merge, so a dashed edge stays its own line.
+
+```yuhwa
+direction: right
+merge: both
+
+ast "AST" -> html, ansi, jsx, text
+html, ansi, jsx, text -> crate "Rust crate"
+crate -> cli, wasm
+```
+
+`merge` also works on one node or group, for the edges that end there:
+`t [merge: in]` merges only the edges arriving at `t`, and a group passes its
+value on to every node inside. A node's own value wins over its group's, and
+the innermost group wins over the setting. An edge's own `merge` decides for
+both of its ends: `none` keeps it out of every trunk, `both` merges it even
+when the setting is off, `in` or `out` merges only that end.
+
 ### Group props
 
-| prop           | values                               |
-| -------------- | ------------------------------------ |
-| `color`        | palette name or any CSS colour       |
-| `fill`         | background colour                    |
-| `stroke`       | border colour                        |
-| `text`         | title colour                         |
-| `font`         | title font: `sans` `serif` `mono`    |
-| `font-size`    | title font size, px                  |
-| `font-weight`  | title weight, default `600`          |
-| `italic`       | italic title                         |
-| `border-style` | `solid` `dashed` `dotted`            |
-| `dashed`       | shorthand for `border-style: dashed` |
-| `meta`         | muted text at the top right          |
-| `caps`         | small-caps title                     |
+| prop           | values                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `color`        | palette name or any CSS colour                                                         |
+| `fill`         | background colour                                                                      |
+| `stroke`       | border colour                                                                          |
+| `text`         | title colour                                                                           |
+| `font`         | title font: `sans` `serif` `mono`                                                      |
+| `font-size`    | title font size, px                                                                    |
+| `font-weight`  | title weight, default `600`                                                            |
+| `italic`       | italic title                                                                           |
+| `border-style` | `solid` `dashed` `dotted`                                                              |
+| `dashed`       | shorthand for `border-style: dashed`                                                   |
+| `meta`         | muted text at the top right                                                            |
+| `caps`         | small-caps title                                                                       |
+| `align`        | `side` lines up the members; `[side] id` lines up the group with another node or group |
+| `merge`        | `in` `out` `both` `none` for every node inside                                         |
 
 A group is as wide as its label and `meta` need. When other nodes leave too
 little room beside the group, the label wraps onto more lines instead.
@@ -677,6 +707,7 @@ layout {
 | `a->b ... label DX DY`   | move the label from its default place                                                                                                  |
 | `a->b#2 ...`             | the second edge from `a` to `b`, when there are several                                                                                |
 | `rank a b c`             | keep these nodes in the same rank (row or column)                                                                                      |
+| `align [side] a b c`     | line up nodes or groups: `center` (the default), `left`, `right`, `top` or `bottom`                                                    |
 | `panel at X Y`           | pin a [panel](./panels) at this top-left position (panels take no `size`)                                                              |
 | `panel:part D`           | nudge one part of a panel along the axis it moves on; the panel kind names its parts (see [git](../diagrams/git#adjusting-the-layout)) |
 | `panel:part DX DY`       | nudge a part that moves freely in both directions                                                                                      |
@@ -686,6 +717,45 @@ ones. Delete the block to return to full auto-layout.
 
 `rank` lines are layout hints, not positions: the nodes still get placed
 automatically, but share one rank. Nothing in a rank set is pinned.
+
+### Aligning nodes
+
+`align` lines are hints too. They line up nodes or whole groups on a shared
+edge or centre line, and the rest of the layout follows. Across ranks (stacked
+in a `down` diagram), `center`, `left` and `right` line up the boxes and
+`top` or `bottom` puts them in one rank, aligned on that edge. In a `right`
+diagram the roles swap. A group lines up by the box around its members.
+
+The `align` prop does the same from a node or group: `queue [align: left worker]`
+lines `queue` up with `worker`, `align: api` centres it on `api`. On a group,
+`align: left` alone lines up the group's own members. Sets that share an id
+on the same side join into one.
+
+```yuhwa
+direction: right
+group tier "Storage" [align: center] {
+  db "Postgres" [shape: cylinder]
+  cache "Redis" [shape: cylinder]
+}
+api -> db
+api -> worker -> cache
+```
+
+```yuhwa
+direction: down
+group edge "Edge" {
+  dns -> lb
+}
+group app "App" {
+  api -> auth
+  api -> billing
+}
+lb -> api
+cron -> billing
+layout {
+  align left edge app
+}
+```
 
 ## Panels, imports and exports
 

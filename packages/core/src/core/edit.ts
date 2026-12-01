@@ -42,6 +42,9 @@ export function formatLayout(o: LayoutOverrides): string {
   for (const set of o.ranks ?? []) {
     lines.push(`  rank ${set.join(' ')}`);
   }
+  for (const a of o.aligns ?? []) {
+    lines.push(`  align ${a.side === 'center' ? '' : a.side + ' '}${a.ids.join(' ')}`);
+  }
   for (const [key, e] of Object.entries(o.edges)) {
     const parts = [key];
     if (e.via?.length) {
@@ -486,6 +489,15 @@ function cutLines(lines: string[], ranges: [number, number][], replace = new Map
   return out;
 }
 
+/** takes a removed node or group out of the `align` lines; true when one changed */
+function dropAlign(o: LayoutOverrides, id: string): boolean {
+  if (!o.aligns?.some((a) => a.ids.includes(id))) {
+    return false;
+  }
+  o.aligns = o.aligns.map((a) => ({ ...a, ids: a.ids.filter((x) => x !== id) })).filter((a) => a.ids.length > 1);
+  return true;
+}
+
 /**
  * Delete an element from the source:
  *
@@ -591,7 +603,7 @@ export function removeElement(source: string, target: Target, d: Diagram = parse
           o.ranks = o.ranks.map((r) => r.filter((x) => x !== n.id)).filter((r) => r.length > 1);
           changed = true;
         }
-        return changed;
+        return dropAlign(o, n.id) || changed;
       });
     }
     case 'group': {
@@ -610,7 +622,7 @@ export function removeElement(source: string, target: Target, d: Diagram = parse
       });
       ranges.push([ref.line, ref.line], [ref.end, ref.end]);
       props(ref);
-      return finish(() => false);
+      return finish((o) => dropAlign(o, g.id));
     }
     case 'panel': {
       const p = d.panels.find((x) => x.id === target.id);

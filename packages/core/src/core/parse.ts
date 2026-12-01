@@ -1,4 +1,5 @@
-import { lint, didYouMean } from './lint.ts';
+import { lint, didYouMean, ENUMS } from './lint.ts';
+import { ALIGN_SIDES_HINT, alignSide, listsIds } from './align.ts';
 import { collecting, errorText, ownerOf, table } from './guard.ts';
 import { dedent } from './inline.ts';
 import type { PanelKind, StatementKind } from './plugin.ts';
@@ -60,6 +61,7 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'wrap',
   'edge-color',
   'edge-width',
+  'merge',
 ]);
 
 /** other tools' diagram names → the yuhwa panel header to write instead (`ID` is the panel id) */
@@ -91,6 +93,7 @@ export const SETTING_VALUES: Record<string, string[]> = table({
   direction: ['right', 'down', 'left', 'up'],
   curve: ['smooth', 'orthogonal', 'straight'],
   panels: ['row', 'column', 'grid', 'wrap'],
+  merge: ENUMS.merge,
 });
 /** Mermaid-style direction names are accepted too */
 const DIRECTION_ALIASES: Record<string, string> = table({ lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' });
@@ -1813,6 +1816,9 @@ function mergeDiagram(d: Diagram, sub: Diagram, edgeCount: Map<string, number>):
   if (sub.layout.ranks?.length) {
     (d.layout.ranks ??= []).push(...sub.layout.ranks);
   }
+  if (sub.layout.aligns?.length) {
+    (d.layout.aligns ??= []).push(...sub.layout.aligns);
+  }
   for (const [k, v] of Object.entries(sub.vars ?? {})) {
     (d.vars ??= {})[k] ??= v;
   }
@@ -2019,12 +2025,22 @@ function parseLayoutLine(
   };
   let i = 1;
   // rank a b c: keep these nodes in one rank (a node called "rank" still takes at/size)
-  if (head === 'rank' && words[1] !== 'at' && words[1] !== 'size') {
+  const list = listsIds(head, words[1]);
+  if (list && head === 'rank') {
     const ids = words.slice(1).filter(Boolean);
     if (ids.length < 2) {
       return warn(li, 'rank needs two or more node ids: rank a b c');
     }
     (d.layout.ranks ??= []).push(ids);
+    return;
+  }
+  // align [side] a b c: line up nodes or groups (a node called "align" still takes at/size)
+  if (list && head === 'align') {
+    const [side, ids] = alignSide(words.slice(1).filter(Boolean));
+    if (ids.length < 2) {
+      return warn(li, `align needs two or more ids: align ${ALIGN_SIDES_HINT} a b c`);
+    }
+    (d.layout.aligns ??= []).push({ side, ids });
     return;
   }
   if (head.includes('->')) {

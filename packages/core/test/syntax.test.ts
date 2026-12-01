@@ -96,6 +96,29 @@ test('rank keeps nodes in one rank and round-trips through the layout block', ()
   assert.deepEqual(parse('layout {\n  rank at 10 20\n}\n').layout.nodes.rank, { x: 10, y: 20 });
 });
 
+test('align parses a side and ids and round-trips through the layout block', () => {
+  const d = parse('a\nb\nc\n\nlayout {\n  align a b\n  align left b c\n}\n');
+  assert.deepEqual(d.layout.aligns, [
+    { side: 'center', ids: ['a', 'b'] },
+    { side: 'left', ids: ['b', 'c'] },
+  ]);
+  const out = formatLayout(d.layout);
+  assert.match(out, /^ {2}align a b$/m);
+  assert.match(out, /^ {2}align left b c$/m);
+  // a single id warns, and a node called align still takes a position
+  assert.equal(parse('a\nlayout {\n  align left a\n}\n').diagnostics[0]?.severity, 'warning');
+  assert.deepEqual(parse('layout {\n  align at 10 20\n}\n').layout.nodes.align, { x: 10, y: 20 });
+});
+
+test('align and merge props lint their values', () => {
+  const msgs = (src: string) => parse(src).diagnostics.map((x) => x.message);
+  assert.deepEqual(msgs('a [align: left b, merge: in]\nb\ngroup g [align: top, merge: out] {\n  c\n}\n'), []);
+  assert.match(msgs('a [align: left bb]\nb\n')[0], /unknown node or group "bb".*did you mean/);
+  assert.match(msgs('a [align: left]\n')[0], /needs an id/);
+  assert.match(msgs('a [align: a]\n')[0], /itself/);
+  assert.match(msgs('a [merge: sideways]\n')[0], /merge/);
+});
+
 test('wrap breaks long labels', () => {
   const label = 'a rather long label that should wrap onto several lines';
   const h = (src: string) => render(src).layout.nodes.get('a')!.h;

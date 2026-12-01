@@ -144,3 +144,83 @@ test('a nested group widened for its title leaves room for its parent around it'
   const g0 = r.layout!.groups.find((g) => g.id === 'g0')!;
   assert.ok(g0.x + g0.w <= n0.x || n0.x + n0.w <= g0.x, `g0 ends at ${g0.x + g0.w}, n0 starts at ${n0.x}`);
 });
+
+test('merge joins fan-in edges into one trunk with one arrow head', () => {
+  const src = 'direction: right\nmerge: in\na, b, c -> t\n';
+  const L = layout(parse(src));
+  const heads = L.edges.flatMap((e) => e.heads);
+  assert.equal(heads.length, 1);
+  const ends = new Set(L.edges.map((e) => `${e.end.x},${e.end.y}`));
+  assert.equal(ends.size, 1);
+  // without merge every edge keeps its own head and port
+  const plain = layout(parse('direction: right\na, b, c -> t\n'));
+  assert.equal(plain.edges.flatMap((e) => e.heads).length, 3);
+  assert.equal(new Set(plain.edges.map((e) => `${e.end.x},${e.end.y}`)).size, 3);
+});
+
+test('merge joins fan-out edges and keeps differently styled edges apart', () => {
+  const L = layout(parse('direction: right\nmerge: out\ns -> a, b\ns -> c: [dashed]\n'));
+  const starts = (keys: string[]) => new Set(L.edges.filter((e) => keys.includes(e.decl.to)).map((e) => e.start.y));
+  assert.equal(starts(['a', 'b']).size, 1);
+  assert.equal(starts(['a', 'b', 'c']).size, 2);
+  assert.equal(L.edges.flatMap((e) => e.heads).length, 3);
+});
+
+test('merge on an edge overrides the setting', () => {
+  const off = layout(parse('direction: right\nmerge: in\na -> t\nb -> t: [merge: none]\n'));
+  assert.equal(off.edges.flatMap((e) => e.heads).length, 2);
+  const on = layout(parse('direction: right\na -> t: [merge: both]\nb -> t: [merge: both]\n'));
+  assert.equal(on.edges.flatMap((e) => e.heads).length, 1);
+});
+
+test('merge on a node or group sets it for the edges that end there', () => {
+  const heads = (src: string) => layout(parse(`direction: right\n${src}`)).edges.flatMap((e) => e.heads).length;
+  assert.equal(heads('a, b, c -> t\nt [merge: in]\n'), 1);
+  // `in` on the source node does not touch its outgoing ends
+  assert.equal(heads('a, b, c -> t\na [merge: in]\n'), 3);
+  assert.equal(heads('group g [merge: in] {\n  t\n}\na, b, c -> t\n'), 1);
+  // the node wins over its group, the group over the setting
+  assert.equal(heads('merge: in\ngroup g [merge: none] {\n  t [merge: in]\n}\na, b -> t\n'), 1);
+  assert.equal(heads('merge: in\ngroup g [merge: none] {\n  t\n}\na, b -> t\n'), 2);
+});
+
+test('align props line up nodes and group members', () => {
+  const src = 'direction: down\nweb -> api -> queue -> worker -> db\nadmin -> api\nweb -> cdn\n';
+  const L = layout(parse(`${src}queue [align: left worker]\n`));
+  assert.equal(L.nodes.get('queue')!.x, L.nodes.get('worker')!.x);
+  const G = layout(
+    parse('direction: right\ngroup g [align: center] {\n  a, b, c\n}\nx -> a\nx -> y -> b\nx -> y -> z -> c\n'),
+  );
+  const mid = (id: string) => G.nodes.get(id)!.y + G.nodes.get(id)!.h / 2;
+  assert.ok(Math.abs(mid('a') - mid('b')) <= 1 && Math.abs(mid('b') - mid('c')) <= 1);
+});
+
+test('align lines up nodes across ranks on their centre or one edge', () => {
+  const src = 'direction: down\nweb -> cdn\nweb -> api -> queue -> worker -> db\nadmin -> api\napi -> db\n';
+  const L = layout(parse(`${src}layout {\n  align web api db\n  align left queue worker\n}\n`));
+  const n = (id: string) => L.nodes.get(id)!;
+  const mid = (id: string) => n(id).x + n(id).w / 2;
+  // coordinates are rounded to whole pixels
+  assert.ok(Math.abs(mid('web') - mid('api')) <= 1);
+  assert.ok(Math.abs(mid('api') - mid('db')) <= 1);
+  assert.equal(n('queue').x, n('worker').x);
+});
+
+test('align moves whole groups and keeps their insides', () => {
+  const src =
+    'direction: down\ngroup edge "Edge" {\n  dns -> lb\n}\ngroup app "App" {\n  api -> auth\n  api -> billing\n}\n' +
+    'lb -> api\ncron -> billing\nlayout {\n  align left edge app\n}\n';
+  const L = layout(parse(src));
+  const g = (id: string) => L.groups.find((x) => x.id === id)!;
+  assert.equal(g('edge').x, g('app').x);
+  assert.equal(L.nodes.get('dns')!.x, L.nodes.get('lb')!.x);
+});
+
+test('align top or bottom in a down diagram puts nodes in one rank', () => {
+  const L = layout(
+    parse('direction: down\na -> b\na -> c -> d\nx [shape: cylinder]\nlayout {\n  align bottom b d x\n}\n'),
+  );
+  const bottom = (id: string) => L.nodes.get(id)!.y + L.nodes.get(id)!.h;
+  assert.equal(bottom('b'), bottom('d'));
+  assert.equal(bottom('d'), bottom('x'));
+});

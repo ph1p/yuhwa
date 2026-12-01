@@ -126,11 +126,20 @@ export interface EdgeOverride {
   ports?: [Side | 'auto', Side | 'auto'];
 }
 
+export type AlignSide = 'center' | 'left' | 'right' | 'top' | 'bottom';
+
+export interface Align {
+  side: AlignSide;
+  ids: string[];
+}
+
 export interface LayoutOverrides {
   nodes: Record<string, NodeOverride>;
   edges: Record<string, EdgeOverride>;
   /** `rank a b c`: node sets kept in the same rank (row or column) */
   ranks?: string[][];
+  /** `align left a b g`: nodes or groups lined up on one edge or centre line */
+  aligns?: Align[];
   /** panel pins and part nudges, by panel id */
   panels?: Record<string, PanelOverride>;
 }

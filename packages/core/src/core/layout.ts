@@ -1,4 +1,5 @@
 import type {
+  Align,
   Box,
   Diagram,
   GroupDecl,
@@ -28,7 +29,9 @@ import {
   textFont,
   withEdgeInk,
   type TextFont,
+  groupPath,
 } from './style.ts';
+export { groupPath };
 import { routeEdges, type EdgeEnd } from './route.ts';
 import { cardBlock, type CardBlock } from './card.ts';
 import { lineHeight as linesHeight, parseInline, richW, segsW, splitWords } from './inline.ts';
@@ -36,6 +39,7 @@ import { registry, type PanelCtx } from './plugin.ts';
 import { AFTER_LAYOUT } from './extend.ts';
 import { collecting } from './guard.ts';
 import { placementOf, propLine } from './lint.ts';
+import { alignSets } from './align.ts';
 
 export interface LayoutOptions {
   measure?: Measure;
@@ -146,18 +150,6 @@ export function titleBlock(d: Diagram, theme: Theme): { titleSize: number; subSi
   const subSize = theme.fontSize * 0.95;
   const h = (title ? titleSize * 1.3 : 0) + (subtitle ? subSize * 1.5 : 0) + 10;
   return { titleSize, subSize, h };
-}
-
-export function groupPath(d: Diagram, groupId: string | undefined): string[] {
-  const path: string[] = [];
-  const seen = new Set<string>();
-  let g = groupId;
-  while (g && d.groups.has(g) && !seen.has(g)) {
-    seen.add(g);
-    path.push(g);
-    g = d.groups.get(g)!.parent;
-  }
-  return path.reverse();
 }
 
 interface VNode {
@@ -495,8 +487,16 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   rankEdges.unshift(...placed.edges);
   breakCycles(ids, rankEdges);
   const rank = assignRanks(ids, rankEdges);
+  // `align` lines: one along the order axis lines up across ranks, one along
+  // the rank axis (`align top` in a down diagram) needs its nodes in one rank
+  const orderSides = horiz ? ['center', 'top', 'bottom'] : ['center', 'left', 'right'];
+  const orderAligns: Align[] = [];
+  const rankAligns: Align[] = [];
+  for (const a of alignSets(d)) {
+    (orderSides.includes(a.side) ? orderAligns : rankAligns).push(a);
+  }
   // `rank a b c` in the layout block: those nodes share a rank
-  const sameRank = [...(d.layout.ranks ?? []), ...placed.same]
+  const sameRank = [...(d.layout.ranks ?? []), ...placed.same, ...rankAligns.map((a) => a.ids)]
     .map((set) => set.filter((id) => nodes.has(id)))
     .filter((set) => set.length > 1);
   if (sameRank.length) {
@@ -644,8 +644,8 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const layerSeps = layers.map((layer) => layer.slice(1).map((v, i) => sepOf(layer[i], v)));
   const reversed = layers.map((_, i) => layers.length - 1 - i);
   const forward = layers.map((_, i) => i);
-  for (let iter = 0; iter < 16; iter++) {
-    const mode = iter < 12 ? (iter % 2 === 0 ? 'down' : 'up') : 'both';
+  // pinned nodes keep their place while the rest follow their neighbours
+  const sweep = (mode: 'down' | 'up' | 'both', pinned?: Set<VNode>) => {
     const nbs = mode === 'down' ? predNb : mode === 'up' ? succNb : bothNb;
     for (const r of mode === 'up' ? reversed : forward) {
       const layer = layers[r];
@@ -655,6 +655,11 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       const desired: number[] = [];
       const weights: number[] = [];
       for (const v of layer) {
+        if (pinned?.has(v)) {
+          desired.push(v.pos);
+          weights.push(1000);
+          continue;
+        }
         let sw = 0;
         let s = 0;
         for (const [u, w] of nbs[v.u]) {
@@ -667,6 +672,15 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       const solved = isotonic(desired, weights, layerSeps[r]);
       layer.forEach((v, i) => (v.pos = solved[i]));
     }
+  };
+  for (let iter = 0; iter < 12; iter++) {
+    sweep(iter % 2 === 0 ? 'down' : 'up');
+  }
+  // aligned nodes are lined up once the order has settled, then held while
+  // the last sweeps pull everything else around them
+  const aligned = alignOrder(orderAligns, vnodes);
+  for (let iter = 0; iter < 4; iter++) {
+    sweep('both', aligned);
   }
 
   enforceGroupBands(layers, horiz, gap, sepOf);
@@ -718,6 +732,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     n.x = c.x - n.w / 2;
     n.y = c.y - n.h / 2;
   }
+  alignInRank(rankAligns, nodes, rank);
   const dummyPts = new Map<number, Point[]>();
   for (const [idx, chain] of chains) {
     dummyPts.set(
@@ -1112,6 +1127,71 @@ function alignRanks(rank: Map<string, number>, edges: RankEdge[], sets: string[]
     }
     if (!changed) {
       return;
+    }
+  }
+}
+
+/**
+ * `align` along the order axis: each aligned node or group moves as one block
+ * so its edge (or centre) sits on the mean line of its set. Returns the moved
+ * vnodes, which stay pinned while the rest of the layout follows them.
+ */
+function alignOrder(aligns: Align[], vnodes: Map<string, VNode>): Set<VNode> {
+  const moved = new Set<VNode>();
+  // a group id stands for every vnode inside it
+  const inGroup = new Map<string, VNode[]>();
+  if (aligns.length) {
+    for (const v of vnodes.values()) {
+      for (const g of v.path) {
+        inGroup.get(g)?.push(v) ?? inGroup.set(g, [v]);
+      }
+    }
+  }
+  for (const { side, ids } of aligns) {
+    const units = ids
+      .map((id) => (vnodes.has(id) ? [vnodes.get(id)!] : (inGroup.get(id) ?? [])))
+      .filter((u) => u.some((v) => v.real));
+    if (units.length < 2) {
+      continue;
+    }
+    const anchor = (u: VNode[]) => {
+      const real = u.filter((v) => v.real);
+      const lo = Math.min(...real.map((v) => v.pos - v.oExt / 2));
+      const hi = Math.max(...real.map((v) => v.pos + v.oExt / 2));
+      return side === 'left' || side === 'top' ? lo : side === 'right' || side === 'bottom' ? hi : (lo + hi) / 2;
+    };
+    const anchors = units.map(anchor);
+    const line = anchors.reduce((a, b) => a + b, 0) / anchors.length;
+    units.forEach((u, i) => {
+      for (const v of u) {
+        v.pos += line - anchors[i];
+        moved.add(v);
+      }
+    });
+  }
+  return moved;
+}
+
+/** `align top a b` in a down diagram: the nodes of one rank share their top edge */
+function alignInRank(aligns: Align[], nodes: Map<string, LaidNode>, rank: Map<string, number>): void {
+  for (const { side, ids } of aligns) {
+    const byRank = new Map<number, LaidNode[]>();
+    for (const id of ids) {
+      const n = nodes.get(id);
+      if (n) {
+        const r = rank.get(id)!;
+        byRank.get(r)?.push(n) ?? byRank.set(r, [n]);
+      }
+    }
+    const [key, len] = side === 'top' || side === 'bottom' ? (['y', 'h'] as const) : (['x', 'w'] as const);
+    for (const ns of byRank.values()) {
+      if (side === 'top' || side === 'left') {
+        const lo = Math.min(...ns.map((n) => n[key]));
+        ns.forEach((n) => (n[key] = lo));
+      } else {
+        const hi = Math.max(...ns.map((n) => n[key] + n[len]));
+        ns.forEach((n) => (n[key] = hi - n[len]));
+      }
     }
   }
 }

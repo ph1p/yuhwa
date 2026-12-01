@@ -265,6 +265,14 @@ test('addNode declares a node, inside a group and connected when asked', () => {
   assert.match(addNode('a\n\nlayout {\n  a at 0 0\n}\n', { id: 'b' }), /^a\nb\n\nlayout/);
 });
 
+test('removeElement drops a removed node or group from align lines', () => {
+  const src = 'a\nb\nc\ngroup g "G" {\n  d\n}\n\nlayout {\n  align left a b g\n  align c a\n}\n';
+  const node = removeElement(src, { kind: 'node', id: 'a' });
+  assert.match(node, /align left b g/);
+  assert.doesNotMatch(node, /align c/);
+  assert.match(removeElement(src, { kind: 'group', id: 'g' }), /align left a b\n/);
+});
+
 test('removeElement cuts nodes, edges, groups and panels out of the source', () => {
   const src = 'a "A" [red]\nb\na -> b\nb -> c: hi\n\nlayout {\n  a at 10 20\n}\n';
   // the node, its edges and its layout line; c was only declared by an edge and stays

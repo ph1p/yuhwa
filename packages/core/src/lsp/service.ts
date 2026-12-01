@@ -49,6 +49,7 @@ import { tidy } from '../core/tidy.ts';
 import { parseSpanStyle, SPAN_KEYS, spanKey } from '../core/inline.ts';
 import { table } from '../core/guard.ts';
 import { PLACEMENT_PROPS } from '../core/lint.ts';
+import { ALIGN_SIDES, ALIGN_SIDES_HINT, listsIds } from '../core/align.ts';
 
 // numeric LSP enums, written out so the service needs no runtime dependency
 const SEVERITY = { error: 1, warning: 2 } as const;
@@ -153,7 +154,7 @@ const PLACED = new RegExp(
   `(?:^\\[|[,;])\\s*(${[...PLACEMENT].join('|')})\\s*:\\s*([\\p{L}_][\\p{L}\\p{N}_-]*)(?=\\s*(?:[,;\\]]|$))`,
   'gu',
 );
-const LAYOUT_WORDS = new Set(['at', 'size', 'via', 'ports', 'rank', 'label']);
+const LAYOUT_WORDS = new Set(['at', 'size', 'via', 'ports', 'rank', 'align', 'label']);
 // inside `[...]`: a string, a `key:` (first in its entry), a number or colour, a bare value (`https://x` whole)
 const PROP_PART =
   /("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?)|(?<=(?:^|,)\s*)([\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}|-?\d+(?:\.\d+)?%?)(?=[\s,]|$)|([^\s,:"'][^\s,"']*)/g;
@@ -450,8 +451,8 @@ export class YuhwaService {
       }
       const known = (x: Tok | undefined): x is Tok => !!x && x.kind === 'ident' && kinds.has(x.value);
       if (li > ls && li < le) {
-        // layout lines: `id at x y`, `a->b via …`, `rank a b`, `panel:part dx`
-        if (t[0].value === 'rank' && t[1]?.value !== 'at' && t[1]?.value !== 'size') {
+        // layout lines: `id at x y`, `a->b via …`, `rank a b`, `align left a b`, `panel:part dx`
+        if (listsIds(t[0].value, t[1]?.value)) {
           for (const x of t.slice(1)) {
             if (known(x)) {
               add(li, x);
@@ -639,6 +640,13 @@ export class YuhwaService {
     const nodes = () =>
       [...d.nodes.values()].map((n) => item(n.id, ITEM.Variable, n.label !== n.id ? n.label : undefined));
     const ends = () => [...nodes(), ...d.panels.map((x) => item(x.id, ITEM.Module, x.kind))];
+    // what `align` lines up: a side first, then node and group ids
+    const alignIds = () => [
+      ...nodes(),
+      ...[...d.groups.values()].map((g) => item(g.id, ITEM.Module, g.label || 'group')),
+    ];
+    const propItems = (key: string, panel?: string) =>
+      !panel && key === 'align' ? [...values(ALIGN_SIDES), ...alignIds()] : values(propValues(key, panel, d));
 
     const toks = lex(line).tokens;
     const spec = openSpan(before);
@@ -694,7 +702,7 @@ export class YuhwaService {
         if (kind === 'theme') {
           return values(themeValues(key, d));
         }
-        return values(propValues(key, panel, d));
+        return propItems(key, panel);
       }
       if (kind === 'theme') {
         return themeKeyItems();
@@ -732,7 +740,7 @@ export class YuhwaService {
       if (inThemeBlock(a, p.line)) {
         return values(themeValues(key, d));
       }
-      return values(propValues(key, undefined, d));
+      return propItems(key);
     }
 
     const [ls, le] = d.layoutBlock ?? [-1, -1];
@@ -743,11 +751,15 @@ export class YuhwaService {
           ...ends(),
           ...[...new Set(d.edges.map((e) => e.key))].map((k) => item(k, ITEM.Variable, 'edge')),
           item('rank', ITEM.Keyword),
+          item('align', ITEM.Keyword, `line up nodes or groups: align ${ALIGN_SIDES_HINT} a b c`),
         ];
       }
       const prev = toks.filter((t) => t.end <= wordStart);
       if (prev[0]?.value === 'rank') {
         return nodes();
+      }
+      if (prev[0]?.value === 'align') {
+        return prev.length === 1 ? propItems('align') : alignIds();
       }
       const last = prev[prev.length - 1]?.value;
       const before2 = prev[prev.length - 2]?.value;
@@ -1041,6 +1053,8 @@ export class YuhwaService {
           push(li, x.start, x.end, k === h ? 'property' : 'enumMember');
         } else if (layout && LAYOUT_WORDS.has(x.value)) {
           push(li, x.start, x.end, 'keyword');
+        } else if (layout && k === 1 && head === 'align' && ALIGN_SIDES.some((s) => s === x.value)) {
+          push(li, x.start, x.end, 'enumMember');
         }
       }
       const line = a.lines[li];

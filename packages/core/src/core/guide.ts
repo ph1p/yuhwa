@@ -8,6 +8,7 @@ import '../setup.ts';
 import { SHAPES } from './shapes.ts';
 import { TONES, THEME_NAMES, THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
+import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './parse.ts';
 import { registry, optionKind } from './plugin.ts';
 
@@ -127,9 +128,12 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 
 \`sub\` is a second, smaller line; \`icon\` an emoji before the label; \`link\`
 makes a node clickable; \`flow: true\` animates an edge; \`constraint: false\`
-keeps an edge out of the layout; \`shape: text\` is an annotation without a box.
+keeps an edge out of the layout; \`merge: in|out|both\` joins edges sharing a node and side into one
+trunk with a single arrow head: as a setting, on a node or group (the edges ending there) or on an
+edge (its own ends); \`shape: text\` is an annotation without a box.
 \`below: <id>\`, \`above\`, \`right-of\`, \`left-of\` and \`rank\` place a node next to another
-node without drawing an edge; do not use invisible edges for that. The \`max-width: <px>\` setting
+node without drawing an edge; do not use invisible edges for that. \`align: [side] <id>\` lines a
+node or group up with another; on a group, \`align: <side>\` alone lines up its members. The \`max-width: <px>\` setting
 wraps the ranks of a right or left diagram into rows that fit that width.
 \`frame: <kind> <text>\` draws window chrome: ${list(registry.frames.keys())}.
 
@@ -213,6 +217,9 @@ layout {
   a->b via 150 0 ports right left
 }
 \`\`\`
+
+\`rank a b c\` keeps nodes in one rank. \`align ${ALIGN_SIDES_HINT} a b c\`
+lines up nodes or groups on one edge or their centres; neither pins anything.
 
 \`panel at X Y\` pins a panel. \`panel:part D\` (\`panel:part DX DY\` for free
 parts) nudges one part:

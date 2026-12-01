@@ -82,6 +82,10 @@ test('completes prop keys and values inside brackets', () => {
   assert.ok(vals.includes('cylinder'));
   const edge = labels(svc().completion('a -> b: [', { line: 0, character: 9 }));
   assert.ok(edge.includes('head'), edge.join());
+  const align = labels(svc().completion('b\na [align: ', { line: 1, character: 10 }));
+  assert.ok(align.includes('left') && align.includes('b'), align.join());
+  const merge = labels(svc().completion('a [merge: ', { line: 0, character: 10 }));
+  assert.ok(merge.includes('in') && merge.includes('both'), merge.join());
 });
 
 test('completes classes after a dot and nodes after an arrow', () => {
@@ -102,6 +106,12 @@ test('layout completions', () => {
   assert.ok(labels(svc().completion(src, { line: 2, character: 4 })).includes('at'));
   const src2 = 'a -> b\nlayout {\n  a->b ports \n}\n';
   assert.ok(labels(svc().completion(src2, { line: 2, character: 13 })).includes('top'));
+  const src3 = 'a -> b\ngroup g "G" {\n  c\n}\nlayout {\n  \n}\n';
+  assert.ok(labels(svc().completion(src3, { line: 5, character: 2 })).includes('align'));
+  const side = labels(svc().completion(src3.replace('  \n}', '  align \n}'), { line: 5, character: 8 }));
+  assert.ok(['left', 'a', 'g'].every((x) => side.includes(x)));
+  const ids = labels(svc().completion(src3.replace('  \n}', '  align left a \n}'), { line: 5, character: 15 }));
+  assert.ok(ids.includes('g') && !ids.includes('left'));
 });
 
 test('hover describes nodes, classes and settings', () => {

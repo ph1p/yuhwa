@@ -1083,6 +1083,7 @@ function renderSettings() {
     'Layout',
     select('direction', ['', 'right', 'down', 'left', 'up'], s.direction ?? '', set('direction')),
     select('curve', CURVES, s.curve ?? '', set('curve')),
+    select('merge', ['', ...SETTING_VALUES.merge], s.merge ?? '', set('merge')),
     numberField('gap', s.gap ?? '', set('gap'), '36'),
     numberField('rank gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto'),
     numberField('padding', s.padding ?? '', set('padding'), '24'),
@@ -1130,6 +1131,11 @@ function renderInspector() {
     numberField('font size', props['font-size'] ?? '', set('font-size'), c['font-size'] ?? size),
     numberField('font weight', props['font-weight'] ?? '', set('font-weight'), c['font-weight'] ?? 'auto'),
     flag('italic', props),
+  ];
+  // how a node or group lines up and joins its edges; class values show as placeholders
+  const arrange = (props: Record<string, string>, c: Record<string, string>, alignHint: string) => [
+    select('merge', ['', ...ENUMS.merge], props.merge ?? '', set('merge')),
+    textField('align', props.align ?? '', set('align'), c.align ?? alignHint),
   ];
   const label = labelOf(target);
   const labelField =
@@ -1251,6 +1257,10 @@ function renderInspector() {
       numberField('width', v('width'), set('width'), 'auto'),
       numberField('height', v('height'), set('height'), 'auto'),
       numberField('max width', v('max-width'), set('max-width'), 'auto'),
+    );
+    section(
+      'Layout',
+      ...arrange(n.props, c, 'left other-id'),
       resetButton('Unpin', diagram.layout.nodes[sel.id], () => delete diagram.layout.nodes[sel.id]),
     );
     if (c.shape && !n.props.shape) {
@@ -1283,6 +1293,7 @@ function renderInspector() {
       'Route',
       select('curve', CURVES, v('curve'), set('curve')),
       flag('constraint', e.props),
+      select('merge', ['', ...ENUMS.merge], v('merge'), set('merge')),
       resetButton('Reset route', diagram.layout.edges[sel.id], () => delete diagram.layout.edges[sel.id]),
     );
     if (e.ref && diagram.edges.filter((x) => x.ref === e.ref).length > 1) {
@@ -1303,6 +1314,7 @@ function renderInspector() {
       'Content',
       button('+ Node inside', () => addNodeAt({ group: sel.id })),
     );
+    section('Layout', ...arrange(g.props, {}, 'left, or left other-id'));
   }
 }
 

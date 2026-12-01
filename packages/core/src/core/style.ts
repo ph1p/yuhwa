@@ -108,6 +108,33 @@ export const textFont = (p: Props, size: number, weight: number, theme: Theme): 
 /** an edge label's font */
 export const edgeFont = (p: Props, theme: Theme): TextFont => textFont(p, theme.fontSize * 0.86, 500, theme);
 
+/** the group ids from the outermost down to `groupId` */
+export function groupPath(d: Diagram, groupId: string | undefined): string[] {
+  const path: string[] = [];
+  const seen = new Set<string>();
+  let g = groupId;
+  while (g && d.groups.has(g) && !seen.has(g)) {
+    seen.add(g);
+    path.push(g);
+    g = d.groups.get(g)!.parent;
+  }
+  return path.reverse();
+}
+
+/** a prop a node takes from itself (or its classes), else from its innermost group that sets it */
+export function inheritedProp(d: Diagram, n: NodeDecl, key: string): string | undefined {
+  const own = effectiveProps(d, n)[key];
+  if (own !== undefined) {
+    return own;
+  }
+  for (const g of groupPath(d, n.group).reverse()) {
+    const v = effectiveProps(d, d.groups.get(g)!)[key];
+    if (v !== undefined) {
+      return v;
+    }
+  }
+}
+
 /** Merge class props then own props (own wins). */
 export function effectiveProps(d: Diagram, decl: { props: Props; classes?: string[] }): Props {
   const out: Props = {};

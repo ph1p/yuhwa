@@ -14,7 +14,7 @@ import type {
 import type { Theme } from './theme.ts';
 import type { Measure } from './measure.ts';
 import { portPoint, SIDE_NORMAL } from './shapes.ts';
-import { edgeFont, effectiveProps, resolveEdgeStyle } from './style.ts';
+import { edgeFont, effectiveProps, inheritedProp, resolveEdgeStyle } from './style.ts';
 import { lineHeight, richW } from './inline.ts';
 import { MARKER_KINDS } from './extend.ts';
 
@@ -143,6 +143,53 @@ interface Item {
   headKind: HeadKind;
   tailKind: HeadKind;
   labelOff?: Point;
+  /** which ends may join a trunk (`merge`), start and end */
+  mergeable: [boolean, boolean];
+  /** the trunk each end joins, when it is shared with other edges */
+  merged: [Trunk | undefined, Trunk | undefined];
+}
+
+/**
+ * Edges that share an endpoint, side and look run as one line next to that
+ * node: the lead edge draws the trunk (and its arrow head), the rest branch
+ * off at the junction.
+ */
+interface Trunk {
+  members: Item[];
+  lead: Item;
+  /** which end of its members the trunk joins, the node there and the side it leaves by */
+  end: 0 | 1;
+  node: EdgeEnd;
+  side: Side;
+  /** how far the trunk runs straight out from the node */
+  reach: number;
+  /** where the branches meet, set once the ports are spread */
+  junction?: Point;
+}
+
+/** which ends a `merge` value lets join a trunk: [start, end] */
+const MERGE_ENDS: Record<string, [boolean, boolean]> = {
+  both: [true, true],
+  out: [true, false],
+  in: [false, true],
+  none: [false, false],
+};
+
+/** the side a node's edges leave by when they follow the layout direction */
+const FORWARD: Record<Direction, Side> = { right: 'right', down: 'bottom', left: 'left', up: 'top' };
+
+/** whether `b` lies wholly past `a` in the layout direction */
+function ahead(a: Box, b: Box, dir: Direction): boolean {
+  if (dir === 'right') {
+    return b.x >= a.x + a.w;
+  }
+  if (dir === 'left') {
+    return b.x + b.w <= a.x;
+  }
+  if (dir === 'down') {
+    return b.y >= a.y + a.h;
+  }
+  return b.y + b.h <= a.y;
 }
 
 const headKind = (v: string | undefined, dflt: HeadKind): HeadKind =>
@@ -167,6 +214,18 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
   const fanGap = ctx.theme.fontSize * 2.1;
   const edgeByKey = new Map(d.edges.map((e) => [e.key, e]));
   const laneOffs = new Map<string[], Map<string, number>>();
+  // a node's `merge` wins over its groups', the innermost group over the setting
+  const mergeOf = new Map<string, [boolean, boolean]>();
+  const nodeMerge = (id: string): [boolean, boolean] => {
+    let ends = mergeOf.get(id);
+    if (!ends) {
+      const n = d.nodes.get(id);
+      const v = (n && inheritedProp(d, n, 'merge')) ?? d.settings.merge ?? 'none';
+      ends = MERGE_ENDS[v] ?? MERGE_ENDS.none;
+      mergeOf.set(id, ends);
+    }
+    return ends;
+  };
   for (const e of d.edges) {
     const a = nodes.get(e.from);
     const b = nodes.get(e.to);
@@ -221,6 +280,18 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
     if (!via.length && a !== b && (!fixed0 || !fixed1)) {
       [s0, s1] = avoidObstacles(a, b, s0, s1, !fixed0, !fixed1, ctx.obstacles);
     }
+    // a laned or hand-routed edge keeps its own line
+    const mergeable: [boolean, boolean] =
+      a === b || manualVia || (bundle?.length ?? 0) > 1
+        ? [false, false]
+        : p.merge
+          ? (MERGE_ENDS[p.merge] ?? MERGE_ENDS.none)
+          : [nodeMerge(e.from)[0], nodeMerge(e.to)[1]];
+    // merging ends leave and enter along the flow, so a whole fan meets on one side
+    if (ahead(a, b, ctx.direction)) {
+      s0 = mergeable[0] && !fixed0 ? FORWARD[ctx.direction] : s0;
+      s1 = mergeable[1] && !fixed1 ? OPPOSITE[FORWARD[ctx.direction]] : s1;
+    }
     items.push({
       e,
       a,
@@ -233,28 +304,41 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
       headKind: e.endHead || p.head ? headKind(p.head, 'arrow') : 'none',
       tailKind: e.startHead || p.tail ? headKind(p.tail, 'arrow') : 'none',
       labelOff: o?.label,
+      mergeable,
+      merged: [undefined, undefined],
     });
   }
+  const trunks = sizeTrunks(groupTrunks(items));
 
-  // spread endpoints that share a side of the same node
-  const slots = new Map<string, { it: Item; end: 0 | 1; other: Point }[]>();
+  // spread endpoints that share a side of the same node; a trunk takes one
+  // slot, placed by where its branches go on average
+  const slots = new Map<string, { side: Side; list: { it: Item; end: 0 | 1; other: Point }[] }>();
+  const addSlot = (it: Item, end: 0 | 1, node: EdgeEnd, side: Side, members: Item[]) => {
+    const others = members.map((m) => farEnd(m, end));
+    const other = {
+      x: others.reduce((x, q) => x + q.x, 0) / others.length,
+      y: others.reduce((y, q) => y + q.y, 0) / others.length,
+    };
+    const k = `${node.id}\u0000${side}`;
+    const slot = slots.get(k) ?? { side, list: [] };
+    slots.set(k, slot);
+    slot.list.push({ it, end, other });
+  };
   for (const it of items) {
     if (it.a === it.b) {
       continue;
     }
     for (const end of [0, 1] as const) {
-      const node = end === 0 ? it.a : it.b;
-      const other = end === 0 ? (it.via[0] ?? center(it.b)) : (it.via[it.via.length - 1] ?? center(it.a));
-      const k = `${node.id}\u0000${it.sides[end]}`;
-      if (!slots.has(k)) {
-        slots.set(k, []);
+      if (!it.merged[end]) {
+        addSlot(it, end, end === 0 ? it.a : it.b, it.sides[end], [it]);
       }
-      slots.get(k)!.push({ it, end, other });
     }
   }
+  for (const t of trunks) {
+    addSlot(t.lead, t.end, t.node, t.side, t.members);
+  }
   const order = new Map(items.map((it, i) => [it, i]));
-  for (const [k, list] of slots) {
-    const side = k.split('\u0000')[1] as Side;
+  for (const { side, list } of slots.values()) {
     const horizSide = side === 'top' || side === 'bottom';
     list.sort(
       (p, q) => (horizSide ? p.other.x - q.other.x : p.other.y - q.other.y) || order.get(p.it)! - order.get(q.it)!,
@@ -262,8 +346,94 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
     const n = list.length;
     list.forEach((s, i) => (s.it.t[s.end] = n === 1 ? 0 : ((i + 1) / (n + 1)) * 2 - 1));
   }
+  placeJunctions(trunks);
 
   return items.map((it) => buildEdge(it, ctx));
+}
+
+/** the point an edge heads for after leaving `end`: its next waypoint or the far node */
+function farEnd(it: Item, end: 0 | 1): Point {
+  return end === 0 ? (it.via[0] ?? center(it.b)) : (it.via[it.via.length - 1] ?? center(it.a));
+}
+
+/** Join mergeable ends that share node, side and look into trunks. */
+function groupTrunks(items: Item[]): Trunk[] {
+  const groups = new Map<string, Trunk>();
+  for (const it of items) {
+    const { stroke, width, dash, curve, flow, opacity } = it.style;
+    const look = [stroke, width, dash, curve, flow, opacity].join('\u0000');
+    for (const end of [0, 1] as const) {
+      if (!it.mergeable[end]) {
+        continue;
+      }
+      const node = end === 0 ? it.a : it.b;
+      const side = it.sides[end];
+      const head = end === 0 ? it.tailKind : it.headKind;
+      const k = [end, node.id, side, head, look].join('\u0000');
+      const trunk = groups.get(k);
+      if (trunk) {
+        trunk.members.push(it);
+      } else {
+        groups.set(k, { members: [it], lead: it, end, node, side, reach: 0 });
+      }
+    }
+  }
+  const trunks = [...groups.values()].filter((t) => t.members.length > 1);
+  for (const t of trunks) {
+    for (const m of t.members) {
+      m.merged[t.end] = t;
+    }
+  }
+  return trunks;
+}
+
+/** shortest trunk worth drawing, and the share of the free run it takes */
+const TRUNK_MIN = 16;
+const TRUNK_SHARE = 0.4;
+
+/**
+ * How far each trunk runs straight out from its node: part way towards the
+ * nearest branch target, so every branch has room to turn. Trunks with no
+ * room are dropped and their edges drawn on their own; the rest are returned.
+ */
+function sizeTrunks(trunks: Trunk[]): Trunk[] {
+  return trunks.filter((trunk) => {
+    const { end, node } = trunk;
+    const port = portPoint(node.shape, node, trunk.side, 0);
+    const n = SIDE_NORMAL[trunk.side];
+    const along = (q: Point) => (q.x - port.x) * n.x + (q.y - port.y) * n.y;
+    const room = Math.min(
+      ...trunk.members.map((m) => {
+        const via = end === 0 ? m.via[0] : m.via[m.via.length - 1];
+        if (via) {
+          return along(via);
+        }
+        const o = end === 0 ? m.b : m.a;
+        const corners = [o, { x: o.x + o.w, y: o.y }, { x: o.x, y: o.y + o.h }, { x: o.x + o.w, y: o.y + o.h }];
+        return Math.min(...corners.map(along));
+      }),
+    );
+    trunk.reach = room * TRUNK_SHARE;
+    if (trunk.reach >= TRUNK_MIN) {
+      return true;
+    }
+    for (const m of trunk.members) {
+      m.merged[end] = undefined;
+    }
+    return false;
+  });
+}
+
+/** Once the ports are spread: every branch shares the lead's port, the junction sits `reach` out from it. */
+function placeJunctions(trunks: Trunk[]): void {
+  for (const trunk of trunks) {
+    const { end, lead } = trunk;
+    const port = portPoint(trunk.node.shape, trunk.node, trunk.side, lead.t[end]);
+    trunk.junction = add(port, SIDE_NORMAL[trunk.side], trunk.reach);
+    for (const m of trunk.members) {
+      m.t[end] = lead.t[end];
+    }
+  }
 }
 
 type Geo = { kind: 'poly'; pts: Point[]; radius: number } | { kind: 'cubic'; segs: [Point, Point, Point, Point][] };
@@ -280,28 +450,29 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   } else {
     S = portPoint(a.shape, a, it.sides[0], it.t[0]);
     E = portPoint(b.shape, b, it.sides[1], it.t[1]);
-    const n0 = SIDE_NORMAL[it.sides[0]];
-    const n1 = SIDE_NORMAL[it.sides[1]];
-    if (ctx.channels?.has(it.e.key) && it.via.length >= 2) {
-      // leave and enter level with the ports, so fanned ports do not jog into the channel
-      const via = it.via.map((q) => ({ ...q }));
-      via[0].y = S.y;
-      via[via.length - 1].y = E.y;
-      geo = { kind: 'poly', pts: orthoRoute(S, n0, E, n1, via, a, b, ctx.obstacles), radius: 10 };
-    } else if (style.curve === 'orthogonal') {
-      geo = { kind: 'poly', pts: orthoRoute(S, n0, E, n1, it.via, a, b, ctx.obstacles), radius: 10 };
-    } else if (style.curve === 'straight') {
-      geo = { kind: 'poly', pts: [S, ...it.via, E], radius: it.via.length ? 6 : 0 };
-    } else {
-      geo = { kind: 'cubic', segs: smoothRoute(S, n0, E, n1, it.via) };
-    }
+    geo = routeBetween(it, ctx, it.merged[0]?.junction ?? S, it.merged[1]?.junction ?? E);
   }
 
-  const samples = sample(geo);
+  // labels go on the edge's own branch, not on a trunk it shares; the lead
+  // of a trunk draws it, the other members only their branch
+  const caption = it.e.props.caption;
+  const branch = it.e.label || caption ? sample(geo) : undefined;
+  const [tail, head] = it.merged;
+  const ownTail = !tail || tail.lead === it;
+  const ownHead = !head || head.lead === it;
+  const trunkStart = tail?.lead === it;
+  const trunkEnd = head?.lead === it;
+  if (trunkStart) {
+    attachTrunk(geo, 'start', S);
+  }
+  if (trunkEnd) {
+    attachTrunk(geo, 'end', E);
+  }
+  const samples = branch && !trunkStart && !trunkEnd ? branch : sample(geo);
+
   // the label goes where it was dragged, else at a clear spot along the path
   let label: LaidEdge['label'];
-  const caption = it.e.props.caption;
-  if (it.e.label || caption) {
+  if (branch) {
     const fs = style.fontSize;
     const { mono } = ctx.theme;
     const lines = it.e.label ? it.e.label.split('\n') : [];
@@ -325,7 +496,7 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
       rotate
         ? { x: p.x + dy0, y: p.y - dx, w: dy1 - dy0, h: dx * 2 }
         : { x: p.x - dx, y: p.y + dy0, w: dx * 2, h: dy1 - dy0 };
-    const anchor = it.labelOff ? add(pointAtHalf(samples), it.labelOff) : labelSpot(samples, boxAt, it, ctx);
+    const anchor = it.labelOff ? add(pointAtHalf(branch), it.labelOff) : labelSpot(branch, boxAt, it, ctx);
     const box = boxAt(anchor);
     label = {
       text: it.e.label ?? '',
@@ -344,11 +515,11 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   const hl = headSize(style.width);
   const endDir = endDirection(geo, 'end');
   const startDir = endDirection(geo, 'start');
-  if (it.headKind !== 'none') {
+  if (it.headKind !== 'none' && ownHead) {
     heads.push({ at: E, angle: Math.atan2(endDir.y, endDir.x), kind: it.headKind });
     trim(geo, 'end', trimFor(it.headKind, hl, style.width));
   }
-  if (it.tailKind !== 'none') {
+  if (it.tailKind !== 'none' && ownTail) {
     heads.push({ at: S, angle: Math.atan2(startDir.y, startDir.x), kind: it.tailKind });
     trim(geo, 'start', trimFor(it.tailKind, hl, style.width));
   }
@@ -367,6 +538,47 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
     heads,
     style,
   };
+}
+
+/** the line between two points that stand in for the ports: the ports themselves or trunk junctions */
+function routeBetween(it: Item, ctx: RouteCtx, S: Point, E: Point): Geo {
+  const { a, b, style } = it;
+  const n0 = SIDE_NORMAL[it.sides[0]];
+  const n1 = SIDE_NORMAL[it.sides[1]];
+  if (ctx.channels?.has(it.e.key) && it.via.length >= 2) {
+    // leave and enter level with the ports, so fanned ports do not jog into the channel
+    const via = it.via.map((q) => ({ ...q }));
+    via[0].y = S.y;
+    via[via.length - 1].y = E.y;
+    return { kind: 'poly', pts: orthoRoute(S, n0, E, n1, via, a, b, ctx.obstacles), radius: 10 };
+  }
+  if (style.curve === 'orthogonal') {
+    return { kind: 'poly', pts: orthoRoute(S, n0, E, n1, it.via, a, b, ctx.obstacles), radius: 10 };
+  }
+  if (style.curve === 'straight') {
+    return { kind: 'poly', pts: [S, ...it.via, E], radius: it.via.length ? 6 : 0 };
+  }
+  return { kind: 'cubic', segs: smoothRoute(S, n0, E, n1, it.via) };
+}
+
+/** Extend `geo` with a straight trunk from its start back to the port, or from its end on to it. */
+function attachTrunk(geo: Geo, at: 'start' | 'end', port: Point): void {
+  if (geo.kind === 'poly') {
+    if (at === 'start') {
+      geo.pts.unshift(port);
+    } else {
+      geo.pts.push(port);
+    }
+    return;
+  }
+  const [p, q] = at === 'start' ? [port, geo.segs[0][0]] : [geo.segs[geo.segs.length - 1][3], port];
+  const d = sub(q, p);
+  const seg: [Point, Point, Point, Point] = [p, add(p, d, 1 / 3), add(p, d, 2 / 3), q];
+  if (at === 'start') {
+    geo.segs.unshift(seg);
+  } else {
+    geo.segs.push(seg);
+  }
 }
 
 const LABEL_TRIES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
