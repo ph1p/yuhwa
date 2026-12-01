@@ -46,9 +46,10 @@ yuhwa is a text diagram language that renders to a self-contained SVG. One
 statement per line. \`//\` at line start or after a space starts a comment, so
 URLs in labels stay text. There is no \`#\` comment.
 
-Workflow: write the source, run \`yuhwa check file.yu --json\` (or read the
-\`diagnostics\` of \`render\`), fix every error and warning, then render. Done
-when it reports 0 diagnostics; they name the fix ("did you mean ...").
+Workflow: write the source, run \`yuhwa check file.yu --strict\` (\`--json\`
+for a machine-readable report, or read the \`diagnostics\` of \`render\`), fix
+every error and warning, then \`yuhwa render file.yu -o file.svg\`. Done when
+it reports 0 diagnostics; they name the fix ("did you mean ...", "write ...").
 
 ## Example
 
@@ -69,6 +70,52 @@ db "Postgres" .store
 user -> api -> orders
 orders -> db: SQL
 orders --> queue "Events" [shape: hexagon]: publish [flow: true]
+\`\`\`
+
+## Pick the construct
+
+- Architecture, components, data flow: nodes, edges and groups (the graph).
+- Process or flowchart: the graph with \`[diamond]\` decisions and \`yes\`/\`no\` edge labels.
+- State machine: the graph with \`[pill]\` states and edges labelled by events.
+- Calls over time (login flow, API handshake): a \`sequence\` panel.
+- Project plan or schedule: \`gantt\`. Milestones or history: \`timeline\`.
+- Branches and releases: \`git\`. Files and folders: \`treeview\`.
+- Topic breakdown: \`mindmap\`. Task board: \`kanban\`.
+- Numbers: \`chart\`. Two-axis prioritisation: \`quadrant\`.
+
+Graph and panels mix in one file (see Panels).
+
+## Recipes
+
+Flowchart with a decision and a loop back:
+
+\`\`\`yuhwa
+direction: down
+start "Start" [pill, green]
+form "Fill in form"
+valid "Valid?" [diamond, amber]
+save "Save order"
+done "Done" [pill, green]
+start -> form -> valid
+valid -> save: yes
+valid -> form: no [dashed]
+save -> done
+\`\`\`
+
+State machine:
+
+\`\`\`yuhwa
+direction: right
+.state [pill]
+idle "Idle" .state
+running "Running" .state [blue]
+paused "Paused" .state
+failed "Failed" .state [red]
+idle -> running: start
+running -> paused: pause
+paused -> running: resume
+running -> failed: error
+failed -> idle: reset [dashed]
 \`\`\`
 
 ## Statements
@@ -128,14 +175,21 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 
 \`sub\` is a second, smaller line; \`icon\` an emoji before the label; \`link\`
 makes a node clickable; \`flow: true\` animates an edge; \`constraint: false\`
-keeps an edge out of the layout; \`merge: in|out|both\` joins edges sharing a node and side into one
-trunk with a single arrow head: as a setting, on a node or group (the edges ending there) or on an
-edge (its own ends); \`shape: text\` is an annotation without a box.
-\`below: <id>\`, \`above\`, \`right-of\`, \`left-of\` and \`rank\` place a node next to another
-node without drawing an edge; do not use invisible edges for that. \`align: [side] <id>\` lines a
-node or group up with another; on a group, \`align: <side>\` alone puts its members' <side> edges on one line, keeping their ranks. A group's
-\`gap: <px>\` spaces its members, also between ranks its own edges join (nested groups inherit it) and \`padding\` takes 1 to 4 numbers like
-CSS (\`8 24\` = top/bottom 8, left/right 24). The \`max-width: <px>\` setting
+keeps an edge out of the layout; \`shape: text\` is an annotation without a box.
+
+\`merge: in|out|both\` joins edges sharing a node and side into one trunk with
+a single arrow head. It works as a setting, on a node or group (the edges
+ending there) or on an edge (its own ends).
+
+\`below: <id>\`, \`above\`, \`right-of\`, \`left-of\` and \`rank\` place a node
+next to another node without drawing an edge; do not use invisible edges for
+that. \`align: [side] <id>\` lines a node or group up with another. On a
+group, \`align: <side>\` alone puts its members' <side> edges on one line,
+keeping their ranks.
+
+A group's \`gap: <px>\` spaces its members, also between ranks its own edges
+join; nested groups inherit it. \`padding\` takes 1 to 4 numbers like CSS
+(\`8 24\` = top/bottom 8, left/right 24). The \`max-width: <px>\` setting
 wraps the ranks of a right or left diagram into rows that fit that width.
 \`frame: <kind> <text>\` draws window chrome: ${list(registry.frames.keys())}.
 
@@ -193,6 +247,31 @@ lines take \`[props]\` before the colon or at the end of the line.
 
 ${panelLines}
 
+\`\`\`yuhwa
+panels: row
+gantt plan "Launch" [today: 2026-03-10] {
+  --- Build ---
+  api "API": 2026-03-02, 5d
+  ui "UI" [active]: after api, 4d
+  --- Ship ---
+  beta "Beta" [milestone]: after ui, 0d
+}
+treeview repo "Repo" {
+  src/
+    index.ts
+    core/
+      parse.ts [modified]
+  package.json
+}
+git flow "Release" {
+  commit "init"
+  branch feature
+  commit "add login"
+  checkout main
+  merge feature [tag: v1.0]
+}
+\`\`\`
+
 ## Imports
 
 \`import "./shared.yu"\` at top level pulls in another file's classes,
@@ -223,8 +302,9 @@ layout {
 \`rank a b c\` keeps nodes in one rank. \`align ${ALIGN_SIDES_HINT} a b c\`
 lines up nodes or groups on one edge or their centres; neither pins anything.
 
-\`panel at X Y\` pins a panel. \`panel:part D\` (\`panel:part DX DY\` for free
-parts) nudges one part:
+The editor also writes \`panel at X Y\` (pins a panel) and \`panel:part D\`
+(\`panel:part DX DY\` for free parts, nudges one part). Keep them when editing;
+never write them from scratch:
 
 ${partLines}
 
@@ -253,6 +333,9 @@ panel. \`yuhwa convert file.mmd\` prints the yuhwa source.
 - \`a -> b "calls"\` renames b. Edge labels: \`a -> b: calls\`.
 - Mermaid habits (\`%%\`, \`-->|label|\`, \`subgraph ... end\`, \`A[Label]\`) are
   \`//\`, \`a -> b: label\`, \`group id "Label" { }\`, \`a "Label"\` here.
+  Shapes are props: \`B{Ok?}\` is \`b "Ok?" [diamond]\`, \`C((Hub))\` is
+  \`c "Hub" [circle]\`, \`D[(DB)]\` is \`d "DB" [cylinder]\`.
+- There is no \`label\` prop: the label is the quoted text after the id.
 - A node lives in one group; declaring it in a second one moves it.
 - A \`layout { }\` line for a node that no longer exists warns: delete it.
 

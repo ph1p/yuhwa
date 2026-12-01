@@ -87,14 +87,17 @@ interface Seq {
 const ID = String.raw`[\p{L}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?`;
 /** the part names rows take, see stepParts */
 const ROW_ID = /^(?:m|note|d)\d+$/;
-const PART_RE = new RegExp(String.raw`^(participant|actor)\s+(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?$`, 'u');
 const MSG_RE = new RegExp(String.raw`^(${ID})\s*(-->|->|\.\.>|=>)\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
 /** `a -> b [red]: hi`: props before the colon, which messages do not take */
 const MSG_PROPS_RE = new RegExp(
   String.raw`^(${ID}\s*(?:-->|->|\.\.>|=>)\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`,
   'u',
 );
-const LIST_RE = new RegExp(String.raw`^(participant|actor)\s+(${ID}(?:\s*,\s*${ID})+)$`, 'u');
+/** one entry of `participant a "A" [red], b "B"` */
+const ITEM = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
+/** `participant a "A"` declares one; `participant a, b, c` lists several and fixes the order */
+const PART_RE = new RegExp(String.raw`^(participant|actor)\s+(${ITEM}(?:\s*,\s*${ITEM})*)$`, 'u');
+const ITEM_RE = new RegExp(String.raw`(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?`, 'gu');
 const NOTE_RE = new RegExp(String.raw`^note\s+(${ID}(?:\s*,\s*${ID})*)\s*:\s*(.*)$`, 'u');
 const DIV_RE = /^(?:-{3,}|={2,})\s*(.*?)\s*(?:-{3,}|={2,})?$/;
 
@@ -131,22 +134,22 @@ function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string
     }
     let m: RegExpMatchArray | null;
     if ((m = line.match(PART_RE))) {
-      const p = part(m[2]);
-      p.decl = i;
-      p.actor = m[1] === 'actor';
-      if (m[3] !== undefined) {
-        p.label = m[3];
-      }
-      const color = m[4] && parseProps(m[4]).color;
-      if (color) {
-        p.tone = color;
-      }
-    } else if ((m = line.match(LIST_RE))) {
-      // `participant a, b, c` fixes the order without labels
-      for (const id of m[2].split(',')) {
-        const p = part(id.trim());
+      const items = [...m[2].matchAll(ITEM_RE)];
+      for (const [, id, label, props] of items) {
+        const p = part(id);
         p.actor = m[1] === 'actor';
-        p.list ??= i;
+        if (items.length === 1) {
+          p.decl = i;
+        } else {
+          p.list ??= i;
+        }
+        if (label !== undefined) {
+          p.label = label;
+        }
+        const color = props && parseProps(props).color;
+        if (color) {
+          p.tone = color;
+        }
       }
     } else if ((m = line.match(NOTE_RE))) {
       const over = m[1].split(',').map((s) => s.trim());
@@ -438,7 +441,7 @@ function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
 export const sequenceKind: PanelKind<Seq> = {
   name: 'sequence',
   guide:
-    '`participant|actor id "Label" [color]` (`participant a, b, c` fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
+    '`participant|actor id "Label" [color]` (`participant a "A", b, c` lists several and fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
   layoutParts:
     'a participant id (`p-<id>` when the id looks like a row) moves its lifeline and the ones after it; `m<n>` (message), `note<n>`, `d<n>` (divider) add room above that row',
   syntax: 'sequence id "Title" [numbered] { a -> b: message }',

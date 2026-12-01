@@ -200,3 +200,42 @@ test('a node prop warning points at the line that wrote the prop', () => {
   assert.equal(at('a [shape: box]\n  bogus: 2\n', '"bogus"'), 2);
   assert.equal(at('a\nb\nc\na -> b [below: c, right-of: c]\n', 'right-of'), 4);
 });
+
+test('id: Label declares a node, the way most people sketch one', () => {
+  const d = parse(
+    '.svc [tone: blue]\nweb: Web App [cylinder]\napi: "Billing API" .svc\ndb: {shape: cylinder}\nweb -> api\n',
+  );
+  assert.deepEqual(d.diagnostics, []);
+  assert.equal(d.nodes.get('web')?.label, 'Web App');
+  assert.equal(d.nodes.get('web')?.props.shape, 'cylinder');
+  assert.equal(d.nodes.get('api')?.label, 'Billing API');
+  assert.equal(d.nodes.get('db')?.props.shape, 'cylinder');
+  // inside a group too, next to the group's own props
+  const g = parse('group cloud {\n  label: AWS\n  web: Web App\n}\n');
+  assert.deepEqual(g.diagnostics, []);
+  assert.equal(g.nodes.get('web')?.label, 'Web App');
+  // a typo of a setting still warns instead of becoming a node
+  assert.match(parse('direciton: down\n').diagnostics[0].message, /direction/);
+  assert.equal(parse('direciton: down\n').nodes.size, 0);
+  // so does a node prop written as a top-level line
+  const c = parse('color: red\n');
+  assert.equal(c.nodes.size, 0);
+  assert.match(c.diagnostics[0].message, /"color" is a prop: put it in brackets after a node, e.g. a \[color: red\]/);
+});
+
+test('shape=cylinder reads as shape: cylinder', () => {
+  const d = parse('db [shape=cylinder, tone=red]\n');
+  assert.deepEqual(d.diagnostics, []);
+  assert.equal(d.nodes.get('db')?.props.shape, 'cylinder');
+});
+
+test('Mermaid shapes and label props get a rewrite in yuhwa', () => {
+  const m = parse('A[Start] --> B{Ok?}\nC((Hub)) --> D[(Store)]\n').diagnostics.map((x) => x.message);
+  assert.match(m[0], /write A "Start", B "Ok\?" \[diamond\]/);
+  assert.match(m[1], /C "Hub" \[circle\], D "Store" \[cylinder\]/);
+  assert.match(parse('"Web Server" -> db\n').diagnostics[0].message, /write web_server "Web Server"/);
+  assert.match(
+    parse('a [label: Web]\n').diagnostics[0].message,
+    /"label" is not a prop. A label follows the id in quotes: id "Web"/,
+  );
+});

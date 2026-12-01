@@ -257,6 +257,12 @@ function checkProps(
           line,
           `"${k}" is an edge prop, but here it is on a node. On an edge line, edge props go after a colon: a -> b: [${k}]`,
         );
+      } else if (k === 'label' || k === 'name' || k === 'title') {
+        // `api [label: "API"]` / `a -> b [label: calls]`
+        warn(
+          line,
+          `"${k}" is not a prop. A label follows the id in quotes: id "${v}"; an edge label follows a colon: a -> b: ${v}`,
+        );
       } else {
         warn(line, `Unknown ${what} prop "${k}"${didYouMean(k, allowed) || ` (${what} props: ${allowed.join(', ')})`}`);
       }

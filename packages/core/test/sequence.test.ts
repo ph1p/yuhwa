@@ -73,3 +73,12 @@ test('sequence: a participant named like a row does not shadow that row', () => 
   const w = (s: string) => render(s).layout.panels[0].box.w;
   assert.equal(w(src + 'layout {\n  s:b 40\n}\n'), w(src) + 40);
 });
+
+test('sequence: a participant list takes labels and props per item', () => {
+  const src = 'sequence s {\n  participant u "User" [blue], api "Billing API", db\n  u -> api: pay\n}\n';
+  const d = parse(src);
+  assert.deepEqual(d.diagnostics, []);
+  const svg = render(src).svg;
+  assert.match(svg, /Billing API/);
+  assert.match(svg, />User</);
+});

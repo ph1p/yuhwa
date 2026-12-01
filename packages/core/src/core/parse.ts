@@ -1,4 +1,4 @@
-import { lint, didYouMean, ENUMS } from './lint.ts';
+import { lint, didYouMean, ENUMS, EDGE_PROPS, GROUP_PROPS, NODE_PROPS } from './lint.ts';
 import { ALIGN_SIDES_HINT, alignSide, listsIds } from './align.ts';
 import { collecting, errorText, ownerOf, table } from './guard.ts';
 import { dedent } from './inline.ts';
@@ -6,6 +6,7 @@ import type { PanelKind, StatementKind } from './plugin.ts';
 import { TONES, THEME_KEYS, isColor, themeNames } from './theme.ts';
 import { SHAPE_ALIASES } from './shapes.ts';
 import { SHAPE_KINDS } from './extend.ts';
+import { toId } from '../convert/mermaid/util.ts';
 import type {
   Component,
   Diagram,
@@ -63,6 +64,9 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'edge-width',
   'merge',
 ]);
+export const SETTING_NAMES: string[] = [...KNOWN_SETTINGS];
+/** prop names that, written alone at the top level, are a misplaced prop rather than a node id */
+const PROP_NAMES: Set<string> = new Set([...NODE_PROPS, ...EDGE_PROPS]);
 
 /** other tools' diagram names → the yuhwa panel header to write instead (`ID` is the panel id) */
 const PANEL_ALIASES: Record<string, string> = table({
@@ -169,6 +173,8 @@ const SIDES = new Set(['top', 'right', 'bottom', 'left', 'auto']);
 const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 const ARROW_RE = /^(<)?(--|-|\.\.|==|=)(>)?/;
 const CLASS_RE = /^\.[\p{L}_][\p{L}\p{N}_-]*/u;
+/** `Label text .cls .cls [props]` after `id:` → label, classes, props */
+const KEYED_TAIL_RE = /^(.*?)((?:\s+\.[\p{L}_][\p{L}\p{N}_-]*)*)\s*(\[[^\]]*\])?$/su;
 const NUMBER_RE = /^-?\d+(?:\.\d+)?/;
 
 function unescape(s: string): string {
@@ -346,7 +352,9 @@ export function parseProps(raw = ''): Props {
     if (!p) {
       continue;
     }
-    const colon = p.indexOf(':');
+    // `shape=cylinder` (the attribute habit) reads as `shape: cylinder`
+    const c = p.indexOf(':');
+    const colon = c >= 0 ? c : /^[\w-]+\s*=/.test(p) ? p.indexOf('=') : -1;
     if (colon < 0) {
       const k = p.toLowerCase();
       // a bare value names its key: [blue] == [color: blue], [cylinder] == [shape: cylinder]
@@ -544,6 +552,47 @@ export const quote = (s: string): string =>
     .replace(/[\\"]/g, '\\$&')
     .replace(/\r\n?|\n/g, '\\n')
     .replace(/\t/g, '\\t')}"`;
+
+/**
+ * Mermaid node shapes glued to an id (`A[Start]`, `B{Ok?}`, `C((Hub))`,
+ * `D[(DB)]`): one message that rewrites them all, or undefined
+ */
+function mermaidShapes(t: Tok[], raw: string): string | undefined {
+  const head = t[0]?.value;
+  if (['def', 'export', 'import'].includes(head) || STATEMENTS.has(head) || PANELS.has(head)) {
+    return undefined;
+  }
+  const fixes: string[] = [];
+  // plain `A[Web Server]` alone stays a warning from nodeProps
+  let shaped = false;
+  for (let i = 0; i < t.length - 1; i++) {
+    const [a, b] = [t[i], t[i + 1]];
+    if (a.kind !== 'ident' || b.start !== a.end) {
+      continue;
+    }
+    let label: string | undefined;
+    let shape = '';
+    if (b.kind === 'props' && !/[:=,]/.test(b.value) && /[A-Z\s?!]/.test(b.value) && !isColor(b.value)) {
+      const db = b.value.match(/^\((.*)\)$/s);
+      label = db ? db[1] : b.value;
+      shape = db ? ' [cylinder]' : '';
+    } else if (b.kind === 'punct' && b.value === '{' && raw.includes('}', b.end)) {
+      label = raw.slice(b.end, raw.indexOf('}', b.end));
+      shape = ' [diamond]';
+    } else if (b.kind === 'word' && b.value.startsWith('(')) {
+      const m = b.value.match(/^(\(\(|\(\[|\()(.*?)(\)\)|\]\)|\))$/);
+      if (m) {
+        label = m[2];
+        shape = m[1] === '((' ? ' [circle]' : m[1] === '([' ? ' [pill]' : '';
+      }
+    }
+    if (label !== undefined) {
+      shaped ||= shape !== '' || b.kind !== 'props';
+      fixes.push(`${a.value} ${quote(label.trim())}${shape}`);
+    }
+  }
+  return shaped ? `Mermaid node shapes: write ${fixes.join(', ')}` : undefined;
+}
 
 export const unquote = (s: string): string =>
   /^(["']).*\1$/s.test(s.trim()) ? unescape(s.trim().slice(1, -1)) : s.trim();
@@ -1206,6 +1255,29 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     lastDecl = { indent: indentOf(raw), targets: [{ props: d.classes[t[0].value] }] };
   };
 
+  /** `id: Label [props]` or `id: {props}` read as `id "Label" [props]`; false when it is not one */
+  const keyedNode = (t: Tok[], raw: string, li: number, codeEnd: number): boolean => {
+    const rest = raw.slice(t[1].end, codeEnd).trim();
+    if (t[0].kind !== 'ident' || !rest) {
+      return false;
+    }
+    let decl: string;
+    const braces = rest.match(/^\{(.*)\}$/s);
+    if (braces) {
+      decl = `[${braces[1].trim()}]`;
+    } else if (/^["']/.test(rest)) {
+      decl = rest;
+    } else {
+      const m = rest.match(KEYED_TAIL_RE)!;
+      decl = `${quote(m[1].trim())}${m[2]}${m[3] ? ` ${m[3]}` : ''}`;
+    }
+    const was = gen;
+    gen = true;
+    statement(`${raw.match(/^\s*/)![0]}${t[0].value} ${decl}`, li);
+    gen = was;
+    return true;
+  };
+
   /** key: value — a setting, or a prop of the declaration above or the enclosing group */
   const settingStmt = (t: Tok[], raw: string, li: number, codeEnd: number, top: Ctx | undefined): void => {
     const key = propKey(t[0].value);
@@ -1216,6 +1288,15 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     // indented under a declaration: a prop of it; directly inside a group: a prop of the group
     const deeper = lastDecl && indentOf(raw) > lastDecl.indent ? lastDecl.targets : null;
     const grp = top?.kind === 'group' ? d.groups.get(top.id!) : undefined;
+    // `api: Orders API` (the YAML / D2 habit) declares a node when the key is
+    // no setting or group prop, nor a typo of one
+    const known = grp ? GROUP_PROPS : SETTING_NAMES;
+    const isKnown = KNOWN_SETTINGS.has(key) || known.includes(key);
+    const typo = isKnown ? '' : didYouMean(key, known);
+    const ownLine = !deeper || deeper[0] === grp;
+    if (ownLine && !isKnown && !typo && !PROP_NAMES.has(key) && keyedNode(t, raw, li, codeEnd)) {
+      return;
+    }
     const targets = deeper ?? (grp ? [grp] : null);
     if (targets) {
       for (const x of targets) {
@@ -1230,10 +1311,11 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       warn(li, `Setting "${key}" should be at the top level`);
     }
     if (!KNOWN_SETTINGS.has(key)) {
-      // `api: "Orders"` / `db: {shape: cylinder}` is D2 for a node
-      const id = t[0].value;
-      const node = value.startsWith('{') ? `${id} [${value.slice(1, -1).trim()}]` : `${id} "${value}"`;
-      warn(li, `Unknown setting "${key}"${didYouMean(key, [...KNOWN_SETTINGS]) || `. For a node write ${node}`}`);
+      // only typos and empty values get here: `api: Orders` became a node above
+      const hint = PROP_NAMES.has(key)
+        ? `. "${key}" is a prop: put it in brackets after a node, e.g. a [${key}: ${value || '…'}]`
+        : `. For a node write ${t[0].value} "Label"`;
+      warn(li, `Unknown setting "${key}"${(grp ? didYouMean(key, SETTING_NAMES) : typo) || hint}`);
       return;
     }
     if (key === 'direction') {
@@ -1378,7 +1460,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
       ? 'Comments start with //'
       : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
         ? 'Edge labels go after a colon: a -> b: label'
-        : undefined;
+        : mermaidShapes(t, raw);
     if (foreign) {
       return void warn(li, foreign, 'error');
     }
@@ -1936,7 +2018,10 @@ function parseEdgeStatement(
   };
   let sources = readNodes();
   if (!sources.length) {
-    warn(li, 'Edge needs a source node', 'error');
+    // `"Web Server" -> db`: a quoted label with no id
+    const s = t[0]?.kind === 'string' ? t[0].value : '';
+    const fix = s.trim() ? `: a label needs an id, write ${toId(s.toLowerCase())} ${quote(s)}` : '';
+    warn(li, `Edge needs a source node${fix}`, 'error');
     return;
   }
   const segs: { from: string[]; to: string[]; arrow: string }[] = [];
