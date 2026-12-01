@@ -11,6 +11,7 @@ import {
   serializeProps,
   PANELS,
   KNOWN_SETTINGS,
+  SETTING_HELP,
   SETTING_VALUES,
   NODE_PROPS,
   EDGE_PROPS,
@@ -787,7 +788,11 @@ export class YuhwaService {
           }
         }
       } else if (a.depth[p.line] === 0) {
-        out.push(...[...KNOWN_SETTINGS].map((k) => item(k, ITEM.Property, 'setting', `${k}: `)));
+        out.push(
+          ...[...KNOWN_SETTINGS].map((k) =>
+            item(k, ITEM.Property, SETTING_HELP[k] ?? 'setting (whole diagram)', `${k}: `),
+          ),
+        );
         for (const k of HEAD_KEYWORDS) {
           out.push(item(k, ITEM.Keyword));
         }
@@ -935,7 +940,8 @@ export class YuhwaService {
         return null;
       }
       const vs = settingValues(key, a.diagram);
-      return md(`**setting** \`${key}\`${vs.length ? `\n\none of: ${vs.join(', ')}` : ''}`, t);
+      const help = SETTING_HELP[key] ? `\n\n${SETTING_HELP[key]}` : '';
+      return md(`**setting** \`${key}\` · whole diagram${help}${vs.length ? `\n\none of: ${vs.join(', ')}` : ''}`, t);
     }
     if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':') {
       return md(`**prop** \`${t.value}\`: ${propInfo(t.value.toLowerCase())}`, t);

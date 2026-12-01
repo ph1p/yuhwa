@@ -52,6 +52,20 @@ The statements:
 ## Settings
 
 A setting is `key: value` on its own line, usually at the top of the file.
+Settings hold for the whole diagram. Groups, nodes, edges and panels take
+props in `[...]` instead, and some props override a setting for that one
+element.
+
+A **rank** is one step of the flow. In a `right` or `left` diagram the ranks
+are columns, so `rank-gap` is the space between columns and `gap` the space
+between nodes in a column. In `down` or `up` the ranks are rows.
+
+| space                    | whole diagram (setting) | one group (prop)                              |
+| ------------------------ | ----------------------- | --------------------------------------------- |
+| between nodes in a rank  | `gap`                   | `gap`                                         |
+| between ranks            | `rank-gap`              | `gap`, where only the group's own edges cross |
+| around the edge          | `padding` (diagram)     | `padding` (inside the border)                 |
+| between graph and panels | `panel-gap`             |                                               |
 
 | setting        | values                                                                                                                                                                      | default                 |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |

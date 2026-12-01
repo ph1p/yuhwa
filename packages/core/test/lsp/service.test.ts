@@ -326,8 +326,8 @@ test('hover on an indented key line under a declaration describes a prop', () =>
   assert.match(first('a\n  color: red\n', 1, 4)!, /^\*\*prop\*\* `color`/);
   assert.match(first('a -> b\n  head: open\n', 1, 4)!, /^\*\*prop\*\* `head`/);
   // nothing above to continue, or a closed block in between: still a setting
-  assert.equal(first('  theme: dark\na\n', 0, 4), '**setting** `theme`');
-  assert.equal(first('g {\n  a\n}\n  theme: dark\n', 3, 4), '**setting** `theme`');
+  assert.equal(first('  theme: dark\na\n', 0, 4), '**setting** `theme` · whole diagram');
+  assert.equal(first('g {\n  a\n}\n  theme: dark\n', 3, 4), '**setting** `theme` · whole diagram');
 });
 
 test('hover on a panel prop describes it for the panel, not for a node', () => {
@@ -451,4 +451,11 @@ test('groups complete gap and padding, and hover explains padding', () => {
   const pad = 'group g "G" [padding: 8 16] {\n  a\n}\n';
   const h = svc().hover(pad, at(pad, 'padding'));
   assert.match(JSON.stringify(h?.contents), /1 to 4 numbers like CSS/);
+});
+
+test('hover on a spacing setting says what it spaces and what a group overrides', () => {
+  const v = (svc().hover('rank-gap: 64\na\n', { line: 0, character: 2 })!.contents as { value: string }).value;
+  assert.match(v, /whole diagram/);
+  assert.match(v, /between columns/);
+  assert.match(v, /group's `gap`/);
 });

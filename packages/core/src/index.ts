@@ -101,6 +101,7 @@ export {
   joinPath,
   isYuhwaPath,
   KNOWN_SETTINGS,
+  SETTING_HELP,
   SETTING_VALUES,
   PANELS,
   lex,

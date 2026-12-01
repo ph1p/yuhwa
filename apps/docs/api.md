@@ -283,5 +283,6 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 | `ALIGN_SIDES`                                      | the sides `align` takes                                                              |
 | `portOn(box, side, t, spread?, depth?)`            | where an edge meets a shape's outline, for `ShapeKind.port`                          |
 | `KNOWN_SETTINGS`                                   | setting keys                                                                         |
+| `SETTING_HELP`                                     | what a setting does and which prop overrides it                                      |
 | `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                         |
 | `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                       |

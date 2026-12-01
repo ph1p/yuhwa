@@ -95,6 +95,25 @@ export const SETTING_VALUES: Record<string, string[]> = table({
   panels: ['row', 'column', 'grid', 'wrap'],
   merge: ENUMS.merge,
 });
+/**
+ * What a setting does, for hover, completion and the editor. Settings hold for
+ * the whole diagram; the note names the group prop that overrides one.
+ * A rank is one step of the flow: a column in `right`/`left`, a row in `down`/`up`.
+ */
+export const SETTING_HELP: Record<string, string> = table({
+  direction: 'which way the flow runs: `right`, `down`, `left` or `up`',
+  curve: 'how edges bend: `smooth`, `orthogonal` or `straight`',
+  gap: "space between nodes in the same rank, px. A group's `gap` overrides it for its members",
+  'rank-gap':
+    "space between ranks, px: between columns in `right`/`left`, between rows in `down`/`up`. Default 72, or 96 with groups. A group's `gap` overrides it where only the group's own edges cross",
+  padding: "space around the whole diagram, px. A group's `padding` is the space inside its border",
+  'max-width': 'fit the diagram into this width, px: ranks wrap into rows',
+  wrap: 'wrap node labels wider than this, px',
+  merge: "edges that share a node and side join into one line there. A node's, group's or edge's `merge` overrides it",
+  panels: 'how panels line up next to the graph: `row`, `column`, `grid` or `wrap`',
+  'panel-gap': 'space between the graph and the panels, px',
+});
+
 /** Mermaid-style direction names are accepted too */
 const DIRECTION_ALIASES: Record<string, string> = table({ lr: 'right', rl: 'left', tb: 'down', td: 'down', bt: 'up' });
 const TONE_SET = new Set([...TONES, 'violet']);

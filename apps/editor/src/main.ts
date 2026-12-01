@@ -31,6 +31,7 @@ import {
   getTheme,
   ENUMS,
   ALIGN_SIDES,
+  SETTING_HELP,
   SETTING_VALUES,
   type Diagram,
   type Layout,
@@ -626,6 +627,29 @@ function input(value: string, onChange: (v: string) => void, type = 'text', plac
   return el;
 }
 
+/** what an empty group `gap` falls back to, and where it comes from */
+function inheritedGap(parent: string | undefined): string {
+  for (let id = parent, n = 0; id && n < 50; n++) {
+    const p = diagram.groups.get(id);
+    if (p?.props.gap) {
+      return `${p.props.gap} from ${id}`;
+    }
+    id = p?.parent;
+  }
+  return `${diagram.settings.gap ?? '36'} from diagram`;
+}
+
+/** a hover note on a field */
+function tipped(el: HTMLElement, note: string): HTMLElement {
+  el.title = note.replace(/`/g, '');
+  return el;
+}
+
+/** a diagram setting's field, with what the setting does as its hover note */
+function help(key: string, el: HTMLElement): HTMLElement {
+  return tipped(el, `${SETTING_HELP[key]} (whole diagram)`);
+}
+
 function textField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
   return row(label, input(value, onChange, 'text', placeholder), !value, 'text');
 }
@@ -1057,6 +1081,7 @@ const SETTING_HINT =
 function renderSettings() {
   const s = diagram.settings;
   const set = (key: string) => (v: string) => commit(setSetting(source, key, v || null));
+  const vertical = s.direction === 'down' || s.direction === 'up';
   const head = document.createElement('div');
   head.className = 'title';
   head.innerHTML = '<small>diagram</small>settings';
@@ -1085,12 +1110,13 @@ function renderSettings() {
     select('direction', ['', 'right', 'down', 'left', 'up'], s.direction ?? '', set('direction')),
     select('curve', CURVES, s.curve ?? '', set('curve')),
     select('merge', ['', ...SETTING_VALUES.merge], s.merge ?? '', set('merge')),
-    numberField('gap', s.gap ?? '', set('gap'), '36'),
-    numberField('rank gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto'),
-    numberField('padding', s.padding ?? '', set('padding'), '24'),
-    numberField('wrap', s.wrap ?? '', set('wrap'), 'off'),
-    select('panels', ['', 'row', 'column', 'grid', 'wrap'], s.panels ?? '', set('panels')),
-    numberField('panel gap', s['panel-gap'] ?? '', set('panel-gap'), '48'),
+    help('gap', numberField('node gap', s.gap ?? '', set('gap'), '36')),
+    // a rank is a column when the flow runs sideways, a row when it runs down or up
+    help('rank-gap', numberField(vertical ? 'row gap' : 'column gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto')),
+    help('padding', numberField('padding', s.padding ?? '', set('padding'), '24')),
+    help('wrap', numberField('wrap', s.wrap ?? '', set('wrap'), 'off')),
+    help('panels', select('panels', ['', 'row', 'column', 'grid', 'wrap'], s.panels ?? '', set('panels'))),
+    help('panel-gap', numberField('panel gap', s['panel-gap'] ?? '', set('panel-gap'), '48')),
     toggle('grid', !!s.grid && s.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
   );
   inspector.append(hint(SETTING_HINT));
@@ -1327,8 +1353,15 @@ function renderInspector() {
     section(
       'Layout',
       ...arrange(g.props, {}, true),
-      numberField('gap', v('gap'), set('gap'), diagram.settings.gap ?? '36'),
-      textField('padding', v('padding'), set('padding'), '18, or y x, or top right bottom left'),
+      // this group only; empty takes the parent group's value, then the diagram's
+      tipped(
+        numberField('gap', v('gap'), set('gap'), inheritedGap(g.parent)),
+        "space between this group's members, px. Empty: the parent group's gap, else the diagram's",
+      ),
+      tipped(
+        textField('padding', v('padding'), set('padding'), '18, or y x, or top right bottom left'),
+        "space inside this group's border, px, like CSS: all, y x, top x bottom, or top right bottom left",
+      ),
     );
   }
 }
