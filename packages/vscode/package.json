@@ -27,7 +27,7 @@
   "main": "./dist/extension.cjs",
   "scripts": {
     "build": "tsdown",
-    "package": "tsdown && pnpm dlx @vscode/vsce@3 package --no-dependencies --skip-license -o yuhwa.vsix",
+    "package": "tsdown && pnpm dlx @vscode/vsce@3.9.2 package --no-dependencies --skip-license -o yuhwa.vsix",
     "test": "node --conditions=yuhwa-source --test \"test/**/*.test.ts\"",
     "typecheck": "tsc"
   },

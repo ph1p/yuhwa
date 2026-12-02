@@ -6,6 +6,9 @@
 // `pnpm pack` turns `workspace:*` into the real version; `npm publish <tarball>` then publishes through npm trusted
 // publishing (OIDC), which needs no token. The editor extension goes out only when VSCE_PAT is set, so npm releases
 // keep working before the Marketplace account exists.
+//
+// `publish` can run again after a failure: a version already on npm is skipped, and the Marketplace upload is
+// retried, so a flaky vsce never leaves npm and the extension on different versions.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +18,8 @@ const OUT = join(ROOT, 'release');
 const NPM_PACKAGE = 'packages/core';
 const VERSIONED = [NPM_PACKAGE, 'packages/vscode'];
 const VSIX = join(ROOT, 'packages/vscode/yuhwa.vsix');
+// pinned: the same vsce that packaged the .vsix (packages/vscode `package` script) publishes it
+const VSCE = '@vscode/vsce@3.9.2';
 
 const run = (cmd, args, cwd = ROOT) => execFileSync(cmd, args, { cwd, stdio: 'inherit' });
 
@@ -41,11 +46,40 @@ function publish() {
   if (!existsSync(tgz)) {
     throw new Error(`missing ${tgz}`);
   }
-  run('npm', ['publish', tgz, '--access', 'public']);
-  if (process.env.VSCE_PAT) {
-    run('pnpm', ['dlx', '@vscode/vsce@3', 'publish', '--packagePath', VSIX]);
+  if (onNpm(name, version)) {
+    console.warn(`${name}@${version} is already on npm: skipping npm publish`);
   } else {
+    run('npm', ['publish', tgz, '--access', 'public']);
+  }
+  if (!process.env.VSCE_PAT) {
     console.warn('VSCE_PAT not set: skipping the VS Code Marketplace');
+    return;
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      run('pnpm', ['dlx', VSCE, 'publish', '--skip-duplicate', '--packagePath', VSIX]);
+      return;
+    } catch (e) {
+      if (attempt === 3) {
+        console.error(
+          `\nnpm has ${name}@${version}, but the VS Code Marketplace upload failed 3 times.\n` +
+            `Re-run the release job (npm is skipped), or publish by hand:\n` +
+            `  VSCE_PAT=… pnpm dlx ${VSCE} publish --skip-duplicate --packagePath ${VSIX}\n`,
+        );
+        throw e;
+      }
+      console.warn(`vsce publish failed (attempt ${attempt} of 3), retrying in ${attempt * 10}s`);
+      execFileSync('sleep', [String(attempt * 10)]);
+    }
+  }
+}
+
+/** whether `name@version` is already published */
+function onNpm(name, version) {
+  try {
+    return execFileSync('npm', ['view', `${name}@${version}`, 'version'], { encoding: 'utf8' }).trim() === version;
+  } catch {
+    return false;
   }
 }
 
