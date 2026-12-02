@@ -64,3 +64,31 @@ jobs:
           node --version
           echo 'a -> b -> c' | node dist/cli.js render - | grep -q '<svg'
           echo 'a -> b' | node dist/cli.js check - --json
+
+  tree-sitter:
+    name: Tree-sitter parser is generated
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # src/ is committed: it must be what grammar.js generates (the formatter adds a final newline)
+      - run: pnpm dlx tree-sitter-cli@0.25.10 generate
+        working-directory: packages/tree-sitter
+      - run: git diff --exit-code -- packages/tree-sitter/src
+
+  zed:
+    name: Zed extension builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add wasm32-wasip1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/zed
+      - run: cargo build --locked --target wasm32-wasip1
+        working-directory: packages/zed
