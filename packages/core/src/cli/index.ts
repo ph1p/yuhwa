@@ -517,34 +517,51 @@ function cmdEdit(a: Args) {
   });
 }
 
+const COMMANDS = new Set([
+  'render',
+  'md',
+  'edit',
+  'check',
+  'lint',
+  'convert',
+  'url',
+  'serve',
+  'guide',
+  'llms',
+  'themes',
+]);
+/** the commands that take diagram source on the command line */
+const TAKES_INLINE = new Set(['render', 'check', 'convert', 'url']);
+
 function main() {
   const a = parseArgs(process.argv.slice(2));
+  // a file or diagram source in place of a command, or `-e` alone, is `render`
+  const first = a._[0];
+  if (first ? !COMMANDS.has(first) && (existsSync(first) || looksInline(first)) : typeof a.source === 'string') {
+    a._.unshift('render');
+  }
   const cmd = a._[0];
   try {
+    if (TAKES_INLINE.has(cmd)) {
+      takeInline(a);
+    }
     if (a.version || cmd === 'version') {
       process.stdout.write(VERSION + '\n');
-    } else if (!cmd && typeof a.source === 'string') {
-      takeInline(a);
-      cmdRender({ ...a, _: ['render', ...a._.slice(1)] });
     } else if (!cmd || cmd === 'help' || a.help) {
       process.stdout.write(HELP);
     } else if (cmd === 'render') {
-      takeInline(a);
       cmdRender(a);
     } else if (cmd === 'md') {
       cmdMd(a);
     } else if (cmd === 'edit') {
       cmdEdit(a);
     } else if (cmd === 'check') {
-      takeInline(a);
       cmdCheck(a);
     } else if (cmd === 'lint') {
       cmdLint(a);
     } else if (cmd === 'convert') {
-      takeInline(a);
       cmdConvert(a);
     } else if (cmd === 'url') {
-      takeInline(a);
       cmdUrl(a);
     } else if (cmd === 'serve') {
       serve(Number(str(a.port) ?? 4749), str(a.host) ?? '127.0.0.1');
@@ -552,10 +569,6 @@ function main() {
       process.stdout.write(GUIDE);
     } else if (cmd === 'themes') {
       process.stdout.write(THEME_NAMES.join('\n') + '\n');
-    } else if (existsSync(cmd) || looksInline(cmd)) {
-      const r = { ...a, _: ['render', ...a._] };
-      takeInline(r);
-      cmdRender(r);
     } else {
       throw new Error(`unknown command "${cmd}"`);
     }

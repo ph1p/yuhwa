@@ -2,40 +2,41 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeSource, decodeSource } from '../src/cli/server.ts';
 
+async function withServer(run: (base: string) => Promise<void>): Promise<void> {
+  const { serve } = await import('../src/cli/server.ts');
+  const server = serve(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const { port } = server.address() as { port: number };
+  try {
+    await run(`http://127.0.0.1:${port}`);
+  } finally {
+    server.close();
+  }
+}
+
 test('url encoding round-trips unicode', () => {
   const src = 'a "Grüße 👋" -> b: ok';
   assert.equal(decodeSource(encodeSource(src), true), src);
   assert.equal(decodeSource(Buffer.from(src).toString('base64url') + '.svg', false), src);
 });
 
-test('svg responses forbid script when opened directly', async () => {
-  const { serve } = await import('../src/cli/server.ts');
-  const server = serve(0, '127.0.0.1');
-  await new Promise((r) => server.once('listening', r));
-  const { port } = server.address() as { port: number };
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/svg?src=${encodeURIComponent('a -> b')}`);
+test('svg responses forbid script when opened directly', () =>
+  withServer(async (base) => {
+    const res = await fetch(`${base}/svg?src=${encodeURIComponent('a -> b')}`);
     assert.match(res.headers.get('content-security-policy') ?? '', /default-src 'none'/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.match(await res.text(), /^<svg/);
-  } finally {
-    server.close();
-  }
-});
+  }));
 
-test('view routes serve a pan and zoom page with a nonce-only script policy', async () => {
-  const { serve } = await import('../src/cli/server.ts');
-  const server = serve(0, '127.0.0.1');
-  await new Promise((r) => server.once('listening', r));
-  const { port } = server.address() as { port: number };
-  try {
+test('view routes serve a pan and zoom page with a nonce-only script policy', () =>
+  withServer(async (base) => {
     const src = 'title: Big\na -> b';
     for (const path of [
       `/view?src=${encodeURIComponent(src)}`,
       `/view/${Buffer.from(src).toString('base64url')}`,
       `/yuhwa/view/${encodeSource(src)}`,
     ]) {
-      const res = await fetch(`http://127.0.0.1:${port}${path}`);
+      const res = await fetch(`${base}${path}`);
       assert.equal(res.status, 200, path);
       assert.match(res.headers.get('content-type') ?? '', /text\/html/);
       const csp = res.headers.get('content-security-policy') ?? '';
@@ -47,10 +48,7 @@ test('view routes serve a pan and zoom page with a nonce-only script policy', as
       // every script carries the nonce, so the inline SVG cannot run its own
       assert.equal(html.split('<script').length, html.split(`<script nonce="${nonce}">`).length);
     }
-  } finally {
-    server.close();
-  }
-});
+  }));
 
 test('viewUrl points at the hosted viewer or a serve base', async () => {
   const { viewUrl, VIEWER } = await import('../src/cli/server.ts');
@@ -70,35 +68,16 @@ test('viewerPage escapes the title and runs as plain JS', async () => {
   assert.doesNotThrow(() => new Function(script));
 });
 
-test('POST /check reports diagnostics and counts, panels included', async () => {
-  const { serve } = await import('../src/cli/server.ts');
-  const server = serve(0, '127.0.0.1');
-  await new Promise((r) => server.once('listening', r));
-  const { port } = server.address() as { port: number };
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/check`, {
+test('POST /check reports diagnostics and counts, panels included', () =>
+  withServer(async (base) => {
+    const res = await fetch(`${base}/check`, {
       method: 'POST',
       body: 'a -> b\nsequence s {\n  a -> b: hi\n}\n',
     });
     const j = await res.json();
     assert.equal(j.ok, true);
     assert.deepEqual([j.nodes, j.edges, j.panels], [2, 1, 1]);
-  } finally {
-    server.close();
-  }
-});
-
-async function withServer(run: (base: string) => Promise<void>): Promise<void> {
-  const { serve } = await import('../src/cli/server.ts');
-  const server = serve(0, '127.0.0.1');
-  await new Promise((r) => server.once('listening', r));
-  const { port } = server.address() as { port: number };
-  try {
-    await run(`http://127.0.0.1:${port}`);
-  } finally {
-    server.close();
-  }
-}
+  }));
 
 test('error header survives non-Latin-1 diagnostics', () =>
   withServer(async (base) => {

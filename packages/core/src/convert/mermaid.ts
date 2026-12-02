@@ -90,8 +90,7 @@ function mermaidHeader(source: string): { type: string; rest: string; index: num
 export function isMermaid(source: string): boolean {
   const lines = source.split('\n');
   const i = firstStatementIndex(lines);
-  // `graph TD; A-->B`: statements may follow the header on its line
-  if (i >= 0 && HEADER_RE.test(lines[i].split(';')[0])) {
+  if (i >= 0 && HEADER_RE.test(lines[i])) {
     return true;
   }
   const h = mermaidHeader(source);

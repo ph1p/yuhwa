@@ -42,20 +42,19 @@ export function decodeSource(encoded: string, compressed: boolean): string {
   }
   // a tiny URL may inflate to gigabytes: stop at the body limit
   const opts = { maxOutputLength: MAX_BODY };
-  const tooLarge = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE';
-  try {
-    return inflateSync(buf, opts).toString('utf8');
-  } catch (e) {
-    let err = e;
-    if (!tooLarge(err)) {
-      try {
-        return inflateRawSync(buf, opts).toString('utf8');
-      } catch (raw) {
-        err = raw;
+  let err: unknown;
+  // zlib-wrapped first, then raw deflate
+  for (const inflate of [inflateSync, inflateRawSync]) {
+    try {
+      return inflate(buf, opts).toString('utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
+        throw Object.assign(new Error('source too large'), { status: 413 });
       }
+      err = e;
     }
-    throw tooLarge(err) ? Object.assign(new Error('source too large'), { status: 413 }) : err;
   }
+  throw err;
 }
 
 /** header values must be Latin-1 without controls: keep printable ASCII, write the rest as `\u` escapes */

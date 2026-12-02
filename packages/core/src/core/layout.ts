@@ -103,16 +103,19 @@ const MAX_DUMMIES = 20_000;
 
 /** the edges, longest first, that must skip their bends to keep within MAX_DUMMIES */
 function longEdgesOverBudget(edges: RankEdge[], rank: Map<string, number>): Set<number> {
-  const spans = edges
-    .filter((e) => !e.hidden)
-    .map((e) => ({ idx: e.idx, n: Math.abs(rank.get(e.to)! - rank.get(e.from)!) - 1 }))
-    .filter((e) => e.n > 0);
-  let total = spans.reduce((sum, e) => sum + e.n, 0);
+  const span = (e: RankEdge) => (e.hidden ? 0 : Math.abs(rank.get(e.to)! - rank.get(e.from)!) - 1);
+  let total = 0;
+  for (const e of edges) {
+    total += Math.max(0, span(e));
+  }
   const out = new Set<number>();
   if (total <= MAX_DUMMIES) {
     return out;
   }
-  spans.sort((a, b) => b.n - a.n);
+  const spans = edges
+    .map((e) => ({ idx: e.idx, n: span(e) }))
+    .filter((e) => e.n > 0)
+    .sort((a, b) => b.n - a.n);
   for (const e of spans) {
     if (total <= MAX_DUMMIES) {
       break;

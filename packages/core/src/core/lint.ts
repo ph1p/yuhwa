@@ -11,12 +11,13 @@ import { parsePadding } from './style.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
 import { LINE_STYLES, effectiveProps } from './style.ts';
 import { table } from './guard.ts';
+import { SIDES as BOX_SIDES } from './route/geometry.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
 /** `none` is core; `use()` adds every plugin's markers (the built-in ones too) in front of it */
 const HEADS = ['none'];
 /** the sides an edge may leave or enter a node by: the four of a box, or `auto` */
-export const SIDES: string[] = ['top', 'right', 'bottom', 'left', 'auto'];
+export const SIDES: string[] = [...BOX_SIDES, 'auto'];
 
 /**
  * Node props that place a node next to another one: the value is that node's
