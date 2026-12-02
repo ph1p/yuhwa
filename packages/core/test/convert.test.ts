@@ -343,3 +343,25 @@ test('mermaid types yuhwa cannot draw stay errors', () => {
     assert.equal(r.diagnostics[0]?.severity, 'error', src);
   }
 });
+
+test('mermaid: a node called title is no title; statement keywords get a new id', async () => {
+  const { RESERVED } = await import('../src/convert/mermaid/util.ts');
+  const { STATEMENT_KEYWORDS } = await import('../src/core/parse.ts');
+  for (const kw of STATEMENT_KEYWORDS) {
+    assert.ok(RESERVED.has(kw), `${kw} is not reserved`);
+  }
+  for (const line of ['title --> b', 'title[Box] --> b', 'title:::hot --> b', 'title & c --> b']) {
+    const out = fromMermaid(`graph TD\n${line}`).source;
+    assert.doesNotMatch(out, /^title:/m, line);
+    assert.match(out, /^title\b.*-> b$/m, line);
+  }
+  assert.match(fromMermaid('graph TD\ntheme --> b').source, /^theme_ -> b$/m);
+});
+
+test('mermaid: statements on the header line are converted', () => {
+  const r = toSource('graph LR; A-->B; B-->C');
+  assert.equal(r.format, 'mermaid');
+  assert.match(r.source, /^direction: right$/m);
+  assert.match(r.source, /^A -> B\nB -> C$/m);
+  assert.equal(toSource('a -> b').format, 'yuhwa');
+});

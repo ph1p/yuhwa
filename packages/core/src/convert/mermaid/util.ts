@@ -1,5 +1,6 @@
 /** Helpers shared by the Mermaid converters. */
 import { table } from '../../core/guard.ts';
+import { STATEMENT_KEYWORDS } from '../../core/settings.ts';
 
 /** one source line after the header, with its 1-based line number */
 export interface Line {
@@ -67,7 +68,7 @@ export function toId(raw: string, reserved: Set<string> = RESERVED): string {
   return id;
 }
 
-export const RESERVED: Set<string> = new Set(['group', 'layout', 'import', 'export', 'def']);
+export const RESERVED: Set<string> = new Set(STATEMENT_KEYWORDS);
 
 /** a panel id from its title, else the fallback */
 export function panelId(title: string | undefined, fallback: string): string {
@@ -95,12 +96,16 @@ export function panel(kind: string, id: string, title: string | undefined, props
   return [head.join(' '), ...body.map((l) => (l ? '  ' + l : l)), '}'];
 }
 
+const TITLE = /^title\b(?!\s*(?:[-=.~<>&|[({]|:::))\s*:?\s*(.*)$/;
+const TITLE_I = new RegExp(TITLE.source, 'i');
+
 /**
  * `title x`, `title: x` or `title "x"`. Class and state diagrams match only a
  * lowercase `title`, so a `Title : x` member or description stays one.
  */
 export function titleOf(text: string, ignoreCase = true): string | undefined {
-  const m = text.match(ignoreCase ? /^title\b\s*:?\s*(.*)$/i : /^title\b\s*:?\s*(.*)$/);
+  // a node called `title` is no title: `title --> b`, `title[Box]`, `title:::cls`, `title & b`
+  const m = text.match(ignoreCase ? TITLE_I : TITLE);
   return m ? cleanLabel(m[1]) : undefined;
 }
 
