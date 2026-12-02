@@ -40,12 +40,32 @@ export function decodeSource(encoded: string, compressed: boolean): string {
   if (!compressed) {
     return buf.toString('utf8');
   }
+  // a tiny URL may inflate to gigabytes: stop at the body limit
+  const opts = { maxOutputLength: MAX_BODY };
+  const tooLarge = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE';
   try {
-    return inflateSync(buf).toString('utf8');
-  } catch {
-    return inflateRawSync(buf).toString('utf8');
+    return inflateSync(buf, opts).toString('utf8');
+  } catch (e) {
+    let err = e;
+    if (!tooLarge(err)) {
+      try {
+        return inflateRawSync(buf, opts).toString('utf8');
+      } catch (raw) {
+        err = raw;
+      }
+    }
+    throw tooLarge(err) ? Object.assign(new Error('source too large'), { status: 413 }) : err;
   }
 }
+
+/** header values must be Latin-1 without controls: keep printable ASCII, write the rest as `\u` escapes */
+export function headerSafe(text: string): string {
+  return text.replace(/[^\x20-\x7e]/g, (c) =>
+    c === '\n' ? ' ' : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+const escHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function readBody(req: IncomingMessage, max: number = MAX_BODY): Promise<string> {
   return new Promise((ok, fail) => {
@@ -129,10 +149,12 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     if (errors.length) {
       res.setHeader(
         'x-yuhwa-errors',
-        errors
-          .map((d) => `${d.line}: ${d.message}`)
-          .join(' | ')
-          .slice(0, 2000),
+        headerSafe(
+          errors
+            .map((d) => `${d.line}: ${d.message}`)
+            .join(' | ')
+            .slice(0, 2000),
+        ),
       );
     }
     if (cache && !errors.length) {
@@ -169,7 +191,7 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
       if (path === '/') {
         return void res
           .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-          .end(HOME(`http://${req.headers.host ?? 'localhost'}`));
+          .end(HOME(escHtml(`http://${req.headers.host ?? 'localhost'}`)));
       }
       if (path === '/llms.txt' || path === '/guide') {
         return void res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(GUIDE);
@@ -229,7 +251,7 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     }
     fail(404, `not found: ${req.method} ${path} (see GET /)`);
   } catch (e) {
-    fail(400, (e as Error).message);
+    fail((e as { status?: number }).status ?? 400, (e as Error).message);
   }
 }
 

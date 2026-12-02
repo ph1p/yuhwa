@@ -87,3 +87,69 @@ test('POST /check reports diagnostics and counts, panels included', async () => 
     server.close();
   }
 });
+
+async function withServer(run: (base: string) => Promise<void>): Promise<void> {
+  const { serve } = await import('../src/cli/server.ts');
+  const server = serve(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const { port } = server.address() as { port: number };
+  try {
+    await run(`http://127.0.0.1:${port}`);
+  } finally {
+    server.close();
+  }
+}
+
+test('error header survives non-Latin-1 diagnostics', () =>
+  withServer(async (base) => {
+    const res = await fetch(`${base}/svg?src=${encodeURIComponent('漢字 {')}`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('x-yuhwa-errors') ?? '', /^1: Body of "\\u6f22\\u5b57" is missing/);
+    assert.match(await res.text(), /^<svg/);
+  }));
+
+test('a body over the limit answers 413', () =>
+  withServer(async (base) => {
+    const res = await fetch(`${base}/svg`, { method: 'POST', body: 'a -> b\n'.repeat(200_000) });
+    assert.equal(res.status, 413);
+    assert.match((await res.json()).error, /too large/);
+  }));
+
+test('a deflate bomb in the URL answers 413 instead of inflating it', () =>
+  withServer(async (base) => {
+    const { deflateSync } = await import('node:zlib');
+    const bomb = deflateSync(Buffer.alloc(8 << 20, 'a')).toString('base64url');
+    assert.ok(bomb.length < 12_000);
+    const res = await fetch(`${base}/yuhwa/svg/${bomb}`);
+    assert.equal(res.status, 413);
+  }));
+
+test('Kroki POST and form bodies are unwrapped', () =>
+  withServer(async (base) => {
+    for (const [type, body] of [
+      ['application/json', JSON.stringify({ diagram_source: 'kroki -> post' })],
+      ['application/json', JSON.stringify({ source: 'kroki -> post' })],
+      ['application/x-www-form-urlencoded', `source=${encodeURIComponent('kroki -> post')}`],
+    ]) {
+      const res = await fetch(`${base}/yuhwa/svg`, { method: 'POST', headers: { 'content-type': type }, body });
+      assert.equal(res.status, 200, type);
+      assert.match(await res.text(), /kroki/, type);
+    }
+  }));
+
+test('the home page escapes the Host header', async () => {
+  const { handler } = await import('../src/cli/server.ts');
+  let html = '';
+  const res = {
+    setHeader() {},
+    writeHead() {
+      return res;
+    },
+    end(b: string) {
+      html = b;
+    },
+  };
+  handler({ method: 'GET', url: '/', headers: { host: 'x"><script>alert(1)</script>' } } as never, res as never);
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(html, /&#60;script&#62;/);
+});
