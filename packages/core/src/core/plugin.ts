@@ -13,7 +13,8 @@ import type { Diagram, Box, Props, Layout, PanelHandle, PanelPart, PartEdit, Par
 import type { InkColors } from './inline.ts';
 import { registerTheme, THEMES, THEME_NAMES, type Theme, type ThemeInput } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, ENUMS, BOOLS, NUMBERS } from './lint.ts';
-import { KNOWN_SETTINGS, PANELS, STATEMENTS, TRANSFORMS } from './parse.ts';
+import { KNOWN_SETTINGS } from './settings.ts';
+import { PANELS, STATEMENTS, TRANSFORMS } from './registry.ts';
 import { SHAPE_KINDS, MARKER_KINDS, AFTER_LAYOUT, POST_RENDER, type ShapeKind, type MarkerKind } from './extend.ts';
 import { SHAPES, SHAPE_ALIASES, rectPath } from './shapes.ts';
 import { claim, clearOwners, guard } from './guard.ts';

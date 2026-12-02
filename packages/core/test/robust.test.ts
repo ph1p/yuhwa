@@ -115,3 +115,60 @@ test('negative sizes and runaway font sizes fall back to defaults', () => {
   assert.ok(vb[2] > 0 && vb[3] > 0);
   assert.ok(r.diagnostics.some((d) => /width expects a number of 0 or more/.test(d.message)));
 });
+
+test('a resolver that returns no string is a diagnostic, not a throw', () => {
+  for (const [resolve, why] of [
+    [() => Promise.resolve('a -> b'), /a Promise/],
+    [() => 42, /returned number/],
+    [() => null, /file not found/],
+  ] as const) {
+    const r = render('import "a.yu"\nb', { resolve: resolve as never });
+    const d = r.diagnostics.find((x) => x.severity === 'error');
+    assert.match(d?.message ?? '', why);
+    assert.equal(d?.line, 1);
+  }
+});
+
+test('huge numbers are clamped or refused, so the viewBox stays finite', () => {
+  for (const src of [
+    'a [width: 1e308]',
+    'a [font-size: 1e9]\nb',
+    'a -> b [stroke-width: 1e308]',
+    'a\nb\nlayout {\n  a at 1e308 5\n  b size 1e308 1e308\n}',
+    'a -> b\nlayout {\n  a -> b via 1e308 0 5 5\n}',
+  ]) {
+    const r = render(src);
+    const box = r.svg
+      .match(/viewBox="([^"]*)"/)![1]
+      .split(' ')
+      .map(Number);
+    assert.ok(box.every(Number.isFinite), `${src}: ${box}`);
+    assert.ok(Math.max(...box) <= 1e6, `${src}: ${box}`);
+  }
+  assert.match(render('a [width: 1e308]').diagnostics[0].message, /width is at most 100000/);
+});
+
+test('a graph past the size budget is an error, not a stall', () => {
+  const src = Array.from({ length: 2500 }, (_, i) => `n${(i * 7919) % 2400} -> n${(i * 104729 + 13) % 2400}`).join(
+    '\n',
+  );
+  const t = performance.now();
+  const r = render(src + '\nsequence s {\n  a -> b: still drawn\n}');
+  assert.ok(performance.now() - t < 2000);
+  assert.match(r.diagnostics[0].message, /Diagram too large to lay out: \d+ nodes and 2500 edges/);
+  assert.equal(r.diagram.nodes.size, 0);
+  assert.match(r.svg, /still drawn/);
+});
+
+test('edges spanning hundreds of ranks are drawn straight past the bend budget', () => {
+  const n = 600;
+  const src = [
+    ...Array.from({ length: n }, (_, i) => `n${i} -> n${i + 1}`),
+    ...Array.from({ length: n }, (_, i) => `n0 -> n${n - (i % 50)}`),
+  ].join('\n');
+  const t = performance.now();
+  const r = render(src);
+  assert.ok(performance.now() - t < 3000);
+  assert.match(r.diagnostics.map((d) => d.message).join('\n'), /long edges are drawn straight/);
+  assert.equal(r.layout.edges.length, 2 * n);
+});

@@ -3,7 +3,7 @@ import { TONES, isColor } from './theme.ts';
 import { SHAPE_ALIASES } from './shapes.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import type { LineStyle, NodeDecl, Props } from './types.ts';
-import { CURVES } from './parse.ts';
+import { CURVES } from './settings.ts';
 
 export type TokKind = 'ident' | 'string' | 'props' | 'arrow' | 'class' | 'number' | 'punct' | 'word';
 
@@ -21,7 +21,6 @@ export interface LexedLine {
 }
 const TONE_SET = new Set([...TONES, 'violet']);
 const isShape = (k: string) => SHAPE_KINDS.has(k) || k in SHAPE_ALIASES;
-export const SIDES: Set<string> = new Set(['top', 'right', 'bottom', 'left', 'auto']);
 
 const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 const ARROW_RE = /^(<)?(--|-|\.\.|==|=)(>)?/;
@@ -358,3 +357,7 @@ export const quote = (s: string): string =>
     .replace(/[\\"]/g, '\\$&')
     .replace(/\r\n?|\n/g, '\\n')
     .replace(/\t/g, '\\t')}"`;
+
+/** `"a \"b\""` → `a "b"`; an unquoted value is only trimmed */
+export const unquote = (s: string): string =>
+  /^(["']).*\1$/s.test(s.trim()) ? unescape(s.trim().slice(1, -1)) : s.trim();

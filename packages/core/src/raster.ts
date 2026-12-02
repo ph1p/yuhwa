@@ -7,7 +7,7 @@
  * `data:` URLs in an `@font-face` rule inside the SVG, before drawing it.
  */
 
-import { unquote } from './core/parse.ts';
+import { unquote } from './core/lex.ts';
 
 /** a font file to embed, as `@font-face` would name it */
 export interface FontSource {

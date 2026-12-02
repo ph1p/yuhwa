@@ -31,23 +31,13 @@ import {
   setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
+import { maxOf } from './shared.ts';
 
 interface Event {
   when: string;
   title: string;
   tone?: string;
   details: string[];
-}
-
-/** largest of `init` and every value; a loop, since spreading 100k+ values overflows the stack */
-function maxOf(values: number[], init: number): number {
-  let m = init;
-  for (const v of values) {
-    if (v > m) {
-      m = v;
-    }
-  }
-  return m;
 }
 
 const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;

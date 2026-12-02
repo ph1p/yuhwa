@@ -172,15 +172,15 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
       k++;
     }
     const candidate = unlinked(lines[k]?.trim() ?? '');
-    const path = joinPath(outDir, `${n}.svg`);
-    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, joinPath(outDir, `${n}.dark.svg`))) {
+    const path = inDir(outDir, `${n}.svg`);
+    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, inDir(outDir, `${n}.dark.svg`))) {
       b.image = [k, k];
     }
     return b;
   });
 }
 
-const joinPath = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') + '/' + file : file);
+const inDir = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') + '/' + file : file);
 
 export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   const outDir = opts.outDir ?? 'diagrams';
@@ -195,14 +195,14 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
     for (const dg of light.diagnostics) {
       diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
     }
-    const lightPath = joinPath(outDir, `${b.name}.svg`);
+    const lightPath = inDir(outDir, `${b.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
     // the viewer gets the text only, so a block with imports keeps a plain image
     const href = light.diagram.imports?.length ? undefined : opts.view?.(b.source);
     let ref = imageRef(b.name, lightPath, undefined, href);
     if (opts.dark) {
       const dark = render(b.source, { ...io, theme: 'midnight' });
-      const darkPath = joinPath(outDir, `${b.name}.dark.svg`);
+      const darkPath = inDir(outDir, `${b.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
       ref = imageRef(b.name, lightPath, darkPath, href);
     }

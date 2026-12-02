@@ -43,6 +43,7 @@ import {
   serializeProps,
   splitTrailingProps,
 } from '../plugin.ts';
+import { slug } from './shared.ts';
 
 /** where a part sits in the body: its first line and one past its last non-blank line */
 interface Block {
@@ -76,13 +77,6 @@ function split(s: string): { text: string; props: Props } {
   const [text, props] = splitTrailingProps(s);
   return { text: text.trim(), props };
 }
-
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[*~`{}[\]]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 const indent = (l: string) => l.match(/^\s*/)![0].length;
 const skip = (l: string) => !l.trim();

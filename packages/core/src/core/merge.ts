@@ -1,7 +1,7 @@
 /** Imports: reading import lists, narrowing an imported diagram and merging it in. */
 import { table } from './guard.ts';
 import type { Diagram } from './types.ts';
-import { emptyDiagram } from './parse.ts';
+import { emptyDiagram } from './state.ts';
 import { type Tok, lex } from './lex.ts';
 
 /** `import { a, b as c, .svc } from "path"` → names and path, or null after an error */

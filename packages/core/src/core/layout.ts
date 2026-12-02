@@ -1,16 +1,4 @@
-import type {
-  Align,
-  Box,
-  Diagram,
-  Direction,
-  LaidEdge,
-  LaidNode,
-  LaidPanel,
-  Layout,
-  Point,
-  Curve,
-  Side,
-} from './types.ts';
+import type { Align, Diagram, Direction, LaidEdge, LaidNode, LaidPanel, Layout, Point, Curve, Side } from './types.ts';
 import { bool, fontStack, getTheme, resolveColor, type Theme } from './theme.ts';
 import { approxMeasure, type Measure } from './measure.ts';
 import { normalizeShape, sizeForShape } from './shapes.ts';
@@ -21,7 +9,6 @@ import {
   size,
   resolveNodeStyle,
   withEdgeInk,
-  type Pad,
   groupGap,
   groupPadding,
   groupPath,
@@ -37,7 +24,6 @@ import {
   GROUP_HEADER,
   frameOf,
   commonDepth,
-  nodesByRank,
   type TextBlock,
   textBlock,
   isHorizontal,
@@ -56,9 +42,10 @@ import {
   assignRanks,
   orderLayers,
   isotonic,
-  overlaps,
 } from './order.ts';
 import { layoutGroups, extent, computeBounds, placePanels } from './bounds.ts';
+import { wrapRows } from './layout/wrap.ts';
+import { applyOverrides, keepGroupLayout } from './layout/pins.ts';
 
 export interface LayoutOptions {
   measure?: Measure;
@@ -105,6 +92,35 @@ function applySettings(base: Theme, s: Record<string, string>): Theme {
     t.shadow = base.dark ? 'rgba(0,0,0,.5)' : 'rgba(15,23,42,.12)';
   }
   return withEdgeInk(t, s);
+}
+
+/**
+ * Bends a layout routes long edges through, summed: each is a node to order.
+ * Past it, the longest edges are drawn straight instead, so a few edges that
+ * span hundreds of ranks cannot take minutes to lay out.
+ */
+const MAX_DUMMIES = 20_000;
+
+/** the edges, longest first, that must skip their bends to keep within MAX_DUMMIES */
+function longEdgesOverBudget(edges: RankEdge[], rank: Map<string, number>): Set<number> {
+  const spans = edges
+    .filter((e) => !e.hidden)
+    .map((e) => ({ idx: e.idx, n: Math.abs(rank.get(e.to)! - rank.get(e.from)!) - 1 }))
+    .filter((e) => e.n > 0);
+  let total = spans.reduce((sum, e) => sum + e.n, 0);
+  const out = new Set<number>();
+  if (total <= MAX_DUMMIES) {
+    return out;
+  }
+  spans.sort((a, b) => b.n - a.n);
+  for (const e of spans) {
+    if (total <= MAX_DUMMIES) {
+      break;
+    }
+    out.add(e.idx);
+    total -= e.n;
+  }
+  return out;
 }
 
 /** place nodes, route edges and size panels; a plugin that throws becomes a diagnostic on `d` */
@@ -264,6 +280,14 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   }
   const vedges: [string, string, number][] = []; // from, to, weight
   const chains = new Map<number, string[]>(); // edge idx -> dummy ids (source->target order of original edge)
+  const direct = longEdgesOverBudget(rankEdges, rank);
+  if (direct.size) {
+    d.diagnostics.push({
+      line: 0,
+      message: `${direct.size} long edges are drawn straight: routing them around nodes would take more than ${MAX_DUMMIES} bends`,
+      severity: 'warning',
+    });
+  }
   for (const re of rankEdges) {
     const [u, v] = re.reversed ? [re.to, re.from] : [re.from, re.to];
     const ru = rank.get(u)!;
@@ -273,7 +297,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       vedges.push([u, v, 2]);
       continue;
     }
-    if (rv - ru <= 1) {
+    if (rv - ru <= 1 || direct.has(re.idx)) {
       vedges.push([u, v, 1]);
       continue;
     }
@@ -296,7 +320,11 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     chains.set(re.idx, re.reversed ? chain.reverse() : chain);
   }
 
-  const maxRank = Math.max(0, ...[...vnodes.values()].map((v) => v.rank));
+  // a loop, not Math.max(...): a spread of 100k+ nodes overflows the stack
+  let maxRank = 0;
+  for (const v of vnodes.values()) {
+    maxRank = Math.max(maxRank, v.rank);
+  }
   const layers: VNode[][] = Array.from({ length: maxRank + 1 }, () => []);
   for (const v of vnodes.values()) {
     layers[v.rank].push(v);
@@ -616,262 +644,4 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     hook(L, d);
   }
   return L;
-}
-
-/**
- * `max-width` for left-to-right and right-to-left diagrams: when the graph is
- * wider than that, cut it into rows of whole ranks and stack the rows top to
- * bottom. A cut never falls inside a group, so a group wider than the limit
- * stays one row. An edge between rows leaves its node in the flow direction,
- * runs through the gap above the target's row and enters the target from
- * the other side.
- */
-function wrapRows(
-  d: Diagram,
-  nodes: Map<string, LaidNode>,
-  rank: Map<string, number>,
-  dummyPts: Map<number, Point[]>,
-  dummyRank: Map<number, number[]>,
-  channels: Set<string>,
-  o: { maxW: number; dir: Direction; rankGap: number; frames: Map<string, Pad> },
-): void {
-  const pad = size(d.settings.padding, 24);
-  const maxRank = Math.max(...[...nodes.keys()].map((id) => rank.get(id)!));
-  // each node's box with the frames of the groups around it
-  const outer = new Map<string, Box>();
-  for (const n of nodes.values()) {
-    const fr = o.frames.get(n.id)!;
-    outer.set(n.id, {
-      x: n.x - fr.left,
-      y: n.y - fr.top,
-      w: n.w + fr.left + fr.right,
-      h: n.h + fr.top + fr.bottom,
-    });
-  }
-  // no cut between r and r+1 when a group has members on both sides
-  const joined = new Array(maxRank + 1).fill(false);
-  const span = new Map<string, [number, number]>();
-  for (const n of nodes.values()) {
-    for (const g of groupPath(d, n.decl.group)) {
-      const r = rank.get(n.id)!;
-      const sp = span.get(g) ?? [r, r];
-      span.set(g, [Math.min(sp[0], r), Math.max(sp[1], r)]);
-    }
-  }
-  for (const [r0, r1] of span.values()) {
-    for (let r = r0; r < r1; r++) {
-      joined[r] = true;
-    }
-  }
-  const byRank: Box[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (const n of nodes.values()) {
-    byRank[rank.get(n.id)!].push(outer.get(n.id)!);
-  }
-  const ext = (bs: Box[]) => ({
-    x0: Math.min(...bs.map((b) => b.x)),
-    x1: Math.max(...bs.map((b) => b.x + b.w)),
-    y0: Math.min(...bs.map((b) => b.y)),
-    y1: Math.max(...bs.map((b) => b.y + b.h)),
-  });
-  const all = ext([...outer.values()]);
-  if (all.x1 - all.x0 + 2 * pad <= o.maxW) {
-    return;
-  }
-  // room for the channels at both ends of a row, where edges to other rows turn
-  const room = Math.min(o.rankGap / 2, 36);
-  // blocks of ranks that must stay together, packed greedily into rows
-  const rowOf = new Array(maxRank + 1).fill(0);
-  let row = 0;
-  let rowBoxes: Box[] = [];
-  let r = 0;
-  while (r <= maxRank) {
-    let end = r;
-    while (end < maxRank && joined[end]) {
-      end++;
-    }
-    const block = byRank.slice(r, end + 1).flat();
-    const next = [...rowBoxes, ...block];
-    if (rowBoxes.length && block.length) {
-      const e = ext(next);
-      if (e.x1 - e.x0 + 2 * pad + 2 * room > o.maxW) {
-        row++;
-        rowBoxes = [];
-      }
-    }
-    rowBoxes.push(...block);
-    for (let k = r; k <= end; k++) {
-      rowOf[k] = row;
-    }
-    r = end + 1;
-  }
-  if (row === 0) {
-    return;
-  }
-  // shift each row to the start of the flow and below the previous one
-  const rows = Array.from({ length: row + 1 }, (_, k) => ext(byRank.filter((_, rr) => rowOf[rr] === k).flat()));
-  const shift: Point[] = [];
-  const top: number[] = [];
-  let y = all.y0;
-  for (const e of rows) {
-    if (!Number.isFinite(e.x0)) {
-      shift.push({ x: 0, y: 0 });
-      top.push(y);
-      continue;
-    }
-    shift.push({ x: o.dir === 'left' ? all.x1 - e.x1 : all.x0 - e.x0, y: y - e.y0 });
-    top.push(y);
-    y += e.y1 - e.y0 + o.rankGap;
-  }
-  const rowOfNode = (id: string) => rowOf[rank.get(id)!];
-  for (const n of nodes.values()) {
-    const s = shift[rowOfNode(n.id)];
-    n.x += s.x;
-    n.y += s.y;
-  }
-  // the room between ranks, after the shift: where edges between rows turn
-  const rankBox = byRank.map((_, rr) => {
-    const ns = [...nodes.values()].filter((n) => rank.get(n.id) === rr);
-    return ns.length ? ext(ns) : undefined;
-  });
-  const fwd = o.dir === 'left' ? -1 : 1;
-  /** the x of the channel after (side 1) or before (side -1) rank rr, in flow order */
-  const channel = (rr: number, side: number): number => {
-    const b = rankBox[rr]!;
-    const edge = fwd * side > 0 ? b.x1 : b.x0;
-    const nb = rankBox[rr + side];
-    if (nb && rowOf[rr + side] === rowOf[rr]) {
-      return (edge + (fwd * side > 0 ? nb.x0 : nb.x1)) / 2;
-    }
-    return edge + fwd * side * room;
-  };
-  d.edges.forEach((e, idx) => {
-    if (!nodes.has(e.from) || !nodes.has(e.to) || e.from === e.to) {
-      return;
-    }
-    const [ra, rb] = [rowOfNode(e.from), rowOfNode(e.to)];
-    if (ra === rb) {
-      const s = shift[ra];
-      const pts = dummyPts.get(idx);
-      if (pts && dummyRank.get(idx)!.every((rr) => rowOf[rr] === ra)) {
-        for (const p of pts) {
-          p.x += s.x;
-          p.y += s.y;
-        }
-      } else {
-        dummyPts.delete(idx);
-      }
-      return;
-    }
-    const a = nodes.get(e.from)!;
-    const b = nodes.get(e.to)!;
-    const xa = channel(rank.get(e.from)!, 1);
-    const xb = channel(rank.get(e.to)!, -1);
-    const gy = top[Math.max(ra, rb)] - o.rankGap / 2;
-    channels.add(e.key);
-    dummyPts.set(idx, [
-      { x: xa, y: a.y + a.h / 2 },
-      { x: xa, y: gy },
-      { x: xb, y: gy },
-      { x: xb, y: b.y + b.h / 2 },
-    ]);
-  });
-}
-
-function applyOverrides(d: Diagram, nodes: Map<string, LaidNode>, horiz: boolean, gap: number) {
-  let dx = 0;
-  let dy = 0;
-  let count = 0;
-  for (const n of nodes.values()) {
-    const o = d.layout.nodes[n.id];
-    if (o?.x === undefined || o.y === undefined) {
-      continue;
-    }
-    dx += o.x - n.x;
-    dy += o.y - n.y;
-    count++;
-    n.x = o.x;
-    n.y = o.y;
-    n.pinned = true;
-  }
-  if (!count || count === nodes.size) {
-    return;
-  }
-  // move un-pinned nodes along with the pinned ones, then push them out of the way
-  dx = Math.round(dx / count);
-  dy = Math.round(dy / count);
-  const placed: Box[] = [...nodes.values()].filter((n) => n.pinned);
-  for (const n of nodes.values()) {
-    if (n.pinned) {
-      continue;
-    }
-    n.x += dx;
-    n.y += dy;
-    for (let guard = 0; guard < 200; guard++) {
-      const hit = placed.find((p) => overlaps(n, p, gap / 2));
-      if (!hit) {
-        break;
-      }
-      if (horiz) {
-        n.y = hit.y + hit.h + gap;
-      } else {
-        n.x = hit.x + hit.w + gap;
-      }
-    }
-    placed.push(n);
-  }
-}
-
-/**
- * Pinned nodes (`layout { a at x y }`, written by editor drags) still follow
- * their group's `gap` and the `align` props: members of a rank restack along
- * the order axis with the group gap, then the align sets snap again. The
- * first member of each rank keeps its pinned place.
- */
-function keepGroupLayout(
-  d: Diagram,
-  nodes: Map<string, LaidNode>,
-  rank: Map<string, number>,
-  horiz: boolean,
-  orderAligns: Align[],
-  rankAligns: Align[],
-): void {
-  const [pos, len] = horiz ? (['y', 'h'] as const) : (['x', 'w'] as const);
-  const byRank = (ids: string[]) => nodesByRank(ids, nodes, rank).map((ns) => ns.sort((a, b) => a[pos] - b[pos]));
-  const members = new Map<string, string[]>();
-  for (const n of nodes.values()) {
-    if (n.decl.group) {
-      members.get(n.decl.group)?.push(n.id) ?? members.set(n.decl.group, [n.id]);
-    }
-  }
-  for (const [gid, ids] of members) {
-    if (!ids.some((id) => nodes.get(id)!.pinned)) {
-      continue;
-    }
-    const gap = groupGap(d, gid, NaN);
-    if (Number.isNaN(gap)) {
-      continue;
-    }
-    for (const ns of byRank(ids)) {
-      ns.forEach((n, i) => i && (n[pos] = ns[i - 1][pos] + ns[i - 1][len] + gap));
-    }
-  }
-  for (const { side, ids, within } of orderAligns) {
-    // a group's members line up each rank's first node; an id set lines up every node
-    const sets = within ? byRank(ids) : ids.flatMap((id) => (nodes.has(id) ? [[nodes.get(id)!]] : []));
-    const at = (ns: LaidNode[]) =>
-      side === 'center'
-        ? ns[0][pos] + ns[0][len] / 2
-        : side === 'top' || side === 'left'
-          ? ns[0][pos]
-          : ns[0][pos] + ns[0][len];
-    const ats = sets.map(at);
-    const target =
-      side === 'center'
-        ? ats.reduce((a, b) => a + b, 0) / ats.length
-        : side === 'top' || side === 'left'
-          ? Math.min(...ats)
-          : Math.max(...ats);
-    sets.forEach((ns, i) => ns.forEach((n) => (n[pos] += target - ats[i])));
-  }
-  alignInRank(rankAligns, nodes, rank);
 }

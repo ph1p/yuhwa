@@ -26,6 +26,7 @@ import {
   setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
+import { SERIES_PALETTE, maxOf } from './shared.ts';
 
 interface Item {
   label: string;
@@ -39,22 +40,10 @@ interface ChartData {
 }
 
 const TYPES = ['bar', 'column', 'line', 'pie', 'donut'] as const;
-const PALETTE = ['blue', 'purple', 'teal', 'amber', 'pink', 'lime', 'orange', 'cyan', 'indigo', 'red', 'green'];
 const ITEM_RE = /^(.+?)(?:\s*\[([^\]]+)\])?\s*:\s*(-?\d+(?:\.\d+)?)\s*%?$/;
 const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
 /** larger values would overflow sums and scaling to Infinity */
 const MAX_VALUE = 1e300;
-
-/** largest of `init` and every value; a loop, since spreading 100k+ values overflows the stack */
-function maxOf(values: Iterable<number>, init: number): number {
-  let m = init;
-  for (const v of values) {
-    if (v > m) {
-      m = v;
-    }
-  }
-  return m;
-}
 
 function parseChart(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): ChartData {
   const t = (props.type ?? 'bar') as ChartData['type'];
@@ -94,7 +83,7 @@ function colorOf(it: Item, i: number, ctx: PanelCtx, multi: boolean): string {
   if (!multi) {
     return ctx.theme.accent;
   }
-  return ramp(PALETTE[i % PALETTE.length], ctx.theme.dark ? 400 : 500)!;
+  return ramp(SERIES_PALETTE[i % SERIES_PALETTE.length], ctx.theme.dark ? 400 : 500)!;
 }
 
 const geometry = perPass(function geometry(c: ChartData, ctx: PanelCtx) {

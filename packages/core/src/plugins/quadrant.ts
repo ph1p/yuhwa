@@ -38,6 +38,7 @@ import {
   splitTrailingProps,
   ramp,
 } from '../plugin.ts';
+import { slug } from './shared.ts';
 
 interface Point {
   name: string;
@@ -61,13 +62,6 @@ const Q_RE = /^q([1-4])(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/i;
 const POINT_RE = /^(.+?)(?:\s*\[([^\]]*)\])?\s*:\s*(-?\d*\.?\d+)\s*%?\s*,\s*(-?\d*\.?\d+)\s*%?$/;
 const HEAD_RE = /^(\s*(?:q[1-4]|.+?))(?:\s*\[([^\]]*)\])?(\s*:.*)$/i;
 const Q_TONES = ['teal', 'blue', 'slate', 'amber'];
-
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[*~`{}[\]]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: string) => void): Quadrant {
   const out: Quadrant = {

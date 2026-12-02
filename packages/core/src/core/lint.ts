@@ -15,7 +15,8 @@ import { table } from './guard.ts';
 const CURVES = ['smooth', 'orthogonal', 'straight'];
 /** `none` is core; `use()` adds every plugin's markers (the built-in ones too) in front of it */
 const HEADS = ['none'];
-const SIDES = ['top', 'right', 'bottom', 'left', 'auto'];
+/** the sides an edge may leave or enter a node by: the four of a box, or `auto` */
+export const SIDES: string[] = ['top', 'right', 'bottom', 'left', 'auto'];
 
 /**
  * Node props that place a node next to another one: the value is that node's
@@ -188,6 +189,11 @@ export const BOOLS: string[] = [
   'mono',
   'rotate',
 ];
+/** the largest size, coordinate or offset a diagram takes: past it, layout math overflows to Infinity */
+export const MAX_NUMBER = 100_000;
+/** a finite number no further than MAX_NUMBER from 0 */
+export const inRange = (v: number): boolean => Number.isFinite(v) && Math.abs(v) <= MAX_NUMBER;
+
 export const NUMBERS: string[] = [
   'border',
   'stroke-width',
@@ -278,8 +284,15 @@ function checkProps(
       warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || ` (use one of: ${shown.join(', ')})`}`);
     } else if (BOOLS.includes(k) && !['true', 'false'].includes(v)) {
       warn(line, `${k} expects true or false, got "${v}"`);
-    } else if (NUMBERS.includes(k) && !(parseFloat(v) >= 0 && Number.isFinite(parseFloat(v)))) {
-      warn(line, `${k} expects a number of 0 or more, got "${v}"`);
+    } else if (NUMBERS.includes(k)) {
+      const n = parseFloat(v);
+      if (!(n >= 0 && Number.isFinite(n))) {
+        warn(line, `${k} expects a number of 0 or more, got "${v}"`);
+      } else if (n > MAX_NUMBER) {
+        // clamped in place, so layout never sees a size it cannot add up
+        warn(line, `${k} is at most ${MAX_NUMBER}, got "${v}"`);
+        props[k] = String(MAX_NUMBER);
+      }
     } else if (k === 'padding' && !parsePadding(v)) {
       warn(line, `padding expects 1 to 4 numbers of 0 or more, like CSS (top right bottom left), got "${v}"`);
     } else if (k === 'link' && !isSafeLink(v)) {

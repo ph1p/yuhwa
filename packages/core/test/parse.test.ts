@@ -239,3 +239,35 @@ test('Mermaid shapes and label props get a rewrite in yuhwa', () => {
     /"label" is not a prop. A label follows the id in quotes: id "Web"/,
   );
 });
+
+test('every keyword the LSP knows is one the parser reads', async () => {
+  const { STATEMENT_KEYWORDS } = await import('../src/core/parse.ts');
+  const { LAYOUT_KEYWORDS } = await import('../src/core/statements.ts');
+  const statements: Record<string, string> = {
+    group: 'group g {\n  a\n}',
+    import: 'import "x.yu"',
+    export: 'a\nexport a',
+    layout: 'a\nlayout {\n}',
+    def: 'def box(x) {\n  $x\n}',
+    theme: 'theme t [base: paper]',
+  };
+  assert.deepEqual(Object.keys(statements), STATEMENT_KEYWORDS);
+  for (const [kw, src] of Object.entries(statements)) {
+    const d = parse(src, { resolve: () => 'x' });
+    assert.ok(!d.nodes.has(kw), `${kw} became a node`);
+    assert.deepEqual(d.diagnostics, [], kw);
+  }
+  const layout: Record<string, string> = {
+    at: 'a at 10 20',
+    size: 'a size 100 40',
+    via: 'a -> b via 10 10',
+    ports: 'a -> b ports top bottom',
+    rank: 'rank a b',
+    align: 'align top a b',
+    label: 'a -> b label 4 4',
+  };
+  assert.deepEqual(Object.keys(layout), LAYOUT_KEYWORDS);
+  for (const [kw, line] of Object.entries(layout)) {
+    assert.deepEqual(parse(`a -> b\nlayout {\n  ${line}\n}`).diagnostics, [], kw);
+  }
+});

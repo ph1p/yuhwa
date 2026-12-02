@@ -1,7 +1,7 @@
 /** Node-only helper for the CLI and build-time integrations: `import` reads from disk. */
 import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
-import { isYuhwaPath } from '../core/parse.ts';
+import { isYuhwaPath } from '../core/path.ts';
 import {
   blockMessage,
   errorFigure,

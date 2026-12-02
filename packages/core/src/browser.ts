@@ -15,7 +15,7 @@ import { render as renderCore, joinPath, isYuhwaPath, type Options, type Result 
 import { canvasMeasure } from './core/measure.ts';
 import { zoomable, zoomHeight } from './zoom.ts';
 import { svgToCanvas, swapForRaster, loadFonts, svgFamilies, type RasterOptions } from './raster.ts';
-import { unquote } from './core/parse.ts';
+import { unquote } from './core/lex.ts';
 import { MD_LANGUAGES } from './markdown.ts';
 
 // everything from the core API; `render` below adds browser defaults (canvas text

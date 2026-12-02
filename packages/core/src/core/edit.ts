@@ -15,7 +15,8 @@ import type {
   SourceRef,
 } from './types.ts';
 import type { PanelKind } from './plugin.ts';
-import { PANELS, parse } from './parse.ts';
+import { parse } from './parse.ts';
+import { PANELS } from './registry.ts';
 import { blockBraces, lex, parseProps, propKey, serializeProps, serializeValue } from './lex.ts';
 
 const r = (n: number) => Math.round(n);

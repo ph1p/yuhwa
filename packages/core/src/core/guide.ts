@@ -9,7 +9,7 @@ import { SHAPES } from './shapes.ts';
 import { TONES, THEME_NAMES, THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { ALIGN_SIDES_HINT } from './align.ts';
-import { KNOWN_SETTINGS, SETTING_VALUES } from './parse.ts';
+import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
 import { registry, optionKind } from './plugin.ts';
 
 const list = (xs: Iterable<string>) => [...xs].join(', ');

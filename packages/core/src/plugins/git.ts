@@ -39,6 +39,7 @@ import {
   tspans,
   ramp,
 } from '../plugin.ts';
+import { SERIES_PALETTE } from './shared.ts';
 
 type CommitType = 'normal' | 'highlight' | 'reverse';
 const TYPES: CommitType[] = ['normal', 'highlight', 'reverse'];
@@ -76,7 +77,6 @@ interface Graph {
   commits: Commit[];
 }
 
-const PALETTE = ['blue', 'purple', 'teal', 'amber', 'pink', 'lime', 'orange', 'cyan', 'indigo', 'red', 'green'];
 const NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_./-]*`;
 const PROPS = String.raw`(?:\s*\[([^\]]*)\])?`;
 const COMMIT_RE = new RegExp(String.raw`^commit(?:\s+(.*?))?${PROPS}$`, 'u');
@@ -222,7 +222,7 @@ function laneColor(g: Graph, lane: number, ctx: PanelCtx): string {
   if (tone) {
     return inkColor(tone, ctx.theme, ctx.theme.accent);
   }
-  return ramp(PALETTE[lane % PALETTE.length], ctx.theme.dark ? 400 : 500)!;
+  return ramp(SERIES_PALETTE[lane % SERIES_PALETTE.length], ctx.theme.dark ? 400 : 500)!;
 }
 
 /**

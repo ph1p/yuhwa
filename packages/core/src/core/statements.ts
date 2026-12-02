@@ -2,8 +2,9 @@
 import { ALIGN_SIDES_HINT, alignSide, listsIds } from './align.ts';
 import { toId } from '../convert/mermaid/util.ts';
 import type { PanelOverride, Diagram, EdgeDecl, NodeDecl, Props, Side, SourceRef, LabelRef } from './types.ts';
-import { type Tok, SIDES, addNodeProps, nodeProps, parseProps, arrowInfo, quote } from './lex.ts';
+import { type Tok, addNodeProps, nodeProps, parseProps, arrowInfo, quote } from './lex.ts';
 import { edgeKey } from './merge.ts';
+import { MAX_NUMBER, SIDES, inRange } from './lint.ts';
 
 export function parseEdgeStatement(
   t: Tok[],
@@ -182,6 +183,9 @@ export function parseEdgeStatement(
 
 export const panelOverride = (d: Diagram, id: string): PanelOverride => ((d.layout.panels ??= {})[id] ??= {});
 
+/** the words a `layout { }` line is built from: `parseLayoutLine` reads each, the LSP highlights them */
+export const LAYOUT_KEYWORDS: string[] = ['at', 'size', 'via', 'ports', 'rank', 'align', 'label'];
+
 export function parseLayoutLine(
   code: string,
   li: number,
@@ -194,7 +198,7 @@ export function parseLayoutLine(
     const out: number[] = [];
     for (let i = 0; i < count; i++) {
       const v = Number(words[from + i]);
-      if (!Number.isFinite(v)) {
+      if (!inRange(v)) {
         return null;
       }
       out.push(v);
@@ -232,22 +236,22 @@ export function parseLayoutLine(
       const kw = words[i++];
       if (kw === 'via') {
         o.via = [];
-        while (i + 1 < words.length && Number.isFinite(Number(words[i])) && Number.isFinite(Number(words[i + 1]))) {
-          o.via.push({ x: Number(words[i]), y: Number(words[i + 1]) });
+        for (let v = nums(i, 2); v; v = nums(i, 2)) {
+          o.via.push({ x: v[0], y: v[1] });
           i += 2;
         }
       } else if (kw === 'label') {
         const v = nums(i, 2);
         if (!v) {
-          return warn(li, 'label expects two numbers: dx dy');
+          return warn(li, `label expects two numbers: dx dy (each within ±${MAX_NUMBER})`);
         }
         o.label = { x: v[0], y: v[1] };
         i += 2;
       } else if (kw === 'ports') {
         const a = words[i];
         const b = words[i + 1];
-        if (!SIDES.has(a) || !SIDES.has(b)) {
-          return warn(li, 'ports expects two sides: top|right|bottom|left|auto');
+        if (!SIDES.includes(a) || !SIDES.includes(b)) {
+          return warn(li, `ports expects two sides: ${SIDES.join('|')}`);
         }
         o.ports = [a as Side, b as Side];
         i += 2;
@@ -287,7 +291,7 @@ export function parseLayoutLine(
     if (kw === 'at') {
       const v = nums(i, 2);
       if (!v) {
-        return warn(li, 'at expects two numbers: x y');
+        return warn(li, `at expects two numbers: x y (each within ±${MAX_NUMBER})`);
       }
       o.x = v[0];
       o.y = v[1];
@@ -295,7 +299,7 @@ export function parseLayoutLine(
     } else if (kw === 'size') {
       const v = nums(i, 2);
       if (!v) {
-        return warn(li, 'size expects two numbers: width height');
+        return warn(li, `size expects two numbers: width height (each within ±${MAX_NUMBER})`);
       }
       o.w = v[0];
       o.h = v[1];
