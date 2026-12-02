@@ -50,8 +50,11 @@ Anything that resolves the plain package, such as the docs build or `node` witho
 `render()` in `index.ts` runs these steps in order:
 
 1. `toSource`: detects Mermaid or JSON input and converts it with `convert/`.
-2. `parse`: `core/parse.ts` turns the source into a `Diagram`. The lexer and prop reader live in `core/lex.ts`, imports in `core/merge.ts`, edge and layout lines in `core/statements.ts`.
-3. `layout`: `core/layout.ts` produces a `Layout`, and `core/route.ts` routes the edges. Ranking and layer order live in `core/order.ts`; group frames, bounds and panels in `core/bounds.ts`; shared sizes in `core/metrics.ts`.
+2. `parse`: `core/parse.ts` turns the source into a `Diagram`. It dispatches each line to a handler:
+   - `core/declare.ts`: nodes, edges, groups, classes and settings; `core/blocks.ts`: block bodies (`layout`, `theme`, panels); `core/components.ts`: variables and `def` components; `core/imports.ts`: import/export.
+   - `core/state.ts` holds the parser state, `core/registry.ts` the panel and statement registries, `core/finish.ts` the whole-file checks.
+   - The lexer and prop reader live in `core/lex.ts`, import merging in `core/merge.ts`, edge and layout lines in `core/statements.ts`.
+3. `layout`: `core/layout.ts` produces a `Layout` (pins and column wrapping in `core/layout/`), and `core/route.ts` routes the edges (helpers in `core/route/`). Ranking and layer order live in `core/order.ts` and `core/order/`; group frames, bounds and panels in `core/bounds.ts`; shared sizes in `core/metrics.ts`.
 4. `renderSvg`: `core/render.ts` draws the SVG.
 
 It never throws. Every problem becomes an entry in `diagnostics` with a line,
@@ -64,12 +67,12 @@ message and severity. Errors fail `yuhwa check`, warnings do not.
 - Imported diagrams are folded in by `mergeDiagram`. `narrow` handles `import { a, b } from "…"`.
 - Settings stay in their own file unless written as `export key: value` (tracked in `sharedSettings`).
 - Classes and custom themes travel with every import.
-- Checks that need the whole file run at the end of `parse()`: the `theme:` setting, theme `base:` references and exports. This lets a definition come after its use.
+- Checks that need the whole file run at the end of `parse()` (`core/finish.ts`): the `theme:` setting, theme `base:` references and exports. This lets a definition come after its use.
 
 ### Lint, props and themes
 
 - `core/lint.ts` holds the prop tables: `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`, `PANEL_PROPS`, `ENUMS`, `BOOLS`, `NUMBERS`.
-- `core/parse.ts` holds `KNOWN_SETTINGS` and `SETTING_VALUES`.
+- `core/settings.ts` holds `KNOWN_SETTINGS`, `SETTING_VALUES` and `STATEMENT_KEYWORDS`.
 - These constants are the single source of truth. The linter, the LSP completion and hover, and `core/guide.ts` (the AI reference served by `yuhwa guide` and written to `llms.txt`) all read them. Add a prop or setting there rather than hard-coding it elsewhere.
 - `core/theme.ts` holds:
   - the `Theme` interface and the colour ramps (`RAMPS`, `TONES`);

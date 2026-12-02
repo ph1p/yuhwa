@@ -841,3 +841,17 @@ See [Combining diagrams](./panels#imports).
 Every API and CLI command also accepts JSON and Mermaid flowcharts. See
 [From Mermaid or JSON](./mermaid). For the look of each theme, see
 [Themes and styling](./themes).
+
+## Limits
+
+Some inputs are capped, so that a mistyped number or a generated file cannot
+stall a render:
+
+| limit                                        | when it is passed                                   |
+| -------------------------------------------- | --------------------------------------------------- |
+| 2000 nodes and 2000 edges                    | an error; the graph is not drawn (panels still are) |
+| numbers up to 100000 (`width`, `gap`, ...)   | a warning; the prop is clamped to 100000            |
+| `layout` numbers within ±100000              | a warning; the `layout` line is ignored             |
+| 20000 bends for long edges across many ranks | a warning; the longest edges are drawn straight     |
+
+Split a larger diagram into files or panels.

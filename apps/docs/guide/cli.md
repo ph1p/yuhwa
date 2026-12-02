@@ -23,12 +23,12 @@ version. `pnpm dlx yuhwa` always fetches the latest release. Use
 | --------------------------------------------------------- | -------------------------------- |
 | `yuhwa <file>`                                            | same as `yuhwa render <file>`    |
 | `yuhwa render <file\|-\|source> [-e source] [-o out.svg]` | render to SVG, HTML or PNG       |
-| `yuhwa check <file...> [--json] [--strict] [--lang a,b]`  | validate without rendering       |
+| `yuhwa check <file\|source...> [--json] [--strict]`       | validate without rendering       |
 | `yuhwa lint <file...> [--fix] [--json]`                   | check plus hygiene and format    |
-| `yuhwa convert <file\|-> [-o out.yu]`                     | Mermaid or JSON to yuhwa         |
+| `yuhwa convert <file\|-\|source> [-o out.yu]`             | Mermaid or JSON to yuhwa         |
 | `yuhwa md <file.md...>`                                   | render blocks in Markdown        |
 | `yuhwa edit <file> [--block n]`                           | open the visual editor           |
-| `yuhwa serve`, `yuhwa url <file>`                         | HTTP render service and its URLs |
+| `yuhwa serve`, `yuhwa url <file\|source>`                 | HTTP render service and its URLs |
 | `yuhwa guide` (alias `llms`)                              | language reference for AI agents |
 | `yuhwa themes`                                            | list themes                      |
 | `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
