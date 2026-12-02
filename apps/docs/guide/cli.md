@@ -19,19 +19,19 @@ In a project that has `yuhwa` installed, `npx yuhwa` runs that installed
 version. `pnpm dlx yuhwa` always fetches the latest release. Use
 `pnpm exec yuhwa` for the project's version.
 
-| command                                                  | does                             |
-| -------------------------------------------------------- | -------------------------------- |
-| `yuhwa <file>`                                           | same as `yuhwa render <file>`    |
-| `yuhwa render <file\|-> [-o out.svg] [--theme name]`     | render to SVG, HTML or PNG       |
-| `yuhwa check <file...> [--json] [--strict] [--lang a,b]` | validate without rendering       |
-| `yuhwa lint <file...> [--fix] [--json]`                  | check plus hygiene and format    |
-| `yuhwa convert <file\|-> [-o out.yu]`                    | Mermaid or JSON to yuhwa         |
-| `yuhwa md <file.md...>`                                  | render blocks in Markdown        |
-| `yuhwa edit <file> [--block n]`                          | open the visual editor           |
-| `yuhwa serve`, `yuhwa url <file>`                        | HTTP render service and its URLs |
-| `yuhwa guide` (alias `llms`)                             | language reference for AI agents |
-| `yuhwa themes`                                           | list themes                      |
-| `yuhwa -v`, `yuhwa -h`                                   | version, help                    |
+| command                                                   | does                             |
+| --------------------------------------------------------- | -------------------------------- |
+| `yuhwa <file>`                                            | same as `yuhwa render <file>`    |
+| `yuhwa render <file\|-\|source> [-e source] [-o out.svg]` | render to SVG, HTML or PNG       |
+| `yuhwa check <file...> [--json] [--strict] [--lang a,b]`  | validate without rendering       |
+| `yuhwa lint <file...> [--fix] [--json]`                   | check plus hygiene and format    |
+| `yuhwa convert <file\|-> [-o out.yu]`                     | Mermaid or JSON to yuhwa         |
+| `yuhwa md <file.md...>`                                   | render blocks in Markdown        |
+| `yuhwa edit <file> [--block n]`                           | open the visual editor           |
+| `yuhwa serve`, `yuhwa url <file>`                         | HTTP render service and its URLs |
+| `yuhwa guide` (alias `llms`)                              | language reference for AI agents |
+| `yuhwa themes`                                            | list themes                      |
+| `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
 
 Every command that reads a diagram accepts yuhwa, a Mermaid flowchart or JSON.
 The format is detected from the content. Pass `-` to read from stdin.
@@ -47,10 +47,18 @@ imports them. From stdin, they resolve against the current directory. See
 ```sh
 yuhwa render diagram.yu -o diagram.svg [--theme midnight]
 yuhwa render - < diagram.yu > diagram.svg
+yuhwa render "a -> b -> c" -o chain.svg
+yuhwa render -e $'a -> b\nb -> c' > diagram.svg
 ```
 
 Writes the SVG to stdout unless `-o` is given. `--theme` overrides the
 `theme:` setting.
+
+Instead of a file, give the source itself with `-e` (or `--source`). An
+argument that names no file but reads as source (an arrow, a `--` edge or a
+newline) works too, so `yuhwa "a -> b"` renders straight away. `check`,
+`url` and `convert` take source the same way, and diagnostics name it
+`<source>`. Its imports resolve from the current folder.
 
 `--html`, or an `-o` path ending in `.html`, writes a page instead: the
 diagram in a full-window pan and zoom viewer, with no files to load.

@@ -52,6 +52,28 @@ test('cli: render from stdin, bare file is render', () => {
   });
 });
 
+test('cli: render, check and url take the source itself: -e, --source or a source-like argument', () => {
+  assert.match(run(['render', 'a -> b']).stdout, /^<svg /);
+  assert.match(run(['a -> b']).stdout, /^<svg /);
+  assert.match(run(['-e', 'a -> b']).stdout, /^<svg /);
+  assert.match(run(['render', '--source', 'a\nb']).stdout, /^<svg /);
+  const bad = run(['check', '-e', 'a -> ']);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /^<source>:1: error:/);
+  const json = JSON.parse(run(['check', '--json', '-e', 'a -> b', 'c -> d']).stdout);
+  assert.deepEqual(
+    json.map((r: { file: string; ok: boolean }) => [r.file, r.ok]),
+    [
+      ['<source>', true],
+      ['<source 2>', true],
+    ],
+  );
+  assert.equal(run(['url', 'a -> b']).stdout, run(['url', '-'], 'a -> b').stdout);
+  assert.match(run(['convert', 'graph TD\nA-->B']).stdout, /A -> B/);
+  // a word that is no file stays a missing file, not a diagram
+  assert.match(run(['render', 'nofile.yu']).stderr, /ENOENT/);
+});
+
 test('cli: check exits 1 on errors, 0 on warnings', () => {
   assert.equal(run(['check', '-'], 'a -> b\n').status, 0);
   assert.equal(run(['check', '-'], 'a [tone: bleu]\n').status, 0);
@@ -244,4 +266,43 @@ test('cli: lint checks the formatting of Markdown blocks, --fix formats them in 
     assert.equal(run(['lint', f, '--fix']).status, 0);
     assert.equal(readFileSync(f, 'utf8'), '# Doc\n\n```yuhwa\na -> b\n```\n\n```yu\ngroup g {\n  a -> b\n}\n```\n');
   });
+});
+
+test('cli: convert turns Mermaid and JSON into yuhwa; a missing file exits 1', () => {
+  const mmd = run(['convert', '-'], 'graph TD\nA-->B\n');
+  assert.equal(mmd.status, 0);
+  assert.match(mmd.stdout, /^A -> B$/m);
+  const json = run(['convert', '-'], '{"nodes":[{"id":"a"},{"id":"b"}],"edges":[{"from":"a","to":"b"}]}');
+  assert.equal(json.status, 0);
+  assert.match(json.stdout, /^a -> b$/m);
+  withDir((dir) => {
+    const out = join(dir, 'x.yu');
+    assert.equal(run(['convert', '-', '-o', out], 'graph LR\nX-->Y\n').status, 0);
+    assert.match(readFileSync(out, 'utf8'), /X -> Y/);
+    const miss = run(['convert', join(dir, 'nope.mmd')]);
+    assert.equal(miss.status, 1);
+    assert.match(miss.stderr, /ENOENT/);
+  });
+});
+
+test('cli: md writes the SVGs, keeps the source in a comment and is stable on a second run', () => {
+  withDir((dir) => {
+    const page = join(dir, 'p.md');
+    writeFileSync(page, '# T\n\n```yuhwa\na -> b\n```\n');
+    assert.equal(run(['md', page, '--out-dir', 'diagrams']).status, 0);
+    const once = readFileSync(page, 'utf8');
+    assert.match(once, /<!--yuhwa p-1\na -> b\n-->/);
+    assert.match(once, /!\[p-1\]\(diagrams\/p-1\.svg\)/);
+    assert.match(readFileSync(join(dir, 'diagrams/p-1.svg'), 'utf8'), /^<svg/);
+    assert.equal(run(['md', page, '--out-dir', 'diagrams']).status, 0);
+    assert.equal(readFileSync(page, 'utf8'), once);
+  });
+});
+
+test('cli: themes lists every built-in theme, one per line', () => {
+  const r = run(['themes']);
+  assert.equal(r.status, 0);
+  const names = r.stdout.trim().split('\n');
+  assert.ok(names.includes('paper') && names.includes('midnight'));
+  assert.equal(new Set(names).size, names.length);
 });

@@ -22,21 +22,24 @@ import { svgToPng } from '../integrations/png.ts';
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
-  yuhwa render <file|-> [-o out.svg|out.html|out.png] [--html] [--png] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
-  yuhwa check <file|-...> [--json] [--strict] [--lang yuhwa,yu]
+  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png] [--html] [--png] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
+  yuhwa check <file|-|source...> [-e source] [--json] [--strict] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
-  yuhwa convert <file.mmd|file.json|-> [-o out.yu]
+  yuhwa convert <file.mmd|file.json|-|source> [-e source] [-o out.yu]
   yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
   yuhwa edit <file.yu|file.md> [--block n] [--port 4747] [--no-open]
   yuhwa serve [--port 4749] [--host 127.0.0.1]
-  yuhwa url <file|-> [--base http://localhost:4749] [--view]
-  yuhwa <file>                 same as yuhwa render <file>
+  yuhwa url <file|-|source> [-e source] [--base http://localhost:4749] [--view]
+  yuhwa <file|source>          same as yuhwa render <file|source>
   yuhwa guide                  language reference for AI tools (alias: llms)
   yuhwa themes
   yuhwa --version | -v
   yuhwa --help | -h
 
 Input can be yuhwa, a Mermaid flowchart or JSON; the format is detected.
+Instead of a file, give the source itself: -e/--source "a -> b", or as the
+argument when no such file exists and it reads as source (an arrow or a
+newline), like yuhwa render "a -> b". Imports resolve from the current folder.
 
 render   Render one diagram to SVG (stdout unless -o is given). From a
          Markdown file it renders block --block n (from 0, default 0).
@@ -75,7 +78,19 @@ interface Args {
 }
 
 /** flags that take a value; repeatable ones collect every value in a list */
-const VALUE_FLAGS = new Set(['theme', 'out', 'out-dir', 'block', 'port', 'host', 'base', 'lang', 'scale', 'font']);
+const VALUE_FLAGS = new Set([
+  'source',
+  'theme',
+  'out',
+  'out-dir',
+  'block',
+  'port',
+  'host',
+  'base',
+  'lang',
+  'scale',
+  'font',
+]);
 const REPEATABLE = new Set(['font']);
 
 function parseArgs(argv: string[]): Args {
@@ -84,6 +99,8 @@ function parseArgs(argv: string[]): Args {
     const s = argv[i];
     if (s === '-o') {
       a.out = argv[++i];
+    } else if (s === '-e') {
+      a.source = argv[++i] ?? '';
     } else if (s === '-h') {
       a.help = true;
     } else if (s === '-v') {
@@ -131,7 +148,7 @@ function cmdRender(a: Args) {
     ({ source, line: at } = b);
   }
   const r = renderAs(a, file, source);
-  printDiagnostics(file, shiftLines(r.diagnostics, at));
+  printDiagnostics(file, offsetLines(r.diagnostics, at));
   const out = str(a.out);
   const kind = a.html || /\.html?$/i.test(out ?? '') ? 'html' : a.png || /\.png$/i.test(out ?? '') ? 'png' : 'svg';
   if (kind === 'png') {
@@ -150,9 +167,32 @@ function cmdRender(a: Args) {
   }
 }
 
-const fileOpts = (file: string) => ({ resolve: diskResolve, file: file === '-' ? undefined : file });
+/** sources given on the command line, by the name that stands for them in `a._` and in diagnostics */
+const inline = new Map<string, string>();
 
-const readInput = (file: string) => (file === '-' ? readFileSync(0, 'utf8') : readFileSync(file, 'utf8'));
+/** no such file, but it reads as source: an arrow, a `--` edge or a newline */
+const looksInline = (arg: string): boolean => !existsSync(arg) && /\n|->|<-|--|=>/.test(arg);
+
+/** `-e`/`--source` and source-like arguments become named inline inputs */
+function takeInline(a: Args): void {
+  const given = typeof a.source === 'string' ? [stash(a.source)] : [];
+  const args = a._.slice(1).map((x) => (x !== '-' && looksInline(x) ? stash(x) : x));
+  a._ = [a._[0], ...given, ...args];
+}
+
+function stash(source: string): string {
+  const name = inline.size ? `<source ${inline.size + 1}>` : '<source>';
+  inline.set(name, source);
+  return name;
+}
+
+const fileOpts = (file: string) => ({
+  resolve: diskResolve,
+  file: file === '-' || inline.has(file) ? undefined : file,
+});
+
+const readInput = (file: string): string =>
+  inline.get(file) ?? (file === '-' ? readFileSync(0, 'utf8') : readFileSync(file, 'utf8'));
 
 function writeOut(out: string | undefined, text: string | Uint8Array) {
   if (!out) {
@@ -164,7 +204,7 @@ function writeOut(out: string | undefined, text: string | Uint8Array) {
 }
 
 /** block diagnostics carry block lines; `at` is the opening fence's page line */
-const shiftLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
+const offsetLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
   at ? ds.map((d) => ({ ...d, line: at + Math.max(d.line, 1) })) : ds;
 
 /** render with the command's `--theme` and the file's import resolver */
@@ -180,7 +220,7 @@ function checkPage(file: string, a: Args) {
   const counts = { nodes: 0, edges: 0, groups: 0, panels: 0 };
   const entries = blocks.map((b) => {
     const r = renderAs(a, file, b.source);
-    for (const d of shiftLines(r.diagnostics, b.line)) {
+    for (const d of offsetLines(r.diagnostics, b.line)) {
       diagnostics.push({ ...d, block: b.index });
     }
     const n = stats(r.diagram);
@@ -253,7 +293,7 @@ function cmdCheck(a: Args) {
 function cmdLint(a: Args) {
   const lintOne = (source: string, file: string, at = 0) => {
     const r = renderAs(a, file, source);
-    return shiftLines([...r.diagnostics, ...(r.format === 'yuhwa' ? tidy(source, r.diagram) : [])], at);
+    return offsetLines([...r.diagnostics, ...(r.format === 'yuhwa' ? tidy(source, r.diagram) : [])], at);
   };
   perFile(a, 'lint', (file) => {
     let diagnostics: { line: number; message: string; severity: string; block?: number }[];
@@ -483,21 +523,28 @@ function main() {
   try {
     if (a.version || cmd === 'version') {
       process.stdout.write(VERSION + '\n');
+    } else if (!cmd && typeof a.source === 'string') {
+      takeInline(a);
+      cmdRender({ ...a, _: ['render', ...a._.slice(1)] });
     } else if (!cmd || cmd === 'help' || a.help) {
       process.stdout.write(HELP);
     } else if (cmd === 'render') {
+      takeInline(a);
       cmdRender(a);
     } else if (cmd === 'md') {
       cmdMd(a);
     } else if (cmd === 'edit') {
       cmdEdit(a);
     } else if (cmd === 'check') {
+      takeInline(a);
       cmdCheck(a);
     } else if (cmd === 'lint') {
       cmdLint(a);
     } else if (cmd === 'convert') {
+      takeInline(a);
       cmdConvert(a);
     } else if (cmd === 'url') {
+      takeInline(a);
       cmdUrl(a);
     } else if (cmd === 'serve') {
       serve(Number(str(a.port) ?? 4749), str(a.host) ?? '127.0.0.1');
@@ -505,8 +552,10 @@ function main() {
       process.stdout.write(GUIDE);
     } else if (cmd === 'themes') {
       process.stdout.write(THEME_NAMES.join('\n') + '\n');
-    } else if (existsSync(cmd)) {
-      cmdRender({ ...a, _: ['render', ...a._] });
+    } else if (existsSync(cmd) || looksInline(cmd)) {
+      const r = { ...a, _: ['render', ...a._] };
+      takeInline(r);
+      cmdRender(r);
     } else {
       throw new Error(`unknown command "${cmd}"`);
     }
