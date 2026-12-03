@@ -10,6 +10,8 @@ export default defineConfig([
       index: 'src/index.ts',
       browser: 'src/browser.ts',
       plugin: 'src/plugin.ts',
+      slim: 'src/slim.ts',
+      plugins: 'src/plugins.ts',
       'markdown-it': 'src/integrations/markdown-it.ts',
       remark: 'src/integrations/remark.ts',
       satteri: 'src/integrations/satteri.ts',

@@ -63,6 +63,16 @@
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
     },
+    "./slim": {
+      "yuhwa-source": "./src/slim.ts",
+      "types": "./dist/slim.d.ts",
+      "default": "./dist/slim.js"
+    },
+    "./plugins": {
+      "yuhwa-source": "./src/plugins.ts",
+      "types": "./dist/plugins.d.ts",
+      "default": "./dist/plugins.js"
+    },
     "./lsp": {
       "yuhwa-source": "./src/lsp/index.ts",
       "types": "./dist/lsp.d.ts",
