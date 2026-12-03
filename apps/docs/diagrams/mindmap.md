@@ -38,6 +38,7 @@ text.
 | `layout: vertical`       | branches above and below the root                                                         |
 | `layout: right` / `left` | all branches on one side                                                                  |
 | `layout: down` / `up`    | an org-chart style tree, growing down or up                                               |
+| `layout: radial`         | the root in the middle, each level on a ring around it                                    |
 | `colors: mono`           | no automatic branch colours                                                               |
 | `font-size: 16`          | first-level size; root 1.2×, deeper 0.92× ([panel style](../guide/panels.md#panel-style)) |
 
@@ -79,6 +80,31 @@ mindmap trip "Trip" [layout: vertical] {
       Temples
     After
       Photos
+}
+```
+
+### Radial
+
+`layout: radial` puts the root in the middle and each level on a ring around
+it. A branch gets a slice of the circle by how many leaves it has, starting at
+the top and going clockwise. Radial maps have no drag handles.
+
+```yuhwa
+mindmap launch "Launch plan" [layout: radial] {
+  **Launch**
+    Marketing
+      Blog posts
+      Newsletter
+      Social
+    Product
+      Beta [green]
+      Pricing page
+    Sales
+      Partners
+      Demos
+    Support
+      Docs
+      FAQ
 }
 ```
 

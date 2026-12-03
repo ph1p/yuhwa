@@ -21,7 +21,7 @@
  *
  * Header options: `layout:` `both` (branches left and right of the root, the
  * default) or `vertical` (above and below it), or one side only: `right`,
- * `left`, `down` (an org chart) or `up`;
+ * `left`, `down` (an org chart) or `up`, or `radial` (rings around the root);
  * `colors: branches | mono`, `font-size` (of the first-level branches; the
  * root is 1.2× and deeper nodes 0.92× that).
  *
@@ -45,6 +45,7 @@ import {
   resolveColor,
   posNum,
 } from '../plugin.ts';
+import { BRANCH_PALETTE as PALETTE, BULLET, indentOf, indentTree, pick, walk } from './shared.ts';
 
 interface MNode {
   text: string;
@@ -61,8 +62,6 @@ interface MNode {
 
 type Shape = 'box' | 'pill' | 'plain' | 'circle';
 const SHAPES = ['box', 'pill', 'plain', 'circle'];
-const PALETTE = ['blue', 'green', 'amber', 'purple', 'pink', 'teal', 'orange', 'indigo', 'cyan', 'red', 'lime'];
-const BULLET = /^[-*+]\s+/;
 
 const isNum = (v: string) => posNum(v) !== undefined;
 /** the keys a node tail takes, each with the values that make it one */
@@ -83,13 +82,13 @@ const splitNode = (line: string): [string, Record<string, string>] => splitTrail
 function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: string) => void): MNode | null {
   let root: MNode | null = null;
   let rootIndent = 0;
-  const stack: { indent: number; node: MNode }[] = [];
+  const tree = indentTree<MNode>(1);
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line) {
       return;
     }
-    let indent = raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;
+    let indent = indentOf(raw);
     const [text, p] = splitNode(line.replace(BULLET, ''));
     if (p.shape && !SHAPES.includes(p.shape)) {
       warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
@@ -110,34 +109,17 @@ function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: st
     if (!root) {
       root = node;
       rootIndent = indent;
-      stack.push({ indent, node });
+      tree.push(indent, node);
       return;
     }
     if (indent <= rootIndent) {
       warn(i, `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`);
       indent = rootIndent + 1;
     }
-    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) {
-      stack.pop();
-    }
-    stack[stack.length - 1].node.children.push(node);
-    stack.push({ indent, node });
+    tree.parent(indent)!.children.push(node);
+    tree.push(indent, node);
   });
   return root;
-}
-
-/** every node in reading order (no recursion: a map can be thousands of levels deep) */
-function walk(root: MNode): MNode[] {
-  const out: MNode[] = [];
-  const todo = [root];
-  while (todo.length) {
-    const n = todo.pop()!;
-    out.push(n);
-    for (let k = n.children.length - 1; k >= 0; k--) {
-      todo.push(n.children[k]);
-    }
-  }
-  return out;
 }
 
 const minOf = (xs: number[]) => xs.reduce((a, b) => Math.min(a, b), Infinity);
@@ -168,14 +150,17 @@ interface Placed {
   w: number;
   h: number;
   parent?: Placed;
+  /** direction from the root's centre, in radians; radial layout only */
+  angle?: number;
 }
 
-const LAYOUTS = ['both', 'vertical', 'right', 'left', 'down', 'up'];
+const LAYOUTS = ['both', 'vertical', 'right', 'left', 'down', 'up', 'radial'] as const;
 
 const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = posNum(props['font-size']) ?? ctx.fs * 0.9;
-  const mode = LAYOUTS.includes(props.layout) ? props.layout : 'both';
+  const mode = pick(props.layout, LAYOUTS);
+  const radial = mode === 'radial';
   // branches grow up or down, stacked side by side; else left or right, stacked on top of each other
   const vert = mode === 'down' || mode === 'up' || mode === 'vertical';
   const mono = props.colors === 'mono';
@@ -221,6 +206,13 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     const p = placed.get(n)!;
     n.children.forEach((c, k) =>
       size(c, p.depth + 1, c.tone ?? (p.depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : p.color), p),
+    );
+  }
+  if (radial) {
+    return rings(
+      nodes.map((n) => placed.get(n)!),
+      (p) => p.node.children.map((c) => placed.get(c)!),
+      fs,
     );
   }
 
@@ -306,10 +298,76 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   return {
     all,
     vert,
+    radial: false,
     w: maxOf(all.map((p) => p.x + p.w)),
     h: maxOf(all.map((p) => p.y + p.h)),
   };
 });
+
+/**
+ * `layout: radial`: the root in the middle, each depth on a ring around it.
+ * A subtree gets a slice of the circle by its leaf count; a ring sits far
+ * enough out that its nodes clear the ring inside and fit their slices.
+ */
+function rings(all: Placed[], kids: (p: Placed) => Placed[], fs: number) {
+  const root = all[0];
+  const leaves = new Map<Placed, number>();
+  for (let i = all.length - 1; i >= 0; i--) {
+    const list = kids(all[i]);
+    leaves.set(all[i], list.length ? list.reduce((s, c) => s + leaves.get(c)!, 0) : 1);
+  }
+  // slices: the first branch starts at the top, going clockwise
+  const span = new Map<Placed, number>([[root, Math.PI * 2]]);
+  root.angle = -Math.PI / 2;
+  for (const p of all) {
+    const list = kids(p);
+    const total = leaves.get(p)!;
+    let at =
+      p === root ? -Math.PI / 2 - (Math.PI * 2 * leaves.get(list[0] ?? p)!) / total / 2 : p.angle! - span.get(p)! / 2;
+    for (const c of list) {
+      const s = (span.get(p)! * leaves.get(c)!) / total;
+      span.set(c, s);
+      c.angle = at + s / 2;
+      at += s;
+    }
+  }
+  // half a node's size along its ray, and across it
+  const along = (p: Placed) => (Math.abs(Math.cos(p.angle!)) * p.w + Math.abs(Math.sin(p.angle!)) * p.h) / 2;
+  const sideways = (p: Placed) => Math.abs(Math.sin(p.angle!)) * p.w + Math.abs(Math.cos(p.angle!)) * p.h;
+  const depth = maxOf(all.map((p) => p.depth));
+  const radius = [0];
+  for (let d = 1; d <= depth; d++) {
+    const inner = all.filter((p) => p.depth === d - 1);
+    const ring = all.filter((p) => p.depth === d);
+    const clear = d === 1 ? Math.hypot(root.w, root.h) / 2 : maxOf(inner.map(along));
+    let r = radius[d - 1] + clear + maxOf(ring.map(along)) + fs * (d === 1 ? 2 : 1.4);
+    for (const p of ring) {
+      // a slice wider than half the circle holds anything
+      const s = Math.min(span.get(p)!, Math.PI);
+      r = Math.max(r, (sideways(p) + fs * 0.6) / (2 * Math.sin(s / 2)));
+    }
+    radius.push(r);
+  }
+  for (const p of all) {
+    const r = radius[p.depth];
+    p.x = r * Math.cos(p.angle!) - p.w / 2;
+    p.y = r * Math.sin(p.angle!) - p.h / 2;
+    p.side = p.depth ? (Math.cos(p.angle!) < 0 ? -1 : 1) : 0;
+  }
+  const x0 = minOf(all.map((p) => p.x));
+  const y0 = minOf(all.map((p) => p.y));
+  for (const p of all) {
+    p.x -= x0;
+    p.y -= y0;
+  }
+  return {
+    all,
+    vert: false,
+    radial: true,
+    w: maxOf(all.map((p) => p.x + p.w)),
+    h: maxOf(all.map((p) => p.y + p.h)),
+  };
+}
 
 const ink = (T: Theme, c: string | undefined) => inkColor(c, T, T.accent);
 
@@ -333,9 +391,36 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
     }
     return [dir > 0 ? p.x + p.w : p.x, p.shape === 'plain' ? p.y + p.h : p.y + p.h / 2];
   };
+  /** where the line from a node's middle towards (tx, ty) leaves it; a plain node's underline end */
+  const rim = (p: Placed, tx: number, ty: number): [number, number] => {
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h / 2;
+    if (p.shape === 'plain') {
+      // straight below: into the middle of the underline
+      if (ty > cy && Math.abs(tx - cx) < p.w / 2) {
+        return [cx, p.y + p.h];
+      }
+      return [tx < cx ? p.x : p.x + p.w, p.y + p.h];
+    }
+    const dx = tx - cx;
+    const dy = ty - cy;
+    const t = Math.min(dx ? p.w / 2 / Math.abs(dx) : Infinity, dy ? p.h / 2 / Math.abs(dy) : Infinity);
+    return [cx + dx * t, cy + dy * t];
+  };
+  const mid = (p: Placed): [number, number] => [p.x + p.w / 2, p.y + p.h / 2];
   for (const p of g.all) {
     const c = ink(T, p.color);
-    if (p.parent) {
+    if (p.parent && g.radial) {
+      // out along the parent's ray, then bending onto the child's
+      const [ax, ay] = rim(p.parent, ...mid(p));
+      const [bx, by] = rim(p, ...mid(p.parent));
+      const len = Math.hypot(bx - ax, by - ay) * 0.45;
+      const out = p.parent.depth ? p.parent.angle! : p.angle!;
+      const d = `M${f(X(ax))},${f(Y(ay))}C${f(X(ax + Math.cos(out) * len))},${f(Y(ay + Math.sin(out) * len))} ${f(X(bx - Math.cos(p.angle!) * len))},${f(Y(by - Math.sin(p.angle!) * len))} ${f(X(bx))},${f(Y(by))}`;
+      links.push(
+        `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(Math.max(1.4, 3.6 - p.depth * 0.7))}" stroke-linecap="round" opacity="0.9"/>`,
+      );
+    } else if (p.parent) {
       // a link leaves its parent on the side the child sits on
       const [ax, ay] = anchor(p.parent, p.side);
       const [bx, by] = anchor(p, -p.side);
@@ -375,6 +460,7 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
 
 export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
+  aliases: { mindMap: '' },
   guide:
     'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node, `[text: red, font-size: 18, font-weight: 700]` styles its text.',
   layoutParts: 'a node by its one-word text, else `n<k>`, adds room before it among its siblings',
@@ -429,6 +515,10 @@ export const mindmapKind: PanelKind<MNode | null> = {
     }
     const g = geometry(root, ctx);
     const out: PanelHandle[] = [];
+    // ring slices follow leaf counts; there is no stacking axis to drag along
+    if (g.radial) {
+      return out;
+    }
     for (const p of g.all) {
       // the first child of each parent has nothing above it to make room from
       if (!p.parent || p.parent.node.children[0] === p.node) {

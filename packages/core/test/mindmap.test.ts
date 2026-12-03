@@ -39,8 +39,22 @@ test('mindmap: warns about a second root and a bad shape', () => {
   assert.match(msgs, /unknown shape "blob"/);
 });
 
+test('mindmap: a line as shallow as the root goes under it', () => {
+  // unlike ishikawa, the line counts as one level in: a deeper line after it
+  // nests under it, a line one space in is its sibling
+  const d = parse('mindmap m {\n  A\n  B\n    C\n   D\n}\n');
+  const root = d.panels[0].data as MNode;
+  assert.deepEqual(
+    root.children.map((c) => [c.text, c.children.map((k) => k.text)]),
+    [
+      ['B', ['C']],
+      ['D', []],
+    ],
+  );
+});
+
 test('mindmap: renders every layout with branch colours', () => {
-  for (const layout of ['both', 'vertical', 'right', 'left', 'down', 'up']) {
+  for (const layout of ['both', 'vertical', 'right', 'left', 'down', 'up', 'radial']) {
     const r = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`));
     assert.deepEqual(r.diagnostics, [], layout);
     for (const t of ['Launch', 'Marketing', 'Newsletter', 'Beta', 'Sales']) {
@@ -71,6 +85,23 @@ test('mindmap: vertical layouts grow branches above and below the root', () => {
   // drag handles move branches sideways
   const h = render(SRC.replace('"Plan"', '"Plan" [layout: vertical]')).layout.panels[0].handles;
   assert.ok(h.every((x) => x.axis === 'x'));
+});
+
+test('mindmap: radial puts branches on a ring around the root', () => {
+  const r = render(SRC.replace('"Plan"', '"Plan" [layout: radial]'));
+  assert.deepEqual(r.diagnostics, []);
+  const at = (t: string) => {
+    const m = r.svg.match(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>(?:<tspan[^>]*>)?[^<]*${t}`))!;
+    return [Number(m[1]), Number(m[2])];
+  };
+  const [rx, ry] = at('Launch');
+  const dist = (t: string) => Math.hypot(at(t)[0] - rx, at(t)[1] - ry);
+  // the first branch starts at the top; leaves sit further out than branches
+  assert.ok(at('Marketing')[1] < ry);
+  assert.ok(dist('Newsletter') > dist('Marketing'));
+  assert.ok(dist('Beta') > dist('Product'));
+  // no drag handles: slices follow leaf counts
+  assert.deepEqual(r.layout.panels[0].handles, []);
 });
 
 test('mindmap: parts, tones and drag handles', () => {
