@@ -1,6 +1,6 @@
 # Chart
 
-Bar, column, line, pie and donut charts from a list of numbers.
+Bar, column, line, pie, donut and radar charts from a list of numbers.
 
 ```yuhwa
 chart latency "Latency p95" [unit: ms] {
@@ -14,10 +14,10 @@ chart latency "Latency p95" [unit: ms] {
 
 Each line is `label [color]: number`.
 
-| prop   | values                                            |
-| ------ | ------------------------------------------------- |
-| `type` | `bar` (default), `column`, `line`, `pie`, `donut` |
-| `unit` | appended to every value, e.g. `ms` or `%`         |
+| prop   | values                                                               |
+| ------ | -------------------------------------------------------------------- |
+| `type` | `bar` (default), `column`, `line`, `pie`, `donut`, `radar`           |
+| `unit` | appended to every value, e.g. `ms` or `%`; `$`, `€`, `£` go in front |
 
 Bars, columns and lines use the theme accent unless a line sets a colour. Pie and
 donut slices cycle through the palette. For small charts inside a node, use the
@@ -61,6 +61,55 @@ chart donut "donut" [type: donut, unit: %] {
   CSS: 15
 }
 ```
+
+## Radar
+
+A radar chart compares several series over three or more axes. An `axes:`
+line names the spokes, clockwise from the top. Each series line gives one
+value per axis, `label [color]: 1, 2, 3`.
+
+```yuhwa
+chart skills "Team skills" [type: radar, max: 5] {
+  axes: Design, Frontend, Backend, Ops, Data
+  Alice [blue]: 5, 4, 2, 3, 2
+  Bob: 2, 3, 5, 4, 4
+  Chen: 3, 5, 3, 2, 5
+}
+```
+
+| prop     | values                                                   |
+| -------- | -------------------------------------------------------- |
+| `min`    | the value at the centre (default 0, or the lowest value) |
+| `max`    | the value at the rim (default: the data, rounded up)     |
+| `ticks`  | how many grid rings (default 5)                          |
+| `grid`   | `circle` (default) or `polygon` rings                    |
+| `legend` | `right` (default), `bottom` or `none`                    |
+
+These props only apply to radar charts; other types warn about them.
+A series with fewer values than axes gets 0 for the rest, with a warning.
+Series without a colour cycle through the palette.
+
+```yuhwa
+theme: dusk
+
+chart stack "Framework fit" [type: radar, grid: polygon, ticks: 4, legend: bottom] {
+  axes: Speed, "Ease of use", Ecosystem, Docs, Stability, Tooling
+  Svelte [orange]: 90, 85, 60, 75, 70, 70
+  React [cyan]: 70, 65, 95, 85, 85, 90
+}
+```
+
+### From Mermaid
+
+`yuhwa convert` turns a Mermaid `radar-beta` diagram into a radar chart:
+
+- `axis a["A"], b` becomes the `axes:` line, with the labels;
+- each `curve c["C"]{1, 2, 3}` becomes a series line. A curve written as
+  `{a: 1, c: 3}` is put in axis order, with 0 for a missing axis;
+- `max`, `min` and `ticks` carry over as props, `graticule polygon` becomes
+  `grid: polygon` and `showLegend false` becomes `legend: none`.
+
+Values that are not numbers and unknown axes are dropped, with a warning.
 
 ## Examples
 
