@@ -124,3 +124,24 @@ classDef class1 fill:red,color:blue,stroke:#FFD600;
   assert.deepEqual(out.diagnostics, []);
   assert.equal((parse(r.source).panels[0].data as any).total, 69.35);
 });
+
+test('treemap: padding, gap, headers and depth', () => {
+  const geo = (props: string) => {
+    const src = SRC.replace('[unit: " GB"]', `[unit: " GB"${props}]`);
+    const p = parse(src).panels[0];
+    assert.deepEqual(messages(src), []);
+    return p;
+  };
+  const rects = (props: string) => render(SRC.replace('[unit: " GB"]', `[unit: " GB"${props}]`)).svg;
+  geo(', padding: 10, gap: 0, headers: hide, depth: 2');
+  // headers: hide drops the branch names, depth: 1 keeps only the top level
+  assert.match(rects(''), />Media</);
+  assert.doesNotMatch(rects(', headers: hide'), />Media</);
+  const top = rects(', depth: 1');
+  assert.match(top, />Media</);
+  assert.doesNotMatch(top, />Photos</);
+  assert.match(top, />820 GB</);
+  // a wider gap leaves the first tile further from the corner
+  const x = (svg: string) => Number(svg.match(/<rect x="([\d.]+)"[^>]*fill-opacity="0\.(?:08|14|26|42)"/)![1]);
+  assert.ok(x(rects(', gap: 12')) > x(rects(', gap: 0')));
+});

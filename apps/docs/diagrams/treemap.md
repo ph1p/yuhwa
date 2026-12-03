@@ -52,6 +52,26 @@ Values must be 0 or more. Lines starting with `//` are comments.
 | `unit`     | text                                       |             | added after the value; `$` `€` `£` `¥` go in front |
 | `width`    | px                                         | from `size` | the width of the map                               |
 | `height`   | px                                         | from `size` | the height of the map                              |
+| `padding`  | px                                         | `3`         | space between a branch's edge and its tiles        |
+| `gap`      | px                                         | `2`         | space between neighbouring tiles                   |
+| `headers`  | `show`, `hide`                             | `show`      | a branch's name and total above its tiles          |
+| `depth`    | number                                     | all         | levels drawn; the last level shows branch totals   |
+
+More `padding` and `gap` give the levels room; `depth: 1` draws only the
+top-level boxes, each with its total.
+
+```yuhwa
+treemap disk "Disk usage" [unit: " GB", padding: 8, gap: 6] {
+  Media
+    Photos: 300
+    Video
+      Raw: 380
+      Edited: 140
+  Code [blue]
+    src: 120
+    tests: 40
+}
+```
 
 In the editor the map has a corner handle; dragging it writes
 `size DX DY` into the `layout { }` block.

@@ -22,6 +22,7 @@
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
 import {
+  num,
   perPass,
   recolor,
   esc,
@@ -211,6 +212,8 @@ interface Placed {
   tone: string;
   /** a branch with room for its name drawn as a header */
   header: boolean;
+  /** drawn as a branch: it has children and is above the `depth` cut */
+  branch: boolean;
 }
 
 const geometry = perPass(function geometry(t: Treemap, ctx: PanelCtx) {
@@ -218,23 +221,33 @@ const geometry = perPass(function geometry(t: Treemap, ctx: PanelCtx) {
   const size = ctx.offsets.size ?? { x: 0, y: 0 };
   const w = Math.max(fs * 10, (Number(ctx.props.width) || fs * 38) + size.x);
   const h = Math.max(fs * 6, (Number(ctx.props.height) || fs * 24) + size.y);
-  const gap = 3;
+  const pad = Math.max(0, num(ctx.props.padding, 3));
+  // half the gap on each side of a tile, so neighbours sit `gap` apart
+  const half = Math.max(0, num(ctx.props.gap, 2)) / 2;
+  const depth = Math.max(1, Math.round(num(ctx.props.depth, Infinity)));
+  const headers = ctx.props.headers !== 'hide';
   const headH = fs * 1.7;
   const placed: Placed[] = [];
   const place = (nodes: TNode[], r: Rect, tones: (n: TNode, k: number) => string) => {
     const rects = squarify(nodes, r);
     nodes.forEach((n, k) => {
-      const rect = rects.get(n);
-      if (!rect) {
+      const tile = rects.get(n);
+      if (!tile) {
         return;
       }
+      const rect = {
+        x: tile.x + half,
+        y: tile.y + half,
+        w: Math.max(0, tile.w - half * 2),
+        h: Math.max(0, tile.h - half * 2),
+      };
       const tone = n.tone ?? tones(n, k);
-      const branch = n.children.length > 0;
-      const header = branch && rect.h > headH * 2 && rect.w > fs * 3;
-      placed.push({ node: n, rect, tone, header });
+      const branch = n.children.length > 0 && n.depth + 1 < depth;
+      const header = headers && branch && rect.h > headH * 2 && rect.w > fs * 3;
+      placed.push({ node: n, rect, tone, header, branch });
       if (branch) {
-        const top = header ? headH : gap;
-        place(n.children, { x: rect.x + gap, y: rect.y + top, w: rect.w - gap * 2, h: rect.h - top - gap }, () => tone);
+        const top = header ? headH : pad;
+        place(n.children, { x: rect.x + pad, y: rect.y + top, w: rect.w - pad * 2, h: rect.h - top - pad }, () => tone);
       }
     });
   };
@@ -275,7 +288,7 @@ function renderTreemap(t: Treemap, box: Box, ctx: PanelCtx): string {
     const x = box.x + rect.x;
     const y = box.y + rect.y;
     const color = inkColor(tone, T, T.accent);
-    const branch = node.children.length > 0;
+    const { branch } = p;
     const value = showValues ? formatValue(node.value, ctx.props, t.total) : '';
     if (branch) {
       out.push(
@@ -296,7 +309,7 @@ function renderTreemap(t: Treemap, box: Box, ctx: PanelCtx): string {
       continue;
     }
     out.push(
-      `<rect x="${f(x + 1)}" y="${f(y + 1)}" width="${f(Math.max(0, rect.w - 2))}" height="${f(Math.max(0, rect.h - 2))}" rx="${f(r)}" fill="${color}" fill-opacity="${T.dark ? 0.42 : 0.26}" stroke="${color}" stroke-opacity="0.7" stroke-width="1"/>`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rect.w)}" height="${f(rect.h)}" rx="${f(r)}" fill="${color}" fill-opacity="${T.dark ? 0.42 : 0.26}" stroke="${color}" stroke-opacity="0.7" stroke-width="1"/>`,
     );
     const avail = rect.w - pad * 2;
     if (avail < fs * 1.2 || rect.h < fs * 1.5) {
@@ -338,6 +351,10 @@ export const treemapKind: PanelKind<Treemap> = {
     unit: 'text',
     width: 'number',
     height: 'number',
+    padding: 'number',
+    gap: 'number',
+    headers: ['show', 'hide'],
+    depth: 'number',
   },
   help: {
     values: 'show each value under its name and next to each branch',
@@ -346,6 +363,10 @@ export const treemapKind: PanelKind<Treemap> = {
     unit: 'appended to each value; a currency sign ($, €, £) goes in front',
     width: 'the map width in px',
     height: 'the map height in px',
+    padding: 'space in px between a branch and the tiles inside it (default 3)',
+    gap: 'space in px between neighbouring tiles (default 2)',
+    headers: 'show a branch name and total above its tiles, or hide them',
+    depth: 'levels drawn; a branch at the last level is one tile with its total',
   },
   parts: (t) =>
     t.all.map((n) => ({
