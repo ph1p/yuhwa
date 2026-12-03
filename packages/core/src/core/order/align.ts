@@ -36,7 +36,7 @@ export function checkPlacements(d: Diagram, placed: ReturnType<typeof placements
     const line = propLine(n, key)! + 1;
     const message = `${id} [${key}: ${anchor}] cannot be met: the edges between them run the other way, and the edges win`;
     if (!d.diagnostics.some((x) => x.line === line && x.message === message)) {
-      d.diagnostics.push({ line, message, severity: 'warning' });
+      d.diagnostics.push({ line, message, severity: 'warning', code: 'layout' });
     }
   }
 }

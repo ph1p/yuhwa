@@ -1,7 +1,7 @@
 /** Rank assignment and layer ordering: cycles, ranks, crossings and group bands. */
-import type { Box } from './types.ts';
-import { groupRanks } from './order/bands.ts';
-export { enforceGroupBands } from './order/bands.ts';
+import type { Box, Side } from './types.ts';
+import { byKey, groupRanks, keyOf, type SortKey } from './order/bands.ts';
+export { enforceGroupBands, pinnedOrder } from './order/bands.ts';
 export { assignRanks, breakCycles, type RankEdge } from './order/ranks.ts';
 export { alignInRank, alignOrder, alignRanks, checkPlacements, placements } from './order/align.ts';
 
@@ -18,6 +18,27 @@ export interface VNode {
   u: number;
 }
 
+/**
+ * How a group lays out when it is more than a frame around its members,
+ * worked out once per diagram. Swimlanes are the case that sets these.
+ */
+export interface GroupLayout {
+  /** sorts ahead of its siblings, by this number */
+  fixedOrder?: number;
+  /** a band over every rank, members or not: it never opens or closes between two */
+  spansAllRanks?: boolean;
+  /** where the header sits and its thickness there (default top, GROUP_HEADER) */
+  header?: GroupHeader;
+  /** the least thickness on the order axis */
+  minThickness?: number;
+}
+
+/** a group's header strip: the side it sits on and its thickness there */
+export interface GroupHeader {
+  side: Side;
+  size: number;
+}
+
 /** Snap step for editors, in diagram units. The `grid: true` pattern is drawn every 2 steps. */
 export const GRID = 12;
 
@@ -26,6 +47,7 @@ export function orderLayers(
   preds: Map<string, [string, number][]>,
   succs: Map<string, [string, number][]>,
   attach: Map<string, [string, number]> = new Map(),
+  pinned?: Map<string, number>,
 ): void {
   // this loop runs 24 sweeps over every layer: work on dense indices and
   // typed arrays rather than string-keyed maps
@@ -72,7 +94,7 @@ export function orderLayers(
   layers.forEach((l, r) => {
     l.forEach((v, i) => (bary[v.u] = i));
     pin(r);
-    sortLayer(l, bary);
+    sortLayer(l, bary, pinned);
     reindex(l);
   });
 
@@ -125,7 +147,7 @@ export function orderLayers(
         bary[v.u] = nb.length ? s / nb.length : index[v.u];
       }
       pin(r);
-      sortLayer(layer, bary);
+      sortLayer(layer, bary, pinned);
       reindex(layer);
     }
     const c = crossings();
@@ -135,7 +157,7 @@ export function orderLayers(
     }
   }
   best.forEach((l, i) => (layers[i] = l));
-  alignGroupOrder(layers);
+  alignGroupOrder(layers, pinned);
 }
 
 /**
@@ -145,8 +167,8 @@ export function orderLayers(
  * its mean relative position, then reassign group blocks to the slots they
  * already occupy in that order (loose nodes stay put).
  */
-function alignGroupOrder(layers: VNode[][]) {
-  const ranks = groupRanks(layers);
+function alignGroupOrder(layers: VNode[][], pinned?: Map<string, number>) {
+  const ranks = groupRanks(layers, pinned);
   if (!ranks.size) {
     return;
   }
@@ -173,8 +195,14 @@ function alignGroupOrder(layers: VNode[][]) {
   }
 }
 
-/** Sort a layer by barycentre (indexed by `VNode.u`) while keeping members of each group contiguous. */
-function sortLayer(layer: VNode[], bary: Float64Array) {
+const LOOSE: SortKey = [1, 0];
+
+/**
+ * Sort a layer by barycentre (indexed by `VNode.u`) while keeping members of
+ * each group contiguous. Pinned groups keep their pinned order, ahead of
+ * anything outside them.
+ */
+function sortLayer(layer: VNode[], bary: Float64Array, pinned?: Map<string, number>) {
   // decorate once so the comparator does no map lookups or allocation
   if (layer.every((v) => !v.path.length)) {
     const keyed = layer.map((v, orig) => ({ v, orig, b: bary[v.u] }));
@@ -182,7 +210,7 @@ function sortLayer(layer: VNode[], bary: Float64Array) {
     keyed.forEach((k, i) => (layer[i] = k.v));
     return;
   }
-  const groupAvg = new Map<string, number>();
+  const groupKey = new Map<string, SortKey>();
   const sums = new Map<string, [number, number]>();
   for (const v of layer) {
     for (const g of v.path) {
@@ -193,13 +221,13 @@ function sortLayer(layer: VNode[], bary: Float64Array) {
     }
   }
   for (const [g, [s, c]] of sums) {
-    groupAvg.set(g, s / c);
+    groupKey.set(g, keyOf(g, s / c, pinned));
   }
   const keyed = layer.map((v, orig) => ({
     v,
     orig,
     ent: [...v.path, v.id],
-    val: [...v.path.map((g) => groupAvg.get(g)!), bary[v.u]],
+    val: [...v.path.map((g) => groupKey.get(g)!), [1, bary[v.u]] as SortKey],
   }));
   keyed.sort((ka, kb) => {
     const n = Math.max(ka.ent.length, kb.ent.length);
@@ -207,10 +235,9 @@ function sortLayer(layer: VNode[], bary: Float64Array) {
       if (ka.ent[i] === kb.ent[i]) {
         continue;
       }
-      const va = ka.val[i] ?? 0;
-      const vb = kb.val[i] ?? 0;
-      if (va !== vb) {
-        return va - vb;
+      const c = byKey(ka.val[i] ?? LOOSE, kb.val[i] ?? LOOSE);
+      if (c) {
+        return c;
       }
       // tie: keep stable by first appearance of the entity
       return ka.orig - kb.orig;

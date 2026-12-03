@@ -22,10 +22,18 @@ interface OpenEdgeLine {
   tail: string;
 }
 
+export interface FlowchartOptions {
+  /**
+   * Top-level subgraphs are swimlanes: a node stays in the first lane it shows
+   * up in, as in Mermaid, and a node in no lane is reported.
+   */
+  lanes?: boolean;
+}
+
 /** Mermaid flowchart → yuhwa nodes, edges and groups */
-export function fromFlowchart(source: string): ConvertResult {
+export function fromFlowchart(source: string, options: FlowchartOptions = {}): ConvertResult {
   const lines = source.split('\n');
-  const writer = new FlowchartWriter(frontMatterTitle(lines));
+  const writer = new FlowchartWriter(frontMatterTitle(lines), options.lanes ?? false);
   for (let index = frontMatterLines(lines); index < lines.length; index++) {
     for (const statement of splitStatements(stripComment(lines[index]))) {
       writer.statement(statement.trim(), index + 1);
@@ -50,9 +58,17 @@ class FlowchartWriter {
   private openEdges = new Map<string, OpenEdgeLine>();
   /** 1-based number of the line being read, for warnings */
   private line = 0;
+  /** swimlane mode: the title of the open top-level subgraph */
+  private lane?: string;
+  /** swimlane mode: each node's first lane (none yet when first seen outside every lane) */
+  private readonly homes = new Map<string, { lane?: string; line: number }>();
+
+  /** swimlane mode, see `FlowchartOptions.lanes` */
+  private readonly lanes: boolean;
 
   /** `title` is the front matter title; Mermaid's config does not apply */
-  constructor(title: string | undefined) {
+  constructor(title: string | undefined, lanes: boolean) {
+    this.lanes = lanes;
     if (title !== undefined) {
       this.settings.push(`title: ${title}`);
     }
@@ -89,6 +105,11 @@ class FlowchartWriter {
           line: 1,
           message: `"${id}" is both a node and a subgraph; edges to subgraphs are not supported`,
         });
+      }
+    }
+    for (const [id, home] of this.homes) {
+      if (home.lane === undefined) {
+        this.warnings.push({ line: home.line, message: `"${id}" is outside every lane: it sits after the last lane` });
       }
     }
     const head = [...this.settings, ...(this.classDefs.length ? ['', ...this.classDefs] : [])];
@@ -138,6 +159,9 @@ class FlowchartWriter {
     }
     const { id, title } = this.subgraphIdAndTitle(match[1].trim());
     this.groupIds.add(id);
+    if (this.depth === 0) {
+      this.lane = title;
+    }
     this.write(`group ${id} ${q(title)} {`);
     this.depth++;
     this.openEdges = new Map();
@@ -234,6 +258,9 @@ class FlowchartWriter {
    * is created by its edge; inside a subgraph it marks membership.
    */
   private writeNode(node: FlowNode, linked: boolean): void {
+    if (this.lanes && !this.laneHome(node.id)) {
+      return;
+    }
     const parts = [node.id];
     if (node.label !== undefined && node.label !== node.id) {
       parts.push(q(node.label));
@@ -253,6 +280,29 @@ class FlowchartWriter {
     if (!bare || inGroup || !linked) {
       this.write(parts.join(' '));
     }
+  }
+
+  /**
+   * Swimlane mode: records the node's first lane. False when the node is
+   * already in another lane, where it stays, as in Mermaid (yuhwa would move it).
+   */
+  private laneHome(id: string): boolean {
+    const home = this.homes.get(id);
+    if (this.depth === 0) {
+      if (!home) {
+        this.homes.set(id, { line: this.line });
+      }
+      return true;
+    }
+    if (home?.lane === undefined) {
+      this.homes.set(id, { lane: this.lane, line: home?.line ?? this.line });
+      return true;
+    }
+    if (home.lane === this.lane) {
+      return true;
+    }
+    this.warn(`"${id}" is already in lane "${home.lane}": it stays there, as in Mermaid`);
+    return false;
   }
 
   /** edges in one block from one node with the same arrow and tail fan out: `a -> b, c` */

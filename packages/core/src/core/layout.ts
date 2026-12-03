@@ -30,6 +30,7 @@ import {
   even,
 } from './metrics.ts';
 import {
+  type GroupLayout,
   type VNode,
   enforceGroupBands,
   type RankEdge,
@@ -41,11 +42,13 @@ import {
   breakCycles,
   assignRanks,
   orderLayers,
+  pinnedOrder,
   isotonic,
 } from './order.ts';
 import { layoutGroups, extent, computeBounds, placePanels } from './bounds.ts';
 import { wrapRows } from './layout/wrap.ts';
 import { applyOverrides, keepGroupLayout } from './layout/pins.ts';
+import { EMPTY_LANE, laneHead, lanesOf, layoutLanes, settleLaneDummies } from './layout/lanes.ts';
 
 export interface LayoutOptions {
   measure?: Measure;
@@ -59,7 +62,7 @@ export interface LayoutOptions {
 }
 
 /** Diagram-level settings that override the theme (background, font, grid, ...). */
-function applySettings(base: Theme, s: Record<string, string>): Theme {
+export function applySettings(base: Theme, s: Record<string, string>): Theme {
   const t: Theme = Object.create(base);
   const bg = resolveColor(s.background, base, base.dark ? 950 : 50);
   if (bg) {
@@ -265,6 +268,11 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     }
   }
   checkPlacements(d, placed, rank);
+  // swimlanes: top-level groups as bands across the whole diagram
+  const lanes = lanesOf(d, horiz, theme, measure);
+  // groups that lay out as more than a frame around their members
+  const own: Map<string, GroupLayout> = lanes?.groups ?? new Map();
+  const spans = (g: string | undefined) => g !== undefined && own.get(g)?.spansAllRanks === true;
 
   // ---- virtual graph with dummies ------------------------------------------
   const vnodes = new Map<string, VNode>();
@@ -281,6 +289,15 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       u: 0,
     });
   }
+  // an empty band still keeps its slot: a placeholder holds it open
+  // built on the first band only: a graph without lanes skips it
+  let filled: Set<string | undefined> | undefined;
+  for (const g of own.keys()) {
+    if (spans(g) && !(filled ??= new Set([...vnodes.values()].map((v) => v.path[0]))).has(g)) {
+      const id = `\u0000lane:${g}`;
+      vnodes.set(id, { id, real: false, path: [g], oExt: EMPTY_LANE, rExt: 0, rank: 0, pos: 0, u: 0 });
+    }
+  }
   const vedges: [string, string, number][] = []; // from, to, weight
   const chains = new Map<number, string[]>(); // edge idx -> dummy ids (source->target order of original edge)
   const direct = longEdgesOverBudget(rankEdges, rank);
@@ -289,8 +306,17 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
       line: 0,
       message: `${direct.size} long edges are drawn straight: routing them around nodes would take more than ${MAX_DUMMIES} bends`,
       severity: 'warning',
+      code: 'layout',
     });
   }
+  // a long edge between two bands runs through its source band for the first half, then its target's
+  const via = (common: string[], pu: string[], pv: string[], step: number, steps: number): string[] => {
+    if (common.length) {
+      return common;
+    }
+    const p = step * 2 <= steps ? pu : pv;
+    return spans(p[0]) ? [p[0]] : [];
+  };
   for (const re of rankEdges) {
     const [u, v] = re.reversed ? [re.to, re.from] : [re.from, re.to];
     const ru = rank.get(u)!;
@@ -314,7 +340,16 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     const chain: string[] = [];
     for (let r = ru + 1; r < rv; r++) {
       const id = `\u0000${re.idx}:${r}`;
-      vnodes.set(id, { id, real: false, path: common, oExt: 6, rExt: 0, rank: r, pos: 0, u: 0 });
+      vnodes.set(id, {
+        id,
+        real: false,
+        path: via(common, pu, pv, r - ru, rv - ru),
+        oExt: 6,
+        rExt: 0,
+        rank: r,
+        pos: 0,
+        u: 0,
+      });
       vedges.push([prev, id, prev === u ? 1 : 2]);
       chain.push(id);
       prev = id;
@@ -344,13 +379,17 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     preds.get(v)!.push([u, w]);
   }
 
-  orderLayers(layers, preds, succs, attach);
+  orderLayers(layers, preds, succs, attach, pinnedOrder(own));
 
   // ---- order-axis coordinates ----------------------------------------------
   // each group's padding, and how much of it lies on each end of the order and rank axes
   const pads = new Map([...d.groups.keys()].map((g) => [g, groupPadding(d, g, GROUP_PAD)]));
   const gaps = new Map([...d.groups.keys()].map((g) => [g, groupGap(d, g, gap)]));
-  const padOn = (g: string, side: Side) => pads.get(g)![side] + (side === 'top' ? GROUP_HEADER : 0);
+  // padding plus the header on its side (a lane's sits on the rank axis, outside the order axis)
+  const padOn = (g: string, side: Side) => {
+    const h = own.get(g)?.header;
+    return pads.get(g)![side] + ((h?.side ?? 'top') === side ? (h?.size ?? GROUP_HEADER) : 0);
+  };
   const inset = {
     // the order axis runs top to bottom in a horizontal diagram (header first), else left to right
     low: (g: string) => padOn(g, horiz ? 'top' : 'left'),
@@ -440,7 +479,10 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     sweep('both', aligned);
   }
 
-  enforceGroupBands(layers, inset, gap, sepOf);
+  const bands = enforceGroupBands(layers, inset, gap, sepOf, own);
+  if (bands.size) {
+    settleLaneDummies(layers, bands, sepOf, inset, (v) => bothNb[v.u]);
+  }
 
   // ---- rank-axis coordinates -----------------------------------------------
   const thick = layers.map((l) => Math.max(0, ...l.filter((v) => v.real).map((v) => v.rExt)));
@@ -471,12 +513,13 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const closing = new Array(layers.length).fill(0);
   const opening = new Array(layers.length).fill(0);
   for (const v of vnodes.values()) {
+    // bands over every rank never close or open between two
     const ends = sum(
-      v.path.filter((g) => rankSpan.get(g)![1] === v.rank),
+      v.path.filter((g) => !spans(g) && rankSpan.get(g)![1] === v.rank),
       inset.end,
     );
     const starts = sum(
-      v.path.filter((g) => rankSpan.get(g)![0] === v.rank),
+      v.path.filter((g) => !spans(g) && rankSpan.get(g)![0] === v.rank),
       inset.start,
     );
     closing[v.rank] = Math.max(closing[v.rank], ends);
@@ -547,7 +590,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   }
 
   // normalise so the auto layout starts near the origin
-  const frames = new Map([...nodes.values()].map((n) => [n.id, frameOf(pads, vnodes.get(n.id)!.path)]));
+  const frames = new Map([...nodes.values()].map((n) => [n.id, frameOf(vnodes.get(n.id)!.path, padOn)]));
+  // where the order axis ends up once normalised, for the lane bands
+  let orderShift = 0;
   let minX = Infinity;
   let minY = Infinity;
   for (const n of nodes.values()) {
@@ -557,6 +602,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   if (nodes.size) {
     const ox = -minX;
     const oy = -minY;
+    orderShift = horiz ? oy : ox;
     for (const n of nodes.values()) {
       n.x = Math.round(n.x + ox);
       n.y = Math.round(n.y + oy);
@@ -574,7 +620,9 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const channels = new Set<string>();
   // pinned nodes keep their place, so wrapping the rest around them would only tangle the edges
   const pins = [...nodes.keys()].some((id) => d.layout.nodes[id]?.x !== undefined);
-  if (maxW > 0 && horiz && nodes.size && !pins) {
+  // bands over every rank cannot wrap
+  const spanning = [...own.keys()].some(spans);
+  if (maxW > 0 && horiz && nodes.size && !pins && !spanning) {
     const dummyRank = new Map<number, number[]>();
     for (const [idx, chain] of chains) {
       dummyRank.set(
@@ -593,7 +641,16 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   }
 
   // ---- groups ---------------------------------------------------------------
-  const groups = layoutGroups(d, nodes, theme, measure);
+  // a band over every rank is laid out from its band, not as a frame round its members
+  let groups = layoutGroups(d, nodes, theme, measure, spans);
+  if (lanes) {
+    // pinned nodes break the bands, so lanes then wrap their members alone
+    const at = new Map<string, [number, number]>();
+    for (const [g, [lo, hi]] of anyPinned ? [] : bands) {
+      at.set(g, [lo + orderShift, hi + orderShift]);
+    }
+    groups = [...layoutLanes(d, lanes, nodes, groups, at, pads, theme), ...groups];
+  }
 
   // ---- edges ---------------------------------------------------------------
   const dummyVia = new Map<string, Point[]>();
@@ -610,7 +667,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     obstacles: [...nodes.values()],
     groups: groups.map((g) => ({
       box: g,
-      header: { x: g.x, y: g.y, w: g.w, h: (g.header ?? GROUP_HEADER) + GROUP_PAD / 2 },
+      header: g.lane ? laneHead(g) : { x: g.x, y: g.y, w: g.w, h: (g.header ?? GROUP_HEADER) + GROUP_PAD / 2 },
     })),
   });
 

@@ -1,12 +1,32 @@
 /** Group bands on the order axis: sibling order and band constraints. */
-import type { VNode } from '../order.ts';
+import type { GroupLayout, VNode } from '../order.ts';
+
+/** a sort key in tiers: groups with a pinned order (tier 0) ahead of the rest (tier 1) */
+export type SortKey = readonly [tier: number, value: number];
+export const byKey = (a: SortKey, b: SortKey): number => a[0] - b[0] || a[1] - b[1];
+/** the pinned key when `g` has a fixed order, else `value` in the second tier */
+export const keyOf = (g: string, value: number, pinned?: Map<string, number>): SortKey => {
+  const p = pinned?.get(g);
+  return p !== undefined ? [0, p] : [1, value];
+};
+
+/** the groups with a fixed place among their siblings, and that place */
+export function pinnedOrder(own: Map<string, GroupLayout>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [g, o] of own) {
+    if (o.fixedOrder !== undefined) {
+      out.set(g, o.fixedOrder);
+    }
+  }
+  return out;
+}
 
 /**
  * Each group's place among its siblings. Layers where two siblings meet vote
  * on their order; the mean relative position only breaks ties, because a group
  * alone in a short layer would otherwise jump ahead of the groups it follows.
  */
-export function groupRanks(layers: VNode[][]): Map<string, number> {
+export function groupRanks(layers: VNode[][], pinned?: Map<string, number>): Map<string, number> {
   // mean relative position: only the tie-break, since layers differ in size
   const sum = new Map<string, [number, number]>();
   // votes.get(a).get(b): layers where sibling a comes before sibling b
@@ -50,19 +70,22 @@ export function groupRanks(layers: VNode[][]): Map<string, number> {
     }
   }
   const left = [...mean.keys()].sort((a, b) => mean.get(a)! - mean.get(b)!);
-  const rank = new Map<string, number>();
+  const voted: string[] = [];
   while (left.length) {
     const i = Math.max(
       0,
       left.findIndex((g) => indeg.get(g) === 0),
     );
     const g = left.splice(i, 1)[0];
-    rank.set(g, rank.size);
+    voted.push(g);
     for (const b of after.get(g) ?? []) {
       indeg.set(b, indeg.get(b)! - 1);
     }
   }
-  return rank;
+  // pinned groups come first, in their pinned order; the rest follow the votes
+  const keyed = voted.map((g, i) => ({ g, key: keyOf(g, i, pinned) }));
+  keyed.sort((a, b) => byKey(a.key, b.key));
+  return new Map(keyed.map(({ g }, i) => [g, i]));
 }
 
 /**
@@ -79,7 +102,9 @@ export function enforceGroupBands(
   inset: { low: (g: string) => number; high: (g: string) => number },
   gap: number,
   sep: (a: VNode, b: VNode) => number,
-): void {
+  own: Map<string, GroupLayout> = new Map(),
+): Map<string, [number, number]> {
+  const spans = (g: string) => own.get(g)?.spansAllRanks === true;
   const all = layers.flat();
   // one pass: each group's members, path from the root, rank span and parent
   const info = new Map<string, { members: VNode[]; gPath: string[]; r0: number; r1: number }>();
@@ -96,7 +121,14 @@ export function enforceGroupBands(
   }
   const groups = [...info.keys()];
   if (!groups.length) {
-    return;
+    return new Map();
+  }
+  // a band across the whole diagram: every rank, members or not
+  for (const [g, x] of info) {
+    if (spans(g)) {
+      x.r0 = 0;
+      x.r1 = layers.length - 1;
+    }
   }
   // first and last index of each group in each layer
   const extent = layers.map((l) => {
@@ -114,7 +146,8 @@ export function enforceGroupBands(
     return m;
   });
   const margin = gap * 0.5 + 6;
-  const rank = groupRanks(layers);
+  const fixed = pinnedOrder(own);
+  const rank = groupRanks(layers, fixed);
   const L = (g: string) => `\0L${g}`;
   const R = (g: string) => `\0R${g}`;
 
@@ -148,12 +181,20 @@ export function enforceGroupBands(
       lo = Math.min(lo, u.pos - left);
       hi = Math.max(hi, u.pos + right);
     }
+    if (spans(g) && Number.isFinite(lo)) {
+      // a spanning band starts at its members, so its minimum thickness has a base to grow from
+      pos.set(L(g), lo);
+    }
     const mid = (lo + hi) / 2;
     // which side of g a non-member's block belongs on, when the order is fixed
     const fixedSide = (v: VNode): boolean | undefined => {
       const k = gPath.findIndex((p, i) => v.path[i] !== p);
       const other = v.path[k];
-      return other === undefined ? undefined : rank.get(other)! < rank.get(gPath[k])!;
+      if (other === undefined) {
+        // a node outside every group sits after the groups with a fixed place
+        return k === 0 && fixed.has(gPath[0]) ? false : undefined;
+      }
+      return rank.get(other)! < rank.get(gPath[k])!;
     };
     for (let r = r0; r <= r1; r++) {
       const l = layers[r];
@@ -187,6 +228,13 @@ export function enforceGroupBands(
       if (a < l.length) {
         add(R(g), l[a].id, l[a].oExt / 2 + margin);
       }
+    }
+  }
+
+  // a least thickness, such as a lane's header label needs
+  for (const [g, o] of own) {
+    if (o.minThickness !== undefined && info.has(g)) {
+      add(L(g), R(g), o.minThickness);
     }
   }
 
@@ -241,4 +289,12 @@ export function enforceGroupBands(
   for (const v of all) {
     v.pos = pos.get(v.id)!;
   }
+  // each spanning band's edges; a band nothing pushes from below has none there
+  const bands = new Map<string, [number, number]>();
+  for (const g of own.keys()) {
+    if (spans(g) && info.has(g)) {
+      bands.set(g, [pos.get(L(g))!, pos.get(R(g))!]);
+    }
+  }
+  return bands;
 }
