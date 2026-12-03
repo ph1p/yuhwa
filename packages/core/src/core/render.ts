@@ -16,6 +16,7 @@ import {
   richText,
   subInk,
   textLines,
+  bakeBaselines,
   tspans,
 } from './inline.ts';
 import { registry } from './plugin.ts';
@@ -193,7 +194,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   for (const hook of POST_RENDER) {
     svg = hook(svg, d, L);
   }
-  return svg;
+  return bakeBaselines(svg);
 }
 
 function renderPanel(

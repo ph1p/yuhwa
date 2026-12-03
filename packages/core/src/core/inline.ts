@@ -261,16 +261,41 @@ export const LINE_HEIGHT = 1.3;
 /** the line height of a block of label lines: its largest font size times `k` */
 export const lineHeight = (lines: string[], fs: number, k: number = LINE_HEIGHT): number => linesSize(lines, fs) * k;
 
-/**
- * Safari (WebKit) does not pass `dominant-baseline` from a `<text>` down to its
- * `<tspan>`s, so they fall back to the alphabetic baseline and sit too high.
- * Every tspan restates it as `inherit`.
- */
-const BASELINE = 'dominant-baseline="inherit"';
-
 /** one `<tspan>` per line at `x`, line `i` at `y(i)` */
 export const textLines = (lines: string[], x: number, y: (i: number) => number, body: (l: string) => string): string =>
-  lines.map((l, i) => `<tspan x="${f(x)}" y="${f(y(i))}" ${BASELINE}>${body(l)}</tspan>`).join('');
+  lines.map((l, i) => `<tspan x="${f(x)}" y="${f(y(i))}">${body(l)}</tspan>`).join('');
+
+/**
+ * How far below a line's middle its alphabetic baseline sits, per em. Close to
+ * where `dominant-baseline="central"` puts it (Inter's is 0.363em).
+ */
+export const CENTRAL_SHIFT = 0.35;
+
+const TEXT_EL = /<text\b([^>]*)>([\s\S]*?)<\/text>/g;
+const Y_ATTR = /(\s)y="(-?[\d.]+)"/;
+
+/**
+ * Renderers write `<text>` centred on its `y` with `dominant-baseline="central"`.
+ * Figma, Inkscape and Safari's tspans ignore that and draw on the alphabetic
+ * baseline, a third of a line too high. This bakes the shift into the `y` of
+ * the text and its line tspans so every viewer places it the same.
+ */
+export function bakeBaselines(svg: string): string {
+  return svg.replace(TEXT_EL, (whole, attrs: string, body: string) => {
+    if (!attrs.includes('dominant-baseline="central"')) {
+      return whole;
+    }
+    const fs = Number(/\sfont-size="([\d.]+)"/.exec(attrs)?.[1]);
+    if (!fs) {
+      return whole;
+    }
+    const shift = (tag: string) =>
+      tag.replace(Y_ATTR, (_, sp: string, y: string) => `${sp}y="${f(Number(y) + fs * CENTRAL_SHIFT)}"`);
+    const a = shift(attrs.replace(' dominant-baseline="central"', ''));
+    const b = body.replace(/<tspan\b[^>]*>/g, shift);
+    return `<text${a}>${b}</text>`;
+  });
+}
 
 /**
  * The inside of a `<text>`/`<tspan>` for a label line: escaped text when it
@@ -413,7 +438,7 @@ export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false)
   return segs
     .map((s) => {
       const c = segColor(s, col, theme, muted);
-      const a = [`fill="${c}"`, BASELINE];
+      const a = [`fill="${c}"`];
       if (s.size) {
         a.push(`font-size="${f(s.size)}"`);
       }

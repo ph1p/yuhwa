@@ -90,3 +90,10 @@ test('a mono font widens the label it measures', () => {
   const w = (src: string) => layout(parse(src)).nodes.get('a')!.w;
   assert.ok(w('a "a wide label here and more" [font: mono]') > w('a "a wide label here and more"'));
 });
+
+test('text baselines are baked into y, so viewers without dominant-baseline centre it', () => {
+  const { svg } = render('D -> B');
+  assert.doesNotMatch(svg, /dominant-baseline/);
+  // node is 48 high, font 14: middle 24 plus 0.35em
+  assert.match(svg, /<tspan x="48" y="28.9">D</);
+});
