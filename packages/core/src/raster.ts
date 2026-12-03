@@ -91,7 +91,7 @@ interface FontUsage {
   italic: boolean;
 }
 
-function fontUsage(svg: string): FontUsage {
+function fontUsage(svg: string, families: Set<string> = svgFamilies(svg)): FontUsage {
   const chars = new Set<number>();
   const text = svg.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '').match(/>[^<]+</g) ?? [];
   for (const t of text) {
@@ -107,7 +107,7 @@ function fontUsage(svg: string): FontUsage {
     }
   }
   const italic = svgProp(svg, 'font-style').some((v) => /^(?:italic|oblique)/.test(v));
-  return { families: svgFamilies(svg), chars, weights, italic };
+  return { families, chars, weights, italic };
 }
 
 /** a face's weight range: `400`, `100 900` (variable font) or `bold` */
@@ -384,16 +384,17 @@ export async function embedFonts(svg: string, fonts: 'page' | FontSource[] = 'pa
  * it uses. Text is measured when the diagram renders, and a font that has
  * not loaded yet is measured with its fallback. Resolves true when a font
  * finished loading that was not ready before: render again for exact boxes.
+ * `families` saves a scan when the caller already has `svgFamilies(svg)`.
  */
-export async function loadFonts(svg: string): Promise<boolean> {
+export async function loadFonts(svg: string, families?: Set<string>): Promise<boolean> {
   const fonts = typeof document === 'undefined' ? undefined : document.fonts;
   if (!fonts) {
     return false;
   }
-  const { families, chars, weights, italic } = fontUsage(svg);
+  const { families: named, chars, weights, italic } = fontUsage(svg, families);
   const text = String.fromCodePoint(...chars) || 'a';
   const specs: string[] = [];
-  for (const family of families) {
+  for (const family of named) {
     for (const w of weights) {
       for (const style of italic ? ['normal', 'italic'] : ['normal']) {
         specs.push(`${style} ${w} 16px ${cssString(family)}`);

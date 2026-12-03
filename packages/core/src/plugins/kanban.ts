@@ -39,11 +39,12 @@ import {
   nodeInk,
   parseInline,
   segsW,
+  startMeasure,
   tspans,
   serializeProps,
   splitTrailingProps,
 } from '../plugin.ts';
-import { slug } from './shared.ts';
+import { indentOf, slug } from './shared.ts';
 
 /** where a part sits in the body: its first line and one past its last non-blank line */
 interface Block {
@@ -78,7 +79,6 @@ function split(s: string): { text: string; props: Props } {
   return { text: text.trim(), props };
 }
 
-const indent = (l: string) => l.match(/^\s*/)![0].length;
 const skip = (l: string) => !l.trim();
 const CARD = /^[-*]\s+/;
 
@@ -93,7 +93,7 @@ function readLimit(v: string | undefined): number | undefined {
 
 function parseKanban(body: string[], _props: Props, warn: (i: number, msg: string) => void): Column[] {
   const cols: Column[] = [];
-  const base = Math.min(...body.filter((l) => !skip(l)).map(indent));
+  const base = Math.min(...body.filter((l) => !skip(l)).map(indentOf));
   let card: Card | undefined;
   let cardIndent = 0;
   let k = 0;
@@ -109,7 +109,7 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
       return;
     }
     const line = raw.trim();
-    const ind = indent(raw);
+    const ind = indentOf(raw);
     const prev = last;
     last = i;
     if (CARD.test(line)) {
@@ -203,7 +203,8 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
   const part = col ?? card;
   const lines = (b: Block) => body.slice(b.start, b.end);
   /** where a new card line in `c` goes, indented like its cards */
-  const cardPad = (c: Column) => ' '.repeat(c.cards[0] ? indent(body[c.cards[0].start]) : indent(body[c.start]) + 2);
+  const cardPad = (c: Column) =>
+    ' '.repeat(c.cards[0] ? indentOf(body[c.cards[0].start]) : indentOf(body[c.start]) + 2);
   /** body with `b` cut out and `add` put in at `at` (an index into the body before the cut) */
   const move = (b: Block, at: number, add = lines(b)) => {
     const out = [...body];
@@ -238,8 +239,8 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
           return null;
         }
         const pad = cardPad(to);
-        const from = indent(body[card.start]);
-        const add = lines(card).map((l) => (l.trim() ? pad + l.slice(Math.min(from, indent(l))) : l));
+        const from = indentOf(body[card.start]);
+        const add = lines(card).map((l) => (l.trim() ? pad + l.slice(Math.min(from, indentOf(l))) : l));
         return done(move(card, to.end, add), [ti, -1]);
       }
       const ok = key === 'text' || key === 'color' || (card ? CARD_KEYS : ['limit']).includes(key);
@@ -298,7 +299,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
     case 'add': {
       const out = [...body];
       if (edit.id === undefined) {
-        const pad = cols[0] ? indent(body[cols[0].start]) : 0;
+        const pad = cols[0] ? indentOf(body[cols[0].start]) : 0;
         out.splice(cols.length ? cols[cols.length - 1].end : body.length, 0, ' '.repeat(pad) + 'New column');
         return done(out, [cols.length]);
       }
@@ -321,12 +322,14 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const headH = fs * 2.4;
   const chipFs = fs * 0.76;
   const chipW = (c: Card['chips'][number]) => measure(c.text, chipFs, 600, c.mono || theme.mono) + chipFs * 1.1;
+  // card text is start-anchored: size the card for a fallback font too
+  const textM = startMeasure(measure);
   const cardSize = (k: Card) => {
     const chipsW = k.chips.reduce((a, c) => a + chipW(c) + fs * 0.35, 0);
     const w = Math.max(
-      segsW(parseInline(k.text), fs, theme.mono, measure, 500),
+      segsW(parseInline(k.text), fs, theme.mono, textM, 500),
       chipsW,
-      ...k.details.map((d) => segsW(parseInline(d), fs * 0.88, theme.mono, measure)),
+      ...k.details.map((d) => segsW(parseInline(d), fs * 0.88, theme.mono, textM)),
     );
     const h = pad * 1.7 + fs * 1.2 + (k.chips.length ? fs * 1.5 : 0) + k.details.length * fs * 1.25;
     return { w, h };
@@ -335,7 +338,7 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const badge = (c: Column) => (c.limit !== undefined ? `${c.cards.length}/${c.limit}` : `${c.cards.length}`);
   const colW = Math.max(
     fs * 11,
-    ...cols.map((c) => measure(c.title, fs, 700, theme.mono) + measure(badge(c), fs * 0.8, 600, theme.mono) + fs * 3.2),
+    ...cols.map((c) => textM(c.title, fs, 700, theme.mono) + measure(badge(c), fs * 0.8, 600, theme.mono) + fs * 3.2),
     ...sizes.flat().map((s) => s.w + pad * 2 + cpad * 2),
   );
   const at: number[] = [];
@@ -428,6 +431,7 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
 
 export const kanbanKind: PanelKind<Column[]> = {
   name: 'kanban',
+  aliases: { board: '' },
   guide:
     'a line at the outer indent is a column `Todo [color, limit: 3]`, `- text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
   layoutParts: 'a column by its title (lower case, `-` for spaces), else `c<n>`, adds room before it',

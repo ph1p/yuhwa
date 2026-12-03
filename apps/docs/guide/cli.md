@@ -107,6 +107,22 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 
 :::
 
+`--text`, or an `-o` path ending in `.txt`, draws the diagram with
+box-drawing characters instead: for a terminal, a commit message or a code
+comment. `--ascii` uses plain ASCII only. Nodes, groups, edges, labels and
+heads carry over; colours, icons and shapes do not. Sequence and treeview
+panels draw themselves; other panels leave a `[kind id: no text form]` line.
+
+```sh
+yuhwa render -e "user -> api: calls" --text
+```
+
+```text
+╭──────────╮ calls     ╭──────────╮
+│   user   │──────────▶│   api    │
+╰──────────╯           ╰──────────╯
+```
+
 From a Markdown file, `render` draws one block. `--block n` picks it,
 counting from 0. The default is the first block.
 

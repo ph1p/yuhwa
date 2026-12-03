@@ -34,6 +34,8 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'edge-color',
   'edge-width',
   'merge',
+  'look',
+  'lanes',
 ]);
 export const SETTING_NAMES: string[] = [...KNOWN_SETTINGS];
 
@@ -43,6 +45,8 @@ export const SETTING_VALUES: Record<string, string[]> = table({
   curve: ENUMS.curve,
   panels: ['row', 'column', 'grid', 'wrap'],
   merge: ENUMS.merge,
+  look: ['clean', 'sketch'],
+  lanes: ['on', 'off'],
 });
 /**
  * What a setting does, for hover, completion and the editor. Settings hold for
@@ -61,6 +65,9 @@ export const SETTING_HELP: Record<string, string> = table({
   merge: "edges that share a node and side join into one line there. A node's, group's or edge's `merge` overrides it",
   panels: 'how panels line up next to the graph: `row`, `column`, `grid` or `wrap`',
   'panel-gap': 'space between the graph and the panels, px',
+  look: '`sketch` draws lines and shapes as if by hand; text stays crisp. Default `clean`',
+  lanes:
+    "top-level groups become swimlanes: bands across the whole diagram, in the order they are declared. A group's `lane` prop overrides it",
 });
 
 /** Mermaid-style direction names are accepted too */

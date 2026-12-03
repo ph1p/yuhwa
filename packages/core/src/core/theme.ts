@@ -274,7 +274,26 @@ export const THEMES: Record<string, Theme> = table({
   },
 });
 
-export const THEME_NAMES: string[] = Object.keys(THEMES);
+/**
+ * Light/dark pairs: a theme name that stands for two themes and follows the
+ * reader's colour scheme. `render` draws both into one SVG (see
+ * `core/scheme.ts`); the browser runtime draws the side the reader is on.
+ */
+export interface Scheme {
+  light: string;
+  dark: string;
+}
+
+export const SCHEMES: Record<string, Scheme> = { auto: { light: 'paper', dark: 'midnight' } };
+
+/** registered theme names without the light/dark pairs: what `base:` and a panel's `theme:` take */
+export const PLAIN_THEMES: string[] = Object.keys(THEMES);
+/** every theme name `theme:` takes: the plain themes, then the light/dark pairs */
+export const THEME_NAMES: string[] = [...PLAIN_THEMES, ...Object.keys(SCHEMES)];
+
+/** The light/dark pair `name` stands for, unless the diagram defines a theme of that name. */
+export const getScheme = (name: string | undefined, custom?: Record<string, unknown>): Scheme | undefined =>
+  name && !custom?.[name] && Object.hasOwn(SCHEMES, name) ? SCHEMES[name] : undefined;
 
 /** a theme as plugins hand it in: `edge.ink` defaults to `edge.text` */
 export type ThemeInput = Omit<Theme, 'edge'> & { edge: Omit<Theme['edge'], 'ink'> & { ink?: string } };
@@ -285,7 +304,9 @@ export function registerTheme(input: ThemeInput): void {
   t.edge.ink ??= t.edge.text;
   THEMES[t.name] = t;
   if (!THEME_NAMES.includes(t.name)) {
-    THEME_NAMES.push(t.name);
+    PLAIN_THEMES.push(t.name);
+    // the light/dark pairs stay last
+    THEME_NAMES.splice(PLAIN_THEMES.length - 1, 0, t.name);
   }
 }
 
@@ -606,13 +627,18 @@ function customTheme(name: string, custom: Record<string, Record<string, string>
   const base =
     baseName && custom[baseName] && baseName !== name && !seen.includes(baseName)
       ? customTheme(baseName, custom, [...seen, name])
-      : (THEMES[baseName ?? 'paper'] ?? THEMES.paper);
+      : (THEMES[baseName ?? 'paper'] ?? THEMES[getScheme(baseName)?.light ?? 'paper'] ?? THEMES.paper);
   return createTheme(name, props, base);
 }
 
-/** the theme names a diagram can use: built-in and registered ones, plus its own */
+/** the theme names a diagram can use: built-in and registered ones, the light/dark pairs, plus its own */
 export const themeNames = (custom?: Record<string, unknown>): string[] => [
   ...new Set([...THEME_NAMES, ...Object.keys(custom ?? {})]),
+];
+
+/** `themeNames` without the light/dark pairs: what `base:` and a panel's `theme:` offer */
+export const plainThemeNames = (custom?: Record<string, unknown>): string[] => [
+  ...new Set([...PLAIN_THEMES, ...Object.keys(custom ?? {})]),
 ];
 
 /**
@@ -633,7 +659,8 @@ export function getTheme(name: string | undefined, custom?: Record<string, Recor
     }
     return t;
   }
-  return withLookups(THEMES[name ?? 'paper'] ?? THEMES.paper);
+  // a light/dark pair on its own draws its light side
+  return withLookups(THEMES[name ?? 'paper'] ?? THEMES[getScheme(name)?.light ?? 'paper'] ?? THEMES.paper);
 }
 
 function withLookups(t: Theme): Theme {

@@ -6,7 +6,7 @@
  */
 import '../setup.ts';
 import { SHAPES } from './shapes.ts';
-import { TONES, THEME_NAMES, THEME_KEYS } from './theme.ts';
+import { TONES, PLAIN_THEMES, THEME_KEYS, SCHEMES } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
@@ -15,6 +15,9 @@ import { registry, optionKind } from './plugin.ts';
 const list = (xs: Iterable<string>) => [...xs].join(', ');
 const code = (xs: Iterable<string>) => list([...xs].map((x) => '`' + x + '`'));
 const panels = [...registry.panels.values()];
+/** the light/dark pairs in words: `auto` follows light or dark mode (paper/midnight) */
+const schemes = () =>
+  list(Object.entries(SCHEMES).map(([n, s]) => `\`${n}\` follows light or dark mode (${s.light}/${s.dark})`));
 const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…' };
 
 const settings = list(
@@ -141,6 +144,10 @@ failed -> idle: reset [dashed]
   repeated shape of nodes instead of copying lines.
 - Group: \`group id "Label" .class [props] { ... }\`, may nest. \`group "Label" {\`
   gets a slug id. Edges connect nodes and panel ids (\`plan -> sales\`), never groups.
+- Swimlanes: \`[lane]\` on a top-level group, or \`lanes: on\` for every
+  top-level group, lays them out as bands across the whole diagram (rows with
+  \`direction: right\`, columns with \`direction: down\`) in declared order,
+  with a header strip. Nodes keep their ranks across lanes; groups may nest in a lane.
 - Props: \`[key: value, key: "a, b", flag]\`; a bare flag means true, a bare
   value names its key: \`[cylinder, amber, dashed]\`.
 - Props on their own lines: a \`key: value\` line indented under a node, edge,
@@ -163,7 +170,7 @@ failed -> idle: reset [dashed]
   props (${list(COLORS)}) take the same values and colour one part.
 - Shapes: ${list(SHAPES)}.
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
-- Themes: ${list(THEME_NAMES)}. Define one with \`theme brand [base: midnight, accent: orange]\`
+- Themes: ${list(PLAIN_THEMES)}; ${schemes()}. Define one with \`theme brand [base: midnight, accent: orange]\`
   or \`theme brand {\` and one \`key: value\` per line, then \`theme: brand\`.
   Keys: ${list(Object.keys(THEME_KEYS))}.
 

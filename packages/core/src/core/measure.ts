@@ -30,6 +30,25 @@ export const approxMeasure: Measure = (text, fontSize, weight, mono) => {
   return w * fontSize * (weight >= 600 ? 1.05 : 1);
 };
 
+/**
+ * how much wider than `approxMeasure` a fallback font may run: the estimate is
+ * tuned for Inter, but an SVG shown as `<img>` cannot load web fonts and falls
+ * back to a system face up to ~8% wider
+ */
+export const FALLBACK_SLACK = 1.08;
+
+/**
+ * the measure for start-anchored text that sizes its own box (a list, a card,
+ * the title frame): all of the estimate's error lands on the right edge there,
+ * so with the approximation it reserves the fallback font's extra width. A real
+ * measure (canvas, a loaded font) is returned unchanged.
+ */
+export function startMeasure(measure: Measure): Measure {
+  return measure === approxMeasure
+    ? (text, fontSize, weight, mono) => approxMeasure(text, fontSize, weight, mono) * FALLBACK_SLACK
+    : measure;
+}
+
 let canvasCtx: CanvasRenderingContext2D | null | undefined;
 
 /** Accurate measurement using a canvas when running in a browser. */

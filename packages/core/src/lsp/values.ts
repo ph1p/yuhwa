@@ -11,6 +11,7 @@ import {
   optionKind,
   THEME_KEYS,
   themeNames,
+  plainThemeNames,
   SHAPES,
   type Diagram,
   type Tok,
@@ -45,7 +46,7 @@ export function settingValues(key: string, d?: Diagram): string[] {
 /** values for a key of a `theme name { … }` definition */
 export function themeValues(key: string, d: Diagram): string[] {
   if (key === 'base') {
-    return themeNames(d.themes);
+    return plainThemeNames(d.themes);
   }
   const k = THEME_KEYS[key];
   if (!k) {
@@ -76,7 +77,7 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
     return ['false'];
   }
   if (panel && key === 'theme') {
-    return themeNames(d?.themes);
+    return plainThemeNames(d?.themes);
   }
   if (panel && key === 'border') {
     return ['none', ...TONES];

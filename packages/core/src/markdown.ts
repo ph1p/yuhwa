@@ -13,7 +13,7 @@
  * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
  */
-import { render } from './index.ts';
+import { render } from './api.ts';
 
 export interface MdBlock {
   index: number;

@@ -11,13 +11,14 @@
 import type { Measure } from './measure.ts';
 import type { Diagram, Box, Props, Layout, PanelHandle, PanelPart, PartEdit, PartChange, Point } from './types.ts';
 import type { InkColors } from './inline.ts';
-import { registerTheme, THEMES, THEME_NAMES, type Theme, type ThemeInput } from './theme.ts';
+import { registerTheme, THEMES, THEME_NAMES, PLAIN_THEMES, type Theme, type ThemeInput } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, ENUMS, BOOLS, NUMBERS } from './lint.ts';
 import { KNOWN_SETTINGS } from './settings.ts';
 import { PANELS, STATEMENTS, TRANSFORMS } from './registry.ts';
 import { SHAPE_KINDS, MARKER_KINDS, AFTER_LAYOUT, POST_RENDER, type ShapeKind, type MarkerKind } from './extend.ts';
 import { SHAPES, SHAPE_ALIASES, rectPath } from './shapes.ts';
 import { claim, clearOwners, guard } from './guard.ts';
+import { PANEL_ALIASES } from './foreign.ts';
 
 export type { ShapeKind, MarkerKind };
 
@@ -88,6 +89,11 @@ export interface PanelCtx {
    */
   offsets: Record<string, Point>;
   /**
+   * the content width the panel's `width` prop leaves inside the frame, when
+   * it has one: kinds that flow their content (rows, wrapped text) fit it
+   */
+  width?: number;
+  /**
    * unique per diagram and panel: prefix ids the panel defines (`<pattern
    * id>`, gradients) with it, so two diagrams on one page do not clash
    */
@@ -115,6 +121,12 @@ export function optionKind(
  */
 export interface PanelKind<P = any> {
   name: string;
+  /**
+   * other tools' names for this kind (`pie`, `fishbone`), each with the
+   * header props that make one (`[type: pie]`, or ''): a panel header with an
+   * unknown keyword that matches one is told to write this kind instead
+   */
+  aliases?: Record<string, string>;
   /** a short syntax example for docs and the guide */
   syntax?: string;
   /** the body lines in one short paragraph, for the AI guide (`yuhwa guide`); header props come from `options` */
@@ -149,6 +161,16 @@ export interface PanelKind<P = any> {
   editPart?(body: string[], edit: PartEdit, data: P): PartChange | null;
   /** names what `editPart({ op: 'add' })` adds at the top level, e.g. `column` */
   adds?: string;
+  /**
+   * the panel as lines of text, for `yuhwa render --format text|ascii`;
+   * `ascii` asks for ASCII characters only. Kinds without it get a placeholder line.
+   */
+  text?(data: P, opts: { ascii: boolean }): string[];
+  /**
+   * the body (dedented lines) laid out for reading, for the formatter; only
+   * whitespace may change. null leaves it as it is.
+   */
+  format?(body: string[], props: Props): string[] | null;
 }
 
 /**
@@ -327,7 +349,9 @@ let baseline: (() => void) | undefined;
 
 function snapshot(): () => void {
   const sets = [KNOWN_SETTINGS].map((s) => [s, [...s]] as const);
-  const maps = [PANELS, STATEMENTS, SHAPE_KINDS, MARKER_KINDS, registry.frames].map((m) => [m, [...m]] as const);
+  const maps = [PANELS, PANEL_ALIASES, STATEMENTS, SHAPE_KINDS, MARKER_KINDS, registry.frames].map(
+    (m) => [m, [...m]] as const,
+  );
   const lists = [
     TRANSFORMS,
     AFTER_LAYOUT,
@@ -338,6 +362,7 @@ function snapshot(): () => void {
     BOOLS,
     NUMBERS,
     THEME_NAMES,
+    PLAIN_THEMES,
     SHAPES,
     registry.rows,
     registry.decorations,
@@ -437,6 +462,12 @@ export function use(...plugins: YuhwaPlugin[]): void {
     );
     own('frame', w.frames, (f) => f.name, registry.frames);
     own('panel', w.panels, (pk) => pk.name, PANELS);
+    own(
+      'panel alias',
+      (p.panels ?? []).flatMap((pk) => Object.entries(pk.aliases ?? {}).map(([a, props]) => [a, pk.name, props])),
+      ([a]) => a,
+      ([, kind, props], a) => PANEL_ALIASES.set(a, `${kind} ID${props ? ` ${props}` : ''}`),
+    );
     own('statement', w.statements, (st) => st.keyword, STATEMENTS);
     own('marker', w.markers, (mk) => mk.name, MARKER_KINDS);
     own(

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { render, setPartTone } from '../src/index.ts';
 import { chartKind } from '../src/plugins/chart.ts';
 import { charts } from '../src/plugins/charts.ts';
-import { approxMeasure } from '../src/core/measure.ts';
+import { approxMeasure, FALLBACK_SLACK, startMeasure } from '../src/core/measure.ts';
 import { parseInline, segsW } from '../src/core/inline.ts';
 import { getTheme } from '../src/core/theme.ts';
 import type { PanelCtx, RowPaint } from '../src/core/plugin.ts';
@@ -95,4 +95,17 @@ test('browser frame pill falls back to the node fill when the background is none
   assert.deepEqual(r.diagnostics, []);
   const pill = r.svg.match(/<g class="frame">.*?<rect [^>]*>/)![0];
   assert.doesNotMatch(pill, /<rect [^>]*fill="none"/);
+});
+
+test('startMeasure reserves fallback-font room only for the approximation', () => {
+  const w = approxMeasure('Annotation text', 14, 400, false);
+  assert.equal(startMeasure(approxMeasure)('Annotation text', 14, 400, false), w * FALLBACK_SLACK);
+  const real = () => 42;
+  assert.equal(startMeasure(real), real);
+  // a title frame sized with the approximation holds the wider fallback font
+  const title = 'A fairly long diagram title that sets the frame width';
+  const svg = render(`title: ${title}\na -> b`).svg;
+  const width = Number(svg.match(/viewBox="[^ ]+ [^ ]+ ([\d.]+)/)![1]);
+  const size = getTheme('default').fontSize * 1.3;
+  assert.ok(width >= 48 + segsW(parseInline(title), size, false, approxMeasure, 650) * FALLBACK_SLACK);
 });

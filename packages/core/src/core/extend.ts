@@ -19,6 +19,8 @@ export interface ShapeKind {
   aliases?: string[];
   /** moves the label down (px) inside the outline, e.g. below a cylinder's lid */
   textOffset?: number;
+  /** corners of the box in text output (`--format text`); `none` draws no outline. Default `round` */
+  textCorners?: 'round' | 'square' | 'diamond' | 'none';
   /**
    * where an edge meets the outline on `side`; `t` in [-1, 1] slides along
    * that side. Defaults to the bounding box; `portOn` builds one for other

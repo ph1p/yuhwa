@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { dirname, join, resolve, basename, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { render, toSource, THEME_NAMES } from '../index.ts';
+import { render, renderText, toSource, THEME_NAMES } from '../index.ts';
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
@@ -22,7 +22,7 @@ import { svgToPng } from '../integrations/png.ts';
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
-  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png] [--html] [--png] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
+  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
   yuhwa check <file|-|source...> [-e source] [--json] [--strict] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|-|source> [-e source] [-o out.yu]
@@ -48,6 +48,8 @@ render   Render one diagram to SVG (stdout unless -o is given). From a
          (default 2). PNG needs the optional @resvg/resvg-js package and
          uses system fonts; --font adds a font file or folder (repeatable),
          --no-system-fonts uses only those, the same on every machine.
+         -o x.txt or --text draws the diagram with box-drawing characters,
+         --ascii with plain ASCII only, for terminals, commits and READMEs.
 check    Validate without rendering. --json prints machine-readable diagnostics.
          --strict fails on warnings too (exit code 1, \`ok: false\`).
          A .md/.mdx/.markdown file is checked block by block: every
@@ -147,9 +149,18 @@ function cmdRender(a: Args) {
     }
     ({ source, line: at } = b);
   }
+  const out = str(a.out);
+  if (a.text || a.ascii || /\.txt$/i.test(out ?? '')) {
+    const t = renderText(source, { ...fileOpts(file), ascii: !!a.ascii });
+    printDiagnostics(file, offsetLines(t.diagnostics, at));
+    writeOut(out, t.text + '\n');
+    if (!passes(t.diagnostics)) {
+      process.exitCode = 1;
+    }
+    return;
+  }
   const r = renderAs(a, file, source);
   printDiagnostics(file, offsetLines(r.diagnostics, at));
-  const out = str(a.out);
   const kind = a.html || /\.html?$/i.test(out ?? '') ? 'html' : a.png || /\.png$/i.test(out ?? '') ? 'png' : 'svg';
   if (kind === 'png') {
     writeOut(
@@ -296,7 +307,7 @@ function cmdLint(a: Args) {
     return offsetLines([...r.diagnostics, ...(r.format === 'yuhwa' ? tidy(source, r.diagram) : [])], at);
   };
   perFile(a, 'lint', (file) => {
-    let diagnostics: { line: number; message: string; severity: string; block?: number }[];
+    let diagnostics: { line: number; message: string; severity: string; code?: string; block?: number }[];
     let fixed = false;
     const source = readInput(file);
     // where an unformatted file or block gets its warning
@@ -319,7 +330,12 @@ function cmdLint(a: Args) {
         fixed = true;
       } else {
         for (const at of unformatted) {
-          diagnostics.push({ ...at, message: 'Not formatted: run yuhwa lint --fix', severity: 'warning' });
+          diagnostics.push({
+            ...at,
+            message: 'Not formatted: run yuhwa lint --fix',
+            severity: 'warning',
+            code: 'unformatted',
+          });
         }
       }
     }

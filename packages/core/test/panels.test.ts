@@ -390,3 +390,32 @@ describe('git: commit part ids', () => {
     assert.deepEqual(ids('git g {\n  commit "x"\n  commit "y" [id: c1]\n}'), ['c1-2', 'c1']);
   });
 });
+
+test('panels skip #, %% and // comment lines alike', () => {
+  const bodies: Record<string, string> = {
+    sankey: 'A -> B: 3',
+    venn: 'A: x',
+    treemap: 'A: 3',
+    packet: '0-7: Byte',
+    ishikawa: 'Problem\n  Cause',
+    chart: 'A: 3',
+    'chart [type: radar]': 'axes: a, b, c\nS: 1, 2, 3',
+    gantt: 'Task: 2024-01-01, 3d',
+    timeline: '2024: Launch',
+  };
+  for (const [head, body] of Object.entries(bodies)) {
+    const [kind, props = ''] = head.split(/ (.*)/);
+    const plain = parse(`${kind} p ${props} {\n${body}\n}\n`);
+    assert.deepEqual(plain.diagnostics, [], kind);
+    const commented = parse(`${kind} p ${props} {\n# hash\n%% mermaid\n// slashes\n${body}\n}\n`);
+    // the parser itself still flags `#` (comments start with //): only the panel's own warnings count
+    assert.deepEqual(
+      commented.diagnostics.filter((x) => x.message.startsWith(`${kind}:`)),
+      [],
+      kind,
+    );
+    // line numbers shift by the three comment lines
+    const noLines = (d: unknown) => JSON.stringify(d, (k, v) => (k === 'line' ? undefined : v));
+    assert.equal(noLines(commented.panels[0].data), noLines(plain.panels[0].data), kind);
+  }
+});

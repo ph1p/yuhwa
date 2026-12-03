@@ -50,7 +50,8 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     expanded: 0,
     tooDeep: new Set(),
     lastDecl: null,
-    warn: (line, message, severity = 'warning') => d.diagnostics.push({ line: line + 1, message, severity }),
+    warn: (line, message, severity = 'warning') =>
+      d.diagnostics.push({ line: line + 1, message, severity, code: severity === 'error' ? 'syntax' : 'parse' }),
     step: (raw, li, done, scope) => step(p, raw, li, done, scope),
     statement: (raw, li) => statement(p, raw, li),
     parse,

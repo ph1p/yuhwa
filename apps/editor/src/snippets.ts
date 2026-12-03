@@ -160,6 +160,119 @@ export const SNIPPETS: Snippet[] = [
     - Ship 1.0
 }`,
   },
+  {
+    label: 'Radar chart',
+    group: 'Panels',
+    id: 'skills',
+    text: `chart {id} "Team skills" [type: radar, max: 5] {
+  axes: Design, Frontend, Backend, Ops, Data
+  Alice [blue]: 5, 4, 2, 3, 2
+  Bob: 2, 3, 5, 4, 4
+}`,
+  },
+  {
+    label: 'Packet',
+    group: 'Panels',
+    id: 'udp',
+    text: `packet {id} "UDP header" {
+  0-15: Source port
+  16-31: Destination port
+  +16: Length
+  +16 [amber]: Checksum
+  64-95: Data
+}`,
+  },
+  {
+    label: 'Treemap',
+    group: 'Panels',
+    id: 'disk',
+    text: `treemap {id} "Disk usage" [unit: " GB"] {
+  Code
+    src: 120
+    tests: 40
+  Media
+    Photos: 300
+    Video: 520
+  Other: 30
+}`,
+  },
+  {
+    label: 'Sankey',
+    group: 'Panels',
+    id: 'flows',
+    text: `sankey {id} "Flows" {
+  Income -> Budget: 100
+  Budget -> Rent: 40
+  Budget -> Food: 25
+  Budget -> Savings: 35
+}`,
+  },
+  {
+    label: 'Venn',
+    group: 'Panels',
+    id: 'sets',
+    text: `venn {id} "Overlap" {
+  A: only A
+  B: only B
+  A & B: both
+}`,
+  },
+  {
+    label: 'Fishbone',
+    group: 'Panels',
+    id: 'why',
+    text: `ishikawa {id} "Why" {
+  Slow checkout
+    People
+      No on-call owner
+    Process
+      Manual deploys
+    Tools
+      Old database driver
+}`,
+  },
+  {
+    label: 'Railroad',
+    group: 'Panels',
+    id: 'grammar',
+    text: `railroad {id} "Grammar" {
+  number = [ "-" ] , digit , { digit } ;
+  digit = "0" | "1" | "2" | "3" ;
+}`,
+  },
+  {
+    label: 'Wardley map',
+    group: 'Panels',
+    id: 'tea',
+    text: `wardley {id} "Tea shop" {
+  anchor Customer [0.95, 0.63]
+  component Cup of Tea [0.79, 0.61]
+  component Kettle [0.43, 0.35]
+  component Power [0.1, 0.75]
+  Customer -> Cup of Tea
+  Cup of Tea -> Kettle
+  Kettle -> Power
+  evolve Kettle 0.62
+}`,
+  },
+  {
+    label: 'Cynefin',
+    group: 'Panels',
+    id: 'cynefin',
+    text: `cynefin {id} "Incident response" {
+  complex
+    "Investigate root cause"
+  complicated
+    "Analyze performance data"
+  clear
+    "Restart service"
+  chaotic
+    "Page on-call"
+  confusion
+    "Unknown failure mode"
+  chaotic --> complex : "Stabilised"
+}`,
+  },
   { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',
@@ -170,6 +283,14 @@ export const SNIPPETS: Snippet[] = [
   {id}_b "Second"
 }
 {id}_a -> {id}_b`,
+  },
+  {
+    label: 'Swimlane',
+    group: 'Graph',
+    id: 'lane',
+    text: `group {id} "New lane" [lane] {
+  {id}_a "First"
+}`,
   },
   { label: 'Class (shared style)', group: 'Graph', id: 'style', text: `.{id} [color: teal, shape: pill]` },
   { label: 'Variable', group: 'Graph', id: 'color', text: `\${id}: teal` },

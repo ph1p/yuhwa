@@ -181,7 +181,7 @@
           }
         },
         {
-          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|treeview)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[|$)",
+          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|treeview|packet|treemap|sankey|venn|ishikawa|railroad|wardley|cynefin)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[|$)",
           "captures": {
             "1": {
               "name": "keyword.control.panel.yuhwa"
@@ -189,7 +189,7 @@
           }
         },
         {
-          "match": "^\\s*(title|subtitle|theme|accent|direction|curve|gap|rank-gap|max-width|font|font-size|background|padding|shadow|radius|stroke-width|shape|grid|panels|panel-gap|wrap|edge-color|edge-width|merge|legend|footer)\\s*(:)(?:\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?))?(?=\\s*(?:\\s//.*)?$)",
+          "match": "^\\s*(title|subtitle|theme|accent|direction|curve|gap|rank-gap|max-width|font|font-size|background|padding|shadow|radius|stroke-width|shape|grid|panels|panel-gap|wrap|edge-color|edge-width|merge|legend|footer|look|lanes)\\s*(:)(?:\\s*((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?))?(?=\\s*(?:\\s//.*)?$)",
           "captures": {
             "1": {
               "name": "support.type.property-name.setting.yuhwa"

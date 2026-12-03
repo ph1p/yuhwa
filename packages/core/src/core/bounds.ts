@@ -13,7 +13,7 @@ import type {
   Point,
 } from './types.ts';
 import { bool, type Theme } from './theme.ts';
-import type { Measure } from './measure.ts';
+import { startMeasure, type Measure } from './measure.ts';
 import {
   effectiveProps,
   panelTheme,
@@ -145,9 +145,16 @@ function fitGroupHead(
   return { lines: wrapped, header: GROUP_HEADER + grow, lineHeight: head.lineHeight };
 }
 
-export function layoutGroups(d: Diagram, nodes: Map<string, LaidNode>, theme: Theme, measure: Measure): LaidGroup[] {
+/** group boxes round their members; `skip` leaves out groups laid out another way (lanes) */
+export function layoutGroups(
+  d: Diagram,
+  nodes: Map<string, LaidNode>,
+  theme: Theme,
+  measure: Measure,
+  skip: (g: string) => boolean = () => false,
+): LaidGroup[] {
   const depth = (id: string) => groupPath(d, id).length;
-  const ids = [...d.groups.keys()].sort((a, b) => depth(b) - depth(a));
+  const ids = [...d.groups.keys()].filter((g) => !skip(g)).sort((a, b) => depth(b) - depth(a));
   const boxes = new Map<string, Box>();
   const out: LaidGroup[] = [];
   for (const gid of ids) {
@@ -239,14 +246,13 @@ export function computeBounds(
   const head = titleBlock(d, theme);
   if (head) {
     y0 -= head.h;
+    // the title is start-anchored: the frame holds a fallback font too
+    const tm = startMeasure(measure);
     if (d.settings.title) {
-      x1 = Math.max(
-        x1,
-        x0 + pad + segsW(parseInline(d.settings.title), head.titleSize, theme.mono, measure, 650) + pad,
-      );
+      x1 = Math.max(x1, x0 + pad + segsW(parseInline(d.settings.title), head.titleSize, theme.mono, tm, 650) + pad);
     }
     if (d.settings.subtitle) {
-      x1 = Math.max(x1, x0 + pad + segsW(parseInline(d.settings.subtitle), head.subSize, theme.mono, measure) + pad);
+      x1 = Math.max(x1, x0 + pad + segsW(parseInline(d.settings.subtitle), head.subSize, theme.mono, tm) + pad);
     }
   }
   // plugin decorations (footers, …) stack below the diagram and above the title
@@ -288,7 +294,9 @@ export const panelHead = (label: string | undefined, fs: number): number => (lab
 /** what a panel plugin gets in `measure`, `render` and `handles` */
 export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: Theme, measure: Measure): PanelCtx {
   // `font-size` on a panel scales all of its text
-  return { theme, measure, fs: posNum(decl.props['font-size']) ?? theme.fontSize, props: decl.props, offsets };
+  const fs = posNum(decl.props['font-size']) ?? theme.fontSize;
+  const w = posNum(decl.props.width);
+  return { theme, measure, fs, props: decl.props, offsets, width: w && Math.max(0, w - PANEL_PAD * 2) };
 }
 
 /**

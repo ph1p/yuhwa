@@ -8,6 +8,7 @@ side (see [Combining diagrams](../guide/panels)).
 | type                     | keyword    | good for                                                   |
 | ------------------------ | ---------- | ---------------------------------------------------------- |
 | [Flowchart](./flowchart) | none       | flows, architecture, state machines, data models           |
+| [Swimlane](./swimlane)   | none       | who does which step: teams, roles or systems in lanes      |
 | [Sequence](./sequence)   | `sequence` | who talks to whom, in what order                           |
 | [Timeline](./timeline)   | `timeline` | roadmaps, release history, the hours of an incident        |
 | [Chart](./chart)         | `chart`    | bar, column, line, pie and donut charts                    |
@@ -17,6 +18,14 @@ side (see [Combining diagrams](../guide/panels)).
 | [Gantt](./gantt)         | `gantt`    | plans with dates, dependencies and milestones              |
 | [Quadrant](./quadrant)   | `quadrant` | priorities, effort against value, a tech radar             |
 | [Kanban](./kanban)       | `kanban`   | boards with columns, cards and WIP limits                  |
+| [Packet](./packet)       | `packet`   | protocol headers and bit fields                            |
+| [Treemap](./treemap)     | `treemap`  | nested sizes: disk usage, budgets, bundle size             |
+| [Sankey](./sankey)       | `sankey`   | flows and their volumes: energy, traffic, money            |
+| [Venn](./venn)           | `venn`     | overlapping sets, one to four                              |
+| [Ishikawa](./ishikawa)   | `ishikawa` | cause and effect, root cause analysis                      |
+| [Railroad](./railroad)   | `railroad` | grammar rules: EBNF, ABNF and PEG                          |
+| [Wardley map](./wardley) | `wardley`  | value chains against evolution                             |
+| [Cynefin](./cynefin)     | `cynefin`  | sorting problems into the five Cynefin domains             |
 
 A panel starts with its keyword, an id, an optional title and props, and its
 body goes between `{` and a line that is only `}`:

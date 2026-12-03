@@ -25,6 +25,7 @@ import {
   walk,
 } from './parse.ts';
 import { EMOJI, fileIcon, glyph, QUIET_FOLDERS } from './icons.ts';
+import { pick } from '../shared.ts';
 
 interface Row {
   node: TreeEntry;
@@ -68,8 +69,6 @@ export function entryParts(nodes: TreeEntry[]): string[] {
 
 const num = (v: string | undefined) => (v !== undefined && /^\d+(\.\d+)?$/.test(v) ? Number(v) : undefined);
 const on = (v: string | undefined) => v !== undefined && v !== 'false';
-const pick = <T extends string>(v: string | undefined, values: readonly T[], fallback: T): T =>
-  values.includes(v as T) ? (v as T) : fallback;
 const colorProp = (v: string | undefined) => (v && isSafeCss(v) ? v : undefined);
 const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 

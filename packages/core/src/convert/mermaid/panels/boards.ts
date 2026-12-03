@@ -13,6 +13,7 @@ import {
   pv,
 } from '../util.ts';
 import { table } from '../../../core/guard.ts';
+import { indentTree } from '../../../plugins/shared.ts';
 import { chartLabel, pushDetails, readStatements, SECTION_RE, type TitleState, withOptions } from './common.ts';
 
 // ---------------------------------------------------------------- timeline
@@ -129,7 +130,7 @@ function mindNode(text: string, ctx: Ctx, line: number): { text: string; shape?:
 export const mindmap: Converter = (lines, ctx) => {
   const body: string[] = [];
   // indents of the open ancestors of the current line
-  const ancestors: number[] = [];
+  const ancestors = indentTree();
   let roots = 0;
   for (const l of lines) {
     if (common(l, ctx)) {
@@ -139,11 +140,7 @@ export const mindmap: Converter = (lines, ctx) => {
       ctx.warnOnce('icon', l.line, 'mindmap icons (::icon) are skipped');
       continue;
     }
-    while (ancestors.length && ancestors[ancestors.length - 1] >= l.indent) {
-      ancestors.pop();
-    }
-    const depth = ancestors.length;
-    ancestors.push(l.indent);
+    const depth = ancestors.enter(l.indent);
     if (depth === 0 && roots++) {
       ctx.warn(l.line, 'a mindmap has one root; this node starts a second tree');
     }

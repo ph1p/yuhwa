@@ -40,6 +40,7 @@
  * The panel's `edge-color` and `edge-width` draw the guide lines, and
  * `radius` also rounds the highlight.
  */
+import { treeText } from './treeview/text.ts';
 import type { YuhwaPlugin, PanelKind } from '../plugin.ts';
 import { isFolder, parseTreeview, readStatus, STATUSES, TREE_ICONS, type TreeEntry, walk } from './treeview/parse.ts';
 import { COUNTS, entryParts, ICONS, LINES, MARKS, measureTreeview, renderTreeview, SORTS } from './treeview/render.ts';
@@ -50,6 +51,7 @@ export type { TreeEntry } from './treeview/parse.ts';
 
 export const treeviewKind: PanelKind<TreeEntry[]> = {
   name: 'treeview',
+  aliases: { tree: '', filetree: '' },
   guide:
     'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of `tree` output are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` or `name  # note` adds a note. Trailing props: a colour, `icon: ' +
     TREE_ICONS.join('|') +
@@ -139,6 +141,7 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
   },
   editPart: editTreeview,
   adds: 'entry',
+  text: treeText,
 };
 
 export const treeview: YuhwaPlugin = {

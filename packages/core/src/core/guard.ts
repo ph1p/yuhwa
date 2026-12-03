@@ -30,7 +30,7 @@ export type Report<A extends any[] = any[]> = (message: string, args: A) => void
 /** the default: an error on the diagram being processed, once per message */
 const toSink: Report = (message) => {
   if (sink && !sink.some((d) => d.message === message)) {
-    sink.push({ line: 1, message, severity: 'error' });
+    sink.push({ line: 1, message, severity: 'error', code: 'limit' });
   }
 };
 

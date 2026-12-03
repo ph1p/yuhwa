@@ -12,6 +12,24 @@
 import { classDiagram, erDiagram } from './mermaid/class.ts';
 import { gantt, git, journey, kanban, mindmap, pie, quadrant, sequence, timeline, xychart } from './mermaid/panels.ts';
 import { state } from './mermaid/state.ts';
+import { packet } from './mermaid/panels/packet.ts';
+import { treemap } from './mermaid/panels/treemap.ts';
+import { sankey } from './mermaid/panels/sankey.ts';
+import { venn } from './mermaid/panels/venn.ts';
+import { ishikawa } from './mermaid/panels/ishikawa.ts';
+import { railroad } from './mermaid/panels/railroad.ts';
+import { wardley } from './mermaid/panels/wardley.ts';
+import { cynefin } from './mermaid/panels/cynefin.ts';
+import { radar } from './mermaid/panels/radar.ts';
+import { treeView } from './mermaid/panels/treeview.ts';
+import { swimlane } from './mermaid/swimlane.ts';
+import { eventmodeling } from './mermaid/eventmodeling.ts';
+import { architecture } from './mermaid/architecture.ts';
+import { block } from './mermaid/block.ts';
+import { c4, c4Dynamic } from './mermaid/c4.ts';
+import { requirement } from './mermaid/requirement.ts';
+import { usecase } from './mermaid/usecase.ts';
+import { agentflow } from './mermaid/agentflow.ts';
 import type { Converter } from './mermaid/util.ts';
 import { table } from '../core/guard.ts';
 import { bodyLines, frontMatterLines, frontMatterTitle, HEADER_RE, stripComment } from './mermaid/lines.ts';
@@ -22,13 +40,15 @@ export interface ConvertResult {
   warnings: { line: number; message: string }[];
 }
 
-/** Mermaid diagram keywords yuhwa converts, besides flowcharts */
+/**
+ * Mermaid diagram keywords yuhwa converts, besides flowcharts. A `-beta`
+ * suffix is dropped before the lookup, so `packet` and `packet-beta` are one key.
+ */
 const CONVERTERS: Record<string, Converter> = table({
   sequenceDiagram: sequence,
   timeline,
   gitGraph: git,
   pie,
-  'xychart-beta': xychart,
   xychart,
   journey,
   mindmap,
@@ -36,15 +56,49 @@ const CONVERTERS: Record<string, Converter> = table({
   quadrantChart: quadrant,
   kanban,
   stateDiagram: state,
-  'stateDiagram-v2': state,
   classDiagram,
-  'classDiagram-v2': classDiagram,
   erDiagram,
+  packet,
+  treemap,
+  sankey,
+  venn,
+  ishikawa,
+  railroad,
+  wardley,
+  cynefin,
+  radar,
+  treeView,
+  swimlane,
+  eventmodeling,
+  architecture,
+  block,
+  C4Context: c4,
+  C4Container: c4,
+  C4Component: c4,
+  C4Dynamic: c4Dynamic,
+  C4Deployment: c4,
+  requirementDiagram: requirement,
+  usecase,
+  agentflow,
 });
 
+/** other spellings of a keyword (after `-beta` is dropped); the converter still sees the keyword as written */
+const ALIASES: Record<string, string> = table({
+  'stateDiagram-v2': 'stateDiagram',
+  'classDiagram-v2': 'classDiagram',
+  'railroad-ebnf': 'railroad',
+  'railroad-abnf': 'railroad',
+  'railroad-peg': 'railroad',
+});
+
+/** the CONVERTERS key for a diagram keyword */
+function converterKey(keyword: string): string {
+  const base = keyword.replace(/-beta$/, '');
+  return ALIASES[base] ?? base;
+}
+
 /** Mermaid diagram keywords with no yuhwa equivalent */
-const UNSUPPORTED =
-  /^(requirementDiagram|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|sankey(?:-beta)?|block(?:-beta)?|architecture(?:-beta)?|packet(?:-beta)?|radar(?:-beta)?|treemap(?:-beta)?|zenuml)$/;
+const UNSUPPORTED = /^(zenuml)$/;
 
 /** index of the first line that is not blank, a `%%` comment or front matter */
 function firstStatementIndex(lines: string[]): number {
@@ -62,7 +116,7 @@ function firstStatementIndex(lines: string[]): number {
  * alone (plus Mermaid's own header words), so a yuhwa `timeline plan "Roadmap" {`
  * panel or a `pie -> chart` edge is not mistaken for Mermaid.
  */
-function mermaidHeader(source: string): { type: string; rest: string; index: number } | undefined {
+function mermaidHeader(source: string): { type: string; keyword: string; rest: string; index: number } | undefined {
   const lines = source.split('\n');
   const index = firstStatementIndex(lines);
   if (index < 0) {
@@ -72,7 +126,8 @@ function mermaidHeader(source: string): { type: string; rest: string; index: num
   if (!m) {
     return undefined;
   }
-  const [, type, rest] = m;
+  const [, keyword, rest] = m;
+  const type = converterKey(keyword);
   if (!(type in CONVERTERS) && !UNSUPPORTED.test(type)) {
     return undefined;
   }
@@ -83,7 +138,7 @@ function mermaidHeader(source: string): { type: string; rest: string; index: num
   if ((!quoted && /"/.test(rest)) || /[{]|->|=>|\.\.>|^\s*[,:.[]/.test(rest)) {
     return undefined;
   }
-  return { type, rest, index };
+  return { type, keyword, rest, index };
 }
 
 /** true when the source is Mermaid that yuhwa converts (a flowchart or one of the types above) */
@@ -100,7 +155,7 @@ export function isMermaid(source: string): boolean {
 /** The Mermaid diagram type when the source starts with one yuhwa does not convert. */
 export function isOtherMermaid(source: string): string | undefined {
   const h = mermaidHeader(source);
-  return h && !(h.type in CONVERTERS) ? h.type : undefined;
+  return h && !(h.type in CONVERTERS) ? h.keyword : undefined;
 }
 
 /** Converts Mermaid source to yuhwa: flowcharts here, every other type through `CONVERTERS`. */
@@ -116,6 +171,7 @@ export function fromMermaid(source: string): ConvertResult {
   const warnedKeys = new Set<string>();
   const out = convert(bodyLines(raw, header.index + 1), {
     header: stripComment(header.rest).trim(),
+    type: header.keyword,
     title: frontMatterTitle(raw),
     warn: (line, message) => warnings.push({ line, message }),
     warnOnce(key, line, message) {

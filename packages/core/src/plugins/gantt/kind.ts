@@ -6,6 +6,7 @@ import { ganttHandles, measureGantt, renderGantt } from './render.ts';
 
 export const ganttKind: PanelKind<Gantt> = {
   name: 'gantt',
+  aliases: { roadmap: '' },
   guide:
     '`id "Label" [color, done, active, crit, milestone, progress: 60%, owner: ana]: start, length`. start: a date or `after a b` (empty: after the task above); length: 3h, 5d, 2w or an end date. `--- Section [color] ---` groups rows.',
   layoutParts: 'a task id adds room above its row',

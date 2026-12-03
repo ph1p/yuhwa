@@ -1,6 +1,7 @@
 /** The treeview body: entries, their props and `match` rules, read into a tree. */
 import type { Props } from '../../plugin.ts';
 import { isSafeCss, parseProps } from '../../plugin.ts';
+import { indentTree } from '../shared.ts';
 import { compileGlob, type Glob } from './glob.ts';
 
 export interface TreeEntry {
@@ -132,7 +133,7 @@ const MAX_DEPTH = 100;
 
 export function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: string) => void): TreeEntry[] {
   const roots: TreeEntry[] = [];
-  const stack: { indent: number; node: TreeEntry }[] = [];
+  const tree = indentTree<TreeEntry>();
   const rules: Rule[] = [];
   let tooDeep = false;
   body.forEach((raw, i) => {
@@ -205,20 +206,18 @@ export function parseTreeview(body: string[], _props: unknown, warn: (i: number,
     if (propSpan) {
       node.propSpan = propSpan;
     }
-    while (stack.length && stack[stack.length - 1].indent >= indent) {
-      stack.pop();
-    }
+    let parent = tree.parent(indent);
     // the tree is walked recursively: past MAX_DEPTH an entry stays at the deepest level
-    if (stack.length >= MAX_DEPTH) {
+    if (tree.depth >= MAX_DEPTH) {
       if (!tooDeep) {
         warn(i, `treeview: entries nest at most ${MAX_DEPTH} levels deep`);
       }
       tooDeep = true;
-      stack.length = MAX_DEPTH - 1;
+      parent = tree.cut(MAX_DEPTH - 1);
     }
-    node.depth = stack.length;
-    (stack.length ? stack[stack.length - 1].node.children : roots).push(node);
-    stack.push({ indent, node });
+    node.depth = tree.depth;
+    (parent ? parent.children : roots).push(node);
+    tree.push(indent, node);
   });
 
   const resolve = (list: TreeEntry[], dir: string) => {

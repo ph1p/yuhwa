@@ -1,6 +1,7 @@
 /** The gantt body: dates, lengths, sections and tasks, read into a schedule. */
 import type { Props } from '../../plugin.ts';
 import { parseProps, splitTrailingProps } from '../../plugin.ts';
+import { isComment } from '../shared.ts';
 
 export const DAY = 86_400_000;
 /** the largest |ms| a JS Date can hold */
@@ -83,7 +84,7 @@ export function parseGantt(body: string[], _props: Props, warn: (i: number, msg:
   const sectionTones: (string | undefined)[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) {
+    if (!line || isComment(line)) {
       return;
     }
     const sec = line.match(SECTION_RE);
@@ -251,7 +252,7 @@ export function taskLines(body: string[]): number[] {
   const out: number[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (line && !/^(\/\/|#)/.test(line) && !SECTION_RE.test(line) && TASK_RE.test(splitTrailingProps(line)[0])) {
+    if (line && !isComment(line) && !SECTION_RE.test(line) && TASK_RE.test(splitTrailingProps(line)[0])) {
       out.push(i);
     }
   });

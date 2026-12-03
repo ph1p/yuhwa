@@ -467,3 +467,11 @@ test('hover on a spacing setting says what it spaces and what a group overrides'
   assert.match(v, /between columns/);
   assert.match(v, /group's `gap`/);
 });
+
+test('completes the lanes setting and the lane group prop', () => {
+  const s = svc();
+  assert.ok(labels(s.completion('lan', { line: 0, character: 3 })).includes('lanes'));
+  assert.deepEqual(labels(s.completion('lanes: ', { line: 0, character: 7 })).sort(), ['off', 'on']);
+  const group = labels(s.completion('group a "A" [', { line: 0, character: 13 }));
+  assert.ok(group.includes('lane'), group.join());
+});

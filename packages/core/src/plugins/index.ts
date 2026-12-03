@@ -20,6 +20,14 @@ import { gantt } from './gantt.ts';
 import { quadrant } from './quadrant.ts';
 import { kanban } from './kanban.ts';
 import { treeview } from './treeview.ts';
+import { packet } from './packet.ts';
+import { treemap } from './treemap.ts';
+import { sankey } from './sankey.ts';
+import { venn } from './venn.ts';
+import { ishikawa } from './ishikawa.ts';
+import { railroad } from './railroad.ts';
+import { wardley } from './wardley.ts';
+import { cynefin } from './cynefin.ts';
 
 export {
   shapes,
@@ -39,6 +47,14 @@ export {
   quadrant,
   kanban,
   treeview,
+  packet,
+  treemap,
+  sankey,
+  venn,
+  ishikawa,
+  railroad,
+  wardley,
+  cynefin,
 };
 
 export const builtins: YuhwaPlugin[] = [
@@ -59,4 +75,12 @@ export const builtins: YuhwaPlugin[] = [
   quadrant,
   kanban,
   treeview,
+  packet,
+  treemap,
+  sankey,
+  venn,
+  ishikawa,
+  railroad,
+  wardley,
+  cynefin,
 ];

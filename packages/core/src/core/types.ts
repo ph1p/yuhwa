@@ -19,12 +19,37 @@ export interface Box {
   h: number;
 }
 
+/**
+ * What kind of problem a diagnostic reports. Stable across releases, so tools
+ * can filter or count findings without matching message text:
+ *
+ * - `syntax`: the parser could not read a line (an error)
+ * - `parse`: the parser read a line but dropped or doubted part of it
+ * - `lint`: an unknown prop, setting or value
+ * - `layout`: a layout request that cannot be met
+ * - `limit`: an input limit was hit, so part of the diagram was cut
+ * - `convert`: Mermaid or JSON input that did not carry over
+ * - `unsupported-diagram`: a Mermaid diagram type yuhwa cannot draw
+ * - `unformatted`: `yuhwa lint` found the file unformatted
+ *
+ * `yuhwa lint` findings (`tidy`) carry their own codes, such as `unused-class`.
+ */
+export type DiagnosticCode =
+  | 'syntax'
+  | 'parse'
+  | 'lint'
+  | 'layout'
+  | 'limit'
+  | 'convert'
+  | 'unsupported-diagram'
+  | 'unformatted';
+
 export interface Diagnostic {
   line: number; // 1-based
   message: string;
   severity: 'error' | 'warning';
-  /** stable id for a finding kind, e.g. `unused-class` from `yuhwa lint` */
-  code?: string;
+  /** stable id for the finding kind: a `DiagnosticCode`, or a `yuhwa lint` code such as `unused-class` */
+  code?: DiagnosticCode | (string & {});
 }
 
 /** Where a statement lives in the source, so tools can edit it in place. */
@@ -225,6 +250,8 @@ export interface PanelPart {
   /** how deep it nests, for parts that form a tree: 0 at the top */
   depth?: number;
   tone?: string;
+  /** false: the part takes no colour, so editors offer no palette for it */
+  color?: false;
   /**
    * what an editor can set through the kind's `editPart`, by key: a select
    * of the values, or a text field for an empty list. `text` is the part's
@@ -323,6 +350,8 @@ export interface LaidGroup extends Box {
   header?: number;
   /** line height of `lines` */
   lineHeight?: number;
+  /** set on a swimlane: its place among the lanes and where its header strip sits */
+  lane?: { index: number; count: number; side: Side };
 }
 
 export interface LaidEdge {

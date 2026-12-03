@@ -219,8 +219,14 @@ use({ name: 'checklist', panels: [checklist] });
 
 `warn(i, message)` reports a problem on body line `i` (or the header with
 `-1`); the diagnostic points at the right line of the file. `measure` and
-`render` get `{ theme, measure, fs, props, offsets }`, where `props` are the
-header props. The frame and title are drawn for you.
+`render` get `{ theme, measure, fs, props, offsets, width? }`, where `props`
+are the header props and `width` is the room a `width` prop leaves inside the
+frame (the editor's resize writes it): a kind that flows its content can fit
+it. The frame and title are drawn for you.
+
+`format(body, props)`, when a kind has it, lays the body out for the
+formatter: it returns the new lines, changing only whitespace, or `null` to
+keep them as they are.
 
 `render` returns raw SVG, so pass every piece of user text through `esc`
 before you put it in. It escapes `& < > "`, which covers element text and
@@ -229,6 +235,11 @@ quoted attribute values.
 `guide` describes the body lines in one sentence for [`yuhwa guide`](./ai)
 (the header props come from `options`). A kind with `handles` also sets
 `layoutParts`, naming its parts for the `layout` block.
+
+`aliases` maps other tools' names for the kind to the header props that make
+one, such as `{ pie: '[type: pie]', bar: '' }`. A header with an unknown
+keyword that matches an alias is told to write this kind instead. Only
+registered kinds suggest anything.
 
 #### Letting users adjust the drawing
 
@@ -310,8 +321,9 @@ layout pass computes it again.
 The editor lists a panel's parts and edits them in the source. Two fields
 drive this:
 
-- `parts(data)` returns `{ id, label, kind, tone?, depth?, fields?, values?, actions?, adds? }`
-  for each part. `fields` names what the part can set, by key: a list of
+- `parts(data)` returns `{ id, label, kind, tone?, color?, depth?, fields?, values?, actions?, adds? }`
+  for each part. `color: false` hides the colour picker, for parts that take
+  no colour. `fields` names what the part can set, by key: a list of
   values becomes a select, an empty list a text field, `['', 'true']` a
   toggle. `depth` indents the part in the list. `values` holds the
   current ones. `actions` lists the moves it takes: `up`, `down`, `remove`

@@ -109,6 +109,7 @@ export const GROUP_PROPS: string[] = [
   'merge',
   'gap',
   'padding',
+  'lane',
 ];
 
 /** frame props every panel takes, next to the plugin's own */
@@ -189,6 +190,7 @@ export const BOOLS: string[] = [
   'caps',
   'mono',
   'rotate',
+  'lane',
 ];
 /** the largest size, coordinate or offset a diagram takes: past it, layout math overflows to Infinity */
 export const MAX_NUMBER = 100_000;
@@ -282,7 +284,8 @@ function checkProps(
       warn(line, `Unknown ${k} "${v}"${colorHint(v)}`);
     } else if (opts && !opts.includes(word)) {
       const shown = k === 'shape' ? SHAPES : opts;
-      warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || ` (use one of: ${shown.join(', ')})`}`);
+      const hint = shown.length ? ` (use one of: ${shown.join(', ')})` : ` (none registered: use the ${k}s plugin)`;
+      warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || hint}`);
     } else if (BOOLS.includes(k) && !['true', 'false'].includes(v)) {
       warn(line, `${k} expects true or false, got "${v}"`);
     } else if (NUMBERS.includes(k)) {
@@ -489,7 +492,8 @@ function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => voi
 export type PanelOptions = (kind: string) => Record<string, PanelOption> | undefined;
 
 export function lint(d: Diagram, panelOptions?: PanelOptions): void {
-  const warn = (line: number, message: string) => d.diagnostics.push({ line: line + 1, message, severity: 'warning' });
+  const warn = (line: number, message: string) =>
+    d.diagnostics.push({ line: line + 1, message, severity: 'warning', code: 'lint' });
   for (const n of d.nodes.values()) {
     if (n.ref) {
       checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, { ...n.propAt, ...n.ref.propLines });

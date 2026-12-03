@@ -226,6 +226,81 @@ mindmap ideas "Launch plan" [layout: both] {
     Sales [shape: pill]
       Partners
 }
+
+// the request header the checkout API speaks: rows of bit fields
+packet frame "Order frame" {
+  0-15: Order id
+  16-23 [amber]: Status
+  24-31: Flags
+  +32: Total (cents)
+}
+
+// where the disk goes, squarified
+treemap disk "Storage" [unit: " GB"] {
+  Images
+    Products: 420
+    Banners: 80
+  Logs: 160
+  Backups: 260
+}
+
+// where each euro of revenue ends up
+sankey money "Revenue" [unit: " k€"] {
+  Orders -> Revenue: 120
+  Subscriptions -> Revenue: 40
+  Revenue -> Payroll: 70
+  Revenue -> Hosting: 25
+  Revenue -> Profit: 65
+}
+
+// who the shop is for
+venn reach "Customers" {
+  Mobile: app only
+  Web: browser only
+  Mobile & Web: **both**
+}
+
+// why checkouts fail
+ishikawa causes "Abandoned carts" [direction: left] {
+  Abandoned carts
+    Price
+      Shipping cost
+    Speed
+      Slow payment page
+    Trust
+      No reviews
+}
+
+// the coupon code grammar
+railroad coupon "Coupon code" {
+  code = letter , letter , { digit } , [ "-" , "VIP" ] ;
+}
+
+// how evolved each part of the stack is
+wardley stack "Value chain" {
+  anchor Shopper [0.95, 0.6]
+  component Checkout [0.8, 0.45]
+  component Payments [0.5, 0.8] (buy)
+  component Search [0.55, 0.3] (build)
+  Shopper -> Checkout
+  Checkout -> Payments
+  Checkout -> Search
+  evolve Search 0.6
+}
+
+// which incidents need which kind of response
+cynefin ops "Incidents" {
+  complex
+    "Conversion drop"
+  complicated
+    "Slow queries"
+  clear
+    "Expired certificate"
+  chaotic
+    "Payments down"
+  confusion
+    "Unknown alert"
+}
 `,
   },
   {

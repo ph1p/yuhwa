@@ -31,7 +31,7 @@ import {
   setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
-import { maxOf } from './shared.ts';
+import { isComment, maxOf } from './shared.ts';
 
 interface Event {
   when: string;
@@ -47,7 +47,7 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
   const out: Event[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) {
+    if (!line || isComment(line)) {
       return;
     }
     const det = line.match(/^[-*]\s+(.*)$/);
@@ -85,7 +85,7 @@ function eventLines(body: string[]): number[] {
   body.forEach((raw, i) => {
     const line = raw.trim();
     // match the parser: trailing `[props]` come off before the event pattern
-    if (line && !/^(\/\/|#|[-*]\s)/.test(line) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) {
+    if (line && !isComment(line) && !/^[-*]\s/.test(line) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) {
       out.push(i);
     }
   });

@@ -259,9 +259,14 @@ export function splitTrailingProps(text: string, accept?: (p: Props) => boolean)
  * Set or remove one prop in the `[...]` at the end of a line, adding or
  * dropping the brackets as needed: `commit "x" [tag: v1]` → `commit "x" [tag: v1, red]`.
  */
-export function setTrailingProp(line: string, name: string, value: string | null): string {
+export function setTrailingProp(
+  line: string,
+  name: string,
+  value: string | null,
+  accept?: (p: Props) => boolean,
+): string {
   const key = propKey(name);
-  const [rest, props] = splitTrailingProps(line);
+  const [rest, props] = splitTrailingProps(line, accept);
   if (value === null) {
     delete props[key];
   } else {
@@ -358,6 +363,6 @@ export const quote = (s: string): string =>
     .replace(/\r\n?|\n/g, '\\n')
     .replace(/\t/g, '\\t')}"`;
 
-/** `"a \"b\""` → `a "b"`; an unquoted value is only trimmed */
+/** `"a \"b\""` or `'a'` → `a "b"` / `a`, escapes undone; an unquoted value is only trimmed */
 export const unquote = (s: string): string =>
   /^(["']).*\1$/s.test(s.trim()) ? unescape(s.trim().slice(1, -1)) : s.trim();

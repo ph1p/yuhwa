@@ -87,6 +87,7 @@ export class YuhwaService {
       message: d.message,
       severity: SEVERITY[d.severity],
       source: 'yuhwa',
+      ...(d.code ? { code: d.code } : {}),
     }));
     // `yuhwa lint` findings: hints, and unused definitions fade out
     for (const d of tidy(text, a.diagram, a.toks)) {
@@ -97,6 +98,7 @@ export class YuhwaService {
         message: d.message,
         severity: HINT,
         source: 'yuhwa lint',
+        ...(d.code ? { code: d.code } : {}),
         ...(d.code?.startsWith('unused-') ? { tags: [UNNECESSARY] } : {}),
       });
     }

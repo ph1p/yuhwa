@@ -73,6 +73,7 @@ function renderSettings() {
     numberField('edge width', s['edge-width'] ?? '', set('edge-width'), 'theme'),
     toggle('shadow', !!s.shadow && s.shadow !== 'false', (on) => set('shadow')(on ? 'true' : '')),
     select('shape', ['', ...SHAPES], s.shape ?? '', set('shape')),
+    help('look', select('look', ['', ...SETTING_VALUES.look], s.look ?? '', set('look'))),
   );
   section(
     'Layout',

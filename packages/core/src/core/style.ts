@@ -121,6 +121,14 @@ export function groupPath(d: Diagram, groupId: string | undefined): string[] {
   return path.reverse();
 }
 
+/**
+ * A swimlane: a top-level group with `[lane]`, or any top-level group under
+ * `lanes: on`. Lanes stretch across the whole diagram, one band each.
+ */
+export function isLane(d: Diagram, g: GroupDecl): boolean {
+  return !g.parent && bool(effectiveProps(d, g).lane ?? d.settings.lanes, false);
+}
+
 /** a prop a node takes from itself (or its classes), else from its innermost group that sets it */
 export function inheritedProp(d: Diagram, n: NodeDecl, key: string): string | undefined {
   return effectiveProps(d, n)[key] ?? groupProp(d, n.group, key)?.value;

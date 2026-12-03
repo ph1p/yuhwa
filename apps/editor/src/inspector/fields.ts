@@ -436,7 +436,7 @@ const ACTION_ICON = { up: '↑', down: '↓', remove: '✕' } as const;
 /** an open part row: its palette, fields and moves */
 function partEditor(part: PanelPart, apply: (edit: PartEdit) => void): HTMLElement[] {
   const set = (k: string) => (v: string) => apply({ op: 'set', id: part.id, key: k, value: v || null });
-  const out: HTMLElement[] = [palette(part.tone ?? '', set('color'))];
+  const out: HTMLElement[] = part.color === false ? [] : [palette(part.tone ?? '', set('color'))];
   const v = part.values ?? {};
   const fields = Object.entries(part.fields ?? {}).map(([k, opts]) =>
     // a `['', 'true']` list is an on/off switch
@@ -504,7 +504,7 @@ export function partsList(panelId: string, parts: PanelPart[], adds?: string): H
     label.textContent = part.label;
     const id = document.createElement('code');
     id.textContent = part.tone ?? '';
-    head.append(swatch(part.tone ?? ''), label, id);
+    head.append(...(part.color === false ? [] : [swatch(part.tone ?? '')]), label, id);
     // open in place: only this row's palette, fields and moves get built
     const open = (on: boolean) => {
       item.classList.toggle('open', on);

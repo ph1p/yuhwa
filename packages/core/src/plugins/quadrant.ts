@@ -37,6 +37,7 @@ import {
   setLineProp,
   splitTrailingProps,
   ramp,
+  unquote,
 } from '../plugin.ts';
 import { slug } from './shared.ts';
 
@@ -94,7 +95,7 @@ function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: str
       return warn(i, `quadrant: cannot read "${line}" (expected "Name: x, y", "q1: label" or "x-axis low -> high")`);
     }
     raw.push({
-      name: m[1].trim().replace(/^"(.*)"$/, '$1'),
+      name: unquote(m[1]),
       tone: tail.color ?? parseProps(m[2]).color,
       x: +m[3],
       y: +m[4],
@@ -329,6 +330,7 @@ function renderQuadrant(q: Quadrant, box: Box, ctx: PanelCtx): string {
 
 export const quadrantKind: PanelKind<Quadrant> = {
   name: 'quadrant',
+  aliases: { quadrantChart: '' },
   guide:
     '`x-axis Low -> High`, `y-axis Low -> High`, `q1..q4 [color]: label` (q1 top right, counter-clockwise), points `Name [color]: x, y` from 0 to 1.',
   layoutParts:

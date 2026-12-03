@@ -65,6 +65,7 @@ interface Options {
   transparent?: boolean; // no background rect
   resolve?: (path: string) => string | undefined; // reads import "..." targets
   file?: string; // path of this source; imports resolve against it
+  scheme?: 'light' | 'dark'; // draw one side of `auto` (and of no theme) instead of both
 }
 
 interface Result {
@@ -73,9 +74,26 @@ interface Result {
   format: 'yuhwa' | 'mermaid' | 'json';
   diagram: Diagram; // parsed model
   layout: Layout; // positions of every node, group and edge
-  diagnostics: Diagnostic[]; // { line, severity: 'error' | 'warning', message }
+  diagnostics: Diagnostic[]; // { line, severity: 'error' | 'warning', message, code }
 }
 ```
+
+Every diagnostic carries a stable `code`, so tools can react to a kind of
+problem without matching the message text, which may change:
+
+| `code`                | meaning                                                   |
+| --------------------- | --------------------------------------------------------- |
+| `syntax`              | an error from the parser: the line cannot be used         |
+| `parse`               | a parser warning: part of the line was dropped or doubted |
+| `lint`                | an unknown or misspelled prop, setting or value           |
+| `layout`              | a layout request that cannot be met                       |
+| `limit`               | a size limit cut the diagram short                        |
+| `convert`             | part of a Mermaid or JSON input did not carry over        |
+| `unsupported-diagram` | a Mermaid diagram type yuhwa does not convert             |
+| `unformatted`         | `yuhwa lint`: the file is not formatted                   |
+
+`yuhwa lint` adds its own codes, such as `unused-class`. The type is exported as
+`DiagnosticCode`.
 
 `import "./shared.yu"` needs `resolve`. It gets the path joined to
 `file` and returns the source, or `undefined` when it does not exist. In Node:
@@ -104,14 +122,48 @@ also serve prefetched remote files.
 Ids inside the SVG get a prefix derived from the source. Several diagrams
 can therefore share a page.
 
+### Text render
+
+`renderText(input, opts?)` draws the diagram as text with box-drawing
+characters, or plain ASCII with `{ ascii: true }`. It takes the same options as
+`render` and returns `{ text, source, format, diagram, layout, diagnostics }`.
+Panel kinds draw themselves through an optional `text(data, { ascii })` hook
+on `PanelKind`; the sequence and treeview panels have one.
+
+```ts
+import { renderText } from 'yuhwa';
+
+console.log(renderText('a -> b: calls').text);
+```
+
 ### Browser render
 
 `render` from `yuhwa/browser` (and `Yuhwa.render` in the script build)
-measures text with a canvas for exact box sizes. When no theme is set, it
-picks `paper` or `midnight` to match the reader's colour scheme.
+measures text with a canvas for exact box sizes. When no theme is set, or the
+theme is `auto`, it passes the reader's colour scheme as `scheme`, so the
+diagram is drawn in `paper` or `midnight`.
 
 `run(root?, opts?)` renders every yuhwa block under `root` (default
 `document`).
+
+`mount(el, source, opts?)` renders into an element and keeps it there, for
+live previews and editors. It returns `{ result, update, destroy }`:
+`update(source, opts?)` re-renders in place (options merge over the earlier
+ones), and `destroy()` empties the element. Besides the `render` options it
+takes `render: 'svg' | 'png' | 'canvas'` and `zoom` (`true` or a height).
+With no theme set, or `auto`, the diagram follows the reader's light or dark
+mode as it changes; an update to a fixed theme stops that. Web fonts are
+looked for again only when an update changes the theme's font.
+
+```ts
+import { mount } from 'yuhwa/browser';
+
+const view = mount(document.querySelector('#preview')!, textarea.value);
+textarea.addEventListener('input', () => {
+  const { diagnostics } = view.update(textarea.value);
+  status.textContent = diagnostics.map((d) => `${d.line}: ${d.message}`).join('\n');
+});
+```
 
 ### Canvas and image
 
@@ -247,10 +299,30 @@ registry.rows.map((r) => r.kind); // every registered row kind
 | `renderHead`, `dashFor`, `lineStyle`                                                                                                                                                      | edge ends and dash patterns, shared with graph edges                                                                   |
 | `joinPath(from, rel)`                                                                                                                                                                     | how import paths are resolved, for custom resolvers                                                                    |
 | `parseInline`, `segsW`, `renderSegs`, `tspans`                                                                                                                                            | inline markup helpers for rows                                                                                         |
+| `ASCII_GLYPHS`, `UNICODE_GLYPHS`, `JOIN_N`, `JOIN_E`, `JOIN_S`, `JOIN_W`, `plainText`, `Glyphs`                                                                                           | box-drawing glyphs, join bits and plain label text for a panel's `text` output                                         |
 | `esc(text)`                                                                                                                                                                               | escapes `& < > "` so user text is safe inside a row's or panel's SVG                                                   |
 | `createTheme(name, keys, base?)`                                                                                                                                                          | builds a `Theme` from the [theme keys](./guide/themes#your-own-theme), for `use({ themes: [...] })`                    |
 | `registerTheme`, `ramp`, `RAMPS`, `ThemeInput`                                                                                                                                            | theme building blocks; `ThemeInput` is a `Theme` whose `edge.ink` may be left out                                      |
 | `isSafeCss(value)`, `isSafeLink(url)`                                                                                                                                                     | guards for plugin output: a CSS value that cannot leave its attribute, a link that is http(s), mailto, `#` or relative |
+
+### Slim build
+
+`yuhwa/slim` is the same API with no plugin registered: no themes beyond the
+default, no shapes beyond boxes, no panel kinds, no card rows. Register what
+your diagrams use from `yuhwa/plugins`, which exports each built-in by name and
+all of them as `builtins`. A bundler then leaves the rest out.
+
+```ts
+import { render, use } from 'yuhwa/slim';
+import { themes, shapes, sequence } from 'yuhwa/plugins';
+
+use(themes, shapes, sequence);
+render('theme: forest\na -> b [shape: cylinder]');
+```
+
+Anything that needs a missing plugin is reported, never thrown: `Unknown shape
+"cylinder" (none registered: use the shapes plugin)`. `GUIDE` describes every
+built-in, so it is only exported from `yuhwa`.
 
 ## Text measuring
 
@@ -263,6 +335,13 @@ specific font:
 type Measure = (text: string, fontSize: number, weight: number, mono: boolean) => number;
 ```
 
+The table is tuned for Inter. An SVG shown as `<img>` cannot load web fonts
+and falls back to a system face up to 8% wider. So with `approxMeasure`,
+left-aligned text that sizes its own box (the title, kanban cards, the wardley
+annotation list) reserves that extra width. A plugin does the same with
+`startMeasure(ctx.measure)` from `yuhwa/plugin`; with any other measure it
+returns that measure unchanged.
+
 The font usually comes from the theme, which is only known after parsing.
 `measureFor` builds the measure from the resolved theme, with custom themes
 and the `font:` setting applied:
@@ -273,16 +352,18 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 
 ## Constants
 
-| export                                             | contents                                                                             |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `THEMES`, `THEME_NAMES`, `getTheme(name, custom?)` | theme objects and names; pass `diagram.themes` to resolve themes defined in the file |
-| `themeNames(custom?)`                              | built-in names plus the given custom ones                                            |
-| `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                    |
-| `TONES`                                            | tone names                                                                           |
-| `SHAPES`                                           | node shape names                                                                     |
-| `ALIGN_SIDES`                                      | the sides `align` takes                                                              |
-| `portOn(box, side, t, spread?, depth?)`            | where an edge meets a shape's outline, for `ShapeKind.port`                          |
-| `KNOWN_SETTINGS`                                   | setting keys                                                                         |
-| `SETTING_HELP`                                     | what a setting does and which prop overrides it                                      |
-| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                         |
-| `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                       |
+| export                                             | contents                                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `THEMES`, `THEME_NAMES`, `getTheme(name, custom?)` | theme objects and names; pass `diagram.themes` to resolve themes defined in the file   |
+| `themeNames(custom?)`                              | built-in names plus the given custom ones                                              |
+| `PLAIN_THEMES`, `plainThemeNames(custom?)`         | the same without the light/dark pairs (`auto`): what `base:` takes                     |
+| `SCHEMES`, `getScheme(name, custom?)`              | the light/dark pairs (`auto`: `paper` and `midnight`) and a name's pair, if it has one |
+| `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                      |
+| `TONES`                                            | tone names                                                                             |
+| `SHAPES`                                           | node shape names                                                                       |
+| `ALIGN_SIDES`                                      | the sides `align` takes                                                                |
+| `portOn(box, side, t, spread?, depth?)`            | where an edge meets a shape's outline, for `ShapeKind.port`                            |
+| `KNOWN_SETTINGS`                                   | setting keys                                                                           |
+| `SETTING_HELP`                                     | what a setting does and which prop overrides it                                        |
+| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                           |
+| `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                         |

@@ -1,10 +1,22 @@
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { render, use, unuse, registry, perPass, parse, type YuhwaPlugin } from '../src/index.ts';
+import {
+  render,
+  use,
+  unuse,
+  registry,
+  perPass,
+  parse,
+  THEMES,
+  THEME_NAMES,
+  PLAIN_THEMES,
+  type YuhwaPlugin,
+} from '../src/index.ts';
 import { PANELS, STATEMENTS, KNOWN_SETTINGS } from '../src/core/parse.ts';
 import { SHAPE_KINDS } from '../src/core/extend.ts';
 import { NODE_PROPS } from '../src/core/lint.ts';
+import { chart } from '../src/plugins/chart.ts';
 import { serve } from '../src/cli/server.ts';
 
 const errors = (r: ReturnType<typeof render>) => r.diagnostics.filter((d) => d.severity === 'error');
@@ -123,6 +135,17 @@ describe('a throwing plugin becomes an error diagnostic', () => {
 });
 
 describe('unuse', () => {
+  test('a plugin theme goes before the light/dark pairs, and unuse takes it back', () => {
+    const names = [...THEME_NAMES];
+    const plain = [...PLAIN_THEMES];
+    use({ name: 't-theme', themes: [{ ...THEMES.paper, name: 'tpaper' }] });
+    assert.deepEqual(PLAIN_THEMES, [...plain, 'tpaper']);
+    assert.deepEqual(THEME_NAMES, [...plain, 'tpaper', 'auto']);
+    assert.equal(unuse('t-theme'), true);
+    assert.deepEqual(THEME_NAMES, names);
+    assert.deepEqual(PLAIN_THEMES, plain);
+  });
+
   test('restores every table the plugin extended', () => {
     const before = {
       panels: PANELS.size,
@@ -295,3 +318,28 @@ test('the render service answers a POST whose render throws, and keeps running',
 
 const _typecheck: YuhwaPlugin = { name: 't-type' };
 void _typecheck;
+
+test('panel aliases come from the registered kinds', () => {
+  const msg = (src: string) =>
+    parse(src)
+      .diagnostics.map((d) => d.message)
+      .join('\n');
+  assert.match(msg('pie p {\n  a: 1\n}\n'), /write "chart p \[type: pie\] \{"/);
+  assert.match(msg('fishbone f {\n}\n'), /write "ishikawa f \{"/);
+  use({
+    name: 't-alias',
+    panels: [
+      { name: 't-box', aliases: { boxy: '[big]' }, parse: () => 0, measure: () => ({ w: 1, h: 1 }), render: () => '' },
+    ],
+  });
+  assert.match(msg('boxy b {\n}\n'), /write "t-box b \[big\] \{"/);
+  unuse('t-alias');
+  assert.doesNotMatch(msg('boxy b {\n}\n'), /write "t-box/);
+  // an alias of a kind nobody registered suggests nothing
+  unuse('chart');
+  try {
+    assert.doesNotMatch(msg('pie p {\n  a: 1\n}\n'), /write "chart/);
+  } finally {
+    use(chart);
+  }
+});

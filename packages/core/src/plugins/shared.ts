@@ -15,6 +15,41 @@ export const SERIES_PALETTE: string[] = [
   'green',
 ];
 
+/** the colours the branches of a tree (mind map, fishbone) take in turn */
+export const BRANCH_PALETTE: string[] = [
+  'blue',
+  'green',
+  'amber',
+  'purple',
+  'pink',
+  'teal',
+  'orange',
+  'indigo',
+  'cyan',
+  'red',
+  'lime',
+];
+
+/** the lexer's unquote, so panel plugins strip quotes the same way the core parser does */
+export { unquote } from '../plugin.ts';
+
+/** a Markdown bullet before an outline line */
+export const BULLET: RegExp = /^[-*+]\s+/;
+
+/** every node of a tree in reading order (no recursion: a tree can be thousands of levels deep) */
+export function walk<T extends { children: T[] }>(root: T): T[] {
+  const out: T[] = [];
+  const todo = [root];
+  while (todo.length) {
+    const n = todo.pop()!;
+    out.push(n);
+    for (let k = n.children.length - 1; k >= 0; k--) {
+      todo.push(n.children[k]);
+    }
+  }
+  return out;
+}
+
 /** an id for a part name: lowercase, markup dropped, runs of anything else become `-` */
 export const slug = (s: string): string =>
   s
@@ -22,6 +57,40 @@ export const slug = (s: string): string =>
     .replace(/[*~`{}[\]]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+
+/**
+ * a part id for `name`: its slug, or `fallback` when the slug is empty, taken
+ * or `reserved` (the shape of the fallback ids); recorded in `seen`
+ */
+export function partId(name: string, seen: Set<string>, fallback: string, reserved: RegExp): string {
+  let id = slug(name);
+  if (!id || seen.has(id) || reserved.test(id)) {
+    id = fallback;
+  }
+  seen.add(id);
+  return id;
+}
+
+/**
+ * the longest cut of `text` (at least `min` characters, then `…`) that `fits`,
+ * or '' when none does; a binary search, since each try measures text
+ */
+export function ellipsize(text: string, fits: (cut: string) => boolean, min = 1): string {
+  let best = '';
+  let lo = min;
+  let hi = text.length - 1;
+  while (lo <= hi) {
+    const n = (lo + hi) >> 1;
+    const cut = text.slice(0, n).trimEnd() + '…';
+    if (fits(cut)) {
+      best = cut;
+      lo = n + 1;
+    } else {
+      hi = n - 1;
+    }
+  }
+  return best;
+}
 
 /** the largest value, or `init` when none is larger; a loop, since a spread overflows the stack on long lists */
 export function maxOf(values: Iterable<number>, init: number): number {
@@ -32,4 +101,98 @@ export function maxOf(values: Iterable<number>, init: number): number {
     }
   }
   return m;
+}
+
+/**
+ * a comment line in a panel body: `//`, `#` or Mermaid's `%%` (the parser
+ * strips `//` comments already; editors pass the raw lines)
+ */
+export const isComment = (line: string): boolean => /^(\/\/|#|%%)/.test(line.trimStart());
+
+/** a series' own tone, else the `k`th palette colour */
+export const seriesTone = (tone: string | undefined, k: number): string =>
+  tone ?? SERIES_PALETTE[k % SERIES_PALETTE.length];
+
+/** how deep a body line is indented, a tab counting as two spaces */
+export const indentOf = (raw: string): number => raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;
+
+/**
+ * Nests body lines by indentation: a line goes under the last line before it
+ * that is indented less. The first `keep` levels are never popped, so a tree
+ * with one root keeps it.
+ */
+export function indentTree<T>(keep = 0) {
+  const stack: { indent: number; node: T }[] = [];
+  return {
+    /** the node a line at `indent` goes under, or undefined at the top level */
+    parent(indent: number): T | undefined {
+      while (stack.length > keep && stack[stack.length - 1].indent >= indent) {
+        stack.pop();
+      }
+      return stack[stack.length - 1]?.node;
+    },
+    push(indent: number, node: T): void {
+      stack.push({ indent, node });
+    },
+    /** opens a line at `indent` under its parent and returns its depth (0 at the top level) */
+    enter(indent: number, node?: T): number {
+      this.parent(indent);
+      stack.push({ indent, node: node as T });
+      return stack.length - 1;
+    },
+    /** how many lines are open above the next one */
+    get depth(): number {
+      return stack.length;
+    },
+    /** keeps only the outer `depth` levels; returns the new innermost node */
+    cut(depth: number): T | undefined {
+      stack.length = depth;
+      return stack[depth - 1]?.node;
+    },
+  };
+}
+
+/** `v` when it is one of `list` (an enum prop), else `fallback` */
+export const pick = <T extends string>(v: string | undefined, list: readonly T[], fallback: T = list[0]): T =>
+  list.includes(v as T) ? (v as T) : fallback;
+
+/** how `formatNumber` writes a value */
+export interface NumberFormat {
+  /** appended, or put in front when it is a currency sign */
+  unit?: string;
+  /** `thousands` groups digits, `compact` writes 1.2k, `percent` the share of `total` */
+  format?: 'plain' | 'thousands' | 'compact' | 'percent';
+  /** fixed decimals; else up to 2 (1 for compact and percent) */
+  decimals?: number;
+  /** what `percent` divides by */
+  total?: number;
+}
+
+const round = (x: number, d = 2) => Number(x.toFixed(d));
+const COMPACT: [number, string][] = [
+  [1e12, 'T'],
+  [1e9, 'B'],
+  [1e6, 'M'],
+  [1e3, 'k'],
+];
+
+/** a value as panels print it: rounded, formatted, with its unit (a currency sign goes in front) */
+export function formatNumber(v: number, o: NumberFormat = {}): string {
+  const { format = 'plain', decimals: dec, total = 0, unit = '' } = o;
+  let s: string;
+  if (format === 'percent') {
+    s = `${total ? (dec === undefined ? round((v / total) * 100, 1) : ((v / total) * 100).toFixed(dec)) : 0}%`;
+  } else if (format === 'compact') {
+    const step = COMPACT.find(([n]) => Math.abs(v) >= n);
+    const x = step ? v / step[0] : v;
+    s = (dec === undefined ? String(round(x, 1)) : x.toFixed(dec)) + (step?.[1] ?? '');
+  } else if (Math.abs(v) >= 1e15) {
+    s = String(v);
+  } else if (format === 'thousands') {
+    const n = dec === undefined ? round(v) : Number(v.toFixed(dec));
+    s = n.toLocaleString('en-US', { minimumFractionDigits: dec ?? 0, maximumFractionDigits: dec ?? 2 });
+  } else {
+    s = dec === undefined ? String(round(v)) : v.toFixed(dec);
+  }
+  return /^[$€£¥₹₩]$/.test(unit) ? `${unit}${s}` : `${s}${unit}`;
 }

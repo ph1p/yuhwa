@@ -1,5 +1,5 @@
 /** Sizes and text blocks the layout steps share: group padding, rank lists and wrapped titles. */
-import type { Diagram, Direction, LaidNode } from './types.ts';
+import type { Diagram, Direction, LaidNode, Side } from './types.ts';
 import type { Theme } from './theme.ts';
 import type { Measure } from './measure.ts';
 import type { Pad } from './style.ts';
@@ -9,15 +9,14 @@ import { lineHeight as linesHeight, richW, splitWords } from './inline.ts';
 export const GROUP_PAD = 18;
 export const GROUP_HEADER = 26;
 
-/** the frames around a box in these groups: each group's padding, plus its header on top */
-export function frameOf(pads: Map<string, Pad>, path: string[]): Pad {
+/** the frames around a box in these groups: what each group takes on each side (padding plus header) */
+export function frameOf(path: string[], padOn: (g: string, side: Side) => number): Pad {
   const out = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const g of path) {
-    const p = pads.get(g)!;
-    out.top += p.top + GROUP_HEADER;
-    out.right += p.right;
-    out.bottom += p.bottom;
-    out.left += p.left;
+    out.top += padOn(g, 'top');
+    out.right += padOn(g, 'right');
+    out.bottom += padOn(g, 'bottom');
+    out.left += padOn(g, 'left');
   }
   return out;
 }

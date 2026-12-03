@@ -552,6 +552,7 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
 
 export const gitKind: PanelKind<Graph> = {
   name: 'git',
+  aliases: { gitGraph: '' },
   guide:
     '`commit ["msg"] [tag: v1, id: a1b2, color, highlight|reverse]`, `branch name [from <branch|commit id|tag>] [color, order: 2, label: "…"]` (creates and checks out), `checkout name` / `switch name`, `merge name ["msg"] [tag: v2]`, `cherry-pick <id|tag|branch>`, `tag v1`. Starts on `main` (`[main: trunk]` renames it); `order` moves a lane.',
   layoutParts:

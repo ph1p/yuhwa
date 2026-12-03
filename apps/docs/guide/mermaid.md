@@ -26,25 +26,62 @@ yuhwa convert flow.mmd -o flow.yu
 
 ### What converts
 
-| Mermaid                           | yuhwa                                                                                                                                                                                     |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `graph`, `flowchart`              | nodes, edges and groups                                                                                                                                                                   |
-| `stateDiagram`, `stateDiagram-v2` | nodes and groups. `[*]`, fork, join and choice states get small classes such as `.state-start`. Composite states become groups                                                            |
-| `classDiagram`                    | card nodes (attributes, `---`, methods). Inheritance, composition and dependency become edges with `head`/`tail` markers. Cardinalities become the edge caption. Namespaces become groups |
-| `erDiagram`                       | an entity block becomes a node with a `type \| name \| keys \| comment` table. A relationship becomes an edge with the cardinality as caption                                             |
-| `sequenceDiagram`                 | `sequence` panel                                                                                                                                                                          |
-| `timeline`                        | `timeline` panel                                                                                                                                                                          |
-| `gitGraph`                        | `git` panel                                                                                                                                                                               |
-| `pie`                             | `chart` panel, `type: pie`                                                                                                                                                                |
-| `xychart-beta`                    | `chart` panel, bar or line                                                                                                                                                                |
-| `journey`                         | `chart` panel, one column per task score, coloured by score                                                                                                                               |
-| `mindmap`                         | `mindmap` panel                                                                                                                                                                           |
-| `gantt`                           | `gantt` panel                                                                                                                                                                             |
-| `quadrantChart`                   | `quadrant` panel                                                                                                                                                                          |
-| `kanban`                          | `kanban` panel                                                                                                                                                                            |
+| Mermaid                                                                | yuhwa                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `graph`, `flowchart`                                                   | nodes, edges and groups                                                                                                                                                                                                |
+| `stateDiagram`, `stateDiagram-v2`                                      | nodes and groups. `[*]`, fork, join and choice states get small classes such as `.state-start`. Composite states become groups                                                                                         |
+| `classDiagram`                                                         | card nodes (attributes, `---`, methods). Inheritance, composition and dependency become edges with `head`/`tail` markers. Cardinalities become the edge caption. Namespaces become groups                              |
+| `erDiagram`                                                            | an entity block becomes a node with a `type \| name \| keys \| comment` table. A relationship becomes an edge with the cardinality as caption                                                                          |
+| `sequenceDiagram`                                                      | `sequence` panel                                                                                                                                                                                                       |
+| `timeline`                                                             | `timeline` panel                                                                                                                                                                                                       |
+| `gitGraph`                                                             | `git` panel                                                                                                                                                                                                            |
+| `pie`                                                                  | `chart` panel, `type: pie`                                                                                                                                                                                             |
+| `xychart-beta`                                                         | `chart` panel, bar or line                                                                                                                                                                                             |
+| `journey`                                                              | `chart` panel, one column per task score, coloured by score                                                                                                                                                            |
+| `mindmap`                                                              | `mindmap` panel                                                                                                                                                                                                        |
+| `gantt`                                                                | `gantt` panel                                                                                                                                                                                                          |
+| `quadrantChart`                                                        | `quadrant` panel                                                                                                                                                                                                       |
+| `kanban`                                                               | `kanban` panel                                                                                                                                                                                                         |
+| `packet`, `packet-beta`                                                | `packet` panel: rows of bit fields                                                                                                                                                                                     |
+| `treemap`, `treemap-beta`                                              | `treemap` panel: nested rectangles sized by value                                                                                                                                                                      |
+| `sankey`, `sankey-beta`                                                | `sankey` panel: weighted flows between nodes                                                                                                                                                                           |
+| `venn-beta`                                                            | `venn` panel: overlapping sets                                                                                                                                                                                         |
+| `ishikawa`, `ishikawa-beta`                                            | `ishikawa` (fishbone) panel: causes on the bones of an effect                                                                                                                                                          |
+| `railroad-beta` and its `-ebnf`, `-abnf`, `-peg` forms                 | `railroad` panel: grammar rules as syntax diagrams                                                                                                                                                                     |
+| `wardley-beta`                                                         | `wardley` panel: components on an evolution and visibility map                                                                                                                                                         |
+| `cynefin-beta`                                                         | `cynefin` panel: items in the five domains                                                                                                                                                                             |
+| `radar-beta`                                                           | a radar chart: axes and one polygon per series                                                                                                                                                                         |
+| `treeView-beta`                                                        | `treeview` panel                                                                                                                                                                                                       |
+| `swimlane-beta`                                                        | nodes and edges, one group per lane                                                                                                                                                                                    |
+| `eventmodeling`                                                        | nodes in lanes along a timeline: commands, events, views                                                                                                                                                               |
+| `architecture-beta`                                                    | nodes with an icon emoji, groups for `group`. Edge sides (`a:R -- L:b`) place the nodes next to each other and set `exit` and `enter`. Junctions become small dots                                                     |
+| `block`, `block-beta`                                                  | nodes and groups pinned on Mermaid's grid in a `layout { }` block. `columns`, `:n` spans and `space` keep their places                                                                                                 |
+| `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | nodes in the C4 colours, people with the `person` shape. Boundaries and deployment nodes become dashed groups. `Rel` becomes an edge with the technology as caption. Dynamic diagrams number their steps               |
+| `requirementDiagram`                                                   | cards with the kind (`«Requirement»`) and one line per field. Relationships become edges labelled `«satisfies»`, `«traces»` and so on                                                                                  |
+| `usecase-beta`                                                         | actors with the `actor` shape, use cases as ellipses, `systemBoundary` as a group. Include and extend become dashed `«include»` and `«extend»` edges. Notes become note nodes, `json` blocks cards                     |
+| `agentflow-beta`                                                       | nodes in the agentflow shapes (task, tool, input, decision, refdoc, action), `flow … end` as nested groups. `--x` gets a bar head, `-.-` is dotted. Connectors become dashed pills. Documentation keys become tooltips |
+
+A `-beta` suffix is optional: `radar` converts like `radar-beta`, and
+`railroad-peg` like `railroad-peg-beta`.
 
 The `gantt`, `quadrant` and `kanban` panels come from plugins. Register a
 plugin with `use()` before you render its panel.
+
+The node-based types render like any other graph, so classes, groups and
+themes apply. A use case diagram:
+
+```yuhwa
+usecase-beta
+  actor Customer
+  systemBoundary shop["Online shop"]
+    Browse("Browse catalog")
+    Checkout("Check out")
+    Pay("Pay")
+  end
+  Customer --> Browse
+  Customer --> Checkout
+  Checkout ..> : include Pay
+```
 
 Flowchart details:
 
@@ -82,12 +119,37 @@ The converter keeps going and lists what it skipped or changed:
 - Gantt `excludes`, a `dateFormat` other than `YYYY-MM-DD`, and lengths in
   seconds or minutes are approximated.
 - Kanban priority `Very High` becomes `high`, `Very Low` becomes `low`.
+- Architecture icons without an emoji equivalent use a generic one. Edges to
+  a `{group}` attach to a node inside it. Placement across groups is
+  approximate.
+- Block arrows (`blockArrow<["label"]>(right)`) are drawn as an arrow sign
+  next to their label. Block shapes yuhwa lacks (subroutine, trapezoid,
+  asymmetric) use the nearest shape. An edge to a nested block ends on its
+  first node.
+- C4 `UpdateRelStyle`, `UpdateLayoutConfig`, `UpdateBoundaryStyle`, `Lay_*`
+  and tags, sprites and links are skipped. `UpdateElementStyle` keeps its
+  colours.
+- Requirement fields other than `id`, `text`, `risk`, `verifymethod`, `type`
+  and `docRef` are kept as lines. Unknown relationship kinds keep their
+  label.
+- Use case package tabs, business and hollow actors and actor icons are
+  drawn as plain ones. Styles on edges are skipped.
+- Agentflow collapsed flows are drawn open with a dashed frame. Per-flow
+  `algorithm`, edge `curve` and edge animation are skipped. `description`,
+  `model`, `params` and the other documentation keys become a tooltip.
+- `radar-beta` becomes a `chart` of type radar. Unknown axes in a keyed curve
+  and values that are not numbers are skipped.
+- `wardley-beta` trend lines (`A -.- (x, y)`), `size` and `style` are skipped.
+  `pipeline X { … }` becomes an indented block.
+- `cynefin-beta` self-loops such as `clear --> clear` are skipped.
+- Front matter `config` is not read, so per-diagram options such as packet
+  `bitsPerRow`, sankey `showValues` or cynefin `seed` fall back to yuhwa's
+  defaults.
 
 ### What gives an error
 
-These types have no yuhwa equivalent yet: `sankey-beta`, `C4Context` and the
-other C4 types, `requirementDiagram`, `packet-beta`, `block-beta`,
-`architecture-beta`, `radar-beta`, `treemap-beta` and `zenuml`.
+`zenuml` has no yuhwa equivalent yet. Write it as a `sequenceDiagram`
+instead.
 
 ### What yuhwa does better
 

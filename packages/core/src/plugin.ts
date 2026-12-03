@@ -62,7 +62,7 @@ export {
   inkColor,
   nodeInk,
 } from './core/inline.ts';
-export { approxMeasure } from './core/measure.ts';
+export { approxMeasure, startMeasure } from './core/measure.ts';
 
 // colours: palette names with a shade (`blue-500`) or any CSS colour
 export { resolveColor, isColor, cssHex, COLOR_TOKEN, ramp, RAMPS, SANS, MONO, createTheme } from './core/theme.ts';
@@ -84,3 +84,15 @@ export { table } from './core/guard.ts';
 // geometry: shape outlines, edge ports and markers
 export { rectPath, portOn, normalizeShape, shapePath } from './core/shapes.ts';
 export { renderHead } from './core/extend.ts';
+
+// text output: the glyph sets, connection bits and label text a panel's `text` form draws with
+export {
+  ASCII as ASCII_GLYPHS,
+  UNICODE as UNICODE_GLYPHS,
+  N as JOIN_N,
+  E as JOIN_E,
+  S as JOIN_S,
+  W as JOIN_W,
+  text as plainText,
+  type Glyphs,
+} from './core/ascii.ts';

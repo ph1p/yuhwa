@@ -1,5 +1,6 @@
 /** Helpers shared by the Mermaid converters. */
 import { table } from '../../core/guard.ts';
+import { quote } from '../../core/lex.ts';
 import { STATEMENT_KEYWORDS } from '../../core/settings.ts';
 
 /** one source line after the header, with its 1-based line number */
@@ -13,6 +14,8 @@ export interface Line {
 export interface Ctx {
   /** what follows the diagram keyword on the header line */
   header: string;
+  /** the diagram keyword, e.g. `railroad-abnf-beta` */
+  type?: string;
   /** title from front matter, if any */
   title?: string;
   warn(line: number, message: string): void;
@@ -24,6 +27,12 @@ export type Converter = (lines: Line[], ctx: Ctx) => string[];
 
 /** a quoted yuhwa string */
 export const q = (s: string): string => JSON.stringify(s);
+
+/**
+ * `s` bare, or in double quotes when `special` matches it. `"` and `\` inside
+ * the quotes are escaped; the lexer's and the panels' unquote undo that.
+ */
+export const quoteIf = (s: string, special: RegExp): string => (special.test(s) ? quote(s) : s);
 
 /** a prop value, quoted unless it is one plain word */
 export const pv = (s: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(s) ? s : q(s));
@@ -151,7 +160,7 @@ export function styleOf(text: string, warn: (message: string) => void): { target
   return match ? { target: match[1], props: cssProps(match[2], warn) } : undefined;
 }
 
-const CLASS_DEF_RE = /^classDef\s+([\w,-]+)\s+(.*)$/;
+export const CLASS_DEF_RE: RegExp = /^classDef\s+([\w,-]+)\s+(.*)$/;
 
 /** `classDef a,b fill:#f00` → one yuhwa class line per name; undefined when not a classDef */
 export function classDefLines(text: string, warn: (message: string) => void): string[] | undefined {

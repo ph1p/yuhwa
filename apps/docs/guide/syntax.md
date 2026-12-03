@@ -67,34 +67,36 @@ between nodes in a column. In `down` or `up` the ranks are rows.
 | around the edge          | `padding` (diagram)     | `padding` (inside the border)                 |
 | between graph and panels | `panel-gap`             |                                               |
 
-| setting        | values                                                                                                                                                                      | default                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `title`        | text, with [inline markup](#cards)                                                                                                                                          | none                    |
-| `subtitle`     | muted line under the title                                                                                                                                                  | none                    |
-| `footer`       | `a \| b \| c`: a strip under the diagram, items spread edge to edge ([plugin](./plugins#footer))                                                                            | none                    |
-| `theme`        | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk`, or [your own](./themes#your-own-theme) (`auto` in the browser) | `paper`                 |
-| `direction`    | `right` `down` `left` `up`; Mermaid's `LR` `RL` `TB` `TD` `BT` work too                                                                                                     | `right`                 |
-| `curve`        | `smooth` `orthogonal` `straight`                                                                                                                                            | `smooth`                |
-| `gap`          | space between nodes in a rank, px                                                                                                                                           | `36`                    |
-| `rank-gap`     | space between ranks, px                                                                                                                                                     | `72` (`96` with groups) |
-| `max-width`    | fit the diagram into this width, px: ranks wrap into rows ([more](#fitting-a-narrow-column))                                                                                | none                    |
-| `padding`      | space around the diagram, px                                                                                                                                                | `24`                    |
-| `shape`        | default node shape                                                                                                                                                          | `rounded`               |
-| `font`         | font family or fallback list, e.g. `Inter`, `Lora, Georgia, serif` ([fonts](./fonts.md))                                                                                    | theme font              |
-| `font-size`    | px                                                                                                                                                                          | theme size              |
-| `background`   | colour, or `none` for transparent                                                                                                                                           | theme background        |
-| `grid`         | `true`, `false` or a colour                                                                                                                                                 | theme default           |
-| `shadow`       | `true` / `false`                                                                                                                                                            | theme default           |
-| `radius`       | node corner radius, px                                                                                                                                                      | theme default           |
-| `stroke-width` | node border width, px                                                                                                                                                       | theme default           |
-| `edge-color`   | default colour of every edge, sequence message and Gantt arrow                                                                                                              | theme edge colour       |
-| `edge-width`   | their default width, px                                                                                                                                                     | theme default           |
-| `accent`       | colour of `` `code` ``, chips and bars in cards                                                                                                                             | theme accent            |
-| `panels`       | `row` `column` `grid`: how [panels](./panels#arranging) line up next to the graph                                                                                           | `row`                   |
-| `panel-gap`    | space between the graph and panels, px                                                                                                                                      | `48`                    |
-| `merge`        | `in` `out` `both`: edges that share a node, side and look join into one line there ([more](#merging-edges))                                                                 | `none`                  |
-| `wrap`         | wrap node labels wider than this, px                                                                                                                                        | none                    |
-| `legend`       | `.class Label \| color Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend))                                                                            | none                    |
+| setting        | values                                                                                                                                                                                                       | default                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `title`        | text, with [inline markup](#cards)                                                                                                                                                                           | none                    |
+| `subtitle`     | muted line under the title                                                                                                                                                                                   | none                    |
+| `footer`       | `a \| b \| c`: a strip under the diagram, items spread edge to edge ([plugin](./plugins#footer))                                                                                                             | none                    |
+| `theme`        | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk`, or [your own](./themes#your-own-theme), or [`auto`](./themes#auto) to follow light or dark mode | `paper`                 |
+| `direction`    | `right` `down` `left` `up`; Mermaid's `LR` `RL` `TB` `TD` `BT` work too                                                                                                                                      | `right`                 |
+| `curve`        | `smooth` `orthogonal` `straight`                                                                                                                                                                             | `smooth`                |
+| `gap`          | space between nodes in a rank, px                                                                                                                                                                            | `36`                    |
+| `rank-gap`     | space between ranks, px                                                                                                                                                                                      | `72` (`96` with groups) |
+| `max-width`    | fit the diagram into this width, px: ranks wrap into rows ([more](#fitting-a-narrow-column))                                                                                                                 | none                    |
+| `padding`      | space around the diagram, px                                                                                                                                                                                 | `24`                    |
+| `shape`        | default node shape                                                                                                                                                                                           | `rounded`               |
+| `font`         | font family or fallback list, e.g. `Inter`, `Lora, Georgia, serif` ([fonts](./fonts.md))                                                                                                                     | theme font              |
+| `font-size`    | px                                                                                                                                                                                                           | theme size              |
+| `background`   | colour, or `none` for transparent                                                                                                                                                                            | theme background        |
+| `grid`         | `true`, `false` or a colour                                                                                                                                                                                  | theme default           |
+| `shadow`       | `true` / `false`                                                                                                                                                                                             | theme default           |
+| `radius`       | node corner radius, px                                                                                                                                                                                       | theme default           |
+| `stroke-width` | node border width, px                                                                                                                                                                                        | theme default           |
+| `edge-color`   | default colour of every edge, sequence message and Gantt arrow                                                                                                                                               | theme edge colour       |
+| `look`         | `clean`, or `sketch` to draw lines and shapes as if by hand ([more](./themes#hand-drawn-look))                                                                                                               | `clean`                 |
+| `edge-width`   | their default width, px                                                                                                                                                                                      | theme default           |
+| `accent`       | colour of `` `code` ``, chips and bars in cards                                                                                                                                                              | theme accent            |
+| `panels`       | `row` `column` `grid`: how [panels](./panels#arranging) line up next to the graph                                                                                                                            | `row`                   |
+| `panel-gap`    | space between the graph and panels, px                                                                                                                                                                       | `48`                    |
+| `merge`        | `in` `out` `both`: edges that share a node, side and look join into one line there ([more](#merging-edges))                                                                                                  | `none`                  |
+| `wrap`         | wrap node labels wider than this, px                                                                                                                                                                         | none                    |
+| `legend`       | `.class Label \| color Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend))                                                                                                             | none                    |
+| `lanes`        | `on` `off`: every top-level group becomes a [swimlane](../diagrams/swimlane)                                                                                                                                 | `off`                   |
 
 An unknown setting gives a warning that suggests the closest known one
 (`titel` → `title`). The setting is kept, so typos stay visible.
@@ -317,6 +319,8 @@ group edge "Edge" { cdn, waf }
 - Edges can be written inside or outside a group. Where an edge is written
   does not change membership of nodes that are already in a group.
 - Edges can not point at a group.
+- `[lane]` on a top-level group, or the `lanes: on` setting, makes it a
+  [swimlane](../diagrams/swimlane): a band across the whole diagram.
 
 ## Props
 
@@ -398,41 +402,41 @@ fill, border and text from it.
 
 ### Node props
 
-| prop                        | values                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `shape`                     | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `text` |
-| `color`                     | palette name or any CSS colour: fill, border and label in one                                                     |
-| `fill`                      | colour                                                                                                            |
-| `stroke`                    | border colour                                                                                                     |
-| `text`                      | label colour                                                                                                      |
-| `sub`                       | second, smaller line of text                                                                                      |
-| `sub-color`                 | colour of the `sub` line                                                                                          |
-| `icon`                      | emoji or short text shown before the label                                                                        |
-| `border` / `stroke-width`   | border width, px                                                                                                  |
-| `border-style`              | `solid` `dashed` `dotted`                                                                                         |
-| `dashed`                    | shorthand for `border-style: dashed`                                                                              |
-| `radius`                    | corner radius, px                                                                                                 |
-| `bold` / `italic`           | flags                                                                                                             |
-| `font`                      | label font: `sans` `serif` `mono` or font names (quote a list: `font: "Lora, serif"`)                             |
-| `font-size` / `font-weight` | numbers                                                                                                           |
-| `shadow`                    | `true` / `false`                                                                                                  |
-| `opacity`                   | 0 to 1                                                                                                            |
-| `width` / `height`          | box size, px                                                                                                      |
-| `max-width`                 | wrap the label at this width, px (overrides the `wrap` setting)                                                   |
-| `link`                      | URL; the node becomes a link in the SVG. Only http(s), mailto, `#anchor` and relative links render                |
-| `tooltip`                   | text shown on hover                                                                                               |
-| `meta`                      | muted text at the top right of a card                                                                             |
-| `caps`                      | small-caps header label                                                                                           |
-| `mono`                      | `false` sets a card body in the diagram font                                                                      |
-| `body-size` / `body-weight` | card body font size, px, and weight ([cards](#cards))                                                             |
-| `body-color`                | card body text colour; defaults to `text`                                                                         |
-| `line-height`               | card body row height as a multiple of `body-size`, default `1.75`                                                 |
-| `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))  |
-| `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                         |
-| `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                         |
-| `rank`                      | node id: put this node in the same rank as that one                                                               |
-| `align`                     | `[side] id`: line this node up with another node or group ([aligning](#aligning-nodes))                           |
-| `merge`                     | `in` `out` `both` `none`: merge the edges that end at this node ([merging](#merging-edges))                       |
+| prop                        | values                                                                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shape`                     | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `text` `person` `actor` (alias `stickman`) |
+| `color`                     | palette name or any CSS colour: fill, border and label in one                                                                                         |
+| `fill`                      | colour                                                                                                                                                |
+| `stroke`                    | border colour                                                                                                                                         |
+| `text`                      | label colour                                                                                                                                          |
+| `sub`                       | second, smaller line of text                                                                                                                          |
+| `sub-color`                 | colour of the `sub` line                                                                                                                              |
+| `icon`                      | emoji or short text shown before the label                                                                                                            |
+| `border` / `stroke-width`   | border width, px                                                                                                                                      |
+| `border-style`              | `solid` `dashed` `dotted`                                                                                                                             |
+| `dashed`                    | shorthand for `border-style: dashed`                                                                                                                  |
+| `radius`                    | corner radius, px                                                                                                                                     |
+| `bold` / `italic`           | flags                                                                                                                                                 |
+| `font`                      | label font: `sans` `serif` `mono` or font names (quote a list: `font: "Lora, serif"`)                                                                 |
+| `font-size` / `font-weight` | numbers                                                                                                                                               |
+| `shadow`                    | `true` / `false`                                                                                                                                      |
+| `opacity`                   | 0 to 1                                                                                                                                                |
+| `width` / `height`          | box size, px                                                                                                                                          |
+| `max-width`                 | wrap the label at this width, px (overrides the `wrap` setting)                                                                                       |
+| `link`                      | URL; the node becomes a link in the SVG. Only http(s), mailto, `#anchor` and relative links render                                                    |
+| `tooltip`                   | text shown on hover                                                                                                                                   |
+| `meta`                      | muted text at the top right of a card                                                                                                                 |
+| `caps`                      | small-caps header label                                                                                                                               |
+| `mono`                      | `false` sets a card body in the diagram font                                                                                                          |
+| `body-size` / `body-weight` | card body font size, px, and weight ([cards](#cards))                                                                                                 |
+| `body-color`                | card body text colour; defaults to `text`                                                                                                             |
+| `line-height`               | card body row height as a multiple of `body-size`, default `1.75`                                                                                     |
+| `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))                                      |
+| `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                                                             |
+| `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                                                             |
+| `rank`                      | node id: put this node in the same rank as that one                                                                                                   |
+| `align`                     | `[side] id`: line this node up with another node or group ([aligning](#aligning-nodes))                                                               |
+| `merge`                     | `in` `out` `both` `none`: merge the edges that end at this node ([merging](#merging-edges))                                                           |
 
 `shape: text` draws only the label, with no box. Use it for annotations.
 
@@ -524,6 +528,7 @@ when the setting is off, `in` or `out` merges only that end.
 | `merge`        | `in` `out` `both` `none` for every node inside                                          |
 | `gap`          | space between the members, px; default the parent group's `gap`, else the `gap` setting |
 | `padding`      | space inside the border, px, written like CSS: `18`, `8 24`, `8 24 16`, `8 24 16 32`    |
+| `lane`         | on a top-level group: a [swimlane](../diagrams/swimlane) across the whole diagram       |
 
 A group is as wide as its label and `meta` need. When other nodes leave too
 little room beside the group, the label wraps onto more lines instead.

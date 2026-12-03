@@ -8,6 +8,7 @@ import { type Ctx, type Parser, currentGroup, indentOf, relabel, touchNode, useC
 
 /** prop names that, written alone at the top level, are a misplaced prop rather than a node id */
 const PROP_NAMES: Set<string> = new Set([...NODE_PROPS, ...EDGE_PROPS]);
+const LABEL_WORDS: Set<string> = new Set(['label', 'name', 'title']);
 
 /** group id "Label" [.class ...] [props] { ... }  |  group "Label" { ... } */
 export function groupStmt(p: Parser, t: Tok[], raw: string, li: number): void {
@@ -126,7 +127,8 @@ export function settingStmt(p: Parser, t: Tok[], raw: string, li: number, codeEn
   // no setting or group prop, nor a typo of one
   const known = grp ? GROUP_PROPS : SETTING_NAMES;
   const isKnown = KNOWN_SETTINGS.has(key) || known.includes(key);
-  const typo = isKnown ? '' : didYouMean(key, known);
+  // label, name and title are words of their own, never a typo of `lane` or `lanes`
+  const typo = isKnown || LABEL_WORDS.has(key) ? '' : didYouMean(key, known);
   const ownLine = !deeper || deeper[0] === grp;
   if (ownLine && !isKnown && !typo && !PROP_NAMES.has(key) && keyedNode(p, t, raw, li, codeEnd)) {
     return;

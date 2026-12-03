@@ -4,7 +4,8 @@
  */
 import { lint, didYouMean } from './lint.ts';
 import { collecting } from './guard.ts';
-import { themeNames } from './theme.ts';
+import { bool, themeNames } from './theme.ts';
+import { effectiveProps, isLane } from './style.ts';
 import type { PanelDecl } from './types.ts';
 import { PANELS, TRANSFORMS } from './registry.ts';
 import { panelOverride } from './statements.ts';
@@ -24,6 +25,7 @@ export function finish(p: Parser): void {
     collecting(p.d.diagnostics, () => TRANSFORMS.forEach((t) => t(p.d)));
   }
   checkLayout(p);
+  checkLanes(p);
   if (!p.opts.chain) {
     checkBudget(p);
   }
@@ -156,5 +158,36 @@ function checkLayout(p: Parser): void {
         `layout: there is no node "${id}" (renamed or deleted?); remove this line${didYouMean(id, [...d.nodes.keys()])}`,
       );
     }
+  }
+}
+
+/** `lane` only makes a top-level group a lane, and with lanes every node belongs in one */
+function checkLanes(p: Parser): void {
+  const { d } = p;
+  let lanes = 0;
+  for (const g of d.groups.values()) {
+    if (isLane(d, g)) {
+      lanes++;
+    } else if (g.parent && bool(effectiveProps(d, g).lane, false) && g.props.lane !== undefined && g.ref) {
+      p.warn(g.ref.line, `"${g.id}" is inside "${g.parent}": only a top-level group can be a lane`);
+    }
+  }
+  if (!lanes) {
+    return;
+  }
+  const outside = [...d.nodes.values()].filter((n) => {
+    let g = n.group;
+    while (g && d.groups.get(g)?.parent) {
+      g = d.groups.get(g)!.parent;
+    }
+    return !g || !isLane(d, d.groups.get(g)!);
+  });
+  if (outside.length) {
+    const names = outside.slice(0, 3).map((n) => `"${n.id}"`);
+    const more = outside.length > 3 ? ` and ${outside.length - 3} more` : '';
+    p.warn(
+      outside[0].ref?.line ?? 0,
+      `${names.join(', ')}${more} ${outside.length > 1 ? 'are' : 'is'} in no lane: ${outside.length > 1 ? 'they sit' : 'it sits'} after the last lane`,
+    );
   }
 }

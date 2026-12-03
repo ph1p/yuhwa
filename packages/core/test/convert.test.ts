@@ -151,7 +151,7 @@ test('render detects the input format', () => {
   assert.equal(render('a -> b').format, 'yuhwa');
   assert.equal(render('graph TD\n a-->b').format, 'mermaid');
   assert.equal(render({ edges: [{ from: 'a', to: 'b' }] }).format, 'json');
-  const other = toSource('sankey-beta\n a,b,1');
+  const other = toSource('zenuml\n A->B: hi');
   assert.equal(other.diagnostics[0].severity, 'error');
   assert.equal(render('sequenceDiagram\n A->>B: hi').format, 'mermaid');
 });
@@ -163,8 +163,9 @@ test('mermaid detection skips front matter and ignores yuhwa look-alikes', async
   assert.equal(isOtherMermaid('pie -> chart\n'), undefined);
   assert.equal(isOtherMermaid('pie title Pets\n  "Dogs" : 3\n'), undefined);
   assert.ok(isMermaid('pie title Pets\n  "Dogs" : 3\n'));
-  assert.equal(isOtherMermaid('sankey-beta\n a,b,1\n'), 'sankey-beta');
-  assert.equal(isOtherMermaid('C4Context\n title x\n'), 'C4Context');
+  assert.equal(isOtherMermaid('zenuml\n A->B: hi\n'), 'zenuml');
+  assert.ok(isMermaid('sankey-beta\n a,b,1\n'));
+  assert.ok(isMermaid('C4Context\n title x\n'));
   const r = fromMermaid('---\ntitle: Flow\n---\nflowchart LR\n  a --> b\n');
   assert.match(r.source, /title: Flow/);
   assert.match(r.source, /a -> b/);
@@ -338,7 +339,7 @@ test('mermaid mindmap, gantt, quadrant and kanban convert to plugin panels', asy
 });
 
 test('mermaid types yuhwa cannot draw stay errors', () => {
-  for (const src of ['sankey-beta\n a,b,1', 'requirementDiagram\n', 'block-beta\n a', 'packet-beta\n 0-7: "x"']) {
+  for (const src of ['zenuml\n A->B: hi', 'zenuml\n title x']) {
     const r = toSource(src);
     assert.equal(r.diagnostics[0]?.severity, 'error', src);
   }
@@ -364,4 +365,16 @@ test('mermaid: statements on the header line are converted', () => {
   assert.match(r.source, /^direction: right$/m);
   assert.match(r.source, /^A -> B\nB -> C$/m);
   assert.equal(toSource('a -> b').format, 'yuhwa');
+});
+
+test('mermaid: a keyword with or without -beta picks the same converter', async () => {
+  const { fromMermaid } = await import('../src/convert/mermaid.ts');
+  for (const [a, b] of [
+    ['packet-beta\n0-7: "Head"\n', 'packet\n0-7: "Head"\n'],
+    ['radar-beta\naxis a, b, c\ncurve x{1, 2, 3}\n', 'radar\naxis a, b, c\ncurve x{1, 2, 3}\n'],
+    ['railroad-peg-beta\nr <- "a" / "b"\n', 'railroad-peg\nr <- "a" / "b"\n'],
+  ]) {
+    assert.equal(fromMermaid(a).source, fromMermaid(b).source);
+  }
+  assert.match(fromMermaid('railroad-peg-beta\nr <- "a" / "b"\n').source, /notation: peg/);
 });

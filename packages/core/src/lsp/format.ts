@@ -10,11 +10,16 @@
  */
 import { parse, lex, blockBraces, isMermaid } from '../index.ts';
 import { pageBlocks, type PageBlock } from '../markdown.ts';
+import { registry } from '../core/plugin.ts';
 import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
 
 const INDENT = '  ';
 const lead = (l: string) => l.match(/^\s*/)![0].length;
 const leadTabs = (l: string) => l.match(/^[ \t]*/)![0].length;
+
+/** `[open, close]` spans a block with lines of its own: `… {`, the body, `}` */
+const ownLines = (lines: string[], r?: [number, number]): r is [number, number] =>
+  !!r && r[1] > r[0] && /\{\s*(\/\/.*)?$/.test(lines[r[0]] ?? '') && lines[r[1]]?.trim() === '}';
 
 /** line ranges `[open, close]` whose inner lines are kept as they are */
 function verbatimBlocks(text: string, lines: string[]): [number, number][] {
@@ -22,7 +27,7 @@ function verbatimBlocks(text: string, lines: string[]): [number, number][] {
   const out: [number, number][] = [];
   const add = (r?: [number, number]) => {
     // generated panels (from a def) point at the call line: skip them
-    if (r && r[1] > r[0] && /\{\s*(\/\/.*)?$/.test(lines[r[0]] ?? '') && lines[r[1]]?.trim() === '}') {
+    if (ownLines(lines, r)) {
       out.push(r);
     }
   };
@@ -35,6 +40,25 @@ function verbatimBlocks(text: string, lines: string[]): [number, number][] {
   return out;
 }
 
+/**
+ * Lets panel kinds with a `format` lay out their bodies. The indent is fixed
+ * later, with the other panel bodies.
+ */
+function formatBodies(lines: string[]): string[] {
+  const d = parse(lines.join('\n'));
+  const out = [...lines];
+  // from the bottom up, so the line numbers above stay right
+  for (const p of [...d.panels].reverse()) {
+    const kind = registry.panels.get(p.kind);
+    const body = kind?.format && ownLines(lines, p.lines) && kind.format(p.body, p.props);
+    if (body) {
+      const [s, e] = p.lines!;
+      out.splice(s + 1, e - s - 1, ...body.map((l) => (l ? INDENT + l : '')));
+    }
+  }
+  return out;
+}
+
 /** Format yuhwa source. Returns the new text; whitespace is all that changes. */
 export function format(text: string): string {
   // Mermaid and JSON input is converted, not edited
@@ -42,7 +66,8 @@ export function format(text: string): string {
     return text;
   }
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
-  const lines = text.split(/\r?\n/);
+  const lines = formatBodies(text.split(/\r?\n/));
+  text = lines.join('\n');
   const verbatim = new Map<number, number>(); // inner line → its block's open line
   for (const [s, e] of verbatimBlocks(text, lines)) {
     for (let i = s + 1; i < e; i++) {
