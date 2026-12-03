@@ -36,6 +36,13 @@ import {
   inkColor,
   nodeInk,
   parseInline,
+  ASCII_GLYPHS as ASCII,
+  UNICODE_GLYPHS as UNICODE,
+  JOIN_N as N,
+  JOIN_E as E,
+  JOIN_S as S,
+  JOIN_W as W,
+  plainText as text,
   segsW,
   tspans,
   parseProps,
@@ -438,8 +445,111 @@ function seqHandles(s: Seq, box: Box, ctx: PanelCtx): PanelHandle[] {
   return out;
 }
 
+/** the sequence as text: participants in columns, one message per two rows */
+function seqText(seq: Seq, opts: { ascii: boolean }): string[] {
+  const g = opts.ascii ? ASCII : UNICODE;
+  const join = (bits: number) => g.join[bits] ?? '+';
+  const len = (t: string) => [...t].length;
+  const label = (p: Part) => text(p.label);
+  const idx = new Map(seq.parts.map((p, i) => [p.id, i]));
+  // column centres: wide enough for each header and for the messages between them
+  const halfs = seq.parts.map((p) => Math.ceil((len(label(p)) + 4) / 2));
+  const centre: number[] = [];
+  seq.parts.forEach((_, i) => {
+    centre[i] = i ? centre[i - 1] + halfs[i - 1] + halfs[i] + 2 : halfs[0];
+  });
+  for (let pass = 0; pass < 2; pass++) {
+    for (const st of seq.steps) {
+      if (st.kind !== 'msg') {
+        continue;
+      }
+      const a = idx.get(st.from)!;
+      const b = idx.get(st.to)!;
+      const lo = Math.min(a, b);
+      const hi = Math.max(a, b);
+      const t = len(text(st.text));
+      const need = lo === hi ? (hi + 1 < centre.length ? hi + 1 : -1) : hi;
+      if (need < 0) {
+        continue;
+      }
+      const gap = lo === hi ? t + 6 : t + 4;
+      const short = centre[lo] + gap - centre[need];
+      if (short > 0) {
+        for (let k = need; k < centre.length; k++) {
+          centre[k] += short;
+        }
+      }
+    }
+  }
+  const width = centre[centre.length - 1] + halfs[halfs.length - 1] + 40;
+  const blank = () => Array<string>(width).fill(' ');
+  const lifelines = () => {
+    const r = blank();
+    centre.forEach((c) => (r[c] = g.v));
+    return r;
+  };
+  const put = (r: string[], x: number, t: string) => [...t].forEach((ch, i) => (r[x + i] = ch));
+  const rows: string[][] = [];
+  const [tl, tr, bl, br] = [...g.round];
+  const head = [blank(), blank(), blank()];
+  seq.parts.forEach((p, i) => {
+    const t = label(p);
+    const x0 = centre[i] - halfs[i];
+    const x1 = centre[i] + halfs[i];
+    put(head[0], x0, tl + g.h.repeat(x1 - x0 - 1) + tr);
+    put(head[1], x0, g.v);
+    put(head[1], x1, g.v);
+    put(head[1], centre[i] - Math.floor(len(t) / 2), t);
+    put(head[2], x0, bl + g.h.repeat(x1 - x0 - 1) + br);
+    head[2][centre[i]] = join(E | S | W);
+  });
+  rows.push(...head);
+  for (const st of seq.steps) {
+    if (st.kind === 'divider') {
+      const r = blank();
+      const t = ` ${text(st.text)} `;
+      const span = centre[centre.length - 1] + halfs[halfs.length - 1];
+      put(r, 0, g.dashH.repeat(span + 1));
+      put(r, Math.max(0, Math.floor((span - len(t)) / 2)), t);
+      rows.push(r);
+      continue;
+    }
+    if (st.kind === 'note') {
+      const r = lifelines();
+      const at = st.over.map((o) => centre[idx.get(o) ?? 0]);
+      const t = `[ ${text(st.text)} ]`;
+      const mid = Math.round((Math.min(...at) + Math.max(...at)) / 2);
+      put(r, Math.max(0, mid - Math.floor(len(t) / 2)), t);
+      rows.push(r);
+      continue;
+    }
+    const a = idx.get(st.from)!;
+    const b = idx.get(st.to)!;
+    const t = text(st.text);
+    const line = st.line === 'thick' ? g.thickH : st.line === 'solid' ? g.h : g.dashH;
+    const r1 = lifelines();
+    const r2 = lifelines();
+    if (a === b) {
+      const c = centre[a];
+      put(r1, c + 1, line.repeat(2) + join(W | S) + ' ' + t);
+      put(r2, c + 1, g.head.right + line + join(N | W));
+      rows.push(r1, r2);
+      continue;
+    }
+    const lo = centre[Math.min(a, b)];
+    const hi = centre[Math.max(a, b)];
+    put(r1, Math.round((lo + hi) / 2) - Math.floor(len(t) / 2), t);
+    const arrow = a < b ? line.repeat(hi - lo - 2) + g.head.left : g.head.right + line.repeat(hi - lo - 2);
+    put(r2, lo + 1, arrow);
+    rows.push(r1, r2);
+  }
+  rows.push(lifelines());
+  return rows.map((r) => r.join('').replace(/\s+$/, ''));
+}
+
 export const sequenceKind: PanelKind<Seq> = {
   name: 'sequence',
+  aliases: { sequenceDiagram: '' },
   guide:
     '`participant|actor id "Label" [color]` (`participant a "A", b, c` lists several and fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
   layoutParts:
@@ -512,6 +622,7 @@ export const sequenceKind: PanelKind<Seq> = {
     out[st.at] = line;
     return out;
   }),
+  text: seqText,
 };
 
 export const sequence: YuhwaPlugin = {
