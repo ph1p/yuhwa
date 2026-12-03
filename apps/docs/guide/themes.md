@@ -3,8 +3,26 @@
 ## Themes
 
 Pick a theme with the `theme:` setting or `--theme` on the command line. The
-command line wins. In the browser, `theme: auto` (or no theme) follows the
-reader's colour scheme: `paper` in light mode, `midnight` in dark mode.
+command line wins.
+
+### auto
+
+`theme: auto` follows the reader's colour scheme: `paper` in light mode,
+`midnight` in dark mode. In the browser script, no theme at all does the same.
+`yuhwa themes` lists `auto` after the themes.
+
+Everywhere else (the CLI, `render()`, Markdown and site integrations),
+`theme: auto` writes one SVG that holds both. The colours in the drawing are
+`paper`'s, so viewers without CSS (Inkscape, office apps, some image
+pipelines) show the light version. A `@media (prefers-color-scheme: dark)`
+style block inside the SVG repaints it in `midnight`'s colours. The rules are
+scoped to the SVG's own id, so several diagrams on one page do not affect each
+other. If a diagram draws differently in the two themes, not only in colour,
+yuhwa keeps the light version and reports a warning.
+
+```sh
+yuhwa render diagram.yw --theme auto -o diagram.svg
+```
 
 yuhwa ships twelve themes, shown below. You can also
 [define your own](#your-own-theme).
@@ -225,6 +243,25 @@ d3 -> dns: [dotted, head: none]
 d1 -> traffic: [dotted, head: none]
 ```
 
+## Hand-drawn look
+
+`look: sketch` draws every line and shape as if by hand: borders, edges, group
+frames and panels wobble a little, while text stays crisp. It works with any
+theme, including `auto`.
+
+```yuhwa
+look: sketch
+title: Checkout
+User [circle]
+DB "Postgres" [cylinder]
+User -> API
+API -> DB
+API -> Events: publish
+```
+
+The wobble is an SVG filter, so it shows in browsers and in PNG export.
+Viewers that ignore SVG filters show the clean drawing.
+
 ## Your own theme
 
 Define a theme in the file with a `theme` block, then pick it like any other:
@@ -343,6 +380,7 @@ gap: 20
 rounded [rounded], box [box], pill [pill], circle [circle]
 ellipse [ellipse], diamond [diamond], hexagon [hexagon], cylinder [cylinder]
 parallelogram [parallelogram], document [document], note [note], text [shape: text]
+person [person], actor [actor]
 rounded -> ellipse -> parallelogram
 box -> diamond -> document
 pill -> hexagon -> note
