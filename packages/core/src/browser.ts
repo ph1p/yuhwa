@@ -11,9 +11,9 @@
  *   <yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>   // or png; default svg
  *   el.source = 'a -> b'   // re-renders
  */
-import { render as renderCore, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
+import { render as renderCore, getScheme, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
-import { zoomable, zoomHeight } from './zoom.ts';
+import { zoomable, zoomHeight, type ZoomOptions } from './zoom.ts';
 import { svgToCanvas, swapForRaster, loadFonts, svgFamilies, type RasterOptions } from './raster.ts';
 import { unquote } from './core/lex.ts';
 import { MD_LANGUAGES } from './markdown.ts';
@@ -34,14 +34,11 @@ function prefersDark(): boolean {
 }
 
 export function render(source: string, opts: Options = {}): Result {
-  let theme = opts.theme;
-  if (!theme || theme === 'auto') {
-    const m = source.match(/^\s*theme\s*:\s*(\S+)/m);
-    if (!m || m[1] === 'auto') {
-      theme = prefersDark() ? 'midnight' : 'paper';
-    }
-  }
-  return renderCore(source, { measureFor: (t) => canvasMeasure(t.font), ...opts, theme });
+  return renderCore(source, {
+    measureFor: (t) => canvasMeasure(t.font),
+    scheme: prefersDark() ? 'dark' : 'light',
+    ...opts,
+  });
 }
 
 /** `render`, then draw the diagram into a canvas. */
@@ -116,12 +113,12 @@ let listening = false;
  * font still loading is measured with its fallback. One `loadingdone`
  * listener serves every diagram; a node that left the page drops out.
  */
-function redrawOnFonts(node: Element, svg: string, redraw: () => void): void {
+function redrawOnFonts(node: Element, families: Set<string>, redraw: () => void): void {
   const fonts = typeof document === 'undefined' ? undefined : document.fonts;
   if (!fonts) {
     return;
   }
-  waiting.set(node, { families: svgFamilies(svg), redraw });
+  waiting.set(node, { families, redraw });
   if (listening) {
     return;
   }
@@ -141,15 +138,23 @@ function redrawOnFonts(node: Element, svg: string, redraw: () => void): void {
 /**
  * Puts the SVG into `host`. `render="png"` or `"canvas"` then draws it and
  * swaps the drawing in for the SVG, unless `current()` says a newer draw came.
+ * Without `families` it skips looking for web fonts: the draw before named the same.
  */
-function show(host: HTMLElement, svg: string, mode: string | undefined, label: string, current: () => boolean) {
+function show(
+  host: HTMLElement,
+  svg: string,
+  mode: string | undefined,
+  label: string,
+  current: () => boolean,
+  families?: Set<string>,
+) {
   // the PNG of the draw before
   host.querySelectorAll<HTMLImageElement>('img[src^="blob:"]').forEach((img) => URL.revokeObjectURL(img.src));
   host.innerHTML = svg;
   const node = host.querySelector('svg');
   fit(node);
   // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
-  const fonts = loadFonts(svg);
+  const fonts = families ? loadFonts(svg, families) : Promise.resolve(false);
   if (!node || (mode !== 'png' && mode !== 'canvas')) {
     return;
   }
@@ -160,6 +165,40 @@ function show(host: HTMLElement, svg: string, mode: string | undefined, label: s
     .then(fit, (e: Error) => console.warn(`yuhwa: ${mode} drawing failed: ${e.message}`));
 }
 
+/** per element, the number of its latest draw: an older draw's PNG swap is dropped */
+const draws = new WeakMap<Element, number>();
+
+interface Paint {
+  /** `svg` (default), `png` or `canvas` */
+  mode?: string;
+  /** accessible name of a PNG or canvas drawing; default the `title:` setting */
+  label?: string;
+  /** pan and zoom with these options */
+  zoom?: ZoomOptions;
+  /** draws again, once a web font the diagram names has loaded */
+  redraw: () => void;
+  /** the font families the SVG names, when the caller has them; false: the draw before named the same, so skip looking for them */
+  fonts?: Set<string> | false;
+  /** false once the owner is gone: a pending swap is then dropped too */
+  live?: () => boolean;
+}
+
+/** Shows `r` in `el` in place of the draw before: the SVG or its drawing, the zoom viewer and the font redraw. */
+function paintInto(el: HTMLElement, r: Result, p: Paint): void {
+  (el as any).yuhwaZoom?.destroy();
+  const draw = (draws.get(el) ?? 0) + 1;
+  draws.set(el, draw);
+  const families = p.fonts === false ? undefined : (p.fonts ?? svgFamilies(r.svg));
+  const current = () => draws.get(el) === draw && (p.live?.() ?? true);
+  show(el, r.svg, p.mode, p.label ?? r.diagram.settings.title ?? 'diagram', current, families);
+  if (p.zoom) {
+    zoomable(el, p.zoom);
+  }
+  if (families) {
+    redrawOnFonts(el, families, p.redraw);
+  }
+}
+
 export function run(root: ParentNode = document, opts: Options = {}): void {
   root.querySelectorAll<HTMLElement>(SELECTOR).forEach((el) => {
     const host = el.tagName === 'CODE' ? (el.parentElement as HTMLElement) : el;
@@ -168,17 +207,14 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
     out.className = 'yuhwa';
     out.dataset.rendered = 'true';
     out.dataset.source = source;
-    let draws = 0;
     const paint = () => {
       const r = render(source, { theme: host.dataset.theme, ...opts });
-      (out as any).yuhwaZoom?.destroy();
-      const draw = ++draws;
-      show(out, r.svg, host.dataset.render, r.diagram.settings.title ?? 'diagram', () => draw === draws);
-      // `data-zoom` (optionally a height) on the block: pan and zoom
-      if (host.dataset.zoom !== undefined) {
-        zoomable(out, { height: zoomHeight(host.dataset.zoom) });
-      }
-      redrawOnFonts(out, r.svg, paint);
+      paintInto(out, r, {
+        mode: host.dataset.render,
+        // `data-zoom` (optionally a height) on the block: pan and zoom
+        zoom: host.dataset.zoom === undefined ? undefined : { height: zoomHeight(host.dataset.zoom) },
+        redraw: paint,
+      });
       return r;
     };
     host.replaceWith(out);
@@ -192,6 +228,90 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
       out.style.color = 'crimson';
     }
   });
+}
+
+export interface MountOptions extends Options {
+  /** `svg` (default), `png` or `canvas`, as the `render` attribute of `<yuhwa-diagram>` */
+  render?: 'svg' | 'png' | 'canvas';
+  /** pan and zoom; a number or CSS length sets the height */
+  zoom?: boolean | number | string;
+}
+
+export interface Mounted {
+  /** the latest render: diagnostics, layout, the SVG */
+  readonly result: Result;
+  /** re-renders with new source, and options merged over the ones given before */
+  update(source: string, opts?: MountOptions): Result;
+  /** empties the element and stops following fonts and the colour scheme */
+  destroy(): void;
+}
+
+/**
+ * Renders `source` into `el` and keeps it there: `update` re-renders in place,
+ * for live previews and editors. With no theme set, or `auto`, the diagram
+ * follows the reader's light or dark mode as it changes. Never throws on bad
+ * source: the diagnostics are on `result`.
+ */
+export function mount(el: HTMLElement, source: string, opts: MountOptions = {}): Mounted {
+  let src = source;
+  let options = opts;
+  let result!: Result;
+  let alive = true;
+  const scheme = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)');
+  let following = false;
+  // the light/dark listener, on while the theme is unset or a pair (`auto`)
+  const follow = (on: boolean) => {
+    if (scheme && on !== following) {
+      following = on;
+      scheme[on ? 'addEventListener' : 'removeEventListener']('change', paint);
+    }
+  };
+  // the font families of the draw before: web fonts are looked for again only when they change,
+  // so a per-node or inline `font:` added on an update still loads
+  let fonts: string | undefined;
+  const paint = (): Result => {
+    if (!alive) {
+      return result;
+    }
+    const { render: mode, zoom, ...renderOpts } = options;
+    result = render(src, renderOpts);
+    const families = svgFamilies(result.svg);
+    const key = [...families].sort().join('|');
+    const scan = key !== fonts;
+    fonts = key;
+    paintInto(el, result, {
+      mode,
+      zoom:
+        zoom === undefined || zoom === false ? undefined : { height: zoomHeight(zoom === true ? '' : String(zoom)) },
+      redraw: paint,
+      fonts: scan && families,
+      live: () => alive,
+    });
+    const theme = renderOpts.theme ?? result.diagram.settings.theme;
+    follow(theme === undefined || getScheme(theme, result.diagram.themes) !== undefined);
+    return result;
+  };
+  paint();
+  return {
+    get result() {
+      return result;
+    },
+    update(next, more) {
+      src = next;
+      if (more) {
+        options = { ...options, ...more };
+      }
+      return paint();
+    },
+    destroy() {
+      alive = false;
+      follow(false);
+      waiting.delete(el);
+      (el as any).yuhwaZoom?.destroy();
+      el.querySelectorAll<HTMLImageElement>('img[src^="blob:"]').forEach((img) => URL.revokeObjectURL(img.src));
+      el.replaceChildren();
+    },
+  };
 }
 
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
@@ -208,7 +328,6 @@ export class YuhwaDiagram extends Base {
   #request = 0;
   #file: string | undefined;
   #files: Record<string, string> = {};
-  #draws = 0;
 
   get source(): string {
     return this.#source ?? '';
@@ -279,16 +398,15 @@ export class YuhwaDiagram extends Base {
         file: this.#file,
         resolve: (p) => files[p],
       });
-      (this as any).yuhwaZoom?.destroy();
-      const draw = ++this.#draws;
-      const label = this.getAttribute('aria-label') ?? r.diagram.settings.title ?? 'diagram';
-      show(this, r.svg, this.getAttribute('render') ?? undefined, label, () => draw === this.#draws);
       const zoom = this.getAttribute('zoom');
+      paintInto(this, r, {
+        mode: this.getAttribute('render') ?? undefined,
+        label: this.getAttribute('aria-label') ?? undefined,
+        zoom: zoom === null ? undefined : { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') },
+        redraw: () => this.#draw(),
+      });
       // the viewer's buttons cannot live inside role=img
       this.setAttribute('role', zoom === null ? 'img' : 'group');
-      if (zoom !== null) {
-        zoomable(this, { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') });
-      }
       // label from `title:` unless the page set its own
       if (!this.hasAttribute('aria-label') || this.dataset.autoLabel) {
         const t = r.diagram.settings.title;
@@ -301,7 +419,6 @@ export class YuhwaDiagram extends Base {
       for (const d of r.diagnostics) {
         console.warn(`yuhwa:${d.line}: ${d.message}`);
       }
-      redrawOnFonts(this, r.svg, () => this.#draw());
       this.dispatchEvent(new CustomEvent('yuhwa:render', { detail: { diagnostics: r.diagnostics, format: r.format } }));
     } catch (e) {
       this.#fail((e as Error).message);
