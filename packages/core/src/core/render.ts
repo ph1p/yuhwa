@@ -47,6 +47,62 @@ function withLink(g: string, link: string | undefined): string {
   const external = /^https?:/i.test(link.trim());
   return `<a href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''}>${g}</a>`;
 }
+/** `look: sketch`: what stays crisp above a wobbled layer (text, images, embedded HTML) */
+const CRISP_RE = /<(text|foreignObject)\b[\s\S]*?<\/\1>|<(image|use)\b(?:[^>]*\/>|[^>]*>[\s\S]*?<\/\2>)/g;
+/**
+ * The crisp copy of a layer in one scan: the shapes `look: sketch` wobbles and
+ * what the wobbled copy below already defines (defs, clip paths, styles, …) go,
+ * wrappers lose their ids and data attributes, and a wrapper left empty goes too.
+ */
+const CRISP_SCAN = new RegExp(
+  [
+    String.raw`<(rect|path|line|polyline|polygon|circle|ellipse)\b(?:[^>]*\/>|[^>]*>[\s\S]*?<\/\1>)`,
+    String.raw`<(defs|clipPath|mask|marker|pattern|linearGradient|radialGradient|filter|style|title|desc)\b[\s\S]*?<\/\2>`,
+    String.raw`<(g|a|svg)\b[^>]*>`,
+    String.raw`<\/(g|a|svg)>`,
+  ].join('|'),
+  'g',
+);
+
+function crispCopy(body: string): string {
+  let out = '';
+  let last = 0;
+  // groups: 1 a shape, 2 a definition (both dropped), 3 a wrapper opening, 4 a wrapper closing
+  // open wrappers: their name and where their opening tag starts and ends in `out`
+  const open: [name: string, start: number, end: number][] = [];
+  for (const m of body.matchAll(CRISP_SCAN)) {
+    out += body.slice(last, m.index);
+    last = m.index + m[0].length;
+    if (m[3]) {
+      const tag = m[0].replace(/ (?:id|data-[\w-]+)="[^"]*"/g, '');
+      if (!tag.endsWith('/>')) {
+        open.push([m[3], out.length, out.length + tag.length]);
+      }
+      out += tag;
+    } else if (m[4]) {
+      const top = open.pop();
+      if (top && top[0] === m[4] && top[2] === out.length) {
+        out = out.slice(0, top[1]);
+      } else {
+        out += m[0];
+      }
+    }
+  }
+  return out + body.slice(last);
+}
+
+/**
+ * A layer drawn `look: sketch`: its shapes under one wobble filter, then its
+ * text, images and links again on top, unfiltered. One filter per layer
+ * instead of one per shape; the copy on top keeps the wrappers (transforms,
+ * opacity, links) without ids or data attributes, and lets the pointer through
+ * to the shapes below. Filter attribute, not CSS: static renderers draw it too.
+ */
+function sketchLayer(cls: string, body: string, filter: string): string {
+  const shapes = `<g class="${cls}" filter="url(#${filter})">${body.replace(CRISP_RE, '')}</g>`;
+  const crisp = crispCopy(body);
+  return crisp ? `${shapes}<g class="${cls}-crisp" pointer-events="none">${crisp}</g>` : shapes;
+}
 const f = (n: number) => (Math.round(n * 100) / 100).toString();
 const attr = (name: string, v: string | number | null | undefined) =>
   v === null || v === undefined || v === '' ? '' : ` ${name}="${typeof v === 'number' ? f(v) : esc(v)}"`;
@@ -84,7 +140,10 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   const plainTitle = title && plain(parseInline(title));
   const desc = describe(d);
   const flows = L.edges.some((e) => e.style.flow);
+  const sketch = d.settings.look === 'sketch';
+  // the wobble replaces the drop shadow
   const shadow =
+    !sketch &&
     T.shadow &&
     ([...L.nodes.values()].some((n) => n.style.shadow) ||
       !!L.panels?.some((p) => p.decl.props.shadow && p.decl.props.shadow !== 'false'));
@@ -106,6 +165,13 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   if (shadow) {
     defs.push(
       `<filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="${T.shadow}"/></filter>`,
+    );
+  }
+  if (sketch) {
+    // one noise field over the whole canvas, so lines that meet stay joined;
+    // in user space, as a straight line's bounding box has no height to filter in
+    defs.push(
+      `<filter id="${id}-sk" filterUnits="userSpaceOnUse" x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>`,
     );
   }
   if (T.grid) {
@@ -165,25 +231,24 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
     }
   }
 
-  out.push('<g class="groups">');
-  for (const g of [...L.groups].sort((a, b) => a.depth - b.depth)) {
-    out.push(renderGroup(g, L, !!opts.interactive));
-  }
-  out.push('</g><g class="edges">');
-  for (const e of L.edges) {
-    out.push(renderEdge(e, id, !!opts.interactive));
-  }
-  out.push('</g>');
+  // shapes and lines wobble; text, the background, images and edge labels stay as they are
+  const layer = (cls: string, body: string) =>
+    out.push(sketch ? sketchLayer(cls, body, `${id}-sk`) : `<g class="${cls}">${body}</g>`);
+  layer(
+    'groups',
+    [...L.groups]
+      .sort((a, b) => a.depth - b.depth)
+      .map((g) => renderGroup(g, L, !!opts.interactive))
+      .join(''),
+  );
+  layer('edges', L.edges.map((e) => renderEdge(e, id, !!opts.interactive)).join(''));
   const shadowId = shadow ? `${id}-sh` : null;
   // over the edges like nodes, under the labels so an edge into a panel keeps its label
   if (L.panels?.length) {
-    out.push(`<g class="panels">${L.panels.map((p) => renderPanel(p, L, opts.measure, shadowId, id)).join('')}</g>`);
+    layer('panels', L.panels.map((p) => renderPanel(p, L, opts.measure, shadowId, id)).join(''));
   }
-  out.push('<g class="nodes">');
-  for (const n of L.nodes.values()) {
-    out.push(renderNode(d, n, L, shadowId));
-  }
-  out.push('</g><g class="labels">');
+  layer('nodes', [...L.nodes.values()].map((n) => renderNode(d, n, L, shadowId)).join(''));
+  out.push('<g class="labels">');
   for (const e of L.edges) {
     if (e.label) {
       out.push(renderEdgeLabel(e, L));
@@ -235,7 +300,73 @@ function renderPanel(
   return out.join('');
 }
 
+/** a rectangle path with its own radius on each corner: top-left, top-right, bottom-right, bottom-left */
+function cornerRect(x: number, y: number, w: number, h: number, [a, b, c, d]: number[]): string {
+  return (
+    `M${f(x + a)} ${f(y)}H${f(x + w - b)}` +
+    (b ? `A${f(b)} ${f(b)} 0 0 1 ${f(x + w)} ${f(y + b)}` : '') +
+    `V${f(y + h - c)}` +
+    (c ? `A${f(c)} ${f(c)} 0 0 1 ${f(x + w - c)} ${f(y + h)}` : '') +
+    `H${f(x + d)}` +
+    (d ? `A${f(d)} ${f(d)} 0 0 1 ${f(x)} ${f(y + h - d)}` : '') +
+    `V${f(y + a)}` +
+    (a ? `A${f(a)} ${f(a)} 0 0 1 ${f(x + a)} ${f(y)}` : '') +
+    'Z'
+  );
+}
+
+/**
+ * A swimlane: a body that spans the diagram and a header strip, left of a
+ * lane that runs across or above one that runs down. Neighbouring lanes share
+ * their border, so only the outer corners of the first and last lane round.
+ */
+function renderLane(g: LaidGroup, L: Layout, interactive: boolean): string {
+  const T = L.theme;
+  const s = g.style;
+  const { index, count, side } = g.lane!;
+  const across = side === 'left';
+  const r = Math.min(14, T.radius + 4);
+  const first = index === 0 ? r : 0;
+  const last = index === count - 1 ? r : 0;
+  // corners: top-left, top-right, bottom-right, bottom-left
+  const head = g.header ?? 0;
+  const hb = across ? { x: g.x, y: g.y, w: head, h: g.h } : { x: g.x, y: g.y, w: g.w, h: head };
+  const headCorners = across ? [first, 0, 0, last] : [first, last, 0, 0];
+  const allCorners = across ? [first, first, last, last] : [first, last, last, first];
+  const font = groupFont(g.decl, T);
+  const ink = nodeInk(T, s.text, s.stroke);
+  const lines = g.lines ?? [g.decl.label];
+  const lh = g.lineHeight ?? font.size * 1.3;
+  const cx = hb.x + hb.w / 2;
+  const cy = hb.y + hb.h / 2;
+  const base = (i: number) => cy + (i - (lines.length - 1) / 2) * lh + font.size * 0.35;
+  const text = g.decl.label
+    ? `<text x="${f(cx)}" y="${f(base(0))}" text-anchor="middle" font-size="${f(font.size)}" font-weight="${font.weight}"${fontAttrs(font.italic, font.family)} letter-spacing="${font.caps ? '0.1em' : '0.02em'}" fill="${s.text}" xml:space="preserve">${
+        lines.length > 1
+          ? textLines(lines, cx, base, (l) => richText(l, ink, T, font.caps))
+          : richText(lines[0] ?? '', ink, T, font.caps)
+      }</text>`
+    : '';
+  // zebra: every other lane a shade lighter, so neighbours of one colour still read apart
+  const tint = index % 2 ? 0.55 : 0.85;
+  const divider = across
+    ? `M${f(hb.x + head)} ${f(g.y)}V${f(g.y + g.h)}`
+    : `M${f(g.x)} ${f(g.y + head)}H${f(g.x + g.w)}`;
+  return (
+    `<g${attr('data-group', g.id)} data-lane="${index}"${interactive ? ' cursor="move"' : ''}>` +
+    `<path d="${cornerRect(g.x, g.y, g.w, g.h, allCorners)}" fill="${s.fill}" fill-opacity="${tint}"/>` +
+    `<path d="${cornerRect(hb.x, hb.y, hb.w, hb.h, headCorners)}" fill="${s.fill}"/>` +
+    `<path d="${divider}" fill="none" stroke="${s.stroke}" stroke-width="1"/>` +
+    `<path d="${cornerRect(g.x, g.y, g.w, g.h, allCorners)}" fill="none" stroke="${s.stroke}" stroke-width="1"${attr('stroke-dasharray', s.dash)}/>` +
+    text +
+    '</g>'
+  );
+}
+
 function renderGroup(g: LaidGroup, L: Layout, interactive: boolean): string {
+  if (g.lane) {
+    return renderLane(g, L, interactive);
+  }
   const T = L.theme;
   const s = g.style;
   const fs = T.fontSize * 0.82;
