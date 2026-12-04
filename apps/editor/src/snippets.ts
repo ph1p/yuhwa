@@ -412,10 +412,21 @@ export const SNIPPETS: Snippet[] = [
 }`,
   },
   {
+    label: 'Calendar',
+    group: 'Panels',
+    id: 'cal',
+    text: `calendar {id} "Team" {
+  2026-03-02: Sprint review
+  2026-03-09..2026-03-13 [green]: Offsite
+  2026-03-20 [red]:
+  2026-03-26: Release
+}`,
+  },
+  {
     label: 'Calendar heatmap',
     group: 'Panels',
     id: 'commits',
-    text: `calendar {id} "Commits" [unit: commits] {
+    text: `calendar {id} "Commits" [type: heatmap, unit: commits] {
   2026-01-05: 3
   2026-01-06: 5
   2026-01-08 [red]: 9

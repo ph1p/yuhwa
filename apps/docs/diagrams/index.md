@@ -29,7 +29,7 @@ side (see [Combining diagrams](../guide/panels)).
 | [Timing](./timing)        | `timing`   | digital signals over time, with WaveDrom waves             |
 | [User journey](./journey) | `journey`  | how a user feels at each step of a task                    |
 | [Org chart](./orgchart)   | `orgchart` | who reports to whom: teams, assistants and open roles      |
-| [Calendar](./calendar)    | `calendar` | activity per day: commits, workouts, on-call pages         |
+| [Calendar](./calendar)    | `calendar` | events by month, or a heatmap of activity per day          |
 | [Canvas](./canvas)        | `canvas`   | business model canvas, lean canvas and SWOT                |
 
 A panel starts with its keyword, an id, an optional title and props, and its

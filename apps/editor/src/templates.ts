@@ -333,7 +333,7 @@ orgchart team "Shop team" {
 }
 
 // deploys per day this quarter
-calendar deploys "Deploys" [unit: deploys] {
+calendar deploys "Deploys" [type: heatmap, unit: deploys] {
   2026-01-05: 3
   2026-01-07: 5
   2026-01-12..2026-01-16: 2

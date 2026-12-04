@@ -1,52 +1,78 @@
 /**
- * A contribution calendar (a GitHub-style heatmap) as a panel:
+ * A calendar as a panel: month grids with events, or a contribution heatmap.
  *
- *   calendar commits "Commits" [from: 2026-01-01, to: 2026-06-30, unit: commits] {
+ *   calendar team "Team" [from: 2026-03] {
+ *     2026-03-02: Sprint review
+ *     2026-03-09..2026-03-13 [green]: Offsite
+ *     2026-03-20 [red]:
+ *   }
+ *
+ *   calendar commits "Commits" [type: heatmap, unit: commits] {
  *     2026-01-03: 4
- *     2026-01-04 [red]: 7
  *     2026-02-10..2026-02-14: 2
  *   }
  *
- * Each line gives a day `YYYY-MM-DD` (or a range `a..b`, every day in it)
- * a value, with an optional `[color]`. A day written twice adds up. Weeks are
- * columns and weekdays rows; a value is shaded in five steps of the accent
- * (or the `color` header prop, or the day's own colour) up to the largest
- * value or `max`. `from` and `to` pin the range; else it runs from the first
- * to the last day, out to whole weeks (one day alone shows its month). A range
- * longer than a year breaks into one row per year. `week: sunday` starts the
- * weeks on Sunday, `legend: hide` drops the Less–More row, `unit` names what
- * is counted.
+ * Each line gives a day `YYYY-MM-DD` (or a range `a..b`) with an optional
+ * `[color]`, then a colon and the event's text. A day with no text is marked:
+ * its square takes the colour. The month view (the default) draws one grid
+ * per month, from the first event's month to the last one's (at most 12);
+ * events are chips across the days they cover, stacked when they overlap.
+ * `columns` sets the months per row.
  *
- * Draggable part (`layout { commits:size 80 40 }`): `size DX DY` grows the cells.
+ * `type: heatmap` reads the text as a number instead and draws a GitHub-style
+ * contribution calendar: weeks as columns, weekdays as rows, shaded in five
+ * steps up to the largest value or `max`. A day written twice adds up; a range
+ * longer than a year breaks into one row per year. `legend: hide` drops the
+ * Less–More row, `unit` names what is counted.
+ *
+ * Both: `from` and `to` pin the range, `week: sunday` starts weeks on Sunday,
+ * `color` is the colour events (or cells) take by default.
+ *
+ * Draggable parts: `move-N` moves the Nth entry to the day it is dropped on,
+ * `end-N` moves its last day; both rewrite the date. `size DX DY` grows the
+ * days.
  */
 import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { calendarParts, editCalendar } from './calendar/edit.ts';
 import { type Calendar, parseCalendar } from './calendar/parse.ts';
 import { calendarHandles, geometry, renderCalendar } from './calendar/render.ts';
 
+/** header props only the heatmap reads */
+const HEAT_ONLY = new Set(['legend', 'unit', 'max']);
+
 export const calendarKind: PanelKind<Calendar> = {
   name: 'calendar',
   guide:
-    'A contribution calendar (GitHub-style heatmap). Each line is `YYYY-MM-DD: value`, or `YYYY-MM-DD..YYYY-MM-DD: value` for every day of a range, with an optional `[color]` before the colon. A day written twice adds up. Weeks are columns, weekdays rows; values are shaded in five steps up to the largest one (or `max`). Without `from`/`to` the range runs from the first to the last day, out to whole weeks; one day alone shows its month. A range over a year breaks into one row per year; at most 3 years are drawn.',
-  layoutParts: '`size DX DY` grows the cells',
-  syntax: 'calendar id "Title" [unit: commits] { 2026-01-03: 4; 2026-01-04 [red]: 7; 2026-02-10..2026-02-14: 2 }',
+    'A calendar. Each line is `YYYY-MM-DD: text`, or `YYYY-MM-DD..YYYY-MM-DD: text` for a range, with an optional `[color]` before the colon; a day with no text after the colon is marked in its colour. The default month view draws a grid per month (at most 12) with events as chips; `columns` sets months per row. `type: heatmap` makes it a GitHub-style contribution calendar: the text is a number, a day written twice adds up, values are shaded in five steps up to the largest (or `max`), and at most 3 years are drawn. `from`/`to` pin the range.',
+  layoutParts: '`move-N` / `end-N` move the Nth entry or its last day to another day; `size DX DY` grows the days',
+  syntax: 'calendar id "Title" { 2026-03-02: Review; 2026-03-09..2026-03-13 [green]: Offsite; 2026-03-20 [red]: }',
   options: {
+    type: ['month', 'heatmap'],
     from: 'date',
     to: 'date',
     week: ['monday', 'sunday'],
+    columns: 'number',
+    color: 'color',
     legend: ['show', 'hide'],
     unit: 'text',
-    color: 'color',
     max: 'number',
   },
   help: {
+    type: 'month: grids of days with events (default); heatmap: a contribution calendar of values',
     from: 'the first day drawn (default: the first day written)',
     to: 'the last day drawn; a month or quarter means its last day',
-    week: 'the day each week column starts on',
-    legend: 'the Less–More row with the total',
-    unit: 'what the values count, in the total and the tooltips',
-    color: 'the colour the cells are shaded in (default: the accent)',
-    max: 'the value of a full cell; larger ones are full too (default: the largest value)',
+    week: 'the day each week starts on',
+    columns: 'months per row in the month view (default: up to 3)',
+    color: 'the colour events or cells take (default: the accent)',
+    legend: 'heatmap: the Less–More row with the total',
+    unit: 'heatmap: what the values count, in the total and the tooltips',
+    max: 'heatmap: the value of a full cell; larger ones are full too (default: the largest value)',
+  },
+  applies(cal, key) {
+    if (HEAT_ONLY.has(key) && cal.type !== 'heatmap') {
+      return 'type: heatmap';
+    }
+    return key === 'columns' && cal.type !== 'month' ? 'type: month' : undefined;
   },
   parse: parseCalendar,
   measure(cal, ctx) {
@@ -56,7 +82,7 @@ export const calendarKind: PanelKind<Calendar> = {
   render: renderCalendar,
   parts: calendarParts,
   editPart: editCalendar,
-  adds: 'day',
+  adds: 'event',
   handles: calendarHandles,
 };
 
