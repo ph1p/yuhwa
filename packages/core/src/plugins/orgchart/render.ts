@@ -5,7 +5,7 @@
  */
 import type { Box, PanelCtx, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, tspans } from '../../plugin.ts';
-import { ellipsize, maxOf } from '../shared.ts';
+import { chipColors, ellipsize, maxOf } from '../shared.ts';
 import { initials, type Org, type Person } from './parse.ts';
 
 /** a card, placed: its centre in u/v */
@@ -67,14 +67,25 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
   const maxText = fs * MAX_CARD - pad * 2 - av - avGap;
   const nameW = (s: string) => segsW(parseInline(s), nfs, mono, measure, 700);
   const roleW = (s: string) => segsW(parseInline(s), rfs, mono, measure);
-  const fit = (s: string, w: (s: string) => number) =>
-    w(s) <= maxText ? s : ellipsize(s, (cut) => w(cut) <= maxText) || '…';
-  const name = org.all.map((p) => fit(p.name, nameW));
-  const role = org.all.map((p) => (p.role ? fit(p.role, roleW) : ''));
-  const textW = maxOf(
-    org.all.map((_, k) => Math.max(nameW(name[k]), role[k] ? roleW(role[k]) : 0)),
-    fs * 5,
-  );
+  /** `s` cut to fit the card, and its width */
+  const fit = (s: string, w: (s: string) => number): [string, number] => {
+    const full = w(s);
+    if (full <= maxText) {
+      return [s, full];
+    }
+    const cut = ellipsize(s, (c) => w(c) <= maxText) || '…';
+    return [cut, w(cut)];
+  };
+  const name: string[] = [];
+  const role: string[] = [];
+  let textW = fs * 5;
+  for (const p of org.all) {
+    const [n, nw] = fit(p.name, nameW);
+    const [r, rw] = p.role ? fit(p.role, roleW) : ['', 0];
+    name.push(n);
+    role.push(r);
+    textW = Math.max(textW, nw, rw);
+  }
   // a little slack, so fonts that render wider than the measure still fit
   const cw = pad * 2 + av + avGap + textW + fs * 0.4;
   const hasRole = org.all.some((p) => p.role);
@@ -87,6 +98,8 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
   const ag = fs * 1.2;
   const inset = Math.min(bu / 2, fs * 1.4);
   const step = bv + sg * 0.6;
+  /** the depth of a stack of `n` leaf reports, from the band above it */
+  const stackH = (n: number) => (n ? lg * 0.6 + n * step - sg * 0.6 : 0);
 
   const groups: Group[] = [];
   const groupOf = new Map<Person, Group>();
@@ -116,14 +129,8 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
   // pass 1: extents of every subtree, children relative to their manager
   const rel = new Map<Person, number>();
   const ext = new Map<Person, Ext>();
-  const todo = [...org.roots];
-  const order: Person[] = [];
-  while (todo.length) {
-    const p = todo.pop()!;
-    order.push(p);
-    todo.push(...p.children);
-  }
-  for (const p of order.reverse()) {
+  // org.all is in reading order, a manager before its reports: walk it backwards
+  for (const p of [...org.all].reverse()) {
     const g = groupOf.get(p);
     let l = bu / 2;
     let r = bu / 2;
@@ -138,8 +145,8 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
       }
       h = bv + b;
       if (g.stack.length) {
-        r = Math.max(r, -bu / 2 + inset * 2 + bu);
-        h += lg * 0.6 + g.stack.length * step - sg * 0.6;
+        r = Math.max(r, bu / 2 + inset * 2);
+        h += stackH(g.stack.length);
       }
       if (g.row.length) {
         let at = 0;
@@ -187,9 +194,9 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
     });
     const after = below + band(g);
     g.stack.forEach((c, k) => {
-      cards.set(c, { p: c, u: u - bu / 2 + inset * 2 + bu / 2, v: after + lg * 0.6 + k * step + bv / 2 });
+      cards.set(c, { p: c, u: u + inset * 2, v: after + lg * 0.6 + k * step + bv / 2 });
     });
-    const next = after + (g.stack.length ? lg * 0.6 + g.stack.length * step - sg * 0.6 : 0) + lg;
+    const next = after + stackH(g.stack.length) + lg;
     for (const c of g.row) {
       place(c, u + rel.get(c)!, next);
     }
@@ -232,14 +239,10 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
 
 /** a person's card colours: its own colour, else the theme's node colours */
 function colors(p: Person, T: Theme) {
-  const tc = p.tone ? T.tone(p.tone) : undefined;
-  const fill = p.tone ? (tc?.fill ?? ramp(p.tone, T.dark ? 800 : 100) ?? T.node.fill) : T.node.fill;
-  const stroke = p.tone ? (tc?.stroke ?? inkColor(p.tone, T, T.node.stroke)) : T.node.stroke;
-  const text = tc?.text ?? T.node.text;
   const avatar = p.tone
     ? (ramp(p.tone, T.dark ? 600 : 200) ?? inkColor(p.tone, T, T.accent))
     : (ramp('slate', T.dark ? 700 : 200) ?? T.group.fill);
-  return { fill, stroke, text, avatar };
+  return { ...chipColors(p.tone, T), avatar };
 }
 
 export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
@@ -276,16 +279,18 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
     if (g.row.length) {
       const kids = g.row.map((c) => cards.get(c)!);
       const top = kids[0].v - bv / 2;
-      const above = Math.max(
-        bottom,
-        ...g.assistants.map((a) => cards.get(a)!.v + bv / 2),
-        ...g.stack.map((s) => cards.get(s)!.v + bv / 2),
-      );
+      let above = bottom;
+      for (const a of [...g.assistants, ...g.stack]) {
+        above = Math.max(above, cards.get(a)!.v + bv / 2);
+      }
       const bus = (above + top) / 2;
       stemEnd = Math.max(stemEnd, bus);
-      const us = kids.map((k) => k.u);
-      const lo = Math.min(m.u, ...us);
-      const hi = Math.max(m.u, ...us);
+      let lo = m.u;
+      let hi = m.u;
+      for (const k of kids) {
+        lo = Math.min(lo, k.u);
+        hi = Math.max(hi, k.u);
+      }
       if (hi - lo > 0.5) {
         d.push(`M${xy(lo, bus)}L${xy(hi, bus)}`);
       }

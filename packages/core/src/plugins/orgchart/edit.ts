@@ -1,6 +1,7 @@
 /** Edits from the visual editor, written back into the org chart body. */
 import type { PanelOption, PartChange, PartEdit, Props } from '../../plugin.ts';
 import { isSafeCss, quote, serializeProps } from '../../plugin.ts';
+import { addChild, blockEnd, childLead, freshText, moveBlock, parentOf, removeBlock } from '../mindmap/outline.ts';
 import { type Org, type Person, parseOrgchart } from './parse.ts';
 
 /** the fields an editor offers for a person */
@@ -11,9 +12,6 @@ export const PERSON_FIELDS: Record<string, PanelOption> = {
   dashed: 'flag',
 };
 
-/** the body line index just past `p` and everyone under it */
-const blockEnd = (p: Person): number => (p.children.length ? blockEnd(p.children.at(-1)!) : p.line + 1);
-
 /** a name as written on its line: quoted when it would read as something else */
 const writeName = (name: string): string => (/^["'\-*+]|[[\]]|\/\/|^\s|\s$/.test(name) ? quote(name) : name);
 
@@ -23,20 +21,60 @@ const writePerson = (p: Person, name: string, props: Props): string => {
   return p.lead + writeName(name) + (s ? ` [${s}]` : '');
 };
 
-/** the indentation a new report of `p`, or a new top-level person, gets */
-function childLead(p: Person | undefined, roots: Person[]): string {
-  const first = p ? p.children[0] : roots[0];
-  if (first) {
-    return first.lead;
-  }
-  if (!p) {
-    return '';
-  }
-  const bullet = p.lead.match(/[-*+]\s+$/)?.[0] ?? '';
-  return ' '.repeat(p.lead.length - bullet.length + 2) + bullet;
+export const reparse = (body: string[]): Org => parseOrgchart(body, {}, () => {});
+
+/** the people `p` sits among: its manager's reports, else the top level */
+export const siblingsOf = (org: Org, p: Person): Person[] => parentOf(org.all, p)?.children ?? org.roots;
+
+/** whether `x` is `p` or anyone under it */
+export function within(p: Person, x: Person): boolean {
+  return p === x || p.children.some((c) => within(c, x));
 }
 
-const reparse = (body: string[]) => parseOrgchart(body, {}, () => {});
+/**
+ * `p` and everyone under it moved to body line `at` (a line index in `body`
+ * before the move), its line starting with `lead`; the lines under it keep
+ * their indentation relative to `p`
+ */
+function moveTo(body: string[], p: Person, at: number, lead = p.lead): string[] {
+  const end = blockEnd(p);
+  const pad = (s: string) => s.slice(0, s.length - (s.match(/[-*+]\s+$/)?.[0].length ?? 0));
+  const [from, to] = [pad(p.lead), pad(lead)];
+  const block = body.slice(p.line, end).map((line, k) => {
+    if (!k) {
+      return lead + line.slice(p.lead.length);
+    }
+    if (!line.trim()) {
+      return line;
+    }
+    return line.startsWith(from) ? to + line.slice(from.length) : to + line.trimStart();
+  });
+  const out = [...body];
+  out.splice(p.line, end - p.line);
+  out.splice(at > p.line ? at - (end - p.line) : at, 0, ...block);
+  return out;
+}
+
+/** `p` made the last report of `boss`; null onto itself or anyone under it */
+export function reparent(body: string[], org: Org, id: string, bossId: string): string[] | null {
+  const p = org.all.find((x) => x.id === id);
+  const boss = org.all.find((x) => x.id === bossId);
+  if (!p || !boss || within(p, boss)) {
+    return null;
+  }
+  return moveTo(body, p, blockEnd(boss), childLead(body, boss));
+}
+
+/** `p` moved to place `k` among its siblings (counted without it) */
+export function reorder(body: string[], org: Org, id: string, k: number): string[] | null {
+  const p = org.all.find((x) => x.id === id);
+  if (!p) {
+    return null;
+  }
+  const rest = siblingsOf(org, p).filter((x) => x !== p);
+  const at = k < rest.length ? rest[Math.max(0, k)].line : rest.length ? blockEnd(rest[rest.length - 1]) : p.line;
+  return moveTo(body, p, at);
+}
 
 export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChange | null {
   const p = edit.id === undefined ? undefined : org.all.find((x) => x.id === edit.id);
@@ -47,20 +85,14 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
     }
     return { body: out, id: (back ?? reparse(out)).all.find((x) => x.line === line)?.id };
   };
-  const siblings = (x: Person) => org.all.find((m) => m.children.includes(x))?.children ?? org.roots;
   switch (edit.op) {
     case 'set': {
+      // core already refuses line breaks and keys the part does not offer
       if (!p) {
         return null;
       }
       const { key } = edit;
       const value = edit.value?.trim() || null;
-      if (value && /[\r\n]/.test(value)) {
-        return null;
-      }
-      if (key !== 'color' && !(key in PERSON_FIELDS)) {
-        return null;
-      }
       if (key === 'color' && value && !isSafeCss(value)) {
         return null;
       }
@@ -97,41 +129,28 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
     }
     case 'up':
     case 'down': {
-      if (!p) {
-        return null;
-      }
-      const list = siblings(p);
-      const i = list.indexOf(p);
-      const up = edit.op === 'up';
-      const other = list[up ? i - 1 : i + 1];
-      if (!other) {
-        return null;
-      }
-      const [a, b] = up ? [other, p] : [p, other];
-      const out = [...body];
-      // swap the two neighbouring blocks: [a..b) and [b..end of b)
-      const first = body.slice(a.line, b.line);
-      const second = body.slice(b.line, blockEnd(b));
-      out.splice(a.line, first.length + second.length, ...second, ...first);
-      return done(out, up ? a.line : a.line + second.length);
+      const r = p && moveBlock(body, siblingsOf(org, p), p, edit.op === 'up');
+      return r ? done(r.body, r.line) : null;
     }
-    case 'remove': {
-      if (!p) {
-        return null;
-      }
-      const out = [...body];
-      out.splice(p.line, blockEnd(p) - p.line);
-      return done(out);
-    }
+    case 'remove':
+      return p ? done(removeBlock(body, p)) : null;
     case 'add': {
       if (edit.id !== undefined && !p) {
         return null;
       }
+      const text = freshText(
+        org.all.map((x) => x.name),
+        'New person',
+      );
+      if (p) {
+        const r = addChild(body, p, text);
+        return done(r.body, r.line);
+      }
+      const last = org.roots[org.roots.length - 1];
+      const line = last ? blockEnd(last) : body.length;
       const out = [...body];
-      const roots = org.roots;
-      const where = p ? blockEnd(p) : roots.length ? blockEnd(roots[roots.length - 1]) : body.length;
-      out.splice(where, 0, childLead(p, roots) + 'New person');
-      return done(out, where);
+      out.splice(line, 0, (org.roots[0]?.lead ?? '') + text);
+      return done(out, line);
     }
   }
 }

@@ -46,9 +46,26 @@ A manager whose reports are all leaves, and who has more than `wrap` of them
 (4 by default), stacks them in a column on a side rail. Wide teams stay
 compact that way.
 
-An `orgchart` panel has one `size` handle at its bottom-right corner.
-`eng:size 80 40` spreads the cards 80 wider and 40 taller. Each person is a
-part, so the editor can rename, recolour, move, add and remove people.
+## Editing
+
+Each person is a part, so the editor can rename, recolour, move, add and
+remove people. A new person gets a fresh name (`New person`, `New person 2`,
+…), and a new report takes the indentation of its siblings.
+
+Every card is also a handle. Drag a card:
+
+- onto another card, and that person becomes its manager. The card moves with
+  everyone under it, indented one level in from the new manager, after the
+  manager's other reports. A card can't go onto itself or onto anyone who
+  reports to it.
+- between its siblings in the same row (or the same stacked column), and it
+  moves to that place, again with everyone under it.
+
+The drop is written into the text, so no layout entry stays behind. A drop
+anywhere else is ignored.
+
+The panel also has a `size` handle at its bottom-right corner.
+`eng:size 80 40` spreads the cards 80 wider and 40 taller.
 
 ## Examples
 

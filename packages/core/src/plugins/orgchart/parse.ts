@@ -1,7 +1,7 @@
 /** Org chart body: one person per line, indentation is who reports to whom. */
 import type { Props } from '../../plugin.ts';
 import { isColor, splitTrailingProps, unquote } from '../../plugin.ts';
-import { BULLET, indentOf, isComment, partId, pick } from '../shared.ts';
+import { BULLET, indentOf, indentTree, isComment, partId, pick } from '../shared.ts';
 
 export const DIRECTIONS = ['down', 'right'] as const;
 export const AVATARS = ['show', 'hide'] as const;
@@ -47,7 +47,9 @@ export function parseOrgchart(body: string[], props: Props, warn: (i: number, ms
   const roots: Person[] = [];
   const all: Person[] = [];
   const seen = new Set<string>(['size']);
-  const stack: { indent: number; p: Person }[] = [];
+  const tree = indentTree<Person>();
+  /** each person's indentation, to check a dedent against */
+  const indents = new Map<Person, number>();
   let tooDeep = false;
   body.forEach((raw, i) => {
     if (!raw.trim() || isComment(raw)) {
@@ -74,24 +76,22 @@ export function parseOrgchart(body: string[], props: Props, warn: (i: number, ms
       warn(i, `orgchart: "${own.color}" is not a colour`);
     }
     // close the people this line is not under; a dedent must land on a level written before
-    let popped: number | undefined;
-    while (stack.length && stack[stack.length - 1].indent >= indent) {
-      popped = stack.pop()!.indent;
-    }
-    if (popped !== undefined && popped !== indent) {
+    let parent = tree.parent(indent);
+    // the last line closed is the newest report of the parent (or the newest top-level person)
+    const closed = (parent ? parent.children : roots).at(-1);
+    if (closed && indents.get(closed)! > indent) {
       warn(
         i,
         `orgchart: "${name}" is indented inconsistently; it reports to the closest line above that is indented less`,
       );
     }
-    if (stack.length >= MAX_DEPTH) {
+    if (tree.depth >= MAX_DEPTH) {
       if (!tooDeep) {
         warn(i, `orgchart: people nest at most ${MAX_DEPTH} levels deep`);
       }
       tooDeep = true;
-      stack.length = MAX_DEPTH - 1;
+      parent = tree.cut(MAX_DEPTH - 1);
     }
-    const parent = stack[stack.length - 1]?.p;
     const p: Person = {
       id: partId(name, seen, `p${all.length + 1}`, /^p\d+$/),
       name,
@@ -102,7 +102,7 @@ export function parseOrgchart(body: string[], props: Props, warn: (i: number, ms
       line: i,
       lead,
       props: own,
-      depth: stack.length,
+      depth: tree.depth,
       children: [],
     };
     if (p.assistant && !parent) {
@@ -111,7 +111,8 @@ export function parseOrgchart(body: string[], props: Props, warn: (i: number, ms
     }
     (parent ? parent.children : roots).push(p);
     all.push(p);
-    stack.push({ indent, p });
+    tree.push(indent, p);
+    indents.set(p, indent);
   });
   for (const p of all) {
     if (p.assistant && p.children.length) {
