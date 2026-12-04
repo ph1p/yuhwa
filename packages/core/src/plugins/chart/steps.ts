@@ -1,8 +1,9 @@
 /**
- * Funnel and waterfall charts: one `label: number` line per stage.
+ * Funnel, pyramid and waterfall charts: one `label: number` line per stage.
  *
  * A funnel narrows from stage to stage and shows each one's share of the
- * first. A waterfall adds each value to a running total; `label: =` draws
+ * first. A pyramid stacks levels from the apex, each as tall as its share
+ * of the largest. A waterfall adds each value to a running total; `label: =` draws
  * the total so far.
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
@@ -213,5 +214,78 @@ export function renderWaterfall(c: PlainChart, box: Box, ctx: PanelCtx, g: Water
   c.items.forEach((it, i) =>
     out.push(label(xAt(i), labelsY, it.label, 'middle', it.total ? T.node.text : T.node.sub, it.total ? 600 : 400)),
   );
+  return out.join('');
+}
+
+export interface PyramidGeometry {
+  fs: number;
+  unit: string;
+  lw: number;
+  /** each level's top and height, apex first */
+  levels: { y: number; h: number }[];
+  /** the height of the tallest level, and the value it stands for */
+  unitH: number;
+  max: number;
+  /** the base's width and the whole pyramid's height */
+  base: number;
+  ph: number;
+  w: number;
+  h: number;
+}
+
+export function pyramidGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): PyramidGeometry {
+  const unit = ctx.props.unit ?? '';
+  const n = Math.max(1, c.items.length);
+  const { lw, vw } = itemWidths(ctx, c.items, fs, unit);
+  const max =
+    maxOf(
+      c.items.map((it) => it.value),
+      0,
+    ) || 1;
+  const unitH = Math.max(fs * 2, fs * 4 + size.y / n);
+  let y = 0;
+  // each level as tall as its share of the largest, never too thin for its label
+  const levels = c.items.map((it) => {
+    const h = Math.max(fs * 1.4, (Math.max(0, it.value) / max) * unitH);
+    const level = { y, h };
+    y += h;
+    return level;
+  });
+  const base = Math.max(ctx.fs * 4, ctx.fs * 14 + size.x);
+  return { fs, unit, lw, levels, unitH, max, base, ph: y, w: base + 16 + lw + 12 + vw, h: y };
+}
+
+/** each level's bottom edge drags its value up and down */
+export const pyramidGrips = (c: PlainChart, g: PyramidGeometry): Grip[] =>
+  c.items.map((_, k) => ({
+    part: gripId(k),
+    k,
+    x: g.base / 2,
+    y: g.levels[k].y + g.levels[k].h,
+    axis: 'y',
+    moves: [{ j: 0, ax: 0, ay: g.max / g.unitH, min: 0 }],
+  }));
+
+export function renderPyramid(c: PlainChart, box: Box, ctx: PanelCtx, g: PyramidGeometry, label: Label): string {
+  const T = ctx.theme;
+  const out: string[] = [];
+  const cx = box.x + g.base / 2;
+  // the pyramid's half width at depth `y`: zero at the apex, the base at the bottom
+  const half = (y: number) => (g.ph > 0 ? (y / g.ph) * (g.base / 2) : 0);
+  const gap = Math.min(g.fs * 0.2, 3);
+  const lx = box.x + g.base + 16;
+  c.items.forEach((it, i) => {
+    const { y, h } = g.levels[i];
+    const y0 = y + (i > 0 ? gap / 2 : 0);
+    const y1 = y + h - (i + 1 < c.items.length ? gap / 2 : 0);
+    const a = half(y0);
+    const b = half(y1);
+    out.push(
+      `<path d="M${f(cx - a)},${f(box.y + y0)}H${f(cx + a)}L${f(cx + b)},${f(box.y + y1)}H${f(cx - b)}Z" fill="${colorOf(it, i, ctx, true)}" stroke-linejoin="round"/>`,
+    );
+    const cy = box.y + y + h / 2;
+    out.push(label(lx, cy, it.label, 'start', T.node.sub));
+    out.push(label(lx + g.lw + 12, cy, formatNumber(it.value, { unit: g.unit }), 'start', T.node.text, 600));
+  });
   return out.join('');
 }

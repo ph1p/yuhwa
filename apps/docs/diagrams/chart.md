@@ -1,7 +1,8 @@
 # Chart
 
-Bar, column, line, area, pie, donut, funnel, waterfall, radar, heatmap and
-scatter charts from a list of numbers.
+Bar, column, line, area, pie, donut, funnel, pyramid, waterfall, radar,
+heatmap, scatter, gauge, bullet, histogram and box plot charts from a list of
+numbers.
 
 ```yuhwa
 chart latency "Latency p95" [unit: ms] {
@@ -15,36 +16,40 @@ chart latency "Latency p95" [unit: ms] {
 
 Each line is `label [color]: number`. Bar, column, line and area charts can
 also plot [several series](#several-series), and radar, heatmap and scatter
-charts always take a list of values per line.
+charts always take a list of values per line. Gauges and bullets take a value
+and an optional target, and histograms and box plots a list of samples.
 
-| prop     | values                                                                                                          |
-| -------- | --------------------------------------------------------------------------------------------------------------- |
-| `type`   | `bar` (default), `column`, `line`, `area`, `pie`, `donut`, `funnel`, `waterfall`, `radar`, `heatmap`, `scatter` |
-| `unit`   | appended to every value, e.g. `ms` or `%`; `$`, `€`, `£` go in front                                            |
-| `min`    | the low end of the scale: series, radar and heatmap charts                                                      |
-| `max`    | the high end of the scale: series, radar and heatmap charts                                                     |
-| `ticks`  | about how many axis steps (default 5): series, radar and scatter charts                                         |
-| `legend` | `right`, `bottom` (default for series) or `none`: series and radar charts                                       |
-| `stack`  | piles the series instead of grouping them: multi-series bar, column and area charts                             |
-| `grid`   | `circle` (default) or `polygon`: radar only                                                                     |
+| prop     | values                                                                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`   | `bar` (default), `column`, `line`, `area`, `pie`, `donut`, `funnel`, `pyramid`, `waterfall`, `radar`, `heatmap`, `scatter`, `gauge`, `bullet`, `histogram`, `boxplot` |
+| `unit`   | appended to every value, e.g. `ms` or `%`; `$`, `€`, `£` go in front                                                                                                  |
+| `min`    | the low end of the scale: series, radar, heatmap, gauge, bullet, histogram and box plot                                                                               |
+| `max`    | the high end of the scale: series, radar, heatmap, gauge, bullet, histogram and box plot                                                                              |
+| `ticks`  | about how many axis steps (default 5): series, radar, scatter, bullet, histogram, box plot                                                                            |
+| `legend` | `right`, `bottom` (default for series) or `none`: series, radar and histogram charts                                                                                  |
+| `stack`  | piles the series instead of grouping them: multi-series bar, column and area charts                                                                                   |
+| `grid`   | `circle` (default) or `polygon`: radar only                                                                                                                           |
+| `bins`   | about how many bars (default: the square root of the sample count): histogram only                                                                                    |
 
 A prop on a type it does nothing for gets a warning.
 
 Bars, columns, lines and areas use the theme accent unless a line sets a colour.
-Pie, donut and funnel slices, and series without a colour, cycle through the
+Pie, donut, funnel and pyramid slices, and series without a colour, cycle through the
 palette. For small charts inside a node, use the
 [card rows](../guide/syntax#cards) `bars`, `spark` and `progress` instead.
 
 The `size` handle sits at a chart's bottom-right corner. `stats:size 80 40`
 makes the plot 80 wider and 40 taller.
 
-Every value has a handle too, except in pie, donut and heatmap charts:
+Every value has a handle too, except in pie, donut, heatmap, histogram and box
+plot charts:
 
 - a bar's end, a column's top, or a point of a line or area;
-- a funnel stage's right edge;
+- a funnel stage's right edge, or a pyramid level's bottom edge;
 - a waterfall bar's end (totals follow from the changes before them);
 - a radar dot, which moves along its spoke;
-- a scatter point, which moves in both directions.
+- a scatter point, which moves in both directions;
+- a gauge's or bullet's value and target.
 
 Dragging one previews the new value, and dropping it writes the number into
 the item's line. Only that number changes: the label, colour and comments
@@ -57,7 +62,8 @@ The visual editor lists every item in the sidebar, with its label, value and
 colour. Items move up and down, and `+ item` adds one at the end. In a
 series, radar, heatmap or scatter chart the first entry is the `axes:` line,
 and each series has one number per axis; a scatter point has `x`, `y` and an
-optional `size`. Renaming, reordering or adding axes there keeps each series' values with
+optional `size`, and a gauge or bullet a `value` and an optional `target`. A
+histogram or box plot line edits its samples as one list, `values`. Renaming, reordering or adding axes there keeps each series' values with
 their axis, and a new axis starts at 0.
 
 ## Every type
@@ -170,6 +176,66 @@ chart cash "Cash" [type: waterfall, unit: k] {
   Costs: -45
   Tax: -10
   End: =
+}
+```
+
+## Pyramid
+
+A pyramid stacks levels from the apex down. Each level is as tall as its share
+of the largest, and its label and value sit to the right.
+
+```yuhwa
+chart levels "Testing" [type: pyramid] {
+  "End to end": 10
+  Integration: 25
+  Unit: 60
+}
+```
+
+## Gauge and bullet
+
+A gauge draws a half dial for each line, and a bullet a bar over shaded bands.
+Each line is `label: value` or `label: value, target`; the target is a mark
+across the dial or bar. All lines share one scale, from `min` (default 0) to
+`max` (default: the data, rounded up). Neither takes an `axes:` line.
+
+```yuhwa
+panels: row
+
+chart usage "Usage" [type: gauge, max: 100, unit: %] {
+  CPU: 72, 90
+  Memory [green]: 41
+}
+chart goals "Goals" [type: bullet, max: 300, unit: k] {
+  Revenue: 220, 250
+  Profit [green]: 120, 100
+  Orders: 280
+}
+```
+
+## Histogram and box plot
+
+Both take a list of samples per line, `label: 12, 15, 9, 31`, of any length.
+An optional `axes:` line titles the value axis.
+
+A histogram counts the samples into round bins; `bins` asks for about that
+many. Several lines overlay each other, with a legend. A box plot draws a row
+per line: the box spans the middle half of the samples, the bar across it is
+the median, the whiskers reach the furthest samples within 1.5 box lengths,
+and samples past them are dots.
+
+```yuhwa
+panels: row
+
+chart spread "Latency" [type: histogram, unit: ms] {
+  axes: Latency
+  web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16, 20, 19, 13
+  app: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
+}
+chart boxes "Latency" [type: boxplot, unit: ms] {
+  axes: Latency
+  web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16, 20, 19, 13, 70
+  app [green]: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
 }
 ```
 

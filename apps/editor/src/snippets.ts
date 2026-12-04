@@ -125,6 +125,52 @@ export const SNIPPETS: Snippet[] = [
 }`,
   },
   {
+    label: 'Gauge',
+    group: 'Panels',
+    id: 'usage',
+    text: `chart {id} "Usage" [type: gauge, max: 100, unit: %] {
+  CPU: 72, 90
+  Memory: 41
+}`,
+  },
+  {
+    label: 'Bullet',
+    group: 'Panels',
+    id: 'goals',
+    text: `chart {id} "Goals" [type: bullet, max: 300] {
+  Revenue: 220, 250
+  Profit: 120, 100
+}`,
+  },
+  {
+    label: 'Histogram',
+    group: 'Panels',
+    id: 'spread',
+    text: `chart {id} "Latency" [type: histogram, unit: ms] {
+  web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16
+}`,
+  },
+  {
+    label: 'Box plot',
+    group: 'Panels',
+    id: 'boxes',
+    text: `chart {id} "Latency" [type: boxplot, unit: ms] {
+  web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 70
+  app: 22, 25, 29, 41, 32, 28, 27, 35
+}`,
+  },
+  {
+    label: 'Pyramid',
+    group: 'Panels',
+    id: 'levels',
+    text: `chart {id} "Levels" [type: pyramid] {
+  Vision: 10
+  Strategy: 20
+  Tactics: 35
+  Tasks: 50
+}`,
+  },
+  {
     label: 'Git branches',
     group: 'Panels',
     id: 'git',

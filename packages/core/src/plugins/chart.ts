@@ -8,9 +8,12 @@
  *   }
  *
  * Types: bar (default, horizontal), column, line, area, pie, donut, funnel,
- * waterfall, radar, heatmap, scatter. `label [color]: value` per line. Pie,
- * donut and funnel slices cycle through tones unless given one. A waterfall
- * adds each value to a running total, and `label: =` draws that total.
+ * waterfall, pyramid, radar, heatmap, scatter, gauge, bullet, histogram,
+ * boxplot. `label [color]: value` per line. Pie, donut, funnel and pyramid
+ * slices cycle through tones unless given one. A waterfall adds each value to
+ * a running total, and `label: =` draws that total. Gauges and bullets take
+ * `label: value` or `label: value, target`; histograms and box plots take a
+ * list of samples per line, `label: 12, 15, 9, 31`.
  *
  * Bar, column, line and area charts take several series the way a radar
  * does (below): an `axes:` line names the categories. `stack` piles the
@@ -60,13 +63,18 @@ import { renderXy, xyGeometry, xyGrips } from './chart/xy.ts';
 import {
   funnelGeometry,
   funnelGrips,
+  pyramidGeometry,
+  pyramidGrips,
   renderFunnel,
+  renderPyramid,
   renderWaterfall,
   waterfallGeometry,
   waterfallGrips,
 } from './chart/steps.ts';
 import { heatmapGeometry, renderHeatmap } from './chart/heatmap.ts';
 import { renderScatter, scatterGeometry, scatterGrips } from './chart/scatter.ts';
+import { bulletGeometry, bulletGrips, gaugeGeometry, gaugeGrips, renderBullet, renderGauge } from './chart/gauge.ts';
+import { boxplotGeometry, histogramGeometry, renderBoxplot, renderHistogram } from './chart/spread.ts';
 
 export interface Item {
   label: string;
@@ -88,9 +96,20 @@ export interface Series {
 }
 
 /** the chart types that read one `label: number` line per item, unless given several series */
-type PlainType = 'bar' | 'column' | 'line' | 'area' | 'pie' | 'donut' | 'funnel' | 'waterfall';
+type PlainType = 'bar' | 'column' | 'line' | 'area' | 'pie' | 'donut' | 'funnel' | 'waterfall' | 'pyramid';
 /** the chart types that read an `axes:` line and series lines */
-type SeriesType = 'radar' | 'heatmap' | 'scatter' | 'bar' | 'column' | 'line' | 'area';
+type SeriesType =
+  | 'radar'
+  | 'heatmap'
+  | 'scatter'
+  | 'gauge'
+  | 'bullet'
+  | 'histogram'
+  | 'boxplot'
+  | 'bar'
+  | 'column'
+  | 'line'
+  | 'area';
 
 export interface PlainChart {
   type: PlainType;
@@ -103,7 +122,8 @@ export interface SeriesChart {
   items: Series[];
   /**
    * radar: axis labels, clockwise from the top; heatmap: the columns; scatter:
-   * the x and y axis titles (or none); otherwise the categories
+   * the x and y axis titles (or none); histogram and box plot: the value
+   * axis' title (or none); gauge and bullet: none; otherwise the categories
    */
   axes: string[];
 }
@@ -140,8 +160,13 @@ export interface ChartType {
   axes?: string;
   /** the fewest axes a chart of series needs */
   minAxes?: number;
-  /** when a series line's values are not one per axis: their field keys, and how many it needs */
-  values?: { keys: string[]; min: number };
+  /**
+   * when a series line's values are not one per axis: their field keys, how
+   * many it needs, and whether an `axes:` line titles them
+   */
+  values?: { keys: string[]; min: number; titled?: boolean };
+  /** a series line is a list of samples, any length; an `axes:` line titles their axis */
+  samples?: boolean;
   /** what one series line is to the editor */
   part?: string;
   /** the header props it reads once it holds series (see PROP_WHERE) */
@@ -172,12 +197,13 @@ export const isSeries = (c: ChartData): c is SeriesChart => 'axes' in c;
 
 /** where each header prop that only some types read applies, for messages */
 const PROP_WHERE: Record<string, string> = {
-  min: 'radar, heatmap and multi-series charts',
-  max: 'radar, heatmap and multi-series charts',
-  ticks: 'radar, scatter and multi-series charts',
+  min: 'radar, heatmap, gauge, bullet, histogram, box plot and multi-series charts',
+  max: 'radar, heatmap, gauge, bullet, histogram, box plot and multi-series charts',
+  ticks: 'radar, scatter, bullet, histogram, box plot and multi-series charts',
   grid: 'type: radar',
-  legend: 'radar and multi-series charts',
+  legend: 'radar, histogram and multi-series charts',
   stack: 'multi-series bar, column and area charts',
+  bins: 'type: histogram',
 };
 
 /** whether chart `c` reads header prop `key` (one of PROP_WHERE's) */
@@ -261,7 +287,7 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
   let axes: string[] | undefined;
   const info = CHART_TYPES[type];
   const vals = info.values;
-  const example = vals ? `${info.part}: 3, 4` : 'series: 1, 2, 3';
+  const example = vals ? `${info.part}: ${[3, 4].slice(0, vals.min).join(', ')}` : 'series: 1, 2, 3';
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
@@ -294,6 +320,18 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
       });
     }
   });
+  if (info.samples) {
+    if (axes && axes.length > 1) {
+      warn(-1, `chart: a ${type} chart's axes line titles its value axis, got ${axes.length} titles`);
+    }
+    return { type, items, axes: axes?.slice(0, 1) ?? [] };
+  }
+  if (vals && !vals.titled) {
+    if (axes) {
+      warn(-1, `chart: a ${type} chart takes no axes line`);
+    }
+    return { type, items, axes: [] };
+  }
   if (vals) {
     // the axes only title the values it needs: all of them, or none
     if (axes && axes.length !== vals.min) {
@@ -739,7 +777,37 @@ const SCATTER: Drawer<SeriesChart, ReturnType<typeof scatterGeometry>> = {
   grips: scatterGrips,
 };
 
+const PYRAMID: Drawer<PlainChart, ReturnType<typeof pyramidGeometry>> = {
+  geometry: pyramidGeometry,
+  render: renderPyramid,
+  grips: pyramidGrips,
+};
+
+const GAUGE: Drawer<SeriesChart, ReturnType<typeof gaugeGeometry>> = {
+  geometry: gaugeGeometry,
+  render: renderGauge,
+  grips: gaugeGrips,
+};
+
+const BULLET: Drawer<SeriesChart, ReturnType<typeof bulletGeometry>> = {
+  geometry: bulletGeometry,
+  render: renderBullet,
+  grips: bulletGrips,
+};
+
+const HISTOGRAM: Drawer<SeriesChart, ReturnType<typeof histogramGeometry>> = {
+  geometry: histogramGeometry,
+  render: renderHistogram,
+};
+
+const BOXPLOT: Drawer<SeriesChart, ReturnType<typeof boxplotGeometry>> = {
+  geometry: boxplotGeometry,
+  render: renderBoxplot,
+};
+
 const PIE_TYPE: ChartType = { reads: 'plain', draw: PIE };
+/** a value with an optional target: gauges and bullets */
+const TARGETED = { keys: ['value', 'target'], min: 1 };
 const XY_TYPE: ChartType = {
   reads: 'xy',
   axes: 'categories',
@@ -769,10 +837,21 @@ export const CHART_TYPES: Record<PlainType | SeriesType, ChartType> = {
   scatter: {
     reads: 'series',
     part: 'point',
-    values: { keys: ['x', 'y', 'size'], min: 2 },
+    values: { keys: ['x', 'y', 'size'], min: 2, titled: true },
     props: ['ticks'],
     draw: SCATTER,
   },
+  gauge: { reads: 'series', part: 'gauge', values: TARGETED, props: ['min', 'max'], draw: GAUGE },
+  bullet: { reads: 'series', part: 'measure', values: TARGETED, props: ['min', 'max', 'ticks'], draw: BULLET },
+  histogram: {
+    reads: 'series',
+    part: 'series',
+    samples: true,
+    props: ['min', 'max', 'ticks', 'legend', 'bins'],
+    draw: HISTOGRAM,
+  },
+  boxplot: { reads: 'series', part: 'series', samples: true, props: ['min', 'max', 'ticks'], draw: BOXPLOT },
+  pyramid: { reads: 'plain', draw: PYRAMID },
 };
 const TYPES = Object.keys(CHART_TYPES) as (PlainType | SeriesType)[];
 
@@ -853,8 +932,9 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
 function gripHandle(c: ChartData, box: Box, ctx: PanelCtx, g: Grip): PanelHandle {
   const it = c.items[g.k];
   const at = screen(g.axis, ctx.offsets[g.part] ?? { x: 0, y: 0 });
-  const what =
-    isSeries(c) && g.moves.length === 1 && c.axes[g.moves[0].j] ? `${it.label}, ${c.axes[g.moves[0].j]}` : it.label;
+  const j = g.moves.length === 1 ? g.moves[0].j : -1;
+  const name = isSeries(c) && j >= 0 ? c.axes[j] || (j > 0 && CHART_TYPES[c.type].values?.keys[j]) : '';
+  const what = name ? `${it.label}, ${name}` : it.label;
   return {
     part: g.part,
     x: box.x + g.x + at.x,
@@ -869,7 +949,7 @@ export const chartKind: PanelKind<ChartData> = {
   name: 'chart',
   aliases: { pie: '[type: pie]', donut: '[type: donut]', bar: '', line: '[type: line]', xychart: '' },
   guide:
-    '`label [color]: number` per line; `unit` is appended to values. `type: radar` takes `axes: a, b, c` and one `series [color]: 1, 2, 3` line per series, a value per axis; `min`, `max`, `ticks`, `grid` and `legend` shape it. Bar, column, line and area charts read series the same way, side by side or piled up with `stack`. `type: heatmap` reads rows of cells under `axes:` columns; `type: scatter` takes `point: x, y` or `point: x, y, size` and an optional `axes: X, Y`. `type: funnel` narrows stage by stage; `type: waterfall` adds each value to a running total, and `label: =` draws the total so far.',
+    "`label [color]: number` per line; `unit` is appended to values. `type: radar` takes `axes: a, b, c` and one `series [color]: 1, 2, 3` line per series, a value per axis; `min`, `max`, `ticks`, `grid` and `legend` shape it. Bar, column, line and area charts read series the same way, side by side or piled up with `stack`. `type: heatmap` reads rows of cells under `axes:` columns; `type: scatter` takes `point: x, y` or `point: x, y, size` and an optional `axes: X, Y`. `type: funnel` narrows stage by stage; `type: pyramid` stacks levels from the top, each as tall as its share; `type: waterfall` adds each value to a running total, and `label: =` draws the total so far. `type: gauge` (a dial each) and `type: bullet` (a bar on bands each) take `label: value` or `label: value, target` on a `min`..`max` scale. `type: histogram` counts each line's samples, `label: 12, 15, 9, 31`, into `bins`; `type: boxplot` draws each line's samples as a box (quartiles), whiskers and outliers.",
   layoutParts:
     '`size DX DY` grows the plot; `i2 D` (one axis) or `i2 DX DY` (a scatter point) and `i2v3 D` (a series value) drag a value, written into its line when dropped',
   syntax: `chart id "Title" [type: ${TYPES.join('|')}, unit: %] { label: 42 }`,
@@ -892,15 +972,18 @@ export const chartKind: PanelKind<ChartData> = {
     grid: [...GRIDS],
     legend: [...LEGENDS],
     stack: 'flag',
+    bins: 'number',
   },
   help: {
     type: 'the kind of chart',
     unit: 'appended to every value; a currency sign ($, €, £) goes in front',
-    min: 'radar, heatmap and series charts: the low end of the scale (radar: the value at the centre)',
-    max: 'radar, heatmap and series charts: the high end of the scale (default: the data, rounded up)',
-    ticks: 'radar: how many grid rings (default 5); scatter and series charts: about how many axis steps (default 5)',
+    min: 'radar, heatmap, gauge, bullet, histogram, box plot and series charts: the low end of the scale (radar: the value at the centre)',
+    max: 'radar, heatmap, gauge, bullet, histogram, box plot and series charts: the high end of the scale (default: the data, rounded up)',
+    ticks:
+      'radar: how many grid rings (default 5); scatter, bullet, histogram, box plot and series charts: about how many axis steps (default 5)',
     grid: 'radar: circle or polygon rings',
-    legend: 'radar and series charts: where the series legend goes',
+    legend: 'radar, histogram and series charts: where the series legend goes',
+    bins: 'histogram: about how many bars the samples are counted into (default: from the sample count)',
     stack: 'series bar, column and area charts: pile the series on top of each other',
   },
   parts: chartParts,

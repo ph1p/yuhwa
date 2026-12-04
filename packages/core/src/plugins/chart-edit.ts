@@ -35,11 +35,18 @@ function axisKeys(axes: string[]): string[] {
 /** the field key of each value of a series line */
 const valueKeys = (c: SeriesChart): string[] => CHART_TYPES[c.type].values?.keys ?? axisKeys(c.axes);
 
+/** whether chart `c` has an `axes:` line to edit: series charts, but not gauges and bullets */
+const titled = (c: ChartData): c is SeriesChart => {
+  const vals = isSeries(c) ? CHART_TYPES[c.type].values : undefined;
+  return isSeries(c) && (!vals || !!vals.titled);
+};
+
 /** the chart's parts: series charts list their axes first, then every item or series */
 export function chartParts(c: ChartData): PanelPart[] {
   const out: PanelPart[] = [];
-  const keys = isSeries(c) ? valueKeys(c) : [];
-  if (isSeries(c)) {
+  const samples = isSeries(c) && !!CHART_TYPES[c.type].samples;
+  const keys = isSeries(c) && !samples ? valueKeys(c) : [];
+  if (titled(c)) {
     out.push({
       id: 'axes',
       label: `axes: ${c.axes.join(', ')}`,
@@ -53,7 +60,11 @@ export function chartParts(c: ChartData): PanelPart[] {
   c.items.forEach((it, k) => {
     const fields: Record<string, PanelOption> = { text: 'text' };
     const values: Record<string, string> = { text: it.label };
-    if ('values' in it) {
+    if ('values' in it && samples) {
+      // samples are a list of any length, edited as one
+      fields.values = 'text';
+      values.values = it.values.join(', ');
+    } else if ('values' in it) {
       keys.forEach((key, j) => {
         fields[key] = 'number';
         values[key] = it.values[j] === undefined ? '' : String(it.values[j]);
@@ -136,7 +147,7 @@ const freshLabel = (c: ChartData, base: string) =>
 
 /** rewrite the `axes:` line, carrying each series' values over by axis name */
 function setAxes(body: string[], c: ChartData, value: string | null): PartChange | null {
-  if (!isSeries(c)) {
+  if (!titled(c)) {
     return null;
   }
   const axes = splitLabels(value ?? '').filter(Boolean);
@@ -146,7 +157,7 @@ function setAxes(body: string[], c: ChartData, value: string | null): PartChange
   const same = (now: ChartData) => isSeries(now) && now.axes.join('\n') === axes.join('\n');
   if (!axes.length) {
     // only a chart whose axes title its values may drop them
-    if (!CHART_TYPES[c.type].values) {
+    if (!CHART_TYPES[c.type].values && !CHART_TYPES[c.type].samples) {
       return null;
     }
     if (at >= 0) {
@@ -160,7 +171,7 @@ function setAxes(body: string[], c: ChartData, value: string | null): PartChange
   } else {
     out.splice(first, 0, padOf(body[first] ?? '') + line);
   }
-  if (CHART_TYPES[c.type].values) {
+  if (CHART_TYPES[c.type].values || CHART_TYPES[c.type].samples) {
     return done(body, out, c, undefined, same);
   }
   const shift = at < 0 ? 1 : 0;
@@ -204,6 +215,22 @@ function setField(body: string[], c: ChartData, k: number, key: string, raw: str
       }
     }
     return null;
+  }
+  if (key === 'values') {
+    // a list of samples: numbers only, at least one
+    const toks = (value ?? '').split(',').map((t) => t.trim());
+    if (!('values' in it) || !isSeries(c) || !CHART_TYPES[c.type].samples || !toks.every((t) => NUM_RE.test(t))) {
+      return null;
+    }
+    const line = rewrite(body[it.line], SERIES_RE, { 3: toks.join(', ') });
+    return line === null
+      ? null
+      : done(
+          body,
+          body.map((l, i) => (i === it.line ? line : l)),
+          c,
+          it.line,
+        );
   }
   // a value past the ones a line needs (a scatter point's size) drops when cleared
   const vals = isSeries(c) ? CHART_TYPES[c.type].values : undefined;
@@ -280,9 +307,11 @@ export function editChart(body: string[], edit: PartEdit, c: ChartData): PartCha
     const where = last < 0 ? body.length : last + 1;
     const pad = last < 0 ? '' : padOf(body[last]);
     const info = CHART_TYPES[c.type];
-    const zeros = isSeries(c) ? (info.values?.min ?? (c.axes.length || info.minAxes || 1)) : 0;
+    const zeros = isSeries(c) ? (info.values?.min ?? (info.samples ? 3 : c.axes.length || info.minAxes || 1)) : 0;
+    // a new list of samples counts up, so it has a spread to draw
+    const vals = Array.from({ length: zeros }, (_, i) => (info.samples ? i + 1 : 0));
     const line = isSeries(c)
-      ? `${freshLabel(c, `New ${info.part}`)}: ${Array.from({ length: zeros }, () => 0).join(', ')}`
+      ? `${freshLabel(c, `New ${info.part}`)}: ${vals.join(', ')}`
       : `${freshLabel(c, 'New item')}: 10`;
     const out = [...body];
     out.splice(where, 0, pad + line);

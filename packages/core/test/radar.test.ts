@@ -103,8 +103,8 @@ test('chart: a currency unit goes in front, other units after', () => {
 
 test('radar: its header props warn on other chart types', () => {
   const w = warnings('chart c [type: bar, max: 5, legend: none, unit: %] {\n  a: 1\n}\n');
-  assert.ok(w.includes('chart: "max" only applies to radar, heatmap and multi-series charts'));
-  assert.ok(w.includes('chart: "legend" only applies to radar and multi-series charts'));
+  assert.ok(w.includes('chart: "max" only applies to radar, heatmap, gauge, bullet, histogram, box plot and multi-series charts'));
+  assert.ok(w.includes('chart: "legend" only applies to radar, histogram and multi-series charts'));
   assert.ok(
     warnings('chart c [type: pie, grid: polygon] {\n  a: 1\n}\n').includes('chart: "grid" only applies to type: radar'),
   );

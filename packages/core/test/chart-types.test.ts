@@ -181,3 +181,124 @@ test('chart types: a waterfall total edits as `=`', () => {
   assert.equal(parts(total)[1].values!.value, '=');
   assert.equal(set('chart c [type: bar] {\n  a: 10\n}\n', 'i1', 'value', '='), 'chart c [type: bar] {\n  a: 10\n}\n');
 });
+
+/** the chart's handle ids, in order */
+const handles = (src: string) => render(src).layout.panels[0].handles.map((h) => h.part);
+
+/** the body after dragging handle `part` by `o` */
+const drag = (src: string, part: string, o: { x: number; y: number }) =>
+  render(src).layout.panels[0].handles.find((h) => h.part === part)!.editPosition!(parse(src).panels[0].body, o);
+
+test('chart types: gauge and bullet draw a value and an optional target', () => {
+  for (const type of ['gauge', 'bullet']) {
+    const src = `chart c [type: ${type}, max: 100, unit: %] {\n  CPU: 72, 90\n  Memory [green]: 41\n}\n`;
+    clean(src);
+    const c = data(src);
+    assert.deepEqual(c.axes, []);
+    assert.deepEqual(
+      c.items.map((it: any) => it.values),
+      [[72, 90], [41]],
+    );
+    const svg = render(src).svg;
+    assert.ok(svg.includes('>72%<') && svg.includes('>Memory<'), type);
+    assert.deepEqual(handles(src), ['i1v1', 'i1v2', 'i2v1', 'size']);
+    // dragging right raises the value
+    const out = drag(src, 'i1v1', { x: 20, y: 0 })!;
+    assert.ok(Number(out[0].split(': ')[1].split(',')[0]) > 72, type);
+    assert.ok(
+      warnings(`chart c [type: ${type}] {\n  axes: a\n  v: 1\n}\n`).includes(
+        `chart: a ${type} chart takes no axes line`,
+      ),
+    );
+    assert.ok(warnings(`chart c [type: ${type}] {\n  v: 1, 2, 3\n}\n`).some((m) => m.includes('has 3 values')));
+  }
+  assert.ok(warnings('chart c [type: gauge, ticks: 3] {\n  v: 1\n}\n').some((m) => m.includes('"ticks"')));
+  clean('chart c [type: bullet, min: 0, max: 10, ticks: 5] {\n  v: 1\n}\n');
+});
+
+test('chart types: gauge and bullet parts and edits', () => {
+  const src = 'chart c [type: bullet] {\n  a: 5, 8\n}\n';
+  const ps = parts(src);
+  // no axes line to edit
+  assert.equal(ps.length, 1);
+  assert.equal(ps[0].kind, 'measure');
+  assert.deepEqual(ps[0].values, { text: 'a', value: '5', target: '8' });
+  assert.match(set(src, 'i1', 'target', null), /a: 5\n/);
+  assert.match(set(src, 'i1', 'value', '6'), /a: 6, 8\n/);
+  assert.match(editPart(src, 'c', { op: 'add' }).source, /New measure: 0\n/);
+  assert.equal(parts('chart c [type: gauge] {\n  a: 5\n}\n')[0].kind, 'gauge');
+});
+
+const LATENCY = `chart c [type: histogram] {
+  axes: Latency
+  web: 12, 15, 9, 31, 22, 18, 17, 25, 14
+  app [green]: 22, 25, 29, 41
+}
+`;
+
+test('chart types: histogram counts samples into bins', () => {
+  clean(LATENCY);
+  const c = data(LATENCY);
+  assert.deepEqual(c.axes, ['Latency']);
+  assert.deepEqual(c.items[1].values, [22, 25, 29, 41]);
+  const svg = render(LATENCY).svg;
+  assert.ok(svg.includes('>Latency<') && svg.includes('>app<'));
+  // more bins, more bars
+  const bars = (s: string) => (render(s).svg.match(/fill-opacity="0.5"/g) ?? []).length;
+  assert.ok(bars(LATENCY.replace('histogram', 'histogram, bins: 10')) > bars(LATENCY));
+  // one series has no legend
+  assert.ok(!render('chart c [type: histogram] {\n  a: 1, 2, 3\n}\n').svg.includes('>a<'));
+  assert.ok(
+    warnings('chart c [type: histogram] {\n  axes: a, b\n  s: 1\n}\n').includes(
+      "chart: a histogram chart's axes line titles its value axis, got 2 titles",
+    ),
+  );
+  assert.ok(warnings('chart c [type: bar, bins: 3] {\n  a: 1\n}\n').some((m) => m.includes('"bins"')));
+  assert.deepEqual(handles(LATENCY), ['size']);
+});
+
+test('chart types: box plot draws quartiles, whiskers and outliers', async () => {
+  const { boxStats } = await import('../src/plugins/chart/spread.ts');
+  assert.deepEqual(boxStats([1, 2, 3, 4, 5, 6, 7, 8, 9, 100]), {
+    q1: 3.25,
+    median: 5.5,
+    q3: 7.75,
+    lo: 1,
+    hi: 9,
+    outliers: [100],
+  });
+  assert.equal(boxStats([]), null);
+  const src = LATENCY.replace('histogram', 'boxplot').replace('41', '41, 90');
+  clean(src);
+  const svg = render(src).svg;
+  // one outlier dot
+  assert.equal((svg.match(/<circle /g) ?? []).length, 1);
+  assert.ok(svg.includes('>Latency<') && svg.includes('>web<'));
+  clean('chart c [type: boxplot] {\n  a: 4\n}\n');
+});
+
+test('chart types: samples edit as one list', () => {
+  const ps = parts(LATENCY);
+  assert.equal(ps[0].id, 'axes');
+  assert.deepEqual(ps[2].values, { text: 'app', values: '22, 25, 29, 41' });
+  assert.match(set(LATENCY, 'i2', 'values', '1,2 , 3'), /app \[green\]: 1, 2, 3\n/);
+  assert.equal(set(LATENCY, 'i2', 'values', '1, x'), LATENCY);
+  assert.equal(set(LATENCY, 'i2', 'values', ''), LATENCY);
+  assert.match(set(LATENCY, 'axes', 'axes', 'Time'), /axes: Time\n/);
+  assert.doesNotMatch(set(LATENCY, 'axes', 'axes', null), /axes:/);
+  const add = editPart(LATENCY, 'c', { op: 'add' }).source;
+  assert.match(add, /New series: 1, 2, 3\n/);
+  clean(add);
+});
+
+test('chart types: pyramid stacks levels from the apex', () => {
+  const src = 'chart c [type: pyramid] {\n  Vision: 10\n  Strategy: 20\n  Tasks [green]: 50\n}\n';
+  clean(src);
+  const svg = render(src).svg;
+  assert.ok(svg.includes('>Vision<') && svg.includes('>50<'));
+  assert.equal((svg.match(/<path d="M[^"]*Z" fill=/g) ?? []).length, 3);
+  assert.deepEqual(handles(src), ['i1', 'i2', 'i3', 'size']);
+  // dragging a level's bottom down raises its value, never below zero
+  assert.ok(Number(drag(src, 'i2', { x: 20, y: 0 })![1].split(': ')[1]) > 20);
+  assert.equal(drag(src, 'i2', { x: -1000, y: 0 })![1], 'Strategy: 0');
+});
