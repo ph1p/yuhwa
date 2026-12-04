@@ -72,7 +72,6 @@ export const DOMAIN_RE: RegExp = new RegExp(
   'i',
 );
 export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-\.->|-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
-export const BULLET_RE: RegExp = /^[-*]\s+/;
 
 export function parseCynefin(body: string[], props: Props, warn: (i: number, msg: string) => void): Cynefin {
   const domains = Object.fromEntries(DOMAINS.map((key) => [key, { key, items: [] }])) as unknown as Record<

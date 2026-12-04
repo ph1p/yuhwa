@@ -1,7 +1,7 @@
 /** Canvas body: block lines and the items under them. */
 import type { Props } from '../../plugin.ts';
 import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
-import { colorOf, indentOf, isItemLine, itemName, partId } from '../shared.ts';
+import { colorOf, indentOf, isComment, isItemLine, itemName, partId, pick } from '../shared.ts';
 
 export type CanvasType = 'business' | 'lean' | 'swot';
 
@@ -201,21 +201,19 @@ export interface CBlock {
   items: CItem[];
 }
 
-export type Hints = 'auto' | 'show' | 'hide';
+export const HINTS = ['auto', 'show', 'hide'] as const;
+
+export type Hints = (typeof HINTS)[number];
 
 export interface Canvas {
   type: CanvasType;
   /** in the type's reading order, one per block whether written or not */
   blocks: CBlock[];
-  items: CItem[];
   hints: Hints;
 }
 
-/** the type a `type:` prop names, else business */
-export const typeOf = (v: string | undefined): CanvasType => {
-  const t = v?.trim().toLowerCase();
-  return t === 'lean' || t === 'swot' ? t : 'business';
-};
+/** every item, block by block */
+export const itemsOf = (cv: Canvas): CItem[] => cv.blocks.flatMap((b) => b.items);
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -256,7 +254,7 @@ export function readHead(
 }
 
 export function parseCanvas(body: string[], props: Props, warn: (i: number, msg: string) => void): Canvas {
-  const type = typeOf(props.type);
+  const type = pick(props.type?.trim().toLowerCase(), TYPES);
   const blocks: CBlock[] = BLOCKS[type].map((b) => ({
     key: b.key,
     name: b.name,
@@ -265,10 +263,10 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
     items: [],
   }));
   const byKey = new Map(blocks.map((b) => [b.key, b]));
-  const items: CItem[] = [];
+  let items = 0;
   const seen = new Set<string>([...blocks.map((b) => b.key), 'size']);
   const lines = body.map((l) => l.trim());
-  const ind = body.filter((l, i) => lines[i] && !lines[i].startsWith('%%')).map(indentOf);
+  const ind = body.filter((l, i) => lines[i] && !isComment(lines[i])).map(indentOf);
   const base = Math.min(...ind);
   /** some lines are indented deeper: a plain line at the outer indent is then a block line */
   const nested = ind.some((n) => n > base);
@@ -277,7 +275,7 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
   let lost = false;
   body.forEach((raw, i) => {
     const line = lines[i];
-    if (!line || line.startsWith('%%')) {
+    if (!line || isComment(line)) {
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
@@ -311,12 +309,8 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
     if (!current) {
       return warn(i, `canvas: "${text}" comes before any block line`);
     }
-    const id = partId(text, seen, `i${items.length + 1}`, /^i\d+$/);
-    const it: CItem = { id, text, block: current.key, tone: tail.color, line: i };
-    items.push(it);
-    current.items.push(it);
+    const id = partId(text, seen, `i${++items}`, /^i\d+$/);
+    current.items.push({ id, text, block: current.key, tone: tail.color, line: i });
   });
-  const h = props.hints?.trim().toLowerCase();
-  const hints: Hints = h === 'show' || h === 'hide' ? h : 'auto';
-  return { type, blocks, items, hints };
+  return { type, blocks, hints: pick(props.hints?.trim().toLowerCase(), HINTS) };
 }

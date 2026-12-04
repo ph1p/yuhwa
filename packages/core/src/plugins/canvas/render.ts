@@ -1,10 +1,10 @@
 /** Canvas geometry and drawing. */
 import type { Box, PanelCtx, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, startMeasure, tspans } from '../../plugin.ts';
-import { wrapWords } from '../shared.ts';
+import { chipColors, softFill, wrapWords } from '../shared.ts';
 import { type CBlock, type CItem, type Canvas, GRID } from './parse.ts';
 
-interface Note {
+export interface Note {
   x: number;
   y: number;
   w: number;
@@ -13,7 +13,7 @@ interface Note {
   item: CItem;
 }
 
-interface CellBox {
+export interface CellBox {
   block: CBlock;
   x: number;
   y: number;
@@ -130,11 +130,6 @@ export const geometry: (cv: Canvas, ctx: PanelCtx) => Geometry = perPass(functio
   return { fs, hfs, tfs, nfs, pad, cells: out, w: W, h: at[rows - 1] + rh[rows - 1] };
 });
 
-/** a block's background */
-function blockFill(tone: string | undefined, T: Theme): string {
-  return (tone && (T.tone(tone)?.fill ?? ramp(tone, T.dark ? 900 : 50))) || T.node.fill;
-}
-
 export function renderCanvas(cv: Canvas, box: Box, ctx: PanelCtx): string {
   const T = ctx.theme;
   const G = geometry(cv, ctx);
@@ -150,7 +145,7 @@ export function renderCanvas(cv: Canvas, box: Box, ctx: PanelCtx): string {
   ];
   for (const c of G.cells) {
     out.push(
-      `<rect data-part="${esc(c.block.key)}" x="${f(c.x)}" y="${f(c.y)}" width="${f(c.w)}" height="${f(c.h)}" fill="${blockFill(c.block.tone, T)}" stroke="${line}" stroke-width="1.2"/>`,
+      `<rect data-part="${esc(c.block.key)}" x="${f(c.x)}" y="${f(c.y)}" width="${f(c.w)}" height="${f(c.h)}" fill="${softFill(c.block.tone, T)}" stroke="${line}" stroke-width="1.2"/>`,
     );
   }
   out.push(
@@ -186,13 +181,10 @@ export function renderCanvas(cv: Canvas, box: Box, ctx: PanelCtx): string {
 }
 
 function note(n: Note, c: CellBox, G: Geometry, T: Theme): string {
-  const tone = n.item.tone;
-  const tc = tone ? T.tone(tone) : undefined;
-  const fill = tone ? (tc?.fill ?? ramp(tone, T.dark ? 800 : 100) ?? T.node.fill) : T.node.fill;
-  const stroke = tone
-    ? (tc?.stroke ?? inkColor(tone, T, T.node.stroke))
-    : ((c.block.tone && ramp(c.block.tone, T.dark ? 600 : 300)) ?? T.node.stroke);
-  const ink = nodeInk(T, tc?.text ?? T.node.text);
+  const { fill, stroke: own, text } = chipColors(n.item.tone, T);
+  // an uncoloured note takes its outline from the block's tone
+  const stroke = n.item.tone ? own : ((c.block.tone && ramp(c.block.tone, T.dark ? 600 : 300)) ?? T.node.stroke);
+  const ink = nodeInk(T, text);
   const x = c.x + n.x;
   const y = c.y + n.y;
   const nfs = G.nfs;
@@ -209,4 +201,23 @@ function note(n: Note, c: CellBox, G: Geometry, T: Theme): string {
   }
   out.push('</g>');
   return out.join('');
+}
+
+/**
+ * where a note dragged to (x, y), inside the canvas, lands: the block under
+ * it and the index among that block's other items, in reading order; null
+ * outside every block.
+ */
+export function dropAt(G: Geometry, x: number, y: number, item: CItem): { block: string; index: number } | null {
+  const c = G.cells.find((c) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
+  if (!c) {
+    return null;
+  }
+  // a note before the point: above it, or left of it in the same row when the notes sit side by side
+  const columns = c.notes.some((n) => n.x !== c.notes[0].x);
+  const before = (n: Note) => {
+    const cy = c.y + n.y + n.h / 2;
+    return columns && Math.abs(cy - y) <= n.h / 2 ? c.x + n.x + n.w / 2 < x : cy < y;
+  };
+  return { block: c.block.key, index: c.notes.filter((n) => n.item.id !== item.id && before(n)).length };
 }

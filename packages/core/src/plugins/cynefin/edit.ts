@@ -3,7 +3,6 @@ import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, recolor, setLineProp, setTrailingProp, splitTrailingProps } from '../../plugin.ts';
 import {
   ARROW_RE,
-  BULLET_RE,
   type CItem,
   type Cynefin,
   DOMAIN_ALIASES,
@@ -13,7 +12,7 @@ import {
   type DomainKey,
   parseCynefin,
 } from './parse.ts';
-import { moveActions, padOf } from '../shared.ts';
+import { ITEM_BULLET, moveActions, padOf } from '../shared.ts';
 
 /** a domain line: its word, an optional `[props]` group, then `: text` */
 const HEAD_RE = /^(\s*[A-Za-z]+)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$/;
@@ -137,7 +136,7 @@ function addItem(body: string[], key: DomainKey, cy: Cynefin): PartChange | null
   let text = `"${name}"`;
   if (sample) {
     const { core } = split(body[sample.line]);
-    const bullet = core.match(BULLET_RE)?.[0];
+    const bullet = core.match(ITEM_BULLET)?.[0];
     text = bullet ? `${bullet}${name}` : core.startsWith('"') ? `"${name}"` : name;
   }
   const slot = slotIn(body, cy, key);
@@ -162,7 +161,7 @@ function renameItem(body: string[], it: CItem, value: string, cy: Cynefin): Part
     return null;
   }
   const { pad, core, tail } = split(body[it.line]);
-  const bullet = core.match(BULLET_RE)?.[0] ?? '';
+  const bullet = core.match(ITEM_BULLET)?.[0] ?? '';
   const quoted = core.slice(bullet.length).startsWith('"');
   // a bare line that would read as something else is quoted
   const odd =

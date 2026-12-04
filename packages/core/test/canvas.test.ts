@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone, type PartEdit } from '../src/index.ts';
+import { editPart, parse, render, renderText, setPartTone, writePanelDrag, type PartEdit } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { canvas, canvasKind } from '../src/plugins/canvas.ts';
+import { itemsOf } from '../src/plugins/canvas/parse.ts';
 import { approxMeasure } from '../src/core/measure.ts';
 import { getTheme } from '../src/core/theme.ts';
 import type { PanelCtx } from '../src/core/plugin.ts';
@@ -39,7 +40,7 @@ test('canvas: reads blocks and items', () => {
     ['problem', 'solution', 'metrics', 'uvp', 'advantage', 'channels', 'segments', 'costs', 'revenue'],
   );
   assert.deepEqual(
-    cv.items.map((i: any) => [i.id, i.text, i.block, i.tone]),
+    itemsOf(cv).map((i: any) => [i.id, i.text, i.block, i.tone]),
     [
       ['slow-onboarding', 'Slow onboarding', 'problem', undefined],
       ['pricing-unclear', 'Pricing unclear', 'problem', 'red'],
@@ -76,12 +77,12 @@ test('canvas: block aliases, any case, per type', () => {
     ['partners', 'activities', 'resources', 'value', 'relationships', 'channels', 'segments', 'costs', 'revenue'],
   );
   assert.deepEqual(
-    cv.items.map((i: any) => i.block),
+    itemsOf(cv).map((i: any) => i.block),
     ['partners', 'activities', 'value'],
   );
   const lean = data('canvas c [type: lean] {\n  uvp\n    x\n  metrics\n  advantage\n  value proposition\n    y\n}\n');
   assert.deepEqual(
-    lean.items.map((i: any) => i.block),
+    itemsOf(lean).map((i: any) => i.block),
     ['uvp', 'uvp'],
   );
   const swot = data('canvas c [type: swot] {\n  strength\n  weakness\n  opportunity\n  threat [purple]\n}\n');
@@ -99,7 +100,7 @@ test('canvas: block aliases, any case, per type', () => {
 test('canvas: quoted and bulleted lines are always items', () => {
   const cv = data('canvas c {\n  value\n    "partners"\n    - costs\n    plain text [blue]\n}\n');
   assert.deepEqual(
-    cv.items.map((i: any) => [i.text, i.block, i.tone]),
+    itemsOf(cv).map((i: any) => [i.text, i.block, i.tone]),
     [
       ['partners', 'value', undefined],
       ['costs', 'value', undefined],
@@ -107,7 +108,7 @@ test('canvas: quoted and bulleted lines are always items', () => {
     ],
   );
   // an item named like a block gets a numbered id
-  assert.equal(cv.items[0].id, 'i1');
+  assert.equal(itemsOf(cv)[0].id, 'i1');
 });
 
 test('canvas: warns about unknown blocks and stray items', () => {
@@ -126,7 +127,7 @@ test('canvas: warns about unknown blocks and stray items', () => {
   assert.ok(w.some((m) => m.includes('"orphan" is not a swot canvas block')));
   const flat = warnings('canvas c [type: swot] {\nstray\nstrengths\nfine\n}\n');
   assert.ok(flat.some((m) => m.includes('"stray" comes before any block line')));
-  assert.equal(data('canvas c [type: swot] {\n  problem\n    x\n}\n').items.length, 0);
+  assert.equal(itemsOf(data('canvas c [type: swot] {\n  problem\n    x\n}\n')).length, 0);
   assert.ok(warnings('canvas c [type: nope] {\n}\n').some((m) => m.includes('nope')));
 });
 
@@ -180,7 +181,7 @@ test('canvas: size handle grows the panel', () => {
   const b = canvasKind.measure(cv, ctx({ size: { x: 80, y: 40 } }));
   assert.ok(Math.abs(b.w - a.w - 80) < 0.01);
   assert.ok(Math.abs(b.h - a.h - 40) < 0.01);
-  const [hd] = canvasKind.handles!(cv, { x: 0, y: 0, w: 0, h: 0 }, ctx());
+  const hd = canvasKind.handles!(cv, { x: 0, y: 0, w: 0, h: 0 }, ctx()).at(-1)!;
   assert.equal(hd.part, 'size');
   assert.ok(Math.abs(hd.x - a.w) < 0.01);
   const r = render(SRC + 'layout {\n  lean:size 80 40\n}\n');
@@ -196,7 +197,9 @@ test('canvas: parts list blocks and items', () => {
   assert.equal(item.kind, 'item');
   assert.equal(item.tone, 'red');
   assert.deepEqual(item.values, { text: 'Pricing unclear', block: 'problem' });
-  assert.deepEqual(item.actions, ['up', 'down', 'remove']);
+  assert.deepEqual(item.actions, ['up', 'remove']);
+  assert.deepEqual(parts.find((p) => p.id === 'slow-onboarding')!.actions, ['down', 'remove']);
+  assert.deepEqual(parts.find((p) => p.id === 'guided-setup')!.actions, ['remove']);
   assert.equal(parts.filter((p) => p.kind === 'block').length, 9);
 });
 
@@ -225,8 +228,15 @@ test('canvas: editPart sets text and hints, moves, adds and removes', () => {
   const q = ed({ op: 'set', id: 'guided-setup', key: 'text', value: 'Setup wizard' });
   assert.match(q.source, /\n {4}"Setup wizard"\n/);
   assert.equal(q.id, 'setup-wizard');
-  // text that would read back as something else is refused
-  assert.equal(e({ op: 'set', id: 'slow-onboarding', key: 'text', value: 'x [blue]' }), SRC);
+  // text that would read back as something else is quoted, a quote inside is refused
+  assert.match(e({ op: 'set', id: 'slow-onboarding', key: 'text', value: 'x [blue]' }), /\n {4}- "x \[blue\]"\n/);
+  assert.equal(e({ op: 'set', id: 'slow-onboarding', key: 'text', value: 'say "hi"' }), SRC);
+  const head = ed(
+    { op: 'set', id: 'freelancers', key: 'text', value: 'channels' },
+    SRC.replace('- Freelancers', 'Freelancers'),
+  );
+  assert.match(head.source, /\n {4}"channels"\n/);
+  assert.equal(itemsOf(data(head.source)).at(-1)?.block, 'segments');
   // hints
   assert.match(e({ op: 'set', id: 'problem', key: 'hint', value: 'What hurts' }), /\n {2}problem: What hurts\n/);
   assert.match(e({ op: 'set', id: 'segments', key: 'hint', value: null }), /\n {2}customer segments \[teal\]\n/);
@@ -240,14 +250,75 @@ test('canvas: editPart sets text and hints, moves, adds and removes', () => {
   const moved = ed({ op: 'set', id: 'slow-onboarding', key: 'block', value: 'solution' });
   assert.match(moved.source, /\n {2}solution\n {4}"Guided setup"\n {4}- Slow onboarding\n/);
   assert.equal(moved.id, 'slow-onboarding');
-  assert.equal(data(moved.source).items.find((i: any) => i.id === 'slow-onboarding').block, 'solution');
+  assert.equal(itemsOf(data(moved.source)).find((i: any) => i.id === 'slow-onboarding')?.block, 'solution');
   const fresh = e({ op: 'set', id: 'freelancers', key: 'block', value: 'channels' });
   assert.match(fresh, /\n {2}customer segments \[teal\]: Small agencies\n {2}channels\n {4}- Freelancers\n}/);
   // adds and removes
   const added = ed({ op: 'add', id: 'problem' });
   assert.match(added.source, /- Pricing unclear \[red\]\n {4}- New item\n {2}solution/);
   assert.equal(added.id, 'new-item');
+  assert.match(e({ op: 'add', id: 'problem' }, added.source), /- New item\n {4}- New item 2\n/);
   assert.match(e({ op: 'add', id: 'metrics' }), /\n {2}key metrics\n {4}- New item\n}/);
   assert.equal(e({ op: 'remove', id: 'guided-setup' }), SRC.replace('    "Guided setup"\n', ''));
   assert.equal(e({ op: 'set', id: 'freelancers', key: 'nope', value: 'x' }), SRC);
+});
+
+test('canvas: dragging a note moves it to another block or reorders its block', () => {
+  const d = parse(SRC);
+  const panel = render(SRC).layout.panels[0];
+  const body = d.panels[0].body;
+  const h = (id: string) => panel.handles.find((x) => x.part === id)!;
+  const slow = h('slow-onboarding');
+  const pricing = h('pricing-unclear');
+  const guided = h('guided-setup');
+  const free = h('freelancers');
+  assert.equal(slow.axis, undefined);
+  // below the next note in the same block: the order flips
+  const down = slow.editPosition!(body, { x: 0, y: pricing.y - slow.y + 10 });
+  assert.deepEqual(down, [
+    'problem',
+    '  - Pricing unclear [red]',
+    '  - Slow onboarding',
+    'solution',
+    '  "Guided setup"',
+    'customer segments [teal]: Small agencies',
+    '  - Freelancers',
+  ]);
+  // into another written block: it goes to the end of that block
+  const moved = slow.editPosition!(body, { x: guided.x - slow.x, y: guided.y - slow.y + 10 });
+  assert.deepEqual(moved, [
+    'problem',
+    '  - Pricing unclear [red]',
+    'solution',
+    '  "Guided setup"',
+    '  - Slow onboarding',
+    'customer segments [teal]: Small agencies',
+    '  - Freelancers',
+  ]);
+  // dropped where it was, outside the canvas or on a block not written yet: nothing
+  assert.equal(slow.editPosition!(body, { x: 2, y: 2 }), null);
+  assert.equal(slow.editPosition!(body, { x: -5000, y: 0 }), null);
+  const g = canvasKind.measure(d.panels[0].data as any, panel.ctx);
+  assert.equal(free.editPosition!(body, { x: -free.x + panel.box.x + g.w * 0.75, y: -free.y + panel.box.y + 5 }), null);
+  const src = SRC + 'layout {\n  lean:freelancers ' + (pricing.x - free.x) + ' ' + (pricing.y - free.y) + '\n}\n';
+  assert.equal(
+    writePanelDrag(src, parse(src), 'lean', free),
+    SRC.replace('    - Freelancers\n', '').replace(
+      '    - Pricing unclear [red]\n',
+      '    - Pricing unclear [red]\n    - Freelancers\n',
+    ),
+  );
+});
+
+test('canvas: text output lists blocks with bullet items', () => {
+  assert.deepEqual(canvasKind.text!(data(SRC), { ascii: true }), [
+    'Problem',
+    '  - Slow onboarding',
+    '  - Pricing unclear',
+    'Solution',
+    '  - Guided setup',
+    'Customer Segments: Small agencies',
+    '  - Freelancers',
+  ]);
+  assert.ok(renderText(SRC).text.includes('• Freelancers'));
 });

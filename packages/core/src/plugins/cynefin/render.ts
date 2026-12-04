@@ -2,7 +2,7 @@
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, renderHead, segsW, tspans } from '../../plugin.ts';
 import { type CItem, type Cynefin, DOMAIN_INFO, DOMAINS, type DomainKey, type End } from './parse.ts';
-import { paper } from '../shared.ts';
+import { chipColors, paper, softFill } from '../shared.ts';
 
 /** a cubic curve from the centre out to the frame */
 interface Curve {
@@ -221,11 +221,6 @@ function size0(): Chip {
 const descOf = (cy: Cynefin, key: DomainKey) => cy.domains[key].text ?? DOMAIN_INFO[key].text;
 const toneOf = (cy: Cynefin, key: DomainKey) => cy.domains[key].tone ?? DOMAIN_INFO[key].tone;
 
-/** a domain's background fill */
-export function domainFill(tone: string, T: Theme): string {
-  return T.tone(tone)?.fill ?? ramp(tone, T.dark ? 900 : 50) ?? T.node.fill;
-}
-
 /** the blob: a circle with a gentle wobble */
 function blob(C: Point, R: number, wavy: boolean): string {
   const n = 72;
@@ -260,7 +255,7 @@ export function renderCynefin(cy: Cynefin, box: Box, ctx: PanelCtx): string {
     clear: `M${pt(right.p3)}${back(right)}${fwd(bottom)}L${f(W)},${f(H)}Z`,
   };
   for (const key of DOMAINS.slice(0, 4) as (keyof typeof regions)[]) {
-    out.push(`<path d="${regions[key]}" fill="${domainFill(toneOf(cy, key), T)}"/>`);
+    out.push(`<path d="${regions[key]}" fill="${softFill(toneOf(cy, key), T)}"/>`);
   }
   out.push(
     `<path d="M${pt(C)}${fwd(top)}M${pt(C)}${fwd(right)}M${pt(C)}${fwd(bottom)}M${pt(C)}${fwd(left)}" fill="none" stroke="${line}" stroke-width="1.5"/>`,
@@ -272,7 +267,7 @@ export function renderCynefin(cy: Cynefin, box: Box, ctx: PanelCtx): string {
   out.push(
     `<path d="M${pt(cliff.p0)}${fwd(cliff)}" fill="none" stroke="${T.node.sub}" stroke-width="3" stroke-linecap="round"/>`,
     `<path d="M${pt(curl)}c${f(-s * 0.2)},${f(-s * 0.9)} ${f(-s * 1.5)},${f(-s * 1.1)} ${f(-s * 1.7)},${f(-s * 0.2)}c${f(-s * 0.1)},${f(s * 0.5)} ${f(s * 0.4)},${f(s * 0.7)} ${f(s * 0.6)},${f(s * 0.2)}" fill="none" stroke="${T.node.sub}" stroke-width="2" stroke-linecap="round"/>`,
-    `<path d="${blob(C, R, cy.wavy)}" fill="${domainFill(toneOf(cy, 'confused'), T)}" stroke="${line}" stroke-width="1.5"/>`,
+    `<path d="${blob(C, R, cy.wavy)}" fill="${softFill(toneOf(cy, 'confused'), T)}" stroke="${line}" stroke-width="1.5"/>`,
     '</g>',
     `<rect width="${f(W)}" height="${f(H)}" rx="${f(rx)}" fill="none" stroke="${line}" stroke-width="1.5"/>`,
   );
@@ -301,12 +296,10 @@ export function renderCynefin(cy: Cynefin, box: Box, ctx: PanelCtx): string {
 
 function chip(c: Chip, domainTone: string, T: Theme, G: Geometry): string {
   const tone = c.item?.tone;
-  const tc = tone ? T.tone(tone) : undefined;
-  const fill = tone ? (tc?.fill ?? ramp(tone, T.dark ? 800 : 100) ?? T.node.fill) : T.node.fill;
-  const stroke = tone
-    ? (tc?.stroke ?? inkColor(tone, T, T.node.stroke))
-    : (ramp(domainTone, T.dark ? 600 : 300) ?? T.node.stroke);
-  const ink = nodeInk(T, tc?.text ?? T.node.text);
+  const { fill, stroke: own, text } = chipColors(tone, T);
+  // an uncoloured chip takes its outline from the domain's tone
+  const stroke = tone ? own : (ramp(domainTone, T.dark ? 600 : 300) ?? T.node.stroke);
+  const ink = nodeInk(T, text);
   const muted = !c.item;
   return `<g${c.item ? ` data-part="${esc(c.item.id)}"` : ''}><rect x="${f(c.x)}" y="${f(c.y)}" width="${f(c.w)}" height="${f(c.h)}" rx="${f(c.h / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="1"${muted ? ' stroke-dasharray="3 2"' : ''}/><text x="${f(c.x + c.w / 2)}" y="${f(c.y + c.h / 2)}" dominant-baseline="central" text-anchor="middle" font-size="${f(G.cfs)}" xml:space="preserve">${tspans(parseInline(c.text), ink, T, muted)}</text></g>`;
 }
