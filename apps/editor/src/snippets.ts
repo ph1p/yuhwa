@@ -372,6 +372,18 @@ export const SNIPPETS: Snippet[] = [
   chaotic --> complex : "Stabilised"
 }`,
   },
+  {
+    label: 'Timing',
+    group: 'Panels',
+    id: 'timing',
+    text: `timing {id} "SPI write" {
+  clk: p.......
+  cs: 10.....1
+  mosi: x.==.=x. | A0, A1, CRC
+  miso: z.......
+  marker 3 "start"
+}`,
+  },
   { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',

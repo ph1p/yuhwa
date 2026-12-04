@@ -28,6 +28,7 @@ import { ishikawa } from './ishikawa.ts';
 import { railroad } from './railroad.ts';
 import { wardley } from './wardley.ts';
 import { cynefin } from './cynefin.ts';
+import { timing } from './timing.ts';
 
 export {
   shapes,
@@ -55,6 +56,7 @@ export {
   railroad,
   wardley,
   cynefin,
+  timing,
 };
 
 export const builtins: YuhwaPlugin[] = [
@@ -83,4 +85,5 @@ export const builtins: YuhwaPlugin[] = [
   railroad,
   wardley,
   cynefin,
+  timing,
 ];

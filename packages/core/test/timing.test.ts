@@ -1,0 +1,202 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { use } from '../src/core/plugin.ts';
+import { timing, timingKind } from '../src/plugins/timing.ts';
+
+use(timing);
+
+const data = (src: string) => parse(src).panels[0].data as any;
+const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
+
+const SRC = `timing spi "SPI write" [step: 1] {
+  clk: p.......
+  cs [red]: 10.....1
+  mosi: x.==.=x. | A0, A1, CRC
+  miso: z.......
+  ---
+  ready: 0...1...
+  marker 3 "start"
+}
+`;
+
+test('timing: reads lanes, separators and markers', () => {
+  const t = data(SRC);
+  assert.deepEqual(
+    t.lanes.map((l: any) => [l.id, l.name, l.tone, l.steps]),
+    [
+      ['clk', 'clk', undefined, 8],
+      ['cs', 'cs', 'red', 8],
+      ['mosi', 'mosi', undefined, 8],
+      ['miso', 'miso', undefined, 8],
+      ['ready', 'ready', undefined, 8],
+    ],
+  );
+  assert.deepEqual(
+    t.rows.map((r: any) => r.kind),
+    ['lane', 'lane', 'lane', 'lane', 'sep', 'lane'],
+  );
+  assert.deepEqual(t.markers, [{ id: 'm1', at: 3, label: 'start', tone: undefined, line: 6 }]);
+  assert.equal(t.steps, 8);
+  assert.equal(t.step, 1);
+  assert.equal(t.ticks, true);
+  assert.deepEqual(warnings(SRC), []);
+});
+
+test('timing: waves become pieces', () => {
+  const t = data(SRC);
+  const shape = (id: string) =>
+    t.lanes.find((l: any) => l.id === id).pieces.map((p: any) => `${p.kind}:${p.from}-${p.to}`);
+  // a clock is two half-step pieces per period
+  assert.deepEqual(shape('clk').slice(0, 4), ['hi:0-0.5', 'lo:0.5-1', 'hi:1-1.5', 'lo:1.5-2']);
+  assert.equal(shape('clk').length, 16);
+  assert.deepEqual(shape('cs'), ['hi:0-1', 'lo:1-7', 'hi:7-8']);
+  assert.deepEqual(shape('mosi'), ['x:0-2', 'data:2-3', 'data:3-5', 'data:5-6', 'x:6-8']);
+  assert.deepEqual(shape('miso'), ['z:0-8']);
+  assert.deepEqual(shape('ready'), ['lo:0-4', 'hi:4-8']);
+});
+
+test('timing: data labels go to bus segments in order, digits pick tones', () => {
+  const t = data(`timing t {
+  bus: =.3.4| | A, "B, C", D
+}
+`);
+  const bus = t.lanes[0];
+  assert.deepEqual(
+    bus.pieces.map((p: any) => [p.label, p.tone]),
+    [
+      ['A', undefined],
+      ['B, C', 'amber'],
+      ['D', 'green'],
+    ],
+  );
+  assert.deepEqual(bus.gaps, [5]);
+  assert.equal(bus.pieces[2].to, 6);
+});
+
+test('timing: arrows, sharp edges and leading dots', () => {
+  const t = data(`timing t {
+  clk: P..
+  sig: ..h.l
+}
+`);
+  assert.deepEqual(
+    t.lanes[0].pieces.filter((p: any) => p.arrow).map((p: any) => p.from),
+    [0, 1, 2],
+  );
+  const sig = t.lanes[1].pieces;
+  assert.equal(sig[0].kind, 'x');
+  assert.equal(sig[1].sharp, true);
+  assert.equal(sig[2].kind, 'lo');
+});
+
+test('timing: warnings', () => {
+  const w = warnings(`timing t [step: -2] {
+  a: 01q?.
+  b: =.=. | one, two, three
+  marker 20 "late"
+  what is this
+}
+`);
+  assert.ok(w.some((m) => /unknown wave characters "q", "\?" in a/.test(m)));
+  assert.ok(w.some((m) => /3 labels for 2 data segments in b/.test(m)));
+  assert.ok(w.some((m) => /marker 20 is past the last step \(5\)/.test(m)));
+  assert.ok(w.some((m) => /cannot read "what is this"/.test(m)));
+  assert.ok(w.some((m) => /"step: -2" must be a number/.test(m)));
+});
+
+test('timing: renders waves, hatching, gaps, labels and markers', () => {
+  const svg = render(`timing t {
+  clk: P...
+  bus: x=.|2 | A0, B1
+  z: z...
+  ---
+  marker 2 "go"
+}
+`).svg;
+  assert.match(svg, /<pattern id="[^"]*-timing-hatch"/);
+  assert.match(svg, /fill="url\(#[^"]*-timing-hatch\)"/);
+  assert.match(svg, />A0<\/text>/);
+  assert.match(svg, />B1<\/text>/);
+  assert.match(svg, />go<\/text>/);
+  assert.match(svg, /stroke-dasharray="4 3"/);
+  assert.match(svg, />clk<\/text>/);
+  // tick numbers 0-4
+  assert.match(svg, />4<\/text>/);
+  const hidden = render(`timing t [ticks: hide] {
+  a: 01
+}
+`).svg;
+  assert.doesNotMatch(hidden, />2<\/text>/);
+});
+
+test('timing: the size handle widens the steps', () => {
+  const src = `timing t {
+  a: 0101
+}
+`;
+  const w = (s: string) => Number(render(s).svg.match(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/)![1]);
+  const grown = `${src}layout {
+  t:size 80 40
+}
+`;
+  assert.ok(w(grown) >= w(src) + 79);
+});
+
+test('timing: parts list lanes and markers', () => {
+  const parts = timingKind.parts!(data(SRC));
+  assert.deepEqual(
+    parts.map((p) => [p.id, p.kind]),
+    [
+      ['clk', 'lane'],
+      ['cs', 'lane'],
+      ['mosi', 'lane'],
+      ['miso', 'lane'],
+      ['ready', 'lane'],
+      ['m1', 'marker'],
+    ],
+  );
+  const mosi = parts.find((p) => p.id === 'mosi')!;
+  assert.deepEqual(mosi.values, { text: 'mosi', wave: 'x.==.=x.', data: 'A0, A1, CRC' });
+  assert.deepEqual(mosi.actions, ['up', 'down', 'remove']);
+  assert.equal(parts.find((p) => p.id === 'cs')!.tone, 'red');
+});
+
+test('timing: editPart sets fields with read-back', () => {
+  const set = (id: string, key: string, value: string | null) => editPart(SRC, 'spi', { op: 'set', id, key, value });
+  let r = set('mosi', 'wave', 'x.===.x.');
+  assert.match(r.source, /mosi: x\.===\.x\. \| A0, A1, CRC/);
+  r = set('mosi', 'data', 'D0, D1');
+  assert.match(r.source, /mosi: x\.==\.=x\. \| D0, D1\n/);
+  r = set('cs', 'text', 'chip select');
+  assert.match(r.source, /chip select \[red\]: 10\.\.\.\.\.1/);
+  assert.equal(r.id, 'chip-select');
+  r = set('cs', 'text', 'a: b');
+  assert.match(r.source, /"a: b" \[red\]: 10/);
+  // refused: a wave with unknown characters, or with blanks
+  assert.equal(set('clk', 'wave', 'p?p').source, SRC);
+  assert.equal(set('clk', 'wave', 'p p').source, SRC);
+  assert.equal(set('clk', 'nope', 'x').source, SRC);
+  r = set('m1', 'text', 'go');
+  assert.match(r.source, /marker 3 "go"/);
+  r = set('m1', 'at', '5');
+  assert.match(r.source, /marker 5 "start"/);
+  assert.equal(set('m1', 'at', 'soon').source, SRC);
+  assert.match(setPartTone(SRC, 'spi', 'clk', 'teal'), /clk \[teal\]: p\.{7}/);
+  assert.match(setPartTone(SRC, 'spi', 'cs', null), /\n {2}cs: 10/);
+});
+
+test('timing: editPart moves, removes and adds lanes', () => {
+  let r = editPart(SRC, 'spi', { op: 'down', id: 'clk' });
+  assert.match(r.source, /cs \[red\]: 10\.\.\.\.\.1\n {2}clk: p/);
+  assert.equal(r.id, 'clk');
+  r = editPart(SRC, 'spi', { op: 'up', id: 'clk' });
+  assert.equal(r.source, SRC);
+  r = editPart(SRC, 'spi', { op: 'remove', id: 'miso' });
+  assert.doesNotMatch(r.source, /miso/);
+  r = editPart(SRC, 'spi', { op: 'remove', id: 'm1' });
+  assert.doesNotMatch(r.source, /marker/);
+  r = editPart(SRC, 'spi', { op: 'add' });
+  assert.match(r.source, /ready: 0\.\.\.1\.\.\.\n {2}lane6: 0\.{7}\n/);
+  assert.equal(r.id, 'lane6');
+});

@@ -37,7 +37,7 @@
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
     "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"
-    "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin"))
+    "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin" "timing"))
 
 ((line . (identifier) @keyword .)
   (#eq? @keyword "layout"))

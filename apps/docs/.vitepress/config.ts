@@ -29,6 +29,7 @@ const FULL = [
   'diagrams/railroad',
   'diagrams/wardley',
   'diagrams/cynefin',
+  'diagrams/timing',
   'guide/themes',
   'guide/fonts',
   'guide/examples',
@@ -224,6 +225,7 @@ export default defineConfig({
           { text: 'Railroad', link: '/diagrams/railroad' },
           { text: 'Wardley map', link: '/diagrams/wardley' },
           { text: 'Cynefin', link: '/diagrams/cynefin' },
+          { text: 'Timing', link: '/diagrams/timing' },
         ],
       },
       {

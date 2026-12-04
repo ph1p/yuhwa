@@ -301,6 +301,16 @@ cynefin ops "Incidents" {
   confusion
     "Unknown alert"
 }
+
+// the card reader's SPI handshake
+timing spi "Card reader SPI" {
+  clk: p.......
+  cs [red]: 10.....1
+  mosi: x.==.=x. | CMD, LEN, CRC
+  ---
+  ready: 0...1...
+  marker 1 "select"
+}
 `,
   },
   {

@@ -26,6 +26,7 @@ side (see [Combining diagrams](../guide/panels)).
 | [Railroad](./railroad)   | `railroad` | grammar rules: EBNF, ABNF and PEG                          |
 | [Wardley map](./wardley) | `wardley`  | value chains against evolution                             |
 | [Cynefin](./cynefin)     | `cynefin`  | sorting problems into the five Cynefin domains             |
+| [Timing](./timing)       | `timing`   | digital signals over time, with WaveDrom waves             |
 
 A panel starts with its keyword, an id, an optional title and props, and its
 body goes between `{` and a line that is only `}`:
