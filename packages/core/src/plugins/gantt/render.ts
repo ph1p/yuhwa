@@ -3,6 +3,7 @@ import type { PanelCtx, Box, PanelHandle } from '../../plugin.ts';
 import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, renderHead, cssHex } from '../../plugin.ts';
 import { DAY, type Gantt, MAX_PLOT, MAX_WEEKEND_DAYS, type Task, todayOf } from './parse.ts';
 import { dateLabel, lengthLabel, ticks } from './axis.ts';
+import { paper } from '../shared.ts';
 
 /** black or white, whichever reads better on `c` */
 function contrast(c: string): string {
@@ -378,7 +379,7 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     if (t.milestone) {
       const mx = X(t.start);
       out.push(
-        `<path d="M${f(mx)},${f(y - G.ms)}L${f(mx + G.ms)},${f(y)}L${f(mx)},${f(y + G.ms)}L${f(mx - G.ms)},${f(y)}Z" fill="${solid}" stroke="${T.background === 'none' ? T.node.fill : T.background}" stroke-width="1.5"${op}/>`,
+        `<path d="M${f(mx)},${f(y - G.ms)}L${f(mx + G.ms)},${f(y)}L${f(mx)},${f(y + G.ms)}L${f(mx - G.ms)},${f(y)}Z" fill="${solid}" stroke="${paper(T)}" stroke-width="1.5"${op}/>`,
       );
       return;
     }

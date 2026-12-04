@@ -30,7 +30,7 @@ import {
   setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
-import { isComment, maxOf } from './shared.ts';
+import { isComment, maxOf, moveActions, paper } from './shared.ts';
 
 interface Event {
   when: string;
@@ -216,7 +216,7 @@ function timelineParts(ev: Event[]): PanelPart[] {
     tone: ev[i].tone,
     fields: { when: 'text', text: 'text' },
     values: { when: ev[i].when, text: ev[i].title },
-    actions: [...(i ? ['up' as const] : []), ...(i < ev.length - 1 ? ['down' as const] : []), 'remove'],
+    actions: [...moveActions(i, ev.length), 'remove'],
   }));
 }
 
@@ -264,7 +264,7 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
   const out: string[] = [];
   const dot = (x: number, y: number, e: Event) => {
     const c = inkColor(e.tone, T, T.accent);
-    return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.42)}" fill="${T.background === 'none' ? T.node.fill : T.background}" stroke="${c}" stroke-width="2.5"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.18)}" fill="${c}"/>`;
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.42)}" fill="${paper(T)}" stroke="${c}" stroke-width="2.5"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.18)}" fill="${c}"/>`;
   };
   const text = (x: number, y: number, s: string, size: number, weight: number, anchor: string, muted: boolean) =>
     `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(s), ink, T, muted)}</text>`;

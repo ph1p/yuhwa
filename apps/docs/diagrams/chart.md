@@ -35,8 +35,21 @@ Pie, donut and funnel slices, and series without a colour, cycle through the
 palette. For small charts inside a node, use the
 [card rows](../guide/syntax#cards) `bars`, `spark` and `progress` instead.
 
-A chart has one handle, `size`, at its bottom-right corner. `stats:size 80 40`
+The `size` handle sits at a chart's bottom-right corner. `stats:size 80 40`
 makes the plot 80 wider and 40 taller.
+
+Every value has a handle too, except in pie, donut and heatmap charts:
+
+- a bar's end, a column's top, or a point of a line or area;
+- a funnel stage's right edge;
+- a waterfall bar's end (totals follow from the changes before them);
+- a radar dot, which moves along its spoke;
+- a scatter point, which moves in both directions.
+
+Dragging one previews the new value, and dropping it writes the number into
+the item's line. Only that number changes: the label, colour and comments
+stay. The handle of item 2 is `i2`, and the handle of the third value of
+series 2 is `i2v3`.
 
 ## Editing
 

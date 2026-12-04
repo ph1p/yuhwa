@@ -2,9 +2,9 @@
 import type { PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import { onlyColor, setLineProp, splitTrailingProps } from '../plugin.ts';
 import { HEAD_RE, LINE_RE, parseTreemap, type TNode, type Treemap } from './treemap.ts';
+import { moveActions, padOf } from './shared.ts';
 
 const VALUE_RE = /^\d*\.?\d+(?:e[+-]?\d+)?$/i;
-const padOf = (line: string) => line.match(/^\s*/)![0];
 const quoted = (s: string) => `"${s.replace(/"/g, "'")}"`;
 
 /** the body line index just past `n` and everything nested under it */
@@ -27,12 +27,7 @@ export function treemapParts(t: Treemap): PanelPart[] {
       tone: n.tone,
       fields: branch ? { text: 'text' } : { text: 'text', value: 'number' },
       values: branch ? { text: n.name } : { text: n.name, value: String(n.value) },
-      actions: [
-        ...(k > 0 ? ['up' as const] : []),
-        ...(k < list.length - 1 ? ['down' as const] : []),
-        'remove',
-        ...(branch ? ['add' as const] : []),
-      ],
+      actions: [...moveActions(k, list.length), 'remove', ...(branch ? ['add' as const] : [])],
       ...(branch ? { adds: 'item' } : {}),
     };
   });

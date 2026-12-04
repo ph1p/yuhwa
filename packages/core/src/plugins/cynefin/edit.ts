@@ -13,6 +13,7 @@ import {
   type DomainKey,
   parseCynefin,
 } from './parse.ts';
+import { moveActions, padOf } from '../shared.ts';
 
 /** a domain line: its word, an optional `[props]` group, then `: text` */
 const HEAD_RE = /^(\s*[A-Za-z]+)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$/;
@@ -22,8 +23,6 @@ const DOMAIN_HEAD_RE = /^([A-Za-z]+\b\s*(?:\[[^\]]*\])?)\s*(?::.*)?$/;
 /** the word a domain line is written with */
 const wordOf = (key: DomainKey) => (key === 'confused' ? 'confusion' : key);
 const WORDS = DOMAINS.map(wordOf);
-
-const padOf = (line: string) => line.match(/^\s*/)![0];
 
 /** a copy of `body` with `drop` lines at `i` replaced by `add` */
 function spliced(body: string[], i: number, drop: number, ...add: string[]): string[] {
@@ -65,7 +64,7 @@ export function cynefinParts(cy: Cynefin): PanelPart[] {
         tone: it.tone,
         fields: { text: 'text', domain: WORDS },
         values: { text: it.name, domain: wordOf(it.domain) },
-        actions: [...(k > 0 ? ['up' as const] : []), ...(k < sibs.length - 1 ? ['down' as const] : []), 'remove'],
+        actions: [...moveActions(k, sibs.length), 'remove'],
       };
     }),
   ];

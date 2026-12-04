@@ -1,4 +1,13 @@
 /** Small helpers several panel plugins share. */
+import type { PanelPart, Theme } from '../plugin.ts';
+
+type PartAction = NonNullable<PanelPart['actions']>[number];
+
+/** the moves item `k` of `n` has: up unless first, down unless last */
+export const moveActions = (k: number, n: number): PartAction[] => [
+  ...(k > 0 ? ['up' as const] : []),
+  ...(k < n - 1 ? ['down' as const] : []),
+];
 
 /** the colours chart series and git branches take in turn */
 export const SERIES_PALETTE: string[] = [
@@ -93,7 +102,7 @@ export function ellipsize(text: string, fits: (cut: string) => boolean, min = 1)
 }
 
 /** the smallest value, or `init` when none is smaller; a loop, like maxOf */
-export function minOf(values: Iterable<number>, init: number): number {
+export function minOf(values: Iterable<number>, init: number = Infinity): number {
   let m = init;
   for (const v of values) {
     if (v < m) {
@@ -104,7 +113,12 @@ export function minOf(values: Iterable<number>, init: number): number {
 }
 
 /** the largest value, or `init` when none is larger; a loop, since a spread overflows the stack on long lists */
-export function maxOf(values: Iterable<number>, init: number): number {
+/** the lowest and highest of `values`, or `empty` when there are none */
+export function extent(values: number[], empty: [number, number] = [0, 1]): [number, number] {
+  return values.length ? [minOf(values), maxOf(values)] : empty;
+}
+
+export function maxOf(values: Iterable<number>, init: number = -Infinity): number {
   let m = init;
   for (const v of values) {
     if (v > m) {
@@ -206,4 +220,51 @@ export function formatNumber(v: number, o: NumberFormat = {}): string {
     s = dec === undefined ? String(round(v)) : v.toFixed(dec);
   }
   return /^[$€£¥₹₩]$/.test(unit) ? `${unit}${s}` : `${s}${unit}`;
+}
+
+/** a line's leading whitespace */
+export const padOf = (line: string): string => line.match(/^\s*/)![0];
+
+/** the paper colour behind a panel, for strokes that separate marks */
+export const paper = (T: Theme): string => (T.background === 'none' ? T.node.fill : T.background);
+
+const INDICES = new Map<RegExp, RegExp>();
+
+/** `re` with match indices (the `d` flag), compiled once */
+export function withIndices(re: RegExp): RegExp {
+  let d = INDICES.get(re);
+  if (!d) {
+    d = re.hasIndices ? re : new RegExp(re.source, `${re.flags}d`);
+    INDICES.set(re, d);
+  }
+  return d;
+}
+
+/**
+ * `line` with match groups of `re` replaced, matched on its trimmed text, or
+ * on the part of it `split` returns, the rest kept after; `subs` may read the
+ * match first. Null when it does not match.
+ */
+export function replaceGroups(
+  line: string,
+  re: RegExp,
+  subs: Record<number, string> | ((m: RegExpExecArray) => Record<number, string>),
+  split: (t: string) => string = (t) => t,
+): string | null {
+  const t = line.trim();
+  const core = split(t);
+  const m = withIndices(re).exec(core);
+  if (!m?.indices) {
+    return null;
+  }
+  let out = core;
+  const spans = Object.entries(typeof subs === 'function' ? subs(m) : subs)
+    .map(([k, v]) => [m.indices![Number(k)], v] as const)
+    .filter((x): x is readonly [[number, number], string] => !!x[0])
+    .sort((a, b) => b[0][0] - a[0][0]);
+  for (const [[a, b], v] of spans) {
+    out = out.slice(0, a) + v + out.slice(b);
+  }
+  // the blanks after the code stay too: a trailing comment may follow them
+  return padOf(line) + out + t.slice(core.length) + line.slice(line.trimEnd().length);
 }

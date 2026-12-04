@@ -19,6 +19,7 @@ import {
   type WLink,
   type WNode,
 } from './parse.ts';
+import { padOf, replaceGroups } from '../shared.ts';
 
 const COORD2_RE = /\[\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\]/d;
 const COORD1_RE = /\[\s*(-?\d*\.?\d+)\s*\]/d;
@@ -35,8 +36,6 @@ const nameTok = (name: string) => (/^[\w .,()&/!?'-]+$/.test(name) && !name.incl
 /** a free text (note, force) as written: quoted when it ends like a coordinate or starts with a quote */
 const textTok = (s: string) => (/\]\s*$|^"/.test(s) ? `"${s.replace(/"/g, "'")}"` : s);
 
-const padOf = (line: string) => line.match(/^\s*/)![0];
-
 /** a copy of `body` with line `i` set */
 const withLine = (body: string[], i: number, line: string) => body.map((l, k) => (k === i ? line : l));
 
@@ -45,28 +44,6 @@ function spliced(body: string[], i: number, drop: number, ...add: string[]): str
   const out = [...body];
   out.splice(i, drop, ...add);
   return out;
-}
-
-/**
- * the line with match groups replaced, matched on the trimmed line as the
- * parser reads it; null when the line does not match
- */
-function replaceGroups(line: string, re: RegExp, fn: (m: RegExpMatchArray) => Record<number, string>): string | null {
-  const pad = padOf(line);
-  const t = line.trim();
-  const m = t.match(re);
-  if (!m?.indices) {
-    return null;
-  }
-  const subs = Object.entries(fn(m))
-    .map(([k, v]) => [m.indices![Number(k)], v] as const)
-    .filter((x): x is readonly [[number, number], string] => !!x[0])
-    .sort((a, b) => b[0][0] - a[0][0]);
-  let out = t;
-  for (const [[a, b], v] of subs) {
-    out = out.slice(0, a) + v + out.slice(b);
-  }
-  return pad + out;
 }
 
 /** write a component's new place into its line, keeping everything else */

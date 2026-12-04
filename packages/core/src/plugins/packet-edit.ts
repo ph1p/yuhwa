@@ -2,8 +2,7 @@
 import type { PanelPart, PartChange, PartEdit, Point } from '../plugin.ts';
 import { onlyColor, setLineProp, splitTrailingProps } from '../plugin.ts';
 import { FIELD_RE, HEAD_RE, MAX_BITS, parsePacket, type Field, type Packet } from './packet.ts';
-
-const padOf = (line: string) => line.match(/^\s*/)![0];
+import { moveActions, padOf } from './shared.ts';
 
 /** a copy of `body` with `drop` lines at `i` replaced by `add` */
 function spliced(body: string[], i: number, drop: number, ...add: string[]): string[] {
@@ -112,7 +111,7 @@ export function packetParts(p: Packet): PanelPart[] {
     tone: fd.tone,
     fields: { text: 'text', start: 'number', end: 'number', bits: 'number' },
     values: { text: fd.label, start: `${fd.start}`, end: `${fd.end}`, bits: `${fd.end - fd.start + 1}` },
-    actions: [...(k > 0 ? ['up' as const] : []), ...(k < n - 1 ? ['down' as const] : []), 'remove'],
+    actions: [...moveActions(k, n), 'remove'],
   }));
 }
 

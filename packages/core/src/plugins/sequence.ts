@@ -51,6 +51,7 @@ import {
   num,
   renderHead,
 } from '../plugin.ts';
+import { paper } from './shared.ts';
 
 /** everything measured once, shared by measure, render and handles */
 const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
@@ -240,7 +241,7 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
       );
       if (tw) {
         out.push(
-          `<rect x="${f(cx - tw / 2)}" y="${f(cy - fs * 0.85)}" width="${f(tw)}" height="${f(fs * 1.7)}" rx="${f(fs * 0.85)}" fill="${T.background === 'none' ? T.node.fill : T.background}" stroke="${T.group.stroke}" stroke-width="1"/>`,
+          `<rect x="${f(cx - tw / 2)}" y="${f(cy - fs * 0.85)}" width="${f(tw)}" height="${f(fs * 1.7)}" rx="${f(fs * 0.85)}" fill="${paper(T)}" stroke="${T.group.stroke}" stroke-width="1"/>`,
         );
         out.push(
           `<text x="${f(cx)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.92)}" font-weight="600" fill="${T.node.sub}">${esc(st.text)}</text>`,

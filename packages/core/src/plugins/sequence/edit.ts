@@ -9,6 +9,7 @@
  * move up and down past each other.
  */
 import type { PanelOption, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
+import { moveActions, padOf } from '../shared.ts';
 
 type PartAction = NonNullable<PanelPart['actions']>[number];
 import { serializeProps, setTrailingProp } from '../../plugin.ts';
@@ -30,8 +31,6 @@ const ARROWS = Object.keys(LINES) as readonly string[];
 const TYPES = ['participant', 'actor'] as const;
 const MSG_D = new RegExp(MSG_RE.source, 'ud');
 const NOTE_D = new RegExp(NOTE_RE.source, 'ud');
-
-const padOf = (line: string) => line.match(/^\s*/)![0];
 
 /** a copy of `body` with `drop` lines at `i` replaced by `add` */
 function spliced(body: string[], i: number, drop: number, ...add: string[]): string[] {
@@ -149,11 +148,6 @@ function recolorSeq(body: string[], id: string, tone: string | null, s: Seq): st
   return out;
 }
 
-const moves = (i: number, n: number): PartAction[] => [
-  ...(i > 0 ? ['up' as const] : []),
-  ...(i < n - 1 ? ['down' as const] : []),
-];
-
 export function seqParts(s: Seq): PanelPart[] {
   const ids = s.parts.map((p) => p.id);
   const used = new Set(
@@ -169,11 +163,11 @@ export function seqParts(s: Seq): PanelPart[] {
       tone: p.tone,
       fields: { text: 'text', type: TYPES },
       values: { text: p.label, type: p.actor ? 'actor' : 'participant' },
-      actions: [...moves(i, s.parts.length), 'add', ...(used.has(p.id) ? [] : ['remove' as const])],
+      actions: [...moveActions(i, s.parts.length), 'add', ...(used.has(p.id) ? [] : ['remove' as const])],
       adds: 'message',
     })),
     ...s.steps.map((st, k): PanelPart => {
-      const actions: PartAction[] = [...moves(k, n), 'remove'];
+      const actions: PartAction[] = [...moveActions(k, n), 'remove'];
       if (st.kind === 'msg') {
         return {
           id: rows[k],

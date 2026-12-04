@@ -1,7 +1,7 @@
 /** Venn edits: the parts an editor lists and the body changes it asks for. */
 import type { PanelPart, PartChange, PartEdit, Props } from '../../plugin.ts';
 import { serializeProps, setLineProp } from '../../plugin.ts';
-import { unquote } from '../shared.ts';
+import { padOf, unquote } from '../shared.ts';
 import {
   HEAD_RE,
   LINE_RE,
@@ -16,7 +16,6 @@ import {
 
 const LINE_D = new RegExp(LINE_RE.source, 'd');
 const never = () => false;
-const padOf = (line: string) => line.match(/^\s*/)![0];
 
 /** a region's texts as one field: `;` ends a line in a panel body, so it joins them */
 const itemsOf = (g: VRegion | undefined): Props => (g?.texts.length ? { items: g.texts.join('; ') } : {});

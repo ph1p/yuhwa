@@ -24,10 +24,13 @@ import {
 
 export { LINE_STYLES, bool, type LineStyle };
 
-export const num = (v: string | undefined, d: number): number => {
+/** `v` as a number, or `d` when it is not one */
+export function num(v: string | undefined, d: number): number;
+export function num(v: string | undefined): number | undefined;
+export function num(v: string | undefined, d?: number): number | undefined {
   const n = v === undefined ? NaN : parseFloat(v);
   return Number.isFinite(n) ? n : d;
-};
+}
 
 /**
  * The line style props ask for: `key` (`style` on edges, `border-style` on

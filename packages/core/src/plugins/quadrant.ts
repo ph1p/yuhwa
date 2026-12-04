@@ -27,6 +27,7 @@ import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plug
 import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, ramp } from '../plugin.ts';
 import { editQuadrant, quadrantParts } from './quadrant/edit.ts';
 import { movePoint, parseQuadrant, Q_TONES, type Quadrant } from './quadrant/parse.ts';
+import { paper } from './shared.ts';
 
 const geometry = perPass(function geometry(q: Quadrant, ctx: PanelCtx) {
   const { theme, measure } = ctx;
@@ -195,7 +196,7 @@ function renderQuadrant(q: Quadrant, box: Box, ctx: PanelCtx): string {
     const c = inkColor(p.tone, T, T.accent);
     const { x, y } = G.pts[i];
     const l = G.labels[i];
-    const stroke = T.background === 'none' ? T.node.fill : T.background;
+    const stroke = paper(T);
     if (!q.labels) {
       out.push(
         `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(G.r)}" fill="${c}" stroke="${stroke}" stroke-width="1.5"><title>${esc(p.name)}</title></circle>`,

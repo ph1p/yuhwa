@@ -2,6 +2,7 @@
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, recolor, setLineProp, splitTrailingProps } from '../../plugin.ts';
 import { HEAD_RE, movePoint, parseQuadrant, POINT_RE, Q_RE, type Point, type Quadrant } from './parse.ts';
+import { moveActions, padOf } from '../shared.ts';
 
 const AXIS_FIELDS = {
   'x-left': ['x', 0],
@@ -9,8 +10,6 @@ const AXIS_FIELDS = {
   'y-bottom': ['y', 0],
   'y-top': ['y', 1],
 } as const;
-
-const padOf = (line: string) => line.match(/^\s*/)![0];
 
 /** a copy of `body` with line `i` set */
 const withLine = (body: string[], i: number, line: string) => body.map((l, k) => (k === i ? line : l));
@@ -63,7 +62,7 @@ export function quadrantParts(q: Quadrant): PanelPart[] {
       tone: p.tone,
       fields: { text: 'text', x: 'number', y: 'number' },
       values: { text: p.name, x: shown(p.x), y: shown(p.y) },
-      actions: [...(k > 0 ? ['up' as const] : []), ...(k < q.points.length - 1 ? ['down' as const] : []), 'remove'],
+      actions: [...moveActions(k, q.points.length), 'remove'],
     })),
   ];
 }

@@ -2,6 +2,7 @@
 import type { PanelOption, PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import { onlyColor, quote, setLineProp, splitTrailingProps } from '../plugin.ts';
 import { freshText } from './mindmap/outline.ts';
+import { moveActions, padOf, replaceGroups } from './shared.ts';
 import {
   AXES_RE,
   CHART_TYPES,
@@ -16,7 +17,6 @@ import {
   splitLabels,
 } from './chart.ts';
 
-const padOf = (line: string) => line.match(/^\s*/)![0];
 const itemId = (k: number) => `i${k + 1}`;
 
 /** an axis label as an `axes:` line writes it */
@@ -58,7 +58,7 @@ export function chartParts(c: ChartData): PanelPart[] {
         fields[key] = 'number';
         values[key] = it.values[j] === undefined ? '' : String(it.values[j]);
       });
-    } else if (c.type === 'waterfall') {
+    } else if (CHART_TYPES[c.type].totals) {
       // `=` draws the running total
       fields.value = 'text';
       values.value = it.total ? '=' : String(it.value);
@@ -73,50 +73,35 @@ export function chartParts(c: ChartData): PanelPart[] {
       tone: it.tone,
       fields,
       values,
-      actions: [...(k > 0 ? ['up' as const] : []), ...(k < n - 1 ? ['down' as const] : []), 'remove'],
+      actions: [...moveActions(k, n), 'remove'],
     });
   });
   return out;
 }
 
-const INDICES = new Map<RegExp, RegExp>();
-
-/** `re` with match indices (the `d` flag), compiled once */
-function withIndices(re: RegExp): RegExp {
-  let d = INDICES.get(re);
-  if (!d) {
-    d = new RegExp(re.source, `${re.flags}d`);
-    INDICES.set(re, d);
-  }
-  return d;
-}
-
-/**
- * line `raw` with match groups of `re` replaced, matched on its text before
- * any trailing `[color]` as the parser reads it; null when it does not match
- */
-function rewrite(raw: string, re: RegExp, subs: Record<number, string>): string | null {
-  const t = raw.trim();
-  const [core] = splitTrailingProps(t, onlyColor);
-  const m = withIndices(re).exec(core);
-  if (!m?.indices) {
-    return null;
-  }
-  let out = core;
-  const at = Object.entries(subs)
-    .map(([g, v]) => [m.indices![Number(g)], v] as const)
-    .filter((x): x is readonly [[number, number], string] => !!x[0])
-    .sort((a, b) => b[0][0] - a[0][0]);
-  for (const [[a, b], v] of at) {
-    out = out.slice(0, a) + v + out.slice(b);
-  }
-  return padOf(raw) + out + t.slice(core.length);
-}
+/** line `raw` with match groups of `re` replaced, before any trailing `[color]` as the parser reads it */
+const rewrite = (
+  raw: string,
+  re: RegExp,
+  subs: Record<number, string> | ((m: RegExpExecArray) => Record<number, string>),
+): string | null => replaceGroups(raw, re, subs, (t) => splitTrailingProps(t, onlyColor)[0]);
 
 /** the chart `body` reads as, and how many warnings it reads with */
 function reread(body: string[], c: ChartData): [ChartData, number] {
   let warned = 0;
   return [parseChart(body, { type: c.type }, () => warned++), warned];
+}
+
+const BASELINE = new WeakMap<string[], number>();
+
+/** how many warnings `body` reads with, counted once per body an edit starts from */
+function baseline(body: string[], c: ChartData): number {
+  let n = BASELINE.get(body);
+  if (n === undefined) {
+    n = reread(body, c)[1];
+    BASELINE.set(body, n);
+  }
+  return n;
 }
 
 /**
@@ -132,7 +117,7 @@ function done(
   check?: (now: ChartData) => boolean,
 ): PartChange | null {
   const [now, warned] = reread(body, c);
-  if (isSeries(now) !== isSeries(c) || warned > reread(before, c)[1] || (check && !check(now))) {
+  if (isSeries(now) !== isSeries(c) || warned > baseline(before, c) || (check && !check(now))) {
     return null;
   }
   if (line === undefined) {
@@ -224,7 +209,7 @@ function setField(body: string[], c: ChartData, k: number, key: string, raw: str
   const vals = isSeries(c) ? CHART_TYPES[c.type].values : undefined;
   const j = isSeries(c) ? valueKeys(c).indexOf(key) : -1;
   const drop = !!vals && !value && j >= vals.min;
-  // range and `=` (waterfall only) are the parser's to judge
+  // range and where `=` works are the parser's to judge
   if (!drop && !(value && (NUM_RE.test(value) || value === '='))) {
     return null;
   }
@@ -253,6 +238,37 @@ function setField(body: string[], c: ChartData, k: number, key: string, raw: str
         c,
         it.line,
       );
+}
+
+/**
+ * item `k`'s line with its values set to `values`, as a drag drops them;
+ * only the numbers that changed are rewritten, the rest keep their spelling
+ */
+export function setValues(body: string[], c: ChartData, k: number, values: number[]): string[] | null {
+  const it = c.items[k];
+  if (!it) {
+    return null;
+  }
+  const line =
+    'values' in it
+      ? rewrite(body[it.line], SERIES_RE, (m) => ({
+          3: m[3]
+            .split(',')
+            .map((tok, j) =>
+              values[j] === undefined || values[j] === it.values[j]
+                ? tok
+                : tok.replace(/\S(?:.*\S)?/, String(values[j])),
+            )
+            .join(','),
+        }))
+      : it.total || values[0] === it.value
+        ? body[it.line]
+        : rewrite(body[it.line], ITEM_RE, { 3: String(values[0]) });
+  if (line === null) {
+    return null;
+  }
+  const out = body.map((l, i) => (i === it.line ? line : l));
+  return done(body, out, c, it.line) ? out : null;
 }
 
 export function editChart(body: string[], edit: PartEdit, c: ChartData): PartChange | null {

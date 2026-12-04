@@ -2,8 +2,7 @@
 import type { PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import { onlyColor, setLineProp, setTrailingProp, splitTrailingProps } from '../plugin.ts';
 import { FLOW_RE, MAX_VALUE, NODE_HEAD_RE, parseSankey, readRow, type Sankey, type SLink } from './sankey.ts';
-
-const padOf = (line: string) => line.match(/^\s*/)![0];
+import { moveActions, padOf } from './shared.ts';
 
 /** a copy of `body` with `drop` lines at `i` replaced by `add` */
 function spliced(body: string[], i: number, drop: number, ...add: string[]): string[] {
@@ -51,7 +50,7 @@ export function sankeyParts(s: Sankey): PanelPart[] {
       tone: l.tone,
       fields: { from: names, to: names, value: 'number' },
       values: { from: names[l.s], to: names[l.t], value: `${l.value}` },
-      actions: [...(k > 0 ? ['up' as const] : []), ...(k < s.links.length - 1 ? ['down' as const] : []), 'remove'],
+      actions: [...moveActions(k, s.links.length), 'remove'],
     })),
   ];
 }

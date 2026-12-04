@@ -313,7 +313,7 @@ test('sequence, timeline and chart: handles and layout offsets', () => {
   type L = ReturnType<typeof render>['layout'];
   const parts = (L: L) => L.panels.map((p) => p.handles.map((h) => h.part).join(' '));
   const base = render(src).layout;
-  assert.deepEqual(parts(base), ['api m1 m2 note1 d1', 'Q2 e3', 'size']);
+  assert.deepEqual(parts(base), ['api m1 m2 note1 d1', 'Q2 e3', 'i1 i2 size']);
   const moved = render(src + 'layout {\n  s:api 40\n  s:m2 30\n  t:Q2 50\n  c:size 40 20\n}\n').layout;
   const size = (L: L, i: number) => [L.panels[i].box.w, L.panels[i].box.h];
   assert.deepEqual(size(moved, 0), [size(base, 0)[0] + 40, size(base, 0)[1] + 30]);

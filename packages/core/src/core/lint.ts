@@ -493,7 +493,6 @@ function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => voi
   }
 }
 
-/** a panel kind's typed header props, looked up by kind name */
 /** the panel kind of a name, for its header options and where each applies */
 export type PanelKinds = (kind: string) => Pick<PanelKind, 'options' | 'applies'> | undefined;
 

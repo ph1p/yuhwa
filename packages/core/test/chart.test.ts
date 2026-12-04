@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse } from '../src/index.ts';
+import { editPart, parse, render, writePanelDrag } from '../src/index.ts';
 import { chartKind } from '../src/plugins/chart.ts';
 
 const BAR = `chart c "Traffic" [type: donut, unit: %] {
@@ -109,4 +109,95 @@ test('chart: edits radar series and axes', () => {
   assert.match(ed({ op: 'up', id: 'i2' }, RADAR).source, /axes: .*\n {2}Bob: 2, 5, 3\n {2}Alice/);
   const noAxes = 'chart r [type: radar] {\n  S: 1, 2, 3\n}\n';
   assert.match(set('axes', 'axes', 'a, b, c', noAxes), /\{\n {2}axes: a, b, c\n {2}S: 1, 2, 3\n/);
+});
+
+/** the chart's handles, by part */
+const handlesOf = (src: string) => new Map(render(src).layout.panels[0].handles.map((h) => [h.part, h]));
+
+/** the body after dragging handle `part` by `o` */
+const drag = (src: string, part: string, o: { x: number; y: number }) =>
+  handlesOf(src).get(part)!.editPosition!(parse(src).panels[0].body, o);
+
+test('chart: every value but a pie slice gets a drag handle', () => {
+  const parts = (src: string) => [...handlesOf(src).keys()].join(' ');
+  assert.equal(parts('chart c {\n  a: 1\n  b: 2\n}\n'), 'i1 i2 size');
+  assert.equal(parts('chart c [type: pie] {\n  a: 1\n  b: 2\n}\n'), 'size');
+  assert.equal(parts('chart c [type: heatmap] {\n  axes: x, y\n  a: 1, 2\n}\n'), 'size');
+  assert.equal(parts('chart c [type: waterfall] {\n  a: 5\n  b: -2\n  t: =\n}\n'), 'i1 i2 size');
+  assert.equal(
+    parts('chart c [type: column] {\n  axes: Q1, Q2\n  a: 1, 2\n  b: 3, 4\n}\n'),
+    'i1v1 i1v2 i2v1 i2v2 size',
+  );
+  assert.equal(
+    parts(RADAR),
+    [...handlesOf(RADAR).keys()]
+      .filter((k) => /^i\dv\d$/.test(k))
+      .concat('size')
+      .join(' '),
+  );
+  assert.equal(parts('chart c [type: scatter] {\n  p: 1, 2\n  q: 3, 4, 5\n}\n'), 'i1 i2 size');
+});
+
+test('chart: dragging a bar end sets its value, keeping the line as written', () => {
+  const src = 'chart c {\n  a: 10\n  b [green]: 20 // keep\n}\n';
+  const h = handlesOf(src).get('i2')!;
+  assert.equal(h.axis, 'x');
+  const a = handlesOf(src).get('i1')!;
+  // half the bar's length again: half its value more
+  const per = 10 / (h.x - a.x);
+  assert.deepEqual(drag(src, 'i2', { x: 5 / per, y: 0 }), ['a: 10', 'b [green]: 25']);
+  // never below zero
+  assert.deepEqual(drag(src, 'i1', { x: -1000, y: 0 }), ['a: 0', 'b [green]: 20']);
+  // dropped, it is written into the source and the layout entry goes
+  const moved = src + 'layout {\n  c:i2 ' + 5 / per + '\n}\n';
+  assert.equal(
+    writePanelDrag(moved, parse(moved), 'c', handlesOf(src).get('i2')!),
+    'chart c {\n  a: 10\n  b [green]: 25 // keep\n}\n',
+  );
+});
+
+test('chart: the preview draws a dragged value where the handle is', () => {
+  const src = 'chart c [type: column] {\n  a: 10\n  b: 20\n}\n';
+  const h = handlesOf(src).get('i1')!;
+  assert.equal(h.axis, 'y');
+  const moved = handlesOf(src + 'layout {\n  c:i1 -30\n}\n').get('i1')!;
+  assert.equal(moved.y, h.y - 30);
+  assert.equal(moved.x, h.x);
+  // up raises the value
+  const up = drag(src, 'i1', { x: -30, y: 0 })!;
+  assert.ok(Number(up[0].split(': ')[1]) > 10);
+});
+
+test('chart: series, radar and scatter values drag one by one', () => {
+  const src = 'chart c [type: line] {\n  axes: Q1, Q2, Q3\n  a: 1, 2,  3\n  b: 4, 5, 6\n}\n';
+  const out = drag(src, 'i1v2', { x: -1000, y: 0 })!;
+  // only the dragged value changes; the others keep their spacing
+  assert.match(out[1], /^a: 1, -?\d+(\.\d+)?,  3$/);
+  assert.notEqual(out[1], 'a: 1, 2,  3');
+  assert.equal(out[2], 'b: 4, 5, 6');
+
+  // a radar value moves along its spoke: the first spoke points up
+  const r = drag(RADAR, 'i1v1', { x: 0, y: -10000 })!;
+  const before = parse(RADAR).panels[0].body;
+  assert.notDeepEqual(r, before);
+  assert.equal(r.filter((l, i) => l !== before[i]).length, 1);
+
+  // a scatter point moves in both directions, and keeps its size
+  const sc = 'chart s [type: scatter] {\n  p: 10, 10, 3\n  q: 20, 30\n}\n';
+  const h = handlesOf(sc).get('i1')!;
+  assert.equal(h.axis, undefined);
+  const [p] = drag(sc, 'i1', { x: 40, y: -40 })!;
+  const [x, y, size] = p.slice(3).split(', ').map(Number);
+  assert.ok(x > 10 && y > 10);
+  assert.equal(size, 3);
+});
+
+test('chart: a waterfall total follows the changes dragged before it', () => {
+  const src = 'chart w [type: waterfall] {\n  a: 10\n  b: 5\n  t: =\n}\n';
+  const before = render(src).svg;
+  assert.match(before, />15</);
+  const h = handlesOf(src).get('i2')!;
+  const after = render(src + 'layout {\n  w:i2 ' + -(h.y - handlesOf(src).get('i1')!.y) + '\n}\n').svg;
+  assert.doesNotMatch(after, />15</);
+  assert.deepEqual(drag(src, 'i2', { x: 0, y: 0 }), ['a: 10', 'b: 5', 't: =']);
 });

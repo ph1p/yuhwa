@@ -19,8 +19,8 @@ import {
   type Commit,
   type Graph,
 } from './parse.ts';
+import { padOf, replaceGroups, withIndices } from '../shared.ts';
 
-const withIndices = (re: RegExp) => new RegExp(re.source, `${re.flags}d`);
 const BRANCH_D = withIndices(BRANCH_RE);
 const CHECKOUT_D = withIndices(CHECKOUT_RE);
 const MERGE_D = withIndices(MERGE_RE);
@@ -37,8 +37,6 @@ const SHAPES = {
   pick: { re: PICK_D, msg: 2, props: 3 },
 } as const;
 
-const padOf = (line: string) => line.match(/^\s*/)![0];
-
 /** the graph `body` reads as, and how many warnings it gives */
 function reread(body: string[], props: Props): { g: Graph; warnings: number } {
   let warnings = 0;
@@ -52,24 +50,6 @@ const shape = (g: Graph) =>
     g.commits.map((c) => [c.lane, c.parents, c.merge, c.pick ?? -1]),
     g.branches.map((b) => [b.lane, b.head]),
   ]);
-
-/** the line with match groups replaced; null when the trimmed line does not match */
-function replaceGroups(line: string, re: RegExp, subs: Record<number, string>): string | null {
-  const t = line.trim();
-  const m = t.match(re);
-  if (!m?.indices) {
-    return null;
-  }
-  let out = t;
-  const spans = Object.entries(subs)
-    .map(([k, v]) => [m.indices![Number(k)], v] as const)
-    .filter((x): x is readonly [[number, number], string] => !!x[0])
-    .sort((a, b) => b[0][0] - a[0][0]);
-  for (const [[a, b], v] of spans) {
-    out = out.slice(0, a) + v + out.slice(b);
-  }
-  return padOf(line) + out;
-}
 
 /** a line with its trailing `[props]` changed by `fn` */
 function withProps(line: string, fn: (p: Props) => void): string {

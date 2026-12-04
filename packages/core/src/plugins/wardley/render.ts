@@ -14,6 +14,7 @@ import {
   tspans,
 } from '../../plugin.ts';
 import type { WNode, Wardley } from './parse.ts';
+import { paper } from '../shared.ts';
 
 interface Placed {
   x: number;
@@ -218,7 +219,7 @@ export function renderWardley(w: Wardley, box: Box, ctx: PanelCtx): string {
   const ink = nodeInk(T);
   const line = T.node.sub;
   const red = inkColor('red', T, '#d33');
-  const bg = T.background === 'none' ? T.node.fill : T.background;
+  const bg = paper(T);
   const out: string[] = [];
 
   // frame, stage dividers, axes

@@ -4,10 +4,10 @@
  * row's own colour; `min` and `max` pin the ends of the scale.
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
-import { f, inkColor } from '../../plugin.ts';
-import { formatNumber, maxOf, minOf } from '../shared.ts';
+import { f, inkColor, num } from '../../plugin.ts';
+import { extent, formatNumber } from '../shared.ts';
 import type { SeriesChart } from '../chart.ts';
-import { type Label, numProp, widest } from './common.ts';
+import { type Label, widest } from './common.ts';
 
 /** the faintest cell's opacity, so a low value still reads as a cell */
 const FLOOR = 0.08;
@@ -36,11 +36,12 @@ export interface HeatmapGeometry {
 }
 
 export function heatmapGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): HeatmapGeometry {
-  const { theme, measure, props } = ctx;
+  const { props } = ctx;
   const unit = props.unit ?? '';
   const all = c.items.flatMap((it) => it.values);
-  const lo = numProp(props.min) ?? (all.length ? minOf(all, Infinity) : 0);
-  const hi0 = numProp(props.max) ?? (all.length ? maxOf(all, -Infinity) : 1);
+  const [dataLo, dataHi] = extent(all);
+  const lo = num(props.min) ?? dataLo;
+  const hi0 = num(props.max) ?? dataHi;
   const hi = hi0 > lo ? hi0 : lo + 1;
   const cols = Math.max(1, c.axes.length);
   const rows = Math.max(1, c.items.length);
@@ -51,7 +52,8 @@ export function heatmapGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
   );
   const vw = widest(
     ctx,
-    all.map((v) => formatNumber(v, { unit })),
+    // many cells share a value: measure each printed one once
+    [...new Set(all.map((v) => formatNumber(v, { unit })))],
     fs * 0.9,
     600,
   );
@@ -63,8 +65,8 @@ export function heatmapGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
   const gridH = head + rows * cellH;
   const scaleH = fs * 2.4;
   // the scale strip: low label, the steps, high label
-  const lowW = measure(formatNumber(lo, { unit }), fs * 0.8, 400, theme.mono);
-  const scaleW = lowW + fs * 0.8 + STEPS * fs * 1.6 + measure(formatNumber(hi, { unit }), fs * 0.8, 400, theme.mono);
+  const lowW = widest(ctx, [formatNumber(lo, { unit })], fs * 0.8);
+  const scaleW = lowW + fs * 0.8 + STEPS * fs * 1.6 + widest(ctx, [formatNumber(hi, { unit })], fs * 0.8);
   return {
     fs,
     unit,

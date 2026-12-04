@@ -3,17 +3,16 @@
  * for a bubble. An optional `axes: X title, Y title` line names the axes.
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
-import { f } from '../../plugin.ts';
-import { formatNumber, maxOf, minOf } from '../shared.ts';
+import { f, num } from '../../plugin.ts';
+import { extent, formatNumber, maxOf } from '../shared.ts';
 import type { SeriesChart } from '../chart.ts';
-import { colorOf, gridLine, type Label, niceScale, numProp, type Scale, widest } from './common.ts';
+import { colorOf, gripId, gridLine, type Grip, type Label, niceScale, type Scale, TICK, widest } from './common.ts';
 
 export interface ScatterGeometry {
   fs: number;
   unit: string;
   x: Scale;
   y: Scale;
-  tickFs: number;
   maxSize: number;
   xTitle: string;
   yTitle: string;
@@ -28,12 +27,11 @@ export interface ScatterGeometry {
 export function scatterGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): ScatterGeometry {
   const { props } = ctx;
   const unit = props.unit ?? '';
-  const count = numProp(props.ticks) ?? 5;
+  const count = num(props.ticks) ?? 5;
   const xs = c.items.map((it) => it.values[0]);
   const ys = c.items.map((it) => it.values[1]);
   const span = (vs: number[]) => {
-    const lo = vs.length ? minOf(vs, Infinity) : 0;
-    const hi = vs.length ? maxOf(vs, -Infinity) : 1;
+    const [lo, hi] = extent(vs);
     // a single value gets room on both sides; otherwise a margin keeps
     // points off the axes and the edge ticks
     const pad = hi > lo ? (hi - lo) * 0.08 : 1;
@@ -41,11 +39,10 @@ export function scatterGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
   };
   const x = span(xs);
   const y = span(ys);
-  const tickFs = fs * 0.85;
   const yw = widest(
     ctx,
     y.ticks.map((t) => formatNumber(t, { unit })),
-    tickFs,
+    fs * TICK,
   );
   const sizes = c.items.map((it) => it.values[2]).filter((v) => v !== undefined);
   const maxSize = maxOf(
@@ -67,7 +64,6 @@ export function scatterGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
     unit,
     x,
     y,
-    tickFs,
     maxSize,
     xTitle,
     yTitle,
@@ -83,6 +79,7 @@ export function scatterGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
 export function renderScatter(c: SeriesChart, box: Box, ctx: PanelCtx, g: ScatterGeometry, label: Label): string {
   const T = ctx.theme;
   const { fs } = g;
+  const tickFs = fs * TICK;
   const out: string[] = [];
   const x0 = box.x + g.left;
   const y0 = box.y + g.top;
@@ -91,11 +88,11 @@ export function renderScatter(c: SeriesChart, box: Box, ctx: PanelCtx, g: Scatte
   const tick = (v: number) => formatNumber(v, { unit: g.unit });
   for (const v of g.y.ticks) {
     out.push(gridLine(T, x0, yAt(v), x0 + g.pw, yAt(v)));
-    out.push(label(x0 - 10, yAt(v), tick(v), 'end', T.node.sub, 400, g.tickFs));
+    out.push(label(x0 - 10, yAt(v), tick(v), 'end', T.node.sub, 400, tickFs));
   }
   for (const v of g.x.ticks) {
     out.push(gridLine(T, xAt(v), y0, xAt(v), y0 + g.ph));
-    out.push(label(xAt(v), y0 + g.ph + fs * 0.9, tick(v), 'middle', T.node.sub, 400, g.tickFs));
+    out.push(label(xAt(v), y0 + g.ph + fs * 0.9, tick(v), 'middle', T.node.sub, 400, tickFs));
   }
   out.push(
     `<path d="M${f(x0)},${f(y0)}V${f(y0 + g.ph)}H${f(x0 + g.pw)}" fill="none" stroke="${T.node.stroke}" stroke-width="1"/>`,
@@ -106,12 +103,7 @@ export function renderScatter(c: SeriesChart, box: Box, ctx: PanelCtx, g: Scatte
   if (g.yTitle) {
     const tx = box.x + fs * 0.6;
     const ty = y0 + g.ph / 2;
-    out.push(
-      label(tx, ty, g.yTitle, 'middle', T.node.text, 600).replace(
-        '<text ',
-        `<text transform="rotate(-90 ${f(tx)} ${f(ty)})" `,
-      ),
-    );
+    out.push(label(tx, ty, g.yTitle, 'middle', T.node.text, 600, fs, `transform="rotate(-90 ${f(tx)} ${f(ty)})"`));
   }
   // big bubbles first, so small ones stay on top
   const order = c.items.map((it, i) => ({ it, i })).sort((a, b) => (b.it.values[2] ?? 0) - (a.it.values[2] ?? 0));
@@ -131,3 +123,17 @@ export function renderScatter(c: SeriesChart, box: Box, ctx: PanelCtx, g: Scatte
   }
   return out.join('');
 }
+
+/** each point drags both its values: x across, y up and down */
+export const scatterGrips = (c: SeriesChart, g: ScatterGeometry): Grip[] =>
+  c.items.map((it, k) => ({
+    part: gripId(k),
+    k,
+    x: g.left + ((it.values[0] - g.x.lo) / (g.x.hi - g.x.lo)) * g.pw,
+    y: g.top + (1 - (it.values[1] - g.y.lo) / (g.y.hi - g.y.lo)) * g.ph,
+    axis: 'xy',
+    moves: [
+      { j: 0, ax: (g.x.hi - g.x.lo) / g.pw, ay: 0 },
+      { j: 1, ax: 0, ay: -(g.y.hi - g.y.lo) / g.ph },
+    ],
+  }));

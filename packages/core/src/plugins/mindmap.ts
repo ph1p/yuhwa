@@ -35,11 +35,9 @@
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Theme } from '../plugin.ts';
 import { perPass, f, inkColor, nodeInk, parseInline, segsW, tspans, resolveColor, posNum } from '../plugin.ts';
-import { BRANCH_PALETTE as PALETTE, minOf, pick, walk } from './shared.ts';
+import { BRANCH_PALETTE as PALETTE, maxOf, minOf, pick, walk } from './shared.ts';
 import { editMindmap, mindmapParts } from './mindmap/edit.ts';
 import { nodeParts, parseMindmap, SHAPES, type MNode, type Shape } from './mindmap/parse.ts';
-
-const maxOf = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), -Infinity);
 
 interface Placed {
   node: MNode;
@@ -195,14 +193,8 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   }
 
   const all = nodes.map((n) => placed.get(n)!);
-  const x0 = minOf(
-    all.map((p) => p.x),
-    Infinity,
-  );
-  const y0 = minOf(
-    all.map((p) => p.y),
-    Infinity,
-  );
+  const x0 = minOf(all.map((p) => p.x));
+  const y0 = minOf(all.map((p) => p.y));
   for (const p of all) {
     p.x -= x0;
     p.y -= y0;
@@ -266,14 +258,8 @@ function rings(all: Placed[], kids: (p: Placed) => Placed[], fs: number) {
     p.y = r * Math.sin(p.angle!) - p.h / 2;
     p.side = p.depth ? (Math.cos(p.angle!) < 0 ? -1 : 1) : 0;
   }
-  const x0 = minOf(
-    all.map((p) => p.x),
-    Infinity,
-  );
-  const y0 = minOf(
-    all.map((p) => p.y),
-    Infinity,
-  );
+  const x0 = minOf(all.map((p) => p.x));
+  const y0 = minOf(all.map((p) => p.y));
   for (const p of all) {
     p.x -= x0;
     p.y -= y0;

@@ -2,6 +2,7 @@
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, renderHead, segsW, tspans } from '../../plugin.ts';
 import { type CItem, type Cynefin, DOMAIN_INFO, DOMAINS, type DomainKey, type End } from './parse.ts';
+import { paper } from '../shared.ts';
 
 /** a cubic curve from the centre out to the frame */
 interface Curve {
@@ -386,7 +387,7 @@ function arrow(a: Cynefin['arrows'][number], G: Geometry, T: Theme, id: string, 
     // keep the label inside the frame
     m.x = Math.min(G.W - w / 2 - 6, Math.max(w / 2 + 6, m.x));
     m.y = Math.min(G.H - lfs, Math.max(lfs, m.y));
-    const bg = T.background === 'none' ? T.node.fill : T.background;
+    const bg = paper(T);
     out.push(
       `<rect x="${f(m.x - w / 2 - 4)}" y="${f(m.y - lfs * 0.75)}" width="${f(w + 8)}" height="${f(lfs * 1.5)}" rx="${f(lfs * 0.4)}" fill="${bg}" fill-opacity="0.9"/>`,
       `<text x="${f(m.x)}" y="${f(m.y)}" dominant-baseline="central" text-anchor="middle" font-size="${f(lfs)}" xml:space="preserve">${tspans(segs, { ...nodeInk(T), text: color }, T)}</text>`,

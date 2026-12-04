@@ -1,7 +1,7 @@
 /** Helpers every chart type shares: labels, colours, scales and the series legend. */
-import type { Box, PanelCtx, Theme } from '../../plugin.ts';
+import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, ramp } from '../../plugin.ts';
-import { maxOf, seriesTone } from '../shared.ts';
+import { formatNumber, maxOf, seriesTone } from '../shared.ts';
 
 export type Label = (
   x: number,
@@ -11,13 +11,18 @@ export type Label = (
   fill?: string,
   weight?: number,
   size?: number,
+  /** more attributes for the `<text>` element */
+  attrs?: string,
 ) => string;
+
+/** axis tick labels' size, a share of the chart's font size */
+export const TICK = 0.85;
 
 /** a text label drawer in the theme's ink at font size `fs` */
 export const labeler =
   (T: Theme, fs: number): Label =>
-  (x, y, s, anchor = 'start', fill = T.node.text, weight = 400, size = fs) =>
-    `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}">${esc(s)}</text>`;
+  (x, y, s, anchor = 'start', fill = T.node.text, weight = 400, size = fs, attrs) =>
+    `<text${attrs ? ` ${attrs}` : ''} x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}">${esc(s)}</text>`;
 
 /** the smallest round number (1, 2, 2.5 or 5 times a power of ten) at or above `v` */
 export function niceCeil(v: number): number {
@@ -36,11 +41,62 @@ export function widest(ctx: PanelCtx, texts: string[], fs: number, weight = 400)
   );
 }
 
-/** a header prop as a number, or undefined when it is not one */
-export function numProp(v: string | undefined): number | undefined {
-  const n = v === undefined ? NaN : parseFloat(v);
-  return Number.isFinite(n) ? n : undefined;
+/** the widths of the widest item label and the widest value as a label prints it */
+export function itemWidths(
+  ctx: PanelCtx,
+  items: { label: string; value: number }[],
+  fs: number,
+  unit: string,
+): { lw: number; vw: number } {
+  return {
+    lw: widest(
+      ctx,
+      items.map((it) => it.label),
+      fs,
+    ),
+    vw: widest(
+      ctx,
+      items.map((it) => formatNumber(it.value, { unit })),
+      fs,
+      600,
+    ),
+  };
 }
+
+/** a plot of `n` columns: each column's width and the plot's height, grown by the dragged `size` */
+export function columnFrame(
+  ctx: PanelCtx,
+  fs: number,
+  size: Point,
+  n: number,
+  lw: number,
+  vw: number,
+): { colW: number; plotH: number } {
+  return {
+    colW: Math.max(fs * 2.5, Math.max(fs * 3, lw + 12, vw + 12) + size.x / Math.max(1, n)),
+    plotH: Math.max(ctx.fs * 3, ctx.fs * 9 + size.y),
+  };
+}
+
+/**
+ * A handle on chart data: where it sits from the chart's top left corner,
+ * and how the item's values follow it. Each move changes value `j` (a plain
+ * item's value: 0) by `ax` per pixel right and `ay` per pixel down, and keeps
+ * it at `min` or above.
+ */
+export interface Grip {
+  /** `i<k>` for a whole item, `i<k>v<j>` for one value of a series */
+  part: string;
+  /** the item's index */
+  k: number;
+  x: number;
+  y: number;
+  axis: 'x' | 'y' | 'xy';
+  moves: { j: number; ax: number; ay: number; min?: number }[];
+}
+
+/** the part id of item `k`, or of its value `j` */
+export const gripId = (k: number, j?: number): string => `i${k + 1}${j === undefined ? '' : `v${j + 1}`}`;
 
 /** the item's colour: its own tone, the accent, or the palette in turn when `multi` */
 export function colorOf(it: { tone?: string }, i: number, ctx: PanelCtx, multi: boolean): string {
@@ -52,9 +108,6 @@ export function colorOf(it: { tone?: string }, i: number, ctx: PanelCtx, multi: 
   }
   return ramp(seriesTone(undefined, i), ctx.theme.dark ? 400 : 500)!;
 }
-
-/** the paper colour behind the chart, for strokes that separate marks */
-export const paper = (T: Theme): string => (T.background === 'none' ? T.node.fill : T.background);
 
 export interface Scale {
   lo: number;
@@ -99,6 +152,9 @@ export type LegendPlace = (typeof LEGENDS)[number];
 
 export interface Legend {
   legend: LegendPlace;
+  fs: number;
+  plotW: number;
+  plotH: number;
   itemW: number;
   perRow: number;
   legendH: number;
@@ -117,7 +173,7 @@ export function legendLayout(
   place: LegendPlace,
 ): Legend {
   const show = place !== 'none' && labels.length > 0;
-  const nw = widest(ctx, labels, fs);
+  const nw = show ? widest(ctx, labels, fs) : 0;
   // one row per series on the right, or rows that wrap below
   const itemW = fs * 1.6 + nw + fs * 1.4;
   const right = show && place === 'right';
@@ -126,6 +182,9 @@ export function legendLayout(
   const legendH = rows * fs * 1.75;
   return {
     legend: show ? place : 'none',
+    fs,
+    plotW,
+    plotH,
     itemW,
     perRow,
     legendH,
@@ -134,20 +193,18 @@ export function legendLayout(
   };
 }
 
-/** the legend's swatches and labels, right of a `plotW` wide plot or below a `plotH` tall one */
+/** the legend's swatches and labels, right of the plot or below it */
 export function drawLegend(
   items: { label: string; tone?: string }[],
   box: Box,
   ctx: PanelCtx,
   lg: Legend,
-  plotW: number,
-  plotH: number,
-  fs: number,
   label: Label,
 ): string {
   if (lg.legend === 'none') {
     return '';
   }
+  const { fs, plotW, plotH } = lg;
   const out: string[] = [];
   const right = lg.legend === 'right';
   const rowH = fs * 1.75;
