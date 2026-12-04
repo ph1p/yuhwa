@@ -423,6 +423,21 @@ export const SNIPPETS: Snippet[] = [
   2026-01-20: 6
 }`,
   },
+  {
+    label: 'Canvas',
+    group: 'Panels',
+    id: 'canvas',
+    text: `canvas {id} "Business model" {
+  partners
+    - Suppliers
+  value
+    - Fresh coffee every week
+  segments
+    - Remote workers
+  revenue
+    - Monthly subscription
+}`,
+  },
   { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',

@@ -1,5 +1,6 @@
 /** Small helpers several panel plugins share. */
 import type { PanelPart, Theme } from '../plugin.ts';
+import { onlyColor, splitTrailingProps, unquote } from '../plugin.ts';
 
 type PartAction = NonNullable<PanelPart['actions']>[number];
 
@@ -76,6 +77,35 @@ export function heatLevel(v: number, max: number): number {
 
 /** a Markdown bullet before an outline line */
 export const BULLET: RegExp = /^[-*+]\s+/;
+
+/** the `- ` or `* ` before an item in a region body (cynefin, canvas) */
+export const ITEM_BULLET: RegExp = /^[-*]\s+/;
+
+/** a bullet or a quoted line: always an item, even when it reads like a region name */
+export const isItemLine = (core: string): boolean => ITEM_BULLET.test(core) || /^"[^"]*"$/.test(core);
+
+/** an item line's text: no bullet, no quotes */
+export const itemName = (core: string): string => unquote(core.replace(ITEM_BULLET, '').trim());
+
+/** the colour in a `[teal]` or `[color: teal]` group's inside, if that is all it holds */
+export function colorOf(group: string): string | undefined {
+  const [, p] = splitTrailingProps(`x [${group}]`, onlyColor);
+  return p.color;
+}
+
+/** words in lines no wider than `max` (a word wider than that gets a line of its own) */
+export function wrapWords(text: string, max: number, width: (s: string) => number): string[] {
+  const out: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = out[out.length - 1];
+    if (last !== undefined && width(`${last} ${word}`) <= max) {
+      out[out.length - 1] = `${last} ${word}`;
+    } else {
+      out.push(word);
+    }
+  }
+  return out.length ? out : [''];
+}
 
 /** every node of a tree in reading order (no recursion: a tree can be thousands of levels deep) */
 export function walk<T extends { children: T[] }>(root: T): T[] {

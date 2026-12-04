@@ -342,6 +342,18 @@ calendar deploys "Deploys" [unit: deploys] {
   2026-02-18: 6
   2026-03-09..2026-03-13: 1
 }
+
+// strengths and risks at a glance
+canvas review "Shop SWOT" [type: swot] {
+  strengths
+    - Loyal customers
+  weaknesses
+    - Slow checkout
+  opportunities
+    - Same-day delivery
+  threats
+    - New competitors [red]
+}
 `,
   },
   {

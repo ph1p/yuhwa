@@ -32,6 +32,7 @@ import { timing } from './timing.ts';
 import { journey } from './journey.ts';
 import { orgchart } from './orgchart.ts';
 import { calendar } from './calendar.ts';
+import { canvas } from './canvas.ts';
 
 export {
   shapes,
@@ -63,6 +64,7 @@ export {
   journey,
   orgchart,
   calendar,
+  canvas,
 };
 
 export const builtins: YuhwaPlugin[] = [
@@ -95,4 +97,5 @@ export const builtins: YuhwaPlugin[] = [
   journey,
   orgchart,
   calendar,
+  canvas,
 ];

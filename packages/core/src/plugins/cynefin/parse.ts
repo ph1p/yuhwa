@@ -1,7 +1,7 @@
 /** Cynefin body: domain lines, the items under them, and arrows. */
 import type { Props } from '../../plugin.ts';
 import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
-import { partId } from '../shared.ts';
+import { colorOf, isItemLine, itemName, partId } from '../shared.ts';
 
 export type DomainKey = 'complex' | 'complicated' | 'clear' | 'chaotic' | 'confused';
 
@@ -90,13 +90,13 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
     // a bullet or a quoted line is always an item, even when it reads like a domain or an arrow
-    const bullet = BULLET_RE.test(core) || /^"[^"]*"$/.test(core);
+    const bullet = isItemLine(core);
     const d = bullet ? null : core.match(DOMAIN_RE);
     if (d) {
       const key = DOMAIN_ALIASES[d[1].toLowerCase()];
       const dom = domains[key];
       dom.line = i;
-      const tone = tail.color ?? (d[2] ? onlyColorOf(d[2]) : undefined);
+      const tone = tail.color ?? (d[2] ? colorOf(d[2]) : undefined);
       if (tone) {
         dom.tone = tone;
       }
@@ -122,7 +122,7 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
     if (/^(title|acc(Title|Descr))\b/i.test(core)) {
       return warn(i, 'cynefin: write the title in the panel header');
     }
-    const name = unquote(core.replace(BULLET_RE, '').trim());
+    const name = itemName(core);
     if (!name) {
       return;
     }
@@ -170,10 +170,4 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
     descriptions: !off(props.descriptions),
     wavy: !/^straight$/i.test(props.boundary ?? ''),
   };
-}
-
-/** the colour in a `[teal]` or `[color: teal]` group */
-function onlyColorOf(s: string): string | undefined {
-  const [, p] = splitTrailingProps(`x [${s}]`, onlyColor);
-  return p.color;
 }
