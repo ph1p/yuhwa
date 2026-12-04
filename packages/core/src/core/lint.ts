@@ -5,6 +5,7 @@
  */
 import type { Diagram, NodeDecl, Props } from './types.ts';
 import { ALIGN_SIDES_HINT, alignProps } from './align.ts';
+import { parseDate } from './date.ts';
 import type { PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { parsePadding } from './style.ts';
@@ -334,6 +335,10 @@ function checkPanelOptions(
     } else if (o === 'flag') {
       if (!['true', 'false'].includes(v)) {
         warn(line, `${k} expects true or false, got "${v}"`);
+      }
+    } else if (o === 'date') {
+      if (v.trim() !== 'now' && Number.isNaN(parseDate(v))) {
+        warn(line, `${k} expects a date (YYYY-MM-DD, YYYY-MM, YYYY-Q1) or now, got "${v}"`);
       }
     } else if (!o.includes(v.toLowerCase())) {
       warn(line, `Unknown ${k} "${v}"${didYouMean(v, [...o]) || ` (use one of: ${o.join(', ')})`}`);

@@ -1,4 +1,4 @@
-import type { PanelCtx } from './plugin.ts';
+import type { PanelCtx, PanelOption } from './plugin.ts';
 import type { Theme } from './theme.ts';
 import type { TextBlock } from './metrics.ts';
 export type Direction = 'right' | 'down' | 'left' | 'up';
@@ -236,6 +236,12 @@ export interface PanelDecl {
   failed?: true;
   /** 0-based line range of the block, absent when imported */
   lines?: [number, number];
+  /**
+   * 0-based source line of `body[0]`, when each body line is one source line
+   * (blank and comment lines around the body are not in it): absent when the
+   * body cannot be edited in place
+   */
+  bodyAt?: number;
   /** where the header's `[...]` props sit, for editors */
   ref?: SourceRef;
   labelRef?: LabelRef;
@@ -253,11 +259,13 @@ export interface PanelPart {
   /** false: the part takes no colour, so editors offer no palette for it */
   color?: false;
   /**
-   * what an editor can set through the kind's `editPart`, by key: a select
-   * of the values, or a text field for an empty list. `text` is the part's
-   * own text.
+   * what an editor can set through the kind's `editPart`, by key, as for a
+   * panel's `options`: a select of the values, `'text'`, `'flag'` (`true` or
+   * empty), `'date'` (`YYYY-MM-DD`), `'number'` or `'color'`. `text` is the
+   * part's own text. `editPart` is only asked to set these keys and `color`.
+   * Older forms still read: an empty list is `'text'`, `['', 'true']` a flag.
    */
-  fields?: Record<string, string[]>;
+  fields?: Record<string, PanelOption>;
   /** the current value of each field */
   values?: Props;
   /** the moves `editPart` takes for this part */

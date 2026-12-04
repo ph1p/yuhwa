@@ -26,6 +26,7 @@ import {
   inheritedGap,
   labelOf,
   numberField,
+  dateField,
   partsList,
   resetButton,
   scope,
@@ -179,6 +180,8 @@ export function renderInspector(): void {
                 return numberField(key, v, set(key));
               case 'text':
                 return textField(key, v, set(key));
+              case 'date':
+                return dateField(key, v, set(key), { now: true });
               default:
                 return o satisfies never;
             }
@@ -209,7 +212,7 @@ export function renderInspector(): void {
       );
     }
     const parts = (!p.failed && pk?.parts?.(p.data as never)) || [];
-    const canStyle = editable && !!pk?.editPart && !!p.lines && p.lines[1] - p.lines[0] - 1 === p.body.length;
+    const canStyle = editable && !!pk?.editPart && p.bodyAt !== undefined;
     if (parts.length) {
       section(
         'Parts',

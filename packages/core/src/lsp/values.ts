@@ -66,6 +66,8 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
         return ['true', 'false'];
       case 'color':
         return TONES;
+      case 'date':
+        return ['now'];
       case 'number':
       case 'text':
         return [];
@@ -120,6 +122,9 @@ function valuesText(o: ReturnType<typeof optionKind>): string {
   }
   if (o.kind === 'number') {
     return 'a number';
+  }
+  if (o.kind === 'date') {
+    return 'a date: YYYY-MM-DD, YYYY-MM, YYYY-Q1 or now';
   }
   if (o.kind === 'color') {
     return 'a palette name or any CSS colour (#hex, rgb(), hsl())';

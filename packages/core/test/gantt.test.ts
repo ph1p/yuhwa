@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, setPartTone } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { gantt, ganttKind, parseDate } from '../src/plugins/gantt.ts';
 
@@ -60,13 +60,16 @@ test('gantt: parts and restyle', () => {
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind]),
     [
-      ['design', 'task'],
-      ['api', 'task'],
-      ['ui', 'task'],
-      ['beta', 'milestone'],
-      ['docs', 'task'],
+      ['section 1', 'Build'],
+      ['design', 'Build'],
+      ['api', 'Build'],
+      ['ui', 'Build'],
+      ['section 2', 'Ship'],
+      ['beta', 'Ship'],
+      ['docs', 'Ship'],
     ],
   );
+  assert.equal(parts.find((p) => p.id === 'beta')!.label, '◆ beta: Beta');
   const out = setPartTone(SRC, 'plan', 'api', 'green');
   assert.match(out, /api "API" \[green, active, crit\]: after design, 2w/);
   const back = setPartTone(out, 'plan', 'ui', null);
@@ -202,4 +205,166 @@ test('dates far apart keep the chart a sane width', () => {
     const w = Number(svg.match(/viewBox="\S+ \S+ (\S+)/)![1]);
     assert.ok(w < 20000, `width ${w}`);
   }
+});
+
+test('gantt: month, quarter and year dates and lengths', () => {
+  const g = data('gantt r {\n  a: 2026-Q2, 1q\n  b: 2026-03, 2mo\n  c: 2026 Q4, 1y\n  d: 2026-01-31, 1mo\n}\n');
+  const by = Object.fromEntries(g.tasks.map((t: any) => [t.id, t]));
+  assert.equal(by.a.start, Date.UTC(2026, 3, 1));
+  assert.equal(by.a.end, Date.UTC(2026, 6, 1));
+  assert.equal(by.a.span, '1q');
+  assert.equal(by.b.start, Date.UTC(2026, 2, 1));
+  assert.equal(by.b.end, Date.UTC(2026, 4, 1));
+  assert.equal(by.c.end, Date.UTC(2027, 9, 1));
+  assert.equal(by.d.end, Date.UTC(2026, 2, 3));
+  assert.ok(Number.isNaN(parseDate('2026-13')));
+  assert.ok(Number.isNaN(parseDate('2026-Q5')));
+  assert.deepEqual(errors('gantt r {\n  a: 2026-Q1, 3x\n}\n'), []);
+  assert.match(parse('gantt r {\n  a: 2026-Q1, 3x\n}\n').diagnostics[0].message, /3mo, 2q, 1y/);
+});
+
+test('gantt: quarter and year scales label the axis', () => {
+  const src = (scale: string) => `gantt r [scale: ${scale}] {\n  a: 2026-01-01, 2y\n}\n`;
+  const q = render(src('quarter')).svg;
+  assert.match(q, />Q1 2026</);
+  assert.match(q, />Q2</);
+  assert.doesNotMatch(q, />Feb</);
+  const y = render(src('year')).svg;
+  assert.match(y, />2027</);
+  assert.doesNotMatch(y, />Q2</);
+  const w = (s: string) => +render(src(s)).svg.match(/width="([\d.]+)"/)![1];
+  assert.ok(w('year') < w('quarter'));
+});
+
+test('gantt: arrows per task and a -> b links', () => {
+  const arrows = (src: string) => render(src).svg.match(/<path d="M[^"]*Q[^"]*" fill="none"/g)?.length ?? 0;
+  const base = 'a: 2025-01-01, 2d\n  b: after a, 2d\n  c: 2025-01-10, 2d\n';
+  assert.equal(arrows(`gantt g {\n  ${base}}\n`), 1);
+  assert.equal(arrows(`gantt g {\n  ${base.replace('b: after', 'b [arrows: hide]: after')}}\n`), 0);
+  // a link draws without moving the dates
+  const linked = `gantt g {\n  ${base}  a -> c\n}\n`;
+  assert.equal(arrows(linked), 2);
+  assert.equal(data(linked).tasks[2].start, parseDate('2025-01-10'));
+  assert.deepEqual(data('gantt g {\n  a: 2025-01-01, 1d\n  b: 1d\n  c: 1d\n  a b -> c\n}\n').links, [
+    { from: 'a', to: 'c', line: 3 },
+    { from: 'b', to: 'c', line: 3 },
+  ]);
+  // header `arrows: hide` hides the `after` arrows, not the links
+  assert.equal(arrows(`gantt g [arrows: hide] {\n  ${base}  a -> c\n}\n`), 1);
+  assert.equal(arrows(`gantt g {\n  ${base}  a -> b\n}\n`), 1);
+  assert.match(parse(`gantt g {\n  ${base}  a -> zz\n}\n`).diagnostics[0].message, /no task "zz"/);
+});
+
+test('gantt: summary bars only over sections with two tasks unless shown', () => {
+  const src = (opt: string) =>
+    `gantt g${opt} {\n  --- One ---\n  a: 2025-01-01, 2d\n  --- Two ---\n  b: 2025-01-02, 2d\n  c: 2025-01-03, 2d\n}\n`;
+  const bars = (opt: string) =>
+    render(src(opt)).svg.match(/fill="none" stroke="[^"]*" stroke-width="1.2" opacity="0.7"/g)?.length ?? 0;
+  assert.equal(bars(''), 1);
+  assert.equal(bars(' [summary: show]'), 2);
+  assert.equal(bars(' [summary: hide]'), 0);
+});
+
+test('gantt: task fields edit dates, labels and props', () => {
+  const src = `gantt p {\n  a "Alpha" [blue]: 2026-01-05, 5d\n  b: after a, 2q [owner: ana]\n  c: 3d\n}\n`;
+  const ed = (id: string, key: string, value: string | null) =>
+    editPart(src, 'p', { op: 'set', id, key, value })
+      .source.split('\n')
+      .find((l) => l.trim().startsWith(id))!
+      .trim();
+  const part = ganttKind.parts!(data(src)).find((p) => p.id === 'a')!;
+  assert.equal(part.fields!.start, 'date');
+  assert.deepEqual(part.values, { text: 'Alpha', start: '2026-01-05', after: '', end: '2026-01-10', length: '5d' });
+  assert.equal(ed('a', 'start', '2026-02-01'), 'a "Alpha" [blue]: 2026-02-01, 5d');
+  assert.equal(ed('a', 'end', '2026-02-20'), 'a "Alpha" [blue]: 2026-01-05, 2026-02-20');
+  assert.equal(ed('b', 'end', '2026-09-01'), 'b: after a, 2026-09-01 [owner: ana]');
+  // a lone date would read as the start: the computed start is written too
+  assert.equal(ed('c', 'end', '2026-12-24'), 'c: 2026-07-10, 2026-12-24');
+  assert.equal(ed('c', 'start', '2026-06-01'), 'c: 2026-06-01, 3d');
+  assert.equal(ed('b', 'done', 'true'), 'b: after a, 2q [owner: ana, done]');
+  assert.equal(ed('a', 'text', 'New "x"'), 'a "New \\"x\\"" [blue]: 2026-01-05, 5d');
+  assert.equal(ed('a', 'text', null), 'a [blue]: 2026-01-05, 5d');
+  assert.equal(ed('a', 'after', 'c'), 'a "Alpha" [blue]: after c, 5d');
+  // clearing `after` pins the task where it is now
+  assert.equal(ed('b', 'after', null), 'b: 2026-01-10, 2q [owner: ana]');
+  assert.equal(ed('b', 'length', '1y'), 'b: after a, 1y [owner: ana]');
+  // a lone length stays a length
+  assert.equal(ed('c', 'length', '1w'), 'c: 1w');
+  // values that would not read back, keys the part does not offer and new lines are refused
+  for (const [k, v] of [
+    ['start', 'soon'],
+    ['length', 'long'],
+    ['after', 'a,b'],
+    ['bogus', 'x'],
+    ['text', 'a\nb'],
+  ]) {
+    assert.equal(editPart(src, 'p', { op: 'set', id: 'a', key: k, value: v }).source, src, `${k}: ${v}`);
+  }
+});
+
+test('gantt: tasks move, go and come; sections rename and take tasks', () => {
+  const src = `gantt p {
+  a: 2026-01-05, 5d
+  --- Build [green] ---
+  b: 3d
+  // note
+  c: 2d
+  a -> c
+  section Ship
+}
+`;
+  const body = (r: { source: string }) =>
+    r.source
+      .split('\n')
+      .slice(1, -2)
+      .map((l) => l.trim());
+  const ed = (edit: Parameters<typeof editPart>[2]) => body(editPart(src, 'p', edit));
+  const parts = ganttKind.parts!(data(src));
+  assert.deepEqual(
+    parts.map((p) => [p.kind, p.id]),
+    [
+      ['tasks', 'a'],
+      ['Build', 'section 1'],
+      ['Build', 'b'],
+      ['Build', 'c'],
+      ['Ship', 'section 2'],
+    ],
+  );
+  // a task steps over the section line and the comment, not past them
+  assert.deepEqual(ed({ op: 'down', id: 'a' }).slice(0, 3), ['--- Build [green] ---', 'a: 2026-01-05, 5d', 'b: 3d']);
+  assert.deepEqual(ed({ op: 'up', id: 'c' }).slice(1, 5), ['--- Build [green] ---', 'c: 2d', 'b: 3d', '// note']);
+  assert.equal(editPart(src, 'p', { op: 'up', id: 'a' }).source, src);
+  assert.ok(!ed({ op: 'remove', id: 'b' }).includes('b: 3d'));
+  assert.deepEqual(ed({ op: 'remove', id: 'section 1' }).slice(0, 2), ['a: 2026-01-05, 5d', 'b: 3d']);
+  assert.equal(ed({ op: 'set', id: 'section 1', key: 'text', value: 'Make' })[1], '--- Make [green] ---');
+  assert.equal(ed({ op: 'set', id: 'section 1', key: 'color', value: null })[1], '--- Build ---');
+  assert.equal(ed({ op: 'set', id: 'section 2', key: 'color', value: 'red' }).at(-1), 'section Ship [red]');
+  // `add` on a section puts a task after its last one; without an id after the chart's last
+  assert.equal(ed({ op: 'add', id: 'section 1' })[5], 'task4 "New task": 3d');
+  assert.equal(editPart(src, 'p', { op: 'add', id: 'section 1' }).id, 'task4');
+  assert.equal(ed({ op: 'add', id: 'section 2' }).at(-1), 'task4 "New task": 3d');
+  assert.equal(ed({ op: 'add' })[5], 'task4 "New task": 3d');
+});
+
+test('gantt: today takes a date or now, and says when it falls outside the chart', () => {
+  const msgs = (v: string, task = '2025-01-01, 1d') =>
+    parse(`gantt g [today: ${v}] {\n  a: ${task}\n}\n`).diagnostics.map((d) => d.message);
+  assert.deepEqual(msgs('2025-01-01'), []);
+  assert.deepEqual(msgs('2025-Q1'), []);
+  const now = new Date().toISOString().slice(0, 10);
+  assert.deepEqual(msgs('now', `${now}, 1d`), []);
+  assert.match(msgs('now').join(), /today \(\d{4}-\d\d-\d\d\) is outside the chart's dates/);
+  assert.match(msgs('tomorrow').join(), /today expects a date/);
+});
+
+test('gantt: edits keep the comments in the body', () => {
+  const src = `gantt p {\n  // the plan\n  a: 2026-01-05, 5d // first\n  b: 3d\n}\n`;
+  assert.equal(
+    editPart(src, 'p', { op: 'down', id: 'a' }).source,
+    `gantt p {\n  // the plan\n  b: 3d\n  a: 2026-01-05, 5d // first\n}\n`,
+  );
+  assert.equal(
+    editPart(src, 'p', { op: 'set', id: 'a', key: 'length', value: '1w' }).source,
+    `gantt p {\n  // the plan\n  a: 2026-01-05, 1w // first\n  b: 3d\n}\n`,
+  );
 });

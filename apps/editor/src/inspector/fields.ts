@@ -9,6 +9,7 @@ import {
   getTheme,
   SETTING_HELP,
   groupProp,
+  optionKind,
   type PanelPart,
   type PartEdit,
   type Target,
@@ -148,6 +149,65 @@ export function fontField(value: string, onChange: (v: string) => void, own = fa
       : `Shown as ${shown}.`;
   return [field, note];
 }
+/**
+ * A date picker. A value it cannot show (`2026-Q2`) stays in the source and
+ * shows as the field's tooltip; `now: true` adds a button that writes `now`.
+ * A date picked from the calendar is written at once; typed digits only on
+ * Enter or when the field loses focus, as every complete date fires `change`
+ * and the re-render would end the typing.
+ */
+export function dateField(
+  label: string,
+  value: string,
+  onChange: (v: string) => void,
+  opts: { now?: boolean } = {},
+): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'date';
+  const el = document.createElement('input');
+  el.type = 'date';
+  el.value = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+  el.title = value && !el.value ? value : '';
+  el.disabled = value === 'now';
+  const shown = el.value;
+  let typing = false;
+  const commit = () => {
+    typing = false;
+    if (el.value !== shown) {
+      onChange(el.value);
+    }
+  };
+  el.onchange = () => !typing && commit();
+  el.onblur = () => typing && commit();
+  el.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      el.blur();
+    } else if (e.key === 'Escape') {
+      typing = false;
+      el.value = shown;
+      el.blur();
+    } else if (e.key !== 'Tab') {
+      typing = true;
+    }
+  };
+  wrap.append(el);
+  if (opts.now) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'now';
+    b.title = value === 'now' ? 'set a fixed date instead' : 'always the current date';
+    b.setAttribute('aria-pressed', String(value === 'now'));
+    b.onclick = (e) => {
+      // the row is a <label>: keep the click from opening the picker
+      e.preventDefault();
+      onChange(value === 'now' ? '' : 'now');
+    };
+    wrap.append(b);
+  }
+  return row(label, wrap, !value, 'text');
+}
+
 export function numberField(
   label: string,
   value: string,
@@ -438,14 +498,32 @@ function partEditor(part: PanelPart, apply: (edit: PartEdit) => void): HTMLEleme
   const set = (k: string) => (v: string) => apply({ op: 'set', id: part.id, key: k, value: v || null });
   const out: HTMLElement[] = part.color === false ? [] : [palette(part.tone ?? '', set('color'))];
   const v = part.values ?? {};
-  const fields = Object.entries(part.fields ?? {}).map(([k, opts]) =>
-    // a `['', 'true']` list is an on/off switch
-    opts.length === 2 && opts[0] === '' && opts[1] === 'true'
-      ? toggle(k, v[k] === 'true', (on) => set(k)(on ? 'true' : ''))
-      : opts.length
-        ? select(k, opts, v[k] ?? '', set(k))
-        : textField(k, v[k] ?? '', set(k)),
-  );
+  const fields = Object.entries(part.fields ?? {}).map(([k, opt]) => {
+    const o = optionKind(opt);
+    const val = v[k] ?? '';
+    switch (o.kind) {
+      case 'select':
+        // older plugins: an empty list is a text field, `['', 'true']` a switch
+        if (!o.values.length) {
+          return textField(k, val, set(k));
+        }
+        return o.values.length === 2 && o.values[0] === '' && o.values[1] === 'true'
+          ? toggle(k, val === 'true', (on) => set(k)(on ? 'true' : ''))
+          : select(k, [...o.values], val, set(k));
+      case 'flag':
+        return toggle(k, val === 'true', (on) => set(k)(on ? 'true' : ''));
+      case 'text':
+        return textField(k, val, set(k));
+      case 'date':
+        return dateField(k, val, set(k));
+      case 'number':
+        return numberField(k, val, set(k));
+      case 'color':
+        return colorField(k, val, set(k));
+      default:
+        return o satisfies never;
+    }
+  });
   if (fields.length) {
     const rows = document.createElement('div');
     rows.className = 'rows';

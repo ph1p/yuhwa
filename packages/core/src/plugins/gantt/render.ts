@@ -1,7 +1,7 @@
 /** Gantt geometry and SVG: rows, bars, labels, dependencies. */
 import type { PanelCtx, Box, PanelHandle } from '../../plugin.ts';
 import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, renderHead, cssHex } from '../../plugin.ts';
-import { DAY, type Gantt, MAX_PLOT, MAX_WEEKEND_DAYS, parseDate, type Task } from './parse.ts';
+import { DAY, type Gantt, MAX_PLOT, MAX_WEEKEND_DAYS, type Task, todayOf } from './parse.ts';
 import { dateLabel, lengthLabel, ticks } from './axis.ts';
 
 /** black or white, whichever reads better on `c` */
@@ -47,7 +47,9 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
   const min = Math.floor(g.min / DAY) * DAY;
   const max = Math.max(min + DAY, Math.ceil(g.max / DAY) * DAY);
   const days = (max - min) / DAY;
-  const zoom = { day: fs * 2.4, week: fs * 0.8, month: fs * 0.22 }[props.scale ?? ''];
+  const zoom = { day: fs * 2.4, week: fs * 0.8, month: fs * 0.22, quarter: fs * 0.075, year: fs * 0.024 }[
+    props.scale ?? ''
+  ];
   // however long the span or fine the scale, the plot stays at most MAX_PLOT font sizes wide
   const dayW = Math.min(zoom ?? Math.min(fs * 3, Math.max(fs * 0.35, (fs * 38) / days)), (fs * MAX_PLOT) / days);
   const x = (t: number) => labelW + ((t - min) / DAY) * dayW;
@@ -85,7 +87,7 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
           ? `${dateLabel(t.start)} – ${dateLabel(t.end)}`
           : t.milestone
             ? dateLabel(t.start)
-            : lengthLabel(t.end - t.start);
+            : (t.span ?? lengthLabel(t.end - t.start));
     const note = [info, pct].filter(Boolean).join(' · ');
     const x0 = x(t.start);
     const x1 = t.milestone ? x0 + ms : x(t.end);
@@ -180,14 +182,14 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
       }
     }
   }
-  const today = P.today === 'now' ? Math.floor(Date.now() / DAY) * DAY : parseDate(P.today ?? '');
+  const today = todayOf(P.today);
   const showToday = today >= G.min && today <= G.max;
   const tag = showToday ? `today · ${dateLabel(today)}` : '';
   const tagW = tag ? ctx.measure(tag, fs * 0.72, 650, T.mono) + fs * 0.8 : 0;
   const plotR = box.x + G.labelW + G.plotW;
   // the today tag sits in the axis row, kept inside the plot
   const tagX = Math.max(box.x + G.labelW, Math.min(X(today) - tagW / 2, plotR - tagW));
-  for (const tk of ticks(G.min, G.max, G.dayW, fs * 5.5)) {
+  for (const tk of ticks(G.min, G.max, G.dayW, fs * 5.5, P.scale)) {
     const tx = X(tk.t);
     const lw = ctx.measure(tk.label, fs * 0.82, 400, T.mono);
     // labels near the ends are pinned inside; those under the today tag drop out
@@ -244,7 +246,7 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
       );
       // summary bar over the section's tasks
       const own = g.tasks.filter((t) => t.section === r.section);
-      if (own.length && P.summary !== 'hide') {
+      if (P.summary === 'show' ? own.length : P.summary !== 'hide' && own.length > 1) {
         const a = X(Math.min(...own.map((t) => t.start)));
         const b = Math.max(a + 2, X(Math.max(...own.map((t) => t.end))));
         const h = fs * 0.32;
@@ -267,59 +269,78 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
   // that starts right of its source gets an L: out, down, straight in. One
   // that starts earlier runs along the gap above its row, so the line never
   // sits on a row's centre. The line stops where the head starts.
+  // `after` deps draw unless the header or the task hides them; `a -> b`
+  // lines always draw.
+  const ids = new Map(g.tasks.map((t, i) => [t.id, i]));
+  const pairs: [number, number][] = [];
+  const seen = new Set<string>();
+  const pair = (a: string, i: number) => {
+    const j = ids.get(a);
+    if (j !== undefined && j !== i && !seen.has(`${j}>${i}`)) {
+      seen.add(`${j}>${i}`);
+      pairs.push([j, i]);
+    }
+  };
   if (P.arrows !== 'hide') {
-    const ids = new Map(g.tasks.map((t, i) => [t.id, i]));
+    g.tasks.forEach((t, i) => {
+      if (!t.noArrows) {
+        t.after.forEach((a) => pair(a, i));
+      }
+    });
+  }
+  for (const l of g.links) {
+    const i = ids.get(l.to);
+    if (i !== undefined) {
+      pair(l.from, i);
+    }
+  }
+  if (pairs.length) {
     const stub = fs * 0.6;
     const ac = T.edge.stroke;
     const sw = Math.min(T.edgeWidth, 1.5);
     const hl = 4 + sw * 2;
-    g.tasks.forEach((t, i) => {
-      for (const a of t.after) {
-        const j = ids.get(a);
-        if (j === undefined || j === i) {
-          continue;
-        }
-        const from = g.tasks[j];
-        const sx = from.milestone ? X(from.start) + G.ms : X(from.end);
-        const sy = cy(j);
-        const tx = t.milestone ? X(t.start) - G.ms : X(t.start);
-        const ty = cy(i);
-        const end = tx - hl * 0.78;
-        let d: string;
-        if (P.arrows === 'curved') {
-          const k = Math.max(fs * 0.9, Math.abs(end - sx) / 2);
-          d = `M${f(sx)},${f(sy)}C${f(sx + k)},${f(sy)} ${f(end - k)},${f(ty)} ${f(end)},${f(ty)}`;
-        } else if (end - sx >= stub * 1.5) {
-          const x = Math.min(sx + stub, end - stub * 0.75);
-          d = rounded(
-            [
-              [sx, sy],
-              [x, sy],
-              [x, ty],
-              [end, ty],
-            ],
-            fs * 0.35,
-          );
-        } else {
-          const lane = ty > sy ? top(i) : top(i) + G.rowH;
-          d = rounded(
-            [
-              [sx, sy],
-              [sx + stub, sy],
-              [sx + stub, lane],
-              [end - stub, lane],
-              [end - stub, ty],
-              [end, ty],
-            ],
-            fs * 0.35,
-          );
-        }
-        out.push(
-          `<path d="${d}" fill="none" stroke="${ac}" stroke-width="${f(sw)}" stroke-linejoin="round"/>`,
-          renderHead({ x: tx, y: ty }, 0, 'arrow', ac, sw, hl),
+    for (const [j, i] of pairs) {
+      const t = g.tasks[i];
+      const from = g.tasks[j];
+      const sx = from.milestone ? X(from.start) + G.ms : X(from.end);
+      const sy = cy(j);
+      const tx = t.milestone ? X(t.start) - G.ms : X(t.start);
+      const ty = cy(i);
+      const end = tx - hl * 0.78;
+      let d: string;
+      if (P.arrows === 'curved') {
+        const k = Math.max(fs * 0.9, Math.abs(end - sx) / 2);
+        d = `M${f(sx)},${f(sy)}C${f(sx + k)},${f(sy)} ${f(end - k)},${f(ty)} ${f(end)},${f(ty)}`;
+      } else if (end - sx >= stub * 1.5) {
+        const x = Math.min(sx + stub, end - stub * 0.75);
+        d = rounded(
+          [
+            [sx, sy],
+            [x, sy],
+            [x, ty],
+            [end, ty],
+          ],
+          fs * 0.35,
+        );
+      } else {
+        const lane = ty > sy ? top(i) : top(i) + G.rowH;
+        d = rounded(
+          [
+            [sx, sy],
+            [sx + stub, sy],
+            [sx + stub, lane],
+            [end - stub, lane],
+            [end - stub, ty],
+            [end, ty],
+          ],
+          fs * 0.35,
         );
       }
-    });
+      out.push(
+        `<path d="${d}" fill="none" stroke="${ac}" stroke-width="${f(sw)}" stroke-linejoin="round"/>`,
+        renderHead({ x: tx, y: ty }, 0, 'arrow', ac, sw, hl),
+      );
+    }
   }
 
   const style = P.bars === 'solid' || P.bars === 'outline' || P.bars === 'thin' ? P.bars : 'soft';

@@ -383,6 +383,47 @@ button.primary:hover {
   border: 0;
   outline: 0;
 }
+/* a div, not a span: `#inspector .field > span` sizes the field's name */
+.field > .date {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px 0 0;
+}
+.field .date input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0 4px;
+  font: 500 12.5px var(--sans);
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color-scheme: light dark;
+}
+.field .date input:disabled {
+  opacity: 0.45;
+}
+.date button {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  font: 500 11.5px var(--sans);
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.date button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .label-edit {
   position: fixed;
   z-index: 20;

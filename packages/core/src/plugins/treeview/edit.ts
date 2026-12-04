@@ -1,20 +1,20 @@
 /** Edits from the visual editor, written back into the treeview body. */
-import type { PartEdit, PartChange, Props } from '../../plugin.ts';
+import type { PanelOption, PartEdit, PartChange, Props } from '../../plugin.ts';
 import { isSafeCss, serializeProps } from '../../plugin.ts';
 import { clearStatus, parseTreeview, STATUSES, TREE_ICONS, type TreeEntry, walk } from './parse.ts';
 import { entryParts } from './render.ts';
 
-/** the fields an editor offers for an entry; `''` / `'true'` lists are on/off switches */
-export const ENTRY_FIELDS: Record<string, string[]> = {
-  text: [],
-  note: [],
+/** the fields an editor offers for an entry */
+export const ENTRY_FIELDS: Record<string, PanelOption> = {
+  text: 'text',
+  note: 'text',
   status: ['', ...STATUSES],
   icon: ['', ...TREE_ICONS],
-  badge: [],
-  size: [],
-  collapsed: ['', 'true'],
-  highlight: ['', 'true'],
-  dim: ['', 'true'],
+  badge: 'text',
+  size: 'text',
+  collapsed: 'flag',
+  highlight: 'flag',
+  dim: 'flag',
 };
 
 /** the body line index just past `n` and everything nested under it */
@@ -68,7 +68,9 @@ export function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[])
       if (key !== 'color' && !(key in ENTRY_FIELDS)) {
         return null;
       }
-      if (ENTRY_FIELDS[key]?.length && value && !ENTRY_FIELDS[key].includes(value) && key !== 'icon') {
+      const opts = ENTRY_FIELDS[key];
+      const listed = opts === 'flag' ? ['true'] : typeof opts === 'object' && key !== 'icon' ? opts : null;
+      if (value && listed && !listed.includes(value)) {
         return null;
       }
       if (key === 'color' && value && !isSafeCss(value)) {

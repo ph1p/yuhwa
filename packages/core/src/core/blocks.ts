@@ -56,9 +56,20 @@ function closePanel(p: Parser, top: Ctx, end: number): void {
   const lead = top.lines!.findIndex((l) => l.trim());
   panel.body = dedent(top.lines!);
   panel.lines = [top.start!, end];
+  // comment lines never reach the body: find where it sits in the source, so
+  // warnings point at the right line and editors can write it back in place
+  const code = p.gen ? [] : p.lines.slice(top.start! + 1, end).map((l) => l.slice(0, lex(l).codeEnd).trimEnd());
+  const first = Math.max(
+    0,
+    code.findIndex((l) => l.trim()),
+  );
+  if (!p.gen && dedent([...code]).join('\n') === panel.body.join('\n')) {
+    panel.bodyAt = top.start! + 1 + first;
+  }
+  const at = panel.bodyAt ?? top.start! + 1 + Math.max(0, lead);
   try {
     panel.data = PANELS.get(panel.kind)!.parse(panel.body, panel.props, (i, msg) =>
-      p.warn(i < 0 ? top.start! : top.start! + 1 + Math.max(0, lead) + i, msg),
+      p.warn(i < 0 ? top.start! : at + i, msg),
     );
   } catch (e) {
     const who = ownerOf('panel', panel.kind);

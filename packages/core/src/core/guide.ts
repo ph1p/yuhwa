@@ -18,7 +18,7 @@ const panels = [...registry.panels.values()];
 /** the light/dark pairs in words: `auto` follows light or dark mode (paper/midnight) */
 const schemes = () =>
   list(Object.entries(SCHEMES).map(([n, s]) => `\`${n}\` follows light or dark mode (${s.light}/${s.dark})`));
-const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…' };
+const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
 
 const settings = list(
   [...KNOWN_SETTINGS].map((k) => (SETTING_VALUES[k] ? `${k} (${SETTING_VALUES[k].join('|')})` : k)),

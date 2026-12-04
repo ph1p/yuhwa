@@ -19,10 +19,14 @@ interface Tick {
   label: string;
 }
 
-/** axis ticks at least `minGap` px apart: days, weeks, months or years */
-export function ticks(min: number, max: number, dayW: number, minGap: number): Tick[] {
+/**
+ * axis ticks at least `minGap` px apart: days, weeks, months, quarters or
+ * years; `scale: quarter` and `scale: year` start at that step
+ */
+export function ticks(min: number, max: number, dayW: number, minGap: number, scale?: string): Tick[] {
   const out: Tick[] = [];
-  for (const step of [1, 2, 7, 14]) {
+  const floor = scale === 'year' ? 12 : scale === 'quarter' ? 3 : 0;
+  for (const step of floor ? [] : [1, 2, 7, 14]) {
     if (step * dayW < minGap) {
       continue;
     }
@@ -42,7 +46,7 @@ export function ticks(min: number, max: number, dayW: number, minGap: number): T
     return out;
   }
   for (const months of [1, 2, 3, 6, 12, 24, 60]) {
-    if (months * 30.4 * dayW < minGap) {
+    if (months < floor || months * 30.4 * dayW < minGap) {
       continue;
     }
     const d0 = new Date(min);
@@ -57,7 +61,10 @@ export function ticks(min: number, max: number, dayW: number, minGap: number): T
       if (!Number.isFinite(t) || t > max || out.length >= MAX_TICKS) {
         break;
       }
-      out.push({ t, label: months >= 12 ? `${y}` : m === 0 || first ? `${MONTHS[m]} ${y}` : MONTHS[m] });
+      const name = floor === 3 && months % 3 === 0 ? `Q${m / 3 + 1}` : MONTHS[m];
+      // the year goes on the first tick and on each January
+      const label = months >= 12 ? `${y}` : m === 0 || first ? `${name} ${y}` : name;
+      out.push({ t, label });
       first = false;
       m += months;
     }

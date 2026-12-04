@@ -323,9 +323,11 @@ drive this:
 
 - `parts(data)` returns `{ id, label, kind, tone?, color?, depth?, fields?, values?, actions?, adds? }`
   for each part. `color: false` hides the colour picker, for parts that take
-  no colour. `fields` names what the part can set, by key: a list of
-  values becomes a select, an empty list a text field, `['', 'true']` a
-  toggle. `depth` indents the part in the list. `values` holds the
+  no colour. `fields` names what the part can set, by key, in the same
+  form as a kind's `options`: a list of values becomes a select, and
+  `'text'`, `'flag'`, `'date'`, `'number'` or `'color'` the matching field.
+  `editPart` is only asked to set those keys and `color`, and never gets a
+  value with a line break. `depth` indents the part in the list. `values` holds the
   current ones. `actions` lists the moves it takes: `up`, `down`, `remove`
   and `add` (a child, named by `adds`, such as a card in a column).
 - `editPart(body, edit, data)` applies one edit to the body lines and returns

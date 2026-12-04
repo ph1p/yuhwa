@@ -348,6 +348,13 @@ export function editPart(
 ): { source: string; id?: string } {
   let id: string | undefined;
   const out = editBody(source, panelId, d, (kind, decl) => {
+    // a value is one line, for a key the part offers
+    if (edit.op === 'set') {
+      const part = kind.parts?.(decl.data).find((p) => p.id === edit.id);
+      if (/[\r\n]/.test(edit.value ?? '') || !part || (edit.key !== 'color' && !(edit.key in (part.fields ?? {})))) {
+        return null;
+      }
+    }
     const r = kind.editPart?.(decl.body, edit, decl.data);
     id = r?.id;
     return r?.body ?? null;
@@ -404,12 +411,9 @@ function editBody(
 ): string {
   const decl = d.panels.find((p) => p.id === panelId);
   const kind = decl && PANELS.get(decl.kind);
-  if (!decl?.lines || !kind || decl.failed || decl.ref?.generated) {
-    return source;
-  }
-  const [start, end] = decl.lines;
   // only a block whose body lines map one to one onto the source
-  if (end - start - 1 !== decl.body.length) {
+  const at = decl?.bodyAt;
+  if (!decl?.lines || at === undefined || !kind || decl.failed || decl.ref?.generated) {
     return source;
   }
   const body = fn(kind, decl);
@@ -417,9 +421,35 @@ function editBody(
     return source;
   }
   const lines = splitLines(source);
-  const indent = innerIndent(lines, start, end);
-  lines.splice(start + 1, end - start - 1, ...body.map((l) => (l.trim() ? indent + l : '')));
+  const indent = innerIndent(lines, decl.lines[0], decl.lines[1]);
+  const n = decl.body.length;
+  lines.splice(at, n, ...keepComments(body, decl.body, lines.slice(at, at + n), indent));
   return joinLines(lines, source);
+}
+
+/**
+ * Source lines for an edited panel body. The body a plugin edits has its
+ * comments cut (a comment line reads as empty), so each line it kept is
+ * written back as it was in the source, comment and all; a changed line keeps
+ * the comment of the line it replaced, when the body did not grow or shrink.
+ */
+function keepComments(next: string[], old: string[], src: string[], indent: string): string[] {
+  const used = new Set<number>();
+  return next.map((l, i) => {
+    let k = old.findIndex((o, j) => !used.has(j) && o === l);
+    if (k < 0 && next.length === old.length && !used.has(i) && !next.includes(old[i])) {
+      k = i;
+    }
+    if (k < 0) {
+      return l.trim() ? indent + l : '';
+    }
+    used.add(k);
+    if (old[k] === l) {
+      return src[k];
+    }
+    const tail = src[k].slice(lex(src[k]).codeEnd).trim();
+    return (l.trim() ? indent + l.trimEnd() : '') + (tail ? (l.trim() ? ' ' : indent) + tail : '');
+  });
 }
 
 const indentOf = (line: string) => line.match(/^\s*/)![0];

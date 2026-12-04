@@ -72,7 +72,10 @@ export { isSafeCss, isSafeLink } from './core/theme.ts';
 
 // `[key: value]` props on lines of a body
 export { parseProps, serializeProps, splitTrailingProps, setTrailingProp, setLineProp, onlyColor } from './core/lex.ts';
-export { unquote } from './core/lex.ts';
+export { unquote, unescape, quote } from './core/lex.ts';
+
+// dates as panels write them: `2025-01-06`, `2025-03`, `2025-Q2`
+export { parseDate, utcDate, isoDay } from './core/date.ts';
 export { num, bool, posNum, dashFor, lineStyle, edgeWidthOf, type LineStyle } from './core/style.ts';
 
 // a node's look as the diagram resolves it: its classes applied, then theme and props

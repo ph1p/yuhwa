@@ -101,7 +101,7 @@ export interface PanelCtx {
 }
 
 /** a header prop's values, or the kind of field that edits it */
-export type PanelOption = readonly string[] | 'color' | 'number' | 'flag' | 'text';
+export type PanelOption = readonly string[] | 'color' | 'number' | 'flag' | 'text' | 'date';
 
 /** what `options[key]` asks for: a select of values, or one kind of field */
 export function optionKind(
