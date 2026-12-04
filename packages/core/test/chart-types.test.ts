@@ -250,7 +250,7 @@ test('chart types: histogram counts samples into bins', () => {
   assert.ok(!render('chart c [type: histogram] {\n  a: 1, 2, 3\n}\n').svg.includes('>a<'));
   assert.ok(
     warnings('chart c [type: histogram] {\n  axes: a, b\n  s: 1\n}\n').includes(
-      "chart: a histogram chart's axes line titles its value axis, got 2 titles",
+      "chart: a histogram chart's axes line titles its value axis, got 2",
     ),
   );
   assert.ok(warnings('chart c [type: bar, bins: 3] {\n  a: 1\n}\n').some((m) => m.includes('"bins"')));

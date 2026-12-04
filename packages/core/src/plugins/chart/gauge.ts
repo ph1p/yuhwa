@@ -7,17 +7,30 @@
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, num } from '../../plugin.ts';
-import { extent, formatNumber } from '../shared.ts';
-import type { SeriesChart } from '../chart.ts';
-import { colorOf, type Grip, gripId, type Label, niceCeil, niceScale, type Scale, TICK, widest } from './common.ts';
+import { formatNumber } from '../shared.ts';
+import type { Drawer, SeriesChart } from '../chart.ts';
+import {
+  colorOf,
+  type Grip,
+  gripId,
+  itemWidths,
+  type Label,
+  niceScale,
+  ROW_GAP,
+  rowFrame,
+  type Scale,
+  TICK,
+  valueRange,
+  widest,
+} from './common.ts';
 
 /** the scale every measure shares: `min` and `max`, else zero up to the data rounded up */
-function range(c: SeriesChart, ctx: PanelCtx): [number, number] {
-  const [dataLo, dataHi] = extent(c.items.flatMap((it) => it.values));
-  const lo = num(ctx.props.min) ?? Math.min(0, dataLo);
-  const hi = num(ctx.props.max) ?? (dataHi > 0 ? niceCeil(dataHi) : lo + 1);
-  return [lo, hi > lo ? hi : lo + 1];
-}
+const range = (c: SeriesChart, ctx: PanelCtx) =>
+  valueRange(
+    c.items.flatMap((it) => it.values),
+    ctx.props,
+    { zero: true, nice: true },
+  );
 
 /** where value `v` sits between `lo` and `hi`, kept within 0..1 */
 const share = (v: number, lo: number, hi: number) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
@@ -36,7 +49,7 @@ export interface GaugeGeometry {
   h: number;
 }
 
-export function gaugeGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): GaugeGeometry {
+function gaugeGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): GaugeGeometry {
   const unit = ctx.props.unit ?? '';
   const [lo, hi] = range(c, ctx);
   const n = Math.max(1, c.items.length);
@@ -71,7 +84,7 @@ const dialCentre = (g: GaugeGeometry, k: number): [number, number] => [g.cw * (k
 const trackW = (g: GaugeGeometry) => g.r * 0.22;
 
 /** the value's end and the target mark drag along the dial, across its width */
-export const gaugeGrips = (c: SeriesChart, g: GaugeGeometry): Grip[] =>
+const gaugeGrips = (c: SeriesChart, g: GaugeGeometry): Grip[] =>
   c.items.flatMap((it, k) => {
     const [cx, cy] = dialCentre(g, k);
     const r = g.r - trackW(g) / 2;
@@ -88,7 +101,7 @@ export const gaugeGrips = (c: SeriesChart, g: GaugeGeometry): Grip[] =>
     });
   });
 
-export function renderGauge(c: SeriesChart, box: Box, ctx: PanelCtx, g: GaugeGeometry, label: Label): string {
+function renderGauge(c: SeriesChart, box: Box, ctx: PanelCtx, g: GaugeGeometry, label: Label): string {
   const T = ctx.theme;
   const { fs } = g;
   const out: string[] = [];
@@ -136,36 +149,29 @@ export interface BulletGeometry {
   h: number;
 }
 
-export function bulletGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): BulletGeometry {
+function bulletGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): BulletGeometry {
   const unit = ctx.props.unit ?? '';
   const [lo, hi] = range(c, ctx);
   // the scale's ends stay where `min`, `max` or the range put them
   const scale = niceScale(lo, hi, num(ctx.props.ticks) ?? 5, lo, hi);
-  const n = Math.max(1, c.items.length);
-  const lw = widest(
+  const { lw, vw } = itemWidths(
     ctx,
-    c.items.map((it) => it.label),
+    c.items.map((it) => ({ label: it.label, value: it.values[0] })),
     fs,
+    unit,
   );
-  const vw = widest(
-    ctx,
-    c.items.map((it) => formatNumber(it.values[0], { unit })),
-    fs,
-    600,
-  );
-  const pw = Math.max(ctx.fs * 3, ctx.fs * 16 + size.x);
-  const pitch = Math.max(fs * 1.8, fs * 2.4 + size.y / n);
-  return { fs, unit, scale, lw, vw, pw, pitch, w: lw + 12 + pw + 12 + vw, h: c.items.length * pitch + fs * 1.6 };
+  const { pw, pitch, w } = rowFrame(ctx, fs, size, c.items.length, lw, vw, fs * 2.4);
+  return { fs, unit, scale, lw, vw, pw, pitch, w, h: c.items.length * pitch + fs * 1.6 };
 }
 
 /** the x of value `v` from the chart's left edge */
-const bulletX = (g: BulletGeometry, v: number) => g.lw + 12 + share(v, g.scale.lo, g.scale.hi) * g.pw;
+const bulletX = (g: BulletGeometry, v: number) => g.lw + ROW_GAP + share(v, g.scale.lo, g.scale.hi) * g.pw;
 
 /** a row's band height */
 const bandH = (g: BulletGeometry) => Math.min(g.pitch * 0.7, g.fs * 1.6);
 
 /** the bar's end and the target mark drag across the row */
-export const bulletGrips = (c: SeriesChart, g: BulletGeometry): Grip[] =>
+const bulletGrips = (c: SeriesChart, g: BulletGeometry): Grip[] =>
   c.items.flatMap((it, k) =>
     it.values.slice(0, 2).map((v, j) => ({
       part: gripId(k, j),
@@ -184,11 +190,11 @@ const BANDS: [number, number, number][] = [
   [0.8, 1, 0.07],
 ];
 
-export function renderBullet(c: SeriesChart, box: Box, ctx: PanelCtx, g: BulletGeometry, label: Label): string {
+function renderBullet(c: SeriesChart, box: Box, ctx: PanelCtx, g: BulletGeometry, label: Label): string {
   const T = ctx.theme;
   const { fs, scale } = g;
   const out: string[] = [];
-  const x0 = box.x + g.lw + 12;
+  const x0 = box.x + g.lw + ROW_GAP;
   const xAt = (v: number) => box.x + bulletX(g, v);
   const bh = bandH(g);
   c.items.forEach((it, k) => {
@@ -212,8 +218,8 @@ export function renderBullet(c: SeriesChart, box: Box, ctx: PanelCtx, g: BulletG
         `<path d="M${f(tx)},${f(y + bh * 0.15)}V${f(y + bh * 0.85)}" stroke="${T.node.text}" stroke-width="2.5"/>`,
       );
     }
-    out.push(label(x0 - 12, cy, it.label, 'end', T.node.sub));
-    out.push(label(x0 + g.pw + 12, cy, formatNumber(value, { unit: g.unit }), 'start', T.node.text, 600));
+    out.push(label(x0 - ROW_GAP, cy, it.label, 'end', T.node.sub));
+    out.push(label(x0 + g.pw + ROW_GAP, cy, formatNumber(value, { unit: g.unit }), 'start', T.node.text, 600));
   });
   const ty = box.y + c.items.length * g.pitch + fs * 0.5;
   for (const v of scale.ticks) {
@@ -221,3 +227,15 @@ export function renderBullet(c: SeriesChart, box: Box, ctx: PanelCtx, g: BulletG
   }
   return out.join('');
 }
+
+export const GAUGE: Drawer<SeriesChart, GaugeGeometry> = {
+  geometry: gaugeGeometry,
+  render: renderGauge,
+  grips: gaugeGrips,
+};
+
+export const BULLET: Drawer<SeriesChart, BulletGeometry> = {
+  geometry: bulletGeometry,
+  render: renderBullet,
+  grips: bulletGrips,
+};

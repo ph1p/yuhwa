@@ -9,7 +9,7 @@
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, inkColor, ramp } from '../../plugin.ts';
 import { formatNumber, maxOf, minOf } from '../shared.ts';
-import type { PlainChart } from '../chart.ts';
+import type { Drawer, PlainChart } from '../chart.ts';
 import {
   colorOf,
   columnFrame,
@@ -36,7 +36,7 @@ export interface FunnelGeometry {
   h: number;
 }
 
-export function funnelGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): FunnelGeometry {
+function funnelGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): FunnelGeometry {
   const { theme, measure, props } = ctx;
   const unit = props.unit ?? '';
   const n = Math.max(1, c.items.length);
@@ -59,7 +59,7 @@ const stageW = (g: FunnelGeometry, v: number) => Math.max(g.fs * 0.6, (Math.max(
 const stageGap = (g: FunnelGeometry) => Math.min(g.fs * 0.25, g.pitch * 0.15);
 
 /** each stage's right edge drags its value: the stage widens on both sides, so twice as fast */
-export const funnelGrips = (c: PlainChart, g: FunnelGeometry): Grip[] =>
+const funnelGrips = (c: PlainChart, g: FunnelGeometry): Grip[] =>
   c.items.map((it, k) => ({
     part: gripId(k),
     k,
@@ -69,7 +69,7 @@ export const funnelGrips = (c: PlainChart, g: FunnelGeometry): Grip[] =>
     moves: [{ j: 0, ax: (2 * g.max) / g.barMax, ay: 0, min: 0 }],
   }));
 
-export function renderFunnel(c: PlainChart, box: Box, ctx: PanelCtx, g: FunnelGeometry, label: Label): string {
+function renderFunnel(c: PlainChart, box: Box, ctx: PanelCtx, g: FunnelGeometry, label: Label): string {
   const T = ctx.theme;
   const { pitch, barMax } = g;
   const out: string[] = [];
@@ -133,7 +133,7 @@ export interface WaterfallGeometry {
   h: number;
 }
 
-export function waterfallGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): WaterfallGeometry {
+function waterfallGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): WaterfallGeometry {
   const { props } = ctx;
   const unit = props.unit ?? '';
   const spans = waterfallSpans(c);
@@ -159,7 +159,7 @@ const stepY = (g: WaterfallGeometry, v: number) =>
   g.fs * 1.6 + (1 - (v - g.scale.lo) / (g.scale.hi - g.scale.lo)) * g.plotH;
 
 /** each change's bar end drags its value up and down; totals follow from the rest */
-export const waterfallGrips = (c: PlainChart, g: WaterfallGeometry): Grip[] =>
+const waterfallGrips = (c: PlainChart, g: WaterfallGeometry): Grip[] =>
   c.items.flatMap((it, k) =>
     it.total
       ? []
@@ -175,7 +175,7 @@ export const waterfallGrips = (c: PlainChart, g: WaterfallGeometry): Grip[] =>
         ],
   );
 
-export function renderWaterfall(c: PlainChart, box: Box, ctx: PanelCtx, g: WaterfallGeometry, label: Label): string {
+function renderWaterfall(c: PlainChart, box: Box, ctx: PanelCtx, g: WaterfallGeometry, label: Label): string {
   const T = ctx.theme;
   const { fs, scale } = g;
   const out: string[] = [];
@@ -226,14 +226,13 @@ export interface PyramidGeometry {
   /** the height of the tallest level, and the value it stands for */
   unitH: number;
   max: number;
-  /** the base's width and the whole pyramid's height */
+  /** the base's width */
   base: number;
-  ph: number;
   w: number;
   h: number;
 }
 
-export function pyramidGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): PyramidGeometry {
+function pyramidGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): PyramidGeometry {
   const unit = ctx.props.unit ?? '';
   const n = Math.max(1, c.items.length);
   const { lw, vw } = itemWidths(ctx, c.items, fs, unit);
@@ -252,11 +251,11 @@ export function pyramidGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: 
     return level;
   });
   const base = Math.max(ctx.fs * 4, ctx.fs * 14 + size.x);
-  return { fs, unit, lw, levels, unitH, max, base, ph: y, w: base + 16 + lw + 12 + vw, h: y };
+  return { fs, unit, lw, levels, unitH, max, base, w: base + 16 + lw + 12 + vw, h: y };
 }
 
 /** each level's bottom edge drags its value up and down */
-export const pyramidGrips = (c: PlainChart, g: PyramidGeometry): Grip[] =>
+const pyramidGrips = (c: PlainChart, g: PyramidGeometry): Grip[] =>
   c.items.map((_, k) => ({
     part: gripId(k),
     k,
@@ -266,12 +265,12 @@ export const pyramidGrips = (c: PlainChart, g: PyramidGeometry): Grip[] =>
     moves: [{ j: 0, ax: 0, ay: g.max / g.unitH, min: 0 }],
   }));
 
-export function renderPyramid(c: PlainChart, box: Box, ctx: PanelCtx, g: PyramidGeometry, label: Label): string {
+function renderPyramid(c: PlainChart, box: Box, ctx: PanelCtx, g: PyramidGeometry, label: Label): string {
   const T = ctx.theme;
   const out: string[] = [];
   const cx = box.x + g.base / 2;
   // the pyramid's half width at depth `y`: zero at the apex, the base at the bottom
-  const half = (y: number) => (g.ph > 0 ? (y / g.ph) * (g.base / 2) : 0);
+  const half = (y: number) => (g.h > 0 ? (y / g.h) * (g.base / 2) : 0);
   const gap = Math.min(g.fs * 0.2, 3);
   const lx = box.x + g.base + 16;
   c.items.forEach((it, i) => {
@@ -289,3 +288,21 @@ export function renderPyramid(c: PlainChart, box: Box, ctx: PanelCtx, g: Pyramid
   });
   return out.join('');
 }
+
+export const FUNNEL: Drawer<PlainChart, FunnelGeometry> = {
+  geometry: funnelGeometry,
+  render: renderFunnel,
+  grips: funnelGrips,
+};
+
+export const WATERFALL: Drawer<PlainChart, WaterfallGeometry> = {
+  geometry: waterfallGeometry,
+  render: renderWaterfall,
+  grips: waterfallGrips,
+};
+
+export const PYRAMID: Drawer<PlainChart, PyramidGeometry> = {
+  geometry: pyramidGeometry,
+  render: renderPyramid,
+  grips: pyramidGrips,
+};

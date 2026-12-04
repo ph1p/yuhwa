@@ -9,8 +9,8 @@
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, num } from '../../plugin.ts';
-import { extent, formatNumber, maxOf, pick } from '../shared.ts';
-import type { SeriesChart } from '../chart.ts';
+import { formatNumber, maxOf, pick } from '../shared.ts';
+import type { Drawer, SeriesChart } from '../chart.ts';
 import {
   colorOf,
   drawLegend,
@@ -21,18 +21,20 @@ import {
   legendLayout,
   niceCeil,
   niceScale,
+  ROW_GAP,
+  rowFrame,
   type Scale,
   TICK,
+  valueRange,
   widest,
 } from './common.ts';
 
 /** the samples' range: `min` and `max`, else the data */
-function range(c: SeriesChart, ctx: PanelCtx): [number, number] {
-  const [dataLo, dataHi] = extent(c.items.flatMap((it) => it.values));
-  const lo = num(ctx.props.min) ?? dataLo;
-  const hi = num(ctx.props.max) ?? dataHi;
-  return [lo, hi > lo ? hi : lo + 1];
-}
+const range = (c: SeriesChart, ctx: PanelCtx) =>
+  valueRange(
+    c.items.flatMap((it) => it.values),
+    ctx.props,
+  );
 
 /** the x axis' title, below its tick labels */
 function drawTitle(title: string, x: number, y: number, label: Label, ctx: PanelCtx): string {
@@ -57,7 +59,7 @@ export interface HistogramGeometry {
   h: number;
 }
 
-export function histogramGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): HistogramGeometry {
+function histogramGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): HistogramGeometry {
   const { props } = ctx;
   const unit = props.unit ?? '';
   const [lo, hi] = range(c, ctx);
@@ -105,7 +107,7 @@ export function histogramGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, siz
   return { fs, unit, start, bin, counts, y, left, top, pw, ph, lg, w: lg.w, h: lg.h };
 }
 
-export function renderHistogram(c: SeriesChart, box: Box, ctx: PanelCtx, g: HistogramGeometry, label: Label): string {
+function renderHistogram(c: SeriesChart, box: Box, ctx: PanelCtx, g: HistogramGeometry, label: Label): string {
   const T = ctx.theme;
   const { fs } = g;
   const tickFs = fs * TICK;
@@ -115,6 +117,7 @@ export function renderHistogram(c: SeriesChart, box: Box, ctx: PanelCtx, g: Hist
   const n = g.counts[0]?.length ?? 1;
   const bw = g.pw / n;
   const yAt = (v: number) => y0 + (1 - (v - g.y.lo) / (g.y.hi - g.y.lo)) * g.ph;
+  // the y ticks count samples, so they print without the unit
   for (const v of g.y.ticks) {
     out.push(gridLine(T, x0, yAt(v), x0 + g.pw, yAt(v)));
     out.push(label(x0 - 10, yAt(v), formatNumber(v), 'end', T.node.sub, 400, tickFs));
@@ -205,13 +208,12 @@ export interface BoxplotGeometry {
   h: number;
 }
 
-export function boxplotGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): BoxplotGeometry {
+function boxplotGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point): BoxplotGeometry {
   const { props } = ctx;
   const unit = props.unit ?? '';
   const [lo, hi] = range(c, ctx);
   const scale = niceScale(lo, hi, num(props.ticks) ?? 5, num(props.min), num(props.max));
   const stats = c.items.map((it) => boxStats(it.values));
-  const n = Math.max(1, c.items.length);
   const lw = widest(
     ctx,
     c.items.map((it) => it.label),
@@ -223,8 +225,7 @@ export function boxplotGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
     fs,
     600,
   );
-  const pw = Math.max(ctx.fs * 3, ctx.fs * 16 + size.x);
-  const pitch = Math.max(fs * 1.8, fs * 2.6 + size.y / n);
+  const { pw, pitch, w } = rowFrame(ctx, fs, size, c.items.length, lw, vw, fs * 2.6);
   const title = c.axes[0] ? fs * 1.5 : 0;
   return {
     fs,
@@ -235,16 +236,16 @@ export function boxplotGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
     vw,
     pw,
     pitch,
-    w: lw + 12 + pw + 12 + vw,
+    w,
     h: c.items.length * pitch + fs * 1.8 + title,
   };
 }
 
-export function renderBoxplot(c: SeriesChart, box: Box, ctx: PanelCtx, g: BoxplotGeometry, label: Label): string {
+function renderBoxplot(c: SeriesChart, box: Box, ctx: PanelCtx, g: BoxplotGeometry, label: Label): string {
   const T = ctx.theme;
   const { fs, scale } = g;
   const out: string[] = [];
-  const x0 = box.x + g.lw + 12;
+  const x0 = box.x + g.lw + ROW_GAP;
   const xAt = (v: number) => x0 + ((v - scale.lo) / (scale.hi - scale.lo)) * g.pw;
   const bottom = box.y + c.items.length * g.pitch;
   for (const v of scale.ticks) {
@@ -254,7 +255,7 @@ export function renderBoxplot(c: SeriesChart, box: Box, ctx: PanelCtx, g: Boxplo
   const bh = Math.min(g.pitch * 0.62, fs * 1.6);
   c.items.forEach((it, k) => {
     const cy = box.y + k * g.pitch + g.pitch / 2;
-    out.push(label(x0 - 12, cy, it.label, 'end', T.node.sub));
+    out.push(label(x0 - ROW_GAP, cy, it.label, 'end', T.node.sub));
     const s = g.stats[k];
     if (!s) {
       return;
@@ -274,8 +275,18 @@ export function renderBoxplot(c: SeriesChart, box: Box, ctx: PanelCtx, g: Boxplo
     for (const v of s.outliers) {
       out.push(`<circle cx="${f(xAt(v))}" cy="${f(cy)}" r="${f(fs * 0.22)}" fill="none" ${stroke}/>`);
     }
-    out.push(label(x0 + g.pw + 12, cy, formatNumber(s.median, { unit: g.unit }), 'start', T.node.text, 600));
+    out.push(label(x0 + g.pw + ROW_GAP, cy, formatNumber(s.median, { unit: g.unit }), 'start', T.node.text, 600));
   });
   out.push(drawTitle(c.axes[0] ?? '', x0 + g.pw / 2, bottom + fs * 2.4, label, ctx));
   return out.join('');
 }
+
+export const HISTOGRAM: Drawer<SeriesChart, HistogramGeometry> = {
+  geometry: histogramGeometry,
+  render: renderHistogram,
+};
+
+export const BOXPLOT: Drawer<SeriesChart, BoxplotGeometry> = {
+  geometry: boxplotGeometry,
+  render: renderBoxplot,
+};

@@ -1,9 +1,7 @@
 /** Helpers every chart type shares: labels, colours, scales and the series legend. */
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
-import { f, inkColor, ramp } from '../../plugin.ts';
-import { formatNumber, maxOf, seriesTone } from '../shared.ts';
-
-import { type Label } from '../shared.ts';
+import { f, inkColor, num, ramp } from '../../plugin.ts';
+import { extent, formatNumber, type Label, maxOf, seriesTone } from '../shared.ts';
 export { labeler, type Label } from '../shared.ts';
 
 /** axis tick labels' size, a share of the chart's font size */
@@ -16,6 +14,21 @@ export function niceCeil(v: number): number {
   }
   const p = 10 ** Math.floor(Math.log10(v));
   return ([1, 2, 2.5, 5, 10].find((k) => k * p >= v - 1e-9) ?? 10) * p;
+}
+
+/**
+ * the scale's ends: `min` and `max` when given, else the data's; `zero` keeps
+ * zero inside the range and `nice` rounds the data's top up to a round number
+ */
+export function valueRange(
+  values: number[],
+  props: Record<string, string | undefined>,
+  { zero = false, nice = false }: { zero?: boolean; nice?: boolean } = {},
+): [number, number] {
+  const [dataLo, dataHi] = extent(values);
+  const lo = num(props.min) ?? (zero ? Math.min(0, dataLo) : dataLo);
+  const hi = num(props.max) ?? (!nice ? dataHi : dataHi > 0 ? niceCeil(dataHi) : lo + 1);
+  return [lo, hi > lo ? hi : lo + 1];
 }
 
 /** the width of the widest of `texts` at font size `fs`, in the theme's font */
@@ -62,6 +75,26 @@ export function columnFrame(
     plotH: Math.max(ctx.fs * 3, ctx.fs * 9 + size.y),
   };
 }
+
+/**
+ * a chart of rows, each a label, a plot and a value: the plot's width, each
+ * row's height (at least `rowH`) and the whole width, grown by the dragged `size`
+ */
+export function rowFrame(
+  ctx: PanelCtx,
+  fs: number,
+  size: Point,
+  n: number,
+  lw: number,
+  vw: number,
+  rowH: number,
+): { pw: number; pitch: number; w: number } {
+  const pw = Math.max(ctx.fs * 3, ctx.fs * 16 + size.x);
+  return { pw, pitch: Math.max(fs * 1.8, rowH + size.y / Math.max(1, n)), w: lw + ROW_GAP + pw + ROW_GAP + vw };
+}
+
+/** the gap either side of a row chart's plot */
+export const ROW_GAP = 12;
 
 /**
  * A handle on chart data: where it sits from the chart's top left corner,

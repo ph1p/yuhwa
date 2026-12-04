@@ -4,10 +4,10 @@
  * row's own colour; `min` and `max` pin the ends of the scale.
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
-import { f, inkColor, num } from '../../plugin.ts';
-import { extent, formatNumber } from '../shared.ts';
+import { f, inkColor } from '../../plugin.ts';
+import { formatNumber } from '../shared.ts';
 import type { SeriesChart } from '../chart.ts';
-import { type Label, widest } from './common.ts';
+import { type Label, valueRange, widest } from './common.ts';
 
 /** the faintest cell's opacity, so a low value still reads as a cell */
 const FLOOR = 0.08;
@@ -39,10 +39,7 @@ export function heatmapGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size:
   const { props } = ctx;
   const unit = props.unit ?? '';
   const all = c.items.flatMap((it) => it.values);
-  const [dataLo, dataHi] = extent(all);
-  const lo = num(props.min) ?? dataLo;
-  const hi0 = num(props.max) ?? dataHi;
-  const hi = hi0 > lo ? hi0 : lo + 1;
+  const [lo, hi] = valueRange(all, props);
   const cols = Math.max(1, c.axes.length);
   const rows = Math.max(1, c.items.length);
   const lw = widest(

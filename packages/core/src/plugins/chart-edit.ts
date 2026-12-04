@@ -2,7 +2,7 @@
 import type { PanelOption, PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import { onlyColor, quote, setLineProp, splitTrailingProps } from '../plugin.ts';
 import { freshText } from './mindmap/outline.ts';
-import { moveActions, padOf, replaceGroups } from './shared.ts';
+import { moveActions, padOf, replaceGroups, splitList } from './shared.ts';
 import {
   AXES_RE,
   CHART_TYPES,
@@ -14,7 +14,6 @@ import {
   parseChart,
   SERIES_RE,
   type SeriesChart,
-  splitLabels,
 } from './chart.ts';
 
 const itemId = (k: number) => `i${k + 1}`;
@@ -35,16 +34,19 @@ function axisKeys(axes: string[]): string[] {
 /** the field key of each value of a series line */
 const valueKeys = (c: SeriesChart): string[] => CHART_TYPES[c.type].values?.keys ?? axisKeys(c.axes);
 
+/** what chart `c`'s `axes:` line means: nothing for a plain chart (see ChartType.axesRole) */
+const axesRole = (c: ChartData) => (isSeries(c) ? (CHART_TYPES[c.type].axesRole ?? 'categories') : 'none');
+
 /** whether chart `c` has an `axes:` line to edit: series charts, but not gauges and bullets */
-const titled = (c: ChartData): c is SeriesChart => {
-  const vals = isSeries(c) ? CHART_TYPES[c.type].values : undefined;
-  return isSeries(c) && (!vals || !!vals.titled);
-};
+const titled = (c: ChartData): c is SeriesChart => axesRole(c) !== 'none';
+
+/** whether chart `c`'s series lines are lists of samples: titled, with no fixed values */
+const sampled = (c: ChartData): c is SeriesChart => axesRole(c) === 'title' && !CHART_TYPES[c.type].values;
 
 /** the chart's parts: series charts list their axes first, then every item or series */
 export function chartParts(c: ChartData): PanelPart[] {
   const out: PanelPart[] = [];
-  const samples = isSeries(c) && !!CHART_TYPES[c.type].samples;
+  const samples = sampled(c);
   const keys = isSeries(c) && !samples ? valueKeys(c) : [];
   if (titled(c)) {
     out.push({
@@ -150,14 +152,15 @@ function setAxes(body: string[], c: ChartData, value: string | null): PartChange
   if (!titled(c)) {
     return null;
   }
-  const axes = splitLabels(value ?? '').filter(Boolean);
+  const axes = splitList(value ?? '');
+  // titles carry no values with them, and may go
+  const titles = axesRole(c) === 'title';
   const at = body.findIndex((l) => AXES_RE.test(l.trim()));
   const first = c.items[0]?.line ?? body.length;
   const out = [...body];
   const same = (now: ChartData) => isSeries(now) && now.axes.join('\n') === axes.join('\n');
   if (!axes.length) {
-    // only a chart whose axes title its values may drop them
-    if (!CHART_TYPES[c.type].values && !CHART_TYPES[c.type].samples) {
+    if (!titles) {
       return null;
     }
     if (at >= 0) {
@@ -171,7 +174,7 @@ function setAxes(body: string[], c: ChartData, value: string | null): PartChange
   } else {
     out.splice(first, 0, padOf(body[first] ?? '') + line);
   }
-  if (CHART_TYPES[c.type].values || CHART_TYPES[c.type].samples) {
+  if (titles) {
     return done(body, out, c, undefined, same);
   }
   const shift = at < 0 ? 1 : 0;
@@ -219,7 +222,7 @@ function setField(body: string[], c: ChartData, k: number, key: string, raw: str
   if (key === 'values') {
     // a list of samples: numbers only, at least one
     const toks = (value ?? '').split(',').map((t) => t.trim());
-    if (!('values' in it) || !isSeries(c) || !CHART_TYPES[c.type].samples || !toks.every((t) => NUM_RE.test(t))) {
+    if (!('values' in it) || !sampled(c) || !toks.every((t) => NUM_RE.test(t))) {
       return null;
     }
     const line = rewrite(body[it.line], SERIES_RE, { 3: toks.join(', ') });
@@ -307,9 +310,8 @@ export function editChart(body: string[], edit: PartEdit, c: ChartData): PartCha
     const where = last < 0 ? body.length : last + 1;
     const pad = last < 0 ? '' : padOf(body[last]);
     const info = CHART_TYPES[c.type];
-    const zeros = isSeries(c) ? (info.values?.min ?? (info.samples ? 3 : c.axes.length || info.minAxes || 1)) : 0;
-    // a new list of samples counts up, so it has a spread to draw
-    const vals = Array.from({ length: zeros }, (_, i) => (info.samples ? i + 1 : 0));
+    const n = info.values?.min ?? ((isSeries(c) && c.axes.length) || info.minAxes || 1);
+    const vals = info.fresh ?? Array.from({ length: n }, () => 0);
     const line = isSeries(c)
       ? `${freshLabel(c, `New ${info.part}`)}: ${vals.join(', ')}`
       : `${freshLabel(c, 'New item')}: 10`;
