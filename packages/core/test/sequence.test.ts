@@ -111,6 +111,8 @@ test('sequence: parts carry fields, values and actions', async () => {
   assert.deepEqual(by.get('db')!.actions, ['up', 'add']);
   assert.deepEqual(by.get('m2')!.values, { text: 'find', arrow: '->', from: 'api', to: 'db' });
   assert.deepEqual(by.get('m2')!.fields!.from, ['api', 'user', 'db']);
+  // Mermaid's ->> and -->> are aliases, not choices
+  assert.deepEqual(by.get('m2')!.fields!.arrow, ['->', '-->', '..>', '=>']);
   assert.deepEqual(by.get('m1')!.actions, ['down', 'remove', 'add']);
   assert.deepEqual(by.get('note1')!.values, { text: 'checks', over: 'api', to: '' });
   assert.deepEqual(by.get('d1')!.actions, ['up', 'remove']);
@@ -238,4 +240,6 @@ test('sequence: Mermaid ->> and -->> read as -> and -->', () => {
       ['b', 'dashed', 'a', 'ok'],
     ],
   );
+  // editing the arrow replaces the alias whole
+  assert.equal(set('m1', 'arrow', '..>', 'sequence s {\n  a ->> b: hi\n}\n'), 'sequence s {\n  a ..> b: hi\n}\n');
 });

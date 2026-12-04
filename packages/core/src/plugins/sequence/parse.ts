@@ -40,11 +40,36 @@ export interface Seq {
 export const ID: string = String.raw`[\p{L}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?`;
 /** the part names rows take, see stepParts */
 export const ROW_ID: RegExp = /^(?:m|note|d)\d+$/;
-/** a message arrow, a key of LINES; a doubled head (Mermaid's `->>`, `-->>`) reads as a single one */
-const ARROW = String.raw`(?:-->|->|\.\.>|=>)`;
-export const MSG_RE: RegExp = new RegExp(String.raw`^(${ID})\s*(${ARROW})>?\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
+/**
+ * message arrows and the line each draws; the first arrow of a line is the one
+ * the editor offers, the rest are aliases (Mermaid's `->>` and `-->>`)
+ */
+export const LINES: {
+  readonly '->': 'solid';
+  readonly '-->': 'dashed';
+  readonly '..>': 'dotted';
+  readonly '=>': 'thick';
+  readonly '->>': 'solid';
+  readonly '-->>': 'dashed';
+} = {
+  '->': 'solid',
+  '-->': 'dashed',
+  '..>': 'dotted',
+  '=>': 'thick',
+  '->>': 'solid',
+  '-->>': 'dashed',
+} as const;
+/** any key of LINES, longest first */
+const ARROW = Object.keys(LINES)
+  .sort((a, b) => b.length - a.length)
+  .map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+export const MSG_RE: RegExp = new RegExp(String.raw`^(${ID})\s*(${ARROW})\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
 /** `a -> b [red]: hi`: props before the colon, which messages do not take */
-const MSG_PROPS_RE: RegExp = new RegExp(String.raw`^(${ID}\s*${ARROW}>?\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`, 'u');
+const MSG_PROPS_RE: RegExp = new RegExp(
+  String.raw`^(${ID}\s*(?:${ARROW})\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`,
+  'u',
+);
 /** one entry of `participant a "A" [red], b "B"` */
 const ITEM: string = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
 /** `participant a "A"` declares one; `participant a, b, c` lists several and fixes the order */
@@ -63,18 +88,6 @@ const isTail = (p: Props): boolean => {
   return keys.length > 0 && keys.every((k) => TAIL_KEYS.includes(k)) && (!p.color || isColor(p.color));
 };
 export const splitTail = (text: string): [string, Props] => splitTrailingProps(text, isTail);
-
-export const LINES: {
-  readonly '->': 'solid';
-  readonly '-->': 'dashed';
-  readonly '..>': 'dotted';
-  readonly '=>': 'thick';
-} = {
-  '->': 'solid',
-  '-->': 'dashed',
-  '..>': 'dotted',
-  '=>': 'thick',
-} as const;
 
 export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Seq {
   const parts: Part[] = [];

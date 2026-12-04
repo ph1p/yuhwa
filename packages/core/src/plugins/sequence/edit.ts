@@ -27,7 +27,10 @@ import {
   type Step,
 } from './parse.ts';
 
-const ARROWS = Object.keys(LINES) as readonly string[];
+/** one arrow per line style: the first key of LINES, not its aliases */
+const ARROWS: readonly string[] = Object.keys(LINES).filter(
+  (a, i, keys) => keys.findIndex((b) => LINES[b as keyof typeof LINES] === LINES[a as keyof typeof LINES]) === i,
+);
 const TYPES = ['participant', 'actor'] as const;
 const MSG_D = new RegExp(MSG_RE.source, 'ud');
 const NOTE_D = new RegExp(NOTE_RE.source, 'ud');
