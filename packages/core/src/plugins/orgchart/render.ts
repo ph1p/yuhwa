@@ -3,9 +3,10 @@
  * axes, `u` across siblings and `v` down the levels, then mapped to x/y by
  * the direction: `down` keeps them, `right` swaps them.
  */
-import type { Box, PanelCtx, Theme } from '../../plugin.ts';
+import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, tspans } from '../../plugin.ts';
 import { chipColors, ellipsize, maxOf } from '../shared.ts';
+import { type Drop, droppedAt, dropOf } from './drop.ts';
 import { initials, type Org, type Person } from './parse.ts';
 
 /** a card, placed: its centre in u/v */
@@ -314,6 +315,15 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
   const av = org.avatars ? fs * 2.3 : 0;
   const avGap = org.avatars ? fs * 0.6 : 0;
   const rfs = fs * 0.85;
+  // a card being dragged (its offset in ctx.offsets) previews where it lands
+  const drags = new Map<Person, Drop>();
+  for (const p of org.all) {
+    const o = ctx.offsets[p.id];
+    const to = o && dropOf(org, G, p, o);
+    if (to) {
+      drags.set(p, to);
+    }
+  }
   org.all.forEach((p, k) => {
     const c = cards.get(p);
     if (!c) {
@@ -325,7 +335,7 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
     const col = colors(p, T);
     const ink = nodeInk(T, col.text, col.stroke);
     const parts = [
-      `<g data-part="${esc(p.id)}">`,
+      `<g data-part="${esc(p.id)}"${drags.has(p) ? ' opacity="0.45"' : ''}>`,
       `<rect x="${f(x)}" y="${f(y)}" width="${f(cw)}" height="${f(ch)}" rx="${f(rx)}" fill="${col.fill}" stroke="${col.stroke}" stroke-width="${f(T.strokeWidth || 1.5)}"${p.dashed ? ' stroke-dasharray="5 3"' : ''}/>`,
     ];
     let tx = x + pad;
@@ -350,7 +360,53 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
     parts.push('</g>');
     out.push(parts.join(''));
   });
+  for (const [p, to] of drags) {
+    out.push(preview(org, G, p, to, ctx.offsets[p.id], T, rx));
+  }
   out.push('</g>');
+  return out.join('');
+}
+
+/**
+ * the preview of a drop in progress: the target card ringed (or the slot
+ * among the siblings marked) and a ghost of the card where it is dropped.
+ * Only a drop that changes something gets one, so an offset left in the
+ * layout that lands nowhere draws nothing.
+ */
+function preview(org: Org, G: Geometry, p: Person, to: Drop, offset: Point, T: Theme, rx: number): string {
+  const { bu, bv, cw, ch, fs } = G;
+  const right = org.direction === 'right';
+  const xy = (u: number, v: number) => (right ? [v, u] : [u, v]);
+  const accent = T.accent;
+  const out: string[] = ['<g data-preview="drop" pointer-events="none">'];
+  const ring = (q: Person, dashed: boolean) => {
+    const c = G.cards.get(q)!;
+    const [cx, cy] = xy(c.u, c.v);
+    const pad = fs * 0.25;
+    return `<rect x="${f(cx - cw / 2 - pad)}" y="${f(cy - ch / 2 - pad)}" width="${f(cw + pad * 2)}" height="${f(ch + pad * 2)}" rx="${f(rx + pad)}" fill="none" stroke="${accent}" stroke-width="2.5"${dashed ? ' stroke-dasharray="6 4"' : ''}/>`;
+  };
+  if (to.type === 'boss') {
+    out.push(ring(to.boss, false));
+  } else if (to.swap) {
+    out.push(ring(to.swap, true));
+  } else {
+    // a bar across the slot, as long as a card is deep
+    const half = (to.across === 'v' ? bv : bu) / 2;
+    const [a, b] =
+      to.across === 'v'
+        ? [xy(to.mark.u, to.mark.v - half), xy(to.mark.u, to.mark.v + half)]
+        : [xy(to.mark.u - half, to.mark.v), xy(to.mark.u + half, to.mark.v)];
+    out.push(
+      `<path d="M${f(a[0])},${f(a[1])}L${f(b[0])},${f(b[1])}" stroke="${accent}" stroke-width="3" stroke-linecap="round"/>`,
+    );
+  }
+  const at = droppedAt(org, G, p, offset);
+  const [gx, gy] = xy(at.u, at.v);
+  out.push(
+    `<rect x="${f(gx - cw / 2)}" y="${f(gy - ch / 2)}" width="${f(cw)}" height="${f(ch)}" rx="${f(rx)}" fill="${accent}" fill-opacity="0.12" stroke="${accent}" stroke-width="1.5" stroke-dasharray="5 3"/>`,
+    `<text x="${f(gx)}" y="${f(gy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" font-weight="700" fill="${accent}">${esc(G.name[org.all.indexOf(p)])}</text>`,
+    '</g>',
+  );
   return out.join('');
 }
 

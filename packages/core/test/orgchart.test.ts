@@ -278,19 +278,98 @@ test("orgchart: dropping a card on another makes it that person's report", () =>
     '    Barbara [role: CFO]',
     '    Ken',
   ]);
-  // refused: onto itself, onto anyone under it, into empty space, or back into its own place
-  assert.equal(dropOf(SRC, 'grace-hopper').onto('grace-hopper'), null);
+  // no move: onto itself, onto anyone under it, into empty space, or back into its own place
+  const body = bodyOf(SRC);
+  assert.deepEqual(dropOf(SRC, 'grace-hopper').onto('grace-hopper'), body);
   const self = dropOf(SRC, 'barbara');
-  assert.equal(self.h.editPosition!(self.body, { x: self.g.bu * 0.6, y: 0 }), null);
-  assert.equal(dropOf(SRC, 'grace-hopper').onto('ken'), null);
+  assert.deepEqual(self.h.editPosition!(self.body, { x: self.g.bu * 0.6, y: 0 }), body);
+  assert.deepEqual(dropOf(SRC, 'grace-hopper').onto('ken'), body);
   const far = dropOf(SRC, 'ken');
-  assert.equal(far.h.editPosition!(far.body, { x: 0, y: 2000 }), null);
+  assert.deepEqual(far.h.editPosition!(far.body, { x: 0, y: 2000 }), body);
+  // a person the body no longer has is refused
+  assert.equal(far.h.editPosition!(['  Someone else'], { x: 0, y: 2000 }), null);
   // the drop is written into the source and the layout entry goes
   const src = 'orgchart o {\n  A\n    B\n  C\n}\n';
   const c = dropOf(src, 'c');
   const b = c.centre('b');
   const moved = src + `layout {\n  o:c ${b.x - c.h.x} ${b.y - c.h.y}\n}\n`;
   assert.equal(writePanelDrag(moved, parse(moved), 'o', c.h), 'orgchart o {\n  A\n    B\n      C\n}\n');
+  // a drop that changes nothing leaves the body and takes the layout entry away
+  const nowhere = src + `layout {\n  o:c 0 2000\n}\n`;
+  assert.equal(writePanelDrag(nowhere, parse(nowhere), 'o', c.h), src);
+});
+
+test('orgchart: an assistant dropped on a sibling assistant takes its place', () => {
+  const src = 'orgchart o {\n  Boss\n    A1 [assistant]\n    R\n    A2 [assistant]\n    A3 [assistant]\n  Other\n}\n';
+  // down the list: A1 goes after A2
+  assert.deepEqual(dropOf(src, 'a1').onto('a2'), [
+    '  Boss',
+    '    R',
+    '    A2 [assistant]',
+    '    A1 [assistant]',
+    '    A3 [assistant]',
+    '  Other',
+  ]);
+  // up the list: A3 goes before A1
+  assert.deepEqual(dropOf(src, 'a3').onto('a1'), [
+    '  Boss',
+    '    A3 [assistant]',
+    '    A1 [assistant]',
+    '    R',
+    '    A2 [assistant]',
+    '  Other',
+  ]);
+  // onto any other card it becomes that person's assistant, keeping [assistant]
+  assert.deepEqual(dropOf(src, 'a2').onto('other'), [
+    '  Boss',
+    '    A1 [assistant]',
+    '    R',
+    '    A3 [assistant]',
+    '  Other',
+    '    A2 [assistant]',
+  ]);
+  // a regular report dropped on an assistant still becomes its report
+  assert.deepEqual(dropOf(src, 'r').onto('a1'), [
+    '  Boss',
+    '    A1 [assistant]',
+    '      R',
+    '    A2 [assistant]',
+    '    A3 [assistant]',
+    '  Other',
+  ]);
+});
+
+test('orgchart: a card being dragged previews where it lands', () => {
+  const src = 'orgchart o {\n  Boss\n    A\n    B\n  Other\n}\n';
+  const svgWith = (layout: string) => render(src + `layout {\n${layout}\n}\n`).svg;
+  const d = dropOf(src, 'a');
+  const other = d.centre('other');
+  // onto a card: the target is ringed, the card dimmed and a ghost drawn
+  const onto = svgWith(`  o:a ${other.x - d.h.x} ${other.y - d.h.y}`);
+  assert.match(onto, /data-preview="drop"/);
+  assert.match(onto, /data-part="a" opacity="0.45"/);
+  assert.equal((onto.match(/stroke-dasharray="6 4"/g) ?? []).length, 0);
+  // beside a sibling: a bar marks the slot
+  const past = d.centre('b').x + d.g.bu * 0.8;
+  const slot = svgWith(`  o:a ${past - d.h.x} 0`);
+  assert.match(slot, /data-preview="drop"[^]*stroke-linecap="round"/);
+  // an assistant onto a sibling assistant: a dashed ring on the place it takes
+  const pair = 'orgchart o {\n  Boss\n    X [assistant]\n    Y [assistant]\n}\n';
+  const p = dropOf(pair, 'x');
+  const y = p.centre('y');
+  const swap = render(pair + `layout {\n  o:x ${y.x - p.h.x} ${y.y - p.h.y}\n}\n`).svg;
+  assert.match(swap, /data-preview="drop"[^]*stroke-dasharray="6 4"/);
+  // a drop that changes nothing draws no preview, so a stale offset shows nothing
+  for (const layout of ['  o:a 0 2000', '  o:a 3 0']) {
+    const svg = svgWith(layout);
+    assert.doesNotMatch(svg, /data-preview/);
+    assert.doesNotMatch(svg, /opacity="0.45"/);
+  }
+  // the measured size ignores the drag
+  assert.equal(
+    svgWith(`  o:a ${other.x - d.h.x} ${other.y - d.h.y}`).match(/viewBox="[^"]*"/)![0],
+    render(src).svg.match(/viewBox="[^"]*"/)![0],
+  );
 });
 
 test('orgchart: dropping a card between its siblings reorders them', () => {

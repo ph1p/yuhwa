@@ -61,8 +61,17 @@ Every card is also a handle. Drag a card:
 - between its siblings in the same row (or the same stacked column), and it
   moves to that place, again with everyone under it.
 
+Assistants move the same way, with one difference. Drop an assistant onto
+another assistant of the same manager, and it takes that place in the list.
+Drop it onto any other card, and it becomes that person's assistant. It
+keeps `[assistant]`.
+
+While you drag, the chart shows where the card will land. A ghost of the
+card follows the pointer. The new manager gets a ring, or a bar marks the
+slot among the siblings.
+
 The drop is written into the text, so no layout entry stays behind. A drop
-anywhere else is ignored.
+anywhere else changes nothing and leaves the text as it was.
 
 The panel also has a `size` handle at its bottom-right corner.
 `eng:size 80 40` spreads the cards 80 wider and 40 taller.

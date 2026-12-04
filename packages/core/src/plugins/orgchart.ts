@@ -27,11 +27,14 @@
  * Draggable parts: `size DX DY` (`layout { eng:size 80 40 }`) spreads the
  * cards apart, and every card is a handle. Dropped on another card, a person
  * becomes that person's report, with everyone under them; dropped beside
- * their siblings, they move to that place in the row. The drop is written
- * into the body, so no layout entry stays behind.
+ * their siblings, they move to that place in the row. An assistant dropped
+ * on a sibling assistant takes its place. While a card is dragged, the render
+ * previews the drop. The drop is written into the body, and a drop that
+ * changes nothing leaves the body as it was, so no layout entry stays behind.
  */
 import type { PanelHandle, PanelKind, Point, YuhwaPlugin } from '../plugin.ts';
 import { moveActions } from './shared.ts';
+import { dropOf } from './orgchart/drop.ts';
 import { editOrgchart, PERSON_FIELDS, reorder, reparent, reparse, siblingsOf } from './orgchart/edit.ts';
 import { AVATARS, DIRECTIONS, type Org, type Person, parseOrgchart } from './orgchart/parse.ts';
 import { type Geometry, geometry, orgText, renderOrgchart } from './orgchart/render.ts';
@@ -44,7 +47,7 @@ export const orgchartKind: PanelKind<Org> = {
   guide:
     'one person per line; indentation is who reports to whom, and several top-level people are drawn side by side. Trailing props: `role: text` (a muted second line; quote it when it holds a comma), a colour, `assistant` (drawn beside the manager, not in the level below) and `dashed` (a vacancy or a contractor). A manager with more than `wrap` reports that have no reports of their own stacks them in a column (top-down only).',
   layoutParts:
-    '`size DX DY` spreads the cards apart; each person (`ada-lovelace`) is a handle: dropped on another card they become its report, dropped among their siblings they move to that place',
+    '`size DX DY` spreads the cards apart; each person (`ada-lovelace`) is a handle: dropped on another card they become its report, dropped among their siblings they move to that place; an assistant dropped on a sibling assistant takes its place',
   syntax: 'orgchart id "Title" { Ada [role: CEO]\\n  Grace [role: CTO, blue]\\n    Linus\\n  Alan [assistant] }',
   options: { wrap: 'number', direction: [...DIRECTIONS], avatars: [...AVATARS] },
   help: {
@@ -100,50 +103,18 @@ export const orgchartKind: PanelKind<Org> = {
 };
 
 /**
- * the body after `p`'s card is dropped `offset` away from where it is drawn:
- * onto another card it becomes that person's report, beside its siblings it
- * moves among them; null anywhere else, or onto itself or anyone under it
+ * the body after `p`'s card is dropped `offset` away from where it is drawn
+ * (see `dropOf`). A drop that changes nothing gives the body back as it is,
+ * so the layout entry the drag made goes too; null only when `p` is gone.
  */
 function drop(body: string[], org: Org, g: Geometry, p: Person, offset: Point): string[] | null {
   const now = reparse(body);
   if (!now.all.some((x) => x.id === p.id)) {
     return null;
   }
-  const right = org.direction === 'right';
-  const from = g.cards.get(p)!;
-  const u = from.u + (right ? offset.y : offset.x);
-  const v = from.v + (right ? offset.x : offset.y);
-  const on = (c: { u: number; v: number }) => Math.abs(u - c.u) <= g.bu / 2 && Math.abs(v - c.v) <= g.bv / 2;
-  if (on(from)) {
-    return null;
-  }
-  for (const c of g.cards.values()) {
-    if (c.p !== p && on(c)) {
-      return reparent(body, now, p.id, c.p.id);
-    }
-  }
-  if (p.assistant) {
-    return null;
-  }
-  // a stack runs down a column, a row (or the top level) across
-  const stack = g.groups.find((x) => x.stack.includes(p))?.stack;
-  const row = stack ?? siblingsOf(org, p).filter((x) => !x.assistant);
-  const [along, across] = stack ? [v, u] : [u, v];
-  const at = (x: Person) => (stack ? g.cards.get(x)!.v : g.cards.get(x)!.u);
-  const off = stack ? from.u : from.v;
-  if (Math.abs(across - off) > (stack ? g.bu : g.bv) / 2) {
-    return null;
-  }
-  // the place among the siblings, counted in the whole list (assistants included)
-  const all = siblingsOf(org, p).filter((x) => x !== p);
-  const before = row.filter((x) => x !== p && at(x) < along);
-  const k = before.length ? all.indexOf(before[before.length - 1]) + 1 : all.indexOf(row.find((x) => x !== p)!);
-  // the same place in the row is no move
-  const was = row.filter((x) => x !== p && at(x) < at(p));
-  if (k < 0 || (was.length === before.length && was.every((x, i) => x === before[i]))) {
-    return null;
-  }
-  return reorder(body, now, p.id, k);
+  const to = dropOf(org, g, p, offset);
+  const out = !to ? null : to.type === 'boss' ? reparent(body, now, p.id, to.boss.id) : reorder(body, now, p.id, to.k);
+  return out ?? body;
 }
 
 export const orgchart: YuhwaPlugin = {
