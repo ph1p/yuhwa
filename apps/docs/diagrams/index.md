@@ -11,7 +11,7 @@ side (see [Combining diagrams](../guide/panels)).
 | [Swimlane](./swimlane)   | none       | who does which step: teams, roles or systems in lanes      |
 | [Sequence](./sequence)   | `sequence` | who talks to whom, in what order                           |
 | [Timeline](./timeline)   | `timeline` | roadmaps, release history, the hours of an incident        |
-| [Chart](./chart)         | `chart`    | bar, column, line, pie and donut charts                    |
+| [Chart](./chart)         | `chart`    | bar, line, area, pie, funnel, waterfall, heatmap, scatter  |
 | [Git](./git)             | `git`      | branches, merges, tags and cherry-picks                    |
 | [Mind map](./mindmap)    | `mindmap`  | ideas, outlines, org charts                                |
 | [Tree view](./treeview)  | `treeview` | file trees, folder layouts, a pull request's changed files |

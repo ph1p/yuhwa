@@ -1,0 +1,303 @@
+/** Chart edits: the parts an editor lists and the body changes it asks for. */
+import type { PanelOption, PanelPart, PartChange, PartEdit } from '../plugin.ts';
+import { onlyColor, quote, setLineProp, splitTrailingProps } from '../plugin.ts';
+import { freshText } from './mindmap/outline.ts';
+import {
+  AXES_RE,
+  CHART_TYPES,
+  type ChartData,
+  HEAD_RE,
+  isSeries,
+  ITEM_RE,
+  NUM_RE,
+  parseChart,
+  SERIES_RE,
+  type SeriesChart,
+  splitLabels,
+} from './chart.ts';
+
+const padOf = (line: string) => line.match(/^\s*/)![0];
+const itemId = (k: number) => `i${k + 1}`;
+
+/** an axis label as an `axes:` line writes it */
+const axisTok = (s: string) => (/[,"]/.test(s) || s !== s.trim() ? quote(s) : s);
+
+/** the field key of each axis: its label, or `axis N` when that is taken */
+function axisKeys(axes: string[]): string[] {
+  const seen = new Set(['text', 'color']);
+  return axes.map((a, j) => {
+    const key = a && !seen.has(a) ? a : `axis ${j + 1}`;
+    seen.add(key);
+    return key;
+  });
+}
+
+/** the field key of each value of a series line */
+const valueKeys = (c: SeriesChart): string[] => CHART_TYPES[c.type].values?.keys ?? axisKeys(c.axes);
+
+/** the chart's parts: series charts list their axes first, then every item or series */
+export function chartParts(c: ChartData): PanelPart[] {
+  const out: PanelPart[] = [];
+  const keys = isSeries(c) ? valueKeys(c) : [];
+  if (isSeries(c)) {
+    out.push({
+      id: 'axes',
+      label: `axes: ${c.axes.join(', ')}`,
+      kind: 'axes',
+      color: false,
+      fields: { axes: 'text' },
+      values: { axes: c.axes.map(axisTok).join(', ') },
+    });
+  }
+  const n = c.items.length;
+  c.items.forEach((it, k) => {
+    const fields: Record<string, PanelOption> = { text: 'text' };
+    const values: Record<string, string> = { text: it.label };
+    if ('values' in it) {
+      keys.forEach((key, j) => {
+        fields[key] = 'number';
+        values[key] = it.values[j] === undefined ? '' : String(it.values[j]);
+      });
+    } else if (c.type === 'waterfall') {
+      // `=` draws the running total
+      fields.value = 'text';
+      values.value = it.total ? '=' : String(it.value);
+    } else {
+      fields.value = 'number';
+      values.value = String(it.value);
+    }
+    out.push({
+      id: itemId(k),
+      label: it.label,
+      kind: (isSeries(c) && CHART_TYPES[c.type].part) || 'item',
+      tone: it.tone,
+      fields,
+      values,
+      actions: [...(k > 0 ? ['up' as const] : []), ...(k < n - 1 ? ['down' as const] : []), 'remove'],
+    });
+  });
+  return out;
+}
+
+const INDICES = new Map<RegExp, RegExp>();
+
+/** `re` with match indices (the `d` flag), compiled once */
+function withIndices(re: RegExp): RegExp {
+  let d = INDICES.get(re);
+  if (!d) {
+    d = new RegExp(re.source, `${re.flags}d`);
+    INDICES.set(re, d);
+  }
+  return d;
+}
+
+/**
+ * line `raw` with match groups of `re` replaced, matched on its text before
+ * any trailing `[color]` as the parser reads it; null when it does not match
+ */
+function rewrite(raw: string, re: RegExp, subs: Record<number, string>): string | null {
+  const t = raw.trim();
+  const [core] = splitTrailingProps(t, onlyColor);
+  const m = withIndices(re).exec(core);
+  if (!m?.indices) {
+    return null;
+  }
+  let out = core;
+  const at = Object.entries(subs)
+    .map(([g, v]) => [m.indices![Number(g)], v] as const)
+    .filter((x): x is readonly [[number, number], string] => !!x[0])
+    .sort((a, b) => b[0][0] - a[0][0]);
+  for (const [[a, b], v] of at) {
+    out = out.slice(0, a) + v + out.slice(b);
+  }
+  return padOf(raw) + out + t.slice(core.length);
+}
+
+/** the chart `body` reads as, and how many warnings it reads with */
+function reread(body: string[], c: ChartData): [ChartData, number] {
+  let warned = 0;
+  return [parseChart(body, { type: c.type }, () => warned++), warned];
+}
+
+/**
+ * the change from `before` to `body`, with the id of the item now on body
+ * line `line`; null when it reads back wrong: another shape, more warnings
+ * than `before` had, or `check` failing
+ */
+function done(
+  before: string[],
+  body: string[],
+  c: ChartData,
+  line?: number,
+  check?: (now: ChartData) => boolean,
+): PartChange | null {
+  const [now, warned] = reread(body, c);
+  if (isSeries(now) !== isSeries(c) || warned > reread(before, c)[1] || (check && !check(now))) {
+    return null;
+  }
+  if (line === undefined) {
+    return { body };
+  }
+  const k = now.items.findIndex((it) => it.line === line);
+  return k < 0 ? null : { body, id: itemId(k) };
+}
+
+/** a new label not yet in the chart */
+const freshLabel = (c: ChartData, base: string) =>
+  freshText(
+    c.items.map((it) => it.label),
+    base,
+  );
+
+/** rewrite the `axes:` line, carrying each series' values over by axis name */
+function setAxes(body: string[], c: ChartData, value: string | null): PartChange | null {
+  if (!isSeries(c)) {
+    return null;
+  }
+  const axes = splitLabels(value ?? '').filter(Boolean);
+  const at = body.findIndex((l) => AXES_RE.test(l.trim()));
+  const first = c.items[0]?.line ?? body.length;
+  const out = [...body];
+  const same = (now: ChartData) => isSeries(now) && now.axes.join('\n') === axes.join('\n');
+  if (!axes.length) {
+    // only a chart whose axes title its values may drop them
+    if (!CHART_TYPES[c.type].values) {
+      return null;
+    }
+    if (at >= 0) {
+      out.splice(at, 1);
+    }
+    return done(body, out, c, undefined, same);
+  }
+  const line = `axes: ${value!.trim()}`;
+  if (at >= 0) {
+    out[at] = padOf(body[at]) + line;
+  } else {
+    out.splice(first, 0, padOf(body[first] ?? '') + line);
+  }
+  if (CHART_TYPES[c.type].values) {
+    return done(body, out, c, undefined, same);
+  }
+  const shift = at < 0 ? 1 : 0;
+  for (const s of c.items) {
+    // with no axes line before, the values keep their places
+    const vals = axes.map((a, k) => {
+      const j = at < 0 ? k : c.axes.indexOf(a);
+      return s.values[j] ?? 0;
+    });
+    const i = s.line + (s.line >= first ? shift : 0);
+    const next = rewrite(out[i], SERIES_RE, { 3: vals.join(', ') });
+    if (next === null) {
+      return null;
+    }
+    out[i] = next;
+  }
+  return done(body, out, c, undefined, same);
+}
+
+/** set one field of item `k` */
+function setField(body: string[], c: ChartData, k: number, key: string, raw: string | null): PartChange | null {
+  const it = c.items[k];
+  const value = raw?.trim() || null;
+  if (key === 'color') {
+    const out = [...body];
+    out[it.line] = setLineProp(body[it.line], HEAD_RE, 'color', value, onlyColor);
+    return done(body, out, c, it.line);
+  }
+  if (key === 'text') {
+    if (!value) {
+      return null;
+    }
+    const re = 'values' in it ? SERIES_RE : ITEM_RE;
+    // the bare label first; quoted when it would read back as something else
+    for (const tok of [value, quote(value)]) {
+      const line = rewrite(body[it.line], re, { 1: tok });
+      const out = line === null ? null : body.map((l, i) => (i === it.line ? line : l));
+      const r = out && done(body, out, c, it.line, (now) => now.items[k]?.label === value);
+      if (r) {
+        return r;
+      }
+    }
+    return null;
+  }
+  // a value past the ones a line needs (a scatter point's size) drops when cleared
+  const vals = isSeries(c) ? CHART_TYPES[c.type].values : undefined;
+  const j = isSeries(c) ? valueKeys(c).indexOf(key) : -1;
+  const drop = !!vals && !value && j >= vals.min;
+  // range and `=` (waterfall only) are the parser's to judge
+  if (!drop && !(value && (NUM_RE.test(value) || value === '='))) {
+    return null;
+  }
+  let line: string | null;
+  if ('values' in it) {
+    if (j < 0 || j > it.values.length) {
+      return null;
+    }
+    const next = it.values.map(String);
+    if (drop) {
+      next.length = j;
+    } else {
+      next[j] = value!;
+    }
+    line = rewrite(body[it.line], SERIES_RE, { 3: next.join(', ') });
+  } else if (key === 'value') {
+    line = rewrite(body[it.line], ITEM_RE, { 3: value! });
+  } else {
+    return null;
+  }
+  return line === null
+    ? null
+    : done(
+        body,
+        body.map((l, i) => (i === it.line ? line : l)),
+        c,
+        it.line,
+      );
+}
+
+export function editChart(body: string[], edit: PartEdit, c: ChartData): PartChange | null {
+  if (edit.op === 'add') {
+    if (edit.id !== undefined) {
+      return null;
+    }
+    const last = c.items.at(-1)?.line ?? (isSeries(c) ? body.findIndex((l) => AXES_RE.test(l.trim())) : -1);
+    const where = last < 0 ? body.length : last + 1;
+    const pad = last < 0 ? '' : padOf(body[last]);
+    const info = CHART_TYPES[c.type];
+    const zeros = isSeries(c) ? (info.values?.min ?? (c.axes.length || info.minAxes || 1)) : 0;
+    const line = isSeries(c)
+      ? `${freshLabel(c, `New ${info.part}`)}: ${Array.from({ length: zeros }, () => 0).join(', ')}`
+      : `${freshLabel(c, 'New item')}: 10`;
+    const out = [...body];
+    out.splice(where, 0, pad + line);
+    return done(body, out, c, where);
+  }
+  if (edit.id === 'axes') {
+    return edit.op === 'set' && edit.key === 'axes' ? setAxes(body, c, edit.value) : null;
+  }
+  const k = /^i\d+$/.test(edit.id) ? Number(edit.id.slice(1)) - 1 : -1;
+  const it = c.items[k];
+  if (!it) {
+    return null;
+  }
+  switch (edit.op) {
+    case 'set':
+      return setField(body, c, k, edit.key, edit.value);
+    case 'up':
+    case 'down': {
+      const other = c.items[edit.op === 'up' ? k - 1 : k + 1];
+      if (!other) {
+        return null;
+      }
+      const out = [...body];
+      out[it.line] = body[other.line];
+      out[other.line] = body[it.line];
+      return done(body, out, c, other.line);
+    }
+    case 'remove': {
+      const out = [...body];
+      out.splice(it.line, 1);
+      return done(body, out, c);
+    }
+  }
+}

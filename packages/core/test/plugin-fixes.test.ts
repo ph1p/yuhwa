@@ -65,7 +65,7 @@ test('spark survives values whose range overflows and draws a single value', () 
 test('chart and card rows take 200k values without overflowing the stack', () => {
   const n = 200_000;
   const values = Array.from({ length: n }, (_, i) => i % 97);
-  const data = { type: 'column' as const, items: values.map((value, i) => ({ label: `i${i}`, value })) };
+  const data = { type: 'column' as const, items: values.map((value, i) => ({ label: `i${i}`, value, line: i })) };
   const ctx = ctxOf();
   const m = chartKind.measure(data, ctx);
   assert.ok(Number.isFinite(m.w) && Number.isFinite(m.h));

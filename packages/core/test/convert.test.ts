@@ -229,6 +229,21 @@ timeline
   line [5000, 6000, 7500]`);
   assert.equal(xy.d.panels[0].kind, 'chart');
   assert.match(xy.source, /jan/);
+  // bars and lines stay apart
+  assert.equal(xy.d.panels.length, 2);
+
+  // series of one type share a chart under an axes line
+  const multi = convert(`xychart-beta
+  x-axis [jan, feb, mar]
+  bar "North" [1, 2, 3]
+  bar [4, 5]`);
+  assert.equal(multi.d.panels.length, 1);
+  assert.match(multi.source, /type: column/);
+  assert.match(multi.source, /axes: jan, feb, mar\n\s+North: 1, 2, 3\n\s+Series 2: 4, 5, 0\n/);
+  assert.deepEqual(
+    multi.d.diagnostics.filter((x) => x.severity === 'error'),
+    [],
+  );
 
   const j = convert('journey\n  title Day\n  section Work\n    Make tea: 5: Me\n    Do work: 1: Me, Cat\n');
   assert.ok(j.d.panels.length >= 1);

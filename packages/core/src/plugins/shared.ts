@@ -92,6 +92,17 @@ export function ellipsize(text: string, fits: (cut: string) => boolean, min = 1)
   return best;
 }
 
+/** the smallest value, or `init` when none is smaller; a loop, like maxOf */
+export function minOf(values: Iterable<number>, init: number): number {
+  let m = init;
+  for (const v of values) {
+    if (v < m) {
+      m = v;
+    }
+  }
+  return m;
+}
+
 /** the largest value, or `init` when none is larger; a loop, since a spread overflows the stack on long lists */
 export function maxOf(values: Iterable<number>, init: number): number {
   let m = init;

@@ -72,6 +72,59 @@ export const SNIPPETS: Snippet[] = [
 }`,
   },
   {
+    label: 'Grouped columns',
+    group: 'Panels',
+    id: 'sales',
+    text: `chart {id} "Sales by quarter" [type: column, unit: k] {
+  axes: Q1, Q2, Q3, Q4
+  North: 12, 15, 18, 21
+  South: 8, 9, 14, 11
+}`,
+  },
+  {
+    label: 'Funnel',
+    group: 'Panels',
+    id: 'funnel',
+    text: `chart {id} "Pipeline" [type: funnel] {
+  Visits: 1000
+  Signups: 400
+  Trials: 180
+  Paid: 50
+}`,
+  },
+  {
+    label: 'Waterfall',
+    group: 'Panels',
+    id: 'cash',
+    text: `chart {id} "Cash" [type: waterfall, unit: k] {
+  Start: 100
+  Sales: 30
+  Costs: -45
+  End: =
+}`,
+  },
+  {
+    label: 'Heatmap',
+    group: 'Panels',
+    id: 'load',
+    text: `chart {id} "Load" [type: heatmap] {
+  axes: Mon, Tue, Wed, Thu, Fri
+  Morning: 1, 5, 9, 3, 2
+  Evening: 2, 0, 4, 10, 1
+}`,
+  },
+  {
+    label: 'Scatter',
+    group: 'Panels',
+    id: 'options',
+    text: `chart {id} "Options" [type: scatter] {
+  axes: Cost, Value
+  A: 1, 5
+  B: 3, 2, 10
+  C: 4, 4
+}`,
+  },
+  {
     label: 'Git branches',
     group: 'Panels',
     id: 'git',

@@ -84,7 +84,7 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 | -------------------------------------- | -------------------------------------------- |
 | `sequence id "Title" { ... }`          | sequence diagram                             |
 | `timeline id "Title" { ... }`          | timeline                                     |
-| `chart id "Title" [type: pie] { ... }` | bar, column, line, pie or donut chart        |
+| `chart id "Title" [type: pie] { ... }` | bar, line, pie, funnel, heatmap, … chart     |
 | `git id "Title" { ... }`               | git history                                  |
 | `gantt id "Title" { ... }`             | gantt chart: tasks, dependencies, milestones |
 | `quadrant id "Title" { ... }`          | 2x2 matrix with points                       |

@@ -1,5 +1,5 @@
 /** Mermaid pie, xychart and quadrantChart to yuhwa chart and quadrant panels. */
-import { type Converter, type Ctx, type Line, oneLine, panel, panelId, splitList, titleOf } from '../util.ts';
+import { type Converter, type Ctx, type Line, oneLine, panel, panelId, quoteIf, splitList, titleOf } from '../util.ts';
 import { attrs, chartLabel, readStatements, type TitleState } from './common.ts';
 
 // ---------------------------------------------------------------- pie
@@ -29,28 +29,45 @@ export const pie: Converter = (lines, ctx) => {
 // ---------------------------------------------------------------- xychart
 
 const X_AXIS_RE = /^x-axis\b\s*(?:"[^"]*"|[^\s[]+)?\s*(.*)$/;
-const SERIES_RE = /^(bar|line)\b\s*(?:"[^"]*")?\s*(\[.*\])\s*$/;
+const SERIES_RE = /^(bar|line)\b\s*(?:"([^"]*)")?\s*(\[.*\])\s*$/;
 
 interface Series {
   type: 'bar' | 'line';
+  name?: string;
   values: string[];
   line: number;
 }
 
-/** one chart panel per series, since a yuhwa chart plots one series */
+const axisLabel = (s: string): string => quoteIf(s, /[,[\]:"]/);
+
+/**
+ * Series of one type become one multi-series chart under an `axes:` line;
+ * a mix of bars and lines becomes one chart per series, since a yuhwa
+ * chart has a single type.
+ */
 function seriesCharts(series: Series[], categories: string[], horizontal: boolean, title?: string): string[] {
   const base = panelId(title, 'xy');
   if (!series.length) {
     return panel('chart', base, title, ['type: column'], []);
   }
+  const typeOf = (s: Series) => (s.type === 'line' ? 'line' : horizontal ? 'bar' : 'column');
+  const category = (i: number) => categories[i] ?? String(i + 1);
+  if (series.length > 1 && series.every((s) => s.type === series[0].type)) {
+    const n = Math.max(...series.map((s) => s.values.length));
+    const body = [`axes: ${Array.from({ length: n }, (_, i) => axisLabel(category(i))).join(', ')}`];
+    series.forEach((s, k) => {
+      const values = Array.from({ length: n }, (_, i) => s.values[i] ?? '0');
+      body.push(`${chartLabel(s.name || `Series ${k + 1}`)}: ${values.join(', ')}`);
+    });
+    return panel('chart', base, title, [`type: ${typeOf(series[0])}`], body);
+  }
   const out: string[] = [];
   series.forEach((s, k) => {
-    const body = s.values.map((v, i) => `${chartLabel(categories[i] ?? String(i + 1))}: ${v}`);
-    const type = s.type === 'line' ? 'line' : horizontal ? 'bar' : 'column';
+    const body = s.values.map((v, i) => `${chartLabel(category(i))}: ${v}`);
     if (k) {
       out.push('');
     }
-    out.push(...panel('chart', k ? `${base}${k + 1}` : base, title, [`type: ${type}`], body));
+    out.push(...panel('chart', k ? `${base}${k + 1}` : base, title, [`type: ${typeOf(s)}`], body));
   });
   return out;
 }
@@ -76,12 +93,13 @@ export const xychart: Converter = (lines, ctx) => {
     }
     const s = l.text.match(SERIES_RE);
     if (s) {
-      series.push({ type: s[1] as Series['type'], values: splitList(s[2]), line: l.line });
+      series.push({ type: s[1] as Series['type'], name: s[2], values: splitList(s[3]), line: l.line });
     }
     return !!s;
   });
-  if (series.length > 1) {
-    ctx.warn(series[1].line, 'each xychart series becomes its own chart; yuhwa charts plot one series');
+  const mixed = series.find((s) => s.type !== series[0].type);
+  if (mixed) {
+    ctx.warn(mixed.line, 'bars and lines become separate charts; a yuhwa chart has one type');
   }
   return seriesCharts(series, categories, /\bhorizontal\b/.test(ctx.header), state.title);
 };
