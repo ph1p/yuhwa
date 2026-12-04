@@ -34,7 +34,8 @@ export function moveItem(body: string[], cv: Canvas, item: CItem, k: number): st
   return out;
 }
 
-export function editCanvas(body: string[], edit: PartEdit, cv: Canvas): PartChange | null {
+/** `index` places an item moved to another block (`set block`) among that block's items; at its end by default */
+export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: number): PartChange | null {
   const items = itemsOf(cv);
   const block = cv.blocks.find((b) => b.key === edit.id);
   const item = block ? undefined : items.find((x) => x.id === edit.id);
@@ -43,13 +44,16 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas): PartChan
   const itemPad = (b: CBlock) =>
     b.items.length ? padOf(body[b.items[0].line]) : (b.line !== undefined ? padOf(body[b.line]) : blockPad) + '  ';
   const word = (b: CBlock) => BLOCKS[cv.type].find((d) => d.key === b.key)!.aliases[0];
-  /** the body with a new line at the end of block `b` (its head added first when missing), and that line's index */
-  const append = (out: string[], b: CBlock, text: string, pad = itemPad(b)): [string[], number] => {
+  /**
+   * the body with a new line at index `k` among the items of block `b` (at its
+   * end by default; its head added first when missing), and that line's index
+   */
+  const append = (out: string[], b: CBlock, text: string, pad = itemPad(b), k = b.items.length): [string[], number] => {
     if (b.line === undefined) {
       out.push(blockPad + word(b), pad + text);
       return [out, out.length - 1];
     }
-    const at = (b.items.length ? b.items[b.items.length - 1].line : b.line) + 1;
+    const at = k < b.items.length ? b.items[Math.max(0, k)].line : (b.items.at(-1)?.line ?? b.line) + 1;
     out.splice(at, 0, pad + text);
     return [out, at];
   };
@@ -118,7 +122,7 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas): PartChan
         line: to.line === undefined ? undefined : shift(to.line),
         items: to.items.map((x) => ({ ...x, line: shift(x.line) })),
       };
-      const [next, i] = append(rest, moved, line, itemPad(to));
+      const [next, i] = append(rest, moved, line, itemPad(to), index ?? to.items.length);
       return at(next, i);
     }
     case 'up':

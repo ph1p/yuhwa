@@ -21,7 +21,8 @@
  * or none; by default a hint shows on an empty block or one with its own text.
  *
  * Draggable parts (`layout { lean:size 80 40 }`): `size DX DY` makes the
- * panel larger. Dragging a note into another block moves the item there;
+ * panel larger. Dragging a note into another block moves the item there, at
+ * the drop position;
  * dropping it elsewhere in its own block reorders the block's items.
  */
 import type { PanelHandle, PanelKind, PanelPart, YuhwaPlugin } from '../plugin.ts';
@@ -36,7 +37,7 @@ export const canvasKind: PanelKind<Canvas> = {
   guide:
     'A business model canvas, lean canvas or SWOT. `type: business` (default) has the blocks `key partners`, `key activities`, `key resources`, `value propositions`, `customer relationships`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: lean` has `problem`, `solution`, `key metrics`, `unique value proposition`, `unfair advantage`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: swot` has `strengths`, `weaknesses`, `opportunities`, `threats`. A block line (any case; short aliases such as `partners`, `activities`, `resources`, `value`, `uvp`, `relationships`, `segments`, `costs`, `revenue`, `metrics`, `advantage`) opens a block; the lines under it are its items, as `"Quoted text"`, plain text or `- bullets`, each with an optional `[color]`. `block [color]` tints a block, `block: text` replaces its hint. Missing blocks are drawn empty.',
   layoutParts:
-    '`size DX DY` grows the panel; dragging a note into another block moves the item there, within its block it reorders the items',
+    '`size DX DY` grows the panel; dragging a note into another block moves the item there at the drop position, within its block it reorders the items',
   syntax: 'canvas id "Title" [type: lean] { problem; - Slow onboarding; solution; "Guided setup" }',
   options: { type: TYPES, hints: HINTS },
   help: {
@@ -88,11 +89,10 @@ export const canvasKind: PanelKind<Canvas> = {
             return null;
           }
           if (to.block !== n.item.block) {
-            // the line count must stay, so a block not written yet is no target
-            const b = cv.blocks.find((x) => x.key === to.block);
-            return b?.line === undefined
-              ? null
-              : (editCanvas(body, { op: 'set', id: n.item.id, key: 'block', value: to.block }, cv)?.body ?? null);
+            // a block not written yet gets its header line
+            return (
+              editCanvas(body, { op: 'set', id: n.item.id, key: 'block', value: to.block }, cv, to.index)?.body ?? null
+            );
           }
           return moveItem(body, cv, n.item, to.index);
         },

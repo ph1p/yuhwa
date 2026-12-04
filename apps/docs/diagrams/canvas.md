@@ -90,10 +90,11 @@ shows every hint, and `hints: hide` none.
 A canvas has a `size` handle at its bottom-right corner. `bmc:size 80 40`
 makes it 80 wider and 40 taller.
 
-Each note has a handle at its centre. Dropping a note in another block moves
-its item to the end of that block; dropping it elsewhere in its own block
-moves the item to that place in the block's order. A block that is not
-written in the body yet takes items from the sidebar, not from a drag.
+Each note has a handle at its centre. Dropping a note moves its item to that
+place in the block under it, in its own block or another one. Dropped on a
+block not written in the body yet, the note adds that block's line too, unless
+a line of the body has a trailing comment: then the drop stays in the `layout`
+block.
 
 Blocks and items are parts: the editor can recolour them, edit a block's hint,
 add an item to a block, and edit, reorder, remove or move an item to another

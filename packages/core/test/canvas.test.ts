@@ -284,7 +284,17 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     'customer segments [teal]: Small agencies',
     '  - Freelancers',
   ]);
-  // into another written block: it goes to the end of that block
+  // into another written block: it lands where it is dropped
+  const before = slow.editPosition!(body, { x: guided.x - slow.x, y: guided.y - slow.y - 10 });
+  assert.deepEqual(before, [
+    'problem',
+    '  - Pricing unclear [red]',
+    'solution',
+    '  - Slow onboarding',
+    '  "Guided setup"',
+    'customer segments [teal]: Small agencies',
+    '  - Freelancers',
+  ]);
   const moved = slow.editPosition!(body, { x: guided.x - slow.x, y: guided.y - slow.y + 10 });
   assert.deepEqual(moved, [
     'problem',
@@ -295,12 +305,22 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     'customer segments [teal]: Small agencies',
     '  - Freelancers',
   ]);
-  // dropped where it was, outside the canvas or on a block not written yet: nothing
+  // dropped where it was or outside the canvas: nothing
   assert.equal(slow.editPosition!(body, { x: 2, y: 2 }), null);
   assert.equal(slow.editPosition!(body, { x: -5000, y: 0 }), null);
+  // on a block not written yet: the block's line is added
   const g = canvasKind.measure(d.panels[0].data as any, panel.ctx);
-  assert.equal(free.editPosition!(body, { x: -free.x + panel.box.x + g.w * 0.75, y: -free.y + panel.box.y + 5 }), null);
-  const src = SRC + 'layout {\n  lean:freelancers ' + (pricing.x - free.x) + ' ' + (pricing.y - free.y) + '\n}\n';
+  assert.deepEqual(free.editPosition!(body, { x: -free.x + panel.box.x + g.w * 0.75, y: -free.y + panel.box.y + 60 }), [
+    'problem',
+    '  - Slow onboarding',
+    '  - Pricing unclear [red]',
+    'solution',
+    '  "Guided setup"',
+    'customer segments [teal]: Small agencies',
+    'unfair advantage',
+    '  - Freelancers',
+  ]);
+  const src = SRC + 'layout {\n  lean:freelancers ' + (pricing.x - free.x) + ' ' + (pricing.y - free.y + 10) + '\n}\n';
   assert.equal(
     writePanelDrag(src, parse(src), 'lean', free),
     SRC.replace('    - Freelancers\n', '').replace(
@@ -321,4 +341,20 @@ test('canvas: text output lists blocks with bullet items', () => {
     '  - Freelancers',
   ]);
   assert.ok(renderText(SRC).text.includes('• Freelancers'));
+});
+
+test('canvas: a drag onto a block not written yet adds its line', () => {
+  const panel = render(SRC).layout.panels[0];
+  const free = panel.handles.find((x) => x.part === 'freelancers')!;
+  const g = canvasKind.measure(parse(SRC).panels[0].data as any, panel.ctx);
+  const dx = Math.round(panel.box.x + g.w * 0.75 - free.x);
+  const dy = Math.round(panel.box.y + 60 - free.y);
+  const drag = (src: string) => {
+    const s = src + `layout {\n  lean:freelancers ${dx} ${dy}\n}\n`;
+    return writePanelDrag(s, parse(s), 'lean', free);
+  };
+  assert.equal(drag(SRC), SRC.replace('    - Freelancers\n', '  unfair advantage\n    - Freelancers\n'));
+  // a trailing comment can't follow its line when the count changes: the drag stays in layout
+  const commented = SRC.replace('    "Guided setup"\n', '    "Guided setup" // keep\n');
+  assert.match(drag(commented), /layout \{\n {2}lean:freelancers /);
 });
