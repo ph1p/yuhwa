@@ -40,12 +40,11 @@ export interface Seq {
 export const ID: string = String.raw`[\p{L}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?`;
 /** the part names rows take, see stepParts */
 export const ROW_ID: RegExp = /^(?:m|note|d)\d+$/;
-export const MSG_RE: RegExp = new RegExp(String.raw`^(${ID})\s*(-->|->|\.\.>|=>)\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
+/** a message arrow, a key of LINES; a doubled head (Mermaid's `->>`, `-->>`) reads as a single one */
+const ARROW = String.raw`(?:-->|->|\.\.>|=>)`;
+export const MSG_RE: RegExp = new RegExp(String.raw`^(${ID})\s*(${ARROW})>?\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
 /** `a -> b [red]: hi`: props before the colon, which messages do not take */
-const MSG_PROPS_RE: RegExp = new RegExp(
-  String.raw`^(${ID}\s*(?:-->|->|\.\.>|=>)\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`,
-  'u',
-);
+const MSG_PROPS_RE: RegExp = new RegExp(String.raw`^(${ID}\s*${ARROW}>?\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`, 'u');
 /** one entry of `participant a "A" [red], b "B"` */
 const ITEM: string = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
 /** `participant a "A"` declares one; `participant a, b, c` lists several and fixes the order */

@@ -12,13 +12,50 @@ import { PANELS, STATEMENTS } from './registry.ts';
  */
 export const PANEL_ALIASES: Map<string, string> = new Map();
 
-/** a Mermaid comment, edge label or node shape on this line: the message to report, or undefined */
+/** a `#` comment, at the start of a line or after a statement */
+export const HASH_COMMENT = 'Comments start with "//", not "#"';
+
+/** a comment, edge label, attribute or node shape from another tool on this line: the message to report, or undefined */
 export function foreignHint(t: Tok[], raw: string): string | undefined {
   return /^\s*%%/.test(raw)
     ? 'Comments start with //'
     : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
       ? 'Edge labels go after a colon: a -> b: label'
-      : mermaidShapes(t, raw);
+      : t.some((x) => x.kind === 'word' && x.value === '#')
+        ? HASH_COMMENT
+        : (graphvizAttr(t) ?? mermaidShapes(t, raw));
+}
+
+const ownSyntax = (head: string | undefined): boolean =>
+  ['def', 'export', 'import'].includes(head!) || STATEMENTS.has(head!) || PANELS.has(head!);
+
+/** Graphviz attributes after a node or edge (`a -> b label="x"`, `a color=red`): the rewrite, or undefined */
+function graphvizAttr(t: Tok[]): string | undefined {
+  if (ownSyntax(t[0]?.value)) {
+    return undefined;
+  }
+  const at = t.findIndex(
+    (x, i) =>
+      i > 0 &&
+      x.kind === 'ident' &&
+      t[i + 1]?.value === '=' &&
+      t[i + 1].start === x.end &&
+      t[i + 2]?.start === t[i + 1].end,
+  );
+  if (at < 0) {
+    return undefined;
+  }
+  const [key, val] = [t[at].value, t[at + 2].value];
+  const edge = t.some((x, i) => i < at && x.kind === 'arrow');
+  const fix =
+    key === 'label'
+      ? edge
+        ? `a -> b: ${val}`
+        : `a ${quote(val)}`
+      : edge
+        ? `a -> b: [${key}: ${val}]`
+        : `a [${key}: ${val}]`;
+  return `"${key}=" is Graphviz syntax: write ${fix}`;
 }
 
 /**
@@ -26,8 +63,7 @@ export function foreignHint(t: Tok[], raw: string): string | undefined {
  * `D[(DB)]`): one message that rewrites them all, or undefined
  */
 function mermaidShapes(t: Tok[], raw: string): string | undefined {
-  const head = t[0]?.value;
-  if (['def', 'export', 'import'].includes(head) || STATEMENTS.has(head) || PANELS.has(head)) {
+  if (ownSyntax(t[0]?.value)) {
     return undefined;
   }
   const fixes: string[] = [];

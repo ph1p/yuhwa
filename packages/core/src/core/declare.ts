@@ -59,6 +59,12 @@ export function groupStmt(p: Parser, t: Tok[], raw: string, li: number): void {
     for (let j = k; j < close; j++) {
       if (t[j].kind === 'ident') {
         touchNode(p, t[j].value).group = id;
+      } else if (t[j].value !== ',') {
+        p.warn(
+          li,
+          `A one-line group lists ids only ("${t[j].value}" is ignored): declare labels and props inside a multi-line { } body`,
+        );
+        break;
       }
     }
     return;

@@ -71,7 +71,8 @@ url      Print an embeddable image URL for a diagram (for \`serve\`).
          --view prints a link to a page that pans and zooms it instead:
          the hosted viewer, or your \`serve\` with --base.
 guide    Print the language reference (same as llms.txt). AI agents: read
-         this first, then write source and run \`check --json\` until it is clean.
+         this first, then write source and run \`check --json\` until it is clean,
+         and \`render --text\` to look at the layout.
 `;
 
 interface Args {

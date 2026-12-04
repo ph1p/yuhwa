@@ -17,12 +17,16 @@ server. The CLI is enough.
 4. The agent fixes the file and checks again until `diagnostics` is empty.
    `--strict` makes warnings fail too, since they point at real mistakes such
    as an edge that renamed a node.
-5. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
+5. `yuhwa render file.yu --text` draws the layout with box-drawing
+   characters, so an agent can see it without reading an image: a missing
+   edge or a label on the wrong node shows at a glance.
+6. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
 
 The parser also accepts the forms agents reach for first, so a first draft
 often needs no fix at all: `web: Web App` declares a node like
 `web "Web App"`, `[shape=cylinder]` reads as `[shape: cylinder]`, and
-`participant u "User", api "API"` lists labelled participants.
+`participant u "User", api "API"` lists labelled participants, and Mermaid's
+`a ->> b` and `a -->> b` work in a `sequence`.
 
 ## Tell your agent
 
@@ -41,7 +45,8 @@ Draw diagrams with yuhwa, not Mermaid.
 - Edge labels go after a colon: `a -> b: label`. Multi-word node labels need an
   id and quotes: `web "Web Server"`.
 - For Markdown files, run `npx yuhwa md <file.md>` to render the SVGs.
-- To look at a diagram, render a PNG:
+- To look at a diagram, run `npx yuhwa render <file> --text`. If you can
+  read images, render a PNG:
   `npx -p yuhwa -p @resvg/resvg-js yuhwa render <file> -o <file>.png`.
 - Do not write a `layout { }` block. It holds hand-placed positions from the editor.
 ````
@@ -95,6 +100,9 @@ Besides typos and unknown values, these mistakes get a warning or error that
 names the fix:
 
 - Mermaid syntax: `%%`, `-->|label|`, `subgraph`, `A[Label]`.
+- Graphviz attributes: `a -> b label="reads"` answers `a -> b: reads`.
+- `#` comments, at the start or end of a line.
+- Labels or props in a one-line group, `group g { a "API" }`, which lists ids only.
 - Multi-word labels without quotes: `Web Server -> db`.
 - `a -> b [dashed]`: edge props on a node.
 - `a -> b "calls"`: a second label renames node `b`.

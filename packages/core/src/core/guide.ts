@@ -53,6 +53,9 @@ Workflow: write the source, run \`yuhwa check file.yu --strict\` (\`--json\`
 for a machine-readable report, or read the \`diagnostics\` of \`render\`), fix
 every error and warning, then \`yuhwa render file.yu -o file.svg\`. Done when
 it reports 0 diagnostics; they name the fix ("did you mean ...", "write ...").
+To see the layout without an image viewer, \`yuhwa render file.yu --text\`
+draws it with box-drawing characters: check that every node, edge and label
+landed where you meant.
 
 ## Example
 

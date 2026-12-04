@@ -13,7 +13,7 @@ import { blockLine, closeBlock, closeUnclosed, layoutStmt, panelStmt, themeStmt 
 import { SCOPE, componentLine, defBodyLine, substitute } from './components.ts';
 import { classStmt, edgeStmt, groupStmt, nodeStmt, settingStmt } from './declare.ts';
 import { finish } from './finish.ts';
-import { foreignHint, unknownPanelHint } from './foreign.ts';
+import { HASH_COMMENT, foreignHint, unknownPanelHint } from './foreign.ts';
 import { exportStmt, importStmt } from './imports.ts';
 import { type ParseOptions, type Parser, emptyDiagram } from './state.ts';
 
@@ -69,7 +69,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
 function step(p: Parser, raw0: string, li: number, done = false, scope: Record<string, Component> = p.defs): void {
   // `//` is the only comment; a `#` line is most likely a comment from another language
   if (/^\s*#(\s|$)/.test(raw0)) {
-    return void p.warn(li, 'Comments start with "//", not "#"', 'error');
+    return void p.warn(li, HASH_COMMENT, 'error');
   }
   const top = p.stack[p.stack.length - 1];
   if (top?.kind === 'def') {

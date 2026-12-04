@@ -227,3 +227,15 @@ test('sequence: edits notes and dividers', () => {
     ok(src);
   }
 });
+
+test('sequence: Mermaid ->> and -->> read as -> and -->', () => {
+  const d = parse('sequence s {\n  a ->> b: hi\n  b -->> a: ok\n}\n');
+  assert.deepEqual(d.diagnostics, []);
+  assert.deepEqual(
+    data('sequence s {\n  a ->> b: hi\n  b -->> a: ok\n}\n').steps.map((st: any) => [st.from, st.line, st.to, st.text]),
+    [
+      ['a', 'solid', 'b', 'hi'],
+      ['b', 'dashed', 'a', 'ok'],
+    ],
+  );
+});

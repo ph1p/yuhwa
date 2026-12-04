@@ -271,3 +271,15 @@ test('every keyword the LSP knows is one the parser reads', async () => {
     assert.deepEqual(parse(`a -> b\nlayout {\n  ${line}\n}`).diagnostics, [], kw);
   }
 });
+
+test('habits from other tools get a fix: Graphviz attributes, # comments, one-line group labels', () => {
+  const msg = (src: string) => parse(src).diagnostics.map((x) => x.message);
+  assert.match(msg('api -> db label="reads"\n')[0], /Graphviz syntax: write a -> b: reads/);
+  assert.match(msg('a -> b color=red\n')[0], /write a -> b: \[color: red\]/);
+  assert.match(msg('a label="API"\n')[0], /write a "API"/);
+  assert.match(msg('group g "G" { # members\n}\n')[0], /Comments start with "\/\/"/);
+  assert.match(msg('a -> b # note\n')[0], /Comments start with "\/\/"/);
+  assert.match(msg('a "A" # note\n')[0], /Comments start with "\/\/"/);
+  assert.match(msg('group g { a "API" }\n')[0], /one-line group lists ids only/);
+  assert.deepEqual(msg('group g { a, b }\n'), []);
+});
