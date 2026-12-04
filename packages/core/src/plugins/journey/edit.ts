@@ -1,11 +1,11 @@
 /** Journey parts for editors, and the edits they write back into the body. */
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isColor, quote } from '../../plugin.ts';
-import { isComment } from '../shared.ts';
-import { type JTask, type Journey, MAX_SCORE, MIN_SCORE, parseJourney, splitActors } from './parse.ts';
+import { freshText, moveBlock, type OutlineNode } from '../mindmap/outline.ts';
+import { isComment, moveActions, padOf, splitList } from '../shared.ts';
+import { type JTask, type Journey, MAX_SCORE, MIN_SCORE, parseJourney } from './parse.ts';
 
 const noWarn = () => {};
-const indentOf = (line: string) => line.match(/^\s*/)![0];
 
 /** the group a task's row sits under in an editor: its section, or `tasks` above the first */
 const groupOf = (j: Journey, k: number) => (k < 0 ? 'tasks' : j.sections[k].name);
@@ -14,6 +14,9 @@ const groupOf = (j: Journey, k: number) => (k < 0 ? 'tasks' : j.sections[k].name
 export function journeyParts(j: Journey): PanelPart[] {
   const out: PanelPart[] = [];
   let sec = -1;
+  // a task moves past the task or section line next to it
+  const stops = [...j.tasks.map((t) => t.line), ...j.sections.map((s) => s.line)].sort((a, b) => a - b);
+  const stopAt = new Map(stops.map((line, k) => [line, k]));
   const sectionPart = (k: number): PanelPart => ({
     id: j.sections[k].id,
     label: `section: ${j.sections[k].name}`,
@@ -21,7 +24,7 @@ export function journeyParts(j: Journey): PanelPart[] {
     tone: j.sections[k].tone,
     fields: { text: 'text' },
     values: { text: j.sections[k].name },
-    actions: ['up', 'down', 'remove', 'add'],
+    actions: [...moveActions(k, j.sections.length), 'remove', 'add'],
     adds: 'task',
   });
   for (const t of j.tasks) {
@@ -35,7 +38,7 @@ export function journeyParts(j: Journey): PanelPart[] {
       tone: t.tone,
       fields: { text: 'text', score: 'number', actors: 'text' },
       values: { text: t.label, score: String(t.score), actors: t.actors.join(', ') },
-      actions: ['up', 'down', 'remove'],
+      actions: [...moveActions(stopAt.get(t.line)!, stops.length), 'remove'],
     });
   }
   while (sec < j.sections.length - 1) {
@@ -45,11 +48,11 @@ export function journeyParts(j: Journey): PanelPart[] {
 }
 
 /** a label as a task line writes it: quoted when it would not read back plain */
-function labelToken(s: string): string {
+export function labelToken(s: string): string {
   return /[:"[\]]/.test(s) || /^section\b/i.test(s) || isComment(s) ? quote(s) : s;
 }
 
-const actorToken = (s: string) => (/[,"]/.test(s) || s !== s.trim() ? quote(s) : s);
+const actorToken = (s: string) => (/[,"[\]]/.test(s) || s !== s.trim() ? quote(s) : s);
 
 /** a task line from its parts */
 export function taskLine(
@@ -80,7 +83,7 @@ function setTask(body: string[], t: JTask, change: Partial<Pick<JTask, 'label' |
   const next: JTask = { ...t, ...change };
   const head = change.label === undefined ? t.head : labelToken(change.label);
   const out = [...body];
-  out[t.line] = taskLine(indentOf(line), head, next.tone, next.score, next.actors);
+  out[t.line] = taskLine(padOf(line), head, next.tone, next.score, next.actors);
   const back = parseJourney(out, {}, noWarn).tasks.find((x) => x.line === t.line);
   const same =
     back &&
@@ -96,6 +99,13 @@ function idAt(body: string[], line: number): string | undefined {
   const j = parseJourney(body, {}, noWarn);
   return (j.tasks.find((t) => t.line === line) ?? j.sections.find((s) => s.line === line))?.id;
 }
+
+/** a task label no task has yet */
+const newTask = (j: Journey) =>
+  freshText(
+    j.tasks.map((t) => t.label),
+    'New task',
+  );
 
 /** the last line that is not blank, plus one */
 const endOf = (body: string[]) => {
@@ -121,8 +131,12 @@ export function editJourney(body: string[], edit: PartEdit, j: Journey): PartCha
   const next = [...body];
   if (edit.op === 'add' && edit.id === undefined) {
     const at = endOf(body);
-    const indent = j.sections.length ? indentOf(body[j.sections[0].line]) : '';
-    next.splice(at, 0, `${indent}section New section`, `${indent}  New task: 3`);
+    const indent = j.sections.length ? padOf(body[j.sections[0].line]) : '';
+    const name = freshText(
+      j.sections.map((s) => s.name),
+      'New section',
+    );
+    next.splice(at, 0, `${indent}section ${name}`, `${indent}  ${newTask(j)}: 3`);
     return { body: next, id: idAt(next, at) };
   }
   const sk = j.sections.findIndex((s) => s.id === edit.id);
@@ -151,7 +165,7 @@ export function editJourney(body: string[], edit: PartEdit, j: Journey): PartCha
       const [line] = next.splice(i, 1);
       // next to another task it takes that task's indentation
       const nearTask = j.tasks.some((x) => x.line === to);
-      next.splice(to, 0, (nearTask ? indentOf(body[to]) : indentOf(line)) + line.trimStart());
+      next.splice(to, 0, (nearTask ? padOf(body[to]) : padOf(line)) + line.trimStart());
       return { body: next, id: idAt(next, to) };
     }
     case 'set': {
@@ -167,7 +181,7 @@ export function editJourney(body: string[], edit: PartEdit, j: Journey): PartCha
           break;
         }
         case 'actors':
-          out = setTask(body, t, { actors: splitActors(v) });
+          out = setTask(body, t, { actors: splitList(v) });
           break;
         case 'color':
           out = !v || isColor(v) ? setTask(body, t, { tone: v || undefined }) : null;
@@ -186,8 +200,6 @@ function editSection(body: string[], edit: PartEdit, j: Journey, k: number): Par
   const s = j.sections[k];
   const i = s.line;
   const next = [...body];
-  // a section's block: its header down to the next header or the end
-  const block = (n: number): [number, number] => [j.sections[n].line, j.sections[n + 1]?.line ?? endOf(body)];
   switch (edit.op) {
     case 'remove':
       next.splice(i, 1);
@@ -196,23 +208,19 @@ function editSection(body: string[], edit: PartEdit, j: Journey, k: number): Par
       const mine = j.tasks.filter((t) => t.section === k);
       const last = mine[mine.length - 1];
       const at = last ? last.line + 1 : i + 1;
-      const indent = last ? indentOf(body[last.line]) : `${indentOf(body[i])}  `;
-      next.splice(at, 0, `${indent}New task: 3`);
+      const indent = last ? padOf(body[last.line]) : `${padOf(body[i])}  `;
+      next.splice(at, 0, `${indent}${newTask(j)}: 3`);
       return { body: next, id: idAt(next, at) };
     }
     case 'up':
     case 'down': {
-      const other = edit.op === 'up' ? k - 1 : k + 1;
-      if (other < 0 || other >= j.sections.length) {
-        return null;
+      // a section is an outline node with its tasks under it
+      const nodes = j.sections.map((x): OutlineNode => ({ line: x.line, children: [] }));
+      for (const t of j.tasks) {
+        nodes[t.section]?.children.push({ line: t.line, children: [] });
       }
-      const [a, b] = block(Math.min(k, other));
-      const [, c] = block(Math.max(k, other));
-      // swap the two neighbouring blocks [a, b) and [b, c)
-      const swapped = [...body.slice(b, c), ...body.slice(a, b)];
-      next.splice(a, c - a, ...swapped);
-      const at = edit.op === 'up' ? a : a + (c - b);
-      return { body: next, id: idAt(next, at) };
+      const moved = moveBlock(body, nodes, nodes[k], edit.op === 'up');
+      return moved && { body: moved.body, id: idAt(moved.body, moved.line) };
     }
     case 'set': {
       const v = edit.value?.trim() ?? '';
@@ -225,7 +233,7 @@ function editSection(body: string[], edit: PartEdit, j: Journey, k: number): Par
       } else {
         return null;
       }
-      next[i] = sectionLine(indentOf(body[i]), name, tone);
+      next[i] = sectionLine(padOf(body[i]), name, tone);
       const back = parseJourney(next, {}, noWarn).sections.find((x) => x.line === i);
       if (!back || back.name !== name || back.tone !== tone || next[i] === body[i]) {
         return null;

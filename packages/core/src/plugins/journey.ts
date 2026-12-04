@@ -19,8 +19,9 @@
  */
 import type { PanelHandle, PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { editJourney, journeyParts, setScore } from './journey/edit.ts';
-import { FACES, type Journey, LEGENDS, parseJourney } from './journey/parse.ts';
-import { dragScore, geometry, renderJourney, scoreY, taskX } from './journey/render.ts';
+import { LEGENDS } from './chart/common.ts';
+import { FACES, type Journey, parseJourney } from './journey/parse.ts';
+import { dragScore, geometry, journeyText, renderJourney, scoreY, taskX } from './journey/render.ts';
 
 export const journeyKind: PanelKind<Journey> = {
   name: 'journey',
@@ -28,7 +29,8 @@ export const journeyKind: PanelKind<Journey> = {
     'A user journey in the Mermaid journey syntax. `section Name [color]` opens a section; each task under it is `label [color]: score: actor, actor`, a score from 1 (unhappy) to 5 (happy) and optional actors. Tasks run left to right under coloured section bands, each score a face on a 1–5 scale joined by a line, with one dot per actor under the label and an actor legend.',
   layoutParts: '`size DX DY` grows the panel; a task id (`t1`, `t2`, …) with `DY` previews a new score',
   syntax: 'journey id "Title" { section Go to work; Make tea: 5: Me; Go upstairs: 3: Me, Cat }',
-  options: { legend: [...LEGENDS], faces: [...FACES] },
+  // the default, bottom, listed first
+  options: { legend: ['bottom', ...LEGENDS.filter((l) => l !== 'bottom')], faces: [...FACES] },
   help: {
     legend: 'where the actor legend goes: bottom, right or none',
     faces: 'a face per score, or a plain dot',
@@ -42,6 +44,7 @@ export const journeyKind: PanelKind<Journey> = {
     return { w: g.w, h: g.h };
   },
   render: renderJourney,
+  text: journeyText,
   parts: journeyParts,
   editPart: editJourney,
   adds: 'section',

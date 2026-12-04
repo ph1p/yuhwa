@@ -1,7 +1,8 @@
 /** Journey body: section lines and the scored tasks under them. */
 import type { Props } from '../../plugin.ts';
 import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
-import { isComment, pick } from '../shared.ts';
+import { LEGENDS, type LegendPlace } from '../chart/common.ts';
+import { colorOf, isComment, pick, splitList } from '../shared.ts';
 
 export interface JSection {
   id: string;
@@ -24,7 +25,6 @@ export interface JTask {
   line: number;
 }
 
-export const LEGENDS = ['bottom', 'right', 'none'] as const;
 export const FACES = ['show', 'hide'] as const;
 
 export interface Journey {
@@ -32,12 +32,15 @@ export interface Journey {
   tasks: JTask[];
   /** every actor, in order of first appearance */
   actors: string[];
-  legend: (typeof LEGENDS)[number];
+  legend: LegendPlace;
   faces: boolean;
 }
 
 export const MIN_SCORE = 1;
 export const MAX_SCORE = 5;
+
+/** a score kept inside 1 to 5 */
+export const clampScore = (s: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, s));
 
 export const SECTION_RE: RegExp = /^section(?:\s+(.*))?$/i;
 const LABEL = String.raw`"(?:[^"\\]|\\.)*"|[^:"]+?`;
@@ -46,23 +49,11 @@ export const TASK_RE: RegExp = new RegExp(
   String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*([^:]*?)\s*(?::\s*(.*?))?\s*$`,
 );
 
-/** the colour in a `[teal]` or `[color: teal]` group */
-function colorOf(s: string | undefined): string | undefined {
-  return s === undefined ? undefined : splitTrailingProps(`x [${s}]`, onlyColor)[1].color;
-}
-
-/** `Me, "Cat, the", Dog` as a list */
-export function splitActors(s: string | undefined): string[] {
-  if (!s?.trim()) {
-    return [];
-  }
-  return [...s.matchAll(/\s*("(?:[^"\\]|\\.)*"|[^,]+)\s*(?:,|$)/g)].map((m) => unquote(m[1].trim())).filter(Boolean);
-}
-
 export function parseJourney(body: string[], props: Props, warn: (i: number, msg: string) => void): Journey {
   const sections: JSection[] = [];
   const tasks: JTask[] = [];
   const actors: string[] = [];
+  const seen = new Set<string>();
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
@@ -92,11 +83,12 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
     }
     if (score < MIN_SCORE || score > MAX_SCORE) {
       warn(i, `journey: score ${m[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
-      score = Math.min(MAX_SCORE, Math.max(MIN_SCORE, score));
+      score = clampScore(score);
     }
-    const who = splitActors(m[4]);
+    const who = splitList(m[4] ?? '');
     for (const a of who) {
-      if (!actors.includes(a)) {
+      if (!seen.has(a)) {
+        seen.add(a);
         actors.push(a);
       }
     }
@@ -106,7 +98,7 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
       head: m[1].trim(),
       score,
       actors: who,
-      tone: tail.color ?? colorOf(m[2]),
+      tone: tail.color ?? (m[2] === undefined ? undefined : colorOf(m[2])),
       section: sections.length - 1,
       line: i,
     });
@@ -115,7 +107,7 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
     sections,
     tasks,
     actors,
-    legend: pick(props.legend, LEGENDS),
+    legend: pick(props.legend, LEGENDS, 'bottom'),
     faces: pick(props.faces, FACES) === 'show',
   };
 }

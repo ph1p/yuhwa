@@ -254,3 +254,40 @@ test('journey: the size handle stays in layout and grows the panel', () => {
   const b = render(out).layout.panels[0];
   assert.ok(b.box.w > a.box.w && b.box.h > a.box.h);
 });
+
+test('journey: text lists sections and tasks with their scores', () => {
+  const j = data(SRC);
+  assert.deepEqual(journeyKind.text!(j, { ascii: false }), [
+    'Go to work',
+    '  Make tea     ●●●●● 5  Me',
+    '  Go upstairs  ●●●○○ 3  Me, Cat',
+    'Go home',
+    '  Sit down     ●●●●○ 4',
+  ]);
+  const ascii = journeyKind.text!(j, { ascii: true });
+  assert.equal(ascii[1], '  Make tea     ##### 5  Me');
+  assert.ok(ascii.every((l) => /^[\x20-\x7e]*$/.test(l)));
+});
+
+test('journey: repeated adds pick fresh names', () => {
+  const once = editPart(SRC, 'day', { op: 'add' }).source;
+  const twice = editPart(once, 'day', { op: 'add' }).source;
+  assert.match(twice, /section New section 2\n {4}New task 2: 3\n/);
+  const t = editPart(once, 'day', { op: 'add', id: 's3' }).source;
+  assert.match(t, /New task: 3\n {4}New task 2: 3\n/);
+});
+
+test('journey: move actions stop at the ends', () => {
+  const parts = journeyKind.parts!(data(SRC));
+  const acts = (id: string) => parts.find((p) => p.id === id)!.actions;
+  assert.deepEqual(acts('s1'), ['down', 'remove', 'add']);
+  assert.deepEqual(acts('s2'), ['up', 'remove', 'add']);
+  assert.deepEqual(acts('t1'), ['up', 'down', 'remove']);
+  assert.deepEqual(acts('t3'), ['up', 'remove']);
+});
+
+test('journey: legend swatches match the actor dots', () => {
+  const { svg } = render(SRC);
+  const dot = svg.match(/<circle[^>]*fill="([^"]+)"><title>Cat<\/title>/)![1];
+  assert.match(svg, new RegExp(`<rect[^>]*fill="${dot}"/><text[^>]*>Cat</text>`));
+});
