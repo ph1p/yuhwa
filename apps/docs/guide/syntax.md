@@ -91,7 +91,7 @@ between nodes in a column. In `down` or `up` the ranks are rows.
 | `look`         | `clean`, or `sketch` to draw lines and shapes as if by hand ([more](./themes#hand-drawn-look))                                                                                                               | `clean`                 |
 | `edge-width`   | their default width, px                                                                                                                                                                                      | theme default           |
 | `accent`       | colour of `` `code` ``, chips and bars in cards                                                                                                                                                              | theme accent            |
-| `panels`       | `row` `column` `grid`: how [panels](./panels#arranging) line up next to the graph                                                                                                                            | `row`                   |
+| `panels`       | `row` `column` `grid` `wrap` for [arranging panels](./panels#arranging) alongside the graph                                                                                                                  | `row`                   |
 | `panel-gap`    | space between the graph and panels, px                                                                                                                                                                       | `48`                    |
 | `merge`        | `in` `out` `both`: edges that share a node, side and look join into one line there ([more](#merging-edges))                                                                                                  | `none`                  |
 | `wrap`         | wrap node labels wider than this, px                                                                                                                                                                         | none                    |
@@ -337,7 +337,7 @@ A bare value that only fits one key stands for that key:
 
 | written                | means                             |
 | ---------------------- | --------------------------------- |
-| `[blue]`               | `[blue]`                          |
+| `[blue]`               | `[color: blue]`                   |
 | `[cylinder]`           | `[shape: cylinder]`               |
 | `[orthogonal]`         | `[curve: orthogonal]`             |
 | `[dashed]`, `[dotted]` | a dashed or dotted line or border |
@@ -843,7 +843,7 @@ See [Combining diagrams](./panels#imports).
 
 ## Other input formats
 
-Every API and CLI command also accepts JSON and Mermaid flowcharts. See
+The renderer also accepts JSON and supported Mermaid diagrams. See
 [From Mermaid or JSON](./mermaid). For the look of each theme, see
 [Themes and styling](./themes).
 

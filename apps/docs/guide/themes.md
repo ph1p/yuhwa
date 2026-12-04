@@ -21,7 +21,7 @@ other. If a diagram draws differently in the two themes, not only in colour,
 yuhwa keeps the light version and reports a warning.
 
 ```sh
-yuhwa render diagram.yw --theme auto -o diagram.svg
+yuhwa render diagram.yu --theme auto -o diagram.svg
 ```
 
 yuhwa ships twelve themes, shown below. You can also

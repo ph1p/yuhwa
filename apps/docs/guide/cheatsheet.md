@@ -42,7 +42,7 @@ worker ..> db: [dashed]
 | `$brand: #2563eb` then `[fill: $brand]`            | variable                                              |
 | `def svc(id, name) { ... }` then `svc(api, "API")` | component                                             |
 | `import "./shared.yu"`                             | pull in another file                                  |
-| `# comment` / `// comment`                         | comment                                               |
+| `// comment`                                       | comment                                               |
 
 ## Arrows
 
@@ -112,7 +112,7 @@ Every kind has its own page under [Diagram types](../diagrams/).
 | `A[Label]`                    | `A "Label"`                   | Mermaid syntax                            |
 | `a -->\|yes\| b`              | `a --> b: yes`                | Mermaid syntax                            |
 | `subgraph x ... end`          | `group x "X" { ... }`         | Mermaid syntax                            |
-| `%% note`                     | `# note`                      | Mermaid syntax                            |
+| `%% note`                     | `// note`                     | Mermaid syntax                            |
 | `pie p { ... }`               | `chart p [type: pie] { ... }` | Mermaid syntax                            |
 | `a -> b [red]: hi` (sequence) | `a -> b: hi [red]`            | message props go at the end               |
 | `core -> db` (group)          | `api -> db`                   | edges connect nodes, not groups           |

@@ -12,18 +12,18 @@ pnpm add -g yuhwa     # or run: pnpm dlx yuhwa <command>
 
 :::
 
-A global install adds two commands, `yu` and `yuhwa`, which are the same
-program.
+A global install adds two names for the CLI, `yu` and `yuhwa`. The CLI
+requires Node.js 22 or later.
 
 In a project that has `yuhwa` installed, `npx yuhwa` runs that installed
-version. `pnpm dlx yuhwa` always fetches the latest release. Use
-`pnpm exec yuhwa` for the project's version.
+version. With pnpm, use `pnpm exec yuhwa` for the project's installed version
+or `pnpm dlx yuhwa` to run a temporary copy.
 
 | command                                                   | does                             |
 | --------------------------------------------------------- | -------------------------------- |
 | `yuhwa <file>`                                            | same as `yuhwa render <file>`    |
-| `yuhwa render <file\|-\|source> [-e source] [-o out.svg]` | render to SVG, HTML or PNG       |
-| `yuhwa check <file\|source...> [--json] [--strict]`       | validate without rendering       |
+| `yuhwa render <file\|-\|source> [-e source] [-o out.svg]` | render to SVG, HTML, PNG or text |
+| `yuhwa check <file\|source...> [--json] [--strict]`       | report diagnostics               |
 | `yuhwa lint <file...> [--fix] [--json]`                   | check plus hygiene and format    |
 | `yuhwa convert <file\|-\|source> [-o out.yu]`             | Mermaid or JSON to yuhwa         |
 | `yuhwa md <file.md...>`                                   | render blocks in Markdown        |
@@ -33,8 +33,10 @@ version. `pnpm dlx yuhwa` always fetches the latest release. Use
 | `yuhwa themes`                                            | list themes                      |
 | `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
 
-Every command that reads a diagram accepts yuhwa, a Mermaid flowchart or JSON.
-The format is detected from the content. Pass `-` to read from stdin.
+`render`, `check` and `convert` detect yuhwa, JSON and supported Mermaid
+diagrams from the input. `url` accepts the same input and encodes it for the
+viewer or render service. Pass `-` to read from stdin. See
+[What converts](./mermaid#what-converts) for the supported Mermaid types.
 
 Imports only read `.yu` files.
 
@@ -110,8 +112,9 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 `--text`, or an `-o` path ending in `.txt`, draws the diagram with
 box-drawing characters instead: for a terminal, a commit message or a code
 comment. `--ascii` uses plain ASCII only. Nodes, groups, edges, labels and
-heads carry over; colours, icons and shapes do not. Sequence and treeview
-panels draw themselves; other panels leave a `[kind id: no text form]` line.
+arrowheads carry over. The text renderer omits colours, icons and shapes.
+Sequence, tree view, timing, user journey, org chart and canvas panels have
+text forms. Other panels leave a `[kind id: no text form]` line.
 
 ```sh
 yuhwa render -e "user -> api: calls" --text
@@ -139,8 +142,8 @@ yuhwa check diagram.yu --json
 yuhwa check diagram.yu --strict
 ```
 
-Validates without rendering and takes several files. Each file gets a
-`file: ok (yuhwa, N diagnostic(s))` summary line. Warnings and errors go to stderr as
+Checks one or more files without writing any output images. Each file gets a
+summary such as `file: ok (yuhwa, N diagnostic(s))`. Warnings and errors go to stderr as
 `file:line: severity: message`. `--json` prints a machine-readable report to
 stdout:
 
@@ -257,7 +260,8 @@ yuhwa convert flow.mmd -o flow.yu
 yuhwa convert diagram.json
 ```
 
-Turns a Mermaid flowchart or a JSON diagram into yuhwa source.
+Turns a [supported Mermaid diagram](./mermaid#what-converts) or a JSON
+diagram into yuhwa source.
 
 ## md
 

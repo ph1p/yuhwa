@@ -5,13 +5,15 @@ rows of bits: each field is a box as wide as the bits it takes, with the bit
 numbers above it.
 
 ```yuhwa
-packet tcp "TCP header" {
+packet tcp "TCP header without options" {
   0-15: Source port
   16-31: Destination port
   32-63: Sequence number
   64-95: Acknowledgment number
   96-99 [blue]: Data offset
-  100-105: Reserved
+  100-103: Reserved
+  104 [amber]: CWR
+  105 [amber]: ECE
   106 [amber]: URG
   107 [amber]: ACK
   108 [amber]: PSH
@@ -21,14 +23,15 @@ packet tcp "TCP header" {
   112-127: Window
   128-143: Checksum
   144-159: Urgent pointer
-  160-191: Options
-  192-255 [green]: Data (variable length)
 }
 ```
 
+The fixed header is 20 bytes. TCP options, when present, extend it in 32-bit
+words before the payload. [TCP header format in RFC 9293](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1).
+
 A field is `start-end: label`, `bit: label` for a single bit, or `+N: label`
-for the next N bits after the field above. A row holds 32 bits; a field that
-runs past the end of a row continues on the next one. Bits no field covers
+for the next N bits after the field above. By default, a row holds 32 bits.
+A field that runs past the end of a row continues on the next one. Bits no field covers
 show as an empty dashed cell. Labels that do not fit shrink, then end in `…`;
 a label on a one-bit field stands on its side.
 

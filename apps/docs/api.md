@@ -52,17 +52,20 @@ DOM is ready, like the script tag. To render only on demand, import from
 function render(input: string | DiagramJSON, opts?: Options): Result;
 ```
 
-Parses, lays out and renders a diagram. `input` can be yuhwa source, a Mermaid
-flowchart, a JSON string or a JSON object. `render` never throws on bad input.
+Parses, lays out and renders a diagram. `input` can be yuhwa source, a
+[supported Mermaid diagram](./guide/mermaid#what-converts), a JSON string or a
+JSON object. `render` reports invalid input through `diagnostics`.
 
 ```ts
 interface Options {
   theme?: string; // overrides the theme: setting
   measure?: Measure; // text width function, see below
+  measureFor?: (theme: Theme) => Measure; // builds a measure from the resolved theme
   idPrefix?: string; // prefix for ids inside the SVG
   interactive?: boolean; // wide hit areas and data attributes for editors
   width?: number | string; // fixed width attribute
   transparent?: boolean; // no background rect
+  snapGrid?: number; // draw a grid dot every n units
   resolve?: (path: string) => string | undefined; // reads import "..." targets
   file?: string; // path of this source; imports resolve against it
   scheme?: 'light' | 'dark'; // draw one side of `auto` (and of no theme) instead of both
@@ -127,8 +130,9 @@ can therefore share a page.
 `renderText(input, opts?)` draws the diagram as text with box-drawing
 characters, or plain ASCII with `{ ascii: true }`. It takes the same options as
 `render` and returns `{ text, source, format, diagram, layout, diagnostics }`.
-Panel kinds draw themselves through an optional `text(data, { ascii })` hook
-on `PanelKind`; the sequence and treeview panels have one.
+Panels with a text form draw through the optional `text(data, { ascii })` hook
+on `PanelKind`. See [CLI text output](./guide/cli#render) for the built-in kinds
+that implement it.
 
 ```ts
 import { renderText } from 'yuhwa';

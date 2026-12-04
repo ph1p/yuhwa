@@ -1,12 +1,14 @@
 # From Mermaid or JSON
 
-Every API and CLI command accepts three input formats and detects the format
-from the content.
+The renderer detects yuhwa, Mermaid and JSON from the input. Use
+`yuhwa convert` to save supported Mermaid or JSON diagrams as editable yuhwa
+source.
 
 ## Mermaid
 
-Mermaid diagrams render as they are. Flowcharts become a yuhwa graph. Most
-other diagram types become a [panel](./panels) or nodes and groups:
+Paste a supported Mermaid diagram directly into the renderer. yuhwa converts
+the source before drawing it. Flowcharts become a graph, and other supported
+types become a [panel](./panels) or nodes and groups.
 
 ```yuhwa
 flowchart LR
@@ -64,8 +66,9 @@ yuhwa convert flow.mmd -o flow.yu
 A `-beta` suffix is optional: `radar` converts like `radar-beta`, and
 `railroad-peg` like `railroad-peg-beta`.
 
-The `gantt`, `quadrant` and `kanban` panels come from plugins. Register a
-plugin with `use()` before you render its panel.
+The standard `yuhwa` and `yuhwa/browser` builds register the built-in panels
+automatically. With the [slim build](../api#slim-build), register the panels you
+need with `use()` before rendering.
 
 The node-based types render like any other graph, so classes, groups and
 themes apply. A use case diagram:
@@ -111,7 +114,6 @@ The converter keeps going and lists what it skipped or changed:
 - State concurrency regions (`--`) are drawn as one region. Edges to a
   composite state attach to its start or end state inside.
 - Class aggregation (`o--`) is drawn as a diamond, like composition.
-- Journey actors are skipped. The scores become a column chart.
 - `xychart-beta` y-axis titles and ranges are skipped; the chart scales to the
   data.
 - Mindmap icons and classes are skipped. Cloud, bang and hexagon shapes use
@@ -142,7 +144,7 @@ The converter keeps going and lists what it skipped or changed:
 - `wardley-beta` trend lines (`A -.- (x, y)`), `size` and `style` are skipped.
   `pipeline X { … }` becomes an indented block.
 - `cynefin-beta` self-loops such as `clear --> clear` are skipped.
-- `journey` scores outside 1 to 5 are clamped, with a warning.
+- `journey` keeps the actors and clamps scores outside 1 to 5 with a warning.
 - Front matter `config` is not read, so per-diagram options such as packet
   `bitsPerRow`, sankey `showValues` or cynefin `seed` fall back to yuhwa's
   defaults.

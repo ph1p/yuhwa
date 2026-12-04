@@ -11,7 +11,7 @@ Code extension, the visual editor and the docs site.
 ```sh
 pnpm install
 pnpm check         # lint + fmt:check + typecheck + test + build (what CI runs)
-pnpm test          # tests for core, lsp and vscode
+pnpm test          # tests for core (including the LSP), VS Code and the editor
 pnpm lint          # oxlint
 pnpm fmt           # oxfmt (fmt:check to verify only)
 pnpm typecheck     # tsc in every package

@@ -1,8 +1,7 @@
 # AI agents
 
-yuhwa is designed so that a language model writes it correctly on the first
-try, and fixes it from the error messages alone. Agents need no plugin or
-server. The CLI is enough.
+An agent can use the yuhwa CLI to learn the syntax, validate a draft and
+preview the result before rendering it.
 
 ## The loop
 
@@ -17,9 +16,9 @@ server. The CLI is enough.
 4. The agent fixes the file and checks again until `diagnostics` is empty.
    `--strict` makes warnings fail too, since they point at real mistakes such
    as an edge that renamed a node.
-5. `yuhwa render file.yu --text` draws the layout with box-drawing
-   characters, so an agent can see it without reading an image: a missing
-   edge or a label on the wrong node shows at a glance.
+5. `yuhwa render file.yu --text` draws graphs and supported panels with
+   box-drawing characters. Use an SVG or PNG preview to inspect other panels.
+   See [CLI text output](./cli#render).
 6. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
 
 The parser also accepts the forms agents reach for first, so a first draft

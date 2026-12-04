@@ -4,10 +4,15 @@
 
 # yuhwa
 
-**Text diagrams that look good and stay where you put them.**
+**Beautiful text diagrams, styled your way, that stay where you put them.**
 
-A few lines of text become a clean SVG. A friendlier alternative to Mermaid,
-with a visual editor that writes your tweaks back into the source.
+A few lines of text become a clean SVG that looks great out of the box. Make
+it your own with themes, colours, shapes and icons, and drag things into place
+in a visual editor that writes your tweaks back into the source. Like Mermaid,
+only friendlier.
+
+Write a diagram yourself or ask your AI agent to draft one. The CLI gives it
+a syntax reference and diagnostics it can use to check and revise the draft.
 
 [![npm](https://img.shields.io/npm/v/yuhwa?color=2563eb)](https://www.npmjs.com/package/yuhwa)
 [![license](https://img.shields.io/npm/l/yuhwa?color=9333ea)](LICENSE)
@@ -29,6 +34,8 @@ with a visual editor that writes your tweaks back into the source.
 
 <details>
 <summary><b>The source of this picture</b>: one <code>.yu</code> file</summary>
+
+The render times in the illustration are sample values.
 
 ```yuhwa
 title: How **yuhwa** works
@@ -168,19 +175,21 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
 
 ## Why yuhwa
 
+- **Your agent can draw too.** Claude, Codex and Cursor can use `yuhwa guide`
+  for syntax, `yuhwa check` for diagnostics and `yuhwa render --text` for a
+  terminal preview. [Set it up](https://ph1p.github.io/yuhwa/guide/ai).
 - **Looks good with zero styling.** Clean auto-layout, curved routing, soft
   colours. Twelve built-in themes, or define your own in a `theme { }` block.
 - **Layout you control.** Drag boxes and bend edges in the visual editor.
   Positions land in the source as a small `layout { }` block, so the diagram
   stays put on every re-render and in every diff.
-- **One language, every diagram.** Flowcharts, sequence, timeline, gantt,
-  kanban, mindmap, quadrant, file trees, git history and charts, side by side
-  in one file.
+- **Combine diagram types.** Put a flowchart or swimlane alongside sequence
+  diagrams, timelines, charts and other panels in one file.
+  [Browse the 24 diagram types](https://ph1p.github.io/yuhwa/diagrams/).
 - **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, MDX
   and more. Light and dark variants, and a broken diagram fails the build.
-- **Built for AI agents.** `yuhwa guide` prints the language reference.
-  `yuhwa check --json` returns diagnostics that name the fix.
-- **Speaks Mermaid.** Mermaid flowcharts render as-is and convert to yuhwa.
+- **Speaks Mermaid.** Render supported Mermaid diagrams directly or convert
+  them to yuhwa source. [See which types convert](https://ph1p.github.io/yuhwa/guide/mermaid#what-converts).
 - **Small and deterministic.** TypeScript, no runtime dependencies, same
   input gives the same SVG.
 
@@ -248,11 +257,13 @@ Also: an [HTTP render service](https://ph1p.github.io/yuhwa/guide/embedding) for
 ```bash
 npx yuhwa guide                  # language reference, written for agents
 npx yuhwa check x.yu --json   # diagnostics that name the fix
+npx yuhwa render x.yu --text  # a text preview the agent can read
 # pnpm: pnpm dlx yuhwa guide, pnpm dlx yuhwa check x.yu --json
 ```
 
-Point your agent at `yuhwa guide`, let it write source, loop on `check --json`
-until clean. The docs site also serves `llms.txt` and `llms-full.txt`.
+Point your agent at `yuhwa guide` and have it check its draft with
+`check --strict --json`. Use `render --text` to preview graphs and panels with
+a text form before writing the SVG. The docs site also serves `llms.txt` and `llms-full.txt`.
 Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai).
 
 ## Editor support

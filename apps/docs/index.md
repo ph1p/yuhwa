@@ -3,113 +3,88 @@ layout: home
 
 hero:
   name: yuhwa
-  text: Diagrams that look good and stay where you put them
-  tagline: A text diagram language for docs and Markdown. Friendlier than Mermaid, readable by people and AI agents, hand-tunable in a visual editor.
+  text: Beautiful diagrams from just a few lines of text.
+  tagline: Written by you or your AI agent. Beautiful by default. Make them yours with themes, colours, shapes and icons. Drag anything, and it stays exactly where you put it.
   actions:
     - theme: brand
+      text: Try it now
+      target: _blank
+      link: /editor/
+    - theme: alt
       text: Get started
       link: /guide/getting-started
     - theme: alt
-      text: Open the editor
-      link: /editor/
-      target: _blank
-      rel: noopener
-    - theme: alt
-      text: Examples
-      link: /guide/examples
-    - theme: alt
-      text: Cheatsheet
-      link: /guide/cheatsheet
+      text: Use with your agent
+      link: /guide/ai
     - theme: alt
       text: GitHub
       link: https://github.com/ph1p/yuhwa
 
 features:
   - icon: ✨
-    title: Readable by default
-    details: Clean auto-layout, calm spacing, soft colours and twelve themes, or your own. No styling needed for a good first result.
+    title: Beautiful by default
+    details: Clean auto-layout, balanced spacing, soft colours and twelve built-in themes. No styling needed for a beautiful first result.
     link: /guide/themes
-    linkText: Browse themes
-  - icon: 🎨
-    title: Styleable everywhere
-    details: Tones, shapes, borders, icons, line styles, arrow heads, animation. Reusable classes keep the source short.
-    link: /guide/syntax
-    linkText: See the syntax
-  - icon: ✋
-    title: Hand-tunable
-    details: Drag boxes, bend edges and move labels in the editor. Positions go back into the source as a small layout block.
-    link: /guide/editor
-    linkText: Try the editor
+    linkText: Explore themes
+
   - icon: 🤖
-    title: Made for AI agents
-    details: One CLI command prints the language reference, another returns JSON diagnostics that name the fix.
+    title: Built for you and your agent
+    details: Claude, Codex, Cursor or your favourite coding agent. They learn the language, fix their mistakes and check their diagrams before you see them.
     link: /guide/ai
-    linkText: AI agent setup
+    linkText: Set up your agent
+
+  - icon: ✋
+    title: Your layout. Your rules.
+    details: Drag nodes, bend edges and move labels. The editor saves placement overrides in a layout block in your source.
+    link: /guide/editor
+    linkText: Explore the editor
+
+  - icon: 🎨
+    title: Make it yours
+    details: Colours, shapes, borders, icons, line styles, arrowheads and animations. Reusable classes keep your diagrams expressive and your source short.
+    link: /guide/syntax
+    linkText: Explore the syntax
+
   - icon: 🧩
-    title: Embeds anywhere
-    details: A script tag, a web component, an ES module, an image URL service or static SVGs committed next to your Markdown.
+    title: Fits right in
+    details: Embed diagrams in websites, documentation, Markdown and GitHub. Use a script tag, a web component, an ES module, an image URL or static SVGs.
     link: /guide/embedding
     linkText: Embedding options
+
   - icon: 🔁
-    title: Speaks Mermaid
-    details: Mermaid flowcharts render as they are. Convert them to yuhwa when you want more control.
+    title: Already using Mermaid?
+    details: Render supported Mermaid diagrams directly or convert them to yuhwa source to edit and restyle them.
     link: /guide/mermaid
-    linkText: Convert Mermaid
+    linkText: Try Mermaid compatibility
 ---
 
-## One file, plain text
+## A few lines. A beautiful diagram.
+
+No drawing tools to learn. No endless styling.
+Just describe what connects to what.
 
 ```yuhwa
-title: Checkout flow
+user "Customer" [purple, icon: 👤]
+api "API" [blue]
+db "Database" [cylinder, amber]
 
-.svc [blue]
-.store [cylinder, amber]
-
-user "Customer" [circle, purple, icon: 👤]
-
-group edge "Edge" [slate] {
-  cdn "CDN"
-  gw "API Gateway"
-    sub: auth + rate limit
-}
-
-group core "Core services" [blue] {
-  cart "Cart" .svc
-  orders "Orders" .svc
-  pay "Payments" .svc [green]
-}
-
-db "Postgres" .store
-queue "Events" [hexagon, pink]
-
-user -> cdn -> gw
-gw -> cart: add item
-gw -> orders: checkout
-orders -> pay: [flow]
-cart, orders -> db
-pay --> queue: paid
-queue ..> orders: notify
-
-layout {
-  user at 24 194
-  cdn at 186 218
-  gw at 378 211
-  cart at 645 178
-  orders at 645 262
-  pay at 837 200
-  db at 1016 123
-  queue at 1043 238
-  orders->db via 768 240  804 168  852 144 ports top left
-}
+user -> api: request
+api -> db: query
 ```
 
-The diagram follows the site's light or dark mode. Hover it and choose
-**Open in editor** to drag it around.
+That's it. Pick a theme, change a colour or drag things around.
+Your diagram is always readable, editable plain text.
 
-## More than flowcharts
+Hover over the diagram and choose **Open in editor** to make it yours.
 
-Ten diagram types share one file format. Put several side by side in one
-diagram, or use each on its own.
+[Open the editor](/editor/) ·
+[Explore examples](/guide/examples) ·
+[Syntax cheatsheet](/guide/cheatsheet)
+
+## 24 diagram types in one language
+
+Use a flowchart, a swimlane or one of 22 built-in panel kinds. You can also
+combine a graph and several panels in one file.
 
 <div class="home-gallery">
 <div class="home-gallery-card">
@@ -201,42 +176,184 @@ timeline roadmap {
 </div>
 </div>
 
-Also [tree views](/diagrams/treeview), [quadrants](/diagrams/quadrant) and
-[kanban boards](/diagrams/kanban). See [all diagram types](/diagrams/).
+Also available: [tree views](/diagrams/treeview),
+[quadrants](/diagrams/quadrant) and
+[kanban boards](/diagrams/kanban).
 
-## Start in a minute
+[Explore all diagram types](/diagrams/).
+
+## Your AI agent can draw too
+
+Why describe a diagram twice?
+
+Ask Claude, Codex, Cursor or your favourite coding agent
+to draw it for you. yuhwa gives agents everything they need:
+a language reference, actionable diagnostics and a preview
+they can actually read.
+
+One command teaches your agent the language.
+
+```sh
+npx yuhwa guide
+```
+
+Your agent can then validate, preview and render its own diagrams.
+
+```sh
+npx yuhwa check login.yu --json
+npx yuhwa render login.yu --text
+npx yuhwa render login.yu -o login.svg
+```
+
+> _"Draw how a login works, from the browser to the database."_
+
+```yuhwa
+sequence login [numbered] {
+  actor user "User" [purple]
+  participant web "Web", api "API", db "Database"
+  user -> web: sign in
+  web -> api: POST /login
+  api -> db: find user
+  db --> api: user row
+  api --> web: session token
+  web --> user: welcome
+}
+```
+
+What comes back is readable source code, not a wall of markup
+or an image you can't edit.
+
+Review it, change a word, pick another theme or drag things
+around yourself. You're always in control.
+
+[Set up your AI agent](/guide/ai).
+
+## Simple text. Serious diagrams.
+
+Start with a few lines. Add detail when you need it.
+
+Groups, reusable styles, icons, labelled connections and custom
+layouts all live in the same readable source file.
+
+And when auto-layout isn't quite what you want, just move things
+around. Your changes become part of the source, ready to commit,
+share and review.
+
+```yuhwa
+title: Checkout flow
+
+.svc [blue]
+.store [cylinder, amber]
+
+user "Customer" [circle, purple, icon: 👤]
+
+group edge "Edge" [slate] {
+  cdn "CDN"
+  gw "API Gateway"
+    sub: auth + rate limit
+}
+
+group core "Core services" [blue] {
+  cart "Cart" .svc
+  orders "Orders" .svc
+  pay "Payments" .svc [green]
+}
+
+db "Postgres" .store
+queue "Events" [hexagon, pink]
+
+user -> cdn -> gw
+gw -> cart: add item
+gw -> orders: checkout
+orders -> pay: [flow]
+cart, orders -> db
+pay --> queue: paid
+queue ..> orders: notify
+
+layout {
+  user at 24 194
+  cdn at 186 218
+  gw at 378 211
+  cart at 645 178
+  orders at 645 262
+  pay at 837 200
+  db at 1016 123
+  queue at 1043 238
+  orders->db via 768 240  804 168  852 144 ports top left
+}
+```
+
+The diagram automatically follows this site's light or dark mode.
+
+Hover over it and choose **Open in editor** to drag nodes,
+bend connections and make the layout your own.
+
+[Explore the editor](/guide/editor) ·
+[Browse themes](/guide/themes) ·
+[Learn the syntax](/guide/syntax)
+
+## Your first diagram in seconds
+
+Try yuhwa without installing anything in the
+[browser editor](/editor/), or start directly from your terminal.
 
 ::: code-group
 
 ```sh [npm]
 npm install -g yuhwa
 echo 'web -> api -> db [cylinder]' > hello.yu
-yuhwa render hello.yu -o hello.svg   # or: yuhwa edit hello.yu
+yuhwa render hello.yu -o hello.svg
 ```
 
 ```sh [pnpm]
 pnpm add -g yuhwa
 echo 'web -> api -> db [cylinder]' > hello.yu
-yuhwa render hello.yu -o hello.svg   # or: yuhwa edit hello.yu
+yuhwa render hello.yu -o hello.svg
 ```
 
 :::
 
-This installs the latest release, <code>v{{ version }}</code>. Then [set up your editor](/guide/lsp) for completion and diagnostics, or
-[add yuhwa to your docs site](/guide/integrations). The
-[getting started guide](/guide/getting-started) walks through it all.
+Want to move things around?
 
-## Fits your workflow
+```sh
+yuhwa edit hello.yu
+```
 
-- **Editors**: completion, hover, diagnostics and formatting through the
-  [language server](/guide/lsp), in VS Code, Zed and any LSP client.
-- **Docs sites**: plugins for [VitePress, Astro, VuePress, markdown-it,
-  remark and Vite](/guide/integrations), rendered at build time.
-- **Markdown and GitHub**: [`yuhwa md`](/guide/markdown) turns fenced blocks
-  into committed SVGs that GitHub shows as images.
-- **AI agents**: `yuhwa guide` prints the language reference, and
-  [llms.txt](/llms.txt){target="_self"} serves it to tools. See
-  [AI agents](/guide/ai).
+Documentation version <code>v{{ version }}</code>.
+
+The [getting started guide](/guide/getting-started)
+walks you through everything else.
+
+## Built for the tools you already use
+
+Your diagrams belong alongside your code, not locked away
+in another tool.
+
+- **Editors:** Completion, hover, diagnostics and formatting
+  through the [language server](/guide/lsp), in VS Code, Zed
+  and any LSP client.
+
+- **Documentation:** Render diagrams at build time with plugins
+  for [VitePress, Astro, VuePress, markdown-it, remark and Vite](/guide/integrations).
+
+- **Markdown and GitHub:** [`yuhwa md`](/guide/markdown)
+  turns fenced code blocks into committed SVGs that GitHub
+  displays as images.
+
+- **AI agents:** `yuhwa guide` teaches the language to your agent.
+  [llms.txt](/llms.txt){target="_self"} makes the reference
+  available to other tools.
+  [Learn more about AI integration](/guide/ai).
+
+## Write it. Drag it. Make it yours.
+
+The simplicity of text. The freedom of a canvas.
+
+Beautiful by default, editable by hand and ready for your AI agent.
+
+[Create your first diagram](/editor/) ·
+[Get started](/guide/getting-started) ·
+[Star on GitHub](https://github.com/ph1p/yuhwa)
 
 <script setup>
 const version = __YUHWA_VERSION__

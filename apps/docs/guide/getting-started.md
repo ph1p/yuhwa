@@ -64,7 +64,7 @@ What the two lines mean:
 
 ## Check for mistakes
 
-`yuhwa check` validates a file without rendering it. Misspell a colour, say
+`yuhwa check` reports diagnostics without writing an image. Misspell a colour, say
 `db "Postgres" [cylinder, color: bleu]`, and check:
 
 ```sh

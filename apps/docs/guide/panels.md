@@ -149,19 +149,8 @@ colour picker.
 
 ### Panel kinds
 
-Each kind has its own page with its syntax, props and examples:
-
-| kind       | page                              |
-| ---------- | --------------------------------- |
-| `sequence` | [Sequence](../diagrams/sequence)  |
-| `timeline` | [Timeline](../diagrams/timeline)  |
-| `chart`    | [Chart](../diagrams/chart)        |
-| `git`      | [Git](../diagrams/git)            |
-| `mindmap`  | [Mind map](../diagrams/mindmap)   |
-| `treeview` | [Tree view](../diagrams/treeview) |
-| `gantt`    | [Gantt](../diagrams/gantt)        |
-| `quadrant` | [Quadrant](../diagrams/quadrant)  |
-| `kanban`   | [Kanban](../diagrams/kanban)      |
+See the [diagram catalog](../diagrams/) for the keyword, syntax, props and
+examples for each built-in panel.
 
 ## Imports
 

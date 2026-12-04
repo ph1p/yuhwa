@@ -56,6 +56,9 @@ const llmsFull = () =>
 
 // GitHub Pages serves the site from /<repo>/
 const base = process.env.DOCS_BASE ?? '/yuhwa/';
+const description =
+  'Beautiful diagrams from just a few lines of text. Written by you or your AI agent, beautiful by default and yours to restyle.';
+const socialImageAlt = 'yuhwa. Text in. Diagrams out. A line of source becomes a diagram connecting Web, API and DB.';
 // the GitHub repo: the nav icon, "Edit this page" and the release notes link (DOCS_REPO overrides it)
 const repo = process.env.DOCS_REPO ?? 'https://github.com/ph1p/yuhwa';
 const nodeRequire = createRequire(import.meta.url);
@@ -98,13 +101,25 @@ const MIME: Record<string, string> = {
 
 export default defineConfig({
   title: 'yuhwa',
-  description: 'Text diagrams that look good and stay where you put them. A friendlier alternative to Mermaid.',
+  description,
   base,
   cleanUrls: true,
   // the editor, the viewer and the llms files are copied in by buildEnd, not VitePress pages
   ignoreDeadLinks: [(url: string) => /(^|\/)((editor|view)\/|llms(-full)?\.txt$)/.test(url)],
   lastUpdated: true,
-  head: [['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }]],
+  head: [
+    ['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:title', content: 'yuhwa' }],
+    ['meta', { property: 'og:description', content: description }],
+    ['meta', { property: 'og:image', content: `https://ph1p.github.io${base}og.png` }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: socialImageAlt }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: `https://ph1p.github.io${base}og.png` }],
+    ['meta', { name: 'twitter:image:alt', content: socialImageAlt }],
+  ],
   vite: {
     define: { __YUHWA_VERSION__: JSON.stringify(version) },
     // docs:dev (scripts/dev.mjs) runs yuhwa from packages/core/src, in the browser too
