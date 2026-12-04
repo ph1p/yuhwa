@@ -32,10 +32,7 @@ test('timing: reads lanes, separators and markers', () => {
       ['ready', 'ready', undefined, 8],
     ],
   );
-  assert.deepEqual(
-    t.rows.map((r: any) => r.kind),
-    ['lane', 'lane', 'lane', 'lane', 'sep', 'lane'],
-  );
+  assert.deepEqual([t.lanes.map((l: any) => l.seps), t.seps], [[0, 0, 0, 0, 1], 0]);
   assert.deepEqual(t.markers, [{ id: 'm1', at: 3, label: 'start', tone: undefined, line: 6 }]);
   assert.equal(t.steps, 8);
   assert.equal(t.step, 1);

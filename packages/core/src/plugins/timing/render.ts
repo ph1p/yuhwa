@@ -15,8 +15,10 @@ export interface Geometry {
   pitch: number;
   /** room above the first lane for markers and tick numbers */
   top: number;
-  /** each row's top, by index into `rows` */
+  /** each lane's top */
   ys: number[];
+  /** each `---` gap's top */
+  seps: number[];
   w: number;
   /** the bottom of the last lane */
   h: number;
@@ -40,12 +42,20 @@ export const geometry: (t: Timing, ctx: PanelCtx) => Geometry = perPass(function
     (t.ticks ? fs * 1.2 : 0) + (t.markers.length ? fs * 1.4 : 0) + (t.ticks || t.markers.length ? fs * 0.2 : 0);
   const sepH = fs * 0.9;
   const ys: number[] = [];
+  const seps: number[] = [];
   let y = top;
-  for (const r of t.rows) {
+  const gap = (n: number) => {
+    for (let i = 0; i < n; i++, y += sepH) {
+      seps.push(y);
+    }
+  };
+  for (const l of t.lanes) {
+    gap(l.seps);
     ys.push(y);
-    y += r.kind === 'lane' ? pitch : sepH;
+    y += pitch;
   }
-  return { fs, nameW, stepW, waveH, pitch, top, ys, w: nameW + steps * stepW, h: y };
+  gap(t.seps);
+  return { fs, nameW, stepW, waveH, pitch, top, ys, seps, w: nameW + steps * stepW, h: y };
 });
 
 /** the lane's line colour: its own tone, else the theme accent */
@@ -92,15 +102,17 @@ export function renderTiming(t: Timing, box: Box, ctx: PanelCtx): string {
       out.push(text(xAt(s), ty, String(s), 'middle', T.node.sub, 400, fs * 0.62));
     }
   }
-  t.rows.forEach((r, k) => {
-    // a lane being dragged follows the pointer
-    const y = box.y + G.ys[k] + (r.kind === 'lane' ? (ctx.offsets[r.lane.id]?.x ?? 0) : 0);
-    if (r.kind === 'sep') {
-      const my = y + fs * 0.45;
+  // the `---` gaps, each drawn in reading order before the lane below it
+  let next = 0;
+  const seps = (n: number) =>
+    G.seps.slice(next, (next += n)).forEach((sy) => {
+      const my = box.y + sy + fs * 0.45;
       out.push(`<path d="M${f(box.x)},${f(my)}H${f(xAt(steps))}" fill="none" stroke="${grid}" stroke-width="1"/>`);
-      return;
-    }
-    const lane = r.lane;
+    });
+  t.lanes.forEach((lane, k) => {
+    seps(lane.seps);
+    // a lane being dragged follows the pointer
+    const y = box.y + G.ys[k] + (ctx.offsets[lane.id]?.x ?? 0);
     const top = y + (G.pitch - G.waveH) / 2;
     const ink = laneInk(lane, T);
     out.push(
@@ -108,6 +120,7 @@ export function renderTiming(t: Timing, box: Box, ctx: PanelCtx): string {
       wave(lane, top, G, xAt, ink, T, id, ctx, text),
     );
   });
+  seps(t.seps);
   for (const mk of t.markers) {
     // a marker being dragged previews its snapped step
     const dx = ctx.offsets[mk.id]?.x;

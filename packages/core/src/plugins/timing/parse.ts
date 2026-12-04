@@ -30,6 +30,8 @@ export interface Lane {
   pieces: Piece[];
   /** the steps that hold a `|` break */
   gaps: number[];
+  /** the `---` gaps right above it */
+  seps: number;
   line: number;
 }
 
@@ -41,12 +43,10 @@ export interface Marker {
   line: number;
 }
 
-/** a lane, or a `---` gap between lanes, in reading order */
-export type Row = { kind: 'lane'; lane: Lane } | { kind: 'sep'; line: number };
-
 export interface Timing {
   lanes: Lane[];
-  rows: Row[];
+  /** the `---` gaps below the last lane */
+  seps: number;
   markers: Marker[];
   /** the longest wave, in steps */
   steps: number;
@@ -166,16 +166,17 @@ export function readWave(
 
 export function parseTiming(body: string[], props: Props, warn: (i: number, msg: string) => void): Timing {
   const lanes: Lane[] = [];
-  const rows: Row[] = [];
   const markers: Marker[] = [];
   const seen = new Set<string>(['size']);
+  /** `---` lines since the last lane */
+  let seps = 0;
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
     }
     if (SEP_RE.test(line)) {
-      rows.push({ kind: 'sep', line: i });
+      seps++;
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
@@ -218,10 +219,11 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
       labels,
       pieces: r.pieces,
       gaps: r.gaps,
+      seps,
       line: i,
     };
+    seps = 0;
     lanes.push(lane);
-    rows.push({ kind: 'lane', lane });
   });
   const steps = lanes.reduce((n, l) => Math.max(n, l.wave.length), 0);
   for (const mk of markers) {
@@ -236,7 +238,7 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
   }
   return {
     lanes,
-    rows,
+    seps,
     markers,
     steps,
     step,

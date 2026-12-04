@@ -79,7 +79,6 @@ export const timingKind: PanelKind<Timing> = {
     }
     const g = geometry(t, ctx);
     const steps = Math.max(1, t.steps);
-    const laneRows = t.rows.flatMap((r, k) => (r.kind === 'lane' ? [g.ys[k]] : []));
     return [
       // one-axis offsets keep their distance in x
       ...t.markers.map((m): PanelHandle => ({
@@ -93,7 +92,7 @@ export const timingKind: PanelKind<Timing> = {
       ...t.lanes.map((l, k): PanelHandle => ({
         part: l.id,
         x: box.x,
-        y: box.y + laneRows[k] + g.pitch / 2,
+        y: box.y + g.ys[k] + g.pitch / 2,
         axis: 'y',
         title: `move ${l.name}`,
         editPosition: (body, o) => moveLane(body, t, k, dragLane(k, o.x, g, t.lanes.length)),
@@ -104,14 +103,12 @@ export const timingKind: PanelKind<Timing> = {
   text(t) {
     const nameW = Math.max(0, ...t.lanes.map((l) => l.name.length));
     const out: string[] = [];
-    for (const r of t.rows) {
-      if (r.kind === 'sep') {
-        out.push('---');
-        continue;
-      }
-      const l = r.lane;
+    const seps = (n: number) => out.push(...Array<string>(n).fill('---'));
+    for (const l of t.lanes) {
+      seps(l.seps);
       out.push(`${l.name.padEnd(nameW)}  ${l.wave}${l.labels.length ? `  ${l.labels.join(', ')}` : ''}`.trimEnd());
     }
+    seps(t.seps);
     for (const m of t.markers) {
       out.push(`${' '.repeat(nameW + 2 + Math.floor(m.at))}^ ${m.label || `marker ${m.at}`}`.trimEnd());
     }
