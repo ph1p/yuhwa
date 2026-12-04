@@ -257,7 +257,11 @@ parts and let the user nudge each one:
   axes by meaning (along time, across lanes), not by screen direction, and the
   user's nudges survive a layout switch. When a handle moves a value declared in
   the panel body, provide `editPosition(body, offset)` to rewrite its existing line
-  on drop. Return the updated body with the same line count.
+  on drop. Keep the line count when you can: then trailing comments stay on
+  their lines. A body that adds or drops lines is written too, unless one of
+  its lines has a trailing comment. A handle that shapes the panel instead
+  provides `editProps(offset)`, which returns header props to write (`null`
+  removes one); the drop then leaves no `layout` entry.
 - `options` lists the header props and their type. The editor, the language
   server and `yuhwa guide` read it. A list of values is a select. `'color'`
   shows a colour picker, `'number'` a number field, `'text'` a text field.

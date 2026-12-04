@@ -319,6 +319,12 @@ export interface PanelHandle {
   axis?: 'x' | 'y' | 'xy';
   /** Rewrite existing body values from the final pixel offset, when the handle represents data. */
   editPosition?(body: string[], offset: Point): string[] | null;
+  /**
+   * Header props to write from the final pixel offset, when the handle shapes
+   * the panel (a `null` value removes the prop); null keeps the offset in the
+   * layout block.
+   */
+  editProps?(offset: Point): Record<string, string | null> | null;
   /** tooltip, e.g. "move commit" */
   title?: string;
 }

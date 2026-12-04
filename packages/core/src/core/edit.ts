@@ -389,6 +389,19 @@ function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: stri
 export function writePanelDrag(source: string, d: Diagram, id: string, handle: PanelHandle): string {
   const decl = d.panels.find((p) => p.id === id);
   const offset = d.layout.panels?.[id]?.parts?.[handle.part];
+  if (offset && handle.editProps && decl?.ref && !decl.ref.generated) {
+    const props = handle.editProps(offset);
+    if (!props) {
+      return writeLayout(source, d.layout, d);
+    }
+    let out = source;
+    for (const [key, value] of Object.entries(props)) {
+      out = setProp(out, { kind: 'panel', id }, key, value);
+    }
+    const lines = splitLines(out);
+    dropPartEntry(lines, parse(out).layoutBlock, id + ':' + handle.part);
+    return joinLines(lines, out);
+  }
   if (!offset || !handle.editPosition || !decl?.lines || decl.ref?.generated) {
     return writeLayout(source, d.layout, d);
   }
@@ -402,27 +415,42 @@ export function writePanelDrag(source: string, d: Diagram, id: string, handle: P
   }
   const editable = code.slice(first, first + decl.body.length);
   const edited = handle.editPosition(editable, offset);
-  if (!edited || edited.length !== editable.length) {
+  // a body that grew or shrank can't keep trailing comments on their lines
+  const commented = editable.some((line, i) => body[first + i].length !== line.length);
+  if (!edited || (edited.length !== editable.length && commented)) {
     return writeLayout(source, d.layout, d);
   }
-  edited.forEach((line, i) => {
-    lines[start + 1 + first + i] = line + body[first + i].slice(editable[i].length);
-  });
-  if (d.layoutBlock) {
-    const [a, b] = d.layoutBlock;
-    const key = id + ':' + handle.part;
-    const entries = lines.slice(a + 1, b);
-    const keep = entries.filter((line) => line.trimStart().split(/\s+/, 1)[0] !== key);
-    if (keep.length !== entries.length) {
-      if (keep.some((line) => line.trim())) {
-        lines.splice(a + 1, entries.length, ...keep);
-      } else {
-        const from = a > 0 && !lines[a - 1].trim() ? a - 1 : a;
-        lines.splice(from, b - from + 1);
-      }
-    }
+  if (edited.length === editable.length) {
+    edited.forEach((line, i) => {
+      lines[start + 1 + first + i] = line + body[first + i].slice(editable[i].length);
+    });
+  } else {
+    lines.splice(start + 1 + first, editable.length, ...edited);
   }
+  // a layout block after the panel moved with the lines it gained or lost
+  const lb = d.layoutBlock;
+  const shift = lb && lb[0] > start ? edited.length - editable.length : 0;
+  dropPartEntry(lines, lb && [lb[0] + shift, lb[1] + shift], id + ':' + handle.part);
   return joinLines(lines, source);
+}
+
+/** drop the `key` entry from the layout block at `block`, and the block when nothing else is left in it */
+function dropPartEntry(lines: string[], block: [number, number] | undefined, key: string): void {
+  if (!block) {
+    return;
+  }
+  const [a, b] = block;
+  const entries = lines.slice(a + 1, b);
+  const keep = entries.filter((line) => line.trimStart().split(/\s+/, 1)[0] !== key);
+  if (keep.length === entries.length) {
+    return;
+  }
+  if (keep.some((line) => line.trim())) {
+    lines.splice(a + 1, entries.length, ...keep);
+  } else {
+    const from = a > 0 && !lines[a - 1].trim() ? a - 1 : a;
+    lines.splice(from, b - from + 1);
+  }
 }
 
 /** rewrite a panel's body lines, re-indented like the old ones */
