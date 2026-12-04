@@ -20,6 +20,7 @@ import { perPass, posNum } from '../plugin.ts';
 import { type Notation, type Rule, parseGrammar } from './railroad/grammar.ts';
 import { type DrawCtx, type Tone, drawRule, layoutRule } from './railroad/draw.ts';
 import { formatGrammar } from './railroad/format.ts';
+import { contentEnd } from './shared.ts';
 
 export interface Railroad {
   notation: Notation;
@@ -81,11 +82,7 @@ function editRule(body: string[], edit: PartEdit, rr: Railroad): PartChange | nu
     return null;
   }
   const block = (k: number): [number, number] => {
-    let end = starts[k + 1] ?? body.length;
-    while (end > starts[k] + 1 && !body[end - 1].trim()) {
-      end--;
-    }
-    return [starts[k], end];
+    return [starts[k], contentEnd(body, starts[k + 1] ?? body.length, starts[k] + 1)];
   };
   const [s, e] = block(i);
   if (edit.op === 'remove') {

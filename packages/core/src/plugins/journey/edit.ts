@@ -2,7 +2,7 @@
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isColor, quote } from '../../plugin.ts';
 import { freshText, moveBlock, type OutlineNode } from '../mindmap/outline.ts';
-import { isComment, moveActions, padOf, splitList } from '../shared.ts';
+import { contentEnd, isComment, moveActions, padOf, splitList } from '../shared.ts';
 import { type JTask, type Journey, MAX_SCORE, MIN_SCORE, parseJourney } from './parse.ts';
 
 const noWarn = () => {};
@@ -107,15 +107,6 @@ const newTask = (j: Journey) =>
     'New task',
   );
 
-/** the last line that is not blank, plus one */
-const endOf = (body: string[]) => {
-  let n = body.length;
-  while (n > 0 && !body[n - 1].trim()) {
-    n--;
-  }
-  return n;
-};
-
 /**
  * One edit to the journey body:
  * - `set` on a task: its label, score (1 to 5), actors or colour; on a
@@ -130,7 +121,7 @@ const endOf = (body: string[]) => {
 export function editJourney(body: string[], edit: PartEdit, j: Journey): PartChange | null {
   const next = [...body];
   if (edit.op === 'add' && edit.id === undefined) {
-    const at = endOf(body);
+    const at = contentEnd(body);
     const indent = j.sections.length ? padOf(body[j.sections[0].line]) : '';
     const name = freshText(
       j.sections.map((s) => s.name),

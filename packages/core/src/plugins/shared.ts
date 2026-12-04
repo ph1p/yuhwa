@@ -93,16 +93,29 @@ export function colorOf(group: string): string | undefined {
 
 /** words in lines no wider than `max` (a word wider than that gets a line of its own) */
 export function wrapWords(text: string, max: number, width: (s: string) => number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) {
+    return [''];
+  }
+  // plain text measures as the sum of its words: add those up instead of
+  // measuring every growing line; markup across words falls back to that
+  const ws = words.map(width);
+  const space = width(' ');
+  const additive = Math.abs(width(words.join(' ')) - ws.reduce((a, w) => a + w, space * (words.length - 1))) < 0.01;
   const out: string[] = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  let lineW = 0;
+  words.forEach((word, k) => {
     const last = out[out.length - 1];
-    if (last !== undefined && width(`${last} ${word}`) <= max) {
+    const joined = last === undefined ? Infinity : additive ? lineW + space + ws[k] : width(`${last} ${word}`);
+    if (joined <= max) {
       out[out.length - 1] = `${last} ${word}`;
+      lineW = joined;
     } else {
       out.push(word);
+      lineW = ws[k];
     }
-  }
-  return out.length ? out : [''];
+  });
+  return out;
 }
 
 /** every node of a tree in reading order (no recursion: a tree can be thousands of levels deep) */
@@ -283,6 +296,14 @@ export function formatNumber(v: number, o: NumberFormat = {}): string {
 }
 
 /** a line's leading whitespace */
+/** the end of `body`'s content up to `to`: the last line that is not blank, plus one, but not below `min` */
+export function contentEnd(body: string[], to: number = body.length, min: number = 0): number {
+  while (to > min && !body[to - 1].trim()) {
+    to--;
+  }
+  return to;
+}
+
 export const padOf = (line: string): string => line.match(/^\s*/)![0];
 
 /** the paper colour behind a panel, for strokes that separate marks */
