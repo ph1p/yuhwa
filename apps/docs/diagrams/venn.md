@@ -62,6 +62,19 @@ venn pets "Pet owners" {
 }
 ```
 
+## Editing
+
+The `size` handle at the bottom-right corner resizes the diagram.
+
+The visual editor lists the sets, then the overlaps, in the sidebar:
+
+- a set: its name (every overlap that names it follows), its texts, its size
+  and colour. Removing a set also removes every overlap it is in;
+- an overlap: its texts, size and colour, and removing it.
+
+Texts are one field, separated by `;`, and each one gets a line of its own.
+`+ set` under the list adds a set, up to four.
+
 ## Examples
 
 ### Two teams

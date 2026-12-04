@@ -343,7 +343,10 @@ test('hover on a panel prop describes it for the panel, not for a node', () => {
   const src = 'timeline [edge-color: red, frame: false, direction: down, theme: dark] {\n}\n';
   assert.match(at(src, 'edge-color')!, /^\*\*prop\*\* `edge-color`: a palette name/);
   assert.equal(at(src, 'frame'), '**prop** `frame`: `false` drops the box');
-  assert.equal(at(src, 'direction'), '**prop** `direction`: one of: right, down');
+  assert.equal(
+    at(src, 'direction'),
+    '**prop** `direction`: run left to right (default) or top to bottom; one of: right, down',
+  );
   assert.equal(at(src, 'theme'), '**prop** `theme`: a theme name');
   // the panel's options are not node props
   assert.equal(at('a [direction: down]\n', 'direction'), undefined);

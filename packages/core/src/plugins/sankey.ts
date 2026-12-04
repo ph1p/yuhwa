@@ -19,13 +19,15 @@
  * Links are ribbons as wide as their value. A flow that would close a loop is
  * dropped with a warning.
  *
+ * Editors list the nodes (rename, colour, remove, add a flow from it) and the
+ * links (source, target, value, colour, order); see `sankey-edit.ts`.
+ *
  * Draggable part (`layout { energy:size 80 40 }`): the bottom right corner
  * makes the plot wider and taller.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
 import {
   perPass,
-  recolor,
   esc,
   f,
   inkColor,
@@ -37,12 +39,12 @@ import {
   segsW,
   tspans,
   nodeInk,
-  setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
+import { editSankey, sankeyParts } from './sankey-edit.ts';
 import { maxOf, partId, unquote, isComment, formatNumber, pick, seriesTone } from './shared.ts';
 
-interface SNode {
+export interface SNode {
   name: string;
   id: string;
   tone?: string;
@@ -50,11 +52,13 @@ interface SNode {
   line?: number;
 }
 
-interface SLink {
+export interface SLink {
   s: number;
   t: number;
   value: number;
   tone?: string;
+  /** body lines of every flow that adds to it, the first one first */
+  lines: number[];
 }
 
 export interface Sankey {
@@ -65,11 +69,46 @@ export interface Sankey {
 const ALIGNS = ['justify', 'left', 'right', 'center'] as const;
 const LINK_MODES = ['source', 'target', 'gradient'];
 const NUM = String.raw`-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?`;
-const FLOW_RE = new RegExp(String.raw`^(.+?)\s*-+>\s*(.+?)\s*:\s*(${NUM})\s*$`, 'i');
+/** `Source -> Target: value`; the `d` flag gives editors each part's place */
+export const FLOW_RE: RegExp = new RegExp(String.raw`^(.+?)\s*-+>\s*(.+?)\s*:\s*(${NUM})\s*$`, 'id');
 const NUM_RE = new RegExp(`^${NUM}$`, 'i');
-const NODE_HEAD_RE = /^(\s*(?:"(?:[^"\\]|\\.)*"|[^"[\]]+?))(?:\s*\[([^\]]*)\])?(\s*)$/;
+export const NODE_HEAD_RE: RegExp = /^(\s*(?:"(?:[^"\\]|\\.)*"|[^"[\]]+?))(?:\s*\[([^\]]*)\])?(\s*)$/;
 /** larger values would overflow sums and scaling to Infinity */
-const MAX_VALUE = 1e300;
+export const MAX_VALUE = 1e300;
+
+/** one body line read on its own: a flow, a node line, or what is wrong with it */
+export type Row =
+  | { kind: 'flow'; src: string; dst: string; raw: string; tone?: string; csv: boolean }
+  | { kind: 'node'; name: string; tone?: string }
+  | { kind: 'bad'; msg: string };
+
+/** a trimmed body line as a row; null for blanks and comments */
+export function readRow(line: string): Row | null {
+  if (!line || isComment(line)) {
+    return null;
+  }
+  const [core, tail] = splitTrailingProps(line, onlyColor);
+  const flow = core.match(FLOW_RE);
+  if (flow) {
+    return { kind: 'flow', src: unquote(flow[1]), dst: unquote(flow[2]), raw: flow[3], tone: tail.color, csv: false };
+  }
+  // a whole quoted name is a node, even with a comma in it
+  if (core.includes(',') && !/^"(?:[^"\\]|\\.)*"$/.test(core.trim())) {
+    const cells = csvFields(core);
+    if (cells.length !== 3 || !NUM_RE.test(cells[2])) {
+      return { kind: 'bad', msg: `sankey: cannot read "${line}" (expected "source,target,value")` };
+    }
+    return { kind: 'flow', src: cells[0], dst: cells[1], raw: cells[2], tone: tail.color, csv: true };
+  }
+  const name = unquote(core);
+  if (!name || /\[|\]|->/.test(core)) {
+    return {
+      kind: 'bad',
+      msg: `sankey: cannot read "${line}" (expected "Source -> Target: value" or "Name [color]")`,
+    };
+  }
+  return { kind: 'node', name, tone: tail.color };
+}
 
 /** one CSV row: commas split fields, `"…"` quotes them, `""` is a quote inside quotes */
 export function csvFields(line: string): string[] {
@@ -101,7 +140,11 @@ export function csvFields(line: string): string[] {
   return out;
 }
 
-function parseSankey(body: string[], _props: Record<string, string>, warn: (i: number, msg: string) => void): Sankey {
+export function parseSankey(
+  body: string[],
+  _props: Record<string, string>,
+  warn: (i: number, msg: string) => void,
+): Sankey {
   const nodes: SNode[] = [];
   const byName = new Map<string, number>();
   const seen = new Set<string>();
@@ -154,9 +197,10 @@ function parseSankey(body: string[], _props: Record<string, string>, warn: (i: n
     if (same) {
       same.value += value;
       same.tone = tone ?? same.tone;
+      same.lines.push(i);
       return;
     }
-    const link = { s, t, value, tone };
+    const link = { s, t, value, tone, lines: [i] };
     links.push(link);
     byPair.set(`${s}>${t}`, link);
     const set = out.get(s) ?? new Set<number>();
@@ -164,28 +208,18 @@ function parseSankey(body: string[], _props: Record<string, string>, warn: (i: n
     out.set(s, set);
   };
   body.forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line || isComment(line)) {
+    const row = readRow(raw.trim());
+    if (!row) {
       return;
     }
-    const [core, tail] = splitTrailingProps(line, onlyColor);
-    const flow = core.match(FLOW_RE);
-    if (flow) {
-      return addLink(i, unquote(flow[1]), unquote(flow[2]), flow[3], tail.color);
+    if (row.kind === 'bad') {
+      return warn(i, row.msg);
     }
-    if (core.includes(',')) {
-      const cells = csvFields(core);
-      if (cells.length !== 3 || !NUM_RE.test(cells[2])) {
-        return warn(i, `sankey: cannot read "${line}" (expected "source,target,value")`);
-      }
-      return addLink(i, cells[0], cells[1], cells[2], tail.color);
+    if (row.kind === 'flow') {
+      return addLink(i, row.src, row.dst, row.raw, row.tone);
     }
-    const name = unquote(core);
-    if (!name || /\[|\]|->/.test(core)) {
-      return warn(i, `sankey: cannot read "${line}" (expected "Source -> Target: value" or "Name [color]")`);
-    }
-    const n = nodes[node(name)];
-    n.tone = tail.color ?? n.tone;
+    const n = nodes[node(row.name)];
+    n.tone = row.tone ?? n.tone;
     n.line ??= i;
   });
   return { nodes, links };
@@ -398,9 +432,6 @@ function renderSankey(s: Sankey, box: Box, ctx: PanelCtx): string {
   return (defs.length ? `<defs>${defs.join('')}</defs>` : '') + out.join('');
 }
 
-/** the name as written on a node line: quoted when it would read as a flow or CSV row */
-const nodeName = (name: string) => (/[,[\]"]|->|^\s|\s$/.test(name) ? JSON.stringify(name) : name);
-
 export const sankeyKind: PanelKind<Sankey> = {
   name: 'sankey',
   guide:
@@ -434,19 +465,9 @@ export const sankeyKind: PanelKind<Sankey> = {
     'node-width': 'width of the node bars in px',
     gap: 'space between nodes in one column in px',
   },
-  parts: (s) => s.nodes.map((nd, k) => ({ id: nd.id, label: nd.name, kind: 'node', tone: s.nodes[k].tone })),
-  editPart: recolor((body, id, tone, s) => {
-    const nd = s.nodes.find((x) => x.id === id);
-    if (!nd) {
-      return null;
-    }
-    if (nd.line === undefined) {
-      return tone ? [...body, `${nodeName(nd.name)} [${tone}]`] : body;
-    }
-    const out = [...body];
-    out[nd.line] = setLineProp(body[nd.line], NODE_HEAD_RE, 'color', tone, onlyColor);
-    return out;
-  }),
+  parts: sankeyParts,
+  editPart: editSankey,
+  adds: 'link',
   handles(s, box, ctx) {
     if (!s.nodes.length) {
       return [];

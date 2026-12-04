@@ -20,6 +20,23 @@ lines are the card's details. Card props: a colour, `owner`, `ticket`,
 `priority: low | medium | high`; any other `key: value` shows as a chip.
 `limit: n` on a column is its WIP limit: the count turns red above it.
 
+| header prop      | result                                                        |
+| ---------------- | ------------------------------------------------------------- |
+| `cards: compact` | card titles only: no chips or details (`full` is the default) |
+| `counts: none`   | no count badges; a column over its WIP limit still turns red  |
+
+```yuhwa
+kanban glance "At a glance" [cards: compact, counts: none] {
+  Todo [gray]
+    - Write docs [owner: ana]
+  Doing [blue, limit: 1]
+    - API v2 [ticket: MER-12]
+      needs the new auth flow
+    - Cache
+  Done [green]
+}
+```
+
 In the [visual editor](../guide/editor#styling), select the board to edit it: open a
 column or a card in the Parts list to set its colour, text, WIP limit, owner,
 ticket or priority, move a card to another column, reorder with ↑ ↓, remove

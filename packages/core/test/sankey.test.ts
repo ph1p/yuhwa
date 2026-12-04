@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
 import { use } from '../src/core/plugin.ts';
 import { sankey, sankeyKind, csvFields } from '../src/plugins/sankey.ts';
@@ -30,7 +30,7 @@ test('sankey: flows make nodes and links', () => {
     ['Coal', 'Electricity', 'Gas', 'Heat', 'Homes', 'Industry'],
   );
   assert.equal(s.links.length, 6);
-  assert.deepEqual(s.links[0], { s: 0, t: 1, value: 40, tone: undefined });
+  assert.deepEqual(s.links[0], { s: 0, t: 1, value: 40, tone: undefined, lines: [0] });
   assert.equal(s.nodes[1].tone, 'amber');
 });
 
@@ -101,7 +101,7 @@ test('sankey: parts and restyle', () => {
   const s = data(SRC);
   const parts = sankeyKind.parts!(s);
   assert.deepEqual(
-    parts.map((p) => p.id),
+    parts.filter((p) => p.kind === 'node').map((p) => p.id),
     ['coal', 'electricity', 'gas', 'heat', 'homes', 'industry'],
   );
   let out = setPartTone(SRC, 'energy', 'electricity', 'red');
@@ -187,4 +187,108 @@ test('sankey: a currency unit goes in front of values', () => {
   const svg = render('sankey s [unit: "$"] {\n  A -> B: 3.5\n}\n').svg;
   assert.ok(svg.includes('$3.5'), 'currency in front');
   assert.ok(!svg.includes('3.5$'));
+});
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'energy', edit);
+const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
+const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
+
+test('sankey: links are parts with ends, value and moves', () => {
+  const parts = sankeyKind.parts!(data(SRC));
+  const links = parts.filter((p) => p.kind === 'link');
+  assert.equal(links.length, 6);
+  assert.equal(links[0].id, 'Coal -> Electricity');
+  assert.deepEqual(links[0].values, { from: 'Coal', to: 'Electricity', value: '40' });
+  assert.deepEqual(links[0].actions, ['down', 'remove']);
+  assert.deepEqual(links[2].actions, ['up', 'down', 'remove']);
+  assert.deepEqual(links[0].fields!.from, ['Coal', 'Electricity', 'Gas', 'Heat', 'Homes', 'Industry']);
+  const node = parts.find((p) => p.id === 'gas')!;
+  assert.deepEqual(node.fields, { text: 'text' });
+  assert.equal(node.adds, 'link');
+  assert.equal(sankeyKind.adds, 'link');
+  // a repeated pair is one link
+  const twice = sankeyKind.parts!(data('sankey s {\n  A -> B: 2\n  A -> B: 3\n}\n'));
+  assert.deepEqual(
+    twice.map((p) => p.id),
+    ['a', 'b', 'A -> B'],
+  );
+});
+
+test('sankey: a link value, ends and colour', () => {
+  let r = ed({ op: 'set', id: 'Gas -> Heat', key: 'value', value: '20.5' });
+  assert.equal(r.source, SRC.replace('Gas -> Heat: 18', 'Gas -> Heat: 20.5'));
+  assert.equal(r.id, 'Gas -> Heat');
+  assert.equal(set('Gas -> Heat', 'value', '0'), SRC);
+  assert.equal(set('Gas -> Heat', 'value', 'x'), SRC);
+  r = ed({ op: 'set', id: 'Gas -> Heat', key: 'to', value: 'Industry' });
+  assert.equal(r.source, SRC.replace('Gas -> Heat: 18', 'Gas -> Industry: 18'));
+  assert.equal(r.id, 'Gas -> Industry');
+  clean(r.source);
+  assert.equal(set('Gas -> Heat', 'from', 'Coal'), SRC.replace('Gas -> Heat', 'Coal -> Heat'));
+  assert.equal(set('Gas -> Heat', 'to', 'Gas'), SRC, 'a link to itself is refused');
+  assert.equal(set('Gas -> Heat', 'to', 'Coal'), SRC.replace('Gas -> Heat', 'Gas -> Coal'));
+  assert.equal(set('Heat -> Homes', 'to', 'Gas'), SRC, 'a loop is refused');
+  assert.equal(set('Gas -> Heat', 'from', 'Nowhere'), SRC);
+  assert.equal(set('Gas -> Heat', 'color', 'red'), SRC.replace('Gas -> Heat: 18', 'Gas -> Heat: 18 [red]'));
+  const red = set('Gas -> Heat', 'color', 'red');
+  assert.equal(set('Gas -> Heat', 'color', null, red), SRC);
+});
+
+test('sankey: links on several lines and CSV rows', () => {
+  const src = 'sankey energy {\n  A -> B: 2 [red]\n  C,B,1\n  A -> B: 3\n}\n';
+  assert.equal(set('A -> B', 'value', '9', src), 'sankey energy {\n  A -> B: 9 [red]\n  C,B,1\n}\n');
+  assert.equal(set('A -> B', 'color', 'blue', src), 'sankey energy {\n  A -> B: 2 [blue]\n  C,B,1\n  A -> B: 3\n}\n');
+  assert.equal(set('C -> B', 'value', '4', src), src.replace('C,B,1', 'C,B,4'));
+  assert.equal(set('C -> B', 'from', 'A', src), src.replace('C,B,1', 'A,B,1'));
+  assert.equal(ed({ op: 'remove', id: 'A -> B' }, src).source, 'sankey energy {\n  C,B,1\n}\n');
+  const csv = set('c', 'text', 'Wind, offshore', src);
+  assert.match(csv, /\n {2}"Wind, offshore",B,1\n/);
+  clean(csv);
+});
+
+test('sankey: links move up and down', () => {
+  let r = ed({ op: 'up', id: 'Gas -> Electricity' });
+  assert.match(r.source, /\{\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
+  assert.equal(r.id, 'Gas -> Electricity');
+  r = ed({ op: 'down', id: 'Coal -> Electricity' });
+  assert.match(r.source, /\{\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
+  assert.equal(ed({ op: 'up', id: 'Coal -> Electricity' }).source, SRC);
+  assert.equal(ed({ op: 'down', id: 'Heat -> Homes' }).source, SRC);
+});
+
+test('sankey: nodes rename, remove and add a flow', () => {
+  const r = ed({ op: 'set', id: 'electricity', key: 'text', value: 'Power' });
+  assert.equal(r.source, SRC.replaceAll('Electricity', 'Power'));
+  assert.equal(r.id, 'power');
+  assert.equal(set('electricity', 'text', 'Gas'), SRC, 'a name in use is refused');
+  assert.equal(set('electricity', 'text', 'A -> B'), SRC);
+  assert.equal(set('electricity', 'text', ''), SRC);
+  const gone = ed({ op: 'remove', id: 'heat' }).source;
+  assert.doesNotMatch(gone, /Heat/);
+  clean(gone);
+  const added = ed({ op: 'add', id: 'heat' });
+  assert.match(added.source, /Heat -> Homes: 18\n {2}Heat -> New node: 1\n/);
+  assert.equal(added.id, 'Heat -> New node');
+  clean(added.source);
+  assert.match(set('electricity', 'color', 'teal'), /\n {2}Electricity \[teal\]\n/);
+  assert.match(set('coal', 'color', 'teal'), /\n {2}Coal \[teal\]\n\}/);
+});
+
+test('sankey: add with no part appends a flow to a new node', () => {
+  const r = ed({ op: 'add' });
+  assert.match(r.source, /Heat -> Homes: 18\n {2}Homes -> New node: 1\n {2}Electricity \[amber\]/);
+  assert.equal(r.id, 'Homes -> New node');
+  clean(r.source);
+  const empty = editPart('sankey energy {\n}\n', 'energy', { op: 'add' });
+  assert.equal(empty.source, 'sankey energy {\n  Source -> New node: 1\n}\n');
+  assert.ok(sankeyKind.parts!(data(empty.source)).some((p) => p.id === empty.id));
+});
+
+test('sankey: a quoted node name with a comma reads as a node, so a rename to one keeps the node line', () => {
+  const src = 'sankey p {\n  a -> b: 3\n  a [green]\n}\n';
+  const out = editPart(src, 'p', { op: 'set', id: 'a', key: 'text', value: 'a, b; c' });
+  assert.match(out.source, /"a, b; c" \[green\]/);
+  const d = parse(out.source);
+  assert.deepEqual(d.diagnostics, []);
+  assert.equal(out.id, 'a-b-c');
 });

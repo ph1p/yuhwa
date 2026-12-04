@@ -20,123 +20,12 @@
  * the circles larger.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
-import {
-  perPass,
-  recolor,
-  esc,
-  f,
-  inkColor,
-  isColor,
-  parseInline,
-  parseProps,
-  segsW,
-  tspans,
-  nodeInk,
-  setLineProp,
-  type Seg,
-} from '../plugin.ts';
-import { maxOf, partId, unquote, isComment, seriesTone } from './shared.ts';
+import { perPass, esc, f, inkColor, parseInline, segsW, tspans, nodeInk, type Seg } from '../plugin.ts';
+import { maxOf, seriesTone } from './shared.ts';
+import { editVenn, vennParts } from './venn/edit.ts';
+import { parseVenn, type Venn } from './venn/parse.ts';
 
-interface VSet {
-  name: string;
-  id: string;
-  tone?: string;
-  size?: number;
-  /** body line of its first own line, if any */
-  line?: number;
-}
-
-interface VRegion {
-  /** indexes into `sets`, ascending */
-  sets: number[];
-  texts: string[];
-  tone?: string;
-  size?: number;
-  line?: number;
-}
-
-export interface Venn {
-  sets: VSet[];
-  /** overlaps of two or more sets, and the text of every region, in order of first mention */
-  regions: VRegion[];
-}
-
-const MAX_SETS = 4;
-const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[^:"[\]&])+?`;
-const LINE_RE = new RegExp(String.raw`^(${NAME}(?:\s*&\s*${NAME})*)(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
-const HEAD_RE = new RegExp(String.raw`^(\s*${NAME}(?:\s*&\s*${NAME})*)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`);
-
-const keyOf = (sets: number[]) => sets.join('&');
-
-function parseVenn(body: string[], _props: Record<string, string>, warn: (i: number, msg: string) => void): Venn {
-  const sets: VSet[] = [];
-  const regions: VRegion[] = [];
-  const byKey = new Map<string, VRegion>();
-  const seen = new Set<string>();
-  body.forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line || isComment(line)) {
-      return;
-    }
-    const m = line.match(LINE_RE);
-    if (!m) {
-      return warn(i, `venn: cannot read "${line}" (expected "Set: text" or "A & B: text")`);
-    }
-    const names = m[1].split(/\s*&\s*(?=(?:(?:[^"\\]|\\.)*"(?:[^"\\]|\\.)*")*(?:[^"\\]|\\.)*$)/).map(unquote);
-    if (names.some((n) => !n)) {
-      return warn(i, `venn: a set name is missing in "${line}"`);
-    }
-    const props = parseProps(m[2]);
-    const idx: number[] = [];
-    for (const name of names) {
-      let k = sets.findIndex((s) => s.name === name);
-      if (k < 0) {
-        if (sets.length >= MAX_SETS) {
-          return warn(i, `venn: at most ${MAX_SETS} sets, "${name}" is skipped`);
-        }
-        k = sets.length;
-        sets.push({ name, id: partId(name, seen, `s${k + 1}`, /^size$/) });
-      }
-      if (!idx.includes(k)) {
-        idx.push(k);
-      }
-    }
-    idx.sort((a, b) => a - b);
-    let tone: string | undefined;
-    let size: number | undefined;
-    for (const [key, value] of Object.entries(props)) {
-      if (key === 'color' && isColor(value)) {
-        tone = value;
-      } else if (key === 'size' && Number(value) >= 0) {
-        size = Number(value);
-      } else {
-        warn(i, `venn: unknown prop "${key}${value === 'true' ? '' : `: ${value}`}" (use color or size)`);
-      }
-    }
-    const key = keyOf(idx);
-    let r = byKey.get(key);
-    if (!r) {
-      r = { sets: idx, texts: [] };
-      byKey.set(key, r);
-      regions.push(r);
-    }
-    r.line ??= i;
-    const text = m[3]?.trim();
-    if (text) {
-      r.texts.push(text);
-    }
-    if (idx.length === 1) {
-      const s = sets[idx[0]];
-      s.tone = tone ?? s.tone;
-      s.size = size ?? s.size;
-      s.line ??= i;
-    } else {
-      r.tone = tone ?? r.tone;
-      r.size = size ?? r.size;
-    }
-  });
-  return { sets, regions };
-}
+export type { Venn } from './venn/parse.ts';
 
 /** an ellipse: a circle when rx = ry; `rot` in degrees */
 interface Shape {
@@ -481,11 +370,6 @@ function renderVenn(v: Venn, box: Box, ctx: PanelCtx): string {
   return out.join('');
 }
 
-/** a set name as written: quoted when it would not read back */
-const setName = (name: string) => (/[:"[\]&]|^\s|\s$/.test(name) ? JSON.stringify(name) : name);
-const regionId = (v: Venn, g: VRegion) => g.sets.map((k) => v.sets[k].id).join('+');
-const never = () => false;
-
 export const vennKind: PanelKind<Venn> = {
   name: 'venn',
   guide:
@@ -503,34 +387,9 @@ export const vennKind: PanelKind<Venn> = {
   render: (v, box, ctx) => (v.sets.length ? renderVenn(v, box, ctx) : ''),
   options: { opacity: 'number' },
   help: { opacity: 'fill opacity of the sets, from 0 to 1' },
-  parts: (v) => [
-    ...v.sets.map((s) => ({ id: s.id, label: s.name, kind: 'set', tone: s.tone })),
-    ...v.regions
-      .filter((g) => g.sets.length > 1)
-      .map((g) => ({
-        id: regionId(v, g),
-        label: g.sets.map((k) => v.sets[k].name).join(' & '),
-        kind: 'overlap',
-        tone: g.tone,
-      })),
-  ],
-  editPart: recolor((body, id, tone, v) => {
-    const set = v.sets.findIndex((s) => s.id === id);
-    const region = v.regions.find((g) =>
-      set >= 0 ? g.sets.length === 1 && g.sets[0] === set : g.sets.length > 1 && regionId(v, g) === id,
-    );
-    if (set < 0 && !region) {
-      return null;
-    }
-    const line = set >= 0 ? v.sets[set].line : region!.line;
-    if (line === undefined) {
-      const head = set >= 0 ? setName(v.sets[set].name) : region!.sets.map((k) => setName(v.sets[k].name)).join(' & ');
-      return tone ? [...body, `${head} [${tone}]`] : body;
-    }
-    const out = [...body];
-    out[line] = setLineProp(body[line], HEAD_RE, 'color', tone, never);
-    return out;
-  }),
+  parts: vennParts,
+  editPart: editVenn,
+  adds: 'set',
   handles(v, box, ctx) {
     if (!v.sets.length) {
       return [];

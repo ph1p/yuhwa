@@ -24,7 +24,6 @@ import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts'
 import {
   num,
   perPass,
-  recolor,
   esc,
   f,
   inkColor,
@@ -35,7 +34,6 @@ import {
   nodeInk,
   onlyColor,
   parseProps,
-  setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
 import {
@@ -49,8 +47,9 @@ import {
   indentTree,
   seriesTone,
 } from './shared.ts';
+import { editTreemap, treemapParts } from './treemap-edit.ts';
 
-interface TNode {
+export interface TNode {
   name: string;
   id: string;
   value: number;
@@ -60,7 +59,7 @@ interface TNode {
   children: TNode[];
 }
 
-interface Treemap {
+export interface Treemap {
   roots: TNode[];
   total: number;
   /** every node, in source order */
@@ -74,13 +73,13 @@ interface Rect {
   h: number;
 }
 
-const LINE_RE = /^(.+?)(?:\s*\[([^\]]*)\])?(?:\s*:\s*(-?\d*\.?\d+(?:e[+-]?\d+)?))?$/i;
-const HEAD_RE = /^(\s*(?:"[^"]*"|[^[:]+?))(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$/;
+export const LINE_RE: RegExp = /^(.+?)(?:\s*\[([^\]]*)\])?(?:\s*:\s*(-?\d*\.?\d+(?:e[+-]?\d+)?))?$/i;
+export const HEAD_RE: RegExp = /^(\s*(?:"[^"]*"|[^[:]+?))(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$/;
 const FORMATS = ['plain', 'thousands', 'compact', 'percent'] as const;
 /** deeper trees cannot be read and would only blow the stack */
 const MAX_DEPTH = 32;
 
-function parseTreemap(body: string[], _props: Props, warn: (i: number, msg: string) => void): Treemap {
+export function parseTreemap(body: string[], _props: Props, warn: (i: number, msg: string) => void): Treemap {
   const roots: TNode[] = [];
   const all: TNode[] = [];
   const tree = indentTree<TNode>();
@@ -368,23 +367,9 @@ export const treemapKind: PanelKind<Treemap> = {
     headers: 'show a branch name and total above its tiles, or hide them',
     depth: 'levels drawn; a branch at the last level is one tile with its total',
   },
-  parts: (t) =>
-    t.all.map((n) => ({
-      id: n.id,
-      label: n.name,
-      kind: n.children.length ? 'branch' : 'leaf',
-      depth: n.depth,
-      tone: n.tone,
-    })),
-  editPart: recolor((body, id, tone, t) => {
-    const n = t.all.find((x) => x.id === id);
-    if (!n) {
-      return null;
-    }
-    const out = [...body];
-    out[n.line] = setLineProp(body[n.line], HEAD_RE, 'color', tone, onlyColor);
-    return out;
-  }),
+  parts: treemapParts,
+  editPart: editTreemap,
+  adds: 'item',
   handles(t, box, ctx) {
     const G = geometry(t, ctx);
     return [{ part: 'size', x: box.x + G.w, y: box.y + G.h, title: 'resize' }];

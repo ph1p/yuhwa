@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, setPartTone } from '../src/index.ts';
 
 const data = (src: string) => parse(src).panels[0].data as any;
 
@@ -81,4 +81,149 @@ test('sequence: a participant list takes labels and props per item', () => {
   const svg = render(src).svg;
   assert.match(svg, /Billing API/);
   assert.match(svg, />User</);
+});
+
+const SEQ = `sequence s [numbered] {
+  participant api "API" [blue]   // declared
+  actor user "Customer"
+  user -> api: hi
+  api -> db: find   // lookup
+  db --> api: row [red]
+  note api: checks
+  --- later ---
+}
+`;
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SEQ) => editPart(src, 's', edit);
+const set = (id: string, key: string, value: string | null, src = SEQ) => ed({ op: 'set', id, key, value }, src).source;
+const ok = (src: string) => assert.deepEqual(parse(src).diagnostics, [], src);
+
+test('sequence: parts carry fields, values and actions', async () => {
+  const { sequenceKind } = await import('../src/plugins/sequence.ts');
+  const ps = sequenceKind.parts!(data(SEQ));
+  const by = new Map(ps.map((p) => [p.id, p]));
+  assert.deepEqual(
+    ps.map((p) => p.id),
+    ['api', 'user', 'db', 'm1', 'm2', 'm3', 'note1', 'd1'],
+  );
+  assert.deepEqual(by.get('user')!.values, { text: 'Customer', type: 'actor' });
+  assert.deepEqual(by.get('api')!.actions, ['down', 'add']);
+  assert.deepEqual(by.get('db')!.actions, ['up', 'add']);
+  assert.deepEqual(by.get('m2')!.values, { text: 'find', arrow: '->', from: 'api', to: 'db' });
+  assert.deepEqual(by.get('m2')!.fields!.from, ['api', 'user', 'db']);
+  assert.deepEqual(by.get('m1')!.actions, ['down', 'remove', 'add']);
+  assert.deepEqual(by.get('note1')!.values, { text: 'checks', over: 'api', to: '' });
+  assert.deepEqual(by.get('d1')!.actions, ['up', 'remove']);
+  assert.equal(by.get('d1')!.color, false);
+  assert.equal(sequenceKind.adds, 'participant');
+  for (const k of Object.keys(sequenceKind.options!)) {
+    assert.ok(sequenceKind.help?.[k], `help for ${k}`);
+  }
+});
+
+test('sequence: edits participants', () => {
+  assert.match(set('api', 'text', 'Gateway'), /participant api "Gateway" \[blue\] +\/\/ declared/);
+  assert.match(set('api', 'text', null), /participant api \[blue\] +\/\/ declared/);
+  assert.match(set('db', 'text', 'Postgres'), /\n {2}participant db "Postgres"\n {2}api -> db: find/);
+  assert.match(set('user', 'type', 'participant'), /participant user "Customer"/);
+  assert.match(set('db', 'type', 'actor'), /\n {2}actor db\n {2}api -> db/);
+  assert.match(set('api', 'color', 'green'), /participant api "API" \[green\]/);
+  const list = 'sequence s {\n  participant a "A" [red], b\n  a -> b: hi\n}\n';
+  assert.match(set('b', 'text', 'Bee', list), /participant a "A" \[red\], b "Bee"\n/);
+  assert.match(set('a', 'text', null, list), /participant a \[red\], b\n/);
+  for (const src of [
+    set('api', 'text', 'Gateway'),
+    set('db', 'text', 'P'),
+    set('db', 'type', 'actor'),
+    set('b', 'text', 'Bee', list),
+  ]) {
+    ok(src);
+  }
+});
+
+test('sequence: participants move, are added and removed only when unused', () => {
+  const order = (src: string) => data(src).parts.map((p: any) => p.id);
+  const down = ed({ op: 'down', id: 'api' });
+  assert.equal(down.id, 'api');
+  assert.deepEqual(order(down.source), ['user', 'api', 'db']);
+  assert.match(down.source, /actor user "Customer"\n {2}participant api "API" \[blue\] +\/\/ declared\n/);
+  const up = ed({ op: 'up', id: 'db' });
+  assert.deepEqual(order(up.source), ['api', 'db', 'user']);
+  assert.match(up.source, /\[blue\] +\/\/ declared\n {2}participant db\n {2}actor user/);
+  const list = 'sequence s {\n  participant a "A", b [red], c\n  a -> c\n}\n';
+  assert.deepEqual(order(ed({ op: 'down', id: 'a' }, list).source), ['b', 'a', 'c']);
+  assert.match(ed({ op: 'down', id: 'a' }, list).source, /participant b \[red\], a "A", c/);
+  const msg = 'sequence s {\n  a -> b: hi\n}\n';
+  assert.match(ed({ op: 'up', id: 'b' }, msg).source, /\n {2}participant b\n {2}a -> b: hi/);
+  ok(ed({ op: 'up', id: 'b' }, msg).source);
+
+  // a participant a message names is not removed
+  assert.equal(ed({ op: 'remove', id: 'db' }).source, SEQ);
+  const added = ed({ op: 'add' });
+  assert.equal(added.id, 'p1');
+  assert.match(added.source, /--- later ---\n {2}participant p1\n\}/);
+  ok(added.source);
+  assert.deepEqual(order(added.source), ['api', 'user', 'db', 'p1']);
+  const decl = 'sequence s {\n  participant a\n  actor x "X"\n  participant b, c\n  a -> b\n}\n';
+  const d2 = ed({ op: 'add' }, decl);
+  assert.match(d2.source, /participant b, c\n {2}participant p1\n {2}a -> b/);
+  assert.match(ed({ op: 'remove', id: 'c' }, decl).source, /participant b\n/);
+  assert.doesNotMatch(ed({ op: 'remove', id: 'x' }, decl).source, /actor/);
+  const fromApi = ed({ op: 'add', id: 'api' });
+  assert.equal(fromApi.id, 'm4');
+  assert.match(fromApi.source, /--- later ---\n {2}api -> user: message\n/);
+  ok(fromApi.source);
+});
+
+test('sequence: edits messages', () => {
+  assert.match(set('m2', 'text', 'select *'), /api -> db: select \* +\/\/ lookup/);
+  assert.match(set('m2', 'text', null), /\n {2}api -> db +\/\/ lookup/);
+  assert.match(set('m3', 'text', null), /db --> api: \[red\]/);
+  assert.match(set('m3', 'text', 'rows'), /db --> api: rows \[red\]/);
+  assert.match(set('m1', 'text', 'see [1]'), /user -> api: "see \[1\]"/);
+  assert.equal(data(set('m1', 'text', 'see [red]')).steps[0].text, 'see [red]');
+  assert.match(set('m2', 'arrow', '=>'), /api => db: find/);
+  assert.equal(set('m2', 'arrow', '<-'), SEQ);
+  assert.match(set('m3', 'from', 'user'), /user --> api: row \[red\]/);
+  assert.match(set('m3', 'to', 'db'), /db --> db: row \[red\]/);
+  assert.equal(set('m3', 'to', 'nobody'), SEQ);
+  assert.match(set('m3', 'color', null), /db --> api: row\n/);
+  const r = ed({ op: 'up', id: 'm3' });
+  assert.equal(r.id, 'm2');
+  assert.match(r.source, /db --> api: row \[red\]\n {2}api -> db: find +\/\/ lookup\n/);
+  assert.equal(ed({ op: 'down', id: 'm2' }).source, r.source);
+  assert.doesNotMatch(ed({ op: 'remove', id: 'm2' }).source, /find/);
+  const add = ed({ op: 'add', id: 'm1' });
+  assert.equal(add.id, 'm2');
+  assert.match(add.source, /user -> api: hi\n {2}user -> api: message\n/);
+  for (const src of [r.source, add.source, set('m3', 'text', null), set('m2', 'arrow', '..>')]) {
+    ok(src);
+  }
+});
+
+test('sequence: edits notes and dividers', () => {
+  assert.match(set('note1', 'text', 'hash'), /note api: hash\n/);
+  assert.equal(set('note1', 'text', 'slow [red]'), SEQ, 'a trailing colour would be read as props');
+  assert.match(set('note1', 'over', 'db'), /note db: checks/);
+  assert.match(set('note1', 'to', 'db'), /note api, db: checks/);
+  const wide = set('note1', 'to', 'db');
+  assert.match(set('note1', 'to', '', wide), /note api: checks/);
+  assert.match(set('note1', 'over', 'user', wide), /note user, db: checks/);
+  assert.match(set('note1', 'color', 'red'), /note api: checks \[red\]/);
+  assert.match(set('note1', 'text', '', set('note1', 'color', 'red')), /note api: \[red\]/);
+  const up = ed({ op: 'up', id: 'note1' });
+  assert.equal(up.id, 'note1');
+  assert.match(up.source, /note api: checks\n {2}db --> api/);
+  assert.match(set('d1', 'text', 'after'), /--- after ---\n/);
+  assert.match(set('d1', 'text', null), /\n {2}---\n/);
+  assert.doesNotMatch(ed({ op: 'remove', id: 'd1' }).source, /later/);
+  assert.match(ed({ op: 'up', id: 'd1' }).source, /--- later ---\n {2}note api/);
+  for (const src of [
+    wide,
+    up.source,
+    set('d1', 'text', null),
+    set('note1', 'text', '', set('note1', 'color', 'red')),
+  ]) {
+    ok(src);
+  }
 });

@@ -15,10 +15,9 @@
  * Draggable parts (`layout { roadmap:e3 40 }`): an event, by its `when` when
  * that is one word and unique, else `e<n>`, adds room before it along the axis.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import {
   perPass,
-  recolor,
   esc,
   f,
   inkColor,
@@ -90,6 +89,135 @@ function eventLines(body: string[]): number[] {
     }
   });
   return out;
+}
+
+/** each event's body span: its `when: title` line through its last `- detail` line */
+function eventBlocks(body: string[]): { start: number; end: number }[] {
+  const starts = eventLines(body);
+  return starts.map((start, k) => {
+    const stop = starts[k + 1] ?? body.length;
+    let end = start + 1;
+    for (let i = start + 1; i < stop; i++) {
+      if (/^[-*]\s/.test(body[i].trim())) {
+        end = i + 1;
+      }
+    }
+    return { start, end };
+  });
+}
+
+const EVENT_D = new RegExp(EVENT_RE.source, 'd');
+
+/** the event line with its `when` (group 1) or title (group 3) replaced, keeping indent and props */
+function setEventText(line: string, group: 1 | 3, value: string): string | null {
+  const pad = line.match(/^\s*/)![0];
+  const t = line.trim();
+  const m = splitTrailingProps(t, onlyColor)[0].match(EVENT_D);
+  const span = m?.indices?.[group];
+  if (!span) {
+    return null;
+  }
+  // `when` as matched keeps the blanks before `[props]`; write over the name only
+  const [a, b] = group === 1 ? [span[0], span[0] + m![1].trimEnd().length] : span;
+  return pad + t.slice(0, a) + value + t.slice(b);
+}
+
+const quiet = () => {};
+
+/** the part id event `k` has once `body` is read again, when it reads back as `want` */
+function idAfter(body: string[], k: number, want?: Partial<Event>): PartChange | null {
+  const ev = parseTimeline(body, null, quiet);
+  const e = ev[k];
+  if (
+    !e ||
+    (want?.when !== undefined && e.when !== want.when) ||
+    (want?.title !== undefined && e.title !== want.title)
+  ) {
+    return null;
+  }
+  return { body, id: eventParts(ev)[k] };
+}
+
+/** a `when` for a new event: the year after a numeric last one, else `Next` */
+function nextWhen(ev: Event[]): string {
+  const last = ev[ev.length - 1]?.when;
+  return last && /^\d+$/.test(last) ? `${Number(last) + 1}` : 'Next';
+}
+
+/**
+ * One edit to the timeline body: an event's `when`, title or colour; moving
+ * it (with its details) past its neighbour; removing it with its details;
+ * `add` with no part appends an event.
+ */
+function editTimeline(body: string[], edit: PartEdit, ev: Event[]): PartChange | null {
+  const blocks = eventBlocks(body);
+  if (edit.op === 'add') {
+    if (edit.id !== undefined) {
+      return null;
+    }
+    const last = blocks[blocks.length - 1];
+    const at = last ? last.end : body.length;
+    const pad = last ? body[last.start].match(/^\s*/)![0] : '';
+    const out = [...body];
+    out.splice(at, 0, `${pad}${nextWhen(ev)}: New event`);
+    return idAfter(out, blocks.length);
+  }
+  const k = eventParts(ev).indexOf(edit.id);
+  const b = blocks[k];
+  if (!b) {
+    return null;
+  }
+  if (edit.op === 'remove') {
+    return { body: [...body.slice(0, b.start), ...body.slice(b.end)] };
+  }
+  if (edit.op === 'up' || edit.op === 'down') {
+    const j = edit.op === 'up' ? k - 1 : k + 1;
+    const o = blocks[j];
+    if (!o) {
+      return null;
+    }
+    const [x, y] = j < k ? [o, b] : [b, o];
+    const out = [
+      ...body.slice(0, x.start),
+      ...body.slice(y.start, y.end),
+      ...body.slice(x.end, y.start),
+      ...body.slice(x.start, x.end),
+      ...body.slice(y.end),
+    ];
+    return idAfter(out, j);
+  }
+  if (edit.op !== 'set') {
+    return null;
+  }
+  const line = body[b.start];
+  const v = edit.value?.trim() || null;
+  let next: string | null = null;
+  if (edit.key === 'color') {
+    next = setLineProp(line, HEAD_RE, 'color', v, onlyColor);
+  } else if (edit.key === 'when' || edit.key === 'text') {
+    if (!v) {
+      return null;
+    }
+    next = setEventText(line, edit.key === 'when' ? 1 : 3, v);
+  }
+  if (next === null || next === line) {
+    return null;
+  }
+  const out = body.map((l, i) => (i === b.start ? next : l));
+  const want = edit.key === 'when' ? { when: v! } : edit.key === 'text' ? { title: v! } : undefined;
+  return idAfter(out, k, want);
+}
+
+function timelineParts(ev: Event[]): PanelPart[] {
+  return eventParts(ev).map((id, i) => ({
+    id,
+    label: `${ev[i].when}: ${ev[i].title}`,
+    kind: 'event',
+    tone: ev[i].tone,
+    fields: { when: 'text', text: 'text' },
+    values: { when: ev[i].when, text: ev[i].title },
+    actions: [...(i ? ['up' as const] : []), ...(i < ev.length - 1 ? ['down' as const] : []), 'remove'],
+  }));
 }
 
 const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
@@ -181,6 +309,7 @@ export const timelineKind: PanelKind<Event[]> = {
   layoutParts: 'an event by its one-word `when`, else `e<n>`, adds room before it',
   syntax: 'timeline id "Title" [direction: down] { 2025 Q1: Launch }',
   options: { direction: ['right', 'down'] },
+  help: { direction: 'run left to right (default) or top to bottom' },
   parse: parseTimeline,
   measure(ev, ctx) {
     if (!ev.length) {
@@ -190,17 +319,9 @@ export const timelineKind: PanelKind<Event[]> = {
     return { w: g.w, h: g.h };
   },
   render: renderTimeline,
-  parts: (ev) =>
-    eventParts(ev).map((id, i) => ({ id, label: `${ev[i].when}: ${ev[i].title}`, kind: 'event', tone: ev[i].tone })),
-  editPart: recolor((body, id, tone, ev) => {
-    const i = eventLines(body)[eventParts(ev).indexOf(id)];
-    if (i === undefined) {
-      return null;
-    }
-    const out = [...body];
-    out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
-    return out;
-  }),
+  parts: timelineParts,
+  editPart: editTimeline,
+  adds: 'event',
   handles(ev, box, ctx) {
     if (!ev.length) {
       return [];

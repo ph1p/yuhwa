@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
+import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
 import { quadrant, quadrantKind } from '../src/plugins/quadrant.ts';
 
@@ -56,7 +57,7 @@ test('quadrant: parts and restyle', () => {
   const parts = quadrantKind.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => p.id),
-    ['q1', 'q2', 'q3', 'q4', 'search', 'billing', 'p3'],
+    ['axes', 'q1', 'q2', 'q3', 'q4', 'search', 'billing', 'p3'],
   );
   let out = setPartTone(SRC, 'prio', 'billing', '#ff0000');
   assert.match(out, /Billing \[#ff0000\]: 0\.7, 0\.65/);
@@ -143,4 +144,87 @@ test('quadrant: label placement scales to thousands of points', () => {
     }),
   );
   assert.ok(ms < 700, `${Math.round(ms)}ms`);
+});
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'prio', edit);
+const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
+const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
+
+test('quadrant: parts carry fields, values and actions', () => {
+  const parts = quadrantKind.parts!(data(SRC));
+  assert.deepEqual(parts[0].values, {
+    'x-left': 'Low effort',
+    'x-right': 'High effort',
+    'y-bottom': 'Low value',
+    'y-top': 'High value',
+  });
+  assert.deepEqual(parts[2].values, { text: 'Big bets' });
+  const search = parts.find((p) => p.id === 'search')!;
+  assert.deepEqual(search.values, { text: 'Search', x: '0.25', y: '0.8' });
+  assert.deepEqual(search.actions, ['down', 'remove']);
+  assert.deepEqual(parts.find((p) => p.id === 'p3')!.actions, ['up', 'remove']);
+  assert.equal(quadrantKind.adds, 'point');
+  assert.ok(Object.keys(quadrantKind.options!).every((k) => quadrantKind.help![k]));
+});
+
+test('quadrant: edits the axis ends, adding and dropping the lines', () => {
+  assert.match(set('axes', 'x-left', 'Easy'), /^ {2}x-axis Easy -> High effort$/m);
+  assert.match(set('axes', 'y-top', null), /^ {2}y-axis Low value$/m);
+  const bare = 'quadrant prio {\n  A: 0.2, 0.2\n}\n';
+  const y = set('axes', 'y-top', 'Up', bare);
+  assert.match(y, /^ {2}y-axis -> Up\n {2}A:/m);
+  clean(y);
+  assert.deepEqual(data(y).y, ['', 'Up']);
+  const x = set('axes', 'x-left', 'Left', y);
+  assert.match(x, /^ {2}x-axis Left\n {2}y-axis -> Up\n/m);
+  assert.equal(set('axes', 'x-left', null, x), y);
+  assert.equal(set('axes', 'x-left', 'a -> b'), SRC, 'an arrow is refused');
+});
+
+test('quadrant: edits quadrant labels', () => {
+  assert.match(set('q2', 'text', 'Bets'), /q2 \[green\]: Bets\n/);
+  assert.match(set('q2', 'text', null), /q2 \[green\]:\n/);
+  assert.doesNotMatch(set('q1', 'text', ''), /q1/);
+  const bare = 'quadrant prio {\n  x-axis L -> R\n  A: 0.2, 0.2\n}\n';
+  const out = set('q3', 'text', 'Later', bare);
+  assert.match(out, /x-axis L -> R\n {2}q3: Later\n {2}A:/);
+  assert.equal(data(out).q[2].text, 'Later');
+});
+
+test('quadrant: renames, moves and places points', () => {
+  const r = ed({ op: 'set', id: 'billing', key: 'text', value: 'Invoices' });
+  assert.match(r.source, /^ {2}Invoices: 0\.7, 0\.65$/m);
+  assert.equal(r.id, 'invoices');
+  assert.match(set('search', 'text', 'q1'), /^ {2}"q1" \[green\]: 0\.25, 0\.8$/m);
+  assert.equal(set('search', 'text', 'a [b]'), SRC);
+  const risks = 'quadrant prio {\n  "Data loss" [red]: 0.2, 0.9\n}\n';
+  assert.match(set('data-loss', 'text', 'Loss', risks), /"Loss" \[red\]: 0\.2, 0\.9/);
+  assert.match(set('billing', 'x', '0.1'), /Billing: 0\.1, 0\.65/);
+  assert.match(set('billing', 'y', '1'), /Billing: 0\.7, 1/);
+  assert.equal(set('billing', 'y', '1.5'), SRC);
+  const pct = 'quadrant prio {\n  A: 20, 60\n  B: 40%, 30%\n}\n';
+  assert.match(set('b', 'x', '0.5', pct), /B: 50%, 30%/);
+});
+
+test('quadrant: points move up and down, go and come', () => {
+  const down = ed({ op: 'down', id: 'search' });
+  assert.match(down.source, /Billing: 0\.7, 0\.65\n {2}Search \[green\]: 0\.25, 0\.8\n/);
+  assert.equal(down.id, 'search');
+  assert.equal(ed({ op: 'up', id: 'search' }).source, SRC);
+  const gone = ed({ op: 'remove', id: 'billing' }).source;
+  assert.doesNotMatch(gone, /Billing/);
+  clean(gone);
+  const add = ed({ op: 'add' });
+  assert.match(add.source, /Search: 0\.1, 0\.1\n {2}New point: 0\.5, 0\.5\n\}/);
+  assert.equal(add.id, 'new-point');
+  assert.match(ed({ op: 'add' }, add.source).source, /New point 2: 0\.5, 0\.5/);
+  assert.match(ed({ op: 'add' }, 'quadrant prio {\n  A: 20, 60\n}\n').source, /New point: 50, 50/);
+  assert.match(set('q1', 'color', 'red'), /q1 \[red\]: Quick wins/);
+});
+
+test('quadrant: labels: hide keeps the names as tooltips', () => {
+  const svg = render(SRC.replace('"Priorities"', '"Priorities" [labels: hide]')).svg;
+  assert.match(svg, /<title>Billing<\/title>/);
+  assert.doesNotMatch(svg, /<text[^>]*>[^<]*Billing/);
+  assert.deepEqual(render(SRC.replace('"Priorities"', '"Priorities" [labels: hide]')).diagnostics, []);
 });

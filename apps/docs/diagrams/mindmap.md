@@ -42,6 +42,18 @@ text.
 | `colors: mono`           | no automatic branch colours                                                               |
 | `font-size: 16`          | first-level size; root 1.2×, deeper 0.92× ([panel style](../guide/panels.md#panel-style)) |
 
+## Editing
+
+Each node but the first of its siblings has a drag handle that adds room
+before it: `layout { ideas:Blog 30 }`. A node is named by its text when that
+is one word and unique, else `n<k>` in reading order.
+
+The visual editor lists every node in the sidebar, indented by depth, with its
+text, shape, text colour, font size, font weight and colour. Up and down swap a
+node with its neighbour and remove drops it, each with its whole subtree;
+`+ node` adds a last child in its siblings' indentation. `+ branch` under the
+list adds a branch to the root.
+
 ## Examples
 
 ### Org chart

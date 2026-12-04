@@ -122,6 +122,23 @@ its content decides that. Older files may write `flow:c3 offset 36`; the
 word `offset` is optional. Delete the lines to go back to the automatic
 drawing.
 
+## Editing
+
+In the [visual editor](../guide/editor#styling), select the history to list its
+branches and commits in the Parts list:
+
+- a commit (`commit`, `merge` or `cherry-pick`): its message, `id`, `tag`,
+  type and colour. Renaming an id or tag also renames the `from` and
+  `cherry-pick` lines that name it. ↑ ↓ swap it with the commit next to it on
+  the same branch, and ✕ removes it with the `tag` lines after it.
+- a branch: rename it (its checkouts, merges, `from` and cherry-picks follow),
+  its `label`, `order` and colour. `+ commit` adds a commit at its tip; an
+  empty branch can be removed.
+- `+ commit` with nothing selected adds a commit at the end.
+
+An edit that would change how the rest of the history reads, such as
+removing a commit a cherry-pick needs, is not offered.
+
 ## Examples
 
 ### Git flow

@@ -28,112 +28,19 @@
  * Draggable parts (`layout { ideas:Blog 30 }`): a node, by its text when that
  * is one word and unique, else `n<k>` in reading order, adds room before it
  * among its siblings.
+ *
+ * Editors list every node with its text and props tail as fields; a node
+ * moves up or down among its siblings, or goes, with its subtree, and takes
+ * new children (`mindmap/edit.ts`).
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Theme } from '../plugin.ts';
-import {
-  perPass,
-  recolor,
-  serializeProps,
-  splitTrailingProps,
-  f,
-  inkColor,
-  nodeInk,
-  parseInline,
-  segsW,
-  tspans,
-  isColor,
-  resolveColor,
-  posNum,
-} from '../plugin.ts';
-import { BRANCH_PALETTE as PALETTE, BULLET, indentOf, indentTree, pick, walk } from './shared.ts';
-
-interface MNode {
-  text: string;
-  tone?: string;
-  shape?: string;
-  /** `text`, `font-size` and `font-weight` from the tail */
-  ink?: string;
-  size?: number;
-  weight?: number;
-  /** body line of the node */
-  line: number;
-  children: MNode[];
-}
-
-type Shape = 'box' | 'pill' | 'plain' | 'circle';
-const SHAPES = ['box', 'pill', 'plain', 'circle'];
-
-const isNum = (v: string) => posNum(v) !== undefined;
-/** the keys a node tail takes, each with the values that make it one */
-const TAIL: Record<string, (v: string) => boolean> = {
-  color: isColor,
-  shape: () => true,
-  text: isColor,
-  'font-size': isNum,
-  'font-weight': isNum,
-};
-/** `[pink, shape: plain]`, `[#f80]`, `[text: red, font-size: 18]`; any other bracket is text */
-const isTail = (p: Record<string, string>): boolean => {
-  const keys = Object.keys(p);
-  return keys.length > 0 && keys.every((k) => TAIL[k]?.(p[k]));
-};
-const splitNode = (line: string): [string, Record<string, string>] => splitTrailingProps(line, isTail);
-
-function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: string) => void): MNode | null {
-  let root: MNode | null = null;
-  let rootIndent = 0;
-  const tree = indentTree<MNode>(1);
-  body.forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line) {
-      return;
-    }
-    let indent = indentOf(raw);
-    const [text, p] = splitNode(line.replace(BULLET, ''));
-    if (p.shape && !SHAPES.includes(p.shape)) {
-      warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
-    }
-    const node: MNode = {
-      text: text.trim(),
-      tone: p.color,
-      shape: p.shape,
-      ink: p.text,
-      size: posNum(p['font-size']),
-      weight: posNum(p['font-weight']),
-      line: i,
-      children: [],
-    };
-    if (!node.text) {
-      return warn(i, 'mindmap: a node needs some text');
-    }
-    if (!root) {
-      root = node;
-      rootIndent = indent;
-      tree.push(indent, node);
-      return;
-    }
-    if (indent <= rootIndent) {
-      warn(i, `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`);
-      indent = rootIndent + 1;
-    }
-    tree.parent(indent)!.children.push(node);
-    tree.push(indent, node);
-  });
-  return root;
-}
+import { perPass, f, inkColor, nodeInk, parseInline, segsW, tspans, resolveColor, posNum } from '../plugin.ts';
+import { BRANCH_PALETTE as PALETTE, pick, walk } from './shared.ts';
+import { editMindmap, mindmapParts } from './mindmap/edit.ts';
+import { nodeParts, parseMindmap, SHAPES, type MNode, type Shape } from './mindmap/parse.ts';
 
 const minOf = (xs: number[]) => xs.reduce((a, b) => Math.min(a, b), Infinity);
 const maxOf = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), -Infinity);
-
-function nodeParts(nodes: MNode[]): string[] {
-  const counts = new Map<string, number>();
-  for (const n of nodes) {
-    counts.set(n.text, (counts.get(n.text) ?? 0) + 1);
-  }
-  return nodes.map((n, i) =>
-    /^[\w-]+$/.test(n.text) && counts.get(n.text) === 1 && !/^n\d+$/.test(n.text) ? n.text : `n${i + 1}`,
-  );
-}
 
 interface Placed {
   node: MNode;
@@ -466,6 +373,10 @@ export const mindmapKind: PanelKind<MNode | null> = {
   layoutParts: 'a node by its one-word text, else `n<k>`, adds room before it among its siblings',
   syntax: 'mindmap id "Title" [layout: both] { Root\\n  Branch [green]\\n    Leaf }',
   options: { layout: LAYOUTS, colors: ['branches', 'mono'] },
+  help: {
+    layout: 'where branches grow: both sides (default), vertical, one side, or radial rings',
+    colors: 'branches: a palette colour per branch (default); mono: none',
+  },
   parse: parseMindmap,
   measure(root, ctx) {
     if (!root) {
@@ -475,40 +386,9 @@ export const mindmapKind: PanelKind<MNode | null> = {
     return { w: g.w, h: g.h };
   },
   render: renderMindmap,
-  parts(root) {
-    if (!root) {
-      return [];
-    }
-    const nodes = walk(root);
-    const depth = new Map<MNode, number>([[root, 0]]);
-    for (const n of nodes) {
-      for (const c of n.children) {
-        depth.set(c, depth.get(n)! + 1);
-      }
-    }
-    return nodeParts(nodes).map((id, i) => ({
-      id,
-      label: nodes[i].text,
-      kind: depth.get(nodes[i]) === 0 ? 'root' : depth.get(nodes[i]) === 1 ? 'branch' : 'node',
-      tone: nodes[i].tone,
-    }));
-  },
-  editPart: recolor((body, id, tone, root) => {
-    if (!root) {
-      return null;
-    }
-    const nodes = walk(root);
-    const n = nodes[nodeParts(nodes).indexOf(id)];
-    if (!n) {
-      return null;
-    }
-    const out = [...body];
-    // only a props tail is replaced; a bracket that is text stays put
-    const [head, { color: _, ...rest }] = splitNode(body[n.line]);
-    const props = serializeProps(tone ? { color: tone, ...rest } : rest);
-    out[n.line] = head.trimEnd() + (props ? ` [${props}]` : '');
-    return out;
-  }),
+  parts: mindmapParts,
+  editPart: editMindmap,
+  adds: 'branch',
   handles(root, box, ctx) {
     if (!root) {
       return [];

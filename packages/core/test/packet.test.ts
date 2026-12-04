@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, fromMermaid, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, fromMermaid, setPartTone, writePanelDrag } from '../src/index.ts';
 import { packetKind } from '../src/plugins/packet.ts';
 
 const SRC = `packet tcp "TCP" {
@@ -117,4 +117,100 @@ test('packet: repeated labels get numbered ids', () => {
     p.fields.map((x: any) => x.id),
     ['flag', 'f2', 'f3'],
   );
+});
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'tcp', edit);
+const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
+const clean = (src: string) => assert.deepEqual(messages(src), []);
+
+test('packet: fields are parts with label, bits and moves', () => {
+  const parts = packetKind.parts!(data(SRC));
+  assert.deepEqual(parts[2].values, { text: 'Sequence number', start: '32', end: '63', bits: '32' });
+  assert.deepEqual(Object.keys(parts[0].fields!), ['text', 'start', 'end', 'bits']);
+  assert.deepEqual(parts[0].actions, ['down', 'remove']);
+  assert.deepEqual(parts[4].actions, ['up', 'remove']);
+  assert.equal(packetKind.adds, 'field');
+});
+
+test('packet: sets label, bits and colour', () => {
+  let r = ed({ op: 'set', id: 'source-port', key: 'text', value: 'Src' });
+  assert.equal(r.source, SRC.replace('Source port', 'Src'));
+  assert.equal(r.id, 'src');
+  assert.match(set('urg', 'text', 'Flag [x]'), /106 \[amber\]: "Flag \[x\]"/);
+  assert.match(set('urg', 'text', null), /\n {2}106 \[amber\]:\n/);
+  assert.equal(set('urg', 'text', '"a'), SRC);
+  clean(set('urg', 'text', null));
+  // the +32 field after it moves along
+  r = ed({ op: 'set', id: 'destination-port', key: 'end', value: '23' });
+  assert.equal(r.source, SRC.replace('16-31', '16-23'));
+  assert.equal(data(r.source).fields[2].start, 24);
+  assert.equal(set('destination-port', 'bits', '8'), SRC.replace('16-31', '16-23'));
+  assert.equal(set('destination-port', 'start', '20'), SRC.replace('16-31', '20-31'));
+  assert.equal(set('destination-port', 'start', '10'), SRC, 'an overlap is refused');
+  assert.equal(set('destination-port', 'end', '15'), SRC, 'a backwards range is refused');
+  assert.equal(set('urg', 'end', '107'), SRC, 'running into the next field is refused');
+  assert.equal(set('urg', 'end', '106'), SRC);
+  assert.equal(set('urg', 'bits', '0'), SRC);
+  assert.equal(set('urg', 'start', '100'), SRC.replace('106 [amber]', '100 [amber]'));
+  // a +N field moved off its place gets a range
+  assert.equal(set('sequence-number', 'start', '40'), SRC.replace('+32', '40-71'));
+  assert.equal(set('sequence-number', 'bits', '16'), SRC.replace('+32', '+16'));
+  assert.match(set('source-port', 'color', 'teal'), /0-15 \[teal\]: Source port/);
+  assert.match(set('urg', 'color', null), /\n {2}106: URG\n/);
+});
+
+test('packet: up and down swap bits, remove keeps the next field in place', () => {
+  const r = ed({ op: 'down', id: 'source-port' });
+  assert.equal(
+    r.source,
+    SRC.replace('0-15: Source port\n  16-31: Destination port', '0-15: Destination port\n  16-31: Source port'),
+  );
+  assert.equal(r.id, 'source-port');
+  assert.equal(ed({ op: 'up', id: 'destination-port' }).source, r.source);
+  const src = 'packet tcp {\n  0-3: A\n  +12: B\n  20: C\n}\n';
+  const up = ed({ op: 'up', id: 'c' }, src).source;
+  assert.equal(up, 'packet tcp {\n  0-3: A\n  4: C\n  9-20: B\n}\n');
+  clean(up);
+  assert.equal(ed({ op: 'up', id: 'b' }, src).source, 'packet tcp {\n  +12: B\n  12-15: A\n  20: C\n}\n');
+  assert.equal(ed({ op: 'remove', id: 'a' }, src).source, 'packet tcp {\n  4-15: B\n  20: C\n}\n');
+  assert.equal(ed({ op: 'remove', id: 'c' }, src).source, 'packet tcp {\n  0-3: A\n  +12: B\n}\n');
+  assert.equal(ed({ op: 'up', id: 'a' }, src).source, src);
+});
+
+test('packet: add with no part appends a field after the last bit', () => {
+  const r = ed({ op: 'add' });
+  assert.match(r.source, /107: "Data \[raw\]"\n {2}108-115: New field\n\}/);
+  assert.equal(r.id, 'new-field');
+  clean(r.source);
+  const plus = editPart('packet p [bits: 16] {\n  +12: A\n}\n', 'p', { op: 'add' });
+  assert.equal(plus.source, 'packet p [bits: 16] {\n  +12: A\n  +4: New field\n}\n');
+  const again = editPart(plus.source, 'p', { op: 'add' }).source;
+  assert.match(again, /\+8: New field 2/);
+});
+
+test('packet: dragging a field end resizes it in whole bits', () => {
+  const src = 'packet p [bits: 16] {\n  0-3: A\n  +4: B\n  12-15: C\n}\n';
+  const d = parse(src);
+  const laid = render(src).layout.panels[0];
+  const h = laid.handles.find((x) => x.part === 'a')!;
+  assert.equal(h.axis, 'x');
+  const bw = laid.handles.find((x) => x.part === 'b')!.x - h.x;
+  assert.ok(bw > 0);
+  const bit = bw / 4;
+  // two bits wider: B follows, and is stopped by C at most
+  assert.deepEqual(h.editPosition!(d.panels[0].body, { x: bit * 2, y: 0 }), ['0-5: A', '+4: B', '12-15: C']);
+  assert.deepEqual(h.editPosition!(d.panels[0].body, { x: bit * 9, y: 0 }), ['0-7: A', '+4: B', '12-15: C']);
+  assert.deepEqual(h.editPosition!(d.panels[0].body, { x: -bit * 9, y: 0 }), ['0: A', '+4: B', '12-15: C']);
+  assert.equal(h.editPosition!(d.panels[0].body, { x: bit * 0.2, y: 0 }), null);
+  // the preview draws the field wider
+  const wide = render(src + 'layout {\n  p:a ' + bit * 2 + '\n}\n');
+  assert.ok(wide.layout.panels[0].handles.find((x) => x.part === 'a')!.x > h.x);
+  const moved = { ...h, part: 'a' };
+  const out = writePanelDrag(
+    src + 'layout {\n  p:a ' + bit * 2 + '\n}\n',
+    parse(src + 'layout {\n  p:a ' + bit * 2 + '\n}\n'),
+    'p',
+    moved,
+  );
+  assert.equal(out, 'packet p [bits: 16] {\n  0-5: A\n  +4: B\n  12-15: C\n}\n');
 });

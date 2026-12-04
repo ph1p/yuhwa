@@ -1292,6 +1292,12 @@ dialog .check {
 .part-add:hover {
   border-color: var(--accent);
 }
+.part-actions > button:disabled,
+.part-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+  border-color: var(--line);
+}
 .part-add {
   margin-top: 6px;
   align-self: flex-start;

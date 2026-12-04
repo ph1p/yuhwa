@@ -30,6 +30,13 @@ top to bottom (`vertical` is the old spelling).
 Nudge an event to add space before it: `roadmap:Q2 40` names the event by its
 `when` when that is one unique word, else by position (`e3` is the third).
 
+## Editing
+
+In the [visual editor](../guide/editor#styling), select the timeline and open an
+event in the Parts list to change its `when`, its title or its colour, move it
+(with its details) with ↑ ↓, or remove it with ✕. `+ event` adds one at the
+end, the year after the last one when that is a year.
+
 ## Examples
 
 ### Release history

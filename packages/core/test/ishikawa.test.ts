@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromMermaid, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, fromMermaid, parse, render, setPartTone } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { ishikawa, ishikawaKind } from '../src/plugins/ishikawa.ts';
 
@@ -140,4 +140,101 @@ test('ishikawa: Mermaid text that would read as syntax is quoted', () => {
   assert.equal(fish.children[0].text, '- minus');
   assert.equal(fish.children[0].children[0].text, 'a // b');
   assert.deepEqual(errors(source), []);
+});
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'why', edit);
+/** the body lines of an edited diagram */
+const lines = (src: string) => src.split('\n').slice(1, src.split('\n').indexOf('}'));
+
+test('ishikawa: parts carry depth, text and actions', () => {
+  const parts = ishikawaKind.parts!(data(SRC));
+  assert.deepEqual(
+    parts.slice(0, 7).map((p) => [p.kind, p.depth, p.adds]),
+    [
+      ['effect', 0, 'category'],
+      ['category', 1, 'cause'],
+      ['cause', 2, 'sub-cause'],
+      ['cause', 2, 'sub-cause'],
+      ['category', 1, 'cause'],
+      ['cause', 2, 'sub-cause'],
+      ['cause', 3, 'sub-cause'],
+    ],
+  );
+  assert.deepEqual(parts[0].actions, ['add']);
+  assert.deepEqual(parts[1].actions, ['up', 'down', 'remove', 'add']);
+  assert.deepEqual(parts[1].values, { text: 'Process' });
+  assert.equal(ishikawaKind.adds, 'category');
+});
+
+test('ishikawa: sets text, quoting what would read as syntax', () => {
+  let r = ed({ op: 'set', id: 'equipment', key: 'text', value: 'Gear' });
+  assert.equal(lines(r.source)[4], '    Gear [amber]');
+  assert.equal(r.id, 'gear');
+  r = ed({ op: 'set', id: 'effect', key: 'text', value: 'Soft photo' });
+  assert.equal(lines(r.source)[0], '  Soft photo');
+  assert.equal(r.id, 'effect');
+  r = ed({ op: 'set', id: 'too-dark', key: 'text', value: 'Night' });
+  assert.equal(lines(r.source)[9], '      - Night');
+  r = ed({ op: 'set', id: 'lens', key: 'text', value: '- dashed' });
+  assert.equal(lines(r.source)[5], '      "- dashed"');
+  assert.equal(data(r.source).children[1].children[0].text, '- dashed');
+  assert.equal(ed({ op: 'set', id: 'lens', key: 'text', value: '' }).source, SRC);
+});
+
+test('ishikawa: moves, removes and adds categories and causes', () => {
+  let r = ed({ op: 'up', id: 'equipment' });
+  assert.deepEqual(lines(r.source).slice(0, 7), [
+    '  Blurry photo',
+    '    Equipment [amber]',
+    '      Lens',
+    '        Dirty lens',
+    '        Damaged lens',
+    '    Process',
+    '      Out of focus',
+  ]);
+  assert.equal(r.id, 'equipment');
+  r = ed({ op: 'down', id: 'out-of-focus' });
+  assert.equal(lines(r.source)[2], '      Shutter speed too slow');
+  assert.equal(ed({ op: 'up', id: 'process' }).source, SRC);
+  assert.equal(ed({ op: 'down', id: 'environment' }).source, SRC);
+  r = ed({ op: 'remove', id: 'equipment' });
+  assert.deepEqual(lines(r.source), [
+    '  Blurry photo',
+    '    Process',
+    '      Out of focus',
+    '      Shutter speed too slow',
+    '    - Environment',
+    '      - Too dark',
+  ]);
+  assert.equal(ed({ op: 'remove', id: 'effect' }).source, SRC);
+  r = ed({ op: 'add' });
+  assert.equal(lines(r.source)[10], '    - New category');
+  assert.equal(r.id, 'new-category');
+  r = ed({ op: 'add', id: 'process' });
+  assert.equal(lines(r.source)[4], '      New cause');
+  r = ed({ op: 'add', id: 'out-of-focus' });
+  assert.equal(lines(r.source)[3], '        New sub-cause');
+  assert.equal(r.id, 'new-sub-cause');
+  assert.equal(errors(r.source).length, 0);
+  r = editPart('ishikawa e {\n}\n', 'e', { op: 'add' });
+  assert.match(r.source, /Effect/);
+});
+
+test('ishikawa: a category handle adds room before its bone', () => {
+  const plain = render(SRC).layout.panels[0];
+  assert.deepEqual(
+    plain.handles.map((h) => [h.part, h.axis]),
+    [
+      ['process', 'x'],
+      ['equipment', 'x'],
+      ['environment', 'x'],
+    ],
+  );
+  const moved = render(SRC + 'layout {\n  why:equipment 40\n}\n').layout.panels[0];
+  assert.ok(Math.abs(moved.handles[1].x - plain.handles[1].x - 40) < 0.01);
+  // head on the left: room grows toward the left
+  const left = SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: left] {');
+  const l0 = render(left).layout.panels[0];
+  const l1 = render(left + 'layout {\n  why:equipment -40\n}\n').layout.panels[0];
+  assert.ok(Math.abs(l0.handles[1].x - l1.handles[1].x - 40) < 0.01);
 });

@@ -494,7 +494,11 @@ let openPart: string | null = null;
 const ACTION_ICON = { up: '↑', down: '↓', remove: '✕' } as const;
 
 /** an open part row: its palette, fields and moves */
-function partEditor(part: PanelPart, apply: (edit: PartEdit) => void): HTMLElement[] {
+function partEditor(
+  part: PanelPart,
+  apply: (edit: PartEdit) => void,
+  can: (edit: PartEdit) => boolean = () => true,
+): HTMLElement[] {
   const set = (k: string) => (v: string) => apply({ op: 'set', id: part.id, key: k, value: v || null });
   const out: HTMLElement[] = part.color === false ? [] : [palette(part.tone ?? '', set('color'))];
   const v = part.values ?? {};
@@ -539,6 +543,8 @@ function partEditor(part: PanelPart, apply: (edit: PartEdit) => void): HTMLEleme
       b.textContent = op === 'add' ? `+ ${part.adds ?? 'add'}` : ACTION_ICON[op];
       b.title = op === 'add' ? `add to ${part.label}` : `${op} ${part.id}`;
       b.onclick = () => apply({ op, id: part.id });
+      // a move past the end of its list changes nothing: show it, greyed out
+      b.disabled = !can({ op, id: part.id });
       bar.append(b);
     }
     out.push(bar);
@@ -559,6 +565,8 @@ export function partsList(panelId: string, parts: PanelPart[], adds?: string): H
     openPart = keep && r.id ? `${panelId}:${r.id}` : null;
     app.commit(r.source);
   };
+  /** whether an edit would change the source (a dry run) */
+  const can = (edit: PartEdit) => editPart(S.source, panelId, edit, S.diagram).source !== S.source;
   let kind = '';
   for (const part of parts) {
     if (part.kind !== kind) {
@@ -586,7 +594,7 @@ export function partsList(panelId: string, parts: PanelPart[], adds?: string): H
     // open in place: only this row's palette, fields and moves get built
     const open = (on: boolean) => {
       item.classList.toggle('open', on);
-      item.replaceChildren(head, ...(on ? partEditor(part, apply) : []));
+      item.replaceChildren(head, ...(on ? partEditor(part, apply, can) : []));
     };
     head.onclick = () => {
       const on = openPart !== key;
@@ -604,6 +612,7 @@ export function partsList(panelId: string, parts: PanelPart[], adds?: string): H
     b.className = 'part-add';
     b.textContent = `+ ${adds}`;
     b.onclick = () => apply({ op: 'add' });
+    b.disabled = !can({ op: 'add' });
     list.append(b);
   }
   return list;

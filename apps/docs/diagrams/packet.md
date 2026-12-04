@@ -54,6 +54,22 @@ Fields go in order and must not overlap. Lines starting with `//` are comments.
 | `order`     | `ascending`, `descending` | `ascending` | `descending` puts bit 0 on the right of each row                |
 | `colors`    | `plain`, `cycle`          | `plain`     | `cycle` gives each field the next palette colour                |
 
+## Editing
+
+Each field has a handle at its last bit. Dragging it makes the field wider or
+narrower in whole bits and writes the new range into its line; `+N` fields
+after it move along, up to the next field with fixed bits. `udp:source-port
+32` in the layout block holds a drag of 32 px that was not written back.
+
+The visual editor lists the fields in the sidebar, each with its label, first
+bit, last bit, width in bits and colour. Up and down swap a field with its
+neighbour, so each takes the other's bits. Removing a field leaves its bits
+empty: a `+N` field after it is rewritten as a range so it stays in place. An
+edit that would make fields overlap is refused.
+
+`+ field` under the list adds a field after the last bit, 8 bits wide or up to
+the end of its row.
+
 ## Examples
 
 ### UDP, 16 bits per row

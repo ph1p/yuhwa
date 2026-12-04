@@ -40,6 +40,9 @@ export interface Geometry {
   bottom: number;
   pos: Map<string, Placed>;
   evolved: { name: string; evo: number; line: number; x: number; y: number; lw: number }[];
+  /** notes and forces, in plot coordinates with any drag offset */
+  notePos: Point[];
+  forcePos: Point[];
   noteW: number[];
   forceW: number;
   listFs: number;
@@ -66,7 +69,7 @@ export const geometry: (w: Wardley, ctx: PanelCtx) => Geometry = perPass(functio
   const left = fs * 2.2;
   const pipeH = r * 2 + fs * 0.6;
   const byName = new Map(w.nodes.map((n) => [n.name, n]));
-  const off = (n: WNode): Point => ctx.offsets[n.id] ?? { x: 0, y: 0 };
+  const off = (n: { id: string }): Point => ctx.offsets[n.id] ?? { x: 0, y: 0 };
   const pos = new Map<string, Placed>();
   for (const n of w.nodes) {
     const parent = n.pipeline ? byName.get(n.pipeline) : undefined;
@@ -119,7 +122,7 @@ export const geometry: (w: Wardley, ctx: PanelCtx) => Geometry = perPass(functio
   const evolved = w.evolves.map((e) => {
     const p = pos.get(e.name)!;
     const lw = segsW(parseInline(e.name), lfs, ctx.theme.mono, measure);
-    return { ...e, x: e.evo * W, y: p.y, lw };
+    return { ...e, x: e.evo * W + off(e).x, y: p.y, lw };
   });
   // how far labels and notes reach past the plot, so the panel grows to hold them
   let minX = 0;
@@ -137,13 +140,19 @@ export const geometry: (w: Wardley, ctx: PanelCtx) => Geometry = perPass(functio
   for (const e of evolved) {
     reach(e.x, e.x + r + fs * 0.3 + e.lw, e.y - r - lfs * 1.35);
   }
+  const at = (n: { id: string; vis: number; evo: number }): Point => {
+    const o = off(n);
+    return { x: n.evo * W + o.x, y: (1 - n.vis) * H + o.y };
+  };
+  const notePos = w.notes.map(at);
+  const forcePos = w.forces.map(at);
   const noteW = w.notes.map((n) => segsW(parseInline(n.text), lfs, ctx.theme.mono, measure, 600));
-  w.notes.forEach((n, k) => reach(n.evo * W, n.evo * W + noteW[k], (1 - n.vis) * H - lfs));
+  notePos.forEach((p, k) => reach(p.x, p.x + noteW[k], p.y - lfs));
   const forceW = fs * 4;
-  for (const a of w.forces) {
-    const tw = measure(a.text, lfs, 400, ctx.theme.mono);
-    reach(a.evo * W - Math.max(forceW, tw) / 2, a.evo * W + Math.max(forceW, tw) / 2, (1 - a.vis) * H - fs);
-  }
+  w.forces.forEach((a, k) => {
+    const half = Math.max(forceW, measure(a.text, lfs, 400, ctx.theme.mono)) / 2;
+    reach(forcePos[k].x - half, forcePos[k].x + half, forcePos[k].y - fs);
+  });
   // the annotation list: at its place, or under the axis
   const listFs = fs * 0.8;
   const listPad = listFs;
@@ -173,6 +182,8 @@ export const geometry: (w: Wardley, ctx: PanelCtx) => Geometry = perPass(functio
     bottom,
     pos,
     evolved,
+    notePos,
+    forcePos,
     noteW,
     forceW,
     listFs,
@@ -218,7 +229,7 @@ export function renderWardley(w: Wardley, box: Box, ctx: PanelCtx): string {
   for (const s of w.stages) {
     const x0 = prev * W;
     const x1 = s.end * W;
-    if (s.end < 1) {
+    if (s.end < 1 && w.style.grid) {
       out.push(
         `<path d="M${f(X(x1))},${f(Y(0))}V${f(Y(H))}" stroke="${T.node.sub}" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4"/>`,
       );
@@ -233,12 +244,19 @@ export function renderWardley(w: Wardley, box: Box, ctx: PanelCtx): string {
     `<path d="M${f(X(0))},${f(Y(0))}V${f(Y(H))}H${f(X(W))}" fill="none" stroke="${axis}" stroke-width="1.5"/>`,
     head({ x: X(0), y: Y(H) }, { x: X(W) + fs * 0.4, y: Y(H) }, fs * 0.55, axis),
     head({ x: X(0), y: Y(H) }, { x: X(0), y: Y(0) - fs * 0.4 }, fs * 0.55, axis),
-    `<text x="${f(X(W))}" y="${f(Y(H) + fs * 2.2)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.85)}" font-weight="700" fill="${axis}">Evolution</text>`,
   );
+  if (w.style.xLabel) {
+    out.push(
+      `<text x="${f(X(W))}" y="${f(Y(H) + fs * 2.2)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.85)}" font-weight="700" fill="${axis}">${esc(w.style.xLabel)}</text>`,
+    );
+  }
   const vx = X(0) - fs * 0.9;
   const rot = (y: number, s: string, anchor: string, bold = false) =>
     `<text x="${f(vx)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(fs * 0.8)}"${bold ? ' font-weight="700"' : ''} fill="${bold ? axis : T.node.sub}" transform="rotate(-90 ${f(vx)} ${f(y)})">${s}</text>`;
-  out.push(rot(Y(0), 'Visible', 'end'), rot(Y(H / 2), 'Value chain', 'middle', true), rot(Y(H), 'Invisible', 'start'));
+  out.push(rot(Y(0), 'Visible', 'end'), rot(Y(H), 'Invisible', 'start'));
+  if (w.style.yLabel) {
+    out.push(rot(Y(H / 2), esc(w.style.yLabel), 'middle', true));
+  }
 
   // pipelines: a box under the parent holding its components
   for (const p of w.pipelines) {
@@ -340,7 +358,9 @@ export function renderWardley(w: Wardley, box: Box, ctx: PanelCtx): string {
         );
       }
     } else {
-      out.push(`<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="${bg}" stroke="${stroke}" stroke-width="1.5"/>`);
+      out.push(
+        `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="${w.style.filled ? stroke : bg}" stroke="${stroke}" stroke-width="1.5"/>`,
+      );
     }
     out.push(
       `<text x="${f(X(p.lx))}" y="${f(Y(p.ly))}" dominant-baseline="central" text-anchor="${p.anchor}" font-size="${f(lfs)}" xml:space="preserve">${tspans(parseInline(n.name), { ...ink, text: inkColor(n.tone, T, T.node.text) }, T)}</text>`,
@@ -348,9 +368,9 @@ export function renderWardley(w: Wardley, box: Box, ctx: PanelCtx): string {
   }
 
   // accelerators and deaccelerators: a block arrow pointing right or left
-  for (const a of w.forces) {
-    const cx = X(a.evo * W);
-    const cy = Y((1 - a.vis) * H);
+  w.forces.forEach((a, k) => {
+    const cx = X(g.forcePos[k].x);
+    const cy = Y(g.forcePos[k].y);
     const L = g.forceW / 2;
     const h = fs * 0.45;
     const dir = a.kind === 'accelerator' ? 1 : -1;
@@ -360,11 +380,11 @@ export function renderWardley(w: Wardley, box: Box, ctx: PanelCtx): string {
       `<path d="M${f(cx - L * dir)},${f(cy - h)}H${f(neck)}V${f(cy - h * 1.8)}L${f(tip)},${f(cy)}L${f(neck)},${f(cy + h * 1.8)}V${f(cy + h)}H${f(cx - L * dir)}Z" fill="${T.group.fill}" stroke="${axis}" stroke-width="1.2"/>`,
       `<text x="${f(cx)}" y="${f(cy + h * 1.8 + lfs * 0.8)}" dominant-baseline="central" text-anchor="middle" font-size="${f(lfs)}" fill="${T.node.text}">${esc(a.text)}</text>`,
     );
-  }
+  });
 
-  w.notes.forEach((n) => {
+  w.notes.forEach((n, k) => {
     out.push(
-      `<text x="${f(X(n.evo * W))}" y="${f(Y((1 - n.vis) * H))}" dominant-baseline="central" font-size="${f(lfs)}" font-weight="600" xml:space="preserve">${tspans(parseInline(n.text), ink, T)}</text>`,
+      `<text x="${f(X(g.notePos[k].x))}" y="${f(Y(g.notePos[k].y))}" dominant-baseline="central" font-size="${f(lfs)}" font-weight="600" xml:space="preserve">${tspans(parseInline(n.text), ink, T)}</text>`,
     );
   });
 

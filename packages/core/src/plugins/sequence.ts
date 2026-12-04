@@ -25,12 +25,13 @@
  * participant whose id looks like a row (`m1`, `note2`, `d3`) is `p-m1`, so
  * the two never share a name.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Props } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import { editSeq, seqParts } from './sequence/edit.ts';
+import { parseSeq, stepParts, type Part, type Seq, type Step } from './sequence/parse.ts';
 import {
   dashFor,
   lineStyle,
   perPass,
-  recolor,
   esc,
   f,
   inkColor,
@@ -45,174 +46,11 @@ import {
   plainText as text,
   segsW,
   tspans,
-  parseProps,
-  serializeProps,
-  setTrailingProp,
-  splitTrailingProps,
-  isColor,
   resolveColor,
   bool,
   num,
   renderHead,
 } from '../plugin.ts';
-
-interface Part {
-  id: string;
-  /** its part name for layout and edits: the id, or `p-<id>` when the id looks like a row's */
-  key: string;
-  label: string;
-  tone?: string;
-  actor: boolean;
-  /** body index of its `participant` line, of a `participant a, b` list, of its first use */
-  decl?: number;
-  list?: number;
-  first: number;
-}
-
-type Step =
-  | {
-      kind: 'msg';
-      from: string;
-      to: string;
-      text: string;
-      line: 'solid' | 'dashed' | 'dotted' | 'thick';
-      n: number;
-      tone?: string;
-      /** `width`, `style`, `head` and the other props written after it */
-      props: Props;
-      at: number;
-    }
-  | { kind: 'note'; over: string[]; text: string; tone?: string; at: number }
-  | { kind: 'divider'; text: string };
-
-interface Seq {
-  parts: Part[];
-  steps: Step[];
-}
-
-/** an id never ends in `-`, so `a-->b` reads as `a --> b` */
-const ID = String.raw`[\p{L}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?`;
-/** the part names rows take, see stepParts */
-const ROW_ID = /^(?:m|note|d)\d+$/;
-const MSG_RE = new RegExp(String.raw`^(${ID})\s*(-->|->|\.\.>|=>)\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
-/** `a -> b [red]: hi`: props before the colon, which messages do not take */
-const MSG_PROPS_RE = new RegExp(
-  String.raw`^(${ID}\s*(?:-->|->|\.\.>|=>)\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`,
-  'u',
-);
-/** one entry of `participant a "A" [red], b "B"` */
-const ITEM = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
-/** `participant a "A"` declares one; `participant a, b, c` lists several and fixes the order */
-const PART_RE = new RegExp(String.raw`^(participant|actor)\s+(${ITEM}(?:\s*,\s*${ITEM})*)$`, 'u');
-const ITEM_RE = new RegExp(String.raw`(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?`, 'gu');
-const NOTE_RE = new RegExp(String.raw`^note\s+(${ID}(?:\s*,\s*${ID})*)\s*:\s*(.*)$`, 'u');
-const DIV_RE = /^(?:-{3,}|={2,})\s*(.*?)\s*(?:-{3,}|={2,})?$/;
-
-/**
- * Trailing props on a message or note: `[red]`, `[#f80]`, `[color: red,
- * width: 2, dotted, head: open]`. A bracket with any other key stays text.
- */
-const TAIL_KEYS = ['color', 'width', 'style', 'dashed', 'dotted', 'thick', 'head'];
-const isTail = (p: Props): boolean => {
-  const keys = Object.keys(p);
-  return keys.length > 0 && keys.every((k) => TAIL_KEYS.includes(k)) && (!p.color || isColor(p.color));
-};
-const splitTail = (text: string): [string, Props] => splitTrailingProps(text, isTail);
-
-const LINES = { '->': 'solid', '-->': 'dashed', '..>': 'dotted', '=>': 'thick' } as const;
-
-function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Seq {
-  const parts: Part[] = [];
-  const steps: Step[] = [];
-  let i = 0;
-  const part = (id: string) => {
-    let p = parts.find((x) => x.id === id);
-    if (!p) {
-      parts.push((p = { id, key: id, label: id, actor: false, first: i }));
-    }
-    return p;
-  };
-  let n = 0;
-  body.forEach((raw, at) => {
-    i = at;
-    const line = raw.trim();
-    if (!line) {
-      return;
-    }
-    let m: RegExpMatchArray | null;
-    if ((m = line.match(PART_RE))) {
-      const items = [...m[2].matchAll(ITEM_RE)];
-      for (const [, id, label, props] of items) {
-        const p = part(id);
-        p.actor = m[1] === 'actor';
-        if (items.length === 1) {
-          p.decl = i;
-        } else {
-          p.list ??= i;
-        }
-        if (label !== undefined) {
-          p.label = label;
-        }
-        const color = props && parseProps(props).color;
-        if (color) {
-          p.tone = color;
-        }
-      }
-    } else if ((m = line.match(NOTE_RE))) {
-      const over = m[1].split(',').map((s) => s.trim());
-      over.forEach(part);
-      const [text, p] = splitTail(m[2]);
-      steps.push({ kind: 'note', over, text, tone: p.color, at: i });
-    } else if ((m = line.match(MSG_RE))) {
-      part(m[1]);
-      part(m[3]);
-      const [text, props] = splitTail(m[4] ?? '');
-      const { color: tone, ...rest } = props;
-      steps.push({
-        kind: 'msg',
-        from: m[1],
-        to: m[3],
-        text: text.trim().replace(/^"(.*)"$/, '$1'),
-        line: LINES[m[2] as keyof typeof LINES],
-        n: ++n,
-        tone,
-        props: rest,
-        at: i,
-      });
-    } else if ((m = line.match(DIV_RE))) {
-      steps.push({ kind: 'divider', text: m[1] });
-    } else if ((m = line.match(MSG_PROPS_RE))) {
-      warn(i, `sequence: props go at the end of a message: "${m[1]}${m[3] ? `: ${m[3]}` : ''} [${m[2]}]"`);
-    } else {
-      warn(
-        i,
-        `sequence: cannot read "${line}" (expected "a -> b: message", "note a: text", "participant a \\"Label\\"" or "--- section ---")`,
-      );
-    }
-  });
-  // participants and rows share the part namespace: a participant named like a row gets a prefix
-  const taken = new Set(parts.map((p) => p.id));
-  for (const p of parts) {
-    if (!ROW_ID.test(p.id)) {
-      continue;
-    }
-    let key = `p-${p.id}`;
-    while (taken.has(key)) {
-      key = `p-${key}`;
-    }
-    taken.add(key);
-    p.key = key;
-  }
-  return { parts, steps };
-}
-
-/** part names of the rows: `m<n>` for message n, `note<n>`, `d<n>` for dividers */
-function stepParts(s: Seq): string[] {
-  const count = { note: 0, divider: 0 };
-  return s.steps.map((st) =>
-    st.kind === 'msg' ? `m${st.n}` : st.kind === 'note' ? `note${++count.note}` : `d${++count.divider}`,
-  );
-}
 
 /** everything measured once, shared by measure, render and handles */
 const geometry = perPass(function geometry(s: Seq, ctx: PanelCtx) {
@@ -563,65 +401,14 @@ export const sequenceKind: PanelKind<Seq> = {
   render: renderSeq,
   handles: seqHandles,
   options: { numbered: 'flag', lifeline: 'color', 'lifeline-style': ['dashed', 'dotted', 'solid'] },
-  parts(s) {
-    const ids = stepParts(s);
-    return [
-      ...s.parts.map((p) => ({ id: p.key, label: p.label, kind: p.actor ? 'actor' : 'participant', tone: p.tone })),
-      ...s.steps.flatMap((st, i) =>
-        st.kind === 'divider'
-          ? []
-          : [
-              {
-                id: ids[i],
-                label: st.kind === 'msg' ? `${st.from} → ${st.to}${st.text ? `: ${st.text}` : ''}` : `note: ${st.text}`,
-                kind: st.kind === 'msg' ? 'message' : 'note',
-                tone: st.tone,
-              },
-            ],
-      ),
-    ];
+  help: {
+    numbered: 'number every message',
+    lifeline: 'colour of the lifelines',
+    'lifeline-style': 'line style of the lifelines',
   },
-  editPart: recolor((body, id, tone, s) => {
-    const out = [...body];
-    const p = s.parts.find((x) => x.key === id);
-    if (p) {
-      if (p.decl !== undefined) {
-        out[p.decl] = setTrailingProp(body[p.decl], 'color', tone);
-        return out;
-      }
-      if (tone === null) {
-        return out;
-      }
-      // undeclared: declare it right after its list line, or before its first use
-      const decl = `${p.actor ? 'actor' : 'participant'} ${p.id} [${serializeProps({ color: tone })}]`;
-      if (p.list !== undefined) {
-        out.splice(p.list + 1, 0, decl);
-      } else {
-        out.splice(p.first, 0, decl);
-      }
-      return out;
-    }
-    const k = stepParts(s).indexOf(id);
-    const st = s.steps[k];
-    if (!st || st.kind === 'divider') {
-      return null;
-    }
-    // keep the other props of the tail, swap its colour
-    const [head, rest] = splitTail(body[st.at]);
-    let line = head;
-    delete rest.color;
-    const tail = serializeProps(tone ? { color: tone, ...rest } : rest);
-    if (tail) {
-      line =
-        /:/.test(line.replace(/^.*?(-->|->|\.\.>|=>)/, '')) || st.kind === 'note'
-          ? `${line} [${tail}]`
-          : `${line}: [${tail}]`;
-    } else {
-      line = line.replace(/\s*:\s*$/, '');
-    }
-    out[st.at] = line;
-    return out;
-  }),
+  parts: seqParts,
+  editPart: editSeq,
+  adds: 'participant',
   text: seqText,
 };
 

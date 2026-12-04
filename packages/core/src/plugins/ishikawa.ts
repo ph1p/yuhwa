@@ -24,83 +24,22 @@
  *
  * Header options: `direction: right` (head on the right, the default) or
  * `left`; `colors: categories | mono`.
+ *
+ * Draggable parts (`layout { why:process 40 }`): a category, by its part id,
+ * adds room before its bone along the spine.
+ *
+ * Editors list the effect, categories and causes with their text; a category
+ * or cause moves up or down, or goes, with what is under it, and takes new
+ * children (`ishikawa/edit.ts`).
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Theme } from '../plugin.ts';
-import {
-  perPass,
-  recolor,
-  serializeProps,
-  splitTrailingProps,
-  onlyColor,
-  f,
-  inkColor,
-  nodeInk,
-  parseInline,
-  segsW,
-  tspans,
-} from '../plugin.ts';
-import { BRANCH_PALETTE as PALETTE, BULLET, slug, unquote, walk, isComment, indentOf, indentTree } from './shared.ts';
-
-interface FNode {
-  text: string;
-  tone?: string;
-  /** body line of the node */
-  line: number;
-  children: FNode[];
-}
-
-/** the effect (head) and its categories (bones) */
-type Fish = FNode | null;
+import type { YuhwaPlugin, PanelCtx, PanelKind, PanelHandle, Box, Theme } from '../plugin.ts';
+import { perPass, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../plugin.ts';
+import { BRANCH_PALETTE as PALETTE, walk } from './shared.ts';
+import { editIshikawa, ishikawaParts } from './ishikawa/edit.ts';
+import { nodeParts, parseIshikawa, type Fish, type FNode } from './ishikawa/parse.ts';
 
 /** a bone leans back this much per px it reaches away from the spine */
 const SLANT = 0.5;
-
-function parseIshikawa(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Fish {
-  let root: FNode | null = null;
-  let rootIndent = 0;
-  const tree = indentTree<FNode>(1);
-  body.forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line || isComment(line)) {
-      return;
-    }
-    let indent = indentOf(raw);
-    const [text, p] = splitTrailingProps(line.replace(BULLET, ''), onlyColor);
-    const node: FNode = { text: unquote(text), tone: p.color, line: i, children: [] };
-    if (!node.text) {
-      return warn(i, 'ishikawa: a line needs some text');
-    }
-    if (!root) {
-      root = node;
-      rootIndent = indent;
-      tree.push(indent, node);
-      return;
-    }
-    // a line as shallow as the effect is one more category
-    if (indent <= rootIndent) {
-      indent = rootIndent + 0.5;
-    }
-    tree.parent(indent)!.children.push(node);
-    tree.push(indent, node);
-  });
-  return root;
-}
-
-/** part ids: the effect is `effect`, others their slug when unique, else `n<k>` in reading order */
-function nodeParts(nodes: FNode[]): string[] {
-  const slugs = nodes.map((n) => slug(n.text));
-  const counts = new Map<string, number>();
-  for (const s of slugs) {
-    counts.set(s, (counts.get(s) ?? 0) + 1);
-  }
-  return nodes.map((_, i) => {
-    if (i === 0) {
-      return 'effect';
-    }
-    const s = slugs[i];
-    return s && counts.get(s) === 1 && !/^(n\d+|effect)$/.test(s) ? s : `n${i}`;
-  });
-}
 
 interface Row {
   node: FNode;
@@ -124,6 +63,7 @@ interface Row {
 
 interface Bone {
   node: FNode;
+  part: string;
   side: -1 | 1;
   color: string | undefined;
   /** x of its foot on the spine */
@@ -137,6 +77,11 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
   const { theme: T, measure } = ctx;
   const fs = ctx.fs * 0.9;
   const mono = ctx.props.colors === 'mono';
+  // room a drag added before a bone, along the spine toward the head
+  const flip = ctx.props.direction === 'left';
+  const nodes = walk(root);
+  const partOf = new Map(nodeParts(nodes).map((id, i) => [nodes[i], id]));
+  const room = (part: string) => Math.max(0, (flip ? -1 : 1) * (ctx.offsets[part]?.x ?? 0));
   const cfs = fs;
   const lh = (font: number) => font * 1.75;
   const labelH = cfs * 1.9;
@@ -160,7 +105,7 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
       add(ch, 0, color);
     }
     const tw = width(c.text, cfs, 700);
-    return { node: c, side: k % 2 ? 1 : -1, color, x: 0, rows, lw: tw + cfs * 1.6, tw };
+    return { node: c, part: partOf.get(c)!, side: k % 2 ? 1 : -1, color, x: 0, rows, lw: tw + cfs * 1.6, tw };
   });
 
   // every bone on a side reaches as far as the longest one there
@@ -223,8 +168,8 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
       at = Math.max(at, p.x + labelRight(p) - labelLeft(b) + gap);
       break;
     }
-    b.x = at;
-    x = at;
+    b.x = at + room(b.part);
+    x = b.x;
   });
 
   // the head, its text wrapped to a few words a line
@@ -366,6 +311,7 @@ export const ishikawaKind: PanelKind<Fish> = {
   guide:
     'indentation is the tree: the first line is the effect (the head), lines one level in are categories (bones above and below the spine), deeper lines causes and sub-causes; `-` / `*` bullets are optional. A trailing `[color]` tints a category or cause and everything under it.',
   syntax: 'ishikawa id "Title" { Effect\\n  Category [blue]\\n    Cause\\n      Sub-cause }',
+  layoutParts: 'a category by its part id adds room before its bone along the spine',
   options: { direction: ['right', 'left'], colors: ['categories', 'mono'] },
   help: {
     direction: 'side of the head: right (default) or left',
@@ -380,34 +326,29 @@ export const ishikawaKind: PanelKind<Fish> = {
     return { w: g.w, h: g.h };
   },
   render: renderIshikawa,
-  parts(root) {
+  parts: ishikawaParts,
+  editPart: editIshikawa,
+  adds: 'category',
+  handles(root, box, ctx) {
     if (!root) {
       return [];
     }
-    const nodes = walk(root);
-    const cats = new Set(root.children);
-    return nodeParts(nodes).map((id, i) => ({
-      id,
-      label: nodes[i].text,
-      kind: i === 0 ? 'effect' : cats.has(nodes[i]) ? 'category' : 'cause',
-      tone: nodes[i].tone,
-    }));
+    const g = geometry(root, ctx);
+    const flip = ctx.props.direction === 'left';
+    // one per category, on its label at the far end of the bone
+    return g.bones.map((b): PanelHandle => {
+      const L = g.reach[b.side];
+      const topX = b.x - L * SLANT;
+      const ly = b.side < 0 ? g.spineY - L - g.labelH : g.spineY + L;
+      return {
+        part: b.part,
+        x: box.x + (flip ? g.w - topX : topX),
+        y: box.y + ly + g.labelH / 2,
+        axis: 'x',
+        title: `move ${b.node.text}`,
+      };
+    });
   },
-  editPart: recolor((body, id, tone, root) => {
-    if (!root) {
-      return null;
-    }
-    const nodes = walk(root);
-    const n = nodes[nodeParts(nodes).indexOf(id)];
-    if (!n) {
-      return null;
-    }
-    const out = [...body];
-    const [head] = splitTrailingProps(body[n.line], onlyColor);
-    const props = serializeProps(tone ? { color: tone } : {});
-    out[n.line] = head.trimEnd() + (props ? ` [${props}]` : '');
-    return out;
-  }),
 };
 
 export const ishikawa: YuhwaPlugin = {

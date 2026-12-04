@@ -178,3 +178,18 @@ test('kanban: text that would read back as something else is refused', () => {
   assert.deepEqual(set('k1', 'c [draft'), { source: src.replace('- b', '- c [draft'), id: 'k1' });
   assert.deepEqual(set('todo', 'Next up'), { source: src.replace('Todo', 'Next up'), id: 'next-up' });
 });
+
+test('kanban: cards: compact and counts: none header options', () => {
+  const head = (props: string) => SRC.replace('"Sprint 12" {', `"Sprint 12" [${props}] {`);
+  const compact = render(head('cards: compact'));
+  assert.deepEqual(compact.diagnostics, []);
+  assert.doesNotMatch(compact.svg, /@ana|MER-12|needs the new auth flow/);
+  assert.match(compact.svg, /API v2/);
+  const h = (svg: string) => Number(svg.match(/height="([\d.]+)"/)![1]);
+  assert.ok(h(compact.svg) < h(render(SRC).svg));
+  const bare = render(head('counts: none'));
+  assert.deepEqual(bare.diagnostics, []);
+  assert.doesNotMatch(bare.svg, />2\/1</);
+  assert.match(bare.svg, /stroke-width="2"/, 'a column over its limit still turns red');
+  assert.ok(Object.keys(kanbanKind.options!).every((k) => kanbanKind.help?.[k]));
+});

@@ -67,9 +67,46 @@ coordinates, a component takes the following, in any order:
 The default stages are Genesis, Custom built, Product (+rental) and Commodity
 (+utility). They end at 0.174, 0.4, 0.7 and 1, as on Simon Wardley's maps.
 
+## Options
+
+Header props change how the map looks:
+
+| prop         | values           | does                                             |
+| ------------ | ---------------- | ------------------------------------------------ |
+| `grid`       | `show`, `none`   | the dashed lines between the stages              |
+| `components` | `ring`, `filled` | components as rings (default) or filled dots     |
+| `x-label`    | text, `none`     | the evolution axis title (default Evolution)     |
+| `y-label`    | text, `none`     | the value chain axis title (default Value chain) |
+
+```yuhwa
+wardley ops "Platform" [grid: none, components: filled, x-label: Maturity, y-label: none] {
+  anchor Developer [0.95, 0.5]
+  component Deploys [0.7, 0.55]
+  component Cluster [0.35, 0.72]
+  Developer -> Deploys
+  Deploys -> Cluster
+  evolve Deploys 0.75
+}
+```
+
+## Editing
+
 A map has one handle per component and one `size` handle at its bottom-right
-corner. Dragging a component writes its new coordinates into the body.
-`tea:size 80 40` makes the map 80 wider and 40 taller.
+corner. Dragging a component writes its new coordinates into the body, and so
+does dragging a note, an accelerator or deaccelerator, or the ghost an `evolve`
+points at. `tea:size 80 40` makes the map 80 wider and 40 taller.
+
+The visual editor lists every part of the map in the sidebar:
+
+- a component or anchor: its name (links, evolves and pipelines follow a
+  rename), anchor or component, visibility, evolution, where it evolves to,
+  the decorators, a pipeline under it and its colour. Removing one also
+  removes its links and evolves; `+ component` adds one to its pipeline;
+- a link: its style (line, dashed or a flow) and its label;
+- a note or force: its text, place and direction; an annotation: its text;
+- the stages, written as an `evolution` line.
+
+`+ component` under the list adds a component in the middle of the map.
 
 ## Examples
 

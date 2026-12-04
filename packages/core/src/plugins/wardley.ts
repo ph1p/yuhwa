@@ -24,69 +24,48 @@
  *
  * Draggable parts (`layout { tea:kettle 12 -8 }`): a component, by its name in
  * lower case with `-` for spaces when that is unique, else `c<n>`, moves by
- * that many px and the drag writes new coordinates; `size DX DY` makes the map
- * larger.
+ * that many px and the drag writes new coordinates; so do `evolve-<id>` (the
+ * ghost an evolve points at), `note<n>` and `force<n>`
+ * (accelerators and deaccelerators, counted together). `size DX DY` makes the map larger.
+ *
+ * Header props: `grid: none` drops the stage lines, `x-label` / `y-label`
+ * rename the axis titles (`none` hides one), `components: filled` fills the
+ * dots.
  */
 import type { PanelHandle, PanelKind, YuhwaPlugin } from '../plugin.ts';
-import { onlyColor, recolor, setTrailingProp } from '../plugin.ts';
-import { parseWardley, type Wardley, type WNode } from './wardley/parse.ts';
+import { editWardley, extraHandles, moveNode, wardleyParts } from './wardley/edit.ts';
+import { parseWardley, type Wardley } from './wardley/parse.ts';
 import { geometry, renderWardley } from './wardley/render.ts';
-
-const COORD2_RE = /\[\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\]/d;
-const COORD1_RE = /\[\s*(-?\d*\.?\d+)\s*\]/d;
-
-const round = (v: number) => Number(Math.min(1, Math.max(0, v)).toFixed(3));
-
-/** write a component's new place into its line, keeping everything else */
-function moveNode(body: string[], n: WNode, vis: number, evo: number): string[] | null {
-  const line = body[n.line];
-  if (line === undefined) {
-    return null;
-  }
-  const out = [...body];
-  if (n.pipeline) {
-    const m = COORD1_RE.exec(line);
-    if (!m?.indices?.[1]) {
-      return null;
-    }
-    const [a, b] = m.indices[1];
-    out[n.line] = line.slice(0, a) + round(evo) + line.slice(b);
-    return out;
-  }
-  const m = COORD2_RE.exec(line);
-  if (!m?.indices?.[1] || !m.indices[2]) {
-    return null;
-  }
-  const [a, b] = m.indices[1];
-  const [c, d] = m.indices[2];
-  out[n.line] = line.slice(0, a) + round(vis) + line.slice(b, c) + round(evo) + line.slice(d);
-  return out;
-}
 
 export const wardleyKind: PanelKind<Wardley> = {
   name: 'wardley',
   guide:
     "A Wardley map in the OWM / Mermaid wardley-beta syntax. Coordinates are `[visibility, evolution]` from 0 to 1 (top is visible, right is commodity). `anchor Name [v, e]` is a user need, `component Name [v, e]` a component, followed by decorators `(build)`, `(buy)`, `(outsource)`, `(market)` or `(inertia)`, `label [dx, dy]` and a `[color]`. `A -> B` links the value chain, `A -.-> B` dashed, `A +> B`, `A +< B`, `A +<> B` and `A +'label'> B` are flows, `; text` labels a link. `evolve Name 0.8` draws where a component is heading, `note text [v, e]` a note, `accelerator text [v, e]` / `deaccelerator text [v, e]` a force, `annotation 1,[v, e] text` numbered markers (listed under the map, or at `annotations [v, e]`). `pipeline Name` followed by indented `component X [e]` lines puts components in a box under Name. `evolution Genesis -> Custom -> Product -> Commodity` renames the stages; `Custom@0.4` sets where one ends.",
   layoutParts:
-    'a component or anchor by its name (lower case, `-` for spaces), else `c<n>`, moves by `DX DY`; `size DX DY` grows the map',
+    'a component or anchor by its name (lower case, `-` for spaces), else `c<n>`, moves by `DX DY`, as do `evolve-<id>`, `note<n>` and `force<n>` (accelerators and deaccelerators, counted together); `size DX DY` grows the map',
   syntax:
     'wardley id "Title" { anchor User [0.95, 0.6]; component Kettle [0.4, 0.35]; User -> Kettle; evolve Kettle 0.6 }',
-  parse: (body, _props, warn) => parseWardley(body, warn),
+  options: {
+    grid: ['show', 'none'],
+    components: ['ring', 'filled'],
+    'x-label': 'text',
+    'y-label': 'text',
+  },
+  help: {
+    grid: 'the dashed lines between the evolution stages',
+    components: 'components as rings (default) or filled dots',
+    'x-label': 'the evolution axis title (default Evolution; none hides it)',
+    'y-label': 'the value chain axis title (default Value chain; none hides it)',
+  },
+  parse: (body, props, warn) => parseWardley(body, warn, props),
   measure(w, ctx) {
     const g = geometry(w, ctx);
     return { w: g.w, h: g.h };
   },
   render: renderWardley,
-  parts: (w) => w.nodes.map((n) => ({ id: n.id, label: n.name, kind: n.kind, tone: n.tone })),
-  editPart: recolor((body, id, tone, w) => {
-    const n = w.nodes.find((x) => x.id === id);
-    if (!n || body[n.line] === undefined) {
-      return null;
-    }
-    const out = [...body];
-    out[n.line] = setTrailingProp(body[n.line], 'color', tone || null, onlyColor);
-    return out;
-  }),
+  parts: wardleyParts,
+  editPart: editWardley,
+  adds: 'component',
   handles(w, box, ctx) {
     const g = geometry(w, ctx);
     const ox = box.x + g.left;
@@ -103,6 +82,7 @@ export const wardleyKind: PanelKind<Wardley> = {
           editPosition: (body, offset) => moveNode(body, n, n.vis - offset.y / g.H, n.evo + offset.x / g.W),
         };
       }),
+      ...extraHandles(w, g, ox, oy),
       { part: 'size', x: ox + g.W, y: oy + g.H, title: 'resize' },
     ];
   },

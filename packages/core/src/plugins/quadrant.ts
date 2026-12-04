@@ -20,138 +20,13 @@
  * Draggable parts (`layout { prio:search 12 -8 }`): a point, by its name in
  * lower case with `-` for spaces when that is unique, else `p<n>`, moves by
  * that many px; `size DX DY` makes the plot larger.
+ *
+ * Header props: `labels: hide` drops the point names (they show on hover).
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Props } from '../plugin.ts';
-import {
-  perPass,
-  recolor,
-  esc,
-  f,
-  inkColor,
-  nodeInk,
-  parseInline,
-  segsW,
-  tspans,
-  onlyColor,
-  parseProps,
-  setLineProp,
-  splitTrailingProps,
-  ramp,
-  unquote,
-} from '../plugin.ts';
-import { slug } from './shared.ts';
-
-interface Point {
-  name: string;
-  id: string;
-  x: number;
-  y: number;
-  tone?: string;
-  line: number;
-}
-
-interface Quadrant {
-  x: [string, string];
-  y: [string, string];
-  q: { text: string; tone?: string }[];
-  points: Point[];
-  scale: number;
-}
-
-const AXIS_RE = /^([xy])-axis\s*:?\s*(.*)$/i;
-const Q_RE = /^q([1-4])(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/i;
-const POINT_RE = /^(.+?)(?:\s*\[([^\]]*)\])?\s*:\s*(-?\d*\.?\d+)\s*%?\s*,\s*(-?\d*\.?\d+)\s*%?$/;
-const HEAD_RE = /^(\s*(?:q[1-4]|.+?))(?:\s*\[([^\]]*)\])?(\s*:.*)$/i;
-const Q_TONES = ['teal', 'blue', 'slate', 'amber'];
-
-function parseQuadrant(body: string[], _props: Props, warn: (i: number, msg: string) => void): Quadrant {
-  const out: Quadrant = {
-    x: ['', ''],
-    y: ['', ''],
-    q: [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
-    points: [],
-    scale: 1,
-  };
-  const raw: { name: string; x: number; y: number; tone?: string; line: number }[] = [];
-  body.forEach((line0, i) => {
-    const line = line0.trim();
-    if (!line) {
-      return;
-    }
-    const ax = line.match(AXIS_RE);
-    if (ax) {
-      const [lo, hi = ''] = ax[2].split(/\s*-+>\s*/);
-      out[ax[1].toLowerCase() as 'x' | 'y'] = [lo.trim(), hi.trim()];
-      return;
-    }
-    const [core, tail] = splitTrailingProps(line, onlyColor);
-    const q = core.match(Q_RE);
-    if (q) {
-      out.q[+q[1] - 1] = { text: q[3].trim(), tone: tail.color ?? parseProps(q[2]).color };
-      return;
-    }
-    const m = core.match(POINT_RE);
-    if (!m) {
-      return warn(i, `quadrant: cannot read "${line}" (expected "Name: x, y", "q1: label" or "x-axis low -> high")`);
-    }
-    raw.push({
-      name: unquote(m[1]),
-      tone: tail.color ?? parseProps(m[2]).color,
-      x: +m[3],
-      y: +m[4],
-      line: i,
-    });
-  });
-  const scale = raw.some((p) => p.x > 1 || p.y > 1) ? 100 : 1;
-  out.scale = scale;
-  const seen = new Set<string>();
-  raw.forEach((p, k) => {
-    let x = p.x / scale;
-    let y = p.y / scale;
-    if (x < 0 || x > 1 || y < 0 || y > 1) {
-      warn(p.line, `quadrant: "${p.name}" is outside the chart (values go from 0 to ${scale})`);
-      x = Math.min(1, Math.max(0, x));
-      y = Math.min(1, Math.max(0, y));
-    }
-    let id = slug(p.name);
-    if (!id || seen.has(id) || /^(p\d+|size)$/.test(id)) {
-      id = `p${k + 1}`;
-    }
-    seen.add(id);
-    out.points.push({ name: p.name, id, x, y, tone: p.tone, line: p.line });
-  });
-  return out;
-}
-
-/** replace just the numeric tokens, keeping labels, colour, spacing and percent signs */
-function movePoint(body: string[], q: Quadrant, point: Point, x: number, y: number): string[] | null {
-  const out = [...body];
-  const round = (v: number) => Number(v.toFixed(5));
-  // when the last value above 1 disappears, the parser reads the whole panel on a 0–1 scale
-  const normalize =
-    q.scale === 100 &&
-    round(x * 100) <= 1 &&
-    round(y * 100) <= 1 &&
-    q.points.every((p) => p === point || (p.x <= 0.01 && p.y <= 0.01));
-  for (const p of q.points) {
-    if (p !== point && !normalize) {
-      continue;
-    }
-    const line = body[p.line];
-    const [core] = splitTrailingProps(line, onlyColor);
-    const match = new RegExp(POINT_RE, 'd').exec(core.trimEnd());
-    if (!match?.indices?.[3] || !match.indices[4]) {
-      return null;
-    }
-    const [a, b] = match.indices[3];
-    const [c, d] = match.indices[4];
-    const scale = normalize ? 1 : q.scale;
-    const nx = round((p === point ? x : p.x) * scale);
-    const ny = round((p === point ? y : p.y) * scale);
-    out[p.line] = line.slice(0, a) + nx + line.slice(b, c) + ny + line.slice(d);
-  }
-  return out;
-}
+import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, ramp } from '../plugin.ts';
+import { editQuadrant, quadrantParts } from './quadrant/edit.ts';
+import { movePoint, parseQuadrant, Q_TONES, type Quadrant } from './quadrant/parse.ts';
 
 const geometry = perPass(function geometry(q: Quadrant, ctx: PanelCtx) {
   const { theme, measure } = ctx;
@@ -236,7 +111,7 @@ const geometry = perPass(function geometry(q: Quadrant, ctx: PanelCtx) {
   const g = r + 4;
   const labels: Rect[] = q.points.map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
   const order = q.points.map((_, i) => i).sort((a, b) => pts[a].x - pts[b].x || pts[a].y - pts[b].y);
-  for (const i of order) {
+  for (const i of q.labels ? order : []) {
     const p = pts[i];
     const w = segsW(parseInline(q.points[i].name), lfs, theme.mono, measure);
     const h = lfs * 1.2;
@@ -320,8 +195,15 @@ function renderQuadrant(q: Quadrant, box: Box, ctx: PanelCtx): string {
     const c = inkColor(p.tone, T, T.accent);
     const { x, y } = G.pts[i];
     const l = G.labels[i];
+    const stroke = T.background === 'none' ? T.node.fill : T.background;
+    if (!q.labels) {
+      out.push(
+        `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(G.r)}" fill="${c}" stroke="${stroke}" stroke-width="1.5"><title>${esc(p.name)}</title></circle>`,
+      );
+      return;
+    }
     out.push(
-      `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(G.r)}" fill="${c}" stroke="${T.background === 'none' ? T.node.fill : T.background}" stroke-width="1.5"/>`,
+      `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(G.r)}" fill="${c}" stroke="${stroke}" stroke-width="1.5"/>`,
       `<text x="${f(px + l.x)}" y="${f(py + l.y + l.h / 2)}" dominant-baseline="central" font-size="${f(G.lfs)}" xml:space="preserve">${tspans(parseInline(p.name), ink, T)}</text>`,
     );
   });
@@ -342,30 +224,11 @@ export const quadrantKind: PanelKind<Quadrant> = {
     return { w: G.w, h: G.h };
   },
   render: renderQuadrant,
-  parts: (q) => [
-    ...q.q.map((t, k) => ({ id: `q${k + 1}`, label: t.text || `q${k + 1}`, kind: 'quadrant', tone: t.tone })),
-    ...q.points.map((p) => ({ id: p.id, label: p.name, kind: 'point', tone: p.tone })),
-  ],
-  editPart: recolor((body, id, tone, q) => {
-    let i: number | undefined;
-    const qm = id.match(/^q([1-4])$/);
-    if (qm) {
-      i = body.findIndex((l) => Q_RE.test(l.trim()) && l.trim()[1] === qm[1]);
-      if (i < 0) {
-        // no line for that quadrant yet: add one
-        const s = tone ? ` [${tone}]` : '';
-        return [...body, `q${qm[1]}${s}:`];
-      }
-    } else {
-      i = q.points.find((p) => p.id === id)?.line;
-    }
-    if (i === undefined) {
-      return null;
-    }
-    const out = [...body];
-    out[i] = setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor);
-    return out;
-  }),
+  options: { labels: ['show', 'hide'] },
+  help: { labels: 'the point names beside the points; hidden, they show on hover' },
+  parts: quadrantParts,
+  editPart: editQuadrant,
+  adds: 'point',
   handles(q, box, ctx) {
     const G = geometry(q, ctx);
     const px = box.x + G.left;

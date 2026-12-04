@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromMermaid, parse, render, setPartTone } from '../src/index.ts';
+import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
-import { cynefin } from '../src/plugins/cynefin.ts';
+import { cynefin, cynefinKind } from '../src/plugins/cynefin.ts';
 
 use(cynefin);
 
@@ -179,4 +180,70 @@ clear --> clear
   assert.ok(w.some(({ message: m }) => m.includes('"Stray" comes before any domain')));
   assert.ok(w.some(({ message: m }) => m.includes('self-loop')));
   assert.deepEqual(warnings(source), []);
+});
+
+const E = `cynefin c {
+  complex
+    Spike
+    - Probe [blue]
+  clear [green]: Best practice
+    "Runbook"
+  Spike -.-> Runbook : codify
+}
+`;
+const ed = (edit: Parameters<typeof editPart>[2], src = E) => editPart(src, 'c', edit);
+const set = (id: string, key: string, value: string | null, src = E) => ed({ op: 'set', id, key, value }, src).source;
+
+test('cynefin: parts carry descriptions, names and domains', () => {
+  const parts = cynefinKind.parts!(data(E));
+  const clear = parts.find((p) => p.id === 'clear')!;
+  assert.deepEqual(clear.values, { description: 'Best practice' });
+  assert.deepEqual(clear.actions, ['add']);
+  assert.equal(clear.adds, 'item');
+  const spike = parts.find((p) => p.id === 'spike')!;
+  assert.deepEqual(spike.values, { text: 'Spike', domain: 'complex' });
+  assert.deepEqual(spike.actions, ['down', 'remove']);
+  assert.ok((spike.fields!.domain as string[]).includes('confusion'));
+  assert.deepEqual(parts.find((p) => p.id === 'runbook')!.actions, ['remove']);
+});
+
+test('cynefin: domain descriptions set, clear and add a line', () => {
+  assert.match(set('clear', 'description', 'Known knowns'), /\n {2}clear \[green\]: Known knowns\n/);
+  assert.match(set('clear', 'description', null), /\n {2}clear \[green\]\n/);
+  assert.match(set('complex', 'description', 'Probe first'), /\n {2}complex: Probe first\n {4}Spike/);
+  const added = set('chaotic', 'description', 'Act');
+  assert.match(added, /\n {2}chaotic: Act\n\}/);
+  assert.equal(data(added).domains.chaotic.text, 'Act');
+});
+
+test('cynefin: add puts a new item under a domain, written like its siblings', () => {
+  const r = ed({ op: 'add', id: 'clear' });
+  assert.match(r.source, /\n {4}"Runbook"\n {4}"New item"\n/);
+  assert.equal(r.id, 'new-item');
+  assert.match(ed({ op: 'add', id: 'chaotic' }).source, /\n {2}chaotic\n {4}"New item"\n\}/);
+  const bare = 'cynefin c {\n  complex\n    Spike\n}\n';
+  assert.match(ed({ op: 'add', id: 'complex' }, bare).source, /\n {4}Spike\n {4}New item\n/);
+});
+
+test('cynefin: renaming an item follows its arrows', () => {
+  const r = ed({ op: 'set', id: 'runbook', key: 'text', value: 'Playbook' });
+  assert.match(r.source, /\n {4}"Playbook"\n/);
+  assert.match(r.source, /Spike -\.-> Playbook : codify/);
+  assert.equal(r.id, 'playbook');
+  assert.match(set('probe', 'text', 'Test'), /\n {4}- Test \[blue\]\n/);
+  assert.match(set('spike', 'text', 'complex'), /\n {4}"complex"\n/);
+  assert.deepEqual(parse(set('spike', 'text', 'Try it')).diagnostics, []);
+});
+
+test('cynefin: items move between domains, up and down, and go with their arrows', () => {
+  const moved = ed({ op: 'set', id: 'spike', key: 'domain', value: 'clear' });
+  assert.match(moved.source, /\n {4}"Runbook"\n {4}Spike\n/);
+  assert.equal(data(moved.source).items.find((x: any) => x.id === 'spike').domain, 'clear');
+  assert.match(set('spike', 'domain', 'confusion'), /\n {2}confusion\n {4}Spike\n\}/);
+  const down = ed({ op: 'down', id: 'spike' });
+  assert.match(down.source, /\n {2}complex\n {4}- Probe \[blue\]\n {4}Spike\n/);
+  assert.equal(down.id, 'spike');
+  assert.equal(ed({ op: 'up', id: 'spike' }).source, E);
+  const gone = ed({ op: 'remove', id: 'runbook' }).source;
+  assert.doesNotMatch(gone, /Runbook|codify/);
 });

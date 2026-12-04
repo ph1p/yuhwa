@@ -415,7 +415,7 @@ test('panels skip #, %% and // comment lines alike', () => {
       kind,
     );
     // line numbers shift by the three comment lines
-    const noLines = (d: unknown) => JSON.stringify(d, (k, v) => (k === 'line' ? undefined : v));
+    const noLines = (d: unknown) => JSON.stringify(d, (k, v) => (k === 'line' || k === 'lines' ? undefined : v));
     assert.equal(noLines(commented.panels[0].data), noLines(plain.panels[0].data), kind);
   }
 });

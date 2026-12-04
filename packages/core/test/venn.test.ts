@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
+import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
 import { venn, vennKind } from '../src/plugins/venn.ts';
 
@@ -214,4 +215,82 @@ test('venn: a set name with quotes reads back after an edit writes it', () => {
       ['a & b', undefined],
     ],
   );
+});
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SRC, id = 'skills') => editPart(src, id, edit);
+const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
+
+test('venn: parts carry text, items and size', () => {
+  const parts = vennKind.parts!(data(SRC.replace('Maths: Statistics', 'Maths [size: 2]: Statistics')));
+  assert.deepEqual(parts[0].fields, { text: 'text', items: 'text', size: 'number' });
+  assert.deepEqual(parts[0].values, { text: 'Maths', items: 'Statistics', size: '2' });
+  assert.deepEqual(parts[3].values, { items: 'Machine learning' });
+  assert.ok(parts.every((p) => p.actions?.includes('remove')));
+  assert.equal(vennKind.adds, 'set');
+});
+
+test('venn: renaming a set follows it into every overlap', () => {
+  const r = ed({ op: 'set', id: 'code', key: 'text', value: 'Hacking skills' });
+  assert.match(r.source, /\n {2}Hacking skills \[purple\]: Hacking\n/);
+  assert.match(r.source, /\n {2}Maths & Hacking skills: Machine learning\n/);
+  assert.match(r.source, /\n {2}Maths & Hacking skills & Domain \[amber\]:/);
+  assert.equal(r.id, 'hacking-skills');
+  assert.deepEqual(parse(r.source).diagnostics, []);
+  assert.equal(set('code', 'text', 'Maths'), SRC, 'a taken name is refused');
+  const q = set('code', 'text', 'a & b');
+  assert.match(q, /Maths & "a & b": Machine learning/);
+  assert.deepEqual(
+    data(q).sets.map((x: any) => x.name),
+    ['Maths', 'a & b', 'Domain'],
+  );
+});
+
+test('venn: items set, add and drop text lines', () => {
+  const more = set('maths', 'items', 'Statistics; Algebra');
+  assert.match(more, /\n {2}Maths: Statistics\n {2}Maths: Algebra\n {2}Code/);
+  assert.deepEqual(data(more).regions[0].texts, ['Statistics', 'Algebra']);
+  assert.equal(set('maths', 'items', 'Statistics', more), SRC);
+  assert.match(set('maths', 'items', ''), /\n {2}Maths\n {2}Code/);
+  assert.match(set('maths+code', 'items', 'ML'), /\n {2}Maths & Code: ML\n/);
+  // a set seen only in overlaps gets its text line
+  assert.match(
+    ed({ op: 'set', id: 'b', key: 'items', value: 'bee' }, 'venn v {\n  A & B: ab\n}\n', 'v').source,
+    /\n {2}B: bee\n\}/,
+  );
+});
+
+test('venn: size goes on the first line and comes off', () => {
+  const big = set('maths', 'size', '2');
+  assert.match(big, /\n {2}Maths \[size: 2\]: Statistics\n/);
+  assert.equal(data(big).sets[0].size, 2);
+  assert.equal(set('maths', 'size', null, big), SRC);
+  assert.equal(set('maths', 'size', 'big'), SRC);
+  assert.match(set('code+domain', 'size', '0.5'), /Code & Domain \[size: 0\.5\]: Danger zone/);
+});
+
+test('venn: remove a set with its overlaps, or one overlap', () => {
+  const gone = ed({ op: 'remove', id: 'code' }).source;
+  assert.equal(
+    gone,
+    'venn skills "Data science" {\n  Maths: Statistics\n  Domain: Expertise\n  Maths & Domain: Research\n}\n',
+  );
+  const one = ed({ op: 'remove', id: 'maths+domain' }).source;
+  assert.doesNotMatch(one, /Research/);
+  assert.equal(data(one).sets.length, 3);
+});
+
+test('venn: add puts a new set after the set lines, up to four', () => {
+  const r = ed({ op: 'add' });
+  assert.match(r.source, /\n {2}Domain: Expertise\n {2}New set\n {2}Maths & Code/);
+  assert.equal(r.id, 'new-set');
+  const four = r.source;
+  assert.equal(ed({ op: 'add' }, four).source, four);
+  assert.match(ed({ op: 'add' }, 'venn v {\n}\n', 'v').source, /\n {2}New set\n\}/);
+});
+
+test('venn: a set renamed to "#…" is quoted, so it does not read as a comment', () => {
+  const src = 'venn p {\n  A\n  B\n  A & B: x\n}\n';
+  const out = editPart(src, 'p', { op: 'set', id: 'a', key: 'text', value: '#tag' });
+  assert.match(out.source, /"#tag" & B: x/);
+  assert.deepEqual(parse(out.source).diagnostics, []);
 });

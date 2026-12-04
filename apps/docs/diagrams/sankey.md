@@ -60,8 +60,21 @@ sankey budget "Budget" [links: gradient] {
 every node as far left as it can go, `right` as far right, and `center` moves
 a node with no incoming flow to the column just before its nearest target.
 
+## Editing
+
 A sankey has one handle, `size`, at its bottom-right corner. `energy:size 80
 40` makes the diagram 80 wider and 40 taller.
+
+The visual editor lists the nodes and then the links in the sidebar:
+
+- a node: its name (every flow follows a rename) and its colour. Removing a
+  node removes its flows too; `+ link` adds a flow from it to a new node;
+- a link, named `Source -> Target`: its source, target, value and colour, and
+  up and down to change the order of the flows. A flow written on several
+  lines is one link: setting its value keeps the first line only. A change
+  that would close a loop is refused.
+
+`+ link` under the list adds a flow from the last target to a new node.
 
 ## Examples
 

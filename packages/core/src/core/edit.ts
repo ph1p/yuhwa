@@ -359,7 +359,30 @@ export function editPart(
     id = r?.id;
     return r?.body ?? null;
   });
-  return { source: out, id: out === source ? undefined : id };
+  if (out === source || !bracketsReadBack(out, panelId, edit, id)) {
+    return { source };
+  }
+  return { source: out, id };
+}
+
+/**
+ * A set value with brackets must read back as written: a trailing `[red]`
+ * easily turns into the part's colour, and `[a [b]]` breaks a props tail.
+ * Other values may come back normalised (`1w` as `7d`), so only these are checked.
+ */
+function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: string | undefined): boolean {
+  if (edit.op !== 'set' || edit.key === 'color' || !/[[\]]/.test(edit.value ?? '')) {
+    return true;
+  }
+  const decl = parse(out).panels.find((p) => p.id === panelId);
+  const part =
+    id === undefined
+      ? undefined
+      : decl &&
+        PANELS.get(decl.kind)
+          ?.parts?.(decl.data)
+          .find((p) => p.id === id);
+  return part?.values?.[edit.key] === edit.value!.trim();
 }
 
 /** Finish a panel drag. Prefer the declaration; a purely visual handle uses layout. */
@@ -417,7 +440,9 @@ function editBody(
     return source;
   }
   const body = fn(kind, decl);
-  if (!body) {
+  // the body a plugin gets has its comments cut, so a comment in what it hands
+  // back came from a value (`a // b`) and would cut that value short: refuse it
+  if (!body || body.some((l) => lex(l).codeEnd < l.trimEnd().length)) {
     return source;
   }
   const lines = splitLines(source);

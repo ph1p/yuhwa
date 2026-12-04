@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { mindmapKind } from '../src/plugins/mindmap.ts';
 
 type MNode = { text: string; tone?: string; children: MNode[] };
 
@@ -159,4 +160,114 @@ test('mindmap: a second panel with the same id is reported', () => {
     [[4, 'warning']],
   );
   assert.match(d.diagnostics[0].message, /panel id "m" is already used on line 1/);
+});
+
+const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'm', edit);
+/** the body lines of an edited map */
+const lines = (src: string) => src.split('\n').slice(1, src.split('\n').indexOf('}'));
+
+test('mindmap: parts carry depth, fields, values and actions', () => {
+  const parts = mindmapKind.parts!(parse(SRC).panels[0].data as any);
+  assert.deepEqual(
+    parts.map((p) => [p.id, p.kind, p.depth]),
+    [
+      ['n1', 'root', 0],
+      ['Marketing', 'branch', 1],
+      ['Blog', 'node', 2],
+      ['Newsletter', 'node', 2],
+      ['Product', 'branch', 1],
+      ['Beta', 'node', 2],
+      ['Sales', 'branch', 1],
+    ],
+  );
+  assert.deepEqual(parts[0].actions, ['add']);
+  assert.equal(parts[0].adds, 'branch');
+  assert.deepEqual(parts[2].actions, ['up', 'down', 'remove', 'add']);
+  assert.deepEqual(Object.keys(parts[0].fields!), ['text', 'shape', 'text-color', 'font-size', 'font-weight']);
+  const styled = `mindmap m {\n  Root\n    Leaf [red, shape: pill, text: white, font-size: 18, font-weight: 300]\n}\n`;
+  assert.deepEqual(mindmapKind.parts!(parse(styled).panels[0].data as any)[1].values, {
+    text: 'Leaf',
+    shape: 'pill',
+    'text-color': 'white',
+    'font-size': '18',
+    'font-weight': '300',
+  });
+  assert.equal(mindmapKind.adds, 'branch');
+  assert.ok(mindmapKind.help?.layout && mindmapKind.help.colors);
+});
+
+test('mindmap: sets text and tail props, keeping the rest of the line', () => {
+  let r = ed({ op: 'set', id: 'Beta', key: 'text', value: 'Open beta' });
+  assert.deepEqual(lines(r.source)[5], '      Open beta [#16a34a]');
+  assert.equal(r.id, 'n6');
+  r = ed({ op: 'set', id: 'Newsletter', key: 'text', value: 'Mail' });
+  assert.equal(lines(r.source)[3], '      - Mail');
+  assert.equal(r.id, 'Mail');
+  r = ed({ op: 'set', id: 'Beta', key: 'shape', value: 'pill' });
+  assert.equal(lines(r.source)[5], '      Beta [#16a34a, shape: pill]');
+  r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'text-color', value: 'white' });
+  r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'font-size', value: '18' });
+  r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'font-weight', value: '700' });
+  assert.equal(lines(r.source)[5], '      Beta [#16a34a, shape: pill, text: white, font-size: 18, font-weight: 700]');
+  r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'shape', value: '' });
+  r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'color', value: null });
+  assert.equal(lines(r.source)[5], '      Beta [text: white, font-size: 18, font-weight: 700]');
+  assert.equal(render(r.source).diagnostics.length, 0);
+  // a bracket that is text stays text
+  const rfc = `mindmap m {\n  Root\n    See RFC [draft]\n}\n`;
+  r = editPart(rfc, 'm', { op: 'set', id: 'n2', key: 'shape', value: 'box' });
+  assert.match(r.source, /See RFC \[draft\] \[shape: box\]/);
+});
+
+test('mindmap: refuses values that do not fit or would not read back', () => {
+  for (const [key, value] of [
+    ['shape', 'hexagon'],
+    ['font-size', 'big'],
+    ['text-color', 'notacolour'],
+    ['text', ''],
+    ['text', '- bullet'],
+    ['nope', 'x'],
+  ] as const) {
+    assert.equal(ed({ op: 'set', id: 'Beta', key, value }).source, SRC, `${key}: ${value}`);
+  }
+  // a bracket on a line without props would read as the props tail
+  assert.equal(ed({ op: 'set', id: 'Blog', key: 'text', value: 'Tail [red]' }).source, SRC);
+});
+
+test('mindmap: moves, removes and adds nodes with their subtrees', () => {
+  let r = ed({ op: 'up', id: 'Product' });
+  assert.deepEqual(lines(r.source), [
+    '  **Launch**',
+    '    Product',
+    '      Beta [#16a34a]',
+    '    Marketing [pink]',
+    '      Blog',
+    '      - Newsletter',
+    '    Sales',
+  ]);
+  assert.equal(r.id, 'Product');
+  r = ed({ op: 'down', id: 'Marketing' });
+  assert.equal(lines(r.source)[1], '    Product');
+  assert.equal(r.id, 'Marketing');
+  assert.equal(ed({ op: 'up', id: 'Marketing' }).source, SRC);
+  assert.equal(ed({ op: 'down', id: 'Newsletter' }).source, SRC);
+  assert.equal(ed({ op: 'up', id: 'n1' }).source, SRC);
+  r = ed({ op: 'remove', id: 'Marketing' });
+  assert.deepEqual(lines(r.source), ['  **Launch**', '    Product', '      Beta [#16a34a]', '    Sales']);
+  assert.equal(ed({ op: 'remove', id: 'n1' }).source, SRC);
+  // a child goes last, in its siblings' indentation and bullet
+  r = ed({ op: 'add', id: 'Marketing' });
+  assert.equal(lines(r.source)[4], '      - New idea');
+  assert.equal(r.id, 'n5');
+  r = ed({ op: 'add', id: 'Newsletter' });
+  assert.equal(lines(r.source)[4], '        - New idea');
+  r = ed({ op: 'add', id: 'Sales' });
+  assert.equal(lines(r.source)[7], '      New idea');
+  r = ed({ op: 'add' });
+  assert.equal(lines(r.source)[7], '    New branch');
+  r = editPart(r.source, 'm', { op: 'add' });
+  assert.equal(lines(r.source)[8], '    New branch 2');
+  assert.equal(render(r.source).diagnostics.length, 0);
+  r = editPart('mindmap m {\n}\n', 'm', { op: 'add' });
+  assert.match(r.source, /Central idea/);
 });

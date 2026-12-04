@@ -109,6 +109,18 @@ cynefin backlog "Backlog triage" [descriptions: hide] {
 | `descriptions` | `show`, `hide`     | `show`  |
 | `boundary`     | `wavy`, `straight` | `wavy`  |
 
+## Editing
+
+The `size` handle at the bottom-right corner resizes the diagram.
+
+The visual editor lists the five domains, then the items, in the sidebar:
+
+- a domain: its description and colour. `+ item` adds an item under it,
+  written like the items already there;
+- an item: its name (arrows to it follow a rename), its domain and colour.
+  Items move up and down within their domain, and removing one also removes
+  its arrows.
+
 ## From Mermaid
 
 `yuhwa convert` turns a Mermaid `cynefin-beta` diagram into this panel. The

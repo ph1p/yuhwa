@@ -76,6 +76,13 @@ treemap disk "Disk usage" [unit: " GB", padding: 8, gap: 6] {
 In the editor the map has a corner handle; dragging it writes
 `size DX DY` into the `layout { }` block.
 
+## Editing
+
+The visual editor lists every branch and leaf in the sidebar, indented as in
+the source. A branch takes a name and a colour, a leaf also a value. Moving a
+branch up or down takes everything under it along, as does removing it. `+`
+on a branch adds a leaf at its end, and `+ item` adds one at the top level.
+
 ## Examples
 
 ### A budget

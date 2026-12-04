@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromMermaid, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
+import { editPart, fromMermaid, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { wardley } from '../src/plugins/wardley.ts';
 
@@ -254,4 +254,118 @@ note "Standardising power" [0.30, 0.49]
   const d = parse(source);
   assert.deepEqual(d.diagnostics, []);
   assert.equal((d.panels[0].data as any).nodes.length, 4);
+});
+
+test('wardley: header props restyle the map', () => {
+  const plain = render('wardley m {\n  component A [0.5, 0.5]\n}\n').svg;
+  assert.match(plain, />Evolution</);
+  assert.match(plain, />Value chain</);
+  assert.match(plain, /stroke-dasharray="4 4"/);
+  const svg = render(
+    'wardley m [grid: none, x-label: Maturity, y-label: none, components: filled] {\n  component A [0.5, 0.5]\n}\n',
+  ).svg;
+  assert.match(svg, />Maturity</);
+  assert.doesNotMatch(svg, />Value chain</);
+  assert.doesNotMatch(svg, /stroke-dasharray="4 4"/);
+  assert.deepEqual(parse('wardley m [grid: none, components: filled] {\n}\n').diagnostics, []);
+});
+
+test('wardley: parts list components, links, notes, forces and annotations', () => {
+  const kinds = new Map<string, string[]>();
+  const list = (wardley.panels![0].parts!(data(SRC)) as any[]).map((p) => [p.kind, p.id]);
+  for (const [k, id] of list) {
+    kinds.set(k, [...(kinds.get(k) ?? []), id]);
+  }
+  assert.deepEqual(kinds.get('map'), ['evolution']);
+  assert.deepEqual(kinds.get('anchors'), ['business']);
+  assert.ok(kinds.get('components')!.includes('campfire'));
+  assert.deepEqual(kinds.get('links')!.slice(0, 2), ['Business -> Cup of Tea', 'Cup of Tea -> Hot Water']);
+  assert.deepEqual(kinds.get('notes'), ['note1']);
+  assert.deepEqual(kinds.get('forces'), ['force1', 'force2']);
+  assert.deepEqual(kinds.get('annotations'), ['annotation 1']);
+});
+
+const MAP = `wardley m {
+  anchor User [0.9, 0.5]
+  component Kettle [0.4, 0.3] (build) [red]
+  component Power [0.1, 0.7]
+  User -> Kettle
+  Kettle -> Power; needs
+  evolve Kettle 0.6
+  note Some note [0.3, 0.4]
+  accelerator Push [0.2, 0.5]
+}
+`;
+
+const ed = (edit: Parameters<typeof editPart>[2], src = MAP) => editPart(src, 'm', edit);
+const set = (id: string, key: string, value: string | null, src = MAP) => ed({ op: 'set', id, key, value }, src).source;
+
+test('wardley: renaming a component follows its links and evolves', () => {
+  const r = ed({ op: 'set', id: 'kettle', key: 'text', value: 'Hot Pot' });
+  assert.equal(r.id, 'hot-pot');
+  assert.equal(r.source, MAP.replaceAll('Kettle', 'Hot Pot'));
+  assert.equal(set('kettle', 'text', 'Power'), MAP, 'a name in use is refused');
+  assert.match(set('kettle', 'text', 'A -> B'), /component "A -> B" \[0\.4, 0\.3\]/);
+});
+
+test('wardley: sets place, type, decorators and colour', () => {
+  assert.match(set('kettle', 'visibility', '0.75'), /Kettle \[0\.75, 0\.3\]/);
+  assert.match(set('kettle', 'evolution', '0.9'), /Kettle \[0\.4, 0\.9\]/);
+  assert.equal(set('kettle', 'evolution', '2'), MAP);
+  assert.match(set('power', 'type', 'anchor'), /anchor Power \[0\.1, 0\.7\]/);
+  assert.match(set('kettle', 'build', null), /component Kettle \[0\.4, 0\.3\] \[red\]/);
+  assert.match(set('power', 'inertia', 'true'), /component Power \[0\.1, 0\.7\] \(inertia\)/);
+  assert.match(set('kettle', 'buy', 'true'), /\(build\) \(buy\) \[red\]/);
+  assert.match(set('kettle', 'color', 'teal'), /\(build\) \[teal\]/);
+  const m = 'wardley m {\n  market Brokers [0.3, 0.6]\n}\n';
+  assert.match(set('brokers', 'market', null, m), /component Brokers \[0\.3, 0\.6\]/);
+});
+
+test('wardley: evolve and pipeline fields add and drop their lines', () => {
+  assert.match(set('kettle', 'evolve', '0.8'), /evolve Kettle 0\.8/);
+  assert.doesNotMatch(set('kettle', 'evolve', null), /evolve/);
+  assert.match(set('power', 'evolve', '0.9'), /evolve Kettle 0\.6\n {2}evolve Power 0\.9\n/);
+  const piped = set('kettle', 'pipeline', 'true');
+  assert.match(piped, /component Kettle .*\n {2}pipeline Kettle\n/);
+  const added = ed({ op: 'add', id: 'kettle' }, piped);
+  assert.match(added.source, /pipeline Kettle\n {4}component New component \[0\.3\]\n/);
+  assert.equal(added.id, 'new-component');
+  assert.deepEqual(parse(added.source).diagnostics, []);
+  assert.equal(set('kettle', 'pipeline', null, added.source), MAP);
+});
+
+test('wardley: removing a component drops its links and evolves', () => {
+  const out = ed({ op: 'remove', id: 'kettle' }).source;
+  assert.doesNotMatch(out, /Kettle/);
+  assert.deepEqual(parse(out).diagnostics, []);
+});
+
+test('wardley: adds a component', () => {
+  const r = ed({ op: 'add' });
+  assert.match(r.source, /component Power \[0\.1, 0\.7\]\n {2}component New component \[0\.5, 0\.5\]\n/);
+  assert.equal(r.id, 'new-component');
+  assert.match(ed({ op: 'add' }, r.source).source, /New component 2/);
+});
+
+test('wardley: edits links, notes, forces, annotations and stages', () => {
+  assert.match(set('User -> Kettle', 'style', 'dashed'), /User -\.-> Kettle\n/);
+  assert.match(set('Kettle -> Power', 'style', 'flow'), /Kettle \+> Power; needs\n/);
+  assert.match(set('Kettle -> Power', 'label', null), /Kettle -> Power\n/);
+  assert.doesNotMatch(ed({ op: 'remove', id: 'User -> Kettle' }).source, /User ->/);
+  assert.match(set('note1', 'text', 'Other'), /note Other \[0\.3, 0\.4\]/);
+  assert.match(set('note1', 'evolution', '0.7'), /note Some note \[0\.3, 0\.7\]/);
+  assert.match(set('force1', 'direction', 'deaccelerator'), /deaccelerator Push \[0\.2, 0\.5\]/);
+  assert.match(set('force1', 'visibility', '0.6'), /accelerator Push \[0\.6, 0\.5\]/);
+  const a = 'wardley m {\n  annotation 1,[0.4, 0.5] Old\n}\n';
+  assert.match(set('annotation 1', 'text', 'New', a), /annotation 1,\[0\.4, 0\.5\] New/);
+  assert.match(set('evolution', 'stages', 'Idea -> Build -> Run'), /^ {2}evolution Idea -> Build -> Run\n/m);
+  assert.equal(set('evolution', 'stages', 'Only'), MAP, 'one stage is refused');
+  const staged = set('evolution', 'stages', 'Idea -> Run');
+  assert.equal(set('evolution', 'stages', null, staged), MAP);
+});
+
+test('wardley: dragging notes, forces and evolve ghosts writes their places', () => {
+  assert.match(dragPart(MAP, 'note1', 10000, -10000), /note Some note \[1, 1\]/);
+  assert.match(dragPart(MAP, 'force1', -10000, 10000), /accelerator Push \[0, 0\]/);
+  assert.match(dragPart(MAP, 'evolve-kettle', 10000, 0), /evolve Kettle 1/);
 });

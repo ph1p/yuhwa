@@ -13,11 +13,13 @@
  * N bits after the field above. `bits` sets the bits per row (32 by default);
  * a field that runs past the end of a row continues on the next one. Bits no
  * field covers show as an empty dashed cell. `[color]` tints a field.
+ *
+ * Editors list the fields (label, bits, colour, order) and give each one a
+ * handle at its last bit that drags its end; see `packet-edit.ts`.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
 import {
   perPass,
-  recolor,
   esc,
   f,
   inkColor,
@@ -29,21 +31,23 @@ import {
   tspans,
   onlyColor,
   parseProps,
-  setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
+import { dragEnd, dragged, editPacket, packetParts, writeEnd } from './packet-edit.ts';
 import { seriesTone, ellipsize, partId, unquote, isComment, pick } from './shared.ts';
 
-interface Field {
+export interface Field {
   label: string;
   id: string;
   start: number;
   end: number;
   tone?: string;
   line: number;
+  /** how its bits are written: `0-15`, `16` or `+8` */
+  form: 'range' | 'bit' | 'plus';
 }
 
-interface Packet {
+export interface Packet {
   fields: Field[];
   bits: number;
 }
@@ -56,15 +60,16 @@ interface Cell {
   field?: number;
 }
 
-const FIELD_RE = /^(?:(\d+)(?:\s*-\s*(\d+))?|\+\s*(\d+))(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/;
-const HEAD_RE = /^(\s*(?:\d+(?:\s*-\s*\d+)?|\+\s*\d+))(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
+/** a field line; the `d` flag gives editors each part's place */
+export const FIELD_RE: RegExp = /^(?:(\d+)(?:\s*-\s*(\d+))?|\+\s*(\d+))(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/d;
+export const HEAD_RE: RegExp = /^(\s*(?:\d+(?:\s*-\s*\d+)?|\+\s*\d+))(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
 /** more bits than this would draw thousands of rows */
-const MAX_BITS = 1 << 16;
+export const MAX_BITS: number = 1 << 16;
 const NUMBERS = ['fields', 'all', 'none'] as const;
 const ORDERS = ['ascending', 'descending'] as const;
 const COLORS = ['plain', 'cycle'] as const;
 
-function parsePacket(body: string[], props: Props, warn: (i: number, msg: string) => void): Packet {
+export function parsePacket(body: string[], props: Props, warn: (i: number, msg: string) => void): Packet {
   let bits = Number(props.bits ?? 32);
   if (!Number.isInteger(bits) || bits < 1 || bits > 256) {
     warn(-1, `packet: "bits: ${props.bits}" must be a whole number from 1 to 256; using 32`);
@@ -107,7 +112,8 @@ function parsePacket(body: string[], props: Props, warn: (i: number, msg: string
     }
     const label = unquote(m[5]);
     const id = partId(label, seen, `f${fields.length + 1}`, /^f\d+$/);
-    fields.push({ label, id, start, end, tone: tail.color ?? parseProps(m[4]).color, line: i });
+    const form = m[3] !== undefined ? 'plus' : m[2] === undefined ? 'bit' : 'range';
+    fields.push({ label, id, start, end, tone: tail.color ?? parseProps(m[4]).color, line: i, form });
     next = end + 1;
   });
   return { fields, bits };
@@ -135,9 +141,11 @@ function cells(p: Packet): Cell[] {
   return out;
 }
 
-const geometry = perPass(function geometry(p: Packet, ctx: PanelCtx) {
+const geometry = perPass(function geometry(data: Packet, ctx: PanelCtx) {
   const fs = ctx.fs * 0.88;
   const bw = Math.max(6, Number(ctx.props['bit-width']) || Math.round(fs * 1.55));
+  // a field end being dragged shows the field at its new width
+  const p = dragged(data, ctx.offsets, bw, ctx.props.order === 'descending');
   const numbers = pick(ctx.props.numbers, NUMBERS);
   const numH = numbers === 'none' ? 0 : fs * 1.15;
   const rowH = fs * 2.7;
@@ -145,6 +153,7 @@ const geometry = perPass(function geometry(p: Packet, ctx: PanelCtx) {
   const all = cells(p);
   const rows = all.length ? all[all.length - 1].row + 1 : 0;
   return {
+    p,
     fs,
     bw,
     numbers,
@@ -174,9 +183,10 @@ function fitLabel(s: string, w: number, fs: number, ctx: PanelCtx): { text: stri
   return { text, size, cut: true };
 }
 
-function renderPacket(p: Packet, box: Box, ctx: PanelCtx): string {
+function renderPacket(data: Packet, box: Box, ctx: PanelCtx): string {
   const T = ctx.theme;
-  const G = geometry(p, ctx);
+  const G = geometry(data, ctx);
+  const p = G.p;
   const { fs, bw } = G;
   const descending = ctx.props.order === 'descending';
   const cycle = ctx.props.colors === 'cycle';
@@ -276,16 +286,29 @@ export const packetKind: PanelKind<Packet> = {
     order: 'ascending puts bit 0 on the left; descending mirrors each row',
     colors: 'plain fields, or each field in the next palette colour',
   },
-  parts: (p) => p.fields.map((fd) => ({ id: fd.id, label: fd.label, kind: 'field', tone: fd.tone })),
-  editPart: recolor((body, id, tone, p) => {
-    const fd = p.fields.find((x) => x.id === id);
-    if (!fd) {
-      return null;
-    }
-    const out = [...body];
-    out[fd.line] = setLineProp(body[fd.line], HEAD_RE, 'color', tone, onlyColor);
-    return out;
-  }),
+  parts: packetParts,
+  editPart: editPacket,
+  adds: 'field',
+  layoutParts: 'a field id with `DX` drags the end of that field: whole bits, written back into its range',
+  handles(data, box, ctx) {
+    const G = geometry(data, ctx);
+    const { p, bw } = G;
+    const descending = ctx.props.order === 'descending';
+    return data.fields.map((fd, k) => {
+      const end = p.fields[k].end;
+      const row = Math.floor(end / p.bits);
+      const col = end % p.bits;
+      return {
+        part: fd.id,
+        x: box.x + (descending ? p.bits - 1 - col : col + 1) * bw,
+        y: box.y + row * G.pitch + G.numH + G.rowH / 2,
+        axis: 'x',
+        title: `resize ${fd.label || 'field'}`,
+        editPosition: (body, o) =>
+          writeEnd(body, data, k, dragEnd(data, k, Math.round((descending ? -o.x : o.x) / bw))),
+      };
+    });
+  },
 };
 
 export const packet: YuhwaPlugin = {

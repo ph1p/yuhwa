@@ -64,6 +64,25 @@ layout {
 }
 ```
 
+## Editing
+
+The [visual editor](../guide/editor) lists every participant, message, note
+and divider of the panel in its sidebar and writes changes back into the text:
+
+- a participant takes its label, its type (`participant` or `actor`), a
+  colour and a place in the order. Moving one writes or moves a
+  `participant` line in front of the one it passes. `+` adds a message from
+  it, and the panel's own `+` adds a participant. A participant is removed
+  only once no message or note names it, so removing it never drops
+  messages: remove or re-point those first.
+- a message takes its text, arrow (`->`, `-->`, `..>`, `=>`), the
+  participants it goes from and to, and a colour. `+` adds a message after it.
+- a note takes its text, the participant it sits over and, for a note
+  across several, the one it reaches `to`.
+- a divider takes its text.
+
+Messages, notes and dividers move up and down past each other.
+
 ## Examples
 
 ### OAuth sign-in

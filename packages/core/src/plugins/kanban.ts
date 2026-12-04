@@ -15,6 +15,8 @@
  * deeper lines under a card are its details. Card props: a color, `owner`,
  * `ticket`, `priority: low|medium|high`; any other `key: value` shows as a chip.
  * `limit: n` on a column is its WIP limit: the count turns red above it.
+ * Header props: `cards: compact` shows card titles only, `counts: none` hides
+ * the count badges (a column over its limit still turns red).
  *
  * Parts: a column by its title in lower case with `-` for spaces when that is
  * unique, else `c<n>`; cards are `k<n>`, counted over the whole board. Dragging
@@ -321,10 +323,15 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const cardGap = fs * 0.55;
   const headH = fs * 2.4;
   const chipFs = fs * 0.76;
+  const compact = ctx.props.cards === 'compact';
+  const counts = ctx.props.counts !== 'none';
   const chipW = (c: Card['chips'][number]) => measure(c.text, chipFs, 600, c.mono || theme.mono) + chipFs * 1.1;
   // card text is start-anchored: size the card for a fallback font too
   const textM = startMeasure(measure);
   const cardSize = (k: Card) => {
+    if (compact) {
+      return { w: segsW(parseInline(k.text), fs, theme.mono, textM, 500), h: pad * 1.7 + fs * 1.2 };
+    }
     const chipsW = k.chips.reduce((a, c) => a + chipW(c) + fs * 0.35, 0);
     const w = Math.max(
       segsW(parseInline(k.text), fs, theme.mono, textM, 500),
@@ -338,7 +345,12 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const badge = (c: Column) => (c.limit !== undefined ? `${c.cards.length}/${c.limit}` : `${c.cards.length}`);
   const colW = Math.max(
     fs * 11,
-    ...cols.map((c) => textM(c.title, fs, 700, theme.mono) + measure(badge(c), fs * 0.8, 600, theme.mono) + fs * 3.2),
+    ...cols.map(
+      (c) =>
+        textM(c.title, fs, 700, theme.mono) +
+        (counts ? measure(badge(c), fs * 0.8, 600, theme.mono) + fs * 1.1 : 0) +
+        fs * 2.1,
+    ),
     ...sizes.flat().map((s) => s.w + pad * 2 + cpad * 2),
   );
   const at: number[] = [];
@@ -351,7 +363,7 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
     x += colW;
   });
   const colH = Math.max(fs * 7, ...sizes.map((s) => headH + s.reduce((a, b) => a + b.h + cardGap, 0) + cpad));
-  return { fs, pad, cpad, gap, cardGap, headH, chipFs, chipW, sizes, badge, colW, at, w: x, h: colH };
+  return { fs, pad, cpad, gap, cardGap, headH, chipFs, chipW, sizes, badge, colW, at, w: x, h: colH, compact, counts };
 });
 
 function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
@@ -378,13 +390,15 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
       `<circle cx="${f(x + G.cpad + fs * 0.35)}" cy="${f(hy)}" r="${f(fs * 0.32)}" fill="${inkColor(c.tone, T, T.node.sub)}"/>`,
       `<text x="${f(x + G.cpad + fs * 1.05)}" y="${f(hy)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(c.title), { ...ink, text: gt?.text ?? T.node.text }, T)}</text>`,
     );
-    const b = G.badge(c);
-    const bw = ctx.measure(b, fs * 0.8, 600, T.mono) + fs * 0.9;
-    const bx = x + G.colW - G.cpad - bw;
-    out.push(
-      `<rect x="${f(bx)}" y="${f(hy - fs * 0.6)}" width="${f(bw)}" height="${f(fs * 1.2)}" rx="${f(fs * 0.6)}" fill="${over ? red : T.node.fill}" stroke="${over ? red : T.node.stroke}"/>`,
-      `<text x="${f(bx + bw / 2)}" y="${f(hy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.8)}" font-weight="600" fill="${over ? (T.dark ? '#000' : '#fff') : T.node.sub}">${esc(b)}</text>`,
-    );
+    if (G.counts) {
+      const b = G.badge(c);
+      const bw = ctx.measure(b, fs * 0.8, 600, T.mono) + fs * 0.9;
+      const bx = x + G.colW - G.cpad - bw;
+      out.push(
+        `<rect x="${f(bx)}" y="${f(hy - fs * 0.6)}" width="${f(bw)}" height="${f(fs * 1.2)}" rx="${f(fs * 0.6)}" fill="${over ? red : T.node.fill}" stroke="${over ? red : T.node.stroke}"/>`,
+        `<text x="${f(bx + bw / 2)}" y="${f(hy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.8)}" font-weight="600" fill="${over ? (T.dark ? '#000' : '#fff') : T.node.sub}">${esc(b)}</text>`,
+      );
+    }
     let cy = y + G.headH;
     c.cards.forEach((k, j) => {
       const s = G.sizes[i][j];
@@ -404,13 +418,13 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
         `<text x="${f(cx + G.pad)}" y="${f(ty)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" xml:space="preserve">${tspans(parseInline(k.text), ink, T)}</text>`,
       );
       ty += fs * 0.6;
-      for (const d of k.details) {
+      for (const d of G.compact ? [] : k.details) {
         ty += fs * 1.25;
         out.push(
           `<text x="${f(cx + G.pad)}" y="${f(ty - fs * 0.6)}" dominant-baseline="central" font-size="${f(fs * 0.88)}" xml:space="preserve">${tspans(parseInline(d), ink, T, true)}</text>`,
         );
       }
-      if (k.chips.length) {
+      if (k.chips.length && !G.compact) {
         let chx = cx + G.pad;
         const chy = ty + fs * 0.85;
         for (const ch of k.chips) {
@@ -436,6 +450,11 @@ export const kanbanKind: PanelKind<Column[]> = {
     'a line at the outer indent is a column `Todo [color, limit: 3]`, `- text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
   layoutParts: 'a column by its title (lower case, `-` for spaces), else `c<n>`, adds room before it',
   syntax: 'kanban id "Title" { Todo [gray]\n  - Write docs [owner: ana] }',
+  options: { cards: ['full', 'compact'], counts: ['show', 'none'] },
+  help: {
+    cards: 'full cards, or compact: titles only, no chips or details',
+    counts: 'the card count (and WIP limit) badge on each column',
+  },
   parse: parseKanban,
   measure(cols, ctx) {
     if (!cols.length) {

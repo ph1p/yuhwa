@@ -1,4 +1,5 @@
 /** Wardley map bodies: the OWM / Mermaid wardley-beta statements read into a map. */
+import type { Props } from '../../plugin.ts';
 import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
 import { partId } from '../shared.ts';
 
@@ -40,18 +41,53 @@ export interface Pipeline {
   line: number;
 }
 
+export interface Evolve {
+  /** part id of the ghost a drag moves */
+  id: string;
+  name: string;
+  evo: number;
+  line: number;
+}
+
+export interface Note {
+  id: string;
+  text: string;
+  vis: number;
+  evo: number;
+  line: number;
+}
+
+export interface Force extends Note {
+  kind: 'accelerator' | 'deaccelerator';
+}
+
+/** what the header props set: `[grid: none, x-label: Maturity, y-label: none, components: filled]` */
+export interface WStyle {
+  /** the dashed lines between the stages */
+  grid: boolean;
+  /** the axis titles; empty hides one */
+  xLabel: string;
+  yLabel: string;
+  /** components drawn as filled dots rather than rings */
+  filled: boolean;
+}
+
 export interface Wardley {
   nodes: WNode[];
   links: WLink[];
-  evolves: { name: string; evo: number; line: number }[];
-  notes: { text: string; vis: number; evo: number; line: number }[];
+  evolves: Evolve[];
+  notes: Note[];
   annotations: { n: string; at: [number, number][]; text: string; line: number }[];
   /** where the annotation list goes */
   annotationsAt?: [number, number];
-  forces: { kind: 'accelerator' | 'deaccelerator'; text: string; vis: number; evo: number; line: number }[];
+  forces: Force[];
   pipelines: Pipeline[];
   /** the evolution stages, left to right, each ending at `end` (0 to 1) */
   stages: { label: string; end: number }[];
+  /** the `evolution` line and its stages as written, when the body has one */
+  stagesLine?: number;
+  stagesText?: string;
+  style: WStyle;
 }
 
 /** the classic stages and where they end, as Wardley draws them */
@@ -62,19 +98,30 @@ export const STAGES: Wardley['stages'] = [
   { label: 'Commodity (+utility)', end: 1 },
 ];
 
+// matched against the trimmed line; `d` gives the group spans that edits replace
 const NUM = String.raw`-?\d*\.?\d+`;
 const COORD = String.raw`\[\s*(${NUM})\s*,\s*(${NUM})\s*\]`;
 const NAME = String.raw`("[^"]*"|[^"[\]]+?)`;
-const NODE_RE = new RegExp(String.raw`^(anchor|component|market|submap|ecosystem)\s+${NAME}\s*${COORD}\s*(.*)$`, 'i');
-const CHILD_RE = new RegExp(String.raw`^component\s+${NAME}\s*\[\s*(${NUM})\s*\]\s*(.*)$`, 'i');
-const PIPELINE_RE = new RegExp(String.raw`^pipeline\s+${NAME}\s*(?:\[\s*(${NUM})\s*,\s*(${NUM})\s*\])?\s*\{?\s*$`, 'i');
-const EVOLVE_RE = new RegExp(String.raw`^evolve\s+${NAME}\s+(${NUM})\s*(?:label\s*${COORD})?\s*$`, 'i');
-const NOTE_RE = new RegExp(String.raw`^note\s+("[^"]*"|.+?)\s*${COORD}\s*$`, 'i');
+export const NODE_RE: RegExp = new RegExp(
+  String.raw`^(anchor|component|market|submap|ecosystem)\s+${NAME}\s*${COORD}\s*(.*)$`,
+  'id',
+);
+export const CHILD_RE: RegExp = new RegExp(String.raw`^component\s+${NAME}\s*\[\s*(${NUM})\s*\]\s*(.*)$`, 'id');
+export const PIPELINE_RE: RegExp = new RegExp(
+  String.raw`^pipeline\s+${NAME}\s*(?:\[\s*(${NUM})\s*,\s*(${NUM})\s*\])?\s*\{?\s*$`,
+  'id',
+);
+export const EVOLVE_RE: RegExp = new RegExp(String.raw`^evolve\s+${NAME}\s+(${NUM})\s*(?:label\s*${COORD})?\s*$`, 'id');
+export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+("[^"]*"|.+?)\s*${COORD}\s*$`, 'id');
 const ANNOTATIONS_RE = new RegExp(String.raw`^annotations\s*${COORD}\s*$`, 'i');
-const ANNOTATION_RE = /^annotation\s+(\d+)\s*,?\s*(\[.*\])\s*(.*)$/i;
-const FORCE_RE = new RegExp(String.raw`^(accelerator|deaccelerator)\s+("[^"]*"|.+?)\s*${COORD}\s*$`, 'i');
+export const ANNOTATION_RE: RegExp = /^annotation\s+(\d+)\s*,?\s*(\[.*\])\s*(.*)$/di;
+export const FORCE_RE: RegExp = new RegExp(
+  String.raw`^(accelerator|deaccelerator)\s+("[^"]*"|.+?)\s*${COORD}\s*$`,
+  'id',
+);
 const EVOLUTION_RE = /^evolution\s+(.+)$/i;
-const LINK_RE = /^("[^"]*"|.+?)\s*(-\.->|-->|->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)\s*(?:;\s*(.*))?$/;
+export const LINK_RE: RegExp =
+  /^("[^"]*"|.+?)\s*(-\.->|-->|->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)\s*(?:;\s*(.*))?$/d;
 const LABEL_RE = new RegExp(String.raw`label\s*${COORD}`, 'i');
 
 /** a coordinate from 0 to 1; outside that it is clamped with a warning */
@@ -87,7 +134,11 @@ function unit(v: number, what: string, i: number, warn: (i: number, msg: string)
 }
 
 /** `Genesis -> Custom@0.4 -> Product -> Commodity` */
-function readStages(s: string, i: number, warn: (i: number, msg: string) => void): Wardley['stages'] | undefined {
+export function readStages(
+  s: string,
+  i: number,
+  warn: (i: number, msg: string) => void,
+): Wardley['stages'] | undefined {
   const parts = s.split(/\s*->\s*/).map((p) => p.trim());
   if (parts.length < 2) {
     warn(i, 'wardley: evolution needs at least two stages, e.g. "evolution Genesis -> Custom -> Product -> Commodity"');
@@ -118,7 +169,18 @@ function readStages(s: string, i: number, warn: (i: number, msg: string) => void
   return out;
 }
 
-export function parseWardley(body: string[], warn: (i: number, msg: string) => void): Wardley {
+/** the header props an editor offers, read into the map's style */
+function readStyle(props: Props): WStyle {
+  const label = (v: string | undefined, dflt: string) => (v === undefined ? dflt : v === 'none' ? '' : v);
+  return {
+    grid: props.grid !== 'none',
+    xLabel: label(props['x-label'], 'Evolution'),
+    yLabel: label(props['y-label'], 'Value chain'),
+    filled: props.components === 'filled',
+  };
+}
+
+export function parseWardley(body: string[], warn: (i: number, msg: string) => void, props: Props = {}): Wardley {
   const w: Wardley = {
     nodes: [],
     links: [],
@@ -128,6 +190,7 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     forces: [],
     pipelines: [],
     stages: STAGES,
+    style: readStyle(props),
   };
   const ids = new Set<string>(['size']);
   let pipe: { parent: string; indent: number } | undefined;
@@ -216,11 +279,12 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
       return;
     }
     if ((m = line.match(EVOLVE_RE))) {
-      w.evolves.push({ name: unquote(m[1]), evo: unit(Number(m[2]), 'evolution', i, warn), line: i });
+      w.evolves.push({ id: '', name: unquote(m[1]), evo: unit(Number(m[2]), 'evolution', i, warn), line: i });
       return;
     }
     if ((m = line.match(NOTE_RE))) {
       w.notes.push({
+        id: '',
         text: unquote(m[1]),
         vis: unit(Number(m[2]), 'visibility', i, warn),
         evo: unit(Number(m[3]), 'evolution', i, warn),
@@ -246,6 +310,7 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     }
     if ((m = line.match(FORCE_RE))) {
       w.forces.push({
+        id: '',
         kind: m[1].toLowerCase() as 'accelerator' | 'deaccelerator',
         text: unquote(m[2]),
         vis: unit(Number(m[3]), 'visibility', i, warn),
@@ -256,6 +321,8 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     }
     if ((m = line.match(EVOLUTION_RE))) {
       w.stages = readStages(m[1], i, warn) ?? w.stages;
+      w.stagesLine = i;
+      w.stagesText = m[1].trim();
       return;
     }
     if (/^(title|size|style)\b/i.test(line)) {
@@ -300,5 +367,20 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     }
     return known.has(p.parent);
   });
+  // ids for the other draggable things, after the components so a name keeps its id
+  const fresh = (base: string) => {
+    let id = base;
+    for (let k = 2; ids.has(id); k++) {
+      id = `${base}-${k}`;
+    }
+    ids.add(id);
+    return id;
+  };
+  for (const e of w.evolves) {
+    e.id = fresh(`evolve-${w.nodes.find((n) => n.name === e.name)!.id}`);
+  }
+  w.notes.forEach((n, k) => (n.id = fresh(`note${k + 1}`)));
+  // not named after the direction, so flipping it keeps the id and its layout offset
+  w.forces.forEach((f, k) => (f.id = fresh(`force${k + 1}`)));
   return w;
 }

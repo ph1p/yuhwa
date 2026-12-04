@@ -22,6 +22,30 @@ in Mermaid. A point is `Name [color]: x, y` with values from 0 to 1, or 0 to
 100 when any value is above 1. Labels move aside so they never overlap the
 points or each other.
 
+## Header props
+
+| prop     | values         | default |
+| -------- | -------------- | ------- |
+| `labels` | `show`, `hide` | `show`  |
+
+With `labels: hide` the point names are left out of the chart and show as a
+tooltip when you hover a point.
+
+## Editing
+
+Every point has a handle: dragging it writes the new `x, y` into its line, on
+the scale the chart already uses.
+
+The visual editor lists every part of the chart in the sidebar:
+
+- the axes: the four axis ends, written as `x-axis left -> right` and
+  `y-axis bottom -> top`. Clearing both ends of an axis removes its line;
+- `q1` to `q4`: the label and colour. A quadrant without a line gets one;
+- a point: its name, x and y (from 0 to 1) and colour. Points move up and down
+  in the list and can be removed.
+
+`+ point` under the list adds a point in the middle of the chart.
+
 ## Examples
 
 ### Tech radar

@@ -43,6 +43,19 @@ Quote a line that should keep a leading `- ` or a `//`.
 | `colors: mono`     | no automatic category colours                             |
 | `font-size: 16`    | text size ([panel style](../guide/panels.md#panel-style)) |
 
+## Editing
+
+Each category has a drag handle on its label that adds room before its bone
+along the spine, pushing the bones after it toward the head:
+`layout { why:equipment 40 }`. A part is named by the slug of its text when
+that is unique, else `n<k>` in reading order; the effect is `effect`.
+
+The visual editor lists the effect, the categories and their causes in the
+sidebar with their text and colour. Up and down swap a category or cause with
+its neighbour and remove drops it, each with everything under it; `+ cause`
+and `+ sub-cause` add a last child. `+ category` under the list adds a
+category.
+
 ## Examples
 
 ### The six Ms

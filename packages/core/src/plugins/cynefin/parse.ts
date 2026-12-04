@@ -67,12 +67,12 @@ export interface Cynefin {
   wavy: boolean;
 }
 
-const DOMAIN_RE = new RegExp(
+export const DOMAIN_RE: RegExp = new RegExp(
   `^(${Object.keys(DOMAIN_ALIASES).join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
   'i',
 );
-const ARROW_RE = /^("[^"]*"|.+?)\s*(-\.->|-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
-const BULLET_RE = /^[-*]\s+/;
+export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-\.->|-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
+export const BULLET_RE: RegExp = /^[-*]\s+/;
 
 export function parseCynefin(body: string[], props: Props, warn: (i: number, msg: string) => void): Cynefin {
   const domains = Object.fromEntries(DOMAINS.map((key) => [key, { key, items: [] }])) as unknown as Record<

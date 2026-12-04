@@ -28,12 +28,9 @@
  * the panel larger.
  */
 import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
-import { onlyColor, recolor, setLineProp, setTrailingProp } from '../plugin.ts';
-import { type Cynefin, DOMAIN_INFO, DOMAINS, parseCynefin } from './cynefin/parse.ts';
+import { cynefinParts, editCynefin } from './cynefin/edit.ts';
+import { type Cynefin, parseCynefin } from './cynefin/parse.ts';
 import { geometry, renderCynefin } from './cynefin/render.ts';
-
-/** a domain line: its word, an optional `[props]` group, then `: text` */
-const HEAD_RE = /^(\s*[A-Za-z]+)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$/;
 
 export const cynefinKind: PanelKind<Cynefin> = {
   name: 'cynefin',
@@ -52,33 +49,8 @@ export const cynefinKind: PanelKind<Cynefin> = {
     return { w: g.w, h: g.h };
   },
   render: renderCynefin,
-  parts: (cy) => [
-    ...DOMAINS.map((key) => ({
-      id: key,
-      label: DOMAIN_INFO[key].name,
-      kind: 'domain',
-      tone: cy.domains[key].tone,
-    })),
-    ...cy.items.map((it) => ({ id: it.id, label: it.name, kind: 'item', tone: it.tone })),
-  ],
-  editPart: recolor((body, id, tone, cy) => {
-    const dom = cy.domains[id as keyof Cynefin['domains']];
-    const out = [...body];
-    if (dom) {
-      if (dom.line === undefined || body[dom.line] === undefined) {
-        // no line for that domain yet: add one
-        return tone ? [...body, `${id === 'confused' ? 'confusion' : id} [${tone}]`] : null;
-      }
-      out[dom.line] = setLineProp(body[dom.line], HEAD_RE, 'color', tone, onlyColor);
-      return out;
-    }
-    const it = cy.items.find((x) => x.id === id);
-    if (!it || body[it.line] === undefined) {
-      return null;
-    }
-    out[it.line] = setTrailingProp(body[it.line], 'color', tone || null, onlyColor);
-    return out;
-  }),
+  parts: cynefinParts,
+  editPart: editCynefin,
   handles(cy, box, ctx) {
     const g = geometry(cy, ctx);
     return [{ part: 'size', x: box.x + g.W, y: box.y + g.H, title: 'resize' }];
