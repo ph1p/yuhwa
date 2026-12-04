@@ -32,6 +32,7 @@ const FULL = [
   'diagrams/timing',
   'diagrams/journey',
   'diagrams/orgchart',
+  'diagrams/calendar',
   'guide/themes',
   'guide/fonts',
   'guide/examples',
@@ -230,6 +231,7 @@ export default defineConfig({
           { text: 'Timing', link: '/diagrams/timing' },
           { text: 'User journey', link: '/diagrams/journey' },
           { text: 'Org chart', link: '/diagrams/orgchart' },
+          { text: 'Calendar', link: '/diagrams/calendar' },
         ],
       },
       {

@@ -39,8 +39,40 @@ export const BRANCH_PALETTE: string[] = [
   'lime',
 ];
 
+import { esc, f } from '../plugin.ts';
+
 /** the lexer's unquote, so panel plugins strip quotes the same way the core parser does */
 export { unquote } from '../plugin.ts';
+
+/** draws one line of plain text, centred on `y` */
+export type Label = (
+  x: number,
+  y: number,
+  s: string,
+  anchor?: string,
+  fill?: string,
+  weight?: number,
+  size?: number,
+  /** more attributes for the `<text>` element */
+  attrs?: string,
+) => string;
+
+/** a `Label` in the theme's text colour at font size `fs` */
+export const labeler =
+  (T: Theme, fs: number): Label =>
+  (x, y, s, anchor = 'start', fill = T.node.text, weight = 400, size = fs, attrs) =>
+    `<text${attrs ? ` ${attrs}` : ''} x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}">${esc(s)}</text>`;
+
+/** the opacity of each step a heat cell is shaded in, faint to full */
+export const HEAT_STEPS: readonly number[] = [0.3, 0.45, 0.6, 0.8, 1];
+
+/** the step (1 to `HEAT_STEPS.length`) a value takes on a 0 to `max` scale; 0 for nothing */
+export function heatLevel(v: number, max: number): number {
+  if (!(v > 0) || !(max > 0)) {
+    return 0;
+  }
+  return Math.min(HEAT_STEPS.length, Math.max(1, Math.ceil((v / max) * HEAT_STEPS.length - 1e-9)));
+}
 
 /** a Markdown bullet before an outline line */
 export const BULLET: RegExp = /^[-*+]\s+/;

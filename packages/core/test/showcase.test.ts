@@ -9,7 +9,7 @@ const src = TEMPLATES.find((x) => x.name.startsWith('Everything'))!.source;
 test('the showcase example renders every panel kind without diagnostics', () => {
   const r = render(src);
   assert.deepEqual(r.diagnostics, []);
-  assert.equal(r.layout.panels.length, 23);
+  assert.equal(r.layout.panels.length, 24);
   const kinds = new Set(parse(src).panels.map((p) => p.kind));
   for (const k of PANELS.keys()) {
     assert.ok(kinds.has(k), k);

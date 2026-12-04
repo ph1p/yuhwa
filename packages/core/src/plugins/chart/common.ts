@@ -1,28 +1,13 @@
 /** Helpers every chart type shares: labels, colours, scales and the series legend. */
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
-import { esc, f, inkColor, ramp } from '../../plugin.ts';
+import { f, inkColor, ramp } from '../../plugin.ts';
 import { formatNumber, maxOf, seriesTone } from '../shared.ts';
 
-export type Label = (
-  x: number,
-  y: number,
-  s: string,
-  anchor?: string,
-  fill?: string,
-  weight?: number,
-  size?: number,
-  /** more attributes for the `<text>` element */
-  attrs?: string,
-) => string;
+import { type Label } from '../shared.ts';
+export { labeler, type Label } from '../shared.ts';
 
 /** axis tick labels' size, a share of the chart's font size */
 export const TICK = 0.85;
-
-/** a text label drawer in the theme's ink at font size `fs` */
-export const labeler =
-  (T: Theme, fs: number): Label =>
-  (x, y, s, anchor = 'start', fill = T.node.text, weight = 400, size = fs, attrs) =>
-    `<text${attrs ? ` ${attrs}` : ''} x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}">${esc(s)}</text>`;
 
 /** the smallest round number (1, 2, 2.5 or 5 times a power of ten) at or above `v` */
 export function niceCeil(v: number): number {

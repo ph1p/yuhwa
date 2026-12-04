@@ -31,6 +31,7 @@ import { cynefin } from './cynefin.ts';
 import { timing } from './timing.ts';
 import { journey } from './journey.ts';
 import { orgchart } from './orgchart.ts';
+import { calendar } from './calendar.ts';
 
 export {
   shapes,
@@ -61,6 +62,7 @@ export {
   timing,
   journey,
   orgchart,
+  calendar,
 };
 
 export const builtins: YuhwaPlugin[] = [
@@ -92,4 +94,5 @@ export const builtins: YuhwaPlugin[] = [
   timing,
   journey,
   orgchart,
+  calendar,
 ];

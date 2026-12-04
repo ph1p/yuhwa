@@ -411,6 +411,18 @@ export const SNIPPETS: Snippet[] = [
     Barbara [role: CFO]
 }`,
   },
+  {
+    label: 'Calendar heatmap',
+    group: 'Panels',
+    id: 'commits',
+    text: `calendar {id} "Commits" [unit: commits] {
+  2026-01-05: 3
+  2026-01-06: 5
+  2026-01-08 [red]: 9
+  2026-01-12..2026-01-16: 2
+  2026-01-20: 6
+}`,
+  },
   { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',

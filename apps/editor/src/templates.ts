@@ -331,6 +331,17 @@ orgchart team "Shop team" {
     Lee [role: Search lead]
     Kim [role: Assistant, assistant]
 }
+
+// deploys per day this quarter
+calendar deploys "Deploys" [unit: deploys] {
+  2026-01-05: 3
+  2026-01-07: 5
+  2026-01-12..2026-01-16: 2
+  2026-01-21 [red]: 9
+  2026-02-02: 4
+  2026-02-18: 6
+  2026-03-09..2026-03-13: 1
+}
 `,
   },
   {
