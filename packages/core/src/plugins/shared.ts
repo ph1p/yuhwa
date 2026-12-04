@@ -1,6 +1,6 @@
 /** Small helpers several panel plugins share. */
 import type { PanelPart, Theme } from '../plugin.ts';
-import { onlyColor, splitTrailingProps, unquote } from '../plugin.ts';
+import { esc, f, inkColor, onlyColor, ramp, splitTrailingProps, unquote } from '../plugin.ts';
 
 type PartAction = NonNullable<PanelPart['actions']>[number];
 
@@ -39,8 +39,6 @@ export const BRANCH_PALETTE: string[] = [
   'red',
   'lime',
 ];
-
-import { esc, f } from '../plugin.ts';
 
 /** the lexer's unquote, so panel plugins strip quotes the same way the core parser does */
 export { unquote } from '../plugin.ts';
@@ -329,4 +327,27 @@ export function replaceGroups(
   }
   // the blanks after the code stay too: a trailing comment may follow them
   return padOf(line) + out + t.slice(core.length) + line.slice(line.trimEnd().length);
+}
+
+/** a comma list where a `"quoted, item"` keeps its commas; items trimmed, empty ones dropped */
+export function splitList(s: string): string[] {
+  return [...s.matchAll(/\s*("(?:[^"\\]|\\.)*"|[^,]+)\s*(?:,|$)/g)].map((m) => unquote(m[1]).trim()).filter(Boolean);
+}
+
+/** a light area in `tone` (a region, a block), else the node fill */
+export function softFill(tone: string | undefined, T: Theme): string {
+  return (tone && (T.tone(tone)?.fill ?? ramp(tone, T.dark ? 900 : 50))) || T.node.fill;
+}
+
+/** a card or sticky note in `tone`: fill, stroke and text, else the theme's node colours */
+export function chipColors(tone: string | undefined, T: Theme): { fill: string; stroke: string; text: string } {
+  if (!tone) {
+    return { fill: T.node.fill, stroke: T.node.stroke, text: T.node.text };
+  }
+  const tc = T.tone(tone);
+  return {
+    fill: tc?.fill ?? ramp(tone, T.dark ? 800 : 100) ?? T.node.fill,
+    stroke: tc?.stroke ?? inkColor(tone, T, T.node.stroke),
+    text: tc?.text ?? T.node.text,
+  };
 }
