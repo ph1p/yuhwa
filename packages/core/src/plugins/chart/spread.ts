@@ -6,14 +6,20 @@
  * lines. A box plot draws a row per line: the box spans the quartiles, the
  * whiskers reach the furthest samples within 1.5 box lengths, and samples
  * past them are dots.
+ *
+ * In the editor a histogram's first bin edge drags along the x axis: wider
+ * bins, fewer bars. A box plot's median drags along its row and moves every
+ * sample of the line by the same amount, so the whole box moves.
  */
-import type { Box, PanelCtx, Point } from '../../plugin.ts';
+import type { Box, PanelCtx, PanelHandle, Point } from '../../plugin.ts';
 import { f, num } from '../../plugin.ts';
 import { formatNumber, maxOf, pick } from '../shared.ts';
 import type { Drawer, SeriesChart } from '../chart.ts';
 import {
   colorOf,
   drawLegend,
+  type Grip,
+  gripId,
   gridLine,
   type Label,
   type Legend,
@@ -47,6 +53,10 @@ export interface HistogramGeometry {
   /** the first bin's low edge and every bin's width */
   start: number;
   bin: number;
+  /** the bins handle's x: the first bin's top edge as `bins` draws it, moved by its drag */
+  edge: number;
+  /** about how many bins a drag of the edge by `dx` asks for */
+  binsFor(dx: number): number;
   /** each line's count per bin */
   counts: number[][];
   y: Scale;
@@ -67,11 +77,16 @@ function histogramGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Poin
     c.items.map((it) => it.values.length),
     1,
   );
+  const pw = Math.max(ctx.fs * 3, ctx.fs * 16 + size.x);
   // about √n bins unless `bins` says otherwise, each a round width
-  const want = Math.min(50, Math.max(1, Math.round(num(props.bins) ?? Math.ceil(Math.sqrt(most)))));
-  const bin = niceCeil((hi - lo) / want);
-  const start = Math.floor(lo / bin + 1e-9) * bin;
-  const n = Math.max(1, Math.ceil((hi - start) / bin - 1e-9));
+  const first = binning(lo, hi, num(props.bins) ?? Math.ceil(Math.sqrt(most)));
+  // the bins handle: its edge dragged right widens the first bin, and the bins
+  // follow at that width, as many as it leaves room for
+  const bw = pw / first.n;
+  /** how many bins the edge dragged by `dx` asks for */
+  const binsFor = (dx: number) => (hi - lo) / ((first.bin * Math.max(1, bw + dx)) / bw);
+  const drag = ctx.offsets.bins?.x ?? 0;
+  const { bin, start, n } = drag ? binning(lo, hi, binsFor(drag)) : first;
   const counts = c.items.map((it) => {
     const row = Array.from({ length: n }, () => 0);
     for (const v of it.values) {
@@ -89,7 +104,6 @@ function histogramGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Poin
     y.ticks.map((t) => formatNumber(t)),
     fs * TICK,
   );
-  const pw = Math.max(ctx.fs * 3, ctx.fs * 16 + size.x);
   const ph = Math.max(ctx.fs * 3, ctx.fs * 10 + size.y);
   const left = yw + 10;
   const top = fs * 0.8;
@@ -104,8 +118,30 @@ function histogramGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Poin
     plotH,
     place,
   );
-  return { fs, unit, start, bin, counts, y, left, top, pw, ph, lg, w: lg.w, h: lg.h };
+  return { fs, unit, start, bin, edge: left + bw + drag, binsFor, counts, y, left, top, pw, ph, lg, w: lg.w, h: lg.h };
 }
+
+/** the most bins `bins` asks for */
+const MAX_BINS = 50;
+
+/** about `want` round-width bins (1 to MAX_BINS) over `lo`..`hi`: the width, the first low edge and the count */
+function binning(lo: number, hi: number, want: number): { bin: number; start: number; n: number } {
+  const bin = niceCeil((hi - lo) / Math.min(MAX_BINS, Math.max(1, Math.round(want) || 1)));
+  const start = Math.floor(lo / bin + 1e-9) * bin;
+  return { bin, start, n: Math.max(1, Math.ceil((hi - start) / bin - 1e-9)) };
+}
+
+/** the first bin's top edge drags along the x axis; the drop writes `bins` */
+const histogramShapers = (_c: SeriesChart, g: HistogramGeometry): PanelHandle[] => [
+  {
+    part: 'bins',
+    x: g.edge,
+    y: g.top + g.ph,
+    axis: 'x',
+    title: 'bin width',
+    editProps: (o) => ({ bins: String(Math.min(MAX_BINS, Math.max(1, Math.round(g.binsFor(o.x)) || 1))) }),
+  },
+];
 
 function renderHistogram(c: SeriesChart, box: Box, ctx: PanelCtx, g: HistogramGeometry, label: Label): string {
   const T = ctx.theme;
@@ -281,12 +317,35 @@ function renderBoxplot(c: SeriesChart, box: Box, ctx: PanelCtx, g: BoxplotGeomet
   return out.join('');
 }
 
+/** each row's median drags along it, moving every sample of the line by the same amount */
+const boxplotGrips = (c: SeriesChart, g: BoxplotGeometry): Grip[] =>
+  c.items.flatMap((it, k): Grip[] => {
+    const s = g.stats[k];
+    const { lo, hi } = g.scale;
+    if (!s) {
+      return [];
+    }
+    return [
+      {
+        part: gripId(k),
+        k,
+        x: g.lw + ROW_GAP + ((s.median - lo) / (hi - lo)) * g.pw,
+        y: k * g.pitch + g.pitch / 2,
+        axis: 'x',
+        shift: true,
+        moves: it.values.map((_, j) => ({ j, ax: (hi - lo) / g.pw, ay: 0 })),
+      },
+    ];
+  });
+
 export const HISTOGRAM: Drawer<SeriesChart, HistogramGeometry> = {
   geometry: histogramGeometry,
   render: renderHistogram,
+  shapers: histogramShapers,
 };
 
 export const BOXPLOT: Drawer<SeriesChart, BoxplotGeometry> = {
   geometry: boxplotGeometry,
   render: renderBoxplot,
+  grips: boxplotGrips,
 };

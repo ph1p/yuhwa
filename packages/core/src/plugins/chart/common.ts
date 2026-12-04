@@ -18,16 +18,20 @@ export function niceCeil(v: number): number {
 
 /**
  * the scale's ends: `min` and `max` when given, else the data's; `zero` keeps
- * zero inside the range and `nice` rounds the data's top up to a round number
+ * zero inside the range and `nice` rounds the data's top up to a round number,
+ * or with `'span'` the distance from the low end to the top, so a scale that
+ * starts above zero still spans a round amount
  */
 export function valueRange(
   values: number[],
   props: Record<string, string | undefined>,
-  { zero = false, nice = false }: { zero?: boolean; nice?: boolean } = {},
+  { zero = false, nice = false }: { zero?: boolean; nice?: boolean | 'span' } = {},
 ): [number, number] {
   const [dataLo, dataHi] = extent(values);
   const lo = num(props.min) ?? (zero ? Math.min(0, dataLo) : dataLo);
-  const hi = num(props.max) ?? (!nice ? dataHi : dataHi > 0 ? niceCeil(dataHi) : lo + 1);
+  const hi =
+    num(props.max) ??
+    (nice === 'span' ? lo + niceCeil(maxOf(values, lo) - lo) : !nice ? dataHi : dataHi > 0 ? niceCeil(dataHi) : lo + 1);
   return [lo, hi > lo ? hi : lo + 1];
 }
 
@@ -111,6 +115,11 @@ export interface Grip {
   y: number;
   axis: 'x' | 'y' | 'xy';
   moves: { j: number; ax: number; ay: number; min?: number }[];
+  /**
+   * every value moves by the same rounded step and keeps its own precision,
+   * rather than each being rounded to the step's size: a box plot's samples
+   */
+  shift?: boolean;
 }
 
 /** the part id of item `k`, or of its value `j` */

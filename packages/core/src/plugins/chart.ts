@@ -43,7 +43,7 @@
 import type { YuhwaPlugin, PanelCtx, PanelHandle, PanelKind, Box, Point } from '../plugin.ts';
 import { perPass, f, num, onlyColor, parseProps, splitTrailingProps, unquote } from '../plugin.ts';
 import { chartParts, editChart, setValues } from './chart-edit.ts';
-import { formatNumber, isComment, maxOf, minOf, paper, pick, splitList } from './shared.ts';
+import { formatNumber, isComment, maxOf, paper, pick, splitList } from './shared.ts';
 import {
   colorOf,
   columnFrame,
@@ -56,7 +56,7 @@ import {
   labeler,
   LEGENDS,
   legendLayout,
-  niceCeil,
+  valueRange,
   widest,
 } from './chart/common.ts';
 import { renderXy, xyGeometry, xyGrips } from './chart/xy.ts';
@@ -130,6 +130,12 @@ export interface Drawer<C extends ChartData, G> {
   render(c: C, box: Box, ctx: PanelCtx, g: G, label: Label): string;
   /** the handles that drag its values, from the chart's top left corner */
   grips?(c: C, g: G): Grip[];
+  /**
+   * handles that change how it draws rather than its values, from the chart's
+   * top left corner; their offsets stay in the layout block, like `size`,
+   * unless they write header props (`editProps`)
+   */
+  shapers?(c: C, g: G): PanelHandle[];
 }
 
 /** what every chart type's geometry carries */
@@ -346,11 +352,11 @@ function radarGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point) {
   const padY = fs * 1.7;
   const plotW = (r + padX) * 2;
   const plotH = (r + padY) * 2;
-  const all = c.items.flatMap((it) => it.values);
-  const lo = num(props.min) ?? minOf(all, 0);
-  const dataMax = maxOf(all, lo);
-  const hi0 = num(props.max) ?? lo + niceCeil(dataMax - lo);
-  const hi = hi0 > lo ? hi0 : lo + 1;
+  const [lo, hi] = valueRange(
+    c.items.flatMap((it) => it.values),
+    props,
+    { zero: true, nice: 'span' },
+  );
   const ticks = Math.min(20, Math.max(1, Math.round(num(props.ticks) ?? 5) || 5));
   const lg = legendLayout(
     c.items.map((it) => it.label),
@@ -842,6 +848,12 @@ function snapTo(v: number, per: number): number {
   return Number(v.toFixed(d));
 }
 
+/** how many decimals `v` is written with */
+const places = (v: number) => Math.min(10, String(v).split('.')[1]?.length ?? 0);
+
+/** `v` moved by `step`, written with as many decimals as either */
+const shifted = (v: number, step: number) => Number((v + step).toFixed(Math.max(places(v), places(step))));
+
 /** an item's values after its handle `grip` moved by `o`; only the values the move changes differ */
 function dragValues(values: number[], grip: Grip, o: Point): number[] {
   const p = screen(grip.axis, o);
@@ -849,7 +861,10 @@ function dragValues(values: number[], grip: Grip, o: Point): number[] {
   for (const m of grip.moves) {
     const d = p.x * m.ax + p.y * m.ay;
     if (d && out[m.j] !== undefined) {
-      out[m.j] = snapTo(Math.max(m.min ?? -Infinity, out[m.j] + d), Math.hypot(m.ax, m.ay));
+      const per = Math.hypot(m.ax, m.ay);
+      out[m.j] = grip.shift
+        ? shifted(out[m.j], snapTo(d, per))
+        : snapTo(Math.max(m.min ?? -Infinity, out[m.j] + d), per);
     }
   }
   return out;
@@ -892,7 +907,7 @@ function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
 function gripHandle(c: ChartData, box: Box, ctx: PanelCtx, g: Grip): PanelHandle {
   const it = c.items[g.k];
   const at = screen(g.axis, ctx.offsets[g.part] ?? { x: 0, y: 0 });
-  const j = g.moves.length === 1 ? g.moves[0].j : -1;
+  const j = g.moves.length === 1 && !g.shift ? g.moves[0].j : -1;
   const name = isSeries(c) && j >= 0 ? c.axes[j] || (j > 0 && CHART_TYPES[c.type].values?.keys[j]) : '';
   const what = name ? `${it.label}, ${name}` : it.label;
   return {
@@ -900,7 +915,7 @@ function gripHandle(c: ChartData, box: Box, ctx: PanelCtx, g: Grip): PanelHandle
     x: box.x + g.x + at.x,
     y: box.y + g.y + at.y,
     ...(g.axis === 'xy' ? {} : { axis: g.axis }),
-    title: `${g.axis === 'xy' ? 'move' : 'set'} ${what}`,
+    title: `${g.axis === 'xy' || g.shift ? 'move' : 'set'} ${what}`,
     editPosition: (body, o) => setValues(body, c, g.k, dragValues(valuesOf(it), g, o)),
   };
 }
@@ -911,7 +926,7 @@ export const chartKind: PanelKind<ChartData> = {
   guide:
     "`label [color]: number` per line; `unit` is appended to values. `type: radar` takes `axes: a, b, c` and one `series [color]: 1, 2, 3` line per series, a value per axis; `min`, `max`, `ticks`, `grid` and `legend` shape it. Bar, column, line and area charts read series the same way, side by side or piled up with `stack`. `type: heatmap` reads rows of cells under `axes:` columns; `type: scatter` takes `point: x, y` or `point: x, y, size` and an optional `axes: X, Y`. `type: funnel` narrows stage by stage; `type: pyramid` stacks levels from the top, each as tall as its share; `type: waterfall` adds each value to a running total, and `label: =` draws the total so far. `type: gauge` (a dial each) and `type: bullet` (a bar on bands each) take `label: value` or `label: value, target` on a `min`..`max` scale. `type: histogram` counts each line's samples, `label: 12, 15, 9, 31`, into `bins`; `type: boxplot` draws each line's samples as a box (quartiles), whiskers and outliers.",
   layoutParts:
-    '`size DX DY` grows the plot; `i2 D` (one axis) or `i2 DX DY` (a scatter point) and `i2v3 D` (a series value) drag a value, written into its line when dropped',
+    "`size DX DY` grows the plot; `i2 D` (one axis) or `i2 DX DY` (a scatter point) and `i2v3 D` (a series value) drag a value, written into its line when dropped (a box plot's `i2` moves all its samples); `bins D` widens a histogram's bins",
   syntax: `chart id "Title" [type: ${TYPES.join('|')}, unit: %] { label: 42 }`,
   parse: parseChart,
   measure(c, ctx) {
@@ -953,8 +968,10 @@ export const chartKind: PanelKind<ChartData> = {
       return [];
     }
     const g = geometry(c, ctx);
+    const shapers = kindOf(c).shapers?.(c, g) ?? [];
     return [
       ...gripsOf(c, ctx).map((grip) => gripHandle(c, box, ctx, grip)),
+      ...shapers.map((h) => ({ ...h, x: box.x + h.x, y: box.y + h.y })),
       { part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'resize chart' },
     ];
   },

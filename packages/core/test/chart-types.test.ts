@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render } from '../src/index.ts';
+import { editPart, parse, render, writePanelDrag } from '../src/index.ts';
 import { chartKind } from '../src/plugins/chart.ts';
 
 const data = (src: string) => parse(src).panels[0].data as any;
@@ -254,7 +254,44 @@ test('chart types: histogram counts samples into bins', () => {
     ),
   );
   assert.ok(warnings('chart c [type: bar, bins: 3] {\n  a: 1\n}\n').some((m) => m.includes('"bins"')));
-  assert.deepEqual(handles(LATENCY), ['size']);
+  assert.deepEqual(handles(LATENCY), ['bins', 'size']);
+});
+
+test('chart types: the histogram bins handle widens the bins', () => {
+  const at = (d: number) => {
+    const r = render(`${LATENCY}\nlayout {\n  c:bins ${d}\n}\n`);
+    // the x axis' edge labels, one per bin edge
+    return { r, edges: (r.svg.match(/text-anchor="middle"[^>]*>\d+</g) ?? []).length };
+  };
+  const h = render(LATENCY).layout.panels[0].handles.find((x) => x.part === 'bins')!;
+  assert.equal(h.axis, 'x');
+  // the handle sits on the first bin's top edge, and writes the header's `bins`
+  assert.equal(h.editPosition, undefined);
+  assert.ok(at(60).edges < at(0).edges);
+  assert.ok(at(-60).edges > at(0).edges);
+  // the handle follows its drag
+  assert.ok(at(40).r.layout.panels[0].handles[0].x > h.x);
+  // never fewer than one bin
+  assert.ok(at(5000).edges >= 2);
+  assert.deepEqual(at(5000).r.diagnostics, []);
+});
+
+test('chart types: dropping the bins handle writes bins', () => {
+  const drop = (d: number) => {
+    const src = `${LATENCY}\nlayout {\n  c:bins ${d}\n}\n`;
+    const h = render(LATENCY).layout.panels[0].handles.find((x) => x.part === 'bins')!;
+    return writePanelDrag(src, parse(src), 'c', h);
+  };
+  const out = drop(60);
+  // the layout entry goes, the header gains `bins`, and the bars stay as dragged
+  assert.ok(!out.includes('layout'));
+  const bins = Number(out.match(/bins: (\d+)/)![1]);
+  assert.ok(bins >= 1);
+  const svg = (s: string) => render(s).svg;
+  assert.equal(svg(out), svg(`${LATENCY}\nlayout {\n  c:bins 60\n}\n`));
+  // a narrower drag asks for more bins, capped at 50
+  assert.ok(Number(drop(-60).match(/bins: (\d+)/)![1]) > bins);
+  assert.ok(Number(drop(-5000).match(/bins: (\d+)/)![1]) <= 50);
 });
 
 test('chart types: box plot draws quartiles, whiskers and outliers', async () => {
@@ -275,6 +312,27 @@ test('chart types: box plot draws quartiles, whiskers and outliers', async () =>
   assert.equal((svg.match(/<circle /g) ?? []).length, 1);
   assert.ok(svg.includes('>Latency<') && svg.includes('>web<'));
   clean('chart c [type: boxplot] {\n  a: 4\n}\n');
+});
+
+test('chart types: dragging a box plot median moves every sample', () => {
+  const src = LATENCY.replace('histogram', 'boxplot').replace('22, 25, 29, 41', '22.5, 25, 29, 41');
+  assert.deepEqual(handles(src), ['i1', 'i2', 'size']);
+  const h = render(src).layout.panels[0].handles.find((x) => x.part === 'i2')!;
+  assert.equal(h.axis, 'x');
+  assert.equal(h.title, 'move app');
+  // one step for all samples; each keeps its own decimals
+  const right = drag(src, 'i2', { x: 13, y: 0 })!;
+  const moved = right[2].split(': ')[1].split(', ').map(Number);
+  const step = moved[1] - 25;
+  assert.ok(step > 0);
+  assert.deepEqual(moved, [22.5 + step, 25 + step, 29 + step, 41 + step]);
+  assert.match(right[2], /^app \[green\]: /);
+  assert.equal(right[1], 'web: 12, 15, 9, 31, 22, 18, 17, 25, 14');
+  const left = drag(src, 'i2', { x: -13, y: 0 })![2].split(': ')[1].split(', ').map(Number);
+  assert.ok(left[1] < 25 && left[0] - left[1] === -2.5);
+  // the preview draws the moved box
+  const r = render(`${src}\nlayout {\n  c:i2 13\n}\n`);
+  assert.ok(r.svg.includes(`>${25 + step + (29 + step - 25 - step) / 2}<`));
 });
 
 test('chart types: samples edit as one list', () => {
