@@ -19,7 +19,7 @@ export function finish(p: Parser): void {
   }
   settlePanels(p);
   checkNames(p);
-  lint(p.d, (kind) => PANELS.get(kind)?.options);
+  lint(p.d, (kind) => PANELS.get(kind));
   // once per render: an imported file is folded into the importer, which runs them
   if (!p.opts.chain) {
     collecting(p.d.diagnostics, () => TRANSFORMS.forEach((t) => t(p.d)));

@@ -6,7 +6,7 @@
 import type { Diagram, NodeDecl, Props } from './types.ts';
 import { ALIGN_SIDES_HINT, alignProps } from './align.ts';
 import { parseDate } from './date.ts';
-import type { PanelOption } from './plugin.ts';
+import type { PanelKind, PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { parsePadding } from './style.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
@@ -494,9 +494,10 @@ function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => voi
 }
 
 /** a panel kind's typed header props, looked up by kind name */
-export type PanelOptions = (kind: string) => Record<string, PanelOption> | undefined;
+/** the panel kind of a name, for its header options and where each applies */
+export type PanelKinds = (kind: string) => Pick<PanelKind, 'options' | 'applies'> | undefined;
 
-export function lint(d: Diagram, panelOptions?: PanelOptions): void {
+export function lint(d: Diagram, panelKinds?: PanelKinds): void {
   const warn = (line: number, message: string) =>
     d.diagnostics.push({ line: line + 1, message, severity: 'warning', code: 'lint' });
   for (const n of d.nodes.values()) {
@@ -546,7 +547,16 @@ export function lint(d: Diagram, panelOptions?: PanelOptions): void {
     if (pp['border-style'] && !LINE_STYLES.includes(pp['border-style'])) {
       warn(line, `Unknown border-style "${pp['border-style']}" (use one of: ${LINE_STYLES.join(', ')})`);
     }
-    checkPanelOptions(pp, panelOptions?.(p.kind), line, warn);
+    const kind = panelKinds?.(p.kind);
+    checkPanelOptions(pp, kind?.options, line, warn);
+    if (kind?.applies && !p.failed) {
+      for (const k of Object.keys(pp)) {
+        const where = kind.applies(p.data, k);
+        if (where) {
+          warn(line, `${p.kind}: "${k}" only applies to ${where}`);
+        }
+      }
+    }
   }
   const any = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
   for (const [c, props] of Object.entries(d.classes)) {

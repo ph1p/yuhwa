@@ -150,6 +150,12 @@ export interface PanelKind<P = any> {
   options?: Record<string, PanelOption>;
   /** what each of `options` does, in a few words: shown by editors and on hover */
   help?: Record<string, string>;
+  /**
+   * where header prop `key` applies, when it does nothing on this panel (a
+   * radar-only prop on a pie chart); lint then warns `kind: "key" only
+   * applies to …`. Undefined when it applies or the kind does not know it.
+   */
+  applies?(data: P, key: string): string | undefined;
   /** the parts an editor lists with a colour picker */
   parts?(data: P): PanelPart[];
   /**
