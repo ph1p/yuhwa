@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { timing, timingKind } from '../src/plugins/timing.ts';
 
@@ -23,7 +23,7 @@ const SRC = `timing spi "SPI write" [step: 1] {
 test('timing: reads lanes, separators and markers', () => {
   const t = data(SRC);
   assert.deepEqual(
-    t.lanes.map((l: any) => [l.id, l.name, l.tone, l.steps]),
+    t.lanes.map((l: any) => [l.id, l.name, l.tone, l.wave.length]),
     [
       ['clk', 'clk', undefined, 8],
       ['cs', 'cs', 'red', 8],
@@ -159,6 +159,8 @@ test('timing: parts list lanes and markers', () => {
   const mosi = parts.find((p) => p.id === 'mosi')!;
   assert.deepEqual(mosi.values, { text: 'mosi', wave: 'x.==.=x.', data: 'A0, A1, CRC' });
   assert.deepEqual(mosi.actions, ['up', 'down', 'remove']);
+  assert.deepEqual(parts[0].actions, ['down', 'remove']);
+  assert.deepEqual(parts[4].actions, ['up', 'remove']);
   assert.equal(parts.find((p) => p.id === 'cs')!.tone, 'red');
 });
 
@@ -197,6 +199,75 @@ test('timing: editPart moves, removes and adds lanes', () => {
   r = editPart(SRC, 'spi', { op: 'remove', id: 'm1' });
   assert.doesNotMatch(r.source, /marker/);
   r = editPart(SRC, 'spi', { op: 'add' });
-  assert.match(r.source, /ready: 0\.\.\.1\.\.\.\n {2}lane6: 0\.{7}\n/);
-  assert.equal(r.id, 'lane6');
+  assert.match(r.source, /ready: 0\.\.\.1\.\.\.\n {2}lane: 0\.{7}\n/);
+  assert.equal(r.id, 'lane');
+  r = editPart(r.source, 'spi', { op: 'add' });
+  assert.match(r.source, /\n {2}lane 2: 0\.{7}\n/);
+});
+
+test('timing: a marker drags sideways to another step', () => {
+  const d = parse(SRC);
+  const panel = render(SRC).layout.panels[0];
+  const h = panel.handles.find((x) => x.part === 'm1')!;
+  assert.equal(h.axis, 'x');
+  const size = panel.handles.find((x) => x.part === 'size')!;
+  const stepW = (size.x - h.x) / 5;
+  const body = d.panels[0].body;
+  assert.equal(h.editPosition!(body, { x: stepW * 2.2, y: 0 })![6], 'marker 5 "start"');
+  assert.equal(h.editPosition!(body, { x: -stepW * 9, y: 0 })![6], 'marker 0 "start"');
+  assert.equal(h.editPosition!(body, { x: stepW * 30, y: 0 })![6], 'marker 8 "start"');
+  assert.equal(h.editPosition!(body, { x: stepW * 0.3, y: 0 }), null);
+  // the preview draws the marker at the snapped step
+  const moved = render(SRC + 'layout {\n  spi:m1 ' + stepW * 2 + '\n}\n');
+  assert.notEqual(moved.svg, render(SRC).svg);
+  const out = writePanelDrag(
+    SRC + 'layout {\n  spi:m1 ' + stepW * 2 + '\n}\n',
+    parse(SRC + 'layout {\n  spi:m1 ' + stepW * 2 + '\n}\n'),
+    'spi',
+    h,
+  );
+  assert.equal(out, SRC.replace('marker 3', 'marker 5'));
+});
+
+test('timing: a lane drags up or down past the others, gaps stay', () => {
+  const d = parse(SRC);
+  const panel = render(SRC).layout.panels[0];
+  const clk = panel.handles.find((x) => x.part === 'clk')!;
+  const cs = panel.handles.find((x) => x.part === 'cs')!;
+  assert.equal(clk.axis, 'y');
+  const pitch = cs.y - clk.y;
+  const body = d.panels[0].body;
+  const names = (b: string[] | null) => b!.map((l) => l.split(/[\s:[]/)[0]);
+  assert.deepEqual(names(clk.editPosition!(body, { x: pitch * 2.1, y: 0 })), [
+    'cs',
+    'mosi',
+    'clk',
+    'miso',
+    '---',
+    'ready',
+    'marker',
+  ]);
+  assert.deepEqual(names(clk.editPosition!(body, { x: pitch * 20, y: 0 })), [
+    'cs',
+    'mosi',
+    'miso',
+    'ready',
+    '---',
+    'clk',
+    'marker',
+  ]);
+  assert.equal(clk.editPosition!(body, { x: pitch * 0.3, y: 0 }), null);
+});
+
+test('timing: text output lists the waves', () => {
+  const lines = timingKind.text!(data(SRC), { ascii: true });
+  assert.deepEqual(lines, [
+    'clk    p.......',
+    'cs     10.....1',
+    'mosi   x.==.=x.  A0, A1, CRC',
+    'miso   z.......',
+    '---',
+    'ready  0...1...',
+    '          ^ start',
+  ]);
 });

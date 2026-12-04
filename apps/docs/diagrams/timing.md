@@ -101,10 +101,19 @@ timing bus "Bus states" {
 | `step`  | a number       | `1`     |
 | `ticks` | `show`, `hide` | `show`  |
 
-`step` multiplies the width of one step. A timing panel has one `size`
-handle at its bottom-right corner. `div:size 80 40` makes the steps wider so
-that the panel grows by 80, and spaces the lanes by 40 in all.
+`step` multiplies the width of one step.
 
-In the editor each lane is a part with its name, wave and data labels. Lanes
-move up and down, and the panel adds new ones. Markers are parts with their
-label and step.
+## Editing
+
+A timing panel has a `size` handle at its bottom-right corner. `div:size 80
+40` makes the steps wider so that the panel grows by 80, and spaces the lanes
+by 40 in all.
+
+Each marker has a handle at the top of its line. Dragging it sideways moves
+the marker to the nearest whole step and writes that step into its `marker N`
+line. Each lane has a handle at its name: dragging it up or down moves the
+lane past the others. `---` gaps stay where they are.
+
+The visual editor lists each lane with its name, wave and data labels, and
+each marker with its label and step. Lanes move up and down, and `+ lane` adds
+a new one after the last lane.

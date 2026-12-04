@@ -1,7 +1,7 @@
 /** Timing geometry and drawing. */
 import type { Box, PanelCtx, Theme } from '../../plugin.ts';
-import { esc, f, inkColor, parseInline, perPass, plainText, ramp, segsW } from '../../plugin.ts';
-import { ellipsize, maxOf } from '../shared.ts';
+import { f, inkColor, parseInline, perPass, plainText, segsW } from '../../plugin.ts';
+import { chipColors, ellipsize, type Label, labeler, maxOf } from '../shared.ts';
 import type { Lane, Piece, Timing } from './parse.ts';
 
 export interface Geometry {
@@ -17,9 +17,8 @@ export interface Geometry {
   top: number;
   /** each row's top, by index into `rows` */
   ys: number[];
-  /** the bottom of the last lane */
-  bottom: number;
   w: number;
+  /** the bottom of the last lane */
   h: number;
 }
 
@@ -46,16 +45,19 @@ export const geometry: (t: Timing, ctx: PanelCtx) => Geometry = perPass(function
     ys.push(y);
     y += r.kind === 'lane' ? pitch : sepH;
   }
-  const bottom = y;
-  return { fs, nameW, stepW, waveH, pitch, top, ys, bottom, w: nameW + steps * stepW, h: bottom };
+  return { fs, nameW, stepW, waveH, pitch, top, ys, w: nameW + steps * stepW, h: y };
 });
 
 /** the lane's line colour: its own tone, else the theme accent */
 const laneInk = (l: Lane, T: Theme) => inkColor(l.tone, T, T.accent);
 
-/** a data segment's fill: a light shade of its tone */
-const dataFill = (tone: string | undefined, T: Theme) =>
-  (tone && (T.tone(tone)?.fill ?? ramp(tone, T.dark ? 900 : 100))) || T.node.fill;
+/** marker `at` dragged `dx` pixels, snapped to a whole step inside the wave */
+export const dragStep = (at: number, dx: number, G: Geometry, steps: number): number =>
+  Math.min(Math.max(1, steps), Math.max(0, Math.round(at + dx / G.stepW)));
+
+/** lane `k` of `n` dragged `dy` pixels: the lane index it lands on */
+export const dragLane = (k: number, dy: number, G: Geometry, n: number): number =>
+  Math.min(n - 1, Math.max(0, k + Math.round(dy / G.pitch)));
 
 const twoLine = (k: Piece['kind']) => k === 'x' || k === 'data';
 
@@ -67,6 +69,7 @@ export function renderTiming(t: Timing, box: Box, ctx: PanelCtx): string {
   const x0 = box.x + nameW;
   const xAt = (s: number) => x0 + s * stepW;
   const out: string[] = [];
+  const text = labeler(T, fs);
   const grid = T.group.stroke;
   const hatch = T.node.sub;
   out.push(
@@ -74,7 +77,7 @@ export function renderTiming(t: Timing, box: Box, ctx: PanelCtx): string {
   );
   const steps = Math.max(1, t.steps);
   const gridTop = box.y + G.top;
-  const gridBot = box.y + G.bottom;
+  const gridBot = box.y + G.h;
   // the step grid, faint and dashed
   const lines: string[] = [];
   for (let s = 0; s <= steps; s++) {
@@ -86,13 +89,12 @@ export function renderTiming(t: Timing, box: Box, ctx: PanelCtx): string {
   if (t.ticks) {
     const ty = gridTop - fs * 0.75;
     for (let s = 0; s <= steps; s++) {
-      out.push(
-        `<text x="${f(xAt(s))}" y="${f(ty)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.62)}" fill="${T.node.sub}">${s}</text>`,
-      );
+      out.push(text(xAt(s), ty, String(s), 'middle', T.node.sub, 400, fs * 0.62));
     }
   }
   t.rows.forEach((r, k) => {
-    const y = box.y + G.ys[k];
+    // a lane being dragged follows the pointer
+    const y = box.y + G.ys[k] + (r.kind === 'lane' ? (ctx.offsets[r.lane.id]?.x ?? 0) : 0);
     if (r.kind === 'sep') {
       const my = y + fs * 0.45;
       out.push(`<path d="M${f(box.x)},${f(my)}H${f(xAt(steps))}" fill="none" stroke="${grid}" stroke-width="1"/>`);
@@ -102,20 +104,20 @@ export function renderTiming(t: Timing, box: Box, ctx: PanelCtx): string {
     const top = y + (G.pitch - G.waveH) / 2;
     const ink = laneInk(lane, T);
     out.push(
-      `<text x="${f(box.x)}" y="${f(top + G.waveH / 2)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="600" fill="${T.node.text}">${esc(plainText(lane.name))}</text>`,
-      wave(lane, top, G, xAt, ink, T, id, ctx),
+      text(box.x, top + G.waveH / 2, plainText(lane.name), 'start', T.node.text, 600),
+      wave(lane, top, G, xAt, ink, T, id, ctx, text),
     );
   });
   for (const mk of t.markers) {
-    const x = xAt(Math.min(mk.at, steps));
+    // a marker being dragged previews its snapped step
+    const dx = ctx.offsets[mk.id]?.x;
+    const x = xAt(dx ? dragStep(mk.at, dx, G, steps) : Math.min(mk.at, steps));
     const ink = inkColor(mk.tone, T, T.accent);
     out.push(
       `<path d="M${f(x)},${f(t.ticks ? gridTop : box.y + fs * 1.2)}V${f(gridBot)}" fill="none" stroke="${ink}" stroke-width="1.25" stroke-dasharray="4 3"/>`,
     );
     if (mk.label) {
-      out.push(
-        `<text x="${f(x)}" y="${f(box.y + fs * 0.6)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.8)}" font-weight="600" fill="${ink}">${esc(mk.label)}</text>`,
-      );
+      out.push(text(x, box.y + fs * 0.6, mk.label, 'middle', ink, 600, fs * 0.8));
     }
   }
   return out.join('');
@@ -131,6 +133,7 @@ function wave(
   T: Theme,
   id: string,
   ctx: PanelCtx,
+  text: Label,
 ): string {
   const { fs, waveH, stepW } = G;
   const yH = top;
@@ -174,7 +177,7 @@ function wave(
         `${f(rx)},${f(yL)}`,
         `${f(lx)},${f(yL)}`,
       ];
-      const fill = p.kind === 'x' ? `url(#${id}-hatch)` : dataFill(p.tone ?? lane.tone, T);
+      const fill = p.kind === 'x' ? `url(#${id}-hatch)` : chipColors(p.tone ?? lane.tone, T).fill;
       fills.push(
         `<polygon points="${poly.join(' ')}" fill="${fill}"${p.kind === 'data' ? ' fill-opacity="0.85"' : ''}/>`,
       );
@@ -183,11 +186,9 @@ function wave(
         const w = rx - lx - fs * 0.2;
         const lfs = fs * 0.75;
         const fits = (c: string) => ctx.measure(c, lfs, 400, T.mono) <= w;
-        const text = fits(p.label) ? p.label : ellipsize(p.label, fits);
-        if (text) {
-          labels.push(
-            `<text x="${f((a + b) / 2)}" y="${f(yM)}" dominant-baseline="central" text-anchor="middle" font-size="${f(lfs)}" fill="${T.node.text}">${esc(text)}</text>`,
-          );
+        const shown = fits(p.label) ? p.label : ellipsize(p.label, fits);
+        if (shown) {
+          labels.push(text((a + b) / 2, yM, shown, 'middle', T.node.text, 400, lfs));
         }
       }
       return;

@@ -1,7 +1,7 @@
 /** Timing body: signal lanes with WaveDrom waves, `---` separators and markers. */
 import type { Props } from '../../plugin.ts';
 import { onlyColor, parseProps, splitTrailingProps } from '../../plugin.ts';
-import { isComment, partId, unquote } from '../shared.ts';
+import { isComment, partId, pick, splitList, unquote } from '../shared.ts';
 
 /** what a stretch of a lane shows: a level, a bus segment, unknown or high impedance */
 export type PieceKind = 'lo' | 'hi' | 'z' | 'x' | 'data';
@@ -28,8 +28,6 @@ export interface Lane {
   wave: string;
   labels: string[];
   pieces: Piece[];
-  /** how many steps the wave takes */
-  steps: number;
   /** the steps that hold a `|` break */
   gaps: number[];
   line: number;
@@ -68,6 +66,9 @@ export const DIGIT_TONES: Record<string, string> = {
   '8': 'orange',
   '9': 'red',
 };
+
+/** the `ticks:` values */
+export const TICKS = ['show', 'hide'] as const;
 
 /** every character a wave may hold */
 export const WAVE_CHARS = 'pnPN01lhxz=23456789.|';
@@ -197,7 +198,7 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
       return warn(i, `timing: write the data labels after the wave as "| a, b, c"`);
     }
     const wave = rest[1];
-    const labels = rest[2] === undefined ? [] : splitLabels(rest[2]);
+    const labels = rest[2] === undefined ? [] : splitList(rest[2]);
     const r = readWave(wave, labels);
     if (r.bad.length) {
       warn(
@@ -216,14 +217,13 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
       wave,
       labels,
       pieces: r.pieces,
-      steps: wave.length,
       gaps: r.gaps,
       line: i,
     };
     lanes.push(lane);
     rows.push({ kind: 'lane', lane });
   });
-  const steps = lanes.reduce((n, l) => Math.max(n, l.steps), 0);
+  const steps = lanes.reduce((n, l) => Math.max(n, l.wave.length), 0);
   for (const mk of markers) {
     if (mk.at > steps) {
       warn(mk.line, `timing: marker ${mk.at} is past the last step (${steps})`);
@@ -240,11 +240,6 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
     markers,
     steps,
     step,
-    ticks: !/^(hide|false|off|no|none)$/i.test(props.ticks ?? ''),
+    ticks: pick(props.ticks, TICKS) === 'show',
   };
-}
-
-/** `a, "b, c", d` as its labels */
-export function splitLabels(s: string): string[] {
-  return (s.match(/\s*"(?:[^"\\]|\\.)*"\s*|[^,]+/g) ?? []).map((x) => unquote(x.trim())).filter((x) => x !== '');
 }
