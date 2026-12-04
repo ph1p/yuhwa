@@ -37,7 +37,7 @@ yuhwa convert flow.mmd -o flow.yu
 | `gitGraph`                                                             | `git` panel                                                                                                                                                                                                            |
 | `pie`                                                                  | `chart` panel, `type: pie`                                                                                                                                                                                             |
 | `xychart-beta`                                                         | `chart` panel, bar or line                                                                                                                                                                                             |
-| `journey`                                                              | `chart` panel, one column per task score, coloured by score                                                                                                                                                            |
+| `journey`                                                              | `journey` panel: sections, scored tasks and actors                                                                                                                                                                     |
 | `mindmap`                                                              | `mindmap` panel                                                                                                                                                                                                        |
 | `gantt`                                                                | `gantt` panel                                                                                                                                                                                                          |
 | `quadrantChart`                                                        | `quadrant` panel                                                                                                                                                                                                       |
@@ -142,6 +142,7 @@ The converter keeps going and lists what it skipped or changed:
 - `wardley-beta` trend lines (`A -.- (x, y)`), `size` and `style` are skipped.
   `pipeline X { … }` becomes an indented block.
 - `cynefin-beta` self-loops such as `clear --> clear` are skipped.
+- `journey` scores outside 1 to 5 are clamped, with a warning.
 - Front matter `config` is not read, so per-diagram options such as packet
   `bitsPerRow`, sankey `showValues` or cynefin `seed` fall back to yuhwa's
   defaults.

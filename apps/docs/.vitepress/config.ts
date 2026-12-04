@@ -30,6 +30,7 @@ const FULL = [
   'diagrams/wardley',
   'diagrams/cynefin',
   'diagrams/timing',
+  'diagrams/journey',
   'guide/themes',
   'guide/fonts',
   'guide/examples',
@@ -226,6 +227,7 @@ export default defineConfig({
           { text: 'Wardley map', link: '/diagrams/wardley' },
           { text: 'Cynefin', link: '/diagrams/cynefin' },
           { text: 'Timing', link: '/diagrams/timing' },
+          { text: 'User journey', link: '/diagrams/journey' },
         ],
       },
       {

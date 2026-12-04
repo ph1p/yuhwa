@@ -1,4 +1,4 @@
-/** Mermaid timeline, journey, mindmap and kanban: diagrams of sections and items. */
+/** Mermaid timeline, mindmap and kanban: diagrams of sections and items. */
 import {
   ACC_RE,
   type Converter,
@@ -14,7 +14,7 @@ import {
 } from '../util.ts';
 import { table } from '../../../core/guard.ts';
 import { indentTree } from '../../../plugins/shared.ts';
-import { chartLabel, pushDetails, readStatements, SECTION_RE, type TitleState, withOptions } from './common.ts';
+import { pushDetails, readStatements, SECTION_RE, type TitleState, withOptions } from './common.ts';
 
 // ---------------------------------------------------------------- timeline
 
@@ -61,36 +61,6 @@ export const timeline: Converter = (lines, ctx) => {
     return true;
   });
   return panel('timeline', panelId(state.title, 'events'), state.title, [], body);
-};
-
-// ---------------------------------------------------------------- journey
-
-const JOURNEY_TASK_RE = /^(.+?)\s*:\s*(\d+(?:\.\d+)?)\s*(?::\s*(.*))?$/;
-
-/** red for unhappy scores (≤ 2), amber in between, green from 4 */
-const scoreTone = (score: number): string => (score <= 2 ? 'red' : score < 4 ? 'amber' : 'green');
-
-export const journey: Converter = (lines, ctx) => {
-  const state: TitleState = { title: ctx.title };
-  const body: string[] = [];
-  readStatements(lines, ctx, state, (l) => {
-    const section = l.text.match(SECTION_RE);
-    if (section) {
-      body.push(`// ${oneLine(section[1])}`);
-      return true;
-    }
-    const m = l.text.match(JOURNEY_TASK_RE);
-    if (!m) {
-      return false;
-    }
-    const [, task, score, actors] = m;
-    if (actors) {
-      ctx.warnOnce('actors', l.line, 'journey actors are skipped; scores become a column chart');
-    }
-    body.push(`${chartLabel(oneLine(task))} [${scoreTone(Number(score))}]: ${score}`);
-    return true;
-  });
-  return panel('chart', panelId(state.title, 'journey'), state.title, ['type: column'], body);
 };
 
 // ---------------------------------------------------------------- mindmap

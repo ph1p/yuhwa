@@ -384,6 +384,20 @@ export const SNIPPETS: Snippet[] = [
   marker 3 "start"
 }`,
   },
+  {
+    label: 'User journey',
+    group: 'Panels',
+    id: 'journey',
+    text: `journey {id} "My working day" {
+  section Go to work
+    Make tea: 5: Me
+    Go upstairs: 3: Me
+    Do work: 1: Me, Cat
+  section Go home
+    Go downstairs: 5: Me
+    Sit down: 5: Me
+}`,
+  },
   { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',

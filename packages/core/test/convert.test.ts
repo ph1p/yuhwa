@@ -246,7 +246,7 @@ timeline
   );
 
   const j = convert('journey\n  title Day\n  section Work\n    Make tea: 5: Me\n    Do work: 1: Me, Cat\n');
-  assert.ok(j.d.panels.length >= 1);
+  assert.equal(j.d.panels[0].kind, 'journey');
 });
 
 test('mermaid gitGraph converts to a git panel', () => {

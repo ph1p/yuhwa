@@ -311,6 +311,16 @@ timing spi "Card reader SPI" {
   ready: 0...1...
   marker 1 "select"
 }
+
+// how a customer feels on the way through checkout
+journey checkout "Checkout" {
+  section Browse
+    Search: 4: Shopper
+    Compare: 3: Shopper
+  section Buy
+    Pay: 2: Shopper, Support
+    Confirm: 5: Shopper
+}
 `,
   },
   {
