@@ -321,6 +321,16 @@ journey checkout "Checkout" {
     Pay: 2: Shopper, Support
     Confirm: 5: Shopper
 }
+
+// who runs which team
+orgchart team "Shop team" {
+  Mira [role: Head of product]
+    Jon [role: Checkout lead, blue]
+      Ana
+      Raj
+    Lee [role: Search lead]
+    Kim [role: Assistant, assistant]
+}
 `,
   },
   {

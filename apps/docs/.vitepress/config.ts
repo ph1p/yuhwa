@@ -31,6 +31,7 @@ const FULL = [
   'diagrams/cynefin',
   'diagrams/timing',
   'diagrams/journey',
+  'diagrams/orgchart',
   'guide/themes',
   'guide/fonts',
   'guide/examples',
@@ -228,6 +229,7 @@ export default defineConfig({
           { text: 'Cynefin', link: '/diagrams/cynefin' },
           { text: 'Timing', link: '/diagrams/timing' },
           { text: 'User journey', link: '/diagrams/journey' },
+          { text: 'Org chart', link: '/diagrams/orgchart' },
         ],
       },
       {

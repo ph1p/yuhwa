@@ -28,6 +28,7 @@ side (see [Combining diagrams](../guide/panels)).
 | [Cynefin](./cynefin)      | `cynefin`  | sorting problems into the five Cynefin domains             |
 | [Timing](./timing)        | `timing`   | digital signals over time, with WaveDrom waves             |
 | [User journey](./journey) | `journey`  | how a user feels at each step of a task                    |
+| [Org chart](./orgchart)   | `orgchart` | who reports to whom: teams, assistants and open roles      |
 
 A panel starts with its keyword, an id, an optional title and props, and its
 body goes between `{` and a line that is only `}`:

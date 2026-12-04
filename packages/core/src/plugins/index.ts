@@ -30,6 +30,7 @@ import { wardley } from './wardley.ts';
 import { cynefin } from './cynefin.ts';
 import { timing } from './timing.ts';
 import { journey } from './journey.ts';
+import { orgchart } from './orgchart.ts';
 
 export {
   shapes,
@@ -59,6 +60,7 @@ export {
   cynefin,
   timing,
   journey,
+  orgchart,
 };
 
 export const builtins: YuhwaPlugin[] = [
@@ -89,4 +91,5 @@ export const builtins: YuhwaPlugin[] = [
   cynefin,
   timing,
   journey,
+  orgchart,
 ];

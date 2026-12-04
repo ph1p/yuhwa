@@ -1,0 +1,100 @@
+# Org chart
+
+An `orgchart` panel draws who reports to whom. Write one person per line and
+indent the people who report to them. yuhwa lays the tree out top-down, joins
+each manager to their reports with straight connectors and gives every card
+the person's initials.
+
+```yuhwa
+orgchart eng "Engineering" {
+  Ada Lovelace [role: CEO]
+    Grace Hopper [role: CTO, blue]
+      Linus [role: Platform lead]
+        Ken
+        Dennis
+      Margaret [role: Apollo lead]
+    Alan [role: Assistant, assistant]
+    Barbara [role: CFO]
+}
+```
+
+Alan is an assistant, so he sits beside Ada's stem instead of in the level
+below her.
+
+## Syntax
+
+| line                            | draws                                                    |
+| ------------------------------- | -------------------------------------------------------- |
+| `Name`                          | a person                                                 |
+| an indented line                | a report of the closest line above that is indented less |
+| `Name [role: CTO]`              | a muted second line under the name                       |
+| `Name [blue]`                   | a coloured card                                          |
+| `Name [assistant]`              | an assistant, beside the manager's stem                  |
+| `Name [dashed]`                 | a dashed card: a vacancy or a contractor                 |
+| `- Name`, `"Name [with] marks"` | a bullet and a quoted name both work                     |
+
+Props combine: `Grace [role: CTO, blue, dashed]`. Quote a role that holds a
+comma: `[role: "Head of Sales, EMEA"]`.
+
+Several people at the top level draw a forest, side by side. Indent with
+spaces or tabs, but stay consistent: a line whose dedent lands between two
+levels is still placed, under the closest line above it that is indented
+less, and yuhwa warns about it. An assistant needs a manager, and an
+assistant with reports of their own is drawn as a regular report.
+
+A manager whose reports are all leaves, and who has more than `wrap` of them
+(4 by default), stacks them in a column on a side rail. Wide teams stay
+compact that way.
+
+An `orgchart` panel has one `size` handle at its bottom-right corner.
+`eng:size 80 40` spreads the cards 80 wider and 40 taller. Each person is a
+part, so the editor can rename, recolour, move, add and remove people.
+
+## Examples
+
+### Large teams stack
+
+```yuhwa
+orgchart support "Support" [wrap: 3] {
+  Rosa [role: Head of support, teal]
+    Night shift [role: Team lead]
+      Ivo
+      Mae
+    Day shift [role: Team lead]
+      Ola
+      Ben
+      Tia
+      Sam
+      Open role [dashed]
+}
+```
+
+The night shift has two reports and keeps them side by side. The day shift
+has five, more than `wrap: 3`, so they stack.
+
+### Left to right, without avatars
+
+```yuhwa
+theme: dusk
+
+orgchart board "Board" [direction: right, avatars: hide] {
+  Chair [role: Board, violet]
+    CEO [role: Operations]
+      CTO
+      CFO
+    Secretary [assistant]
+  Audit committee [role: Independent, dashed]
+    External auditor
+}
+```
+
+Two top-level people make a forest. With `direction: right` the levels run
+left to right and the reports of a manager always run down a column.
+
+## Header props
+
+| prop        | values          | default |
+| ----------- | --------------- | ------- |
+| `wrap`      | a number        | `4`     |
+| `direction` | `down`, `right` | `down`  |
+| `avatars`   | `show`, `hide`  | `show`  |

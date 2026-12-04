@@ -1,0 +1,370 @@
+/**
+ * Org chart geometry and drawing. The tree is laid out along two abstract
+ * axes, `u` across siblings and `v` down the levels, then mapped to x/y by
+ * the direction: `down` keeps them, `right` swaps them.
+ */
+import type { Box, PanelCtx, Theme } from '../../plugin.ts';
+import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, tspans } from '../../plugin.ts';
+import { ellipsize, maxOf } from '../shared.ts';
+import { initials, type Org, type Person } from './parse.ts';
+
+/** a card, placed: its centre in u/v */
+export interface Card {
+  p: Person;
+  u: number;
+  v: number;
+}
+
+/** how the reports of one manager are drawn */
+interface Group {
+  boss: Person;
+  /** reports in the level below, joined by a bus */
+  row: Person[];
+  /** leaf reports stacked under the manager on a side rail */
+  stack: Person[];
+  assistants: Person[];
+}
+
+export interface Geometry {
+  fs: number;
+  /** card size along u and v */
+  bu: number;
+  bv: number;
+  /** card size in x and y */
+  cw: number;
+  ch: number;
+  name: string[];
+  role: string[];
+  cards: Map<Person, Card>;
+  groups: Group[];
+  /** how far the stack rail sits in from the manager's edge */
+  inset: number;
+  w: number;
+  h: number;
+}
+
+/** extents of a laid-out subtree around its root's centre, and its depth */
+interface Ext {
+  l: number;
+  r: number;
+  h: number;
+}
+
+const MAX_CARD = 20;
+
+export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function geometry(
+  org: Org,
+  ctx: PanelCtx,
+): Geometry {
+  const { measure, theme } = ctx;
+  const mono = theme.mono;
+  const fs = ctx.fs * 0.85;
+  const nfs = fs;
+  const rfs = fs * 0.85;
+  const pad = fs * 0.75;
+  const av = org.avatars ? fs * 2.3 : 0;
+  const avGap = org.avatars ? fs * 0.6 : 0;
+  const maxText = fs * MAX_CARD - pad * 2 - av - avGap;
+  const nameW = (s: string) => segsW(parseInline(s), nfs, mono, measure, 700);
+  const roleW = (s: string) => segsW(parseInline(s), rfs, mono, measure);
+  const fit = (s: string, w: (s: string) => number) =>
+    w(s) <= maxText ? s : ellipsize(s, (cut) => w(cut) <= maxText) || '…';
+  const name = org.all.map((p) => fit(p.name, nameW));
+  const role = org.all.map((p) => (p.role ? fit(p.role, roleW) : ''));
+  const textW = maxOf(
+    org.all.map((_, k) => Math.max(nameW(name[k]), role[k] ? roleW(role[k]) : 0)),
+    fs * 5,
+  );
+  // a little slack, so fonts that render wider than the measure still fit
+  const cw = pad * 2 + av + avGap + textW + fs * 0.4;
+  const hasRole = org.all.some((p) => p.role);
+  const ch = Math.max(av, nfs * 1.3 + (hasRole ? rfs * 1.4 : 0)) + pad * 2;
+  const right = org.direction === 'right';
+  const [bu, bv] = right ? [ch, cw] : [cw, ch];
+  // gaps between siblings, between levels, and from the stem to an assistant
+  const sg = right ? fs * 0.8 : fs * 1.2;
+  const lg = fs * 2.6;
+  const ag = fs * 1.2;
+  const inset = Math.min(bu / 2, fs * 1.4);
+  const step = bv + sg * 0.6;
+
+  const groups: Group[] = [];
+  const groupOf = new Map<Person, Group>();
+  for (const p of org.all) {
+    if (!p.children.length) {
+      continue;
+    }
+    const assistants = p.children.filter((c) => c.assistant);
+    const reports = p.children.filter((c) => !c.assistant);
+    // left to right, reports already run down a column: only a top-down tree stacks them
+    const stacked = !right && reports.length > org.wrap && reports.every((c) => !c.children.length);
+    const g: Group = {
+      boss: p,
+      row: stacked ? [] : reports,
+      stack: stacked ? reports : [],
+      assistants,
+    };
+    groups.push(g);
+    groupOf.set(p, g);
+  }
+  /** the depth of the assistant band under a manager */
+  const band = (g: Group | undefined) => {
+    const rows = Math.ceil((g?.assistants.length ?? 0) / 2);
+    return rows ? lg * 0.5 + rows * bv + (rows - 1) * sg * 0.6 : 0;
+  };
+
+  // pass 1: extents of every subtree, children relative to their manager
+  const rel = new Map<Person, number>();
+  const ext = new Map<Person, Ext>();
+  const todo = [...org.roots];
+  const order: Person[] = [];
+  while (todo.length) {
+    const p = todo.pop()!;
+    order.push(p);
+    todo.push(...p.children);
+  }
+  for (const p of order.reverse()) {
+    const g = groupOf.get(p);
+    let l = bu / 2;
+    let r = bu / 2;
+    let h = bv;
+    if (g) {
+      const b = band(g);
+      if (g.assistants.length) {
+        r = Math.max(r, ag + bu);
+        if (g.assistants.length > 1) {
+          l = Math.max(l, ag + bu);
+        }
+      }
+      h = bv + b;
+      if (g.stack.length) {
+        r = Math.max(r, -bu / 2 + inset * 2 + bu);
+        h += lg * 0.6 + g.stack.length * step - sg * 0.6;
+      }
+      if (g.row.length) {
+        let at = 0;
+        const xs = g.row.map((c, k) => {
+          const e = ext.get(c)!;
+          if (k) {
+            at += ext.get(g.row[k - 1])!.r + sg + e.l;
+          }
+          return at;
+        });
+        const mid = (xs[0] + xs[xs.length - 1]) / 2;
+        g.row.forEach((c, k) => rel.set(c, xs[k] - mid));
+        const first = ext.get(g.row[0])!;
+        const last = ext.get(g.row[g.row.length - 1])!;
+        l = Math.max(l, mid - xs[0] + first.l);
+        r = Math.max(r, xs[xs.length - 1] - mid + last.r);
+        h +=
+          lg +
+          maxOf(
+            g.row.map((c) => ext.get(c)!.h),
+            0,
+          );
+      }
+    }
+    ext.set(p, { l, r, h });
+  }
+
+  // pass 2: place the cards
+  const cards = new Map<Person, Card>();
+  const place = (p: Person, u: number, top: number) => {
+    cards.set(p, { p, u, v: top + bv / 2 });
+    const g = groupOf.get(p);
+    if (!g) {
+      return;
+    }
+    const below = top + bv;
+    g.assistants.forEach((a, k) => {
+      const side = k % 2 ? -1 : 1;
+      const rowK = Math.floor(k / 2);
+      cards.set(a, {
+        p: a,
+        u: u + side * (ag + bu / 2),
+        v: below + lg * 0.5 + rowK * (bv + sg * 0.6) + bv / 2,
+      });
+    });
+    const after = below + band(g);
+    g.stack.forEach((c, k) => {
+      cards.set(c, { p: c, u: u - bu / 2 + inset * 2 + bu / 2, v: after + lg * 0.6 + k * step + bv / 2 });
+    });
+    const next = after + (g.stack.length ? lg * 0.6 + g.stack.length * step - sg * 0.6 : 0) + lg;
+    for (const c of g.row) {
+      place(c, u + rel.get(c)!, next);
+    }
+  };
+  let at = 0;
+  let H0 = 0;
+  org.roots.forEach((root, k) => {
+    const e = ext.get(root)!;
+    if (k) {
+      at += sg * 2;
+    }
+    place(root, at + e.l, 0);
+    at += e.l + e.r;
+    H0 = Math.max(H0, e.h);
+  });
+  const W0 = at;
+
+  // `size DX DY` spreads the cards apart; the cards keep their size
+  const size = ctx.offsets.size ?? { x: 0, y: 0 };
+  const [du, dv] = right ? [size.y, size.x] : [size.x, size.y];
+  const su = W0 > bu + 1 ? 1 + Math.max(0, du) / (W0 - bu) : 1;
+  const sv = H0 > bv + 1 ? 1 + Math.max(0, dv) / (H0 - bv) : 1;
+  let minU = 0;
+  for (const c of cards.values()) {
+    c.u = bu / 2 + (c.u - bu / 2) * su;
+    c.v = bv / 2 + (c.v - bv / 2) * sv;
+    minU = Math.min(minU, c.u - bu / 2);
+  }
+  // an assistant on the left of a lone root can reach past zero
+  let W = 0;
+  let H = 0;
+  for (const c of cards.values()) {
+    c.u -= minU;
+    W = Math.max(W, c.u + bu / 2);
+    H = Math.max(H, c.v + bv / 2);
+  }
+  const [w, h] = right ? [H, W] : [W, H];
+  return { fs, bu, bv, cw, ch, name, role, cards, groups, inset, w: Math.max(w, cw), h: Math.max(h, ch) };
+});
+
+/** a person's card colours: its own colour, else the theme's node colours */
+function colors(p: Person, T: Theme) {
+  const tc = p.tone ? T.tone(p.tone) : undefined;
+  const fill = p.tone ? (tc?.fill ?? ramp(p.tone, T.dark ? 800 : 100) ?? T.node.fill) : T.node.fill;
+  const stroke = p.tone ? (tc?.stroke ?? inkColor(p.tone, T, T.node.stroke)) : T.node.stroke;
+  const text = tc?.text ?? T.node.text;
+  const avatar = p.tone
+    ? (ramp(p.tone, T.dark ? 600 : 200) ?? inkColor(p.tone, T, T.accent))
+    : (ramp('slate', T.dark ? 700 : 200) ?? T.group.fill);
+  return { fill, stroke, text, avatar };
+}
+
+export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
+  const T = ctx.theme;
+  const G = geometry(org, ctx);
+  const { fs, bu, bv, cw, ch, cards } = G;
+  const right = org.direction === 'right';
+  /** u/v to x/y inside the panel */
+  const xy = (u: number, v: number) => (right ? `${f(v)},${f(u)}` : `${f(u)},${f(v)}`);
+  const line = T.edge.stroke;
+  const out: string[] = [`<g transform="translate(${f(box.x)},${f(box.y)})">`];
+
+  // connectors first, under the cards
+  const d: string[] = [];
+  for (const g of G.groups) {
+    const m = cards.get(g.boss)!;
+    const bottom = m.v + bv / 2;
+    let stemEnd = bottom;
+    for (const a of g.assistants) {
+      const c = cards.get(a)!;
+      const edge = c.u > m.u ? c.u - bu / 2 : c.u + bu / 2;
+      d.push(`M${xy(m.u, c.v)}L${xy(edge, c.v)}`);
+      stemEnd = Math.max(stemEnd, c.v);
+    }
+    if (g.stack.length) {
+      const rail = m.u - bu / 2 + G.inset;
+      const last = cards.get(g.stack[g.stack.length - 1])!;
+      d.push(`M${xy(rail, bottom)}L${xy(rail, last.v)}`);
+      for (const c of g.stack) {
+        const k = cards.get(c)!;
+        d.push(`M${xy(rail, k.v)}L${xy(k.u - bu / 2, k.v)}`);
+      }
+    }
+    if (g.row.length) {
+      const kids = g.row.map((c) => cards.get(c)!);
+      const top = kids[0].v - bv / 2;
+      const above = Math.max(
+        bottom,
+        ...g.assistants.map((a) => cards.get(a)!.v + bv / 2),
+        ...g.stack.map((s) => cards.get(s)!.v + bv / 2),
+      );
+      const bus = (above + top) / 2;
+      stemEnd = Math.max(stemEnd, bus);
+      const us = kids.map((k) => k.u);
+      const lo = Math.min(m.u, ...us);
+      const hi = Math.max(m.u, ...us);
+      if (hi - lo > 0.5) {
+        d.push(`M${xy(lo, bus)}L${xy(hi, bus)}`);
+      }
+      for (const k of kids) {
+        d.push(`M${xy(k.u, bus)}L${xy(k.u, top)}`);
+      }
+    }
+    if (g.assistants.length || g.row.length) {
+      // the stem also runs past a stack's rail when the manager has assistants or a row below
+      d.push(`M${xy(m.u, bottom)}L${xy(m.u, stemEnd)}`);
+    }
+  }
+  if (d.length) {
+    out.push(
+      `<path d="${d.join('')}" fill="none" stroke="${line}" stroke-width="${f(T.edgeWidth || 1.5)}" stroke-linejoin="round"/>`,
+    );
+  }
+
+  const rx = Math.min(T.radius, ch / 3);
+  const pad = fs * 0.75;
+  const av = org.avatars ? fs * 2.3 : 0;
+  const avGap = org.avatars ? fs * 0.6 : 0;
+  const rfs = fs * 0.85;
+  org.all.forEach((p, k) => {
+    const c = cards.get(p);
+    if (!c) {
+      return;
+    }
+    const [cx, cy] = right ? [c.v, c.u] : [c.u, c.v];
+    const x = cx - cw / 2;
+    const y = cy - ch / 2;
+    const col = colors(p, T);
+    const ink = nodeInk(T, col.text, col.stroke);
+    const parts = [
+      `<g data-part="${esc(p.id)}">`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(cw)}" height="${f(ch)}" rx="${f(rx)}" fill="${col.fill}" stroke="${col.stroke}" stroke-width="${f(T.strokeWidth || 1.5)}"${p.dashed ? ' stroke-dasharray="5 3"' : ''}/>`,
+    ];
+    let tx = x + pad;
+    if (org.avatars) {
+      const r = av / 2;
+      parts.push(
+        `<circle cx="${f(tx + r)}" cy="${f(cy)}" r="${f(r)}" fill="${col.avatar}"${p.dashed ? ` stroke="${col.stroke}" stroke-dasharray="3 2"` : ''}/>`,
+        `<text x="${f(tx + r)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.8)}" font-weight="700" fill="${col.text}">${esc(initials(p.name))}</text>`,
+      );
+      tx += av + avGap;
+    }
+    const role = G.role[k];
+    const ny = role ? cy - rfs * 0.7 : cy;
+    parts.push(
+      `<text x="${f(tx)}" y="${f(ny)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(G.name[k]), ink, T)}</text>`,
+    );
+    if (role) {
+      parts.push(
+        `<text x="${f(tx)}" y="${f(cy + fs * 0.75)}" dominant-baseline="central" font-size="${f(rfs)}" xml:space="preserve">${tspans(parseInline(role), { ...ink, text: T.node.sub }, T)}</text>`,
+      );
+    }
+    parts.push('</g>');
+    out.push(parts.join(''));
+  });
+  out.push('</g>');
+  return out.join('');
+}
+
+/** the org chart as an indented outline, for text output */
+export function orgText(org: Org, opts: { ascii: boolean }): string[] {
+  const [branch, last, pipe] = opts.ascii ? ['|-- ', '`-- ', '|   '] : ['├── ', '└── ', '│   '];
+  const rows: string[] = [];
+  const label = (p: Person) =>
+    p.name + (p.role ? ` (${p.role})` : '') + (p.assistant ? ' [assistant]' : '') + (p.dashed ? ' [open]' : '');
+  const walk = (list: Person[], lead: string) => {
+    list.forEach((p, i) => {
+      const end = i === list.length - 1;
+      rows.push(lead + (end ? last : branch) + label(p));
+      walk(p.children, lead + (end ? '    ' : pipe));
+    });
+  };
+  for (const root of org.roots) {
+    rows.push(label(root));
+    walk(root.children, '');
+  }
+  return rows;
+}

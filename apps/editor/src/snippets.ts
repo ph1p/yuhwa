@@ -398,6 +398,19 @@ export const SNIPPETS: Snippet[] = [
     Sit down: 5: Me
 }`,
   },
+  {
+    label: 'Org chart',
+    group: 'Panels',
+    id: 'org',
+    text: `orgchart {id} "Engineering" {
+  Ada Lovelace [role: CEO]
+    Grace Hopper [role: CTO, blue]
+      Linus [role: Platform lead]
+      Margaret [role: Apollo lead]
+    Alan [role: Assistant, assistant]
+    Barbara [role: CFO]
+}`,
+  },
   { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
   {
     label: 'Group',
