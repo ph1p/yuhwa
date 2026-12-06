@@ -19,15 +19,15 @@ git flow "Release flow" {
 }
 ```
 
-| line                                  | meaning                                                                                               |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `commit ["message"] [props]`          | a commit on the current branch                                                                        |
-| `branch name [from X] [props]`        | create a branch and switch to it; `X` is a branch, a commit id or a tag (default: the current commit) |
-| `checkout -b name` / `switch -c name` | the same as `branch name`                                                                             |
-| `checkout name` / `switch name`       | switch to an existing branch                                                                          |
-| `merge name ["message"] [props]`      | a merge commit with two parents; the message defaults to `Merge name`                                 |
-| `cherry-pick X ["message"] [props]`   | copy commit `X` (id, tag or branch head) onto the current branch                                      |
-| `tag v1`                              | tag the current commit                                                                                |
+| line                                  | meaning                                                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `commit ["message"] [props]`          | a commit on the current branch                                                                            |
+| `branch name [from X] [props]`        | create a branch and switch to it; `X` is a branch, a commit id or a tag (default: the current commit)     |
+| `checkout -b name` / `switch -c name` | the same as `branch name`                                                                                 |
+| `checkout name` / `switch name`       | switch to an existing branch                                                                              |
+| `merge X ["message"] [props]`         | a merge commit with two parents: `X` is a branch, a commit id or a tag; the message defaults to `Merge X` |
+| `cherry-pick X ["message"] [props]`   | copy commit `X` (id, tag or branch head) onto the current branch                                          |
+| `tag v1`                              | tag the current commit                                                                                    |
 
 Commit and merge props:
 

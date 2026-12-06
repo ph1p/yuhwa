@@ -136,7 +136,17 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
     } else if ((m = line.match(MERGE_RE))) {
       const b = find(m[1]);
       if (!b) {
-        return warn(i, `git: unknown branch "${m[1]}"`);
+        // a commit id or tag merges that commit, for a branch that has moved on since
+        const at = ref(m[1]);
+        if (at === undefined) {
+          return warn(i, `git: unknown branch, commit or tag "${m[1]}"`);
+        }
+        if (at === cur.head) {
+          return warn(i, `git: cannot merge "${m[1]}" into itself`);
+        }
+        const parents = [cur.head, at].filter((x) => x >= 0);
+        const msg = unquote(m[2] ?? '') || `Merge ${m[1]}`;
+        return add({ msg, parents, merge: true, cmd: 'merge' }, readProps(m[3]), i);
       }
       if (b === cur) {
         return warn(i, `git: cannot merge "${m[1]}" into itself`);

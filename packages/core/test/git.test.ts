@@ -1,7 +1,10 @@
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, type PartEdit } from '../src/index.ts';
+import { editPart, parse, render, setPartTone, type PartEdit } from '../src/index.ts';
+import type { Diagnostic } from '../src/core/types.ts';
 import { gitKind } from '../src/plugins/git.ts';
+
+const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
 const SRC = `git flow "Release flow" {
   commit "init" [id: a1]
@@ -24,6 +27,11 @@ const ed = (edit: PartEdit, src = SRC) => editPart(src, 'flow', edit);
 const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
 const parts = (src = SRC) => gitKind.parts!(parse(src).panels[0].data as any);
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
+
+type Git = {
+  branches: { name: string; label?: string }[];
+  commits: { lane: number; msg: string; parents: number[]; type?: string; pick?: number; id?: string }[];
+};
 
 test('git: parts list branches and commits with fields and safe moves', () => {
   clean(SRC);
@@ -124,4 +132,135 @@ test('git: renames, relabels, empties and grows branches', () => {
   const e = ed({ op: 'add', id: 'empty' });
   assert.match(e.source, /branch empty from a1\n {2}commit "New commit"\n {2}checkout main/);
   clean(e.source);
+});
+
+test('git: branches, merges, tags and warnings', () => {
+  const d = parse(
+    'git g [main: trunk] {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout trunk\n  merge feat [tag: v2]\n  tag v2.1\n  checkout nope\n  merge trunk\n}\n',
+  );
+  const g = d.panels[0].data as {
+    branches: { name: string }[];
+    commits: { lane: number; msg: string; parents: number[]; merge: boolean; tags: string[] }[];
+  };
+  assert.deepEqual(
+    g.branches.map((b) => b.name),
+    ['trunk', 'feat'],
+  );
+  assert.deepEqual(
+    g.commits.map((c) => c.msg),
+    ['a', 'b', 'Merge feat'],
+  );
+  assert.deepEqual(g.commits[1].parents, [0]);
+  assert.equal(g.commits[1].lane, 1);
+  assert.deepEqual(g.commits[2].parents, [0, 1]);
+  assert.deepEqual(g.commits[2].tags, ['v2', 'v2.1']);
+  const w = d.diagnostics.map((x) => [x.line, x.message]);
+  assert.equal(w.length, 2, JSON.stringify(w));
+  assert.equal(w[0][0], 8);
+  assert.match(String(w[1][1]), /into itself/);
+  for (const flag of ['', ' [vertical]']) {
+    const r = render(`git g${flag} {\n  commit\n  branch x\n  commit\n  checkout main\n  merge x\n}\n`);
+    assert.deepEqual(errors(r), []);
+    assert.match(r.svg, /panel-git/);
+  }
+});
+
+test('git: layout offsets, handles, direction: down and a pinned panel', async () => {
+  const { layout } = await import('../src/core/layout.ts');
+  const { formatLayout, setProp } = await import('../src/core/edit.ts');
+  const src = 'git flow {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
+  const base = layout(parse(src)).panels[0];
+  const names = base.handles.map((h) => h.part);
+  assert.ok(names.includes('feat') && names.includes('v1') && names.includes('c2'), names.join(' '));
+
+  // one-axis parts take one number, kept in x; a lane is named by its branch; `offset` is optional
+  const nudges = '\nlayout {\n  flow at 100 50\n  flow:feat 30\n  flow:c2 offset 40\n}\n';
+  const moved = parse(src + nudges);
+  assert.deepEqual(moved.layout.panels, {
+    flow: { at: { x: 100, y: 50 }, parts: { feat: { x: 30, y: 0 }, c2: { x: 40, y: 0 } } },
+  });
+  assert.deepEqual(moved.layout.nodes, {});
+  assert.match(formatLayout(moved.layout), /flow at 100 50\n {2}flow:feat 30\n {2}flow:c2 40\n/);
+  const L = layout(moved).panels[0];
+  assert.deepEqual([L.box.x, L.box.y], [100, 50]);
+  const h = (p: typeof L, part: string) => p.handles.find((x) => x.part === part)!;
+  // offsets are relative to the box, so compare inside it
+  assert.equal(h(L, 'feat').y - L.box.y, h(base, 'feat').y - base.box.y + 30);
+  assert.equal(h(L, 'c2').x - L.box.x, h(base, 'c2').x - base.box.x + 40);
+
+  // the same nudge keeps its meaning when the graph turns: lanes now move sideways
+  const turned = src.replace('git flow {', 'git flow [direction: down] {');
+  const D0 = layout(parse(turned)).panels[0];
+  const D = layout(parse(turned + nudges)).panels[0];
+  assert.equal(h(D, 'feat').x - D.box.x, h(D0, 'feat').x - D0.box.x + 30);
+  assert.equal(h(D, 'c2').y - D.box.y, h(D0, 'c2').y - D0.box.y + 40);
+
+  // `vertical` is the old spelling of direction: down
+  const old = parse(src.replace('git flow {', 'git flow [vertical] {')).panels[0];
+  assert.deepEqual(old.props, { direction: 'down' });
+  assert.equal(render(turned).svg, render(src.replace('git flow {', 'git flow [vertical] {')).svg);
+
+  const target = { kind: 'panel' as const, id: 'flow' };
+  const edited = setProp(src, target, 'direction', 'down');
+  assert.match(edited, /^git flow \[direction: down\] \{/);
+  assert.match(setProp(edited, target, 'direction', null), /^git flow \{/);
+});
+
+test('git: part names and panel layout lines', async () => {
+  const { layout } = await import('../src/core/layout.ts');
+  // a branch name wins over a commit id or tag; ids with ":" keep their name
+  const src =
+    'git flow {\n  commit "a" [id: feat]\n  commit "b" [id: "x:1", red, highlight]\n  branch feat\n  commit c\n}\n';
+  const d = parse(src);
+  const parts = layout(d).panels[0].handles.map((h) => h.part);
+  assert.ok(parts.includes('feat') && parts.includes('c1') && parts.includes('x:1'), parts.join(' '));
+  // git reads props with the core reader: a bare tone and a commit type
+  const g = d.panels[0].data as { commits: { tone?: string; type?: string }[] };
+  assert.deepEqual([g.commits[1].tone, g.commits[1].type], ['red', 'highlight']);
+
+  // a panel takes no size in layout
+  const sized = parse(src + 'layout {\n  flow at 0 0 size 10 10\n  flow:c1\n}\n');
+  assert.equal(sized.diagnostics.filter((x) => /takes only "at x y"|Bad panel part/.test(x.message)).length, 2);
+  // a panel declared below the layout block still gets its pin
+  const late = parse('layout {\n  flow at 12 24\n}\n' + src);
+  assert.deepEqual(late.layout.panels?.flow?.at, { x: 12, y: 24 });
+  assert.equal(late.layout.nodes.flow, undefined);
+});
+
+test('git: branch from, checkout -b, cherry-pick, commit types', () => {
+  const d = parse(
+    'git g {\n  commit "a" [tag: v1]\n  commit "b" [id: b1]\n  checkout -b feat\n  commit "c" [highlight]\n  switch -c fix\n  commit [type: reverse]\n  branch rel from v1 [label: "1.x"]\n  cherry-pick b1\n  checkout main\n  cherry-pick b1\n}\n',
+  );
+  const g = d.panels[0].data as Git;
+  assert.deepEqual(
+    g.branches.map((b) => b.name),
+    ['main', 'feat', 'fix', 'rel'],
+  );
+  assert.equal(g.branches[3].label, '1.x');
+  assert.equal(g.commits[2].type, 'highlight');
+  assert.equal(g.commits[3].type, 'reverse');
+  // rel starts at v1 (commit 0), the pick copies b1 (commit 1)
+  const pick = g.commits[4];
+  assert.deepEqual(pick.parents, [0]);
+  assert.equal(pick.pick, 1);
+  assert.equal(pick.msg, 'b');
+  // picking onto the branch that already has it warns
+  assert.equal(d.diagnostics.length, 1, JSON.stringify(d.diagnostics));
+  assert.equal(d.diagnostics[0].line, 11);
+  const r = render('git g {\n  commit\n  commit [id: x]\n  commit [id: x]\n}\n');
+  assert.match(r.diagnostics[0].message, /x/);
+  assert.match(render('git g {\n  commit [id: a]\n  branch b\n  cherry-pick a\n}\n').svg, /panel-git/);
+});
+
+describe('git: commit part ids', () => {
+  const ids = (src: string) => gitKind.parts!(parse(src).panels[0].data as any).map((p) => p.id);
+
+  test('a c<n> fallback never repeats an explicit id', () => {
+    const src = 'git g {\n  commit "x" [id: c2]\n  commit "y"\n}';
+    assert.deepEqual(ids(src), ['c2', 'c2-2']);
+    assert.match(setPartTone(src, 'g', 'c2-2', 'red'), /commit "y" \[red\]/);
+    assert.match(setPartTone(src, 'g', 'c2', 'red'), /commit "x" \[id: c2, red\]/);
+    // an explicit id later in the list keeps its name too
+    assert.deepEqual(ids('git g {\n  commit "x"\n  commit "y" [id: c1]\n}'), ['c1-2', 'c1']);
+  });
 });
