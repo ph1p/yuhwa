@@ -18,7 +18,7 @@ export interface GitLogOptions {
   title?: string;
   /** the trunk branch; default main, master, trunk or develop, whichever is there */
   main?: string;
-  /** `down` (default, like `git log --graph`) or `right` */
+  /** `up` (default: newest on top, like `git log --graph`), `down`, `right` or `left` */
   direction?: string;
 }
 
@@ -261,7 +261,7 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
   if (octopus) {
     warnings.push({ line: 1, message: 'merges of more than two branches are drawn with their first two parents' });
   }
-  const header = [`direction: ${opts.direction ?? 'down'}`];
+  const header = [`direction: ${opts.direction ?? 'up'}`];
   if (main !== 'main') {
     header.push(`main: ${prop(panelName.get(main) ?? main)}`);
   }

@@ -602,13 +602,13 @@ git flow "main" {
 
 ## Git log
 
-`direction: down` reads like `git log --graph`: commit ids, branch names at their
+`direction: up` reads like `git log --graph`, newest on top: commit ids, branch names at their
 heads and tags on one line.
 
 ```yuhwa
 theme: terminal
 
-git log "git log --graph --oneline" [direction: down] {
+git log "git log --graph --oneline" [direction: up] {
   commit "initial import" [id: 9fceb02]
   branch release/2.0
   commit "bump version" [id: 3a1e5d7]

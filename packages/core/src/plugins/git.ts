@@ -18,8 +18,8 @@
  *   cherry-pick <commit id | tag | branch> ["message"] [tag: …]
  *   tag v1                               (tags the current commit)
  * History starts on `main`; `[main: trunk]` on the header renames it.
- * `[direction: down]` draws it top to bottom like
- * `git log --graph`. Lanes follow the order branches were created in; `order`
+ * `[direction: down]` draws it top to bottom; `left` and `up` run the other
+ * way, newest first, and `up` reads like `git log --graph`. Lanes follow the order branches were created in; `order`
  * moves one. Commits, lanes and bends can be dragged: see `commitParts`.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
@@ -42,12 +42,17 @@ const geometry = perPass(computeGeometry);
 function computeGeometry(g: Graph, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.86;
-  const vertical = props.direction === 'down';
+  const vertical = props.direction === 'down' || props.direction === 'up';
+  // left and up lay out as right and down, then mirror the time axis
+  const reversed = props.direction === 'left' || props.direction === 'up';
+  const timeSign = reversed ? -1 : 1;
   const off = ctx.offsets;
   const parts = commitParts(g);
   // lanes, commits and bends move along one line each: their offset is one
   // number (`x`), so a nudge keeps working when the direction changes
-  const nudge = (k: string) => off[k]?.x ?? 0;
+  const nudge = (key: string) => off[key]?.x ?? 0;
+  // a drag along a mirrored time axis moves the other way in the forward layout
+  const timeNudge = (key: string) => timeSign * nudge(key);
   const textW = (t: string) => segsW(parseInline(t), fs, theme.mono, measure);
   const pillW = (t: string) => measure(t, fs * 0.82, 600, theme.mono) + fs * 1.1;
   const r = fs * 0.5;
@@ -75,13 +80,32 @@ function computeGeometry(g: Graph, ctx: PanelCtx) {
   const at: number[] = [];
   spans.forEach((w, i) => {
     const before = i ? at[i - 1] + spans[i - 1] / 2 : labelW;
-    const e = Math.max(r * 3 - (i ? spans[i - 1] / 2 : 0) - w / 2, nudge(parts[i]));
+    const e = Math.max(r * 3 - (i ? spans[i - 1] / 2 : 0) - w / 2, timeNudge(parts[i]));
     at.push(before + w / 2 + e);
   });
   const end = g.commits.length ? at[at.length - 1] + spans[spans.length - 1] / 2 : 0;
   /** the free strip between two neighbouring columns (rows), where lines can bend */
   const gap = (i: number) => (at[i - 1] + spans[i - 1] / 2 + at[i] - spans[i] / 2) / 2;
-  const base = { fs, r, vertical, parts, off, used, slot, pillW, textW, spans, at, gap, lanePos };
+  /** a position along the time axis, forward layout to drawn, and back (it is its own inverse) */
+  const flip = (time: number) => (reversed ? end - time : time);
+  const base = {
+    fs,
+    r,
+    vertical,
+    reversed,
+    timeSign,
+    flip,
+    parts,
+    off,
+    used,
+    slot,
+    pillW,
+    textW,
+    spans,
+    at,
+    gap,
+    lanePos,
+  };
   if (vertical) {
     const laneW = laneStep;
     const textX = lanes + laneW + fs * 0.6;
@@ -98,13 +122,13 @@ function computeGeometry(g: Graph, ctx: PanelCtx) {
       const id = c.id ? measure(c.id, fs, 400, true) + fs * 0.6 : 0;
       return id + pills + textW(c.msg);
     });
-    const pos = g.commits.map((c, i) => ({ x: laneW / 2 + lanePos[slot.get(c.lane) ?? 0], y: at[i] }));
+    const pos = g.commits.map((c, i) => ({ x: laneW / 2 + lanePos[slot.get(c.lane) ?? 0], y: flip(at[i]) }));
     return { ...base, laneW, textX, heads, labelW, top: 0, pos, w: textX + Math.max(0, ...rowW), h: end };
   }
   // tags stack above their commit; the first lane needs room for them
   const tagRows = Math.max(0, ...g.commits.filter((c) => slot.get(c.lane) === 0).map((c) => c.tags.length));
   const top = fs * 0.6 + tagRows * fs * 1.5;
-  const pos = g.commits.map((c, i) => ({ x: at[i], y: top + lanePos[slot.get(c.lane) ?? 0] }));
+  const pos = g.commits.map((c, i) => ({ x: flip(at[i]), y: top + lanePos[slot.get(c.lane) ?? 0] }));
   return {
     ...base,
     laneW: 0,
@@ -135,8 +159,15 @@ interface Route {
  * tags stay clear. A drag on `<commit>^n` slides the bend along the time axis.
  */
 function routes(g: Graph, G: Geo, box: Box) {
-  const { fs, r, parts, vertical } = G;
-  const pos = G.pos.map((p) => ({ x: box.x + p.x, y: box.y + p.y }));
+  const { fs, r, parts, vertical, timeSign } = G;
+  // routed in the forward layout (time running right or down), then mirrored for left and up
+  const origin = vertical ? box.y : box.x;
+  const drawn = (time: number) => origin + G.flip(time - origin);
+  const point = (x: number, y: number) => (vertical ? `${f(x)},${f(drawn(y))}` : `${f(drawn(x))},${f(y)}`);
+  const handleAt = (x: number, y: number) => (vertical ? { x, y: drawn(y) } : { x: drawn(x), y });
+  const pos = G.pos.map((p) =>
+    vertical ? { x: box.x + p.x, y: box.y + G.flip(p.y) } : { x: box.x + G.flip(p.x), y: box.y + p.y },
+  );
   const bend = fs * 1.6;
   const pillsW = (j: number) => Math.max(0, ...g.commits[j].tags.map((t) => G.pillW(t)));
   const lanes: { i: number; k: number; d: string }[] = [];
@@ -146,11 +177,11 @@ function routes(g: Graph, G: Geo, box: Box) {
       const a = pos[p];
       const b = pos[i];
       if (g.commits[p].lane === c.lane) {
-        lanes.push({ i, k, d: `M${f(a.x)},${f(a.y)}L${f(b.x)},${f(b.y)}` });
+        lanes.push({ i, k, d: `M${point(a.x, a.y)}L${point(b.x, b.y)}` });
         return;
       }
       const part = `${parts[i]}^${k + 1}`;
-      const o = G.off[part]?.x ?? 0;
+      const o = timeSign * (G.off[part]?.x ?? 0);
       if (vertical) {
         const h = Math.min(bend, Math.abs(b.y - a.y)) / 2;
         const cy = clamp((k ? b.y - h : a.y + h) + o, a.y + h, b.y - h);
@@ -158,8 +189,8 @@ function routes(g: Graph, G: Geo, box: Box) {
           i,
           k,
           part,
-          handle: { x: (a.x + b.x) / 2, y: cy },
-          d: `M${f(a.x)},${f(a.y)}V${f(cy - h)}C${f(a.x)},${f(cy)} ${f(b.x)},${f(cy)} ${f(b.x)},${f(cy + h)}V${f(b.y)}`,
+          handle: handleAt((a.x + b.x) / 2, cy),
+          d: `M${point(a.x, a.y)}L${point(a.x, cy - h)}C${point(a.x, cy)} ${point(b.x, cy)} ${point(b.x, cy + h)}L${point(b.x, b.y)}`,
         });
         return;
       }
@@ -173,8 +204,8 @@ function routes(g: Graph, G: Geo, box: Box) {
         i,
         k,
         part,
-        handle: { x: cx, y: (a.y + b.y) / 2 },
-        d: `M${f(a.x)},${f(a.y)}H${f(cx - h)}C${f(cx)},${f(a.y)} ${f(cx)},${f(b.y)} ${f(cx + h)},${f(b.y)}H${f(b.x)}`,
+        handle: handleAt(cx, (a.y + b.y) / 2),
+        d: `M${point(a.x, a.y)}L${point(cx - h, a.y)}C${point(cx, a.y)} ${point(cx, b.y)} ${point(cx + h, b.y)}L${point(b.x, b.y)}`,
       });
     });
   });
@@ -188,15 +219,15 @@ function routes(g: Graph, G: Geo, box: Box) {
     const a = pos[c.pick];
     const b = pos[i];
     const part = `${parts[i]}^pick`;
-    const o = G.off[part] ?? { x: 0, y: 0 };
+    const offset = G.off[part] ?? { x: 0, y: 0 };
     if (vertical) {
-      const cx = Math.max(a.x, b.x) + G.laneW + o.x;
-      const cy = (a.y + b.y) / 2 + o.y;
+      const cx = Math.max(a.x, b.x) + G.laneW + offset.x;
+      const cy = (a.y + b.y) / 2 + timeSign * offset.y;
       picks.push({
         i,
         part,
-        handle: { x: (a.x + 2 * cx + b.x) / 4, y: (a.y + 2 * cy + b.y) / 4 },
-        d: `M${f(a.x)},${f(a.y)}Q${f(cx)},${f(cy)} ${f(b.x)},${f(b.y)}`,
+        handle: handleAt((a.x + 2 * cx + b.x) / 4, (a.y + 2 * cy + b.y) / 4),
+        d: `M${point(a.x, a.y)}Q${point(cx, cy)} ${point(b.x, b.y)}`,
       });
       return;
     }
@@ -207,12 +238,12 @@ function routes(g: Graph, G: Geo, box: Box) {
         cx = box.x + G.gap(j);
       }
     }
-    cx += o.x;
+    cx += timeSign * offset.x;
     picks.push({
       i,
       part,
-      handle: { x: (a.x + 6 * cx + b.x) / 8, y: (a.y + b.y) / 2 + 0.75 * o.y },
-      d: `M${f(a.x)},${f(a.y)}C${f(cx)},${f(a.y + o.y)} ${f(cx)},${f(b.y + o.y)} ${f(b.x)},${f(b.y)}`,
+      handle: handleAt((a.x + 6 * cx + b.x) / 8, (a.y + b.y) / 2 + 0.75 * offset.y),
+      d: `M${point(a.x, a.y)}C${point(cx, a.y + offset.y)} ${point(cx, b.y + offset.y)} ${point(b.x, b.y)}`,
     });
   });
   return { lanes, bends, picks };
@@ -243,12 +274,14 @@ function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
     );
   };
 
-  // lane labels (horizontal only)
+  // lane labels (horizontal only), where time starts: on the left, or on the right for `left`
   if (!G.vertical) {
+    const labelX = G.reversed ? box.x + G.w : box.x;
+    const anchor = G.reversed ? ' text-anchor="end"' : '';
     for (const b of G.used) {
       const y = box.y + G.top + G.lanePos[G.slot.get(b.lane)!];
       out.push(
-        `<text x="${f(box.x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="600" fill="${laneColor(g, b.lane, ctx)}">${esc(b.label ?? b.name)}</text>`,
+        `<text x="${f(labelX)}" y="${f(y)}" dominant-baseline="central"${anchor} font-size="${f(fs)}" font-weight="600" fill="${laneColor(g, b.lane, ctx)}">${esc(b.label ?? b.name)}</text>`,
       );
     }
   }
@@ -339,10 +372,13 @@ export const gitKind: PanelKind<Graph> = {
   layoutParts:
     'a branch name (its lane), a commit (id, first tag or `c<n>`; a branch name wins), `<commit>^1` / `^2` (the bend from its first / second parent), `<commit>^pick`',
   syntax:
-    'git id "Title" [direction: down] { commit "msg" [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
+    'git id "Title" [direction: right|down|left|up] { commit "msg" [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
   parse: parseGit,
-  options: { direction: ['right', 'down'] },
-  help: { direction: 'run left to right (default) or top to bottom like git log --graph' },
+  options: { direction: ['right', 'down', 'left', 'up'] },
+  help: {
+    direction:
+      'run left to right (default) or top to bottom, or the other way with left and up: newest first, up like git log --graph',
+  },
   parts: gitParts,
   editPart: editGit,
   adds: 'commit',
@@ -367,8 +403,8 @@ export const gitKind: PanelKind<Graph> = {
       ...G.used.map((b) => ({
         part: b.name,
         ...(G.vertical
-          ? { x: box.x + G.laneW / 2 + lane(b), y: box.y + G.h }
-          : { x: box.x + G.labelW - G.fs * 0.6, y: box.y + G.top + lane(b) }),
+          ? { x: box.x + G.laneW / 2 + lane(b), y: box.y + G.flip(G.h) }
+          : { x: box.x + G.flip(G.labelW - G.fs * 0.6), y: box.y + G.top + lane(b) }),
         axis: across,
         title: `move lane ${b.name}`,
       })),

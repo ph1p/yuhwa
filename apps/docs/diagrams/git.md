@@ -60,16 +60,18 @@ git hotfix "Hotfix on a release branch" {
 }
 ```
 
-| header prop        | result                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `main: trunk`      | name of the first branch                                                                                |
-| `direction: down`  | top to bottom like `git log --graph`, with branch names at their heads (`vertical` is the old spelling) |
-| `direction: right` | left to right (default)                                                                                 |
+| header prop        | result                                                                           |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `main: trunk`      | name of the first branch                                                         |
+| `direction: down`  | top to bottom, with branch names at their heads (`vertical` is the old spelling) |
+| `direction: right` | left to right (default)                                                          |
+| `direction: left`  | right to left, newest first, with the lane names on the right                    |
+| `direction: up`    | bottom to top, newest on top like `git log --graph`; what `yuhwa from git` draws |
 
 ```yuhwa
 theme: midnight
 
-git log "git log --graph" [direction: down, main: trunk] {
+git log "git log --graph" [direction: up, main: trunk] {
   commit "initial import" [id: 1a2b3c]
   branch api
   commit "add /orders" [id: 4d5e6f]
@@ -89,7 +91,8 @@ When a line lands in the wrong place, move it. Select the panel in the
 offsets into the `layout` block by hand. Each line nudges one part of the
 history by a distance along the axis that part moves on, so a nudge keeps
 its meaning when you switch `direction`. Positive moves right on the time
-axis (down with `direction: down`) and away from `main` across it:
+axis (down with `direction: down`) and away from `main` across it. With `left`
+and `up` the time axis runs the other way, and so does a positive nudge on it:
 
 | part                | what moves                                                                                                                                                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -190,7 +193,7 @@ git trunk "Trunk-based" [main: trunk] {
 ```yuhwa
 theme: terminal
 
-git log "git log --graph --oneline" [direction: down] {
+git log "git log --graph --oneline" [direction: up] {
   commit "initial import" [id: 9fceb02]
   branch release/2.0
   commit "bump version" [id: 3a1e5d7]

@@ -62,7 +62,7 @@ test('gitlog: rebuilds branches, merges and tags from the parent links', () => {
   assert.equal(lane('499317d'), 'fix/cache', 'a deleted branch is named after its merge');
   assert.equal(lane('ab6d00b'), 'feature/login');
   assert.deepEqual(graph.commits.find((commit) => commit.id === 'f54a8c5')!.tags, ['v0.2.0', 'latest']);
-  assert.match(source, /^git history "git log" \[direction: down\] \{/);
+  assert.match(source, /^git history "git log" \[direction: up\] \{/);
   assert.match(source, /merge fix\/cache "Merge branch 'fix\/cache'" \[id: c24f701, tag: v0\.1\.1\]/);
 });
 
@@ -99,7 +99,7 @@ test('gitlog: trunk, unsafe branch names and quoting', () => {
     'aaa1\t\ttag: release 1\tfirst',
   ].join('\n');
   const { source, graph } = convertLog(log, { title: 'repo' });
-  assert.match(source, /\[direction: down, main: master\]/);
+  assert.match(source, /\[direction: up, main: master\]/);
   assert.match(source, /branch weird-name from bbb2 \[label: "weird\+name"\]/);
   assert.match(source, /tag: "release 1"/);
   assert.equal(graph.commits[2].msg, '"quoted" subject');

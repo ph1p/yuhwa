@@ -206,6 +206,30 @@ test('git: layout offsets, handles, direction: down and a pinned panel', async (
   assert.match(setProp(edited, target, 'direction', null), /^git flow \{/);
 });
 
+test('git: left and up mirror the time axis', async () => {
+  const { layout } = await import('../src/core/layout.ts');
+  const src =
+    'git flow [direction: DIR] {\n  commit "a"\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
+  const laid = (direction: string) => layout(parse(src.replace('DIR', direction))).panels[0];
+  const commitAt = (panel: ReturnType<typeof laid>, part: string, axis: 'x' | 'y') =>
+    panel.handles.find((handle) => handle.part === part)![axis] - panel.box[axis];
+  for (const [forward, backward, axis] of [
+    ['right', 'left', 'x'],
+    ['down', 'up', 'y'],
+  ] as const) {
+    clean(src.replace('DIR', backward));
+    const ahead = laid(forward);
+    const behind = laid(backward);
+    // the first commit comes first going forward and last going back
+    assert.ok(commitAt(ahead, 'c1', axis) < commitAt(ahead, 'c3', axis));
+    assert.ok(commitAt(behind, 'c1', axis) > commitAt(behind, 'c3', axis));
+    assert.equal(behind.box.w, ahead.box.w);
+    assert.equal(behind.box.h, ahead.box.h);
+  }
+  // lane labels sit where time starts: on the right for `left`
+  assert.match(render(src.replace('DIR', 'left')).svg, /text-anchor="end"[^>]*>main</);
+});
+
 test('git: part names and panel layout lines', async () => {
   const { layout } = await import('../src/core/layout.ts');
   // a branch name wins over a commit id or tag; ids with ":" keep their name
