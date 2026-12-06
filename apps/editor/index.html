@@ -127,7 +127,10 @@
             <option value="">snippet…</option>
           </select></label
         >
-        <button id="import" title="Import a Mermaid flowchart, JSON or a .yu file">
+        <button
+          id="import"
+          title="Import Mermaid, JSON, SQL, a git log, a table (CSV, JSON), package.json or TypeScript files"
+        >
           <svg><use href="#i-import" /></svg><span class="wide">Import</span>
         </button>
         <span class="divider" aria-hidden="true"></span>
@@ -218,7 +221,13 @@
     <dialog id="import-dlg">
       <form method="dialog">
         <h2>Import</h2>
-        <p>Paste a Mermaid flowchart, yuhwa JSON or yuhwa source, or open a file. It is converted to yuhwa source.</p>
+        <p>
+          Paste or open Mermaid, yuhwa JSON, a SQL schema, a table (CSV, TSV, JSON or Markdown), a package.json, or
+          TypeScript files. Several .ts or package.json files at once make one diagram. It is converted to yuhwa source.
+        </p>
+        <p class="hint">
+          For a git history, paste the output of <code>git log --format='%h%x09%p%x09%D%x09%s' -40</code>.
+        </p>
         <textarea
           id="import-text"
           spellcheck="false"
@@ -227,8 +236,19 @@
         <div id="import-msg" role="status"></div>
         <div class="row">
           <label class="button"
-            ><input id="import-file" type="file" accept=".mmd,.mermaid,.json,.yu,.yuhwa,.txt,.md" hidden />Open
-            file…</label
+            ><input
+              id="import-file"
+              type="file"
+              accept=".mmd,.mermaid,.json,.yu,.yuhwa,.txt,.md,.csv,.tsv,.sql,.log,.ts,.tsx,.mts,.cts"
+              multiple
+              hidden
+            />Open file…</label
+          >
+          <label class="check" title="How a table is drawn"
+            >table as
+            <select id="import-as">
+              <option value="">auto</option>
+            </select></label
           >
           <label class="check"><input id="import-new" type="checkbox" checked /> as a new file</label>
           <span class="spacer"></span>

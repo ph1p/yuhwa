@@ -14,7 +14,8 @@ import {
   SETTING_VALUES,
   themeNames,
   canvasMeasure,
-  toSource,
+  TABLE_KINDS,
+  type TableKind,
   registry,
   svgToCanvas,
   loadFonts,
@@ -22,6 +23,7 @@ import {
   type Target,
 } from 'yuhwa';
 import { SourceTyping, SaveQueue } from './editing.ts';
+import { importFiles, importText } from './importers.ts';
 import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
@@ -1334,32 +1336,56 @@ insertSel.onchange = () => {
 // ---- import -------------------------------------------------------------------------
 
 const importDlg = $<HTMLDialogElement>('#import-dlg');
-const importText = $<HTMLTextAreaElement>('#import-text');
+const importArea = $<HTMLTextAreaElement>('#import-text');
 const importMsg = $<HTMLDivElement>('#import-msg');
 const importNew = $<HTMLInputElement>('#import-new');
+const importAs = $<HTMLSelectElement>('#import-as');
+importAs.append(...TABLE_KINDS.map((kind) => new Option(kind, kind)));
 let importName = 'imported.yu';
+/** the name of the file the text came from: a .csv or .ts name says how to read it */
+let importSource = '';
 
-function openImport(text = '', name = 'imported.yu') {
-  importText.value = text;
+function openImport(text = '', name = 'imported.yu', sourceName = '') {
+  importArea.value = text;
   importName = name;
+  importSource = sourceName;
   importMsg.textContent = '';
   importMsg.className = '';
   importNew.checked = !serverMode;
   importNew.disabled = serverMode;
   importDlg.showModal();
-  importText.focus();
+  importArea.focus();
 }
 $('#import').onclick = () => openImport();
 
-async function readFile(file: File) {
-  openImport(await file.text(), fileName(file.name.replace(/\.(mmd|mermaid|json|txt|md)$/, '')));
+const IMPORT_EXTENSIONS = /\.(mmd|mermaid|json|txt|md|csv|tsv|sql|log|ts|tsx|mts|cts)$/;
+
+/** one file opens in the dialog as it is; several (.ts files, package.json files) open converted */
+async function readFiles(fileList: FileList) {
+  const files = await Promise.all(
+    [...fileList].map(async (file) => ({ name: file.webkitRelativePath || file.name, text: await file.text() })),
+  );
+  if (!files.length) {
+    return;
+  }
+  const first = files[0];
+  const name = fileName(first.name.split('/').pop()!.replace(IMPORT_EXTENSIONS, ''));
+  if (files.length === 1) {
+    return openImport(first.text, name, first.name);
+  }
+  const imported = importFiles(files);
+  openImport(imported.source, name);
+  if (imported.errors.length) {
+    importMsg.className = 'error';
+    importMsg.textContent = imported.errors.join('\n');
+  }
 }
 $<HTMLInputElement>('#import-file').onchange = async (e) => {
-  const file = (e.target as HTMLInputElement).files?.[0];
-  if (file) {
-    await readFile(file);
+  const input = e.target as HTMLInputElement;
+  if (input.files) {
+    await readFiles(input.files);
   }
-  (e.target as HTMLInputElement).value = '';
+  input.value = '';
 };
 
 // a markdown file: take the first diagram block
@@ -1367,26 +1393,24 @@ const fromMarkdown = (t: string) => t.match(/```(?:yuhwa|mermaid|json)[^\n]*\n([
 
 $('#import-go').onclick = (e) => {
   e.preventDefault();
-  const raw = fromMarkdown(importText.value);
+  const raw = fromMarkdown(importArea.value);
   if (!raw.trim()) {
     return importDlg.close();
   }
-  const r = toSource(raw);
-  const errs = r.diagnostics.filter((d) => d.severity === 'error');
-  if (errs.length || !r.source.trim()) {
+  const imported = importText(raw, importSource, (importAs.value || undefined) as TableKind | undefined);
+  if (imported.errors.length) {
     importMsg.className = 'error';
-    importMsg.textContent = errs.map((d) => d.message).join('\n') || 'nothing to import';
+    importMsg.textContent = imported.errors.join('\n');
     return;
   }
-  const what = r.format === 'yuhwa' ? 'yuhwa' : r.format === 'json' ? 'JSON' : 'Mermaid';
   if (importNew.checked) {
-    addFile(importName, r.source);
+    addFile(importName, imported.source);
   } else {
-    commit(r.source);
+    commit(imported.source);
   }
   importDlg.close();
-  const warn = r.diagnostics.length;
-  status(`imported ${what}${warn ? ` (${warn} warning${warn > 1 ? 's' : ''})` : ''}`);
+  const warnings = imported.warnings;
+  status(`imported ${imported.what}${warnings ? ` (${warnings} warning${warnings > 1 ? 's' : ''})` : ''}`);
 };
 
 // drop a file anywhere to import it
@@ -1396,12 +1420,12 @@ addEventListener('dragover', (e) => {
   }
 });
 addEventListener('drop', (e) => {
-  const file = e.dataTransfer?.files[0];
-  if (!file) {
+  const files = e.dataTransfer?.files;
+  if (!files?.length) {
     return;
   }
   e.preventDefault();
-  void readFile(file);
+  void readFiles(files);
 });
 
 // ---- boot ---------------------------------------------------------------------
