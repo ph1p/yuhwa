@@ -38,6 +38,7 @@ const FULL = [
   'guide/fonts',
   'guide/examples',
   'guide/mermaid',
+  'guide/real-data',
   'guide/cli',
   'guide/plugins',
   'api',
@@ -222,6 +223,19 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Use it',
+        items: [
+          { text: 'Docs sites and frameworks', link: '/guide/integrations' },
+          { text: 'Markdown and GitHub', link: '/guide/markdown' },
+          { text: 'Embedding', link: '/guide/embedding' },
+          { text: 'CLI', link: '/guide/cli' },
+          { text: 'Editor setup (LSP)', link: '/guide/lsp' },
+          { text: 'AI agents', link: '/guide/ai' },
+          { text: 'From Mermaid or JSON', link: '/guide/mermaid' },
+          { text: 'From real data', link: '/guide/real-data' },
+        ],
+      },
+      {
         text: 'Diagram types',
         items: [
           { text: 'Overview', link: '/diagrams/' },
@@ -249,18 +263,6 @@ export default defineConfig({
           { text: 'Org chart', link: '/diagrams/orgchart' },
           { text: 'Calendar', link: '/diagrams/calendar' },
           { text: 'Canvas', link: '/diagrams/canvas' },
-        ],
-      },
-      {
-        text: 'Use it',
-        items: [
-          { text: 'Docs sites and frameworks', link: '/guide/integrations' },
-          { text: 'Markdown and GitHub', link: '/guide/markdown' },
-          { text: 'Embedding', link: '/guide/embedding' },
-          { text: 'CLI', link: '/guide/cli' },
-          { text: 'Editor setup (LSP)', link: '/guide/lsp' },
-          { text: 'AI agents', link: '/guide/ai' },
-          { text: 'From Mermaid or JSON', link: '/guide/mermaid' },
         ],
       },
       { text: 'Reference', items: [{ text: 'JavaScript API', link: '/api' }] },

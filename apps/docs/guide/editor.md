@@ -68,11 +68,23 @@ Blocks go in before the `layout { }` block, imports at the top.
 
 ## Import
 
-**Import** opens a dialog for Mermaid, JSON or yuhwa. Paste the text, pick a
-file, or drop a file anywhere on the editor. With **as a new file** checked,
-the result opens in a new tab. Otherwise it replaces the current file.
-Conversion warnings show in the status bar. See
-[From Mermaid or JSON](./mermaid) for what converts.
+**Import** opens a dialog. Paste the text, pick a file, or drop a file
+anywhere on the editor. It reads:
+
+- Mermaid, JSON diagrams and yuhwa. See [From Mermaid or JSON](./mermaid).
+- Tables: CSV, TSV, Markdown tables and JSON arrays become a chart, board,
+  plan or org chart. **table as** picks the panel when the guess is wrong.
+- A SQL schema, as an ER diagram.
+- A git log, as a history. A browser cannot run git, so paste the output of
+  the command the dialog shows.
+- `package.json` files, as a dependency graph. Pick or drop several at once
+  for a workspace.
+- TypeScript files, as a class diagram. Several files make one diagram.
+
+These are the importers of [`yuhwa from`](./real-data#in-the-editor). With
+**as a new file** checked, the result opens in a new tab. Otherwise it
+replaces the current file. The status bar names what was read and counts
+the warnings.
 
 ## Moving things
 

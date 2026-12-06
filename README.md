@@ -190,6 +190,9 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
   and more. Light and dark variants, and a broken diagram fails the build.
 - **Speaks Mermaid.** Render supported Mermaid diagrams directly or convert
   them to yuhwa source. [See which types convert](https://ph1p.github.io/yuhwa/guide/mermaid#what-converts).
+- **Draws what you already have.** `yuhwa from git`, `sql`, `deps`, `class`
+  and `data` turn a repository, a schema, a workspace or a CSV export into a
+  diagram. [From real data](https://ph1p.github.io/yuhwa/guide/real-data).
 - **Small and deterministic.** TypeScript, no runtime dependencies, same
   input gives the same SVG.
 

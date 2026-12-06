@@ -237,9 +237,33 @@ A `ref` with `generated: true` points at a line that a component call or a
 variable expanded. `setProp` does not edit such a line; it appends an
 `id [props]` line instead.
 
-`toSource(input)` converts Mermaid or JSON into yuhwa source without
-rendering. It returns `{ source, format, diagnostics }`. `fromMermaid` and
-`fromJSON` expose the converters directly.
+`toSource(input)` converts Mermaid, JSON, a SQL schema or a git log into
+yuhwa source without rendering. It returns `{ source, format, diagnostics }`.
+`fromMermaid` and `fromJSON` expose the converters directly.
+
+### From real data
+
+These importers turn project data into yuhwa source. Each returns
+`{ source, warnings }`, where a warning is `{ line, message }`. None reads the
+disk or runs a process: the [`yuhwa from`](./guide/real-data) command does
+that and passes them the text.
+
+| function                       | input                                                                                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fromGitLog(text, opts?)`      | `git log --format=` `GIT_LOG_FORMAT`, any order; `opts`: `title`, `main`, `direction`                                                                   |
+| `fromSql(text, opts?)`         | `CREATE TABLE` and `ALTER TABLE` statements; `opts`: `title`, `direction`                                                                               |
+| `fromFiles(paths, opts?)`      | file paths; `opts`: `title`, `status`, `sizes` (bytes by path), `depth`                                                                                 |
+| `fromTypeScript(files, opts?)` | `{ path, text }[]` of TypeScript sources, no `typescript` package needed; `opts`: `title`, `direction`, `exported`, `associations`, `groups`            |
+| `fromTable(input, opts?)`      | CSV, TSV, JSON or Markdown table text, or a `{ columns, rows }` table; `opts`: `as` (one of `TABLE_KINDS`), `title`, `type`, `columns` (role to header) |
+| `fromGitActivity(text, opts?)` | one date per line, as `git log --format=%ad --date=short` prints them; `opts`: `title`, `from`, `to`                                                    |
+| `fromPackages(files, opts?)`   | `{ path, text }[]` of package.json files, the workspace root first; `opts`: `title`, `external`, `production`, `direction`                              |
+
+`isGitLog(text)` and `isSql(text)` are the checks `toSource` uses.
+`parseGitStatus(porcelain)` reads `git status --porcelain` into the `status`
+that `fromFiles` takes, and `formatSize(bytes)` writes `1.5 KB`.
+`parseTable(text)` reads a table without drawing it, and `parseNumber` and
+`parseDate` read the cell formats `fromTable` understands. `TABLE_ROLES`
+lists the roles `columns` takes.
 
 ## Editing source
 

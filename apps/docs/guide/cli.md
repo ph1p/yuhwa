@@ -25,7 +25,8 @@ or `pnpm dlx yuhwa` to run a temporary copy.
 | `yuhwa render <file\|-\|source> [-e source] [-o out.svg]` | render to SVG, HTML, PNG or text |
 | `yuhwa check <file\|source...> [--json] [--strict]`       | report diagnostics               |
 | `yuhwa lint <file...> [--fix] [--json]`                   | check plus hygiene and format    |
-| `yuhwa convert <file\|-\|source> [-o out.yu]`             | Mermaid or JSON to yuhwa         |
+| `yuhwa convert <file\|-\|source> [-o out.yu]`             | Mermaid, JSON, SQL or git log    |
+| `yuhwa from <git\|tree\|sql\|class\|data\|deps> [path]`   | draw a repo, schema or table     |
 | `yuhwa md <file.md...>`                                   | render blocks in Markdown        |
 | `yuhwa edit <file> [--block n]`                           | open the visual editor           |
 | `yuhwa serve`, `yuhwa url <file\|source>`                 | HTTP render service and its URLs |
@@ -33,8 +34,8 @@ or `pnpm dlx yuhwa` to run a temporary copy.
 | `yuhwa themes`                                            | list themes                      |
 | `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
 
-`render`, `check` and `convert` detect yuhwa, JSON and supported Mermaid
-diagrams from the input. `url` accepts the same input and encodes it for the
+`render`, `check` and `convert` detect yuhwa, JSON, SQL schemas, git logs and
+supported Mermaid diagrams from the input. `url` accepts the same input and encodes it for the
 viewer or render service. Pass `-` to read from stdin. See
 [What converts](./mermaid#what-converts) for the supported Mermaid types.
 
@@ -260,8 +261,39 @@ yuhwa convert flow.mmd -o flow.yu
 yuhwa convert diagram.json
 ```
 
-Turns a [supported Mermaid diagram](./mermaid#what-converts) or a JSON
-diagram into yuhwa source.
+Turns a [supported Mermaid diagram](./mermaid#what-converts), a JSON
+diagram, a SQL schema or a git log into yuhwa source.
+
+## from
+
+```sh
+yuhwa from git [dir] [revs...] [--max 40] [--since date] [--main name] [--all] [--activity]
+yuhwa from tree [dir] [--depth 3|all] [--sizes] [--no-git]
+yuhwa from sql <file|->
+yuhwa from class [paths...] [--exported] [--no-assoc]
+yuhwa from data <file|-> [--as kind] [--type t] [--col role=Column]
+yuhwa from deps [dir] [--external] [--production]
+```
+
+Draws a git history or commit activity, a file tree, a SQL schema, the
+classes of TypeScript files, a table of data (CSV, TSV, JSON, Markdown) or
+the dependencies of packages. It prints yuhwa source, or renders it when `-o` names an image or a
+render flag such as `--png` is given. `--title` names the diagram. See
+[From real data](./real-data).
+
+```sh
+# what went into a release
+yuhwa from git v1.0..HEAD -o release.svg
+
+# tickets per person
+yuhwa from data jira.csv --as chart --col label=Assignee
+
+# the schema of a live database
+pg_dump --schema-only shop | yuhwa from sql - -o schema.svg
+```
+
+The [editor](./editor#import) imports the same data, except the folders: a
+browser cannot run git or read a repository.
 
 ## md
 
