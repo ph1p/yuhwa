@@ -195,6 +195,8 @@ test('C4Dynamic numbers its relationships', () => {
   // RelIndex numbers a plain C4 diagram too, with its own index
   const idx = convert(`C4Dynamic\n${body.split('\n').slice(0, 2).join('\n')}\nRelIndex(7, a, b, "Seventh")`);
   assert.match(idx.source, /7: Seventh/);
+  // through fromMermaid, plain Rel lines are numbered as well
+  assert.match(convert('C4Dynamic\nPerson(a, "A")\nSystem(b, "B")\nRel(a, b, "Logs in")').source, /1: Logs in/);
 });
 
 test('C4: undeclared elements and dropped args warn', () => {
@@ -344,11 +346,6 @@ test('agentflow: multi-line metadata is joined', () => {
   }
   a --> b`);
   assert.match(source, /tooltip: "description: Plans the work"/);
-});
-
-test('C4Dynamic through fromMermaid numbers plain Rel lines', () => {
-  const { source } = convert('C4Dynamic\nPerson(a, "A")\nSystem(b, "B")\nRel(a, b, "Logs in")');
-  assert.match(source, /1: Logs in/);
 });
 
 test('agentflow without -beta converts', () => {

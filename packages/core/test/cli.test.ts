@@ -5,9 +5,16 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { saveEditorFiles } from '../src/cli/save.ts';
+import { runCli } from '../src/cli/index.ts';
 
 const CLI = join(import.meta.dirname, '../src/cli/index.ts');
-const run = (args: string[], input = '') => spawnSync(process.execPath, [CLI, ...args], { input, encoding: 'utf8' });
+/** a real process: for the exit code and stdin of the bin itself */
+const spawn = (args: string[], input = '') => spawnSync(process.execPath, [CLI, ...args], { input, encoding: 'utf8' });
+/** the CLI in this process, `input` standing in for stdin */
+const run = (args: string[], input = '') => {
+  const r = runCli(args, { stdin: input });
+  return { status: r.code, stdout: r.stdout, stderr: r.stderr, bytes: r.bytes };
+};
 
 function withDir(fn: (dir: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'yuhwa-cli-'));
@@ -27,8 +34,8 @@ test('cli: -o x.png and --png write a PNG at --scale times the natural size', ()
     const svg = run(['render', '-'], 'a -> b\n').stdout;
     const width = Number(svg.match(/ width="(\d+)"/)![1]);
     assert.equal(png.readUInt32BE(16), width * 2);
-    const one = spawnSync(process.execPath, [CLI, 'render', '-', '--png', '--scale', '1'], { input: 'a -> b\n' });
-    assert.equal(one.stdout.readUInt32BE(16), width);
+    const one = run(['render', '-', '--png', '--scale', '1'], 'a -> b\n');
+    assert.equal(one.bytes.readUInt32BE(16), width);
     assert.match(run(['render', '-', '--png', '--scale', '0'], 'a -> b\n').stderr, /scale must be a number above 0/);
     // --font takes files and folders, repeated
     assert.equal(run(['render', '-', '--png', '--font', dir, '--font', dir, '-o', out], 'a -> b\n').status, 0);
@@ -43,7 +50,7 @@ test('cli: -o x.png and --png write a PNG at --scale times the natural size', ()
 });
 
 test('cli: render from stdin, bare file is render', () => {
-  const r = run(['render', '-'], 'a -> b\n');
+  const r = spawn(['render', '-'], 'a -> b\n');
   assert.equal(r.status, 0);
   assert.match(r.stdout, /^<svg /);
   withDir((dir) => {
@@ -75,9 +82,9 @@ test('cli: render, check and url take the source itself: -e, --source or a sourc
 });
 
 test('cli: check exits 1 on errors, 0 on warnings', () => {
-  assert.equal(run(['check', '-'], 'a -> b\n').status, 0);
-  assert.equal(run(['check', '-'], 'a [tone: bleu]\n').status, 0);
-  assert.equal(run(['check', '-'], 'Web Server -> db\n').status, 1);
+  assert.equal(spawn(['check', '-'], 'a -> b\n').status, 0);
+  assert.equal(spawn(['check', '-'], 'a [tone: bleu]\n').status, 0);
+  assert.equal(spawn(['check', '-'], 'Web Server -> db\n').status, 1);
 });
 
 test('cli: check takes several files; --json prints an array', () => {

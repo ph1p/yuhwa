@@ -10,6 +10,8 @@ import { getScheme, getTheme, SCHEMES, type Scheme, type Theme } from './core/th
 import { drawText, type TextOptions } from './core/ascii.ts';
 import { fromJSON, type DiagramJSON } from './convert/json.ts';
 import { fromMermaid, isMermaid, isOtherMermaid } from './convert/mermaid.ts';
+import { fromGitLog, isGitLog } from './convert/gitlog.ts';
+import { fromSql, isSql } from './convert/sql.ts';
 
 export interface Options extends LayoutOptions, RenderOptions {
   /**
@@ -38,7 +40,7 @@ export interface Result {
   diagnostics: Diagnostic[];
 }
 
-export type InputFormat = 'yuhwa' | 'mermaid' | 'json';
+export type InputFormat = 'yuhwa' | 'mermaid' | 'json' | 'git' | 'sql';
 
 /** Stable short hash, used for deterministic SVG ids. */
 export function hash(s: string): string {
@@ -51,7 +53,8 @@ export function hash(s: string): string {
 
 /**
  * Normalise any accepted input to yuhwa source.
- * Accepts yuhwa text, a Mermaid flowchart, a JSON string or a DiagramJSON object.
+ * Accepts yuhwa text, a Mermaid flowchart, a JSON string or a DiagramJSON object,
+ * `git log --format=%h%x09%p%x09%D%x09%s` output or SQL `CREATE TABLE` statements.
  */
 export function toSource(input: string | DiagramJSON): {
   source: string;
@@ -84,6 +87,23 @@ export function toSource(input: string | DiagramJSON): {
           message: `Mermaid "${other}" is not supported; yuhwa has no equivalent for it`,
         },
       ],
+    };
+  }
+  const imported = isGitLog(input)
+    ? { format: 'git' as const, result: fromGitLog(input) }
+    : isSql(input)
+      ? { format: 'sql' as const, result: fromSql(input) }
+      : undefined;
+  if (imported) {
+    return {
+      source: imported.result.source,
+      format: imported.format,
+      diagnostics: imported.result.warnings.map((warning) => ({
+        ...warning,
+        message: `${imported.format}: ${warning.message}`,
+        severity: 'warning' as const,
+        code: 'convert' as const,
+      })),
     };
   }
   if (isMermaid(input)) {
@@ -276,6 +296,30 @@ export {
 } from './markdown.ts';
 export { fromJSON, type DiagramJSON, type JsonResult } from './convert/json.ts';
 export { fromMermaid, isMermaid, type ConvertResult } from './convert/mermaid.ts';
+export {
+  fromGitLog,
+  fromGitActivity,
+  isGitLog,
+  GIT_LOG_FORMAT,
+  type GitLogOptions,
+  type GitActivityOptions,
+} from './convert/gitlog.ts';
+export {
+  fromTable,
+  parseTable,
+  parseNumber,
+  parseDate,
+  TABLE_KINDS,
+  TABLE_ROLES,
+  type Table,
+  type TableKind,
+  type TableOptions,
+  type Role as TableRole,
+} from './convert/table.ts';
+export { fromPackages, type PackageFile, type DepsOptions } from './convert/deps.ts';
+export { fromSql, isSql } from './convert/sql.ts';
+export { fromFiles, parseGitStatus, formatSize, type FileStatus, type FilesOptions } from './convert/files.ts';
+export { fromTypeScript, type SourceFile, type TypeScriptOptions } from './convert/typescript.ts';
 export {
   lint,
   NODE_PROPS,

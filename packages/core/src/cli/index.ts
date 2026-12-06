@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, realpathSync } from 'node:fs';
 import { diskResolve } from '../integrations/node.ts';
 import { createServer } from 'node:http';
 import { dirname, join, resolve, basename, extname, sep } from 'node:path';
@@ -18,6 +18,7 @@ import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
 import { svgToPng } from '../integrations/png.ts';
+import { rendersTo, runFrom } from './from.ts';
 
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
@@ -25,7 +26,13 @@ Usage
   yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
   yuhwa check <file|-|source...> [-e source] [--json] [--strict] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
-  yuhwa convert <file.mmd|file.json|-|source> [-e source] [-o out.yu]
+  yuhwa convert <file.mmd|file.json|file.sql|-|source> [-e source] [-o out.yu]
+  yuhwa from git [dir] [revs...] [--max 40] [--since date] [--all] [--main name] [--activity] [-o out.yu|out.svg]
+  yuhwa from tree [dir] [--depth 3|all] [--sizes] [--no-git] [-o out.yu|out.svg]
+  yuhwa from sql <schema.sql|-> [-o out.yu|out.svg]
+  yuhwa from class <file.ts|dir...> [--exported] [--no-assoc] [-o out.yu|out.svg]
+  yuhwa from data <file.csv|.tsv|.json|.md|-> [--as chart|gantt|kanban|...] [--type bar] [--col role=Column] [-o out.yu|out.svg]
+  yuhwa from deps [dir] [--external] [--production] [-o out.yu|out.svg]
   yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
   yuhwa edit <file.yu|file.md> [--block n] [--port 4747] [--no-open]
   yuhwa serve [--port 4749] [--host 127.0.0.1]
@@ -59,7 +66,27 @@ lint     Everything check reports, plus unused classes, variables and
          components, edges drawn twice and unformatted files or Markdown
          blocks. Fails on any finding, warnings included. --fix formats
          .yu files and the blocks of Markdown files in place.
-convert  Turn a Mermaid flowchart or JSON diagram into yuhwa source.
+convert  Turn a Mermaid diagram, a JSON diagram, SQL CREATE TABLE statements or
+         \`git log --format=%h%x09%p%x09%D%x09%s\` output into yuhwa source.
+from     Build a diagram from the real thing. git: the history of a repository
+         as a git panel, branches rebuilt from the parent links (--max commits,
+         default 40; revs like main feature/x pick the branches). tree: the
+         files git tracks (or every file, --no-git) as a tree view with git
+         status marks; folders deeper than --depth are closed. sql: an ER
+         diagram from a schema dump (pg_dump --schema-only, mysqldump -d,
+         sqlite3 .schema). class: a class diagram from TypeScript classes,
+         interfaces, enums and types. git --activity: commits per day as a
+         calendar heatmap (--since, default 1.year).
+         data: a table (CSV, TSV, JSON, Markdown; Excel and Sheets export
+         CSV) as the panel its columns suggest: chart, gantt, kanban,
+         orgchart, calendar, timeline, treemap, sankey or quadrant. --as picks
+         one, --type the chart type, --col role=Column names a column the
+         headers do not give away (roles: label, value, start, end, status,
+         owner, manager, source, target, x, y, ...).
+         deps: package.json dependencies; in a workspace (npm, yarn, pnpm)
+         which package uses which, --external adds outside packages,
+         --production leaves dev dependencies out.
+         Writes yuhwa source, or renders when -o names .svg/.png/.html/.txt.
 md       Render every yuhwa block in Markdown files, write the SVGs and
          insert or update the image reference below each block. --view
          links each image to a page that pans and zooms it (the hosted
@@ -93,8 +120,16 @@ const VALUE_FLAGS = new Set([
   'lang',
   'scale',
   'font',
+  'max',
+  'since',
+  'main',
+  'depth',
+  'title',
+  'as',
+  'type',
+  'col',
 ]);
-const REPEATABLE = new Set(['font']);
+const REPEATABLE = new Set(['font', 'col']);
 
 function parseArgs(argv: string[]): Args {
   const a: Args = { _: [] };
@@ -203,8 +238,11 @@ const fileOpts = (file: string) => ({
   file: file === '-' || inline.has(file) ? undefined : file,
 });
 
+/** what `-` reads in place of fd 0, set by `runCli` */
+let stdinText: string | undefined;
+
 const readInput = (file: string): string =>
-  inline.get(file) ?? (file === '-' ? readFileSync(0, 'utf8') : readFileSync(file, 'utf8'));
+  inline.get(file) ?? (file === '-' ? (stdinText ?? readFileSync(0, 'utf8')) : readFileSync(file, 'utf8'));
 
 function writeOut(out: string | undefined, text: string | Uint8Array) {
   if (!out) {
@@ -365,6 +403,23 @@ function cmdConvert(a: Args) {
     return void (process.exitCode = 1);
   }
   writeOut(str(a.out), r.source);
+}
+
+/** `from git|tree|sql|class|data|deps`: yuhwa source from the real thing, or the picture when -o names one */
+function cmdFrom(a: Args) {
+  const r = runFrom(a, readInput);
+  const name = `<from ${a._[1]}>`;
+  printDiagnostics(
+    name,
+    r.warnings.map((w) => ({ ...w, severity: 'warning' })),
+  );
+  const out = str(a.out);
+  if (rendersTo(out) || a.text || a.ascii || a.png || a.html) {
+    inline.set(name, r.source);
+    a._ = ['render', name];
+    return cmdRender(a);
+  }
+  writeOut(out, r.source);
 }
 
 function cmdUrl(a: Args) {
@@ -541,6 +596,7 @@ const COMMANDS = new Set([
   'check',
   'lint',
   'convert',
+  'from',
   'url',
   'serve',
   'guide',
@@ -550,8 +606,8 @@ const COMMANDS = new Set([
 /** the commands that take diagram source on the command line */
 const TAKES_INLINE = new Set(['render', 'check', 'convert', 'url']);
 
-function main() {
-  const a = parseArgs(process.argv.slice(2));
+function main(argv = process.argv.slice(2)) {
+  const a = parseArgs(argv);
   // a file or diagram source in place of a command, or `-e` alone, is `render`
   const first = a._[0];
   if (first ? !COMMANDS.has(first) && (existsSync(first) || looksInline(first)) : typeof a.source === 'string') {
@@ -578,6 +634,8 @@ function main() {
       cmdLint(a);
     } else if (cmd === 'convert') {
       cmdConvert(a);
+    } else if (cmd === 'from') {
+      cmdFrom(a);
     } else if (cmd === 'url') {
       cmdUrl(a);
     } else if (cmd === 'serve') {
@@ -595,4 +653,61 @@ function main() {
   }
 }
 
-main();
+export interface CliRun {
+  code: number;
+  stdout: string;
+  stderr: string;
+  /** stdout as bytes, for `--png` */
+  bytes: Buffer;
+}
+
+/**
+ * Run the CLI in this process and capture what it prints: the exit code it would
+ * set, stdout and stderr. For the synchronous commands only (not `edit`, `serve`).
+ */
+export function runCli(argv: string[], opts: { stdin?: string; cwd?: string } = {}): CliRun {
+  const out: Buffer[] = [];
+  const err: Buffer[] = [];
+  const capture =
+    (into: Buffer[]) =>
+    (chunk: string | Uint8Array): boolean => {
+      into.push(Buffer.from(chunk));
+      return true;
+    };
+  const { stdout, stderr } = process;
+  const writes = [stdout.write, stderr.write] as const;
+  const code = process.exitCode;
+  const cwd = process.cwd();
+  stdout.write = capture(out) as typeof stdout.write;
+  stderr.write = capture(err) as typeof stderr.write;
+  process.exitCode = 0;
+  inline.clear();
+  stdinText = opts.stdin ?? '';
+  try {
+    if (opts.cwd) {
+      process.chdir(opts.cwd);
+    }
+    main(argv);
+    const bytes = Buffer.concat(out);
+    return {
+      code: Number(process.exitCode ?? 0),
+      stdout: bytes.toString('utf8'),
+      stderr: Buffer.concat(err).toString('utf8'),
+      bytes,
+    };
+  } finally {
+    [stdout.write, stderr.write] = writes;
+    process.exitCode = code;
+    process.chdir(cwd);
+    stdinText = undefined;
+    inline.clear();
+  }
+}
+
+/** run as the bin (or `node src/cli/index.ts`), not when imported */
+const isMain =
+  (import.meta as { main?: boolean }).main ??
+  (!!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)));
+if (isMain) {
+  main();
+}
