@@ -14,6 +14,11 @@ import { fromFiles, parseGitStatus } from '../convert/files.ts';
 import { fromSql } from '../convert/sql.ts';
 import { fromTypeScript, type SourceFile } from '../convert/typescript.ts';
 import type { ConvertResult } from '../convert/mermaid.ts';
+import { setProp, setSetting } from '../core/edit.ts';
+import { PANEL_PROPS } from '../core/lint.ts';
+import { parse } from '../core/parse.ts';
+import { PANELS } from '../core/registry.ts';
+import { KNOWN_SETTINGS } from '../core/settings.ts';
 
 export type FromArgs = Record<string, string | boolean | string[]> & { _: string[] };
 
@@ -253,8 +258,55 @@ function fromDeps(args: FromArgs): ConvertResult {
   });
 }
 
-/** runs the importer for `args._[1]` */
+/**
+ * `--set key=value` (repeatable) and `--direction x`: options of the diagram
+ * the importer drew. A key the panel takes goes into its header `[...]`, any
+ * setting into a top-level line, and a panel style such as `color` into the
+ * header again: `--set direction=left` turns a git panel, `--set theme=paper`
+ * themes the whole page.
+ */
+export function applyOptions(source: string, args: FromArgs): string {
+  const pairs: [string, string][] = [];
+  if (str(args.direction)) {
+    pairs.push(['direction', str(args.direction)!]);
+  }
+  for (const pair of [args.set ?? []].flat()) {
+    const [key, value] = String(pair).split(/=(.*)/s);
+    if (!key || value === undefined) {
+      throw new Error(`from: --set takes key=value, got "${pair}"`);
+    }
+    pairs.push([key.trim(), value.trim()]);
+  }
+  let out = source;
+  for (const [key, value] of pairs) {
+    const diagram = parse(out);
+    // a panel's own option first, then a setting, then a style every panel takes
+    const options = diagram.panels.filter((panel) => key in (PANELS.get(panel.kind)?.options ?? {}));
+    const styled = KNOWN_SETTINGS.has(key) || !PANEL_PROPS.includes(key) ? [] : diagram.panels;
+    const takers = options.length ? options : styled;
+    if (takers.length) {
+      for (const panel of takers) {
+        out = setProp(out, { kind: 'panel', id: panel.id }, key, value);
+      }
+    } else if (KNOWN_SETTINGS.has(key)) {
+      out = setSetting(out, key, value);
+    } else {
+      const kinds = [...new Set(diagram.panels.map((panel) => panel.kind))];
+      throw new Error(
+        `from: --set ${key} is not a setting${kinds.length ? ` or an option of the ${kinds.join(', ')} panel` : ''}`,
+      );
+    }
+  }
+  return out;
+}
+
+/** runs the importer for `args._[1]`, then applies `--set` and `--direction` */
 export function runFrom(args: FromArgs, read: (file: string) => string): ConvertResult {
+  const result = convertFrom(args, read);
+  return { ...result, source: applyOptions(result.source, args) };
+}
+
+function convertFrom(args: FromArgs, read: (file: string) => string): ConvertResult {
   const kind = args._[1];
   if (kind === 'git') {
     return fromGit(args);

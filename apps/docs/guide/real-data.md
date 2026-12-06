@@ -37,6 +37,24 @@ and `--text`, work as they do for `render`.
 | a CSV, TSV, JSON or Markdown table | `from data`           | [a chart, board, plan, org chart …](#tables) |
 | a `package.json` or a workspace    | `from deps`           | [a dependency graph](#dependencies)          |
 
+## Diagram options
+
+`--set key=value` sets an option of the diagram that comes out, and repeats
+for several. A key the panel takes goes into its header, such as `direction`
+of a git history or `type` of a chart. Any other key is a
+[setting](./syntax#settings) on its own line, such as `theme` or `accent`.
+`--direction` is short for `--set direction=…`:
+
+```sh
+yuhwa from git --direction left              # newest commit on the left
+yuhwa from sql schema.sql --direction down   # tables top to bottom
+yuhwa from data sales.csv --set type=pie --set theme=paper
+yuhwa from deps --set color=green -o deps.svg
+```
+
+A key that is neither a panel option nor a setting stops with an error, so a
+typo does not pass unnoticed.
+
 ## Git history
 
 ```sh
@@ -57,7 +75,7 @@ The branch lanes are rebuilt from the parent links:
 - Every commit keeps its short hash as `id` and its tags.
 
 ```yuhwa
-git history "shop" [direction: down] {
+git history "shop" [direction: up] {
   commit "init" [id: dac7aa7, tag: v0.1.0]
   branch feature/login from dac7aa7
   commit "login form" [id: a204d55]

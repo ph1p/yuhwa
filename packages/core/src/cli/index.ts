@@ -33,6 +33,7 @@ Usage
   yuhwa from class <file.ts|dir...> [--exported] [--no-assoc] [-o out.yu|out.svg]
   yuhwa from data <file.csv|.tsv|.json|.md|-> [--as chart|gantt|kanban|...] [--type bar] [--col role=Column] [-o out.yu|out.svg]
   yuhwa from deps [dir] [--external] [--production] [-o out.yu|out.svg]
+  yuhwa from ... [--set key=value] [--direction right|down|left|up]
   yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
   yuhwa edit <file.yu|file.md> [--block n] [--port 4747] [--no-open]
   yuhwa serve [--port 4749] [--host 127.0.0.1]
@@ -86,6 +87,8 @@ from     Build a diagram from the real thing. git: the history of a repository
          deps: package.json dependencies; in a workspace (npm, yarn, pnpm)
          which package uses which, --external adds outside packages,
          --production leaves dev dependencies out.
+         --set key=value (repeatable) sets an option of the panel drawn, or a
+         setting such as theme; --direction is short for --set direction=x.
          Writes yuhwa source, or renders when -o names .svg/.png/.html/.txt.
 md       Render every yuhwa block in Markdown files, write the SVGs and
          insert or update the image reference below each block. --view
@@ -128,8 +131,10 @@ const VALUE_FLAGS = new Set([
   'as',
   'type',
   'col',
+  'set',
+  'direction',
 ]);
-const REPEATABLE = new Set(['font', 'col']);
+const REPEATABLE = new Set(['font', 'col', 'set']);
 
 function parseArgs(argv: string[]): Args {
   const a: Args = { _: [] };

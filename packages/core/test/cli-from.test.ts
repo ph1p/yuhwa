@@ -42,7 +42,7 @@ test('cli: from git draws the history of a repository', () => {
     git('merge', '-q', '--no-ff', '-m', "Merge branch 'feature'", 'feature');
     const result = run(['from', 'git', dir, '--title', 'demo']);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^git history "demo" \[direction: down\] \{/);
+    assert.match(result.stdout, /^git history "demo" \[direction: up\] \{/);
     assert.match(result.stdout, /commit "init" \[id: [0-9a-f]+, tag: v1\]/);
     assert.match(result.stdout, /branch feature from [0-9a-f]+/);
     assert.match(result.stdout, /merge feature "Merge branch 'feature'"/);
@@ -56,6 +56,10 @@ test('cli: from git draws the history of a repository', () => {
     const range = run(['from', 'git', 'v1..main'], '', dir);
     assert.equal(range.status, 0, range.stderr);
     assert.doesNotMatch(range.stdout, /"init"/);
+    assert.match(
+      run(['from', 'git', '--direction', 'left'], '', dir).stdout,
+      /^git history "[^"]+" \[direction: left\]/m,
+    );
     assert.match(range.stdout, /"fix"/);
   });
 });
@@ -119,6 +123,19 @@ test('cli: from data reads a table from a file or stdin; --as and --col steer it
   assert.match(run(['from', 'data', '-', '--col', 'nope=x'], csv).stderr, /--col takes role=Column/);
   assert.match(run(['from', 'data', '-', '--col', 'label=Missing'], csv).stderr, /no column "Missing"/);
   assert.match(run(['from', 'data']).stderr, /missing file/);
+});
+
+test('cli: from passes diagram options with --set and --direction', () => {
+  const csv = 'Status,Title\nTo Do,Login\nDone,Search\n';
+  // a key the panel takes goes into its header, a setting onto its own line
+  const set = run(['from', 'data', '-', '--set', 'theme=paper', '--set', 'color=green'], csv);
+  assert.equal(set.status, 0, set.stderr);
+  assert.match(set.stdout, /^theme: paper$/m);
+  assert.match(set.stdout, /^kanban data "Data" \[green\] \{/m);
+  const schema = 'CREATE TABLE users (id int PRIMARY KEY);\n';
+  assert.match(run(['from', 'sql', '-', '--direction', 'left'], schema).stdout, /^direction: left$/m);
+  assert.match(run(['from', 'data', '-', '--set', 'nope=1'], csv).stderr, /--set nope is not a setting/);
+  assert.match(run(['from', 'data', '-', '--set', 'theme'], csv).stderr, /--set takes key=value/);
 });
 
 test('cli: from git --activity counts commits per day', () => {

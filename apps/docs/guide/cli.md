@@ -278,7 +278,9 @@ yuhwa from deps [dir] [--external] [--production]
 Draws a git history or commit activity, a file tree, a SQL schema, the
 classes of TypeScript files, a table of data (CSV, TSV, JSON, Markdown) or
 the dependencies of packages. It prints yuhwa source, or renders it when `-o` names an image or a
-render flag such as `--png` is given. `--title` names the diagram. See
+render flag such as `--png` is given. `--title` names the diagram.
+`--set key=value` (repeatable) sets a panel option or a setting of the
+result, and `--direction` is short for `--set direction=…`. See
 [From real data](./real-data).
 
 ```sh
@@ -287,6 +289,9 @@ yuhwa from git v1.0..HEAD -o release.svg
 
 # tickets per person
 yuhwa from data jira.csv --as chart --col label=Assignee
+
+# newest commit first, on the left, in the paper theme
+yuhwa from git --direction left --set theme=paper
 
 # the schema of a live database
 pg_dump --schema-only shop | yuhwa from sql - -o schema.svg
