@@ -84,7 +84,6 @@ test('kanban: parts and restyle', () => {
 test('kanban: renders end to end, flags WIP over limit', () => {
   const r = render(SRC + 'layout {\n  sprint:done 30\n}\n');
   assert.equal(r.diagnostics.filter((x) => x.severity === 'error').length, 0);
-  assert.match(r.svg, /^<svg/);
   assert.match(r.svg, />2\/1</);
   assert.match(r.svg, /@ana/);
   assert.match(r.svg, /MER-12/);

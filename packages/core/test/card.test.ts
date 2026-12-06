@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/core/parse.ts';
 import { parseInline, parseBody } from '../src/core/card.ts';
-import { render } from '../src/index.ts';
+import { render, getTheme } from '../src/index.ts';
 import { fromJSON } from '../src/convert/json.ts';
 
 test('a node line ending in { collects a dedented body', () => {
@@ -57,7 +57,7 @@ test('cards, captions and the terminal theme render', () => {
   assert.match(svg, />A</i);
   assert.match(svg, />below</);
   assert.match(svg, /rotate\(-90/);
-  assert.match(svg, /#0c0c10/);
+  assert.ok(svg.includes(getTheme('terminal').background));
 });
 
 test('JSON node body becomes a { } block', () => {

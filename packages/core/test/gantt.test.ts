@@ -80,7 +80,6 @@ test('gantt: parts and restyle', () => {
 test('gantt: renders end to end with options and a drag offset', () => {
   const r = render(SRC + 'layout {\n  plan:api 0 20\n}\n');
   assert.deepEqual(errors(SRC), []);
-  assert.match(r.svg, /^<svg/);
   assert.match(r.svg, /today/);
   assert.match(r.svg, /Design/);
   const plain = render(SRC.replace('[today: 2025-01-15]', '[arrows: hide, weekends: show]'));
@@ -181,10 +180,14 @@ test('gantt: years 0-99 stay in the first century', () => {
 });
 
 test('gantt: weekend shading is skipped over very long spans', () => {
-  const src = (end: string) => `gantt p [weekends: show, scale: day] {\n  a: 2025-01-01, ${end}\n}\n`;
-  const weekends = (s: string) => (render(s).svg.match(/opacity="0\.14"/g) ?? []).length;
-  assert.ok(weekends(src('2025-01-31')) >= 8);
-  assert.equal(weekends(src('9999-12-01')), 0);
+  const src = (end: string, show = 'show') => `gantt p [weekends: ${show}, scale: day] {\n  a: 2025-01-01, ${end}\n}\n`;
+  // weekend bands have no hook: count the shading against the same chart without it
+  const shaded = (end: string) => {
+    const n = (s: string) => (render(s).svg.match(/opacity="0\.14"/g) ?? []).length;
+    return n(src(end)) - n(src(end, 'hide'));
+  };
+  assert.ok(shaded('2025-01-31') >= 8);
+  assert.equal(shaded('9999-12-01'), 0);
   assert.ok(render(src('9999-12-01')).svg.length < 2_000_000);
 });
 
@@ -258,11 +261,11 @@ test('gantt: arrows per task and a -> b links', () => {
 test('gantt: summary bars only over sections with two tasks unless shown', () => {
   const src = (opt: string) =>
     `gantt g${opt} {\n  --- One ---\n  a: 2025-01-01, 2d\n  --- Two ---\n  b: 2025-01-02, 2d\n  c: 2025-01-03, 2d\n}\n`;
-  const bars = (opt: string) =>
-    render(src(opt)).svg.match(/fill="none" stroke="[^"]*" stroke-width="1.2" opacity="0.7"/g)?.length ?? 0;
+  // summary bars have no hook: count open paths against the chart with summaries hidden
+  const paths = (opt: string) => (render(src(opt)).svg.match(/<path [^>]*fill="none"/g) ?? []).length;
+  const bars = (opt: string) => paths(opt) - paths(' [summary: hide]');
   assert.equal(bars(''), 1);
   assert.equal(bars(' [summary: show]'), 2);
-  assert.equal(bars(' [summary: hide]'), 0);
 });
 
 test('gantt: task fields edit dates, labels and props', () => {

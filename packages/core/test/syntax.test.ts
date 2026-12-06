@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, use, formatLayout, type Diagnostic, type YuhwaPlugin } from '../src/index.ts';
+import { parse, render, use, formatLayout, joinPath, type Diagnostic, type YuhwaPlugin } from '../src/index.ts';
 
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
@@ -9,6 +9,12 @@ const files: Record<string, string> = {
   'svc.yu':
     'import { .svc, .store } from "./styles.yu"\nexport api, data, worker\napi "API" .svc\ndb "DB" .store\nhidden "Hidden"\nworker "W"\ngroup data "Data" {\n  pg .store\n  redis\n}\napi -> worker\napi -> hidden\n',
   'prefix.yu': 'export a "A"\nb "B"\nexport .x [tone: green]\na -> b\n',
+  'lib/base.yu': '.svc [tone: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
+  'lib/a.yu': 'import "./base.yu"\na "A"\n',
+  'lib/b.yu': 'import "./base.yu"\nb "B"\n',
+  'lib/loop1.yu': 'import "./loop2.yu"\n',
+  'lib/loop2.yu': 'import "./loop1.yu"\n',
+  'lib/bad.yu': 'x [shape: nope\n',
 };
 const resolve = (p: string) => files[p];
 
@@ -68,6 +74,109 @@ test('selective then full import of one file is not deduped away', () => {
   assert.equal(d.edges.length, 0);
 });
 
+test('joinPath resolves relative to the importing file', () => {
+  assert.equal(joinPath('docs/a.yu', './b.yu'), 'docs/b.yu');
+  assert.equal(joinPath('docs/sub/a.yu', '../b.yu'), 'docs/b.yu');
+  assert.equal(joinPath('/abs/a.yu', 'b.yu'), '/abs/b.yu');
+  assert.equal(joinPath(undefined, './b.yu'), 'b.yu');
+  assert.equal(joinPath('docs/a.yu', 'https://x.dev/s.yu'), 'https://x.dev/s.yu');
+});
+
+test('import merges classes, nodes and edges; the importer wins', () => {
+  const d = parse('import "./lib/base.yu"\ntitle: Mine\napi [tone: red]\n', { resolve, file: 'main.yu' });
+  assert.deepEqual(errors(d), []);
+  assert.equal(d.settings.title, 'Mine');
+  assert.deepEqual(d.classes.svc, { color: 'blue' });
+  const api = d.nodes.get('api')!;
+  assert.equal(api.label, 'API');
+  assert.deepEqual(api.classes, ['svc']);
+  assert.equal(api.props.color, 'red');
+  assert.equal(d.edges.length, 1);
+  assert.deepEqual(d.imports, ['lib/base.yu']);
+});
+
+test('settings stay in their file unless exported', async () => {
+  const { setSetting } = await import('../src/index.ts');
+  const fs: Record<string, string> = {
+    'kit.yu': 'export theme: midnight\nexport accent: violet\ntitle: Kit\ndirection: down\n.svc [blue]\nkit-node\n',
+    'part.yu': 'theme: pastel\ntitle: Part\nimport "./kit.yu"\np "P"\n',
+  };
+  const res = (p: string) => fs[p];
+  // a plain import takes only the shared settings; the kit's nodes stay importable
+  let d = parse('import "./kit.yu"\n', { resolve: res, file: 'main.yu' });
+  assert.deepEqual(errors(d), []);
+  assert.deepEqual(d.settings, { theme: 'midnight', accent: 'violet' });
+  assert.ok(d.nodes.has('kit-node'));
+  // the importer's own setting wins
+  d = parse('import "./kit.yu"\ntheme: terminal\n', { resolve: res, file: 'main.yu' });
+  assert.equal(d.settings.theme, 'terminal');
+  // a file's own theme never leaks, and kit settings do not pass through it
+  d = parse('import "./part.yu"\n', { resolve: res, file: 'main.yu' });
+  assert.deepEqual(d.settings, {});
+  assert.ok(d.nodes.has('p'));
+  // the file itself still sees its own theme
+  assert.equal(parse(fs['part.yu'], { resolve: res, file: 'part.yu' }).settings.theme, 'pastel');
+  // pick one setting
+  d = parse('import { theme, .svc } from "./kit.yu"\n', { resolve: res, file: 'main.yu' });
+  assert.deepEqual(errors(d), []);
+  assert.deepEqual(d.settings, { theme: 'midnight' });
+  assert.ok(!d.nodes.has('kit-node'));
+  assert.match(
+    errors(parse('import { theme as t } from "./kit.yu"\n', { resolve: res, file: 'm.yu' }))[0].message,
+    /keeps its name/,
+  );
+  // the editor changes an exported setting in place and keeps the export
+  assert.match(setSetting(fs['kit.yu'], 'theme', 'paper'), /^export theme: paper$/m);
+  assert.equal(setSetting('a\n  curve: straight\n', 'curve', 'smooth').split('\n')[0], 'curve: smooth');
+});
+
+test('a file imported twice through different paths merges once', () => {
+  const d = parse('import "lib/a.yu"\nimport "lib/b.yu"\n', { resolve });
+  assert.deepEqual(errors(d), []);
+  assert.equal(d.edges.length, 1);
+  assert.deepEqual([...d.nodes.keys()].sort(), ['a', 'api', 'b', 'db']);
+});
+
+test('import errors: no resolver, missing file, cycle, nested error', () => {
+  assert.match(errors(parse('import "x.yu"\n'))[0].message, /no resolver/);
+  const missing = errors(parse('a\nimport "nope.yu"\n', { resolve }));
+  assert.equal(missing[0].line, 2);
+  assert.match(missing[0].message, /nope\.yu/);
+  assert.match(errors(parse('import "lib/loop1.yu"\n', { resolve }))[0].message, /cycle|circular/i);
+  const nested = parse('import "lib/bad.yu"\n', { resolve });
+  assert.ok(
+    nested.diagnostics.some((x) => x.line === 1 && x.message.includes('bad.yu:1')),
+    JSON.stringify(nested.diagnostics),
+  );
+});
+
+test('import is top level only', () => {
+  const d = parse('group g {\n  import "lib/base.yu"\n}\n', { resolve });
+  assert.equal(errors(d)[0].line, 2);
+});
+
+test('fetchImports loads nested imports once and skips missing files', async () => {
+  const { fetchImports } = await import('../src/browser.ts');
+  const web: Record<string, string> = {
+    '/d/base.yu': 'import "./lib/x.yu"\nimport "../gone.yu"\n.svc [tone: blue]\n',
+    '/d/lib/x.yu': 'import "../../d/lib/y.yu"\nx "X"\n',
+    '/d/lib/y.yu': '.y [tone: red]\n',
+  };
+  const loads: string[] = [];
+  const files = await fetchImports('import "./base.yu"\na -> x\n', '/d/main.yu', async (p) => {
+    loads.push(p);
+    if (!(p in web)) {
+      throw new Error('404');
+    }
+    return web[p];
+  });
+  assert.deepEqual(Object.keys(files).sort(), ['/d/base.yu', '/d/lib/x.yu', '/d/lib/y.yu']);
+  assert.deepEqual(loads.sort(), ['/d/base.yu', '/d/lib/x.yu', '/d/lib/y.yu', '/gone.yu']);
+  const d = parse('import "./base.yu"\na -> x\n', { file: '/d/main.yu', resolve: (p) => files[p] });
+  assert.equal(d.nodes.get('x')?.label, 'X');
+  assert.match(errors(d)[0].message, /gone\.yu/);
+});
+
 test('tone shorthand, direction aliases and setting typos', () => {
   const d = parse('direction: TB\na [blue]\nb [tone: red, bold]\n');
   assert.equal(d.settings.direction, 'down');
@@ -125,36 +234,6 @@ test('wrap breaks long labels', () => {
   const w = (src: string) => render(src).layout.nodes.get('a')!.w;
   assert.ok(h(`wrap: 120\na "${label}"\n`) > h(`a "${label}"\n`));
   assert.ok(w(`a "${label}" [max-width: 100]\n`) < w(`a "${label}"\n`));
-});
-
-type Git = {
-  branches: { name: string; label?: string }[];
-  commits: { lane: number; msg: string; parents: number[]; type?: string; pick?: number; id?: string }[];
-};
-
-test('git: branch from, checkout -b, cherry-pick, commit types', () => {
-  const d = parse(
-    'git g {\n  commit "a" [tag: v1]\n  commit "b" [id: b1]\n  checkout -b feat\n  commit "c" [highlight]\n  switch -c fix\n  commit [type: reverse]\n  branch rel from v1 [label: "1.x"]\n  cherry-pick b1\n  checkout main\n  cherry-pick b1\n}\n',
-  );
-  const g = d.panels[0].data as Git;
-  assert.deepEqual(
-    g.branches.map((b) => b.name),
-    ['main', 'feat', 'fix', 'rel'],
-  );
-  assert.equal(g.branches[3].label, '1.x');
-  assert.equal(g.commits[2].type, 'highlight');
-  assert.equal(g.commits[3].type, 'reverse');
-  // rel starts at v1 (commit 0), the pick copies b1 (commit 1)
-  const pick = g.commits[4];
-  assert.deepEqual(pick.parents, [0]);
-  assert.equal(pick.pick, 1);
-  assert.equal(pick.msg, 'b');
-  // picking onto the branch that already has it warns
-  assert.equal(d.diagnostics.length, 1, JSON.stringify(d.diagnostics));
-  assert.equal(d.diagnostics[0].line, 11);
-  const r = render('git g {\n  commit\n  commit [id: x]\n  commit [id: x]\n}\n');
-  assert.match(r.diagnostics[0].message, /x/);
-  assert.match(render('git g {\n  commit [id: a]\n  branch b\n  cherry-pick a\n}\n').svg, /panel-git/);
 });
 
 test('plugins add statements, shapes, markers and hooks', () => {

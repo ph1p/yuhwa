@@ -243,3 +243,34 @@ test('sequence: Mermaid ->> and -->> read as -> and -->', () => {
   // editing the arrow replaces the alias whole
   assert.equal(set('m1', 'arrow', '..>', 'sequence s {\n  a ->> b: hi\n}\n'), 'sequence s {\n  a ..> b: hi\n}\n');
 });
+
+test('sequence: participants, lists, messages, notes', () => {
+  const d = parse(
+    'sequence s [numbered] {\n  actor u "User"\n  participant a, b\n  u -> a: hi\n  a --> u: ok\n  note a, b: both\n  --- part ---\n}\n',
+  );
+  assert.deepEqual(d.diagnostics, []);
+  const seq = d.panels[0].data as { parts: { id: string; actor: boolean }[]; steps: { kind: string }[] };
+  assert.deepEqual(
+    seq.parts.map((p) => p.id),
+    ['u', 'a', 'b'],
+  );
+  assert.equal(seq.parts[0].actor, true);
+  assert.deepEqual(
+    seq.steps.map((s) => s.kind),
+    ['msg', 'msg', 'note', 'divider'],
+  );
+});
+
+test('sequence: message props, lifelines and restyle keep the rest', () => {
+  const src =
+    'sequence s [lifeline: #ff0000, lifeline-style: dotted] {\n  a -> b: hi [green, width: 3, style: dotted, head: open]\n  b -> a: ok [x]\n}\n';
+  const r = render(src);
+  assert.deepEqual(r.diagnostics, []);
+  assert.match(r.svg, /<path d="M[^"]*V[^"]*" stroke="#ff0000"[^>]*stroke-dasharray="0\.1 /);
+  assert.match(r.svg, /stroke-width="3" stroke-dasharray="0\.3 /);
+  // an open head is a polyline, not a filled triangle
+  assert.match(r.svg, /<path d="M[^"]*L[^"]*L[^"]*" fill="none"/);
+  // a bracket that is not message props stays text
+  assert.match(r.svg, />ok \[x\]</);
+  assert.match(setPartTone(src, 's', 'm1', 'blue'), /hi \[blue, width: 3, style: dotted, head: open\]/);
+});

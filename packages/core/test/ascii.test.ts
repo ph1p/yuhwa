@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 import { renderText } from '../src/index.ts';
+import { runCli } from '../src/cli/index.ts';
 
 const lines = (s: string) => s.trimEnd().split('\n');
 
@@ -59,12 +58,7 @@ test('text: bad input still draws and reports diagnostics', () => {
 });
 
 test('cli: --text, --ascii and -o x.txt write text', () => {
-  const CLI = join(import.meta.dirname, '../src/cli/index.ts');
-  const run = (args: string[]) =>
-    spawnSync(process.execPath, ['--conditions=yuhwa-source', CLI, 'render', '-', ...args], {
-      input: 'a -> b\n',
-      encoding: 'utf8',
-    });
+  const run = (args: string[]) => runCli(['render', '-', ...args], { stdin: 'a -> b\n' });
   assert.match(run(['--text']).stdout, /──▶/);
   assert.match(run(['--ascii']).stdout, /-->/);
 });

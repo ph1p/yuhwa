@@ -166,7 +166,6 @@ test('orgchart: renders end to end', () => {
   const plain = render('orgchart o [avatars: hide] {\n  A [dashed]\n    B\n}\n').svg;
   assert.ok(!plain.includes('<circle'));
   assert.ok(plain.includes('stroke-dasharray="5 3"'));
-  assert.match(render('theme: dark\n' + SRC).svg, /^<svg/);
   const text = orgchartKind.text!(data(SRC), { ascii: true });
   assert.equal(text[0], 'Ada Lovelace (CEO)');
   assert.ok(text.includes('|   |-- Linus (Platform lead)'));

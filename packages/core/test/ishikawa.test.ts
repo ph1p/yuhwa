@@ -54,7 +54,6 @@ test('ishikawa: lines as shallow as the effect are categories', () => {
 test('ishikawa: renders end to end', () => {
   const r = render(SRC);
   assert.deepEqual(r.diagnostics, []);
-  assert.match(r.svg, /^<svg/);
   for (const s of ['Blurry photo', 'Process', 'Dirty lens', 'Too dark']) {
     assert.match(r.svg, new RegExp(s));
   }

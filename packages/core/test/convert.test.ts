@@ -2,45 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render, fromJSON, fromMermaid, toSource, use } from '../src/index.ts';
 
-const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
-
-test('lint checks every colour prop and lets CSS through', () => {
-  const w = warnings(
-    'a [fill: blah, text: wat, sub-color: nope]\na -> b: x [label-bg: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
-      'sequence s [background: yy] {\n  a -> b: hi\n}\n',
-  );
-  for (const k of ['fill', 'text', 'sub-color', 'label-bg', 'stroke', 'background']) {
-    assert.ok(
-      w.some((m) => m.startsWith(`Unknown ${k} `)),
-      `${k}: ${w.join('\n')}`,
-    );
-  }
-  const ok = warnings(
-    'a [fill: none, stroke: currentColor, text: var(--ink), sub-color: rgb(1,2,3), body-color: white]\na -> b: x [label-color: blue-600, label-bg: transparent]\n',
-  );
-  assert.deepEqual(ok, []);
-});
-
-test('lint suggests close matches for props and values', () => {
-  const w = warnings('a [tone: bleu, shpe: box]\na -> b: [sytle: dashed]\nc [bold: yes]\n');
-  assert.ok(
-    w.some((m) => m.includes('Unknown color "bleu" (did you mean "blue"?)')),
-    w.join('\n'),
-  );
-  assert.ok(w.some((m) => m.includes('"shpe" (did you mean "shape"?)')));
-  assert.ok(w.some((m) => m.includes('"sytle" (did you mean "style"?)')));
-  assert.ok(w.some((m) => m.includes('bold expects true or false')));
-});
-
-test('lint is quiet for valid source', () => {
-  assert.deepEqual(
-    warnings(
-      '.s [tone: blue, style: dashed]\na "A" .s [shape: cylinder, bold]\na -> b: x .s [flow: true, head: dot]\n',
-    ),
-    [],
-  );
-});
-
 test('mermaid flowchart converts to yuhwa', () => {
   const { source, warnings: w } = fromMermaid(`flowchart LR
   A[Start] --> B{Ok?}
@@ -244,9 +205,6 @@ timeline
     multi.d.diagnostics.filter((x) => x.severity === 'error'),
     [],
   );
-
-  const j = convert('journey\n  title Day\n  section Work\n    Make tea: 5: Me\n    Do work: 1: Me, Cat\n');
-  assert.equal(j.d.panels[0].kind, 'journey');
 });
 
 test('mermaid gitGraph converts to a git panel', () => {

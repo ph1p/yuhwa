@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, type PartEdit } from '../src/index.ts';
+import { editPart, parse, setPartTone, type PartEdit } from '../src/index.ts';
 import { timelineKind } from '../src/plugins/timeline.ts';
 
 const SRC = `timeline roadmap "Roadmap" {
@@ -80,4 +80,12 @@ test('timeline: removes an event with its details and adds one', () => {
   assert.equal(y.source, 'timeline roadmap {\n  2024: A\n  2025: New event\n}\n');
   assert.equal(ed({ op: 'add' }, 'timeline roadmap {\n}\n').source, 'timeline roadmap {\n  Next: New event\n}\n');
   assert.deepEqual(parse(r.source).diagnostics, []);
+});
+
+test('timeline recolour skips a line that only looks like an event before props come off', () => {
+  const src = 'timeline t {\n  a: [red]\n  b: Launch\n  c: Ship\n}\n';
+  const out = setPartTone(src, 't', 'b', 'green');
+  assert.match(out, /\n  a: \[red\]\n/);
+  assert.match(out, /\n  b \[green\]: Launch\n/);
+  assert.match(out, /\n  c: Ship\n/);
 });

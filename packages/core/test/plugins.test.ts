@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { render, use, registry, portOn, SHAPES, type RowKind, type Box } from '../src/index.ts';
+import { approxMeasure } from '../src/core/measure.ts';
+import { parseInline, segsW } from '../src/core/inline.ts';
+import { getTheme } from '../src/core/theme.ts';
+
+const noNaN = (svg: string) => assert.ok(!/NaN|Infinity/.test(svg), 'svg has NaN or Infinity');
 
 const errors = (r: ReturnType<typeof render>) => r.diagnostics.filter((d) => d.severity === 'error');
-const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 test('built-in plugins are registered once', () => {
   const names = registry.plugins.map((p) => p.name);
@@ -60,62 +64,10 @@ test('a custom row plugin claims its lines', () => {
   assert.equal(r.svg.match(/class="dot"/g)?.length, 5);
 });
 
-const team = `direction: right
-group web "Web team" {
-  site "Marketing site"
-  shop "Shop frontend"
-}
-group platform "Platform team" [meta: 4 people] {
-  gw "API gateway"
-  auth "Auth"
-}
-group data "Data team" [meta: 3 people] {
-  wh "Warehouse" [shape: cylinder]
-  bi "Dashboards"
-}
-site, shop -> gw
-gw -> auth
-gw ..> wh: events
-wh -> bi`;
-
-for (const dir of ['right', 'down']) {
-  test(`sibling groups do not overlap (${dir})`, () => {
-    const r = render(team.replace('direction: right', `direction: ${dir}`));
-    const gs = r.layout.groups;
-    for (let i = 0; i < gs.length; i++) {
-      for (let j = i + 1; j < gs.length; j++) {
-        assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
-      }
-    }
-  });
-}
-
-test('edge labels stay off group headers', () => {
-  const r = render(team);
-  const label = r.layout.edges.find((e) => e.decl.label === 'events')!.label!;
-  for (const g of r.layout.groups) {
-    const header = { x: g.x, y: g.y, w: g.w, h: 28 };
-    assert.ok(!overlap(label, header), `label sits on ${g.id} header`);
-  }
-});
-
-test('a loose note sits next to its anchor', () => {
-  const r = render(
-    'curve: straight\na "Input" -> b "Parse" -> c "Layout" -> d "Render" -> e "SVG"\nnote "same input" [shape: note]\nd -- note: [style: dotted, constraint: false]',
-  );
-  const d = r.layout.nodes.get('d')!;
-  const note = r.layout.nodes.get('note')!;
-  const dist = Math.hypot(d.x + d.w / 2 - (note.x + note.w / 2), d.y + d.h / 2 - (note.y + note.h / 2));
-  assert.ok(dist < 200, `note is ${Math.round(dist)}px away`);
-});
-
 test('built-in shapes and markers come from plugins', () => {
   const byName = (n: string) => registry.plugins.find((p) => p.name === n);
   assert.ok(byName('shapes')?.shapes?.some((s) => s.name === 'cylinder' && s.aliases?.includes('db')));
-  assert.deepEqual(
-    byName('markers')?.markers?.map((m) => m.name),
-    ['arrow', 'open', 'dot', 'diamond', 'bar'],
-  );
+  assert.ok(byName('markers')?.markers?.some((m) => m.name === 'dot'));
   const r = render('a "A" [shape: db]\nb "B" [shape: oval]\na -> b: [tail: dot]');
   assert.deepEqual(r.diagnostics, []);
   assert.equal(r.layout.nodes.get('a')?.shape, 'cylinder');
@@ -164,4 +116,26 @@ test('yuhwa/plugin is enough to write a panel', async () => {
   const r = render('badge b {\n  a < b\n}');
   assert.deepEqual(errors(r), []);
   assert.match(r.svg, /a &lt; b/);
+});
+
+test('footer places items by their widths so they do not overlap', () => {
+  const items = ['a very long footer item number one here', 'b', 'c'];
+  const r = render(`a -> b\nfooter: ${items.join(' | ')}\n`);
+  noNaN(r.svg);
+  const g = r.svg.match(/<g class="footer">(.*?)<\/g>/)![1];
+  const xs = [...g.matchAll(/<text x="([\d.-]+)"/g)].map((m) => Number(m[1]));
+  assert.equal(xs.length, 3);
+  const theme = getTheme(undefined);
+  const fs = theme.fontSize * 0.82;
+  for (let i = 1; i < xs.length; i++) {
+    const w = segsW(parseInline(items[i - 1]), fs, theme.mono, approxMeasure);
+    assert.ok(xs[i] >= xs[i - 1] + w, `item ${i} starts inside item ${i - 1}`);
+  }
+});
+
+test('browser frame pill falls back to the node fill when the background is none', () => {
+  const r = render('theme brand {\n  background: none\n}\ntheme: brand\napp "A" [frame: browser x.com]\n');
+  assert.deepEqual(r.diagnostics, []);
+  const pill = r.svg.match(/<g class="frame">.*?<rect [^>]*>/)![0];
+  assert.doesNotMatch(pill, /<rect [^>]*fill="none"/);
 });

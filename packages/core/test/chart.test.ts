@@ -2,6 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, writePanelDrag } from '../src/index.ts';
 import { chartKind } from '../src/plugins/chart.ts';
+import { charts } from '../src/plugins/charts.ts';
+import { approxMeasure } from '../src/core/measure.ts';
+import { getTheme } from '../src/core/theme.ts';
+import type { PanelCtx, RowPaint } from '../src/core/plugin.ts';
+
+const noNaN = (svg: string) => assert.ok(!/NaN|Infinity/.test(svg), 'svg has NaN or Infinity');
+
+const ctxOf = (offsets: PanelCtx['offsets'] = {}): PanelCtx => ({
+  theme: getTheme('paper'),
+  measure: approxMeasure,
+  fs: 14,
+  props: {},
+  offsets,
+});
 
 const BAR = `chart c "Traffic" [type: donut, unit: %] {
   EU: 46
@@ -200,4 +214,53 @@ test('chart: a waterfall total follows the changes dragged before it', () => {
   const after = render(src + 'layout {\n  w:i2 ' + -(h.y - handlesOf(src).get('i1')!.y) + '\n}\n').svg;
   assert.doesNotMatch(after, />15</);
   assert.deepEqual(drag(src, 'i2', { x: 0, y: 0 }), ['a: 10', 'b: 5', 't: =']);
+});
+
+test('chart warns about values too large to draw instead of drawing NaN', () => {
+  const big = '9'.repeat(320);
+  for (const type of ['bar', 'column', 'line', 'pie', 'donut']) {
+    const r = render(`chart c [type: ${type}] {\n  a: ${big}\n  b: 3\n}\n`);
+    noNaN(r.svg);
+    assert.ok(
+      r.diagnostics.some((d) => d.severity === 'warning' && /too large/.test(d.message)),
+      type,
+    );
+  }
+});
+
+test('spark survives values whose range overflows and draws a single value', () => {
+  let r = render('c "C" {\n  spark: -1e308 1e308 0\n}\n');
+  noNaN(r.svg);
+  assert.match(r.svg, /fill="none" stroke=/);
+  r = render('c "C" {\n  spark: 5\n}\n');
+  noNaN(r.svg);
+  assert.match(r.svg, /<path d="M[\d.,]+L[\d.,]+" fill="none"/);
+});
+
+test('chart and card rows take 200k values without overflowing the stack', () => {
+  const n = 200_000;
+  const values = Array.from({ length: n }, (_, i) => i % 97);
+  const data = { type: 'column' as const, items: values.map((value, i) => ({ label: `i${i}`, value, line: i })) };
+  const ctx = ctxOf();
+  const m = chartKind.measure(data, ctx);
+  assert.ok(Number.isFinite(m.w) && Number.isFinite(m.h));
+  assert.ok(chartKind.render(data, { x: 0, y: 0, ...m }, ctx).length > 0);
+  const paint = { fs: 14, theme: getTheme('paper') } as unknown as RowPaint;
+  for (const kind of charts.rows!.filter((k) => k.kind === 'bars' || k.kind === 'spark')) {
+    const row = kind.parse(`${kind.kind}: ${values.join(' ')}`, undefined)!;
+    assert.ok(kind.render(row, { x: 0, y: 0, w: 400, h: 40 }, paint).length > 0);
+  }
+});
+
+test('bar chart measure covers the last bar when dragged to its tightest pitch', () => {
+  const data = chartKind.parse(['a: 1', 'b: 2', 'c: 3', 'd: 4'], {}, () => {});
+  for (const y of [-1000, 0, 120]) {
+    const ctx = ctxOf({ size: { x: 0, y } });
+    const m = chartKind.measure(data, ctx);
+    const svg = chartKind.render(data, { x: 0, y: 0, ...m }, ctx);
+    const bottoms = [...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="([\d.-]+)"/g)].map(
+      (r) => Number(r[1]) + Number(r[2]),
+    );
+    assert.ok(Math.max(...bottoms) <= m.h + 0.01, `y ${y}: bars end at ${Math.max(...bottoms)} past ${m.h}`);
+  }
 });

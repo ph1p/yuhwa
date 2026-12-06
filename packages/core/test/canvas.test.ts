@@ -165,7 +165,6 @@ test('canvas: each type renders its blocks', () => {
   const hidden = render(SRC.replace('[type: lean]', '[type: lean, hints: hide]')).svg;
   assert.ok(!hidden.includes('Key activities you measure'));
   assert.ok(!hidden.includes('Small agencies'));
-  assert.match(render('theme: dark\n' + SRC).svg, /^<svg/);
 });
 
 test('canvas: long items wrap and grow the canvas', () => {

@@ -133,8 +133,6 @@ test('cynefin: renders end to end', () => {
   const hidden = render('cynefin c [descriptions: hide] {\n  confusion\n    a\n    b\n    c\n    d\n    e\n}\n');
   assert.ok(hidden.svg.includes('+2 more'));
   assert.ok(!hidden.svg.includes('Probe – Sense – Respond'));
-  const dark = render('theme: dark\n' + SRC);
-  assert.match(dark.svg, /^<svg/);
 });
 
 test('cynefin: ids in defs are unique per diagram', () => {

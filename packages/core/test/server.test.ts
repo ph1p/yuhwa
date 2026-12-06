@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeSource, decodeSource } from '../src/cli/server.ts';
+import { request } from 'node:http';
+import { encodeSource, decodeSource, serve } from '../src/cli/server.ts';
+import { use, unuse } from '../src/index.ts';
 
 async function withServer(run: (base: string) => Promise<void>): Promise<void> {
-  const { serve } = await import('../src/cli/server.ts');
   const server = serve(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   const { port } = server.address() as { port: number };
@@ -131,4 +132,35 @@ test('the home page escapes the Host header', async () => {
   handler({ method: 'GET', url: '/', headers: { host: 'x"><script>alert(1)</script>' } } as never, res as never);
   assert.doesNotMatch(html, /<script>alert/);
   assert.match(html, /&#60;script&#62;/);
+});
+
+test('the render service answers a POST whose render throws, and keeps running', async () => {
+  use({
+    name: 't-crash',
+    postRender: () => {
+      throw new Error('boom');
+    },
+  });
+  const server = serve(0, '127.0.0.1');
+  await new Promise((ok) => server.once('listening', ok));
+  const { port } = server.address() as { port: number };
+  const post = (body: string) =>
+    new Promise<number>((ok, fail) => {
+      const req = request({ port, host: '127.0.0.1', method: 'POST', path: '/svg' }, (res) => {
+        res.resume();
+        res.on('end', () => ok(res.statusCode ?? 0));
+      });
+      req.on('error', fail);
+      req.end(body);
+    });
+  const stderr = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    assert.equal(await post('a -> b'), 200);
+    assert.equal(await post('a -> b'), 200);
+  } finally {
+    process.stderr.write = stderr;
+    server.close();
+    unuse('t-crash');
+  }
 });

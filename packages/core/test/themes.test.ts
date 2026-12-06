@@ -10,18 +10,38 @@ import {
   themeNames,
   THEME_KEYS,
   THEMES,
+  THEME_NAMES,
+  SCHEMES,
   fontStack,
 } from '../src/index.ts';
 
 const warnings = (src: string, opts = {}) => render(src, opts).diagnostics.map((d) => `${d.severity}: ${d.message}`);
 
-test('built-in themes all render without diagnostics', () => {
+test('every theme renders the graph and panels without errors, on its own background', () => {
   use(themes);
-  for (const name of ['paper', 'midnight', 'sepia', 'frost', 'contrast', 'ocean', 'ember', 'dusk']) {
-    assert.ok(THEMES[name], name);
-    const r = render(`theme: ${name}\na [blue] -> b: go\ngroup g { c }\n`);
-    assert.deepEqual(r.diagnostics, [], name);
-    assert.ok(r.svg.includes(THEMES[name].background === 'none' ? '<svg' : THEMES[name].background), name);
+  const src = [
+    'a [blue] -> b: go',
+    'group g {\n  c\n}',
+    'b -> c',
+    'sequence s {\n  a -> b: hi\n  b --> a: ok\n}',
+    'chart load [type: column] {\n  mon: 3\n  tue: 5\n}',
+    'timeline t {\n  2025: beta\n  2026: launch\n}',
+  ].join('\n');
+  assert.ok(THEME_NAMES.length > 8);
+  for (const name of THEME_NAMES) {
+    const r = render(src, { theme: name });
+    assert.deepEqual(
+      r.diagnostics.filter((d) => d.severity === 'error'),
+      [],
+      name,
+    );
+    assert.ok(!/NaN|undefined/.test(r.svg), name);
+    // a light/dark pair draws both of its themes
+    const drawn = SCHEMES[name] ? [SCHEMES[name].light, SCHEMES[name].dark] : [name];
+    for (const t of drawn) {
+      const bg = THEMES[t].background;
+      assert.ok(bg === 'none' || r.svg.includes(bg), `${name}: background ${bg} of ${t} missing`);
+    }
   }
   assert.equal(THEMES.ocean.dark, true);
   assert.equal(THEMES.sepia.dark, false);

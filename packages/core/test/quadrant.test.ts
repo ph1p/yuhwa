@@ -72,7 +72,6 @@ test('quadrant: parts and restyle', () => {
 test('quadrant: renders end to end and drags points', () => {
   const r = render(SRC + 'layout {\n  prio:search 12 -8\n  prio:size 40 40\n}\n');
   assert.equal(r.diagnostics.filter((x) => x.severity === 'error').length, 0);
-  assert.match(r.svg, /^<svg/);
   assert.match(r.svg, /Quick wins/);
   assert.match(r.svg, /Billing/);
 });

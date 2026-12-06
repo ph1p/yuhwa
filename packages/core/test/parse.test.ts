@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/index.ts';
 
+const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
+
 test('nodes, labels, props and classes', () => {
   const d = parse(`.svc [tone: blue]\napi "API" .svc [shape: hexagon, sub: "v2"]\n`);
   const n = d.nodes.get('api')!;
@@ -282,4 +284,41 @@ test('habits from other tools get a fix: Graphviz attributes, # comments, one-li
   assert.match(msg('a "A" # note\n')[0], /Comments start with "\/\/"/);
   assert.match(msg('group g { a "API" }\n')[0], /one-line group lists ids only/);
   assert.deepEqual(msg('group g { a, b }\n'), []);
+});
+
+test('lint checks every colour prop and lets CSS through', () => {
+  const w = warnings(
+    'a [fill: blah, text: wat, sub-color: nope]\na -> b: x [label-bg: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
+      'sequence s [background: yy] {\n  a -> b: hi\n}\n',
+  );
+  for (const k of ['fill', 'text', 'sub-color', 'label-bg', 'stroke', 'background']) {
+    assert.ok(
+      w.some((m) => m.startsWith(`Unknown ${k} `)),
+      `${k}: ${w.join('\n')}`,
+    );
+  }
+  const ok = warnings(
+    'a [fill: none, stroke: currentColor, text: var(--ink), sub-color: rgb(1,2,3), body-color: white]\na -> b: x [label-color: blue-600, label-bg: transparent]\n',
+  );
+  assert.deepEqual(ok, []);
+});
+
+test('lint suggests close matches for props and values', () => {
+  const w = warnings('a [tone: bleu, shpe: box]\na -> b: [sytle: dashed]\nc [bold: yes]\n');
+  assert.ok(
+    w.some((m) => m.includes('Unknown color "bleu" (did you mean "blue"?)')),
+    w.join('\n'),
+  );
+  assert.ok(w.some((m) => m.includes('"shpe" (did you mean "shape"?)')));
+  assert.ok(w.some((m) => m.includes('"sytle" (did you mean "style"?)')));
+  assert.ok(w.some((m) => m.includes('bold expects true or false')));
+});
+
+test('lint is quiet for valid source', () => {
+  assert.deepEqual(
+    warnings(
+      '.s [tone: blue, style: dashed]\na "A" .s [shape: cylinder, bold]\na -> b: x .s [flow: true, head: dot]\n',
+    ),
+    [],
+  );
 });

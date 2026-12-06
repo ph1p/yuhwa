@@ -46,13 +46,6 @@ test('render is deterministic and well-formed', () => {
   assert.ok(!/NaN|undefined/.test(a));
 });
 
-test('every theme renders', () => {
-  for (const theme of ['paper', 'midnight', 'blueprint', 'mono', 'pastel']) {
-    const svg = render('a -> b', { theme }).svg;
-    assert.ok(!/NaN|undefined/.test(svg), theme);
-  }
-});
-
 test('diagram settings override the theme', () => {
   const L = layout(parse('background: amber-50\ngrid: true\nfont: Georgia\nshadow: off\na -> b'));
   assert.equal(L.theme.background, '#fffbeb');
@@ -357,4 +350,53 @@ layout {
   assert.equal(a.y, 0);
   assert.equal(b.y, a.y + a.h + 40);
   assert.equal(c.y, b.y + b.h + 40);
+});
+
+const team = `direction: right
+group web "Web team" {
+  site "Marketing site"
+  shop "Shop frontend"
+}
+group platform "Platform team" [meta: 4 people] {
+  gw "API gateway"
+  auth "Auth"
+}
+group data "Data team" [meta: 3 people] {
+  wh "Warehouse" [shape: cylinder]
+  bi "Dashboards"
+}
+site, shop -> gw
+gw -> auth
+gw ..> wh: events
+wh -> bi`;
+
+for (const dir of ['right', 'down']) {
+  test(`sibling groups do not overlap (${dir})`, () => {
+    const r = render(team.replace('direction: right', `direction: ${dir}`));
+    const gs = r.layout.groups;
+    for (let i = 0; i < gs.length; i++) {
+      for (let j = i + 1; j < gs.length; j++) {
+        assert.ok(!overlap(gs[i], gs[j]), `${gs[i].id} overlaps ${gs[j].id}`);
+      }
+    }
+  });
+}
+
+test('edge labels stay off group headers', () => {
+  const r = render(team);
+  const label = r.layout.edges.find((e) => e.decl.label === 'events')!.label!;
+  for (const g of r.layout.groups) {
+    const header = { x: g.x, y: g.y, w: g.w, h: 28 };
+    assert.ok(!overlap(label, header), `label sits on ${g.id} header`);
+  }
+});
+
+test('a loose note sits next to its anchor', () => {
+  const r = render(
+    'curve: straight\na "Input" -> b "Parse" -> c "Layout" -> d "Render" -> e "SVG"\nnote "same input" [shape: note]\nd -- note: [style: dotted, constraint: false]',
+  );
+  const d = r.layout.nodes.get('d')!;
+  const note = r.layout.nodes.get('note')!;
+  const dist = Math.hypot(d.x + d.w / 2 - (note.x + note.w / 2), d.y + d.h / 2 - (note.y + note.h / 2));
+  assert.ok(dist < 200, `note is ${Math.round(dist)}px away`);
 });
