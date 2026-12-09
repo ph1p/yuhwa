@@ -136,7 +136,7 @@ export function themeStmt(p: Parser, t: Tok[], li: number): void {
   const props: Props = {};
   let k = 2;
   if (t[k]?.kind === 'props') {
-    for (const [key, v] of Object.entries(parseProps(t[k].value))) {
+    for (const [key, v] of Object.entries(parseProps(t[k].value, false))) {
       themeProp(p, props, key, v, li);
     }
     k++;

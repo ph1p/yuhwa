@@ -36,6 +36,8 @@ export interface ServiceOptions {
   resolve?: (path: string) => string | undefined;
   /** Paths of the `.yu` files an import may name, for completing import paths. */
   files?: () => string[];
+  /** Path of the kit a file shares (see `Options.kit`), such as the nearest `yuhwa.kit.yu`. */
+  kit?: (file: string | undefined) => string | undefined;
 }
 
 /** Where a definition lives: `file` is set when it is another file than the one asked about. */
@@ -69,7 +71,7 @@ export class YuhwaService {
     if (hit) {
       return hit;
     }
-    const a = analyze(text, file, this.opts.resolve);
+    const a = analyze(text, file, this.opts.resolve, this.opts.kit?.(file));
     if (this.cache.size > 16) {
       this.cache.delete(this.cache.keys().next().value!);
     }

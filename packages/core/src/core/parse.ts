@@ -14,14 +14,14 @@ import { SCOPE, componentLine, defBodyLine, substitute } from './components.ts';
 import { classStmt, edgeStmt, groupStmt, nodeStmt, settingStmt } from './declare.ts';
 import { finish } from './finish.ts';
 import { HASH_COMMENT, foreignHint, unknownPanelHint } from './foreign.ts';
-import { exportStmt, importStmt } from './imports.ts';
+import { applyGlobals, exportStmt, importStmt, loadGlobals, useThemeFile } from './imports.ts';
 import { type ParseOptions, type Parser, emptyDiagram } from './state.ts';
 
 // the parser's public surface keeps its old home
 export { type ParseOptions } from './state.ts';
 export { KNOWN_SETTINGS, SETTING_HELP, SETTING_VALUES, STATEMENT_KEYWORDS } from './settings.ts';
 export { PANELS, STATEMENTS } from './registry.ts';
-export { isYuhwaPath, joinPath } from './path.ts';
+export { isYuhwaPath, joinPath, KIT_FILE, nearestKit } from './path.ts';
 
 export function parse(source: string, opts: ParseOptions = {}): Diagram {
   const d = emptyDiagram();
@@ -57,8 +57,20 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     parse,
   };
   SCOPE.set(p.defs, p.defs);
+  const globals = opts.globals ?? loadGlobals(p);
+  if (globals) {
+    p.opts = { ...opts, globals };
+    // settings belong to the diagram being drawn, not to the files it imports
+    applyGlobals(p, globals, !opts.globals);
+  }
+  // `--theme ./brand.yu`: read first, so the file's own themes may build on it
+  const forced = opts.themeFile ? useThemeFile(p, opts.themeFile, 0) : undefined;
   for (let li = 0; li < p.lines.length; li++) {
     step(p, p.lines[li], li);
+  }
+  if (forced) {
+    d.settings.theme = forced;
+    p.themeLine = undefined;
   }
   closeUnclosed(p);
   finish(p);

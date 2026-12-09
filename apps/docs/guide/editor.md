@@ -41,6 +41,18 @@ import "./shared.yu"
 web "Web" .svc -> api
 ```
 
+### The kit
+
+**Kit** in the toolbar opens `yuhwa.kit.yu`, and starts one when there is
+none. What it defines, themes, classes, variables, components and settings,
+applies to every tab in its folder and below, with no `import`; see
+[One kit for every diagram](./themes#one-kit-for-every-diagram).
+
+**Customize…** at the end of the theme menu copies the current theme into the
+kit as a `theme` block with every key, built-in themes included. Change a key
+there and every diagram that uses the theme follows. `yuhwa edit` opens the
+kit nearest to the file as a tab and saves it back.
+
 ## Insert
 
 The **Add** menu inserts a ready block with a free id: sequence, timeline,

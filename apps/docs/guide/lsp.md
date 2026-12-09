@@ -374,6 +374,11 @@ clients and the log file. Helix: `hx --health yuhwa`, then `:log-open`.
 importing file and must end in `.yu`. An open, unsaved file wins over the
 copy on disk.
 
+**A kit variable or component is unknown.** The server reads the nearest
+[`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram), from the file's folder
+up to the repository root. A kit in a parent folder of the repository is not
+found.
+
 ## In the browser
 
 The server also runs in a Web Worker, with a small client for the page. This is
@@ -386,6 +391,8 @@ import { startWorkerServer } from 'yuhwa/lsp/browser';
 startWorkerServer({
   // optional: source of an imported file that is not open
   readFile: (path) => undefined,
+  // optional: the kit a file shares, such as '/project/yuhwa.kit.yu'
+  kit: (file) => undefined,
 });
 ```
 

@@ -172,7 +172,7 @@ function fromData(args: FromArgs, read: (file: string) => string): ConvertResult
   }
   const columns: Partial<Record<Role, string>> = {};
   for (const pair of [args.col ?? []].flat()) {
-    const [role, header] = String(pair).split(/=(.*)/s);
+    const [role, header] = keyValue(pair) ?? [];
     if (!TABLE_ROLES.includes(role as Role) || !header) {
       throw new Error(`from data: --col takes role=Column, with role one of ${TABLE_ROLES.join(', ')}`);
     }
@@ -265,17 +265,23 @@ function fromDeps(args: FromArgs): ConvertResult {
  * header again: `--set direction=left` turns a git panel, `--set theme=paper`
  * themes the whole page.
  */
+/** a `key=value` flag argument, trimmed; undefined without `=` or a key */
+export function keyValue(pair: unknown): [string, string] | undefined {
+  const [key, value] = String(pair).split(/=(.*)/s);
+  return key.trim() && value !== undefined ? [key.trim(), value.trim()] : undefined;
+}
+
 export function applyOptions(source: string, args: FromArgs): string {
   const pairs: [string, string][] = [];
   if (str(args.direction)) {
     pairs.push(['direction', str(args.direction)!]);
   }
   for (const pair of [args.set ?? []].flat()) {
-    const [key, value] = String(pair).split(/=(.*)/s);
-    if (!key || value === undefined) {
+    const option = keyValue(pair);
+    if (!option) {
       throw new Error(`from: --set takes key=value, got "${pair}"`);
     }
-    pairs.push([key.trim(), value.trim()]);
+    pairs.push(option);
   }
   let out = source;
   for (const [key, value] of pairs) {

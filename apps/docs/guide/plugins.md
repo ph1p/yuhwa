@@ -158,22 +158,23 @@ render('x "Rating" {\n  dots: 3/5\n}');
 
 A plugin can provide any of these:
 
-| field                         | what it is                                                                    |
-| ----------------------------- | ----------------------------------------------------------------------------- |
-| `themes`                      | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text` |
-| `rows`                        | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it  |
-| `frames`                      | chrome for the `frame` prop: `inset` reserves space, `render` draws it        |
-| `panels`                      | whole diagram types next to the graph, see below                              |
-| `decorations`                 | strips around the diagram, switched on by a setting                           |
-| `settings`                    | extra settings accepted without a warning                                     |
-| `props`                       | extra `node`, `edge` and `group` props accepted without a warning             |
-| `enums` / `bools` / `numbers` | value checks for those props                                                  |
-| `statements`                  | new top-level keywords, like `service api "API"`                              |
-| `shapes`                      | new node shapes for the `shape` prop                                          |
-| `markers`                     | new edge ends for `head` and `tail`                                           |
-| `transform(d)`                | change the parsed diagram before layout                                       |
-| `afterLayout(L, d)`           | move or resize things after automatic layout                                  |
-| `postRender(svg, d, L)`       | return a changed SVG string                                                   |
+| field                         | what it is                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `themes`                      | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text`                                |
+| `schemes`                     | light/dark pairs by name, `{ brand: { light: 'day', dark: 'night' } }`, selectable with `theme:` like `auto` |
+| `rows`                        | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it                                 |
+| `frames`                      | chrome for the `frame` prop: `inset` reserves space, `render` draws it                                       |
+| `panels`                      | whole diagram types next to the graph, see below                                                             |
+| `decorations`                 | strips around the diagram, switched on by a setting                                                          |
+| `settings`                    | extra settings accepted without a warning                                                                    |
+| `props`                       | extra `node`, `edge` and `group` props accepted without a warning                                            |
+| `enums` / `bools` / `numbers` | value checks for those props                                                                                 |
+| `statements`                  | new top-level keywords, like `service api "API"`                                                             |
+| `shapes`                      | new node shapes for the `shape` prop                                                                         |
+| `markers`                     | new edge ends for `head` and `tail`                                                                          |
+| `transform(d)`                | change the parsed diagram before layout                                                                      |
+| `afterLayout(L, d)`           | move or resize things after automatic layout                                                                 |
+| `postRender(svg, d, L)`       | return a changed SVG string                                                                                  |
 
 Row `parse` gets every trimmed body line in order. Return a row object to claim
 the line, `true` when you merged it into the previous row (as tables do), or

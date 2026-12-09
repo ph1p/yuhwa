@@ -1,7 +1,19 @@
 /** Declarations: nodes, edges, groups, classes and `key: value` lines (settings or props). */
 import { didYouMean, EDGE_PROPS, GROUP_PROPS, NODE_PROPS } from './lint.ts';
 import type { GroupDecl, Props, SourceRef } from './types.ts';
-import { type Tok, KEYED_TAIL_RE, addNodeProps, nodeProps, parseProps, propKey, quote, unescape } from './lex.ts';
+import {
+  type Tok,
+  KEYED_TAIL_RE,
+  addNodeProps,
+  nodeProps,
+  parseProps,
+  propKey,
+  quote,
+  splitTrailingProps,
+  unescape,
+} from './lex.ts';
+import { useThemeFile } from './imports.ts';
+import { themeFilePath } from './path.ts';
 import { DIRECTION_ALIASES, KNOWN_SETTINGS, SETTING_NAMES, SETTING_VALUES } from './settings.ts';
 import { parseEdgeStatement } from './statements.ts';
 import { type Ctx, type Parser, currentGroup, indentOf, relabel, touchNode, useClass } from './state.ts';
@@ -162,6 +174,19 @@ export function settingStmt(p: Parser, t: Tok[], raw: string, li: number, codeEn
   }
   if (key === 'direction') {
     value = DIRECTION_ALIASES[value.toLowerCase()] ?? value;
+  }
+  if (key === 'theme') {
+    // `theme: auto [accent: violet]` tweaks the theme it names, for this file
+    const [name, props] = splitTrailingProps(value, undefined, false);
+    if (name !== value) {
+      value = name;
+      p.themeTweak = { props, li };
+    }
+  }
+  const themeFile = key === 'theme' ? themeFilePath(value) : undefined;
+  if (themeFile) {
+    // `theme: ./brand` (or ./brand.yu) uses the theme that file defines
+    value = useThemeFile(p, themeFile, li) ?? value;
   }
   if (key === 'theme') {
     // checked at the end: the file may define it further down

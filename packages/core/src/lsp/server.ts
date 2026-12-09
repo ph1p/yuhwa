@@ -19,6 +19,7 @@ import {
 import { YuhwaService, SEMANTIC_LEGEND } from './service.ts';
 import { applyChange } from './format.ts';
 import { isMarkdown } from '../markdown.ts';
+import { nearestKit } from '../core/path.ts';
 
 export interface ServerOptions {
   /** Source of a file that is not open in the editor, for imports; undefined when missing. */
@@ -27,6 +28,11 @@ export interface ServerOptions {
   toPath?: (uri: string) => string;
   /** URI of a path, the reverse of `toPath`. */
   toUri?: (path: string) => string;
+  /**
+   * Path of the kit a file shares, such as the nearest `yuhwa.kit.yu`; see `ServiceOptions.kit`.
+   * Default: the nearest `yuhwa.kit.yu` among the open documents.
+   */
+  kit?: (file: string | undefined) => string | undefined;
 }
 
 const REQUEST_FAILED = -32803;
@@ -50,6 +56,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   const service = new YuhwaService({
     resolve: (p) => docs.get(p) ?? opts.readFile?.(p),
     files: () => [...docs.keys()],
+    kit: opts.kit ?? ((file) => nearestKit(file, (path) => docs.has(path))),
   });
 
   const pages = new Map<string, string>(); // path → text of open Markdown documents

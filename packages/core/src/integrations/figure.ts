@@ -7,7 +7,8 @@
  * sites strip the SVG's `<style>`, MDX cannot take raw HTML, and diagram text
  * stays out of the site search index.
  */
-import { render, type Options, type Result } from '../index.ts';
+import { render, getScheme, type Options, type Result } from '../index.ts';
+import { themeFilePath } from '../core/path.ts';
 import type { Diagnostic } from '../core/types.ts';
 import { zoomScript } from './zoom-script.ts';
 import { zoomHeight } from '../zoom.ts';
@@ -207,16 +208,25 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     ...rest
   } = opts;
   const base: Options = { ...rest, file: at.diagram ?? at.file };
-  const light = render(source, { ...base, theme });
+  // two images: each draws one side of a light/dark pair; one image adapts by itself
+  const light = render(source, { ...base, theme, scheme: darkTheme ? 'light' : undefined });
   const errors = light.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length && strict) {
     throw new Error(errorMessage(errors, at));
   }
 
   const alt = light.diagram.settings.title ?? 'diagram';
-  // a block with its own theme looks the same in both colour schemes
-  const dark =
-    darkTheme && !('theme' in light.diagram.settings) ? render(source, { ...base, theme: darkTheme }) : undefined;
+  // a theme that is a light/dark pair draws its dark side; a block with its own
+  // plain theme looks the same in both colour schemes
+  const named = theme && !themeFilePath(theme) ? theme : light.diagram.settings.theme;
+  const pair = getScheme(named, light.diagram.themes);
+  const dark = !darkTheme
+    ? undefined
+    : pair
+      ? render(source, { ...base, theme, scheme: 'dark' })
+      : !('theme' in light.diagram.settings)
+        ? render(source, { ...base, theme: darkTheme })
+        : undefined;
 
   const children: HastElement['children'] = [];
   const asPng = output === 'png';

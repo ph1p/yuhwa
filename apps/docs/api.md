@@ -58,7 +58,7 @@ JSON object. `render` reports invalid input through `diagnostics`.
 
 ```ts
 interface Options {
-  theme?: string; // overrides the theme: setting
+  theme?: string; // overrides the theme: setting; a theme name or a .yu theme file (read with resolve)
   measure?: Measure; // text width function, see below
   measureFor?: (theme: Theme) => Measure; // builds a measure from the resolved theme
   idPrefix?: string; // prefix for ids inside the SVG
@@ -68,7 +68,9 @@ interface Options {
   snapGrid?: number; // draw a grid dot every n units
   resolve?: (path: string) => string | undefined; // reads import "..." targets
   file?: string; // path of this source; imports resolve against it
-  scheme?: 'light' | 'dark'; // draw one side of `auto` (and of no theme) instead of both
+  kit?: string | string[]; // kit files (read with resolve) whose themes, settings, classes, variables and components every diagram shares
+  vars?: Record<string, string>; // global variables: { env: 'prod' } for $env; the file's own definitions win
+  scheme?: 'light' | 'dark'; // draw one side of `auto`, of a light/dark pair (and of no theme) instead of both
 }
 
 interface Result {
@@ -386,7 +388,12 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 | `themeNames(custom?)`                              | built-in names plus the given custom ones                                              |
 | `PLAIN_THEMES`, `plainThemeNames(custom?)`         | the same without the light/dark pairs (`auto`): what `base:` takes                     |
 | `SCHEMES`, `getScheme(name, custom?)`              | the light/dark pairs (`auto`: `paper` and `midnight`) and a name's pair, if it has one |
+| `registerScheme(name, { light, dark })`            | adds a light/dark pair, selectable with `theme:` like `auto`                           |
+| `pairOf(props)`                                    | the pair a theme block's keys make (`light:`, or `dark:` naming a theme), if any       |
 | `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                      |
+| `themeKeys(theme)`                                 | a `Theme` as the flat keys a `theme` block takes                                       |
+| `themeSource(name, custom?, as?)`                  | a theme's whole definition as `theme name { … }` source, ready to copy and change      |
+| `KIT_FILE`, `nearestKit(file, exists)`             | `yuhwa.kit.yu`, and the nearest one above `file` among the paths `exists` knows        |
 | `TONES`                                            | tone names                                                                             |
 | `SHAPES`                                           | node shape names                                                                       |
 | `ALIGN_SIDES`                                      | the sides `align` takes                                                                |

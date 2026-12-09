@@ -13,6 +13,7 @@
  */
 import { render as renderCore, getScheme, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
+import { themeFilePath } from './core/path.ts';
 import { zoomable, zoomHeight, type ZoomOptions } from './zoom.ts';
 import { svgToCanvas, swapForRaster, loadFonts, svgFamilies, type RasterOptions } from './raster.ts';
 import { unquote } from './core/lex.ts';
@@ -56,6 +57,8 @@ export async function renderCanvas(
 
 // `import "x"` and `import { a, b } from "x"`
 const IMPORT_RE = /^\s*import\s+(?:\{[^}]*\}\s*from\s+)?"([^"]+)"/gm;
+/** `theme: ./brand.yu`: a theme file is read like an import */
+const THEME_FILE_RE = /^\s*(?:export\s+)?theme\s*:\s*"?(\.{0,2}\/[^"\s[]+)"?/gim;
 
 /**
  * Fetches every file that `source` imports, and what those import, so
@@ -72,8 +75,9 @@ export async function fetchImports(
   const queue: [string, string][] = [[source, file]];
   while (queue.length) {
     const [text, from] = queue.shift()!;
-    const paths = [...text.matchAll(IMPORT_RE)]
-      .map((m) => joinPath(from, m[1]))
+    const named = [...text.matchAll(THEME_FILE_RE)].map((m) => themeFilePath(m[1]) ?? m[1]);
+    const paths = [...[...text.matchAll(IMPORT_RE)].map((m) => m[1]), ...named]
+      .map((rel) => joinPath(from, rel))
       .filter((p) => isYuhwaPath(p) && !(p in files));
     await Promise.all(
       paths.map(async (p) => {

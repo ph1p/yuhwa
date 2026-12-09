@@ -84,8 +84,9 @@ export function analyze(
   text: string,
   file: string | undefined,
   resolve?: (path: string) => string | undefined,
+  kit?: string,
 ): Analysis {
-  const diagram = parse(text, { file, resolve });
+  const diagram = parse(text, { file, resolve, kit });
   const lines = text.split(/\r?\n/);
   const opaque = lines.map(() => false);
   const body = (r?: [number, number]) => {

@@ -46,7 +46,15 @@ export function settingValues(key: string, d?: Diagram): string[] {
 /** values for a key of a `theme name { … }` definition */
 export function themeValues(key: string, d: Diagram): string[] {
   if (key === 'base') {
+    // a pair as base (`base: auto`) makes the theme follow dark mode too
+    return themeNames(d.themes);
+  }
+  if (key === 'light') {
     return plainThemeNames(d.themes);
+  }
+  if (key === 'dark') {
+    // `dark: true` for a dark theme, or the dark side of a light/dark pair
+    return ['true', 'false', ...plainThemeNames(d.themes)];
   }
   const k = THEME_KEYS[key];
   if (!k) {
@@ -174,7 +182,8 @@ export function statementKind(toks: Tok[], props: Tok): string {
   if (head.value === 'group') {
     return 'group';
   }
-  if (head.value === 'theme' && toks[1]?.kind === 'ident') {
+  // `theme name [keys]`, or the `theme: auto [keys]` setting that tweaks the theme it names
+  if (head.value === 'theme' && (toks[1]?.kind === 'ident' || toks[1]?.value === ':')) {
     return 'theme';
   }
   if (head.kind === 'ident' && PANELS.has(head.value) && toks[toks.length - 1].value === '{') {

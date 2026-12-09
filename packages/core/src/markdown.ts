@@ -13,7 +13,8 @@
  * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
  */
-import { render } from './api.ts';
+import { render, type Options } from './api.ts';
+import { getScheme } from './core/theme.ts';
 
 export interface MdBlock {
   index: number;
@@ -40,6 +41,10 @@ export interface MdOptions {
   resolve?: (path: string) => string | undefined;
   /** path of the markdown file; imports in blocks resolve against its folder */
   file?: string;
+  /** kit files every block shares, see Options.kit */
+  kit?: Options['kit'];
+  /** variables every block sees, see Options.vars */
+  vars?: Options['vars'];
   /**
    * Link each image to this URL, such as a page that pans and zooms the
    * diagram (`yuhwa md --view`). Gets the block's source.
@@ -190,8 +195,9 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   const diagnostics: MdResult['diagnostics'] = [];
   // edit bottom-up so line numbers stay valid
   for (const b of [...blocks].reverse()) {
-    const io = { resolve: opts.resolve, file: opts.file };
-    const light = render(b.source, io);
+    const io = { resolve: opts.resolve, file: opts.file, kit: opts.kit, vars: opts.vars };
+    // with a dark variant, each image draws one side of the diagram's light/dark pair
+    const light = render(b.source, { ...io, scheme: opts.dark ? 'light' : undefined });
     for (const dg of light.diagnostics) {
       diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
     }
@@ -201,7 +207,8 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
     const href = light.diagram.imports?.length ? undefined : opts.view?.(b.source);
     let ref = imageRef(b.name, lightPath, undefined, href);
     if (opts.dark) {
-      const dark = render(b.source, { ...io, theme: 'midnight' });
+      const pair = getScheme(light.diagram.settings.theme, light.diagram.themes);
+      const dark = render(b.source, { ...io, theme: pair?.dark ?? 'midnight' });
       const darkPath = inDir(outDir, `${b.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
       ref = imageRef(b.name, lightPath, darkPath, href);

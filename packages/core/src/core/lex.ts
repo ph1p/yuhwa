@@ -159,14 +159,17 @@ export function nodeProps(tok: Tok, id: string, li: number, warn: (line: number,
   return parseProps(tok.value);
 }
 
-/** a prop name as written → its canonical key: `tone` is the old name of `color` */
-export const propKey = (k: string): string => {
+/**
+ * a prop name as written → its canonical key: on a node or edge `tone` is the
+ * old name of `color`; a theme has keys of its own, so it reads them with `alias` off
+ */
+export const propKey = (k: string, alias = true): string => {
   const key = k.trim().toLowerCase();
-  return key === 'tone' ? 'color' : key;
+  return alias && key === 'tone' ? 'color' : key;
 };
 
 /** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
-export function parseProps(raw = ''): Props {
+export function parseProps(raw = '', alias = true): Props {
   const out: Props = {};
   const parts: string[] = [];
   let cur = '';
@@ -223,7 +226,7 @@ export function parseProps(raw = ''): Props {
       }
       continue;
     }
-    const key = propKey(p.slice(0, colon));
+    const key = propKey(p.slice(0, colon), alias);
     let value = p.slice(colon + 1).trim();
     if (/^(["']).*\1$/s.test(value)) {
       value = unescape(value.slice(1, -1));
@@ -245,13 +248,13 @@ const TRAILING_PROPS = /(?<!\[)\[([^[\]]*)\]\s*$/;
 /**
  * `text [props]` → the text before the bracket and its props. `accept` may
  * refuse a bracket (it then stays part of the text), e.g. one whose keys
- * the statement does not know.
+ * the statement does not know. `alias` is passed on to `parseProps`.
  */
-export function splitTrailingProps(text: string, accept?: (p: Props) => boolean): [string, Props] {
+export function splitTrailingProps(text: string, accept?: (p: Props) => boolean, alias = true): [string, Props] {
   // the blank run before the bracket is trimmed here: a leading `\s*` in the
   // regex retries from every blank of a long run, which is quadratic
   const m = text.match(TRAILING_PROPS);
-  const p = m ? parseProps(m[1]) : undefined;
+  const p = m ? parseProps(m[1], alias) : undefined;
   return p && (!accept || accept(p)) ? [text.slice(0, m!.index).trimEnd(), p] : [text, {}];
 }
 

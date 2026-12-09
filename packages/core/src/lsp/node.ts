@@ -7,7 +7,7 @@
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 import { startServer } from './server.ts';
 import { VERSION } from '../version.ts';
-import { diskResolve } from '../integrations/node.ts';
+import { diskResolve, findKit } from '../integrations/node.ts';
 import { pathToUri, uriToPath } from './uri.ts';
 
 const args = process.argv.slice(2);
@@ -35,6 +35,7 @@ if (!args.some((a) => /^--(stdio|node-ipc|socket|pipe)(=|$)/.test(a))) {
 
 startServer(createConnection(ProposedFeatures.all), {
   readFile: diskResolve,
+  kit: findKit,
   toPath: (uri) => uriToPath(uri),
   toUri: (p) => pathToUri(p),
 });

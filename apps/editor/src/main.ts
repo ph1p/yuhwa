@@ -10,9 +10,12 @@ import {
   setSetting,
   addNode,
   removeElement,
-  THEME_NAMES,
   SETTING_VALUES,
   themeNames,
+  themeSource,
+  nearestKit,
+  joinPath,
+  KIT_FILE,
   canvasMeasure,
   TABLE_KINDS,
   type TableKind,
@@ -86,9 +89,27 @@ let redoStack: string[] = [];
 
 // ---- render -------------------------------------------------------------------
 
+/** the kit `yuhwa edit` found on disk, relative to the main file; the browser editor looks among its tabs */
+let diskKit: string | undefined;
+/** the theme select's last option */
+const CUSTOMIZE = '\u0000customize';
+
+/** the kit the open file shares: the nearest `yuhwa.kit.yu` tab, none for the kit itself */
+function kitFile(): string | undefined {
+  if (diskKit && diskKit in S.files) {
+    return diskKit === S.current ? undefined : diskKit;
+  }
+  return nearestKit(S.current, (path) => path in S.files);
+}
+
 function rebuild(reparse = true) {
   if (reparse) {
-    S.diagram = parse(S.source, { file: S.current, resolve: (p) => (p === S.current ? S.source : S.files[p]) });
+    const kit = kitFile();
+    S.diagram = parse(S.source, {
+      file: S.current,
+      resolve: (p) => (p === S.current ? S.source : S.files[p]),
+      kit: kit && importPath(kit),
+    });
   }
   S.L = layout(S.diagram, { measureFor: (t) => canvasMeasure(t.font) });
   const drawn = renderSvg(S.diagram, S.L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
@@ -98,9 +119,11 @@ function rebuild(reparse = true) {
   if (empty) {
     const hint = document.createElement('p');
     hint.className = 'empty-hint';
-    hint.textContent = Object.keys(S.diagram.classes).length
-      ? 'Nothing to draw yet: this file only defines classes. Import it from another file, or add a node.'
-      : 'Nothing to draw yet. Type a line like  a -> b  or pick something from Add. Double-click the canvas for a new node.';
+    hint.textContent = isKitFile(S.current)
+      ? 'This is the kit: every diagram in its folder and below shares its themes, classes, variables, components and settings. Open a diagram tab to see them.'
+      : Object.keys(S.diagram.classes).length
+        ? 'Nothing to draw yet: this file only defines classes. Import it from another file, or add a node.'
+        : 'Nothing to draw yet. Type a line like  a -> b  or pick something from Add. Double-click the canvas for a new node.';
     stage.append(hint);
   }
   const svg = svgEl()!;
@@ -307,12 +330,19 @@ function showDiagnostics() {
 function syncToolbar() {
   // the file's own `theme name { … }` definitions join the built-in ones
   const names = themeNames(S.diagram.themes);
-  if ([...themeSel.options].map((o) => o.value).join() !== names.join()) {
-    themeSel.replaceChildren(...names.map((t) => new Option(t, t)));
+  if ([...themeSel.options].map((o) => o.value).join() !== [...names, CUSTOMIZE].join()) {
+    // the last option copies the theme into the kit, to change it there
+    themeSel.replaceChildren(...names.map((t) => new Option(t, t)), new Option('Customize…', CUSTOMIZE));
   }
-  themeSel.value = names.includes(S.diagram.settings.theme) ? S.diagram.settings.theme : 'paper';
+  themeSel.value = shownTheme(names);
   dirSel.value = S.diagram.settings.direction || 'right';
   curveSel.value = S.diagram.settings.curve || 'smooth';
+}
+
+/** the theme select's value: the diagram's theme when the select knows it */
+function shownTheme(names = themeNames(S.diagram.themes)): string {
+  const theme = S.diagram.settings.theme;
+  return names.includes(theme) ? theme : 'paper';
 }
 
 // ---- inspector ----------------------------------------------------------------
@@ -818,7 +848,6 @@ function doRedo() {
 
 // ---- toolbar ------------------------------------------------------------------
 
-themeSel.replaceChildren(...THEME_NAMES.map((t) => new Option(t, t)));
 // the core's setting values, so a new direction or curve shows up here by itself
 for (const [sel, key] of [
   [dirSel, 'direction'],
@@ -856,7 +885,11 @@ templateSel.onchange = () => {
   commit(t.source);
 };
 // paper is the default, so drop the line, unless an import could supply another theme
-themeSel.onchange = () =>
+themeSel.onchange = () => {
+  if (themeSel.value === CUSTOMIZE) {
+    themeSel.value = shownTheme();
+    return customizeTheme(themeSel.value);
+  }
   commit(
     setSetting(
       S.source,
@@ -864,6 +897,60 @@ themeSel.onchange = () =>
       themeSel.value === 'paper' && !/^\s*import\b/m.test(S.source) ? null : themeSel.value,
     ),
   );
+};
+
+/** what a new kit starts with: one of everything it can share */
+const KIT_STARTER = `// Every diagram in this folder and below shares what this file defines:
+// variables, classes, components, themes and settings.
+$brand: violet
+theme: auto [accent: $brand]
+
+.service [$brand, rounded]
+`;
+
+/** true when the path names a kit file */
+function isKitFile(path: string): boolean {
+  return path.split('/').pop() === KIT_FILE;
+}
+
+/** true when `text` defines `theme name { … }` or `theme name [ … ]` itself */
+const definesTheme = (text: string, name: string) =>
+  new RegExp(`^\\s*(?:export\\s+)?theme\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[{[]`, 'm').test(text);
+
+/** open the kit, making one next to the open file when there is none */
+function openKit(starter = KIT_STARTER): string {
+  const kit = kitFile() ?? (isKitFile(S.current) ? S.current : undefined);
+  if (kit) {
+    switchTo(kit);
+    return kit;
+  }
+  const path = joinPath(S.current, KIT_FILE);
+  S.files[path] = starter;
+  switchTo(path);
+  status(`${KIT_FILE}: shared by every diagram here`);
+  return path;
+}
+
+/**
+ * Copy a theme's whole definition into the kit, under its own name, so it
+ * can be changed there: the kit's copy then wins over the built-in one.
+ */
+function customizeTheme(name: string) {
+  if (definesTheme(S.source, name)) {
+    return status(`${name} is defined in this file`);
+  }
+  const themes = S.diagram.themes;
+  // a new kit gets no `theme:` line here: that would change the diagram's theme
+  const kit = openKit('// Every diagram in this folder and below shares what this file defines.\n');
+  const text = S.files[kit];
+  if (definesTheme(text, name)) {
+    return status(`${name} is defined in the kit`);
+  }
+  commit(text.replace(/\n*$/, '\n\n') + themeSource(name, themes));
+  status(`${name} copied into the kit: change it there`);
+}
+
+$<HTMLButtonElement>('#kit').onclick = () => void openKit();
 dirSel.onchange = () => {
   // a new direction makes old positions meaningless
   S.diagram.layout.nodes = {};
@@ -1438,6 +1525,7 @@ async function boot() {
     S.current = String(j.name).split('/').pop() || MAIN;
     // main file first, then every imported file as its own tab
     S.files = { [S.current]: S.source, ...j.files };
+    diskKit = j.kit;
     document.title = `${j.name} — yuhwa`;
     status(j.name);
   } else {

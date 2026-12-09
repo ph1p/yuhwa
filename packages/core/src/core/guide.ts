@@ -175,7 +175,15 @@ failed -> idle: reset [dashed]
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
 - Themes: ${list(PLAIN_THEMES)}; ${schemes()}. Define one with \`theme brand [base: midnight, accent: orange]\`
   or \`theme brand {\` and one \`key: value\` per line, then \`theme: brand\`.
-  Keys: ${list(Object.keys(THEME_KEYS))}.
+  Keys: ${list(Object.keys(THEME_KEYS))}. \`node-tone\` and \`group-tone\` take
+  three shade levels (fill, border, text: \`50 300 900\`, \`950/50\` adds opacity,
+  \`none\`, or a CSS colour); \`edge-tone\` one. \`yuhwa themes midnight\` prints a
+  built-in theme with every key, to copy and change. \`theme: auto [accent: violet]\`
+  adds keys to the theme it picks, in one line. A theme built on a pair
+  (\`theme brand [base: auto, accent: violet]\`) or naming its sides
+  (\`theme brand [light: sepia, dark: ocean]\`) follows light/dark mode; other
+  keys apply to both sides. \`theme: ./brand\` (or \`--theme ./brand\`, the
+  \`.yu\` optional) takes the theme a file defines.
 
 ## Props
 
@@ -293,6 +301,10 @@ A file with \`export api, .svc\` (or \`export\` before a declaration:
 Custom themes come along with every import. Settings stay in their file unless
 written \`export theme: midnight\`; the importer's own setting wins. In the
 browser pass \`render(src, { resolve: (path) => source | undefined })\`.
+A \`yuhwa.kit.yu\` in the diagram's folder or above (up to the repository root)
+shares its themes, settings, classes, variables and components with every
+diagram, without an import; the diagram's own wins. CLI: \`--kit file.yu\`,
+\`--no-kit\`, \`--var name=value\` (a global \`$name\`); render options \`kit\`, \`vars\`.
 
 ## Layout
 

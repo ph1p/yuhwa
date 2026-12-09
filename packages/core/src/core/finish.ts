@@ -3,15 +3,16 @@
  * may come after its use (themes, classes, exports, panels below the layout).
  */
 import { lint, didYouMean } from './lint.ts';
-import { collecting } from './guard.ts';
-import { bool, themeNames } from './theme.ts';
+import { collecting, table } from './guard.ts';
+import { bool, pairOf, plainThemeNames, themeNames } from './theme.ts';
 import { effectiveProps, isLane } from './style.ts';
 import type { PanelDecl } from './types.ts';
 import { PANELS, TRANSFORMS } from './registry.ts';
 import { panelOverride } from './statements.ts';
-import type { Parser } from './state.ts';
+import { type Parser, themeProp } from './state.ts';
 
 export function finish(p: Parser): void {
+  applyThemeTweak(p);
   checkThemes(p);
   checkClasses(p);
   if (p.hasExport) {
@@ -54,11 +55,43 @@ function checkBudget(p: Parser): void {
   p.d.groups.clear();
 }
 
+/** `theme: auto [accent: violet]`: the keys go over the theme the setting names, which may be defined below */
+function applyThemeTweak(p: Parser): void {
+  const tweak = p.themeTweak;
+  const name = p.d.settings.theme;
+  // an unknown name keeps its warning instead of turning into a theme of its own
+  if (!tweak || !name || !themeNames(p.d.themes).includes(name)) {
+    return;
+  }
+  const props: Record<string, string> = { ...p.d.themes?.[name] };
+  for (const [key, value] of Object.entries(tweak.props)) {
+    themeProp(p, props, key, value, tweak.li);
+  }
+  (p.d.themes ??= table({}))[name] = props;
+}
+
 /** theme `base:` references and the `theme:` setting: a theme may be defined further down */
 function checkThemes(p: Parser): void {
   const names = themeNames(p.d.themes);
+  const plain = plainThemeNames(p.d.themes);
   for (const [name, li] of p.themeLines) {
-    const base = p.d.themes![name].base;
+    const props = p.d.themes![name];
+    const pair = pairOf(props);
+    if (pair) {
+      if (props.base !== undefined) {
+        p.warn(li, `Theme "${name}" names its light and dark sides: base is not used`);
+      }
+      for (const side of ['light', 'dark'] as const) {
+        const sideName = pair[side];
+        if (sideName === name || (!plain.includes(sideName) && names.includes(sideName))) {
+          p.warn(li, `The ${side} side of "${name}" must be a plain theme, not a light/dark pair`);
+        } else if (!names.includes(sideName)) {
+          p.warn(li, `Unknown ${side} theme "${sideName}"${didYouMean(sideName, plain)}`);
+        }
+      }
+      continue;
+    }
+    const base = props.base;
     if (base && base !== name && !names.includes(base)) {
       p.warn(li, `Unknown base theme "${base}"${didYouMean(base, names)}`);
     }

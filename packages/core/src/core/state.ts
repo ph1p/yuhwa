@@ -6,7 +6,7 @@
  */
 import { didYouMean } from './lint.ts';
 import { table } from './guard.ts';
-import { TONES, THEME_KEYS, isColor } from './theme.ts';
+import { TONES, THEME_KEYS, isColor, toneSlots, toneSlotCount } from './theme.ts';
 import type { Component, Diagram, NodeDecl, PanelDecl, Props, SourceRef } from './types.ts';
 import type { Tok } from './lex.ts';
 
@@ -19,6 +19,22 @@ export interface ParseOptions {
   resolve?: (path: string) => string | undefined;
   /** path of this source; relative imports resolve against its folder */
   file?: string;
+  /**
+   * Kit files (`.yu`, resolved like imports) whose themes, classes,
+   * variables, components and settings every diagram shares. The diagram's
+   * own definitions and settings win.
+   */
+  kit?: string | string[];
+  /** variables every diagram sees, as if defined at the top: `{ brand: 'violet' }` for `$brand` */
+  vars?: Record<string, string>;
+  /**
+   * A theme file (`.yu`, resolved like imports) whose theme the diagram
+   * uses instead of its `theme:` setting: the one the file's `theme:` picks,
+   * else the last it defines.
+   */
+  themeFile?: string;
+  /** @internal what `kit` and `vars` give, read once and handed to every imported file */
+  globals?: Diagram;
   /** @internal files on the current import chain, for cycle detection */
   chain?: string[];
   /** @internal files already merged anywhere in the import tree */
@@ -59,6 +75,8 @@ export interface Parser {
   classUses: [string, number][];
   /** the line of the `theme:` setting, checked once every theme is known */
   themeLine?: number;
+  /** `theme: name [keys]`: keys laid over the named theme once the file is read */
+  themeTweak?: { props: Props; li: number };
   /** theme name → the line of its definition in this file */
   themeLines: Map<string, number>;
   /** node id → the line that last labelled it */
@@ -152,6 +170,14 @@ export function themeProp(p: Parser, props: Props, key: string, value: string, l
     !isColor(value)
   ) {
     p.warn(li, `Unknown color "${value}" for ${key}${didYouMean(value, TONES)}`);
+  }
+  if (THEME_KEYS[key].kind === 'tone' && !value.includes('$') && !toneSlots(value, toneSlotCount(key))) {
+    p.warn(
+      li,
+      toneSlotCount(key) === 1
+        ? `${key} takes one shade level such as 500, a level with opacity (400/80) or a colour`
+        : `${key} takes three shade levels for fill, stroke and text, such as 50 300 900 (950/50 adds 50% opacity)`,
+    );
   }
   props[key] = value;
 }

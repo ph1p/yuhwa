@@ -31,7 +31,7 @@ or `pnpm dlx yuhwa` to run a temporary copy.
 | `yuhwa edit <file> [--block n]`                           | open the visual editor           |
 | `yuhwa serve`, `yuhwa url <file\|source>`                 | HTTP render service and its URLs |
 | `yuhwa guide` (alias `llms`)                              | language reference for AI agents |
-| `yuhwa themes`                                            | list themes                      |
+| `yuhwa themes [name]`                                     | list themes, or print one        |
 | `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
 
 `render`, `check` and `convert` detect yuhwa, JSON, SQL schemas, git logs and
@@ -45,6 +45,20 @@ Imports only read `.yu` files.
 imports them. From stdin, they resolve against the current directory. See
 [Imports](./panels#imports).
 
+### Kit and variables
+
+`render`, `check`, `lint` and `md` use the nearest `yuhwa.kit.yu`, looking
+from the diagram's folder (the current folder for stdin and `-e`) up to the
+repository root. Its themes, settings, classes, variables and components apply
+to every diagram, as described in
+[One kit for every diagram](./themes#one-kit-for-every-diagram).
+
+| flag               | does                                                                             |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `--kit file.yu`    | use this kit instead (repeatable; later kits win)                                |
+| `--no-kit`         | use no kit                                                                       |
+| `--var name=value` | set `$name` for every diagram (repeatable); wins over the kit, not over the file |
+
 ## render
 
 ```sh
@@ -55,7 +69,8 @@ yuhwa render -e $'a -> b\nb -> c' > diagram.svg
 ```
 
 Writes the SVG to stdout unless `-o` is given. `--theme` overrides the
-`theme:` setting.
+`theme:` setting. It takes a theme name or a
+[theme file](./themes#theme-files): `--theme ./brand.yu`.
 
 Instead of a file, give the source itself with `-e` (or `--source`). An
 argument that names no file but reads as source (an arrow, a `--` edge or a
@@ -338,5 +353,6 @@ zoom viewer instead: the hosted one, or `/yuhwa/view/…` on your server with
 
 ```sh
 yuhwa guide    # the language reference, written for AI agents (alias: llms)
-yuhwa themes   # list the themes
+yuhwa themes            # list the themes, the kit's own included
+yuhwa themes midnight   # midnight as a theme block with every key, to copy and change
 ```

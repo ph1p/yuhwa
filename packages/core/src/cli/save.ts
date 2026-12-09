@@ -1,7 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
+import { KIT_FILE } from '../core/path.ts';
 import { diskResolve } from '../integrations/node.ts';
 import { processMarkdown, replaceBlockSource } from '../markdown.ts';
+
+/** a kit the editor starts in the diagram's folder or one below it */
+const isNewKit = (name: string): boolean =>
+  name.split('/').pop() === KIT_FILE && name.split('/').every((part) => part !== '' && part !== '..');
 
 export function saveEditorFiles(
   file: string,
@@ -13,7 +18,7 @@ export function saveEditorFiles(
   const base = dirname(resolve(file));
   const entries = Object.entries(update.files ?? {});
   for (const [name, text] of entries) {
-    if (name !== mainName && !loaded.has(name)) {
+    if (name !== mainName && !loaded.has(name) && !isNewKit(name)) {
       throw new Error(`${name} is not part of this diagram`);
     }
     if (typeof text !== 'string') {

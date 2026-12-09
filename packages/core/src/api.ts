@@ -1,5 +1,6 @@
 import type { Diagram, Diagnostic, Layout } from './core/types.ts';
 import { parse, type ParseOptions } from './core/parse.ts';
+import { themeFilePath } from './core/path.ts';
 import { applySettings, layout, type LayoutOptions } from './core/layout.ts';
 import { AFTER_LAYOUT } from './core/extend.ts';
 import { effectiveProps, panelTheme, resolveEdgeStyle, resolveGroupStyle, resolveNodeStyle } from './core/style.ts';
@@ -21,6 +22,15 @@ export interface Options extends LayoutOptions, RenderOptions {
   resolve?: ParseOptions['resolve'];
   /** path of the source being rendered; relative imports resolve against it */
   file?: string;
+  /**
+   * Kit files (`.yu`, read through `resolve`) whose themes, classes,
+   * variables, components and settings this diagram shares, as if imported
+   * with everything exported. The diagram's own definitions and settings win.
+   * The CLI finds `yuhwa.kit.yu` by itself.
+   */
+  kit?: ParseOptions['kit'];
+  /** variables the diagram sees as if defined at its top: `{ brand: 'violet' }` for `$brand` */
+  vars?: ParseOptions['vars'];
   /**
    * The reader's colour scheme. Set, a light/dark pair theme (`auto`), and a
    * diagram with no theme at all, draw only that side instead of one SVG that
@@ -122,6 +132,15 @@ export function toSource(input: string | DiagramJSON): {
   return { source: input, format: 'yuhwa', diagnostics: [] };
 }
 
+/** what `parse` takes from the render options */
+const parseOpts = (opts: Options, themeFile?: string): ParseOptions => ({
+  resolve: opts.resolve,
+  file: opts.file,
+  kit: opts.kit,
+  vars: opts.vars,
+  themeFile,
+});
+
 /** the theme values layout reads: two themes that agree on these place everything alike */
 const LAYOUT_METRICS = [
   'font',
@@ -203,7 +222,7 @@ export function renderText(
   opts: Options & TextOptions = {},
 ): Omit<Result, 'svg'> & { text: string } {
   const { source, format, diagnostics: pre } = toSource(input);
-  const diagram = parse(source, { resolve: opts.resolve, file: opts.file });
+  const diagram = parse(source, parseOpts(opts));
   diagram.diagnostics.unshift(...pre);
   const L = layout(diagram, { ...opts, theme: undefined });
   const text = drawText(diagram, L, opts);
@@ -213,14 +232,16 @@ export function renderText(
 /** Parse, lay out and render a diagram to an SVG string. Never throws on bad input. */
 export function render(input: string | DiagramJSON, opts: Options = {}): Result {
   const { source, format, diagnostics: pre } = toSource(input);
-  const diagram = parse(source, { resolve: opts.resolve, file: opts.file });
+  // `theme: './brand.yu'` names a theme file: its theme wins over the diagram's `theme:`
+  const themeFile = opts.theme ? themeFilePath(opts.theme) : undefined;
+  const diagram = parse(source, parseOpts(opts, themeFile));
   diagram.diagnostics.unshift(...pre);
-  const name = opts.theme ?? diagram.settings.theme;
+  const name = themeFile ? diagram.settings.theme : (opts.theme ?? diagram.settings.theme);
   const pair = name === undefined && opts.scheme ? SCHEMES.auto : getScheme(name, diagram.themes);
   if (pair && !opts.scheme) {
     return renderPair(diagram, pair, source, format, opts);
   }
-  const theme = pair ? pair[opts.scheme!] : opts.theme;
+  const theme = pair ? pair[opts.scheme!] : themeFile ? name : opts.theme;
   const L = layout(diagram, { ...opts, theme });
   const svg = renderSvg(diagram, L, { idPrefix: `yuhwa-${hash(source + (theme ?? ''))}`, ...opts });
   return { svg, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
@@ -230,6 +251,8 @@ export {
   parse,
   joinPath,
   isYuhwaPath,
+  KIT_FILE,
+  nearestKit,
   KNOWN_SETTINGS,
   SETTING_HELP,
   SETTING_VALUES,
@@ -260,6 +283,8 @@ export {
   TONES,
   getTheme,
   getScheme,
+  pairOf,
+  registerScheme,
   isToneOrHex,
   fontStack,
   fontFamilies,
@@ -356,6 +381,8 @@ export { esc, parseInline, renderSegs, segsW, tspans, type Seg, type InkColors }
 export {
   registerTheme,
   createTheme,
+  themeKeys,
+  themeSource,
   themeNames,
   plainThemeNames,
   THEME_KEYS,
@@ -364,6 +391,7 @@ export {
   ramp,
   RAMPS,
   type Theme,
+  type ToneSpecs,
   type ThemeInput,
   type Scheme,
 } from './core/theme.ts';

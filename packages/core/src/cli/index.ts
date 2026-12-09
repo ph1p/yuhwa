@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, realpathSync } from 'node:fs';
-import { diskResolve } from '../integrations/node.ts';
+import { diskResolve, findKit } from '../integrations/node.ts';
+import { themeFilePath } from '../core/path.ts';
 import { createServer } from 'node:http';
-import { dirname, join, resolve, basename, extname, sep } from 'node:path';
+import { dirname, join, relative, resolve, basename, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { render, renderText, toSource, THEME_NAMES } from '../index.ts';
+import { parse, render, renderText, toSource, themeNames, themeSource } from '../index.ts';
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
@@ -18,12 +19,12 @@ import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
 import { svgToPng } from '../integrations/png.ts';
-import { rendersTo, runFrom } from './from.ts';
+import { keyValue, rendersTo, runFrom } from './from.ts';
 
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
-  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name] [--block n]
+  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name|file.yu] [--block n]
   yuhwa check <file|-|source...> [-e source] [--json] [--strict] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|file.sql|-|source> [-e source] [-o out.yu]
@@ -40,7 +41,7 @@ Usage
   yuhwa url <file|-|source> [-e source] [--base http://localhost:4749] [--view]
   yuhwa <file|source>          same as yuhwa render <file|source>
   yuhwa guide                  language reference for AI tools (alias: llms)
-  yuhwa themes
+  yuhwa themes [name]          theme names; with a name, its whole definition
   yuhwa --version | -v
   yuhwa --help | -h
 
@@ -48,6 +49,13 @@ Input can be yuhwa, a Mermaid flowchart or JSON; the format is detected.
 Instead of a file, give the source itself: -e/--source "a -> b", or as the
 argument when no such file exists and it reads as source (an arrow or a
 newline), like yuhwa render "a -> b". Imports resolve from the current folder.
+
+render, check, lint and md share the nearest yuhwa.kit.yu (from the file's
+folder up to the repository root): its themes, settings, classes, variables
+and components apply to every diagram. --kit file.yu picks one (repeatable),
+--no-kit uses none. --var name=value (repeatable) sets $name for every
+diagram; the file's own definition wins. --theme takes a name or a theme
+file (./brand.yu).
 
 render   Render one diagram to SVG (stdout unless -o is given). From a
          Markdown file it renders block --block n (from 0, default 0).
@@ -133,8 +141,10 @@ const VALUE_FLAGS = new Set([
   'col',
   'set',
   'direction',
+  'kit',
+  'var',
 ]);
-const REPEATABLE = new Set(['font', 'col', 'set']);
+const REPEATABLE = new Set(['font', 'col', 'set', 'kit', 'var']);
 
 function parseArgs(argv: string[]): Args {
   const a: Args = { _: [] };
@@ -149,7 +159,10 @@ function parseArgs(argv: string[]): Args {
     } else if (s === '-v') {
       a.version = true;
     } else if (s.startsWith('--')) {
-      const [k, v] = s.slice(2).split('=', 2);
+      // split at the first `=` only: `--var=brand=violet` keeps `brand=violet` whole
+      const eq = s.indexOf('=');
+      const k = eq < 0 ? s.slice(2) : s.slice(2, eq);
+      const v = eq < 0 ? undefined : s.slice(eq + 1);
       const value = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') && VALUE_FLAGS.has(k) ? argv[++i] : true);
       if (REPEATABLE.has(k) && typeof value === 'string') {
         a[k] = [...list(a[k]), value];
@@ -238,10 +251,61 @@ function stash(source: string): string {
   return name;
 }
 
-const fileOpts = (file: string) => ({
-  resolve: diskResolve,
-  file: file === '-' || inline.has(file) ? undefined : file,
-});
+/** what every diagram of this run shares: `--kit` files (false: `--no-kit`) and `--var` values */
+let shared: { kit?: string[] | false; vars?: Record<string, string> } = {};
+
+/** `--kit`, `--no-kit` and `--var name=value` */
+function takeShared(a: Args): void {
+  const vars: Record<string, string> = {};
+  for (const pair of list(a.var)) {
+    const variable = keyValue(pair);
+    if (!variable) {
+      throw new Error(`--var takes name=value, not "${pair}"`);
+    }
+    vars[variable[0].replace(/^\$/, '')] = variable[1];
+  }
+  const kits = list(a.kit).map((k) => resolve(k));
+  shared = {
+    kit: a['no-kit'] ? false : kits.length ? kits : undefined,
+    vars: Object.keys(vars).length ? vars : undefined,
+  };
+}
+
+const fileOpts = (file: string) => {
+  const path = file === '-' || inline.has(file) ? undefined : file;
+  return {
+    resolve: diskResolve,
+    file: path,
+    kit: shared.kit === false ? undefined : (shared.kit ?? findKit(path)),
+    vars: shared.vars,
+  };
+};
+
+/**
+ * `yuhwa themes`: every theme name, the built-in ones, then those of the
+ * nearest kit. `yuhwa themes midnight` prints a theme as a `theme { … }`
+ * block with every key, ready to copy into a kit and change.
+ */
+function cmdThemes(a: Args) {
+  // an empty diagram in the current folder: it holds the nearest kit's themes
+  const kitThemes = parse('', fileOpts(resolve('kit-probe.yu'))).themes;
+  const names = themeNames(kitThemes);
+  const name = a._[1];
+  if (!name) {
+    return void process.stdout.write(names.join('\n') + '\n');
+  }
+  if (!names.includes(name)) {
+    throw new Error(`unknown theme "${name}" (themes: ${names.join(', ')})`);
+  }
+  process.stdout.write(themeSource(name, kitThemes));
+}
+
+/** `--theme`: a theme name, or a theme file read from the current folder */
+const themeOf = (a: Args): string | undefined => {
+  const theme = str(a.theme);
+  const file = theme ? themeFilePath(theme) : undefined;
+  return file ? resolve(file) : theme;
+};
 
 /** what `-` reads in place of fd 0, set by `runCli` */
 let stdinText: string | undefined;
@@ -263,7 +327,7 @@ const offsetLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
   at ? ds.map((d) => ({ ...d, line: at + Math.max(d.line, 1) })) : ds;
 
 /** render with the command's `--theme` and the file's import resolver */
-const renderAs = (a: Args, file: string, source: string) => render(source, { theme: str(a.theme), ...fileOpts(file) });
+const renderAs = (a: Args, file: string, source: string) => render(source, { theme: themeOf(a), ...fileOpts(file) });
 
 /** the yuhwa blocks of a Markdown page, honouring `--lang` */
 const blocksOf = (a: Args, file: string, source = readInput(file)) => pageBlocks(source, parseLanguages(a.lang));
@@ -546,11 +610,17 @@ function cmdEdit(a: Args) {
           async (p) => diskResolve(join(base, p)) ?? Promise.reject(new Error(`cannot import ${p}`)),
         )
           .then((files) => {
+            // the kit the diagram shares opens as a tab too, and saves back
+            const kitPath = findKit(file);
+            const kit = kitPath && relative(base, kitPath).split(sep).join('/');
+            if (kit) {
+              files[kit] = readFileSync(kitPath, 'utf8');
+            }
             for (const p of Object.keys(files)) {
               loaded.add(p);
             }
             res.setHeader('content-type', 'application/json');
-            res.end(JSON.stringify({ source, files, name: mainName, mtime: statSync(file).mtimeMs }));
+            res.end(JSON.stringify({ source, files, kit, name: mainName, mtime: statSync(file).mtimeMs }));
           })
           .catch((e: unknown) => {
             res.statusCode = 500;
@@ -620,6 +690,7 @@ function main(argv = process.argv.slice(2)) {
   }
   const cmd = a._[0];
   try {
+    takeShared(a);
     if (TAKES_INLINE.has(cmd)) {
       takeInline(a);
     }
@@ -648,7 +719,7 @@ function main(argv = process.argv.slice(2)) {
     } else if (cmd === 'guide' || cmd === 'llms') {
       process.stdout.write(GUIDE);
     } else if (cmd === 'themes') {
-      process.stdout.write(THEME_NAMES.join('\n') + '\n');
+      cmdThemes(a);
     } else {
       throw new Error(`unknown command "${cmd}"`);
     }

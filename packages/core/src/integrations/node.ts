@@ -1,7 +1,7 @@
 /** Node-only helper for the CLI and build-time integrations: `import` reads from disk. */
-import { readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
-import { isYuhwaPath } from '../core/path.ts';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
+import { isYuhwaPath, nearestKit } from '../core/path.ts';
 import {
   blockMessage,
   errorFigure,
@@ -167,4 +167,15 @@ export function renderBlock(
     }
     throw e;
   }
+}
+
+/**
+ * The `yuhwa.kit.yu` nearest to a file (or to the current folder), looking up
+ * to the repository root. The kit itself has none.
+ */
+export function findKit(file: string | undefined): string | undefined {
+  // the walk uses `/`, which Node's file functions take on every platform
+  const from = (file ? resolvePath(file) : process.cwd() + sep).split(sep).join('/');
+  const kit = nearestKit(from, existsSync, (dir) => existsSync(dir + '.git'));
+  return kit && resolvePath(kit);
 }

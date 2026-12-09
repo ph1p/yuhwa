@@ -6,6 +6,14 @@
  */
 export const isYuhwaPath = (path: string): boolean => /\.(yu|yuhwa)$/i.test(path);
 
+/** the file a `theme:` value names (`./brand.yu`, or `./brand` with the extension left out); undefined for a theme name */
+export function themeFilePath(value: string): string | undefined {
+  if (isYuhwaPath(value)) {
+    return value;
+  }
+  return /^\.{0,2}\//.test(value) ? `${value}.yu` : undefined;
+}
+
 /** Join an import path to the importing file's folder and normalise `.`/`..`. */
 export function joinPath(from: string | undefined, rel: string): string {
   if (/^[a-z][a-z0-9+.-]*:/i.test(rel)) {
@@ -28,3 +36,37 @@ export function joinPath(from: string | undefined, rel: string): string {
   }
   return (abs ? '/' : '') + out.join('/');
 }
+
+/** the file name of a kit: what every diagram in its folder and below shares */
+export const KIT_FILE = 'yuhwa.kit.yu';
+
+/**
+ * The `yuhwa.kit.yu` nearest to `file` among the paths `exists` knows, from
+ * its folder up to the top. For editors without a disk, such as a browser:
+ * the CLI and the Node language server look on disk with `findKit`. The kit
+ * itself has none. `stop` ends the walk after a folder, such as a repository root.
+ */
+export function nearestKit(
+  file: string | undefined,
+  exists: (path: string) => boolean,
+  stop?: (dir: string) => boolean,
+): string | undefined {
+  if (!file) {
+    return undefined;
+  }
+  let dir = parentDir(file);
+  for (;;) {
+    const kit = dir + KIT_FILE;
+    if (exists(kit)) {
+      return kit === file ? undefined : kit;
+    }
+    // the top: a relative path's first folder, `/`, a drive such as `C:/`, or where `stop` says
+    if (!dir || dir === '/' || /^[a-z]:\/$/i.test(dir) || stop?.(dir)) {
+      return undefined;
+    }
+    dir = parentDir(dir.slice(0, -1));
+  }
+}
+
+/** the folder of a path, with its trailing `/`; empty for a bare name */
+const parentDir = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1);

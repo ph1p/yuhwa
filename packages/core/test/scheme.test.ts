@@ -92,11 +92,12 @@ test('auto is a light/dark pair in the theme registry', async () => {
   assert.deepEqual(THEME_NAMES, [...PLAIN_THEMES, 'auto']);
   assert.ok(themeNames().includes('auto'));
   assert.ok(!plainThemeNames().includes('auto'));
-  // a diagram's own `auto` is a plain theme
-  assert.ok(plainThemeNames({ auto: {} }).includes('auto'));
+  // a diagram's own `auto` adjusts the pair; with a plain base it is a plain theme
+  assert.ok(!plainThemeNames({ auto: {} }).includes('auto'));
+  assert.ok(plainThemeNames({ auto: { base: 'paper' } }).includes('auto'));
   assert.equal(getScheme('paper'), undefined);
-  // a theme the diagram defines wins over the pair of that name
-  assert.equal(getScheme('auto', { auto: {} }), undefined);
+  assert.deepEqual(getScheme('auto', { auto: { accent: 'red' } }), { light: 'auto~light', dark: 'auto~dark' });
+  assert.equal(getScheme('auto', { auto: { base: 'paper' } }), undefined);
   assert.deepEqual(render('theme: auto\n' + SRC).diagnostics, []);
 });
 
@@ -115,10 +116,12 @@ test('the scheme option draws one side of a pair, or of a diagram without a them
   assert.doesNotMatch(render('theme: auto\n' + SRC, { scheme: 'light' }).svg, /prefers-color-scheme/);
 });
 
-test('completion offers auto for the theme setting, not for a base or a panel theme', async () => {
+test('completion offers auto for the theme setting and a base, not for a light side or a panel theme', async () => {
   const { settingValues, themeValues, propValues } = await import('../src/lsp/values.ts');
   const d = render(SRC).diagram;
   assert.equal(settingValues('theme', d).filter((n) => n === 'auto').length, 1);
-  assert.ok(!themeValues('base', d).includes('auto'));
+  // a pair as base makes the theme a pair
+  assert.ok(themeValues('base', d).includes('auto'));
+  assert.ok(!themeValues('light', d).includes('auto'));
   assert.ok(!propValues('theme', 'sequence', d).includes('auto'));
 });

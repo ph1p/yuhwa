@@ -11,7 +11,17 @@
 import type { Measure } from './measure.ts';
 import type { Diagram, Box, Props, Layout, PanelHandle, PanelPart, PartEdit, PartChange, Point } from './types.ts';
 import type { InkColors } from './inline.ts';
-import { registerTheme, THEMES, THEME_NAMES, PLAIN_THEMES, type Theme, type ThemeInput } from './theme.ts';
+import {
+  registerTheme,
+  registerScheme,
+  THEMES,
+  SCHEMES,
+  THEME_NAMES,
+  PLAIN_THEMES,
+  type Scheme,
+  type Theme,
+  type ThemeInput,
+} from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, ENUMS, BOOLS, NUMBERS } from './lint.ts';
 import { KNOWN_SETTINGS } from './settings.ts';
 import { PANELS, STATEMENTS, TRANSFORMS } from './registry.ts';
@@ -199,6 +209,8 @@ export interface StatementKind {
 export interface YuhwaPlugin {
   name: string;
   themes?: ThemeInput[];
+  /** light/dark pairs that follow the reader's colour scheme, like `auto`: `{ brand: { light: 'day', dark: 'night' } }` */
+  schemes?: Record<string, Scheme>;
   rows?: RowKind[];
   frames?: FrameKind[];
   decorations?: Decoration[];
@@ -376,6 +388,7 @@ function snapshot(): () => void {
   // ENUMS.head and ENUMS.tail may be one array: keep that
   const enums = Object.entries(ENUMS).map(([k, v]) => [k, v, [...v]] as const);
   const themes = { ...THEMES };
+  const schemes = { ...SCHEMES };
   const aliases = { ...SHAPE_ALIASES };
   return () => {
     for (const [s, v] of sets) {
@@ -404,6 +417,10 @@ function snapshot(): () => void {
       delete THEMES[k];
     }
     Object.assign(THEMES, themes);
+    for (const k of Object.keys(SCHEMES)) {
+      delete SCHEMES[k];
+    }
+    Object.assign(SCHEMES, schemes);
     for (const k of Object.keys(SHAPE_ALIASES)) {
       delete SHAPE_ALIASES[k];
     }
@@ -450,6 +467,9 @@ export function use(...plugins: YuhwaPlugin[]): void {
     };
     for (const t of p.themes ?? []) {
       registerTheme(t);
+    }
+    for (const [name, pair] of Object.entries(p.schemes ?? {})) {
+      registerScheme(name, pair);
     }
     own(
       'row',
