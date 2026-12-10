@@ -28,7 +28,7 @@ const SRC = `canvas lean "Acme lean canvas" {
     - Pricing unclear [red]
   solution
     "Guided setup"
-  customer segments [teal]: Small agencies
+  segments [teal]: Small agencies
     - Freelancers
 }
 `;
@@ -57,18 +57,18 @@ test('canvas: reads blocks and items', () => {
   assert.deepEqual(warnings(SRC), []);
 });
 
-test('canvas: block aliases, any case, per type', () => {
+test('canvas: block words, any case, per type', () => {
   const cv = data(`canvas c {
   PARTNERS
     a
-  Key-Activities
+  Activities
     b
   resources
   value
     c
   relationships
-  channel
-  customers
+  channels
+  segments
   costs
   revenue
 }
@@ -82,12 +82,7 @@ test('canvas: block aliases, any case, per type', () => {
     itemsOf(cv).map((i: any) => i.block),
     ['partners', 'activities', 'value'],
   );
-  const lean = data('canvas c {\n  type: lean\n  uvp\n    x\n  metrics\n  advantage\n  value proposition\n    y\n}\n');
-  assert.deepEqual(
-    itemsOf(lean).map((i: any) => i.block),
-    ['uvp', 'uvp'],
-  );
-  const swot = data('canvas c {\n  type: swot\n  strength\n  weakness\n  opportunity\n  threat [purple]\n}\n');
+  const swot = data('canvas c {\n  type: swot\n  strengths\n  weaknesses\n  opportunities\n  threats [purple]\n}\n');
   assert.deepEqual(
     swot.blocks.map((b: any) => [b.key, b.tone, b.line]),
     [
@@ -97,6 +92,21 @@ test('canvas: block aliases, any case, per type', () => {
       ['threats', 'purple', 3],
     ],
   );
+});
+
+test('canvas: another name for a block is not accepted: the warning names the block', () => {
+  const src = 'canvas c {\n  type: lean\n  value proposition\n    dropped\n  Key Metrics\n  uvp\n    kept\n}\n';
+  assert.deepEqual(warnings(src), [
+    'canvas: unknown block "value proposition": write uvp',
+    'canvas: unknown block "Key Metrics": write metrics',
+  ]);
+  assert.deepEqual(
+    itemsOf(data(src)).map((i: any) => [i.text, i.block]),
+    [['kept', 'uvp']],
+  );
+  assert.deepEqual(warnings('canvas c {\n  type: swot\n  threat\n}\n'), [
+    'canvas: unknown block "threat": write threats',
+  ]);
 });
 
 test('canvas: quoted and bulleted lines are always items', () => {
@@ -209,9 +219,9 @@ test('canvas: recolours blocks and items', () => {
   assert.equal(setPartTone(SRC, 'lean', 'problem', 'amber'), SRC.replace('  problem\n', '  problem [amber]\n'));
   assert.equal(
     setPartTone(SRC, 'lean', 'segments', 'blue'),
-    SRC.replace('customer segments [teal]: Small agencies', 'customer segments [blue]: Small agencies'),
+    SRC.replace('segments [teal]: Small agencies', 'segments [blue]: Small agencies'),
   );
-  assert.equal(setPartTone(SRC, 'lean', 'metrics', 'lime'), SRC.replace('}\n', '  key metrics [lime]\n}\n'));
+  assert.equal(setPartTone(SRC, 'lean', 'metrics', 'lime'), SRC.replace('}\n', '  metrics [lime]\n}\n'));
   assert.equal(
     setPartTone(SRC, 'lean', 'guided-setup', 'blue'),
     SRC.replace('"Guided setup"', '"Guided setup" [blue]'),
@@ -241,8 +251,8 @@ test('canvas: editPart sets text and hints, moves, adds and removes', () => {
   assert.equal(itemsOf(data(head.source)).at(-1)?.block, 'segments');
   // hints
   assert.match(e({ op: 'set', id: 'problem', key: 'hint', value: 'What hurts' }), /\n {2}problem: What hurts\n/);
-  assert.match(e({ op: 'set', id: 'segments', key: 'hint', value: null }), /\n {2}customer segments \[teal\]\n/);
-  assert.match(e({ op: 'set', id: 'advantage', key: 'hint', value: 'Data' }), /\n {2}unfair advantage: Data\n}/);
+  assert.match(e({ op: 'set', id: 'segments', key: 'hint', value: null }), /\n {2}segments \[teal\]\n/);
+  assert.match(e({ op: 'set', id: 'advantage', key: 'hint', value: 'Data' }), /\n {2}advantage: Data\n}/);
   // order within a block
   const down = ed({ op: 'down', id: 'slow-onboarding' });
   assert.match(down.source, /- Pricing unclear \[red\]\n {4}- Slow onboarding\n/);
@@ -254,13 +264,13 @@ test('canvas: editPart sets text and hints, moves, adds and removes', () => {
   assert.equal(moved.id, 'slow-onboarding');
   assert.equal(itemsOf(data(moved.source)).find((i: any) => i.id === 'slow-onboarding')?.block, 'solution');
   const fresh = e({ op: 'set', id: 'freelancers', key: 'block', value: 'channels' });
-  assert.match(fresh, /\n {2}customer segments \[teal\]: Small agencies\n {2}channels\n {4}- Freelancers\n}/);
+  assert.match(fresh, /\n {2}segments \[teal\]: Small agencies\n {2}channels\n {4}- Freelancers\n}/);
   // adds and removes
   const added = ed({ op: 'add', id: 'problem' });
   assert.match(added.source, /- Pricing unclear \[red\]\n {4}- New item\n {2}solution/);
   assert.equal(added.id, 'new-item');
   assert.match(e({ op: 'add', id: 'problem' }, added.source), /- New item\n {4}- New item 2\n/);
-  assert.match(e({ op: 'add', id: 'metrics' }), /\n {2}key metrics\n {4}- New item\n}/);
+  assert.match(e({ op: 'add', id: 'metrics' }), /\n {2}metrics\n {4}- New item\n}/);
   assert.equal(e({ op: 'remove', id: 'guided-setup' }), SRC.replace('    "Guided setup"\n', ''));
   assert.equal(e({ op: 'set', id: 'freelancers', key: 'nope', value: 'x' }), SRC);
 });
@@ -283,7 +293,7 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     '  - Slow onboarding',
     'solution',
     '  "Guided setup"',
-    'customer segments [teal]: Small agencies',
+    'segments [teal]: Small agencies',
     '  - Freelancers',
   ]);
   // into another written block: it lands where it is dropped
@@ -294,7 +304,7 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     'solution',
     '  - Slow onboarding',
     '  "Guided setup"',
-    'customer segments [teal]: Small agencies',
+    'segments [teal]: Small agencies',
     '  - Freelancers',
   ]);
   const moved = slow.editPosition!(body, { x: guided.x - slow.x, y: guided.y - slow.y + 10 });
@@ -304,7 +314,7 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     'solution',
     '  "Guided setup"',
     '  - Slow onboarding',
-    'customer segments [teal]: Small agencies',
+    'segments [teal]: Small agencies',
     '  - Freelancers',
   ]);
   // dropped where it was or outside the canvas: nothing
@@ -318,8 +328,8 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     '  - Pricing unclear [red]',
     'solution',
     '  "Guided setup"',
-    'customer segments [teal]: Small agencies',
-    'unfair advantage',
+    'segments [teal]: Small agencies',
+    'advantage',
     '  - Freelancers',
   ]);
   const src =
@@ -356,7 +366,7 @@ test('canvas: a drag onto a block not written yet adds its line', () => {
     const s = src + `layout {\n  lean freelancers by ${dx} ${dy}\n}\n`;
     return writePanelDrag(s, parse(s), 'lean', free);
   };
-  assert.equal(drag(SRC), SRC.replace('    - Freelancers\n', '  unfair advantage\n    - Freelancers\n'));
+  assert.equal(drag(SRC), SRC.replace('    - Freelancers\n', '  advantage\n    - Freelancers\n'));
   // a trailing comment can't follow its line when the count changes: the drag stays in layout
   const commented = SRC.replace('    "Guided setup"\n', '    "Guided setup" // keep\n');
   assert.match(drag(commented), /layout \{\n {2}lean freelancers by /);

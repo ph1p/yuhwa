@@ -8,14 +8,14 @@
  *       - Pricing unclear [red]
  *     solution
  *       "Guided setup"
- *     customer segments [teal]: Small agencies
+ *     segments [teal]: Small agencies
  *       - Freelancers
  *   }
  *
  * `type` picks the blocks and their layout: `business` (the default, the
  * nine Osterwalder blocks), `lean` (the Lean Canvas) or `swot` (a 2×2). A
- * block line (its name in any case, or a short alias such as `partners`,
- * `uvp`, `segments`) opens a block; the lines under it are its items, quoted,
+ * block line (its one-word name in any case, such as `partners`, `uvp`,
+ * `segments`) opens a block; the lines under it are its items, quoted,
  * plain or as `- ` bullets, each with an optional `[color]`, drawn as notes.
  * `block [color]` tints a block and `block: text` replaces its hint. A block
  * left out is drawn empty, with its hint. `hints: show|hide` shows every hint
@@ -36,7 +36,7 @@ export const canvasKind: PanelKind<Canvas> = {
   name: 'canvas',
   aliases: { bmc: '', swot: 'type: swot' },
   guide:
-    'A business model canvas, lean canvas or SWOT. `type: business` (default) has the blocks `key partners`, `key activities`, `key resources`, `value propositions`, `customer relationships`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: lean` has `problem`, `solution`, `key metrics`, `unique value proposition`, `unfair advantage`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: swot` has `strengths`, `weaknesses`, `opportunities`, `threats`. A block line (any case; short aliases such as `partners`, `activities`, `resources`, `value`, `uvp`, `relationships`, `segments`, `costs`, `revenue`, `metrics`, `advantage`) opens a block; the lines under it are its items, as `"Quoted text"`, plain text or `- bullets`, each with an optional `[color]`. `block [color]` tints a block, `block: text` replaces its hint. Missing blocks are drawn empty.',
+    'A business model canvas, lean canvas or SWOT. `type: business` (default) has the blocks `partners`, `activities`, `resources`, `value`, `relationships`, `channels`, `segments`, `costs`, `revenue`; `type: lean` has `problem`, `solution`, `metrics`, `uvp`, `advantage`, `channels`, `segments`, `costs`, `revenue`; `type: swot` has `strengths`, `weaknesses`, `opportunities`, `threats`. A block line (that word, any case) opens a block; the lines under it are its items, as `"Quoted text"`, plain text or `- bullets`, each with an optional `[color]`. `block [color]` tints a block, `block: text` replaces its hint. Missing blocks are drawn empty.',
   layoutParts:
     '`size DX DY` grows the panel; dragging a note into another block moves the item there at the drop position, within its block it reorders the items',
   syntax: 'canvas id "Title" { type: lean; problem; - Slow onboarding; solution; "Guided setup" }',

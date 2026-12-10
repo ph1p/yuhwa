@@ -56,8 +56,8 @@ ellipse "ellipse" [ellipse] -- diamond "diamond" [diamond] -- hexagon "hexagon" 
 para "parallelogram" [parallelogram] -- document "document" [document] -- note "note" [note] -- plain "plain" [plain]
 ```
 
-Aliases cover the names other tools use: `rect`, `stadium`, `decision`,
-`database`, `io`, `sticky` and more.
+Each shape has one name. Other tools' names such as `rect`, `stadium` or `db`
+are not accepted: `yuhwa check` names the shape to write (`db` → `cylinder`).
 
 ## Arrows
 

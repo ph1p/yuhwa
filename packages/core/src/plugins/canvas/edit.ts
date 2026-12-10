@@ -3,7 +3,7 @@ import type { PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, quote, serializeProps, setTrailingProp, splitTrailingProps } from '../../plugin.ts';
 import { freshText } from '../mindmap/outline.ts';
 import { colorOf, isComment, ITEM_BULLET, padOf } from '../shared.ts';
-import { BLOCKS, type CBlock, type CItem, type Canvas, itemsOf, parseCanvas, readHead } from './parse.ts';
+import { type CBlock, type CItem, type Canvas, itemsOf, parseCanvas, readHead } from './parse.ts';
 
 const reread = (body: string[], cv: Canvas) => parseCanvas(body, { type: cv.type }, () => {});
 
@@ -43,14 +43,13 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
   const blockPad = heads.length ? padOf(body[heads[0].line!]) : '';
   const itemPad = (b: CBlock) =>
     b.items.length ? padOf(body[b.items[0].line]) : (b.line !== undefined ? padOf(body[b.line]) : blockPad) + '  ';
-  const word = (b: CBlock) => BLOCKS[cv.type].find((d) => d.key === b.key)!.aliases[0];
   /**
    * the body with a new line at index `k` among the items of block `b` (at its
    * end by default; its head added first when missing), and that line's index
    */
   const append = (out: string[], b: CBlock, text: string, pad = itemPad(b), k = b.items.length): [string[], number] => {
     if (b.line === undefined) {
-      out.push(blockPad + word(b), pad + text);
+      out.push(blockPad + b.key, pad + text);
       return [out, out.length - 1];
     }
     const at = k < b.items.length ? b.items[Math.max(0, k)].line : (b.items.at(-1)?.line ?? b.line) + 1;
@@ -73,7 +72,7 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
           if (!color && !text) {
             return null;
           }
-          out.push(headLine(blockPad + word(block), cv, color, text));
+          out.push(headLine(blockPad + block.key, cv, color, text));
         } else {
           out[block.line] = headLine(body[block.line], cv, color, text);
         }

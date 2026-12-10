@@ -493,8 +493,7 @@ export function use(...plugins: YuhwaPlugin[]): void {
     );
     addAll(
       (ENUMS.shape ??= []),
-      // names first, then aliases: the choices read as the shapes, then the other spellings
-      [...(p.shapes?.map((x) => x.name) ?? []), ...(p.shapes?.flatMap((x) => x.aliases ?? []) ?? [])],
+      p.shapes?.map((x) => x.name),
     );
     addMarkers((ENUMS.head ??= []), p.markers);
     if (ENUMS.tail !== ENUMS.head) {

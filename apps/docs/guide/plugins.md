@@ -9,7 +9,7 @@ small, and you can add your own pieces the same way.
 
 | plugin     | adds                                                                                                |
 | ---------- | --------------------------------------------------------------------------------------------------- |
-| `shapes`   | every node shape and its aliases: `rounded`, `box`, `pill`, `circle`, `cylinder`, …                 |
+| `shapes`   | every node shape: `rounded`, `box`, `pill`, `circle`, `cylinder`, …                                 |
 | `markers`  | the edge ends `arrow`, `open`, `dot`, `diamond`, `bar`                                              |
 | `themes`   | `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk` |
 | `charts`   | `bars`, `spark`, `progress` and `stat` card rows                                                    |
@@ -445,7 +445,8 @@ show up in the editor, the language server and `yuhwa guide`.
 The built-in shapes and markers are plugins too (`shapes` and `markers`), so
 yours get the same hooks:
 
-- `aliases` lists other names for the shape (`db` for `cylinder`).
+- `aliases` lists other tools' names for the shape (`db` for `cylinder`).
+  They are not accepted: the linter names the shape to write instead.
 - `textOffset` moves the label down inside the outline, in px.
 - `port(box, side, t)` returns where an edge meets the outline on `side`,
   with `t` from -1 to 1 along that side. Without it, edges meet the bounding

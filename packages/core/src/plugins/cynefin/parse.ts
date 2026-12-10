@@ -16,18 +16,22 @@ export const DOMAIN_INFO: Record<DomainKey, { name: string; text: string; tone: 
   confused: { name: 'Confusion', text: 'Disorder', tone: 'slate' },
 };
 
-/** every word a domain line may start with */
-export const DOMAIN_ALIASES: Record<string, DomainKey> = {
+/** the word each domain line starts with */
+export const DOMAIN_WORDS: Record<string, DomainKey> = {
   complex: 'complex',
   complicated: 'complicated',
   clear: 'clear',
+  chaotic: 'chaotic',
+  confusion: 'confused',
+};
+
+/** other names for a domain: not accepted, the warning names the word to write */
+const DOMAIN_HINTS: Record<string, string> = {
   obvious: 'clear',
   simple: 'clear',
-  chaotic: 'chaotic',
   chaos: 'chaotic',
-  confused: 'confused',
-  confusion: 'confused',
-  disorder: 'confused',
+  confused: 'confusion',
+  disorder: 'confusion',
 };
 
 export interface CItem {
@@ -68,7 +72,7 @@ export interface Cynefin {
 }
 
 export const DOMAIN_RE: RegExp = new RegExp(
-  `^(${Object.keys(DOMAIN_ALIASES).join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
+  `^(${[...Object.keys(DOMAIN_WORDS), ...Object.keys(DOMAIN_HINTS)].join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
   'i',
 );
 export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
@@ -82,6 +86,8 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
   const raw: { from: string; to: string; label?: string; tone?: string; dashed: boolean; line: number }[] = [];
   const seen = new Set<string>([...DOMAINS, 'size']);
   let current: DomainKey | undefined;
+  /** under a domain line with another tool's word: its items are dropped with it */
+  let lost = false;
   body.forEach((line0, i) => {
     const line = line0.trim();
     if (!line || line.startsWith('%%')) {
@@ -92,7 +98,14 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
     const bullet = isItemLine(core);
     const d = bullet ? null : core.match(DOMAIN_RE);
     if (d) {
-      const key = DOMAIN_ALIASES[d[1].toLowerCase()];
+      const word = d[1].toLowerCase();
+      const key = DOMAIN_WORDS[word];
+      if (!key) {
+        warn(i, `cynefin: unknown domain "${d[1]}": write ${DOMAIN_HINTS[word]}`);
+        current = undefined;
+        lost = true;
+        return;
+      }
       const dom = domains[key];
       dom.line = i;
       const tone = tail.color ?? (d[2] ? colorOf(d[2]) : undefined);
@@ -103,6 +116,7 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
         dom.text = unquote(d[3].trim());
       }
       current = key;
+      lost = false;
       return;
     }
     const a = bullet ? null : core.match(ARROW_RE);
@@ -122,7 +136,7 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
       return warn(i, 'cynefin: write the title in the panel header');
     }
     const name = itemName(core);
-    if (!name) {
+    if (!name || lost) {
       return;
     }
     if (!current) {
@@ -138,7 +152,7 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
   });
   const resolve = (s: string): End | undefined => {
     const low = s.toLowerCase();
-    const key = DOMAIN_ALIASES[low];
+    const key = DOMAIN_WORDS[low];
     if (key) {
       return { kind: 'domain', key };
     }
@@ -152,7 +166,9 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
     const from = resolve(r.from);
     const to = resolve(r.to);
     if (!from || !to) {
-      warn(r.line, `cynefin: no domain or item named "${from ? r.to : r.from}"`);
+      const end = from ? r.to : r.from;
+      const hint = DOMAIN_HINTS[end.toLowerCase()];
+      warn(r.line, `cynefin: no domain or item named "${end}"${hint ? `: write ${hint}` : ''}`);
       continue;
     }
     if (same(from, to)) {

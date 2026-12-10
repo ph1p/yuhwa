@@ -5,8 +5,8 @@ import {
   ARROW_RE,
   type CItem,
   type Cynefin,
-  DOMAIN_ALIASES,
   DOMAIN_INFO,
+  DOMAIN_WORDS,
   DOMAIN_RE,
   DOMAINS,
   type DomainKey,
@@ -196,7 +196,7 @@ function renameItem(body: string[], it: CItem, value: string, cy: Cynefin): Part
 
 /** move an item under another domain: after that domain's items, else under its line, else a new line */
 function moveItem(body: string[], it: CItem, value: string, cy: Cynefin): PartChange | null {
-  const key = DOMAIN_ALIASES[value.toLowerCase()];
+  const key = DOMAIN_WORDS[value.toLowerCase()];
   if (!key || key === it.domain) {
     return null;
   }

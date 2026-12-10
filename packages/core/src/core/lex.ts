@@ -1,6 +1,5 @@
 /** The lexer and the prop-list reader and writer shared by the parser and source edits. */
 import { TONES, isColor } from './theme.ts';
-import { SHAPE_ALIASES } from './shapes.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import type { LineStyle, NodeDecl, Props } from './types.ts';
 import { CURVES } from './settings.ts';
@@ -20,7 +19,7 @@ export interface LexedLine {
   codeEnd: number;
 }
 const TONE_SET = new Set([...TONES, 'violet']);
-const isShape = (k: string) => SHAPE_KINDS.has(k) || k in SHAPE_ALIASES;
+const isShape = (k: string) => SHAPE_KINDS.has(k);
 
 const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 /**

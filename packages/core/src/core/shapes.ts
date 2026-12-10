@@ -9,7 +9,10 @@ import { f } from './inline.ts';
  */
 export const SHAPES: ShapeName[] = [];
 
-/** other names for a shape (`db` → `cylinder`), filled by `use()` from `ShapeKind.aliases` */
+/**
+ * other spellings of a shape (`db` → `cylinder`), filled by `use()` from
+ * `ShapeKind.aliases`. They are not accepted: the linter names the shape to write.
+ */
 export const SHAPE_ALIASES: Record<string, ShapeName> = table({});
 
 export function normalizeShape(s: string | undefined): ShapeName {
@@ -20,7 +23,7 @@ export function normalizeShape(s: string | undefined): ShapeName {
   if (SHAPE_KINDS.has(k)) {
     return k as ShapeName;
   }
-  return SHAPE_ALIASES[k] ?? 'rounded';
+  return 'rounded';
 }
 
 /** the outer size of a rounded box around content of `cw` × `ch`: the default for shapes without `size` */

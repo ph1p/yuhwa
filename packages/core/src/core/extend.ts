@@ -15,7 +15,7 @@ export interface ShapeKind {
   size?(cw: number, ch: number): { w: number; h: number };
   /** extra strokes drawn over the fill (a lid, a fold) */
   detail?(b: Box): string | null;
-  /** other names accepted by `shape` (`db` for `cylinder`) */
+  /** other tools' names for the shape (`db` for `cylinder`): not accepted, the linter names the shape to write */
   aliases?: string[];
   /** moves the label down (px) inside the outline, e.g. below a cylinder's lid */
   textOffset?: number;

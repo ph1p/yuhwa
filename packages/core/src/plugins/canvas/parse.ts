@@ -7,13 +7,14 @@ export type CanvasType = 'business' | 'lean' | 'swot';
 
 export const TYPES: CanvasType[] = ['business', 'lean', 'swot'];
 
-/** a block of a canvas type: its key (the part id), heading, hint, default tone and other words for it */
+/** a block of a canvas type: its key (the part id and the word its line starts with), heading, hint and default tone */
 interface BlockDef {
   key: string;
   name: string;
   hint: string;
   tone?: string;
-  aliases: string[];
+  /** other names for the block: not accepted, the warning names the key to write */
+  others: string[];
 }
 
 /** a block's place on the grid: columns of a 10-wide grid, rows 0 and 1 on top, row 2 underneath */
@@ -25,10 +26,10 @@ export interface Cell {
   h: number;
 }
 
-const CHANNELS = ['channels', 'channel'];
-const SEGMENTS = ['customer segments', 'customer segment', 'segments', 'customers'];
-const COSTS = ['cost structure', 'costs', 'cost'];
-const REVENUE = ['revenue streams', 'revenue stream', 'revenue', 'revenues'];
+const CHANNELS = ['channel'];
+const SEGMENTS = ['customer segments', 'customer segment', 'customers'];
+const COSTS = ['cost structure', 'cost'];
+const REVENUE = ['revenue streams', 'revenue stream', 'revenues'];
 
 /** each type's blocks, in reading order */
 export const BLOCKS: Record<CanvasType, BlockDef[]> = {
@@ -37,86 +38,86 @@ export const BLOCKS: Record<CanvasType, BlockDef[]> = {
       key: 'partners',
       name: 'Key Partners',
       hint: 'Who are our key partners and suppliers?',
-      aliases: ['key partners', 'key partner', 'partners'],
+      others: ['key partners', 'key partner'],
     },
     {
       key: 'activities',
       name: 'Key Activities',
       hint: 'What key activities does our value proposition require?',
-      aliases: ['key activities', 'activities'],
+      others: ['key activities'],
     },
     {
       key: 'resources',
       name: 'Key Resources',
       hint: 'What key resources does our value proposition require?',
-      aliases: ['key resources', 'resources'],
+      others: ['key resources'],
     },
     {
       key: 'value',
       name: 'Value Propositions',
       hint: 'What value do we deliver to the customer?',
-      aliases: ['value propositions', 'value proposition', 'value'],
+      others: ['value propositions', 'value proposition'],
     },
     {
       key: 'relationships',
       name: 'Customer Relationships',
       hint: 'What relationship does each customer segment expect?',
-      aliases: ['customer relationships', 'customer relationship', 'relationships'],
+      others: ['customer relationships', 'customer relationship'],
     },
     {
       key: 'channels',
       name: 'Channels',
       hint: 'Through which channels do our customers want to be reached?',
-      aliases: CHANNELS,
+      others: CHANNELS,
     },
-    { key: 'segments', name: 'Customer Segments', hint: 'For whom are we creating value?', aliases: SEGMENTS },
+    { key: 'segments', name: 'Customer Segments', hint: 'For whom are we creating value?', others: SEGMENTS },
     {
       key: 'costs',
       name: 'Cost Structure',
       hint: 'What are the most important costs in our business model?',
-      aliases: COSTS,
+      others: COSTS,
     },
     {
       key: 'revenue',
       name: 'Revenue Streams',
       hint: 'For what value are our customers willing to pay?',
-      aliases: REVENUE,
+      others: REVENUE,
     },
   ],
   lean: [
-    { key: 'problem', name: 'Problem', hint: 'Top three problems', aliases: ['problem', 'problems'] },
-    { key: 'solution', name: 'Solution', hint: 'Top three features', aliases: ['solution', 'solutions'] },
+    { key: 'problem', name: 'Problem', hint: 'Top three problems', others: ['problems'] },
+    { key: 'solution', name: 'Solution', hint: 'Top three features', others: ['solutions'] },
     {
       key: 'metrics',
       name: 'Key Metrics',
       hint: 'Key activities you measure',
-      aliases: ['key metrics', 'key metric', 'metrics'],
+      others: ['key metrics', 'key metric'],
     },
     {
       key: 'uvp',
       name: 'Unique Value Proposition',
       hint: 'Single, clear, compelling message that says why you are different',
-      aliases: ['unique value proposition', 'value proposition', 'value propositions', 'value', 'uvp'],
+      others: ['unique value proposition', 'value proposition', 'value propositions', 'value'],
     },
     {
       key: 'advantage',
       name: 'Unfair Advantage',
       hint: 'Cannot be easily copied or bought',
-      aliases: ['unfair advantage', 'advantage'],
+      others: ['unfair advantage'],
     },
-    { key: 'channels', name: 'Channels', hint: 'Path to customers', aliases: CHANNELS },
-    { key: 'segments', name: 'Customer Segments', hint: 'Target customers', aliases: SEGMENTS },
+    { key: 'channels', name: 'Channels', hint: 'Path to customers', others: CHANNELS },
+    { key: 'segments', name: 'Customer Segments', hint: 'Target customers', others: SEGMENTS },
     {
       key: 'costs',
       name: 'Cost Structure',
       hint: 'Customer acquisition, distribution, hosting, people',
-      aliases: COSTS,
+      others: COSTS,
     },
     {
       key: 'revenue',
       name: 'Revenue Streams',
       hint: 'Revenue model, lifetime value, revenue, gross margin',
-      aliases: REVENUE,
+      others: REVENUE,
     },
   ],
   swot: [
@@ -125,23 +126,23 @@ export const BLOCKS: Record<CanvasType, BlockDef[]> = {
       name: 'Strengths',
       hint: 'What do we do well?',
       tone: 'green',
-      aliases: ['strengths', 'strength'],
+      others: ['strength'],
     },
     {
       key: 'weaknesses',
       name: 'Weaknesses',
       hint: 'Where do we fall short?',
       tone: 'red',
-      aliases: ['weaknesses', 'weakness'],
+      others: ['weakness'],
     },
     {
       key: 'opportunities',
       name: 'Opportunities',
       hint: 'What could we take advantage of?',
       tone: 'blue',
-      aliases: ['opportunities', 'opportunity'],
+      others: ['opportunity'],
     },
-    { key: 'threats', name: 'Threats', hint: 'What could hurt us?', tone: 'amber', aliases: ['threats', 'threat'] },
+    { key: 'threats', name: 'Threats', hint: 'What could hurt us?', tone: 'amber', others: ['threat'] },
   ],
 };
 
@@ -217,40 +218,37 @@ export const itemsOf = (cv: Canvas): CItem[] => cv.blocks.flatMap((b) => b.items
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** a block line: the block's words, an optional `[color]`, then `: hint` */
-function headRe(aliases: string[]): RegExp {
-  const words = [...aliases].sort((a, b) => b.length - a.length).map((a) => esc(a).replace(/ /g, '[\\s_-]+'));
-  return new RegExp(`^(${words.join('|')})(?![\\w-])\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`, 'i');
+/** a block line: the block's word, an optional `[color]`, then `: hint` */
+function headRe(words: string[]): RegExp {
+  const alternatives = [...words].sort((a, b) => b.length - a.length).map((w) => esc(w).replace(/ /g, '[\\s_-]+'));
+  return new RegExp(`^(${alternatives.join('|')})(?![\\w-])\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`, 'i');
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, ' ');
 
-const HEADS = Object.fromEntries(
-  TYPES.map((t) => {
-    const byAlias = new Map<string, string>();
-    for (const b of BLOCKS[t]) {
-      for (const a of b.aliases) {
-        byAlias.set(a, b.key);
-      }
-    }
-    return [t, { re: headRe([...byAlias.keys()]), byAlias }];
-  }),
-) as Record<CanvasType, { re: RegExp; byAlias: Map<string, string> }>;
+const HEADS = Object.fromEntries(TYPES.map((t) => [t, headRe(BLOCKS[t].map((b) => b.key))])) as Record<
+  CanvasType,
+  RegExp
+>;
 
-/** a block line of any type, to warn about one that belongs to another */
-const ANY_HEAD = headRe([...new Set(TYPES.flatMap((t) => BLOCKS[t].flatMap((b) => b.aliases)))]);
+/** another name for a block of this type, mapped to the key to write */
+const OTHERS = Object.fromEntries(
+  TYPES.map((t) => [t, new Map(BLOCKS[t].flatMap((b) => b.others.map((o) => [o, b.key] as const)))]),
+) as Record<CanvasType, Map<string, string>>;
+
+/** a block line of any type or another name for one, to warn about */
+const ANY_HEAD = headRe([...new Set(TYPES.flatMap((t) => BLOCKS[t].flatMap((b) => [b.key, ...b.others])))]);
 
 /** the block a line opens for this type, with its colour group and hint text */
 export function readHead(
   core: string,
   type: CanvasType,
 ): { key: string; words: string; color?: string; text?: string } | null {
-  const h = HEADS[type];
-  const m = core.match(h.re);
+  const m = core.match(HEADS[type]);
   if (!m) {
     return null;
   }
-  return { key: h.byAlias.get(norm(m[1]))!, words: m[1], color: m[2], text: m[3] };
+  return { key: m[1].toLowerCase(), words: m[1], color: m[2], text: m[3] };
 }
 
 export function parseCanvas(body: string[], props: Props, warn: (i: number, msg: string) => void): Canvas {
@@ -296,8 +294,15 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
       return;
     }
     if (!item && (ANY_HEAD.test(core) || (nested && indentOf(raw) === base))) {
-      const names = BLOCKS[type].map((b) => b.aliases[0]).join(', ');
-      warn(i, `canvas: "${core}" is not a ${type} canvas block (${names})`);
+      const word = core.match(ANY_HEAD)?.[1];
+      const key = word && OTHERS[type].get(norm(word));
+      const names = BLOCKS[type].map((b) => b.key).join(', ');
+      warn(
+        i,
+        key
+          ? `canvas: unknown block "${word}": write ${key}`
+          : `canvas: "${core}" is not a ${type} canvas block (${names})`,
+      );
       current = undefined;
       lost = true;
       return;

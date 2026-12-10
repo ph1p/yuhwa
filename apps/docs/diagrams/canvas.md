@@ -42,13 +42,13 @@ canvas bmc "Coffee subscription" {
 
 ## Syntax
 
-| line                                       | draws                                 |
-| ------------------------------------------ | ------------------------------------- |
-| `partners`, `Key Partners`, `key-partners` | opens a block, in any case            |
-| `value [#f59e0b]`                          | colours a block                       |
-| `value: What do we promise?`               | replaces the block's guiding question |
-| `"Item"`, `Item` or `- Item`               | an item in the block above it         |
-| `Item [red]`                               | a coloured item                       |
+| line                         | draws                                 |
+| ---------------------------- | ------------------------------------- |
+| `partners`, `Partners`       | opens a block, in any case            |
+| `value [#f59e0b]`            | colours a block                       |
+| `value: What do we promise?` | replaces the block's guiding question |
+| `"Item"`, `Item` or `- Item` | an item in the block above it         |
+| `Item [red]`                 | a coloured item                       |
 
 A quoted line or a `- ` bullet is always an item, even when it reads like a
 block name. A block name that the canvas type does not have, such as `problem`
@@ -56,24 +56,15 @@ in a SWOT, gives a warning, and the items under it are dropped.
 
 ## Blocks
 
-| type       | block                                                                | also written as                     |
-| ---------- | -------------------------------------------------------------------- | ----------------------------------- |
-| `business` | `key partners`                                                       | `partners`                          |
-|            | `key activities`                                                     | `activities`                        |
-|            | `key resources`                                                      | `resources`                         |
-|            | `value propositions`                                                 | `value`                             |
-|            | `customer relationships`                                             | `relationships`                     |
-|            | `channels`                                                           | `channel`                           |
-|            | `customer segments`                                                  | `segments`, `customers`             |
-|            | `cost structure`                                                     | `costs`, `cost`                     |
-|            | `revenue streams`                                                    | `revenue`, `revenues`               |
-| `lean`     | `problem`                                                            | `problems`                          |
-|            | `solution`                                                           | `solutions`                         |
-|            | `key metrics`                                                        | `metrics`                           |
-|            | `unique value proposition`                                           | `uvp`, `value proposition`, `value` |
-|            | `unfair advantage`                                                   | `advantage`                         |
-|            | `channels`, `customer segments`, `cost structure`, `revenue streams` | as above                            |
-| `swot`     | `strengths`, `weaknesses`, `opportunities`, `threats`                | the singular                        |
+| type       | blocks                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `business` | `partners`, `activities`, `resources`, `value`, `relationships`, `channels`, `segments`, `costs`, `revenue` |
+| `lean`     | `problem`, `solution`, `metrics`, `uvp`, `advantage`, `channels`, `segments`, `costs`, `revenue`            |
+| `swot`     | `strengths`, `weaknesses`, `opportunities`, `threats`                                                       |
+
+Each block has one word, which is also its part id. Other names such as
+`key partners` or `customer segments` are not accepted: `yuhwa check` names
+the word to write, and the items under the line are dropped.
 
 A panel written as `bmc id {` or `swot id {` gives a warning that suggests
 the `canvas` header to write instead.
@@ -122,7 +113,7 @@ canvas lean "Acme lean canvas" {
   advantage
   channels
     - Content marketing
-  customer segments: Small agencies
+  segments: Small agencies
     - Freelancers
   costs
     - Hosting

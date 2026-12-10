@@ -35,8 +35,6 @@ clear domain can fall into chaos.
 | line                                                      | draws                                     |
 | --------------------------------------------------------- | ----------------------------------------- |
 | `complex`, `complicated`, `clear`, `chaotic`, `confusion` | opens a domain                            |
-| `obvious`, `simple`                                       | aliases for `clear`                       |
-| `chaos`, `disorder`, `confused`                           | aliases for `chaotic` and `confusion`     |
 | `complex [#f59e0b]`                                       | colours a domain                          |
 | `complex: Run safe-to-fail probes`                        | replaces the domain's description         |
 | `Item` or `- Item`                                        | an item in the domain above it            |
@@ -44,6 +42,9 @@ clear domain can fall into chaos.
 | `A -> B: label`                                           | a transition between two domains or items |
 | `A --> B`                                                 | a dashed transition                       |
 | `A -> B: label [teal]`                                    | a coloured transition                     |
+
+Each domain has one word. Other names such as `obvious` or `disorder` are not
+accepted: `yuhwa check` names the word to write.
 
 An arrow end is a domain word, an item's text or an item's id. A quoted line
 or a `- ` bullet is always an item, even when it reads like a domain or an
@@ -76,7 +77,7 @@ cynefin team "Team work" {
     - Onboarding [#10b981]
   chaotic: Act first
     - Outage
-  disorder
+  confusion
   Database migration --> Onboarding: scripted
   New product bet -> complicated: proven
 }

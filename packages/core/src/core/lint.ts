@@ -138,7 +138,7 @@ export const PANEL_PROP_HELP: Record<string, string> = {
 
 /** allowed values for enum-like props */
 export const ENUMS: Record<string, string[]> = table({
-  shape: [...SHAPES, ...Object.keys(SHAPE_ALIASES)],
+  shape: [...SHAPES],
   style: LINE_STYLES,
   curve: CURVES,
   head: HEADS,
@@ -249,6 +249,11 @@ function checkProps(
     // a prop on its own indented line is reported there
     const line = propLines?.[k] ?? line0;
     if (!allowed.includes(k)) {
+      if (v === 'true' && SHAPE_ALIASES[k.toLowerCase()]) {
+        // `[db]`: another tool's name for a shape
+        warn(line, `Unknown ${what} prop "${k}": write [${SHAPE_ALIASES[k.toLowerCase()]}]`);
+        continue;
+      }
       // `a -> b [dashed]` styles node b: say where edge props go
       if (what === 'node' && EDGE_PROPS.includes(k)) {
         warn(
@@ -271,9 +276,10 @@ function checkProps(
     const word = k === 'frame' ? v.trim().split(/\s+/)[0].toLowerCase() : v.toLowerCase();
     if (COLORS.includes(k) && badColor(v)) {
       warn(line, `Unknown ${k} "${v}"${colorHint(v)}`);
+    } else if (k === 'shape' && SHAPE_ALIASES[word]) {
+      warn(line, `Unknown shape "${v}": write shape: ${SHAPE_ALIASES[word]}`);
     } else if (opts && !opts.includes(word)) {
-      const shown = k === 'shape' ? SHAPES : opts;
-      const hint = shown.length ? ` (use one of: ${shown.join(', ')})` : ` (none registered: use the ${k}s plugin)`;
+      const hint = opts.length ? ` (use one of: ${opts.join(', ')})` : ` (none registered: use the ${k}s plugin)`;
       warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || hint}`);
     } else if (BOOLS.includes(k) && !['true', 'false'].includes(v)) {
       warn(line, `${k} expects true or false, got "${v}"`);

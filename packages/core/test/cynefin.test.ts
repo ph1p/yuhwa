@@ -48,13 +48,13 @@ test('cynefin: reads domains, items and arrows', () => {
   assert.deepEqual(warnings(SRC), []);
 });
 
-test('cynefin: aliases, bullets, quoted lines and descriptions', () => {
+test('cynefin: bullets, quoted lines and descriptions', () => {
   const cy = data(`cynefin c {
-  obvious [lime]: Best practice
+  clear [lime]: Best practice
     - Reset password [red]
-  chaos
+  chaotic
     plain item
-  disorder
+  confusion
     "clear -> chaotic"
     - complex
 }
@@ -73,6 +73,19 @@ test('cynefin: aliases, bullets, quoted lines and descriptions', () => {
   // an item named like a domain gets a numbered id
   assert.equal(cy.items[3].id, 'i4');
   assert.equal(cy.arrows.length, 0);
+});
+
+test('cynefin: another name for a domain is not accepted: the warning names the domain', () => {
+  const src = 'cynefin c {\n  obvious\n    dropped\n  disorder\n  complex\n    kept\n  chaos -> complex\n}\n';
+  assert.deepEqual(warnings(src), [
+    'cynefin: unknown domain "obvious": write clear',
+    'cynefin: unknown domain "disorder": write confusion',
+    'cynefin: no domain or item named "chaos": write chaotic',
+  ]);
+  assert.deepEqual(
+    data(src).items.map((i: any) => [i.name, i.domain]),
+    [['kept', 'complex']],
+  );
 });
 
 test('cynefin: arrows between items, dashed and coloured', () => {

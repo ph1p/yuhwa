@@ -68,14 +68,23 @@ test('built-in shapes and markers come from plugins', () => {
   const byName = (n: string) => registry.plugins.find((p) => p.name === n);
   assert.ok(byName('shapes')?.shapes?.some((s) => s.name === 'cylinder' && s.aliases?.includes('db')));
   assert.ok(byName('markers')?.markers?.some((m) => m.name === 'dot'));
-  const r = render('a "A" [shape: db]\nb "B" [shape: oval]\na -> b: [tail: dot]');
+  const r = render('a "A" [shape: cylinder]\nb "B" [ellipse]\na -> b: [tail: dot]');
   assert.deepEqual(r.diagnostics, []);
   assert.equal(r.layout.nodes.get('a')?.shape, 'cylinder');
   assert.equal(r.layout.nodes.get('b')?.shape, 'ellipse');
   assert.match(r.svg, /<circle /);
 });
 
-test('a plugin shape gets aliases and its own ports', () => {
+test("another tool's shape name is not accepted: the warning names the shape", () => {
+  const r = render('a "A" [shape: db]\nb "B" [oval]');
+  assert.deepEqual(
+    r.diagnostics.map((d) => d.message),
+    ['Unknown shape "db": write shape: cylinder', 'Unknown node prop "oval": write [ellipse]'],
+  );
+  assert.equal(r.layout.nodes.get('a')?.shape, 'rounded');
+});
+
+test('a plugin shape gets its own ports, and its aliases are hints', () => {
   use({
     name: 'test-lens',
     shapes: [
@@ -89,7 +98,11 @@ test('a plugin shape gets aliases and its own ports', () => {
     ],
   });
   assert.ok(SHAPES.includes('lens'));
-  const r = render('direction: down\na "A" [shape: eye]\nb "B"\na -> b');
+  assert.deepEqual(
+    render('a [shape: eye]').diagnostics.map((d) => d.message),
+    ['Unknown shape "eye": write shape: lens'],
+  );
+  const r = render('direction: down\na "A" [shape: lens]\nb "B"\na -> b');
   assert.deepEqual(r.diagnostics, []);
   const a = r.layout.nodes.get('a')!;
   assert.equal(a.shape, 'lens');
