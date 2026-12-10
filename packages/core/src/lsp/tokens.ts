@@ -27,6 +27,8 @@ const TYPE = Object.fromEntries(SEMANTIC_LEGEND.tokenTypes.map((t, i) => [t, i])
 type Push = (line: number, start: number, end: number, type: string) => void;
 const NAME_TYPE: Record<NameKind, string> = { node: 'variable', group: 'namespace', panel: 'type', class: 'class' };
 const LAYOUT_WORDS = new Set(LAYOUT_KEYWORDS);
+// layout words a side follows
+const SIDE_AFTER = new Set(['align', 'exit', 'enter']);
 // inside `[...]`: a string, a `key:` (first in its entry), a number or colour, a bare value (`https://x` whole)
 const PROP_PART =
   /("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?)|(?<=(?:^|,)\s*)([\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}|-?\d+(?:\.\d+)?%?)(?=[\s,]|$)|([^\s,:"'][^\s,"']*)/g;
@@ -56,9 +58,12 @@ export function semanticTokens(a: Analysis): SemanticTokens {
     // hold arrows (a legend's `--> async` swatch)
     const keyed = !layout && t[h]?.kind === 'ident' && t[h + 1]?.value === ':';
     const keywordHead = !!t.length && isKeywordHead(t);
+    if (keyed) {
+      keyedTokens(li, t, h, push);
+    }
     let arrow = false;
     let label = false;
-    for (const [k, x] of t.entries()) {
+    for (const [k, x] of keyed ? [] : t.entries()) {
       const o = named.get(`${li}:${x.start}`);
       if (o && a.kinds.has(o.key)) {
         push(li, x.start, x.end, NAME_TYPE[a.kinds.get(o.key)!], decls.has(o));
@@ -91,11 +96,17 @@ export function semanticTokens(a: Analysis): SemanticTokens {
         push(li, x.start, x.end, 'type', true);
       } else if ((head === 'import' || t[0]?.value === 'export') && (x.value === 'from' || x.value === 'as')) {
         push(li, x.start, x.end, 'keyword');
-      } else if (keyed) {
-        push(li, x.start, x.end, k === h ? 'property' : 'enumMember');
+      }
+      // `theme brand extends midnight`, `.hot extends .svc`
+      else if (x.value === 'extends' && (head === 'theme' || t[0]?.kind === 'class')) {
+        push(li, x.start, x.end, 'keyword');
+      } else if (head === 'theme' && (k === h + 1 || t[k - 1]?.value === 'extends')) {
+        push(li, x.start, x.end, 'type', k === h + 1);
       } else if (layout && LAYOUT_WORDS.has(x.value)) {
         push(li, x.start, x.end, 'keyword');
-      } else if (layout && k === 1 && head === 'align' && ALIGN_SIDES.some((s) => s === x.value)) {
+      }
+      // `align top: …`, `exit top`, `enter left`
+      else if (layout && SIDE_AFTER.has(t[k - 1]?.value) && ALIGN_SIDES.some((side) => side === x.value)) {
         push(li, x.start, x.end, 'enumMember');
       }
     }
@@ -116,11 +127,6 @@ export function semanticTokens(a: Analysis): SemanticTokens {
   }
   return { data };
 }
-
-/**
- * Colours a line of a panel or node body. Plugins own that syntax, so this
- * reads the shapes they share: `keyword args`, `a -> b: text`, `key: value`.
-
 
 /**
  * Colours a line of a panel or node body. Plugins own that syntax, so this
@@ -171,6 +177,67 @@ function bodyTokens(li: number, line: string, push: Push): void {
       first = false;
     }
   }
+}
+
+/**
+ * A `key: value` line. A `$name` key declares a variable. Touching tokens in
+ * the value read as one (`2025-01-20`, `https://x.y`), coloured by what they
+ * hold: a `$variable`, a number, date or colour, or a bare word.
+ */
+function keyedTokens(
+  li: number,
+  toks: Tok[],
+  h: number,
+  push: (line: number, start: number, end: number, type: string, decl?: boolean) => void,
+): void {
+  if (h) {
+    push(li, toks[0].start, toks[0].end, 'keyword');
+  }
+  const key = toks[h];
+  const variable = key.value.startsWith('$');
+  push(li, key.start, key.end, variable ? 'variable' : 'property', variable);
+  for (const run of touching(toks.slice(h + 2))) {
+    const first = run[0];
+    const value = run.map((x) => x.value).join('');
+    const end = run[run.length - 1].end;
+    if (run.length === 1 && first.kind === 'props') {
+      propTokens(li, first, push);
+    } else if (run.length === 1 && first.kind === 'string') {
+      push(li, first.start, end, 'string');
+    } else if (run.length === 1 && first.kind === 'arrow') {
+      push(li, first.start, end, 'operator');
+    } else if (run.length === 1 && first.kind === 'class') {
+      push(li, first.start, end, 'class');
+    } else if (run.length === 1 && first.kind === 'punct') {
+      continue;
+    } else {
+      push(li, first.start, end, valueType(value));
+    }
+  }
+}
+
+function valueType(value: string): string {
+  if (value.startsWith('$')) {
+    return 'variable';
+  }
+  return /^#[0-9a-f]{3,8}$/i.test(value) || /^-?\d[\d.:-]*%?$/.test(value) ? 'number' : 'enumMember';
+}
+
+/** groups tokens with no space between them; strings, props and arrows stand alone */
+function touching(toks: Tok[]): Tok[][] {
+  const alone = (x: Tok) =>
+    x.kind === 'string' || x.kind === 'props' || x.kind === 'arrow' || (x.kind === 'punct' && x.value !== ':');
+  const runs: Tok[][] = [];
+  for (const x of toks) {
+    const run = runs[runs.length - 1];
+    const prev = run?.[run.length - 1];
+    if (prev && prev.end === x.start && !alone(prev) && !alone(x)) {
+      run.push(x);
+    } else {
+      runs.push([x]);
+    }
+  }
+  return runs;
 }
 
 /** the parts of one `[...]` block */

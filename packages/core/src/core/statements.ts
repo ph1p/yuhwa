@@ -184,7 +184,7 @@ export function parseEdgeStatement(
 export const panelOverride = (d: Diagram, id: string): PanelOverride => ((d.layout.panels ??= {})[id] ??= {});
 
 /** the words a `layout { }` line is built from: `parseLayoutLine` reads each, the LSP highlights them */
-export const LAYOUT_KEYWORDS: string[] = ['at', 'size', 'via', 'ports', 'rank', 'align', 'label'];
+export const LAYOUT_KEYWORDS: string[] = ['at', 'size', 'via', 'exit', 'enter', 'rank', 'align', 'label', 'edge', 'by'];
 
 export function parseLayoutLine(
   code: string,

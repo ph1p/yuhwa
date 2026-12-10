@@ -238,6 +238,31 @@ test('semantic tokens: a setting whose value holds an arrow is still a key', () 
   assert.ok(got.includes('-->:operator'), got.join(' '));
 });
 
+test('semantic tokens: extends, themes, variables, dates and layout sides', () => {
+  const got = tokens(
+    'theme brand extends midnight\n.svc [blue]\n.hot extends .svc\n$db: postgres\ntoday: 2025-01-20\nlink: https://x.y\nnode-fill: #fff\na -> b\nlayout {\n  a -> b exit top enter left\n}\n',
+  );
+  for (const t of [
+    'theme:keyword',
+    'brand:type*',
+    'extends:keyword',
+    'midnight:type',
+    '.hot:class*',
+    '.svc:class',
+    '$db:variable*',
+    'postgres:enumMember',
+    '2025-01-20:number',
+    'https://x.y:enumMember',
+    '#fff:number',
+    'exit:keyword',
+    'top:enumMember',
+    'enter:keyword',
+    'left:enumMember',
+  ]) {
+    assert.ok(got.includes(t), `missing ${t} in ${got.join(' ')}`);
+  }
+});
+
 test('semantic tokens colour panel bodies', () => {
   const got = tokens(
     'git g {\n  commit "init" [tag: v1]\n  branch feature/login  // b\n}\nsequence s {\n  a -> b: hi\n  --- part ---\n}\ntimeline t {\n  Jan [blue]: Design\n}\n',

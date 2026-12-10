@@ -263,10 +263,13 @@ test('every keyword the LSP knows is one the parser reads', async () => {
     at: 'a at 10 20',
     size: 'a size 100 40',
     via: 'a -> b via 10 10',
-    ports: 'a -> b exit top enter bottom',
+    exit: 'a -> b exit top',
+    enter: 'a -> b enter bottom',
     rank: 'rank: a, b',
     align: 'align top: a, b',
     label: 'a -> b label 4 4',
+    edge: 'a -> b edge 2 via 10 10',
+    by: 'p row by 4',
   };
   assert.deepEqual(Object.keys(layout), LAYOUT_KEYWORDS);
   for (const [kw, line] of Object.entries(layout)) {

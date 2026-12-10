@@ -78,6 +78,27 @@
           "name": "keyword.other.after.yuhwa"
         },
         {
+          "comment": "a sequence note: note over a: text",
+          "match": "^\\s*(note)\\s+(over|left of|right of)\\s+([^:]+?)\\s*(:)\\s*(.*?)(?=\\s*(?://|$))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.row.yuhwa"
+            },
+            "2": {
+              "name": "keyword.other.position.yuhwa"
+            },
+            "3": {
+              "name": "entity.name.yuhwa"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            },
+            "5": {
+              "name": "string.unquoted.label.yuhwa"
+            }
+          }
+        },
+        {
           "match": "^\\s*(participant|actor|note|commit|branch|checkout|switch|merge|cherry-pick|tag|[xy]-axis|bars|spark|progress|stat)(?=\\s|:|\\[|$)",
           "captures": {
             "1": {
@@ -95,7 +116,7 @@
         },
         {
           "comment": "a sequence message: a -> b: text",
-          "match": "^\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(-->|->|\\.\\.>|=>)\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)(?=\\s*(?::|\\[|$))",
+          "match": "^\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(-->|->|\\.\\.>|=>)\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)(?:\\s*(:)\\s*([^\\[]*?))?(?=\\s*(?:\\[|//|$))",
           "captures": {
             "1": {
               "name": "entity.name.yuhwa"
@@ -105,6 +126,39 @@
             },
             "3": {
               "name": "entity.name.yuhwa"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            },
+            "5": {
+              "name": "string.unquoted.label.yuhwa"
+            }
+          }
+        },
+        {
+          "comment": "a body setting: key: word",
+          "match": "^\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)\\s+([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?=\\s*(?://|$))",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.yuhwa"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.yuhwa"
+            },
+            "3": {
+              "name": "constant.language.yuhwa"
+            }
+          }
+        },
+        {
+          "comment": "a body key: key: value",
+          "match": "^\\s*([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)(?=\\s)",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.yuhwa"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value.yuhwa"
             }
           }
         },
@@ -181,7 +235,7 @@
           }
         },
         {
-          "match": "^\\s*(?:(export)\\s+)?(theme)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)(?:\\s+(extends)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*))?(?=\\s*[\\[{]|\\s*$)",
+          "match": "^\\s*(?:(export)\\s+)?(theme)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)(?:\\s+(extends)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*))?(?=\\s*[\\[{]|\\s*(?://.*)?$)",
           "captures": {
             "1": {
               "name": "keyword.control.export.yuhwa"
@@ -739,6 +793,10 @@
         {
           "match": "(?<![\\p{L}\\p{N}_.])-?\\d+(?:\\.\\d+)?(?![\\p{L}\\p{N}_])",
           "name": "constant.numeric.yuhwa"
+        },
+        {
+          "match": "(?<=\\b(?:exit|enter|align)\\s)(top|bottom|left|right|center)\\b",
+          "name": "constant.language.side.yuhwa"
         },
         {
           "match": "[^\\s:<>=.-][^\\s:<>=]*?(?=\\s|:|$|<?(?:--|-|\\.\\.|==|=)>)",

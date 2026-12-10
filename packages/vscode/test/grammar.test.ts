@@ -269,3 +269,29 @@ test('export group, a bare panel and sequence messages are scoped', async () => 
   assert.match(scopeOf(t, 3, '->')!, /keyword.operator.arrow/);
   assert.match(scopeOf(t, 3, 'b')!, /entity.name/);
 });
+
+test('panel settings, message labels, layout sides and a commented theme line', async () => {
+  const t = await tokens(
+    [
+      'export theme brand extends paper // the brand',
+      'kanban {',
+      '  counts: hide',
+      '}',
+      'sequence {',
+      '  a -> b: hello there',
+      '  note over a: hi',
+      '}',
+      'layout {',
+      '  a -> b exit top enter left',
+      '}',
+    ].join('\n'),
+  );
+  assert.match(scopeOf(t, 0, 'extends')!, /keyword.control.extends/);
+  assert.match(scopeOf(t, 0, 'brand')!, /entity.name.type/);
+  assert.match(scopeOf(t, 2, 'counts')!, /support.type.property-name/);
+  assert.match(scopeOf(t, 2, 'hide')!, /constant.language/);
+  assert.match(scopeOf(t, 5, 'hello there')!, /string.unquoted.label/);
+  assert.match(scopeOf(t, 6, 'hi')!, /string.unquoted.label/);
+  assert.match(scopeOf(t, 9, 'top')!, /constant.language.side/);
+  assert.match(scopeOf(t, 9, 'left')!, /constant.language.side/);
+});
