@@ -268,6 +268,15 @@ Also: an [HTTP render service](https://ph1p.github.io/yuhwa/guide/embedding) for
 
 ## For AI agents
 
+Install the yuhwa skill into your agent (Claude Code, Codex, Cursor and others):
+
+```bash
+npx skills add ph1p/yuhwa
+pnpm dlx skills add ph1p/yuhwa
+```
+
+Or use the CLI directly:
+
 ```bash
 npx yuhwa guide                  # language reference, written for agents
 npx yuhwa check x.yu --json   # diagnostics that name the fix

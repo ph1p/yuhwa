@@ -69,7 +69,14 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 Agents with skills (Claude Code, Codex and others) load a skill only when a
 task needs it. The `yuhwa` package ships this skill in `skills/yuhwa/SKILL.md`.
 
-With pnpm 12.11 or later, add `yuhwa` as a direct dependency and approve its
+Install it with the [skills](https://github.com/vercel-labs/skills) CLI:
+
+```sh
+npx skills add ph1p/yuhwa
+pnpm dlx skills add ph1p/yuhwa
+```
+
+Or, with pnpm 12.11 or later, add `yuhwa` as a direct dependency and approve its
 skills once. pnpm then links the skill into `.claude/skills`, `.cursor/skills`,
 `.agents/skills` and the other agent folders of the project, and keeps it in
 step with the installed version
