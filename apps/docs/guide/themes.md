@@ -694,6 +694,14 @@ direction: right
 name [red] -> hex [#e11d48] -> css [tomato]
 ```
 
+A name with a shade, `[red-600]`, keeps the theme's fill and text for `red`
+and uses that shade as the border:
+
+```yuhwa
+direction: right
+light [red-300] -> name [red] -> dark [red-800]
+```
+
 ### One part only
 
 `color` sets all three parts. To set one part, use `fill`, `stroke` or
@@ -781,6 +789,9 @@ theme: acme
 direction: right
 web [brand] -> api [brand]
 ```
+
+An own color works wherever a built-in name does: in props (`[brand]`,
+`fill: brand-100`), in theme keys and in spans (`{brand | text}`).
 
 Define the name first (`color brand: …`), or use a built-in one:
 `color red-50: #fff0f0` changes only the lightest red. The levels are `50`,

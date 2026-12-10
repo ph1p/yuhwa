@@ -248,10 +248,13 @@ export function resolveGroupStyle(
 ): { fill: string; stroke: string; text: string; dash: string | null } {
   const p = g.props;
   const tone = p.color ? theme.groupTone(p.color) : undefined;
+  const fill = resolveColor(p.fill, theme, theme.dark ? 950 : 50) ?? tone?.fill ?? theme.group.fill;
+  const ink = tone?.text ?? theme.group.text;
   return {
-    fill: resolveColor(p.fill, theme, theme.dark ? 950 : 50) ?? tone?.fill ?? theme.group.fill,
+    fill,
     stroke: resolveColor(p.stroke, theme, 300) ?? tone?.stroke ?? theme.group.stroke,
-    text: resolveColor(p['text-color'], theme, 700) ?? tone?.text ?? theme.group.text,
+    // the title sits on the fill: a fill of its own keeps it readable, as on nodes
+    text: resolveColor(p['text-color'], theme, 700) ?? (p.fill ? readableOn(fill, ink) : ink),
     dash: borderDash(p, theme.group.dash),
   };
 }

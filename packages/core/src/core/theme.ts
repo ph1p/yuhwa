@@ -334,7 +334,7 @@ export const isThemeColorLine = (toks: readonly { kind: string; value: string }[
   toks[0]?.value === 'color' && toks[1]?.kind === 'ident' && toks[2]?.value === ':';
 
 /** a color value with a name from `names` (`brand`, `brand-600`) */
-export const isNamedColor = (value: string, names: Set<string>): boolean => {
+export const isNamedColor = (value: string, names: ReadonlySet<string>): boolean => {
   const match = value.toLowerCase().match(/^(.+?)(?:-(\d{2,3}))?$/);
   return !!match && names.has(match[1]) && (!match[2] || match[2] in L);
 };
@@ -1227,14 +1227,27 @@ const exactColor = (value: string, theme: Theme): string | undefined => {
   return color && cssHex(color) ? color : undefined;
 };
 
+/** `red-600`: the tone of `red` with that shade as its stroke */
+function shadeTone(
+  color: string,
+  theme: Theme,
+  toneOf: (tone: string) => ToneColors | undefined,
+): ToneColors | undefined {
+  const match = color.toLowerCase().match(/^(.+)-(\d{2,3})$/);
+  const tone = match && match[2] in L ? toneOf(match[1]) : undefined;
+  return tone && { ...tone, stroke: resolveColor(color, theme, 500) ?? tone.stroke };
+}
+
 function withLookups(t: Theme): Theme {
   let w = withHex.get(t);
   if (!w) {
     w = {
       ...t,
-      // a shade (`blue-600`) or any CSS color: one exact color, with a fill and text mixed from it
-      tone: (x) => t.tone(x) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, false),
-      groupTone: (x) => t.groupTone(x) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, true),
+      // a shade (`blue-600`) is the border of its color's tone: fill and text follow the theme's spec;
+      // any other CSS color is one exact color, with a fill and text mixed from it
+      tone: (x) => t.tone(x) ?? shadeTone(x, t, t.tone) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, false),
+      groupTone: (x) =>
+        t.groupTone(x) ?? shadeTone(x, t, t.groupTone) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, true),
       edgeTone: (x) => t.edgeTone(x) ?? exactColor(x, t),
     };
     withHex.set(t, w);

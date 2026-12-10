@@ -5,7 +5,7 @@
  *   {text-color: red, font-size: 18, font-weight: 700, italic | styled}   {red, bold | short form}
  */
 import type { Measure } from './measure.ts';
-import { isColor, isTone, resolveColor, textFamily, TONES, type Theme } from './theme.ts';
+import { isColor, isNamedColor, isTone, resolveColor, textFamily, TONES, type Theme } from './theme.ts';
 import { table } from './guard.ts';
 
 export type SegKind = 'text' | 'bold' | 'muted' | 'strike' | 'accent' | 'chip' | 'color';
@@ -44,6 +44,20 @@ export const nodeInk = (
 
 /** the same ink drawn in its muted color: subtitles, meta and caps lines */
 export const subInk = (col: InkColors): InkColors => ({ ...col, text: col.sub });
+
+// the theme's own colors while a diagram is laid out or drawn: `{brand | x}`
+let spanColors: ReadonlySet<string> = new Set();
+
+/** runs `fn` with `colors` known to spans; layout and render wrap a diagram in it */
+export function withSpanColors<T>(colors: ReadonlySet<string>, fn: () => T): T {
+  const outer = spanColors;
+  spanColors = colors;
+  try {
+    return fn();
+  } finally {
+    spanColors = outer;
+  }
+}
 
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?)$/;
 // spans are at most 1000 characters: an unclosed `{x|` then scans
@@ -86,14 +100,15 @@ type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic' | 'font' | 'mo
 
 /**
  * `text-color: red, font-size: 18, font-weight: 700, italic` → a style; a bare color sets the
- * color and a bare flag (`bold`, `italic`) means `true`. Undefined when any key is unknown.
+ * color and a bare flag (`bold`, `italic`) means `true`. Undefined when any key is unknown,
+ * so `{nope | x}` stays text. A color is a built-in one or one of `own`, the theme's own colors.
  */
-export function parseSpanStyle(spec: string): SpanStyle | undefined {
+export function parseSpanStyle(spec: string, own: ReadonlySet<string> = spanColors): SpanStyle | undefined {
   const st: SpanStyle = {};
   for (const part of spec.split(',')) {
     const [k0, ...rest] = part.split(':');
     const name = k0.trim();
-    if (!rest.length && isColorName(name)) {
+    if (!rest.length && (isColorName(name) || isNamedColor(name, own))) {
       st.color = name;
       continue;
     }
@@ -115,7 +130,7 @@ export function parseSpanStyle(spec: string): SpanStyle | undefined {
         }
       }
     } else if (k === 'text-color') {
-      if (!isColor(v)) {
+      if (!isColor(v) && !isNamedColor(v, own)) {
         return;
       }
       st.color = v;

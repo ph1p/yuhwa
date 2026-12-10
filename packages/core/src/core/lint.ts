@@ -514,17 +514,22 @@ function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => voi
 }
 
 /** 1.x span forms in a label, and the 2.0 form to write instead (see guide/migrate.md) */
-function checkSpans(label: string | undefined, line: number, warn: (line: number, message: string) => void): void {
+function checkSpans(
+  label: string | undefined,
+  line: number,
+  warn: (line: number, message: string) => void,
+  ownColors: Set<string>,
+): void {
   if (!label) {
     return;
   }
   for (const [, color, text] of label.matchAll(/\{(#?[\w-]+):\s*([^{}|\n]+)\}/g)) {
-    if (isColorName(color)) {
+    if (isColorName(color) || isNamedColor(color, ownColors)) {
       warn(line, `Spans put the style before a bar: write {${color} | ${text.trim()}}`);
     }
   }
   for (const [, style] of label.matchAll(/\{([^{}|\n]+?)\s?\|[^{}\n]*\}/g)) {
-    if (!parseSpanStyle(style)) {
+    if (!parseSpanStyle(style, ownColors)) {
       warn(line, `Unknown span style "${style.trim()}": span keys are ${Object.keys(SPAN_KEYS).join(', ')}`);
     }
   }
@@ -544,7 +549,7 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
     if (n.ref) {
       const lines = { ...n.propAt, ...n.ref.propLines };
       checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, ownColors, lines);
-      checkSpans(n.label, n.ref.line, warn);
+      checkSpans(n.label, n.ref.line, warn, ownColors);
     }
   }
   checkPlacement(d, warn);
@@ -560,12 +565,12 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
     }
     seen.add(line);
     checkProps(e.props, EDGE_PROPS, 'edge', line, warn, ownColors, e.ref.propLines);
-    checkSpans(e.label, line, warn);
+    checkSpans(e.label, line, warn, ownColors);
   }
   for (const g of d.groups.values()) {
     if (g.ref) {
       checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, ownColors, g.ref.propLines);
-      checkSpans(g.label, g.ref.line, warn);
+      checkSpans(g.label, g.ref.line, warn, ownColors);
     }
   }
   checkNodeTypos(d, warn);

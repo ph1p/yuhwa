@@ -337,7 +337,9 @@ Any color prop accepts:
 - a color name: `slate` `gray` `red` `orange` `amber` `lime` `green` `teal`
   `cyan` `blue` `indigo` `purple` `pink`. The theme picks shades that fit, so
   they look right in light and dark themes.
-- a color name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
+- a color name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950).
+  As `color`, the shade is the border; fill and text stay the theme's shades
+  for that name
 - a color name the theme defines with `color NAME: VALUE`, with or without a
   shade: `brand`, `brand-200` (see [themes](#themes))
 

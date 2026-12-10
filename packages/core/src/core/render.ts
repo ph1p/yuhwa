@@ -18,11 +18,12 @@ import {
   textLines,
   bakeBaselines,
   tspans,
+  withSpanColors,
 } from './inline.ts';
 import { registry } from './plugin.ts';
 import { collecting } from './guard.ts';
 import type { Measure } from './measure.ts';
-import { isSafeLink } from './theme.ts';
+import { isSafeLink, themeColorNames } from './theme.ts';
 
 export interface RenderOptions {
   /** prefix for ids inside the SVG, so several diagrams can live on one page */
@@ -128,7 +129,7 @@ function describe(d: Diagram): string {
 
 /** the SVG for a laid out diagram; a plugin that throws becomes a diagnostic on `d` */
 export function renderSvg(d: Diagram, L: Layout, opts: RenderOptions = {}): string {
-  return collecting(d.diagnostics, () => draw(d, L, opts));
+  return collecting(d.diagnostics, () => withSpanColors(themeColorNames(d.themes), () => draw(d, L, opts)));
 }
 
 function draw(d: Diagram, L: Layout, opts: RenderOptions): string {

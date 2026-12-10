@@ -1,11 +1,11 @@
 import type { Align, Diagram, Direction, LaidEdge, LaidNode, LaidPanel, Layout, Point, Curve, Side } from './types.ts';
-import { diagramTheme, type ColorScheme, type Theme } from './theme.ts';
+import { diagramTheme, themeColorNames, type ColorScheme, type Theme } from './theme.ts';
 import { approxMeasure, type Measure } from './measure.ts';
 import { normalizeShape, sizeForShape } from './shapes.ts';
 import { edgeFont, effectiveProps, num, size, resolveNodeStyle, groupGap, groupPadding, groupPath } from './style.ts';
 import { routeEdges, FORWARD, OPPOSITE, type EdgeEnd } from './route.ts';
 import { cardBlock } from './card.ts';
-import { lineHeight as linesHeight, richW } from './inline.ts';
+import { lineHeight as linesHeight, richW, withSpanColors } from './inline.ts';
 import { AFTER_LAYOUT } from './extend.ts';
 import { collecting } from './guard.ts';
 import { alignSets } from './align.ts';
@@ -87,7 +87,7 @@ function longEdgesOverBudget(edges: RankEdge[], rank: Map<string, number>): Set<
 
 /** place nodes, route edges and size panels; a plugin that throws becomes a diagnostic on `d` */
 export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
-  return collecting(d.diagnostics, () => place(d, opts));
+  return collecting(d.diagnostics, () => withSpanColors(themeColorNames(d.themes), () => place(d, opts)));
 }
 
 function place(d: Diagram, opts: LayoutOptions): Layout {

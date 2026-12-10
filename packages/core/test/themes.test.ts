@@ -383,3 +383,35 @@ test('a fill of its own keeps the text readable', () => {
   )![1];
   assert.ok(dark(label), 'an edge label on a light label-fill reads too');
 });
+
+test('spans take a theme color; an unknown span word stays text', () => {
+  const src = `${BRAND}  color brand-300: #fdba74\ntheme: brand\na "{brand | x} {brand-300, bold | y} {text-color: brand | z}"\n`;
+  const { svg, diagnostics } = render(src);
+  assert.deepEqual(diagnostics, []);
+  const shades = getTheme('brand', parse(src).themes).palette?.brand.shades;
+  assert.ok(shades);
+  assert.ok(svg.includes(`fill="${shades[6]}"`), 'brand at 600');
+  assert.ok(svg.includes('fill="#fdba74"'), 'the set brand-300');
+  // without the theme, brand is no color: the span stays as written
+  assert.match(warnings('a "{brand | x}"').join('\n'), /Unknown span style "brand"/);
+  assert.ok(render('a "{brand | x}"').svg.includes('{brand | x}'));
+});
+
+test('a group fill of its own keeps the title readable', () => {
+  const svg = render('theme: midnight\ng "Title" [fill: amber-200] {\n  a\n}\nh "Plain" {\n  b\n}\n').svg;
+  const titleFill = (label: string) => svg.match(new RegExp(`<text[^>]*fill="([^"]*)"[^>]*>${label}`))?.[1];
+  assert.ok(titleFill('Plain'));
+  assert.notEqual(titleFill('Title'), titleFill('Plain'), 'light title ink on a light fill gets darker');
+});
+
+test('[red-600] keeps the tone of red with that shade as the border', () => {
+  for (const name of ['paper', 'midnight']) {
+    const theme = getTheme(name);
+    const svg = render(`theme: ${name}\na [red-600]\nb [red]\n`).svg;
+    const red = theme.tone('red')!;
+    assert.ok(svg.includes(`stroke="${ramp('red', 600)}"`), name);
+    assert.equal(svg.split(`fill="${red.fill}"`).length - 1 >= 2, true, `${name}: both share the fill`);
+  }
+  const brand = parse(`${BRAND}theme: brand\na [brand-700]\n`);
+  assert.deepEqual(brand.diagnostics, []);
+});

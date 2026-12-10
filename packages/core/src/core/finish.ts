@@ -84,11 +84,11 @@ function checkColors(p: Parser): void {
     ...Object.values(p.d.classes),
   ];
   for (const bag of props) {
-    for (const name of names) {
-      // `[brand]` lexed as a flag before the theme was known
-      if (bag[name] === 'true') {
-        delete bag[name];
-        bag.color ??= name;
+    for (const key of Object.keys(bag)) {
+      // `[brand]` and `[brand-700]` lexed as a flag before the theme was known
+      if (bag[key] === 'true' && isNamedColor(key, names)) {
+        delete bag[key];
+        bag.color ??= key;
       }
     }
   }
