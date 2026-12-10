@@ -179,7 +179,7 @@ timeline
     2005 : YouTube`);
   assert.equal(tl.d.panels[0].kind, 'timeline');
   assert.equal(tl.d.panels[0].label, 'Social media');
-  assert.match(tl.source, /- Google/);
+  assert.match(tl.source, /^ {4}Google$/m);
 
   const pie = convert('pie showData\n  title Pets\n  "Dogs" : 386\n  "Cats" : 85\n');
   assert.equal(pie.d.panels[0].kind, 'chart');

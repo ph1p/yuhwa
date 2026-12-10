@@ -198,7 +198,7 @@ timeline roadmap "Roadmap" {
   stroke-width: 2
 
   2026 Q1: Private beta
-    - 40 design partners
+    40 design partners
   2026 Q2 [#10b981]: **Launch**
   2026 Q3 [#0ea5e9]: Mobile app
   2026 Q4 [color: rgb(234, 88, 12)]: EU region

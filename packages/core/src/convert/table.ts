@@ -920,7 +920,7 @@ function timeline(table: Table, columns: Columns, output: Output) {
   for (const { row, day } of rows.slice(0, MAX_ROWS)) {
     output.lines.push(`  ${day}: ${plain(text !== undefined ? row[text] : '') || '-'}`);
     if (detail !== undefined && row[detail].trim()) {
-      output.lines.push(`    - ${plain(row[detail])}`);
+      output.lines.push(`    ${plain(row[detail])}`);
     }
   }
   output.lines.push('}');

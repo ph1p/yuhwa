@@ -167,9 +167,6 @@ test('kanban: a blank or invalid limit warns and sets none', () => {
 test('kanban: text that would read back as something else is refused', () => {
   const src = 'kanban k {\n  Todo\n    b\n  Done\n}\n';
   const set = (id: string, value: string) => editPart(src, 'k', { op: 'set', id, key: 'text', value });
-  // a leading list marker would be dropped when the line is read back
-  assert.equal(set('todo', '- x').source, src);
-  assert.equal(set('todo', '* x').source, src);
   // a trailing bracket would become the card's props
   assert.equal(set('k1', 'b [red]').source, src);
   assert.equal(set('k1', 'two\nlines').source, src);

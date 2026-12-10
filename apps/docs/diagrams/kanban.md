@@ -16,8 +16,7 @@ kanban sprint "Sprint 12" {
 ```
 
 A line at the outer indent starts a column, an indented line adds a card and
-deeper lines are the card's details. A leading `- ` on a card is allowed and
-dropped. Card props: a colour, `owner`, `ticket`,
+deeper lines are the card's details. Card props: a colour, `owner`, `ticket`,
 `priority: low | medium | high`; any other `key: value` shows as a chip.
 `limit: n` on a column is its WIP limit: the count turns red above it.
 

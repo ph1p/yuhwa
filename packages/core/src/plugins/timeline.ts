@@ -3,7 +3,7 @@
  *
  *   timeline roadmap "Roadmap" {
  *     2025 Q1: Private beta
- *       - 40 design partners
+ *       40 design partners
  *     2025 Q2 [green]: **Launch**
  *     2025 Q4 [amber]: EU region
  *   }
@@ -42,8 +42,8 @@ interface Event {
 const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
 const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(:\s+.*)$/;
 
-/** a detail line: indented under its event, or with a leading `- ` */
-const isDetail = (raw: string): boolean => /^\s/.test(raw) || /^[-*]\s/.test(raw.trim());
+/** a detail line: indented under its event */
+const isDetail = (raw: string): boolean => /^\s/.test(raw);
 
 function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Event[] {
   const out: Event[] = [];
@@ -52,7 +52,7 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
     if (!line || isComment(line)) {
       return;
     }
-    const det = isDetail(raw) ? line.replace(/^[-*]\s+/, '') : undefined;
+    const det = isDetail(raw) ? line : undefined;
     if (det !== undefined) {
       if (out.length) {
         out[out.length - 1].details.push(det);

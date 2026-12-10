@@ -206,7 +206,7 @@ timeline roadmap "Roadmap" {
   stroke-width: 2
 
   2026 Q1: Private beta
-    - 40 design partners
+    40 design partners
   2026 Q2 [#10b981]: **Launch**
   2026 Q3 [#0ea5e9]: Mobile app
   2026 Q4 [color: rgb(234, 88, 12)]: EU region
@@ -705,16 +705,16 @@ panels: column
 
 timeline q "2026" {
   Q1: Discovery
-    - 12 customer interviews
+    12 customer interviews
   Q2 [#3b82f6]: Beta
-    - 3 design partners
+    3 design partners
   Q3 [#10b981]: **GA**
   Q4 [#f59e0b]: Personalisation
 }
 timeline day "Launch day" {
   08:00: freeze
   10:00 [#3b82f6]: deploy
-    - canary 5%
+    canary 5%
   12:00 [#10b981]: 100%
   16:00: retro
 }

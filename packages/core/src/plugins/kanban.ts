@@ -12,8 +12,7 @@
  *   }
  *
  * A line at the outer indent starts a column, an indented line adds a card to
- * it and deeper lines under a card are its details. A leading `- ` on a card
- * is allowed and dropped. Card props: a color, `owner`,
+ * it and deeper lines under a card are its details. Card props: a color, `owner`,
  * `ticket`, `priority: low|medium|high`; any other `key: value` shows as a chip.
  * `limit: n` on a column is its WIP limit: the count turns red above it.
  * Header props: `cards: compact` shows card titles only, `counts: none` hides
@@ -83,8 +82,6 @@ function split(s: string): { text: string; props: Props } {
 }
 
 const skip = (l: string) => !l.trim();
-/** an optional list marker in front of a card */
-const BULLET = /^[-*]\s+/;
 
 /** a WIP limit, or undefined when blank or not a number of 0 or more */
 function readLimit(v: string | undefined): number | undefined {
@@ -126,7 +123,7 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
         return warn(i, `kanban: "${line}" is indented like a card but has no column above it`);
       }
       close(card, prev + 1);
-      const { text, props } = split(line.replace(BULLET, ''));
+      const { text, props } = split(line);
       const chips: Card['chips'] = [];
       for (const [k, v] of Object.entries(props)) {
         if (k === 'color') {
@@ -180,7 +177,7 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
 
 /** a line's text and props, rewritten; the colour goes first, bare */
 function rewrite(line: string, fn: (text: string, props: Props) => string): string {
-  const lead = line.match(/^\s*(?:[-*]\s+)?/)![0];
+  const lead = line.match(/^\s*/)![0];
   const [head, p] = splitTrailingProps(line);
   const text = head.slice(lead.length).trim();
   const t = fn(text, p);
@@ -248,8 +245,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       if (!ok) {
         return null;
       }
-      // a leading list marker is dropped when the line is read back
-      if (value && (/[\r\n]/.test(value) || (key === 'text' && BULLET.test(value.trim())))) {
+      if (value && /[\r\n]/.test(value)) {
         return null;
       }
       if (key === 'limit' && value && readLimit(value) === undefined) {

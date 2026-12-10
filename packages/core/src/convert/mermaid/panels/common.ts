@@ -30,10 +30,10 @@ export function withOptions(head: string, options: string[]): string {
   return options.length ? `${head} [${options.join(', ')}]` : head;
 }
 
-/** pushes each non-empty detail as a `  - detail` row */
+/** pushes each non-empty detail as an indented `  detail` row */
 export function pushDetails(body: string[], details: string[]): void {
   for (const detail of details.filter(Boolean)) {
-    body.push(`  - ${detail}`);
+    body.push(`  ${detail}`);
   }
 }
 
