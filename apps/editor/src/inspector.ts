@@ -44,6 +44,28 @@ const CURVES = ['', ...SETTING_VALUES.curve];
 const SETTING_HINT =
   "Click a box, edge, group or panel to style it · double-click to edit its text · drag to move · drag an edge to bend it · drag a panel's dots to adjust it · double-click a bend or dot to reset it · <kbd>alt</kbd> no snapping · <kbd>←</kbd><kbd>→</kbd> nudge";
 
+/**
+ * The window chrome around a card: `frame: browser shop.example.com`. A kind
+ * picks the chrome, the text after it is the url, title or path it shows.
+ */
+function frameFields(value: string, inherited: string | undefined, write: (v: string) => void) {
+  const [kind = '', ...rest] = value.trim().split(/\s+/).filter(Boolean);
+  const text = rest.join(' ');
+  const [inheritedKind] = (inherited ?? '').split(/\s+/);
+  const join = (k: string, t: string) => (k ? [k, t.trim()].filter(Boolean).join(' ') : '');
+  const placeholders: Record<string, string> = { browser: 'url', window: 'title', terminal: 'path' };
+  return [
+    explained(
+      select('frame', ['', ...registry.frames.keys()], kind, (k) => write(join(k, text))),
+      inheritedKind
+        ? `Window chrome around the card. From its class: ${inheritedKind}.`
+        : 'Window chrome around the card: a browser, window or terminal.',
+    ),
+    !!kind &&
+      textField(`${kind} ${placeholders[kind] ?? 'text'}`, text, (t) => write(join(kind, t)), placeholders[kind]),
+  ];
+}
+
 /** with nothing selected: the diagram's own settings */
 function renderSettings() {
   const s = S.diagram.settings;
@@ -77,6 +99,17 @@ function renderSettings() {
     help('look', select('look', ['', ...SETTING_VALUES.look], s.look ?? '', set('look'))),
   );
   section(
+    'Extras',
+    explained(
+      textField('footer', s.footer ?? '', set('footer'), 'a | b | c'),
+      'A strip under the diagram. Items split at |.',
+    ),
+    explained(
+      textField('legend', s.legend ?? '', set('legend'), '.class Label | #hex Label | --> Label'),
+      'A key under the diagram. Items split at |: a class, a colour or an arrow, then its label.',
+    ),
+  );
+  section(
     'Layout',
     select('direction', ['', ...SETTING_VALUES.direction], s.direction ?? '', set('direction')),
     select('curve', CURVES, s.curve ?? '', set('curve')),
@@ -94,6 +127,10 @@ function renderSettings() {
       kind: 'panel-gap',
     }),
     toggle('grid', !!s.grid && s.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
+    help(
+      'lanes',
+      toggle('lanes', !!s.lanes && s.lanes !== 'false', (on) => set('lanes')(on ? 'true' : '')),
+    ),
   );
   inspector.append(hint(SETTING_HINT));
 }
@@ -238,11 +275,19 @@ export function renderInspector(): void {
       'Text',
       labelField,
       textField('sub', v('sub'), set('sub'), c.sub),
+      colorField('sub colour', v('sub-color'), set('sub-color'), c['sub-color'] ?? 'muted'),
+      explained(textField('meta', v('meta'), set('meta'), c.meta), 'Small muted text at the top right of the card.'),
       ...textStyle(n.props, 'auto', c),
       flag('bold', n.props),
       flag('mono', n.props),
+      explained(flag('caps', n.props), 'Small-caps header.'),
       numberField('body size', v('body-size'), set('body-size'), c['body-size'] ?? 'auto'),
+      numberField('body weight', v('body-weight'), set('body-weight'), c['body-weight'] ?? 'auto'),
       colorField('body colour', v('body-color'), set('body-color'), c['body-color'] ?? 'from text'),
+      explained(
+        numberField('line height', v('line-height'), set('line-height'), c['line-height'] ?? '1'),
+        'Body row height, as a multiple of the default.',
+      ),
       textField('icon', v('icon'), set('icon'), c.icon),
       textField('link', v('link'), set('link'), c.link),
       textField('tooltip', v('tooltip'), set('tooltip'), c.tooltip),
@@ -261,6 +306,7 @@ export function renderInspector(): void {
       numberField('radius', v('radius'), set('radius'), c.radius ?? 'theme'),
       numberField('opacity', v('opacity'), set('opacity'), '1'),
       flag('shadow', n.props),
+      ...frameFields(v('frame'), c.frame, set('frame')),
     );
     const others = [...S.diagram.nodes.keys()].filter((k) => k !== sel.id);
     section(
@@ -293,13 +339,21 @@ export function renderInspector(): void {
     const v = (k: string) => e.props[k] ?? '';
     const heads = ['', 'arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
     const sides = ['', 'top', 'right', 'bottom', 'left', 'auto'];
-    section('Text', labelField, ...textStyle(e.props), colorField('label fill', v('label-fill'), set('label-fill')));
+    section(
+      'Text',
+      labelField,
+      explained(textField('caption', v('caption'), set('caption')), 'Small muted text under the label.'),
+      ...textStyle(e.props),
+      colorField('label fill', v('label-fill'), set('label-fill')),
+      explained(flag('rotate', e.props), 'Turn the label to run along a vertical edge.'),
+    );
     section(
       'Line',
       toneField('color', v('color'), set('color')),
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),
       select('style', LINE_STYLES, lineStyle(e.props, 'style') ?? '', set('style')),
       numberField('width', v('stroke-width'), set('stroke-width'), 'theme'),
+      flag('thick', e.props),
       numberField('opacity', v('opacity'), set('opacity'), '1'),
       flag('flow', e.props),
     );
@@ -314,6 +368,7 @@ export function renderInspector(): void {
       'Route',
       select('curve', CURVES, v('curve'), set('curve')),
       flag('constraint', e.props),
+      explained(numberField('length', v('length'), set('length'), '1'), 'How many ranks the edge spans, 1 to 12.'),
       select('merge', ['', ...ENUMS.merge], v('merge'), set('merge')),
       resetButton('Reset route', S.diagram.layout.edges[sel.id], () => delete S.diagram.layout.edges[sel.id]),
     );
@@ -323,7 +378,13 @@ export function renderInspector(): void {
   } else {
     const g = S.diagram.groups.get(sel.id)!;
     const v = (k: string) => g.props[k] ?? '';
-    section('Text', labelField, ...textStyle(g.props), flag('caps', g.props));
+    section(
+      'Text',
+      labelField,
+      explained(textField('meta', v('meta'), set('meta')), 'Small muted text at the top right of the frame.'),
+      ...textStyle(g.props),
+      flag('caps', g.props),
+    );
     section(
       'Colour',
       toneField('color', v('color'), set('color')),
@@ -338,6 +399,16 @@ export function renderInspector(): void {
     section(
       'Layout',
       ...arrange(g.props, {}, true),
+      // only a top-level group can be a swimlane
+      !g.parent &&
+        explained(
+          toggle(
+            'lane',
+            S.diagram.settings.lanes === 'true' ? g.props.lane !== 'false' : g.props.lane === 'true',
+            (on) => set('lane')(on === (S.diagram.settings.lanes === 'true') ? '' : String(on)),
+          ),
+          'Draw this group as a swimlane: a band across the whole diagram.',
+        ),
       // this group only; empty takes the parent group's value, then the diagram's
       shades(
         explained(
