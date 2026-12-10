@@ -121,7 +121,7 @@ Every panel takes these props for its box, next to its own:
 | `color: teal`         | tints the box, the border and the title                      |
 | `theme: midnight`     | draws this panel in another theme                            |
 | `background: #0f172a` | box fill (`none` for no fill)                                |
-| `stroke: orange`      | border colour, or `none`                                     |
+| `stroke: orange`      | border color, or `none`                                      |
 | `stroke-width: 2`     | border width                                                 |
 | `style: dashed`       | `solid`, `dashed` or `dotted`                                |
 | `radius: 4`           | corner radius                                                |
@@ -129,9 +129,9 @@ Every panel takes these props for its box, next to its own:
 | `frame: true`         | the default box; `false` drops it even when styled           |
 | `width: 480`          | the smallest frame width; wider frames stretch their content |
 | `height: 300`         | the smallest frame height                                    |
-| `edge-color: #64748b` | colour of the panel's lines: sequence messages, Gantt arrows |
+| `edge-color: #64748b` | color of the panel's lines: sequence messages, Gantt arrows  |
 | `edge-width: 2`       | width of those lines                                         |
-| `text-color: indigo`  | title colour                                                 |
+| `text-color: indigo`  | title color                                                  |
 | `font-size: 16`       | base font size: the title and all text inside scale with it  |
 | `font-weight: 800`    | title weight                                                 |
 | `italic`              | italic title                                                 |
@@ -160,15 +160,15 @@ chart draft "Draft numbers" {
 A panel sits on the page with no box. `frame: true` draws the default box;
 `color`, `background`, `stroke`, `shadow` or a panel `theme` draw it too,
 styled. `frame: false` drops it again.
-Parts take a colour too: a timeline event (`Q2 [#10b981]: Launch`), a chart item
+Parts take a color too: a timeline event (`Q2 [#10b981]: Launch`), a chart item
 (`"Search" [teal]: 48`), a sequence participant, message or note, and a git
-branch or commit (`[pink]`). Any colour may be a colour name, `#hex`, `rgb()`, `hsl()` or a CSS name.
+branch or commit (`[pink]`). Any color may be a color name, `#hex`, `rgb()`, `hsl()` or a CSS name.
 On timeline, chart, gantt and quadrant lines the bracket may also end the
 line: `Q2: Launch [#10b981]`, `"Search": 48 [#14b8a6]`. A bracket at the end of
-free text counts only when it is a colour, so `Q2: Launch [beta]` keeps its
-text. The editor keeps a colour where you wrote it. The
+free text counts only when it is a color, so `Q2: Launch [beta]` keeps its
+text. The editor keeps a color where you wrote it. The
 [visual editor](./editor#styling) lists every part of a selected panel with a
-colour picker.
+color picker.
 
 ### Panel kinds
 

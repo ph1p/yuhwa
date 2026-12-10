@@ -47,7 +47,7 @@ her: the place for an assistant.
 | `Name`                          | an item                                                    |
 | an indented line                | a child of the closest line above that is indented less    |
 | `Name [sub: CTO]`               | a muted second line under the name                         |
-| `Name [#3b82f6]`                | a coloured card                                            |
+| `Name [#3b82f6]`                | a colored card                                             |
 | `Name [aside]`                  | an aside, beside the parent's stem (an assistant, a note)  |
 | `Name [dashed]`                 | a dashed card: a vacancy, a contractor, anything tentative |
 | `- Name`, `"Name [with] marks"` | a bullet and a quoted name both work                       |
@@ -67,7 +67,7 @@ compact that way.
 
 ## Editing
 
-Each item is a part, so the editor can rename, recolour, move, add and remove
+Each item is a part, so the editor can rename, recolor, move, add and remove
 items. A new item gets a fresh name (`New item`, `New item 2`, …), and a new
 child takes the indentation of its siblings.
 

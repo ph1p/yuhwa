@@ -121,7 +121,7 @@ test('moving a point on a resized plot reproduces the preview after reloading', 
   assert.doesNotMatch(edited, /prio:search/);
 });
 
-test('quadrant: recolouring finds the point line even after a "#" point', () => {
+test('quadrant: recoloring finds the point line even after a "#" point', () => {
   const src = 'quadrant q {\n  #1 bug at 0.2 0.3\n  other at 0.5 0.5\n}\n';
   assert.equal(data(src).points.length, 2);
   assert.equal(

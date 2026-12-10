@@ -19,7 +19,7 @@
  * opens a domain,
  * and the lines under it are its items, plain or as `- ` bullets (quoted when
  * they would read as something else), each with an optional `[color]`.
- * `complex [amber]: text` colours a domain and replaces its description.
+ * `complex [amber]: text` colors a domain and replaces its description.
  * `A -> B: label` draws a transition between two domains or items (`-->`
  * dashed). The four domains sit in the classic
  * layout, with confusion as a blob in the centre that shows three items and
@@ -36,7 +36,7 @@ import { geometry, renderCynefin } from './cynefin/render.ts';
 export const cynefinKind: PanelKind<Cynefin> = {
   name: 'cynefin',
   guide:
-    'A Cynefin framework. A domain line `complex`, `complicated`, `clear`, `chaotic` or `confusion` opens a domain; the lines under it are its items, as plain text or `- bullets` (quote one that reads like a domain or an arrow), each with an optional `[color]`. `complex [amber]` colours a domain, `complex: text` replaces its description. `A -> B: label` draws a transition between two domains or items (by name), `-->` a dashed one, `[color]` at the end colours it. Complex is top left, complicated top right, chaotic bottom left, clear bottom right, confusion in the centre (it shows three items, then `+N more`).',
+    'A Cynefin framework. A domain line `complex`, `complicated`, `clear`, `chaotic` or `confusion` opens a domain; the lines under it are its items, as plain text or `- bullets` (quote one that reads like a domain or an arrow), each with an optional `[color]`. `complex [amber]` colors a domain, `complex: text` replaces its description. `A -> B: label` draws a transition between two domains or items (by name), `-->` a dashed one, `[color]` at the end colors it. Complex is top left, complicated top right, chaotic bottom left, clear bottom right, confusion in the centre (it shows three items, then `+N more`).',
   layoutParts: '`size DX DY` grows the panel',
   syntax: 'cynefin id "Title" { complex; Run experiments; clear; Restart service; complex -> clear: Codified }',
   options: { descriptions: ['show', 'hide'], boundary: ['wavy', 'straight'] },

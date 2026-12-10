@@ -64,7 +64,7 @@ What the two lines mean:
 
 ## Check for mistakes
 
-`yuhwa check` reports diagnostics without writing an image. Misspell a colour, say
+`yuhwa check` reports diagnostics without writing an image. Misspell a color, say
 `db "Postgres" [cylinder, color: bleu]`, and check:
 
 ```sh
@@ -88,7 +88,7 @@ This opens the editor on your file. Drag boxes, bend edges, move labels.
 
 ## Grow the diagram
 
-Add colour, groups and a direction. Classes (`.svc`) name a look once:
+Add color, groups and a direction. Classes (`.svc`) name a look once:
 
 ```yuhwa
 title: Orders

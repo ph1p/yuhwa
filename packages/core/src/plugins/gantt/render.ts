@@ -93,7 +93,7 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
     const x0 = x(t.start);
     const x1 = t.milestone ? x0 + ms : x(t.end);
     const room = t.milestone || thin ? 0 : x1 - x0 - pad * 2;
-    // on a solid bar with progress the colour changes mid-bar: the note goes after it
+    // on a solid bar with progress the color changes mid-bar: the note goes after it
     const noteRoom = props.bars === 'solid' && pct ? -1 : room;
     const inner: Txt[] = [];
     const trail: Omit<Txt, 'x' | 'w'>[] = [];
@@ -392,12 +392,12 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     const hasProgress = !Number.isNaN(t.progress);
     const rect = (rw: number, attrs: string) =>
       `<rect x="${f(x0)}" y="${f(bt)}" width="${f(rw)}" height="${f(bh)}" rx="${f(rx)}" ${attrs}${op}/>`;
-    // the track: soft tint, full colour, outline or a slim line
+    // the track: soft tint, full color, outline or a slim line
     const sw = style === 'outline' ? 1.6 : t.crit || t.active ? 1.8 : style === 'soft' ? 1.2 : 0;
     const fill = style === 'soft' ? (tc?.fill ?? T.node.fill) : style === 'outline' ? 'none' : solid;
     const faint = (style === 'solid' || style === 'thin') && hasProgress ? ' fill-opacity="0.3"' : '';
     out.push(rect(w, `fill="${fill}"${faint}${sw ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}`));
-    // progress: the done share in the full colour
+    // progress: the done share in the full color
     const pw = hasProgress && t.progress > 0 ? Math.min(w, Math.max(rx * 2, w * t.progress)) : 0;
     if (pw) {
       out.push(rect(pw, `fill="${solid}"${style === 'soft' || style === 'outline' ? ' opacity="0.3"' : ''}`));
@@ -409,7 +409,7 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
       );
     }
     for (const a of inner) {
-      // on a solid bar, text over the full colour gets the contrast ink
+      // on a solid bar, text over the full color gets the contrast ink
       const right = box.x + a.x + (a.end ? 0 : a.w);
       const on =
         style === 'solid' && (!hasProgress || right <= x0 + pw - fs * 0.2)

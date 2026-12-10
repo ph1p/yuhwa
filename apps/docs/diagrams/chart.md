@@ -35,9 +35,9 @@ and an optional target, and histograms and box plots a list of samples.
 
 A prop on a type it does nothing for gets a warning.
 
-Bars, columns, lines and areas use the theme accent unless a line sets a colour.
-Pie, donut, funnel and pyramid slices, and series without a colour, cycle through the
-theme's [`series`](../guide/themes#series-colours). For small charts inside a node, use the
+Bars, columns, lines and areas use the theme accent unless a line sets a color.
+Pie, donut, funnel and pyramid slices, and series without a color, cycle through the
+theme's [`series`](../guide/themes#series-colors). For small charts inside a node, use the
 [card rows](../guide/syntax#cards) `bars`, `spark` and `progress` instead.
 
 The `size` handle sits at a chart's bottom-right corner. `stats size by 80 40`
@@ -56,7 +56,7 @@ charts:
   sample of that line by the same amount.
 
 Dragging one previews the new value, and dropping it writes the number into
-the item's line. Only that number changes: the label, colour and comments
+the item's line. Only that number changes: the label, color and comments
 stay. The handle of item 2 is `i2`, and the handle of the third value of
 series 2 is `i2v3`.
 
@@ -67,7 +67,7 @@ them. The drop writes the `bins` setting into the chart's header.
 ## Editing
 
 The visual editor lists every item in the sidebar, with its label, value and
-colour. Items move up and down, and `+ item` adds one at the end. In a
+color. Items move up and down, and `+ item` adds one at the end. In a
 series, radar, heatmap or scatter chart the first entry is the `axes:` line,
 and each series has one number per axis; a scatter point has `x`, `y` and an
 optional `size`, and a gauge or bullet a `value` and an optional `target`. A
@@ -299,7 +299,7 @@ chart boxes "Latency" {
 
 A heatmap is a grid of cells. The `axes:` line names the columns and each row
 line gives a value per column. Cells shade from faint to full in the accent,
-or in the row's colour; `min` and `max` pin the ends of the scale.
+or in the row's color; `min` and `max` pin the ends of the scale.
 
 ```yuhwa
 chart load "Load" {
@@ -358,7 +358,7 @@ chart skills "Team skills" {
 
 `grid` only applies to radar charts; `min`, `max`, `ticks` and `legend` also
 work for [several series](#several-series). A series with fewer values than axes gets 0 for the rest, with a warning.
-Series without a colour cycle through the theme's [`series`](../guide/themes#series-colours).
+Series without a color cycle through the theme's [`series`](../guide/themes#series-colors).
 
 ```yuhwa
 theme: dusk
@@ -393,7 +393,7 @@ Values that are not numbers and unknown axes are dropped, with a warning.
 
 ## Examples
 
-### Colours per item
+### Colors per item
 
 ```yuhwa
 chart budget "Cloud spend" {

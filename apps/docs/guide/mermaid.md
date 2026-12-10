@@ -58,7 +58,7 @@ yuhwa convert flow.mmd -o flow.yu
 | `eventmodeling`                                                        | nodes in lanes along a timeline: commands, events, views                                                                                                                                                               |
 | `architecture-beta`                                                    | nodes with an icon emoji, groups for `group`. Edge sides (`a:R -- L:b`) place the nodes next to each other and set `exit` and `enter`. Junctions become small dots                                                     |
 | `block`, `block-beta`                                                  | nodes and groups pinned on Mermaid's grid in a `layout { }` block. `columns`, `:n` spans and `space` keep their places                                                                                                 |
-| `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | nodes in the C4 colours, people with the `person` shape. Boundaries and deployment nodes become dashed groups. `Rel` becomes an edge with the technology as caption. Dynamic diagrams number their steps               |
+| `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment` | nodes in the C4 colors, people with the `person` shape. Boundaries and deployment nodes become dashed groups. `Rel` becomes an edge with the technology as caption. Dynamic diagrams number their steps                |
 | `requirementDiagram`                                                   | cards with the kind (`«Requirement»`) and one line per field. Relationships become edges labelled `«satisfies»`, `«traces»` and so on                                                                                  |
 | `usecase-beta`                                                         | actors with the `actor` shape, use cases as ellipses, `systemBoundary` as a group. Include and extend become dashed `«include»` and `«extend»` edges. Notes become note nodes, `json` blocks cards                     |
 | `agentflow-beta`                                                       | nodes in the agentflow shapes (task, tool, input, decision, refdoc, action), `flow … end` as nested groups. `--x` gets a bar head, `-.-` is dotted. Connectors become dashed pills. Documentation keys become tooltips |
@@ -98,9 +98,9 @@ Flowchart details:
 | `subgraph id [Title] … end`                         | `group`                                                 |
 | `classDef`, `class`, `:::name`, `style`             | classes and props                                       |
 
-Mermaid `style` and `classDef` colours pass through: `fill` and `stroke` keep
-their hex or `rgb()` value. Mermaid's `color` is the text colour, so it becomes
-`text-color`. yuhwa's own `color` prop sets the palette colour of a node.
+Mermaid `style` and `classDef` colors pass through: `fill` and `stroke` keep
+their hex or `rgb()` value. Mermaid's `color` is the text color, so it becomes
+`text-color`. yuhwa's own `color` prop sets the palette color of a node.
 
 ### What gives a warning
 
@@ -130,7 +130,7 @@ The converter keeps going and lists what it skipped or changed:
   first node.
 - C4 `UpdateRelStyle`, `UpdateLayoutConfig`, `UpdateBoundaryStyle`, `Lay_*`
   and tags, sprites and links are skipped. `UpdateElementStyle` keeps its
-  colours.
+  colors.
 - Requirement fields other than `id`, `text`, `risk`, `verifymethod`, `type`
   and `docRef` are kept as lines. Unknown relationship kinds keep their
   label.
@@ -159,7 +159,7 @@ instead.
 | Mermaid                                                            | yuhwa                                                                                |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | styles repeat on every node, or need `classDef` plus `class` lines | `.svc [#3b82f6]` once, `.primary extends .svc [bold]` to extend                      |
-| colours are CSS strings per diagram type                           | one palette everywhere: `[red]`, `[color: teal]`, or a hex, `rgb()` or `hsl()` value |
+| colors are CSS strings per diagram type                            | one palette everywhere: `[red]`, `[color: teal]`, or a hex, `rgb()` or `hsl()` value |
 | no variables                                                       | `$brand: #8b5cf6`, then `color: $brand` anywhere                                     |
 | no reuse of node patterns                                          | `def service(id, label) { … }`, then `service(cart, "Cart")`                         |
 | one file per diagram                                               | `import`, with `export` lists and `import { a as b }`                                |

@@ -263,7 +263,7 @@ test('semantic tokens: extends, themes, variables, dates and layout sides', () =
   }
 });
 
-test('semantic tokens colour panel bodies', () => {
+test('semantic tokens color panel bodies', () => {
   const got = tokens(
     'git g {\n  commit "init" [tag: v1]\n  branch feature/login  // b\n}\nsequence s {\n  a -> b: hi\n  --- part ---\n}\ntimeline t {\n  Jan [blue]: Design\n}\n',
   );
@@ -380,7 +380,7 @@ test('hover on a panel prop describes it for the panel, not for a node', () => {
     return (s.hover(text, position)?.contents as { value: string } | undefined)?.value;
   };
   const src = 'timeline {\n  edge-color: red\n  frame: false\n  direction: down\n  theme: dark\n}\n';
-  assert.match(at(src, 'edge-color')!, /^\*\*prop\*\* `edge-color`: a colour name/);
+  assert.match(at(src, 'edge-color')!, /^\*\*prop\*\* `edge-color`: a color name/);
   assert.match(at(src, 'frame')!, /^\*\*prop\*\* `frame`: `true` draws the box/);
   assert.equal(
     at(src, 'direction'),
@@ -519,4 +519,25 @@ test('completes the lanes setting and the lane group prop', () => {
   assert.deepEqual(labels(s.completion('lanes: ', { line: 0, character: 7 })).sort(), ['false', 'true']);
   const group = labels(s.completion('group a "A" [', { line: 0, character: 13 }));
   assert.ok(group.includes('lane'), group.join());
+});
+
+test('theme colors: the color line, its values, hover and the names in use', () => {
+  const block = 'theme brand extends paper\n  color brand: #f97316\n  \n';
+  assert.ok(labels(svc().completion(block, { line: 2, character: 2 })).includes('color'));
+  const copy = labels(svc().completion('theme brand\n  color ink: ', { line: 1, character: 13 }));
+  assert.ok(copy.includes('slate'), copy.join());
+  const src = `${block}a [color: `;
+  const named = labels(svc().completion(src, { line: 3, character: 10 }));
+  assert.ok(named.includes('brand') && named.includes('red'), named.join());
+  const accent = labels(svc().completion(`${block}  accent: `, { line: 3, character: 10 }));
+  assert.ok(accent.includes('brand'), accent.join());
+  const text = (src: string, needle: string) =>
+    (svc().hover(src, at(src, needle), '/main.yu')!.contents as { value: string }).value;
+  assert.match(text(block, 'brand:'), /theme color/);
+  assert.match(text('theme t\n  accent: red\n', 'accent'), /theme key/);
+  assert.deepEqual(tokens('theme t\n  color brand: #f97316\n').slice(2), [
+    'color:keyword',
+    'brand:type*',
+    '#f97316:number',
+  ]);
 });

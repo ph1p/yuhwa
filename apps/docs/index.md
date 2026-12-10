@@ -4,7 +4,7 @@ layout: home
 hero:
   name: yuhwa
   text: Beautiful diagrams from just a few lines of text.
-  tagline: Written by you or your AI agent. Beautiful by default. Make them yours with themes, colours, shapes and icons. Drag anything, and it stays exactly where you put it.
+  tagline: Written by you or your AI agent. Beautiful by default. Make them yours with themes, colors, shapes and icons. Drag anything, and it stays exactly where you put it.
   actions:
     - theme: brand
       text: Try it now
@@ -23,7 +23,7 @@ hero:
 features:
   - icon: ✨
     title: Beautiful by default
-    details: Clean auto-layout, balanced spacing, soft colours and twelve built-in themes. No styling needed for a beautiful first result.
+    details: Clean auto-layout, balanced spacing, soft colors and twelve built-in themes. No styling needed for a beautiful first result.
     link: /guide/themes
     linkText: Explore themes
 
@@ -41,7 +41,7 @@ features:
 
   - icon: 🎨
     title: Make it yours
-    details: Colours, shapes, borders, icons, line styles, arrowheads and animations. Reusable classes keep your diagrams expressive and your source short.
+    details: Colors, shapes, borders, icons, line styles, arrowheads and animations. Reusable classes keep your diagrams expressive and your source short.
     link: /guide/syntax
     linkText: Explore the syntax
 
@@ -72,7 +72,7 @@ user -> api: request
 api -> db: query
 ```
 
-That's it. Pick a theme, change a colour or drag things around.
+That's it. Pick a theme, change a color or drag things around.
 Your diagram is always readable, editable plain text.
 
 Hover over the diagram and choose **Open in editor** to make it yours.

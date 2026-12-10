@@ -25,7 +25,7 @@ const SRC = `calendar commits "Commits" {
 }
 `;
 
-test('calendar: reads days, ranges, colours and header props', () => {
+test('calendar: reads days, ranges, colors and header props', () => {
   const cal = data(SRC);
   assert.deepEqual(
     cal.entries.map((e: any) => [e.id, e.value, e.tone]),
@@ -48,7 +48,7 @@ test('calendar: reads days, ranges, colours and header props', () => {
   assert.deepEqual(warnings(SRC), []);
 });
 
-test('calendar: repeated days add up, a trailing colour works too', () => {
+test('calendar: repeated days add up, a trailing color works too', () => {
   const src = `calendar c {
   type: heatmap
   2026-01-05: 2

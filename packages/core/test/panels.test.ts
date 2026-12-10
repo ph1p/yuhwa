@@ -134,7 +134,7 @@ test('panels: own theme, background and border', () => {
   assert.match(frame, /fill="lightyellow"/);
   assert.match(frame, /stroke-dasharray/);
   assert.match(frame, /rx="4"/);
-  // midnight text colour
+  // midnight text color
   assert.match(r.svg, /fill="#e6edf3"/);
   const bad = render('chart c {\n  theme: midnite\n  stroke: wobbly\n  a: 1\n}\n').diagnostics.map((d) => d.message);
   assert.ok(bad.some((m) => m.includes('Unknown theme "midnite"')));

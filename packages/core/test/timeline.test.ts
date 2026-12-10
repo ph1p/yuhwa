@@ -30,7 +30,7 @@ test('timeline: parts carry when, text and moves', () => {
   assert.ok(Object.keys(timelineKind.options!).every((k) => timelineKind.help?.[k]));
 });
 
-test('timeline: sets when, text and colour in place', () => {
+test('timeline: sets when, text and color in place', () => {
   const r = ed({ op: 'set', id: 'Q2', key: 'when', value: '2025 Q2' });
   assert.equal(r.source, SRC.replace('  Q2 [green]', '  2025 Q2 [green]'));
   assert.equal(r.id, 'e2');
@@ -82,7 +82,7 @@ test('timeline: removes an event with its details and adds one', () => {
   assert.deepEqual(parse(r.source).diagnostics, []);
 });
 
-test('timeline recolour skips a line that only looks like an event before props come off', () => {
+test('timeline recolor skips a line that only looks like an event before props come off', () => {
   const src = 'timeline t {\n  a: [red]\n  b: Launch\n  c: Ship\n}\n';
   const out = setPartTone(src, 't', 'b', 'green');
   assert.match(out, /\n  a: \[red\]\n/);

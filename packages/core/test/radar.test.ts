@@ -68,7 +68,7 @@ test('radar: scales to the data when max is not set', () => {
   assert.ok(svg.includes('>10<'));
 });
 
-test('radar: recolours series through their parts', () => {
+test('radar: recolors series through their parts', () => {
   assert.equal(setPartTone(SRC, 'skills', 'i2', 'red'), SRC.replace('Bob:', 'Bob [red]:'));
   assert.equal(setPartTone(SRC, 'skills', 'i1', null), SRC.replace(' [blue]', ''));
 });

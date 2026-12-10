@@ -16,7 +16,7 @@ web "Web" -> api "API" -> db "DB" [shape: cylinder]
 The script renders `pre > code.language-yuhwa` (and `language-yu`), `pre.yuhwa`
 and `div.yuhwa`. HTML generated from Markdown therefore works unchanged. Without
 a `theme:` setting, each diagram uses `paper` or `midnight` to match
-the reader's colour scheme. Any [theme pair](./themes#dark-mode)
+the reader's color scheme. Any [theme pair](./themes#dark-mode)
 redraws when the reader switches.
 
 Add `data-manual` to the script tag to render yourself. The global `Yuhwa`

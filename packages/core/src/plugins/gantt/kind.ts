@@ -141,7 +141,7 @@ function withSchedule(line: string, start: string, length: string): string | nul
   return core.slice(0, core.length - m[3].length) + rest + line.slice(core.length);
 }
 
-/** a section header with its name or colour set, written in the form it has */
+/** a section header with its name or color set, written in the form it has */
 function withSection(line: string, key: string, v: string | null): string | null {
   const m = line.match(/^(\s*-{3,}\s*)(.*?)(\s*-{3,}\s*)$/) ?? line.match(/^(\s*section\s+)(.+?)()$/);
   if (!m) {
@@ -179,11 +179,11 @@ function freshId(g: Gantt): string {
 
 /**
  * One edit to the gantt body:
- * - `set` on a task: its colour, label, start, `after` ids, end, length or a
+ * - `set` on a task: its color, label, start, `after` ids, end, length or a
  *   prop. Start, after, end and length keep the rest of `start, length`;
  *   setting the end of a task that follows the one above writes its start
  *   too, as a lone date would read as the start.
- * - `set` on a section: its name or colour.
+ * - `set` on a section: its name or color.
  * - `up` / `down` move a task past the task or section line next to it, so it
  *   can leave its section; `remove` drops a task line, or a section's header
  *   (its tasks join the section above).

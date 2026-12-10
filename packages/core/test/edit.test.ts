@@ -141,7 +141,7 @@ test('setTrailingProp adds, replaces and removes one prop', () => {
   assert.equal(setTrailingProp('x', 'color', 'rgb(1, 2, 3)'), 'x [rgb(1, 2, 3)]');
 });
 
-test('hex and css colours work as colors and pass lint', () => {
+test('hex and css colors work as colors and pass lint', () => {
   const d = parse('a [color: #ff8800]\ng [color: #123] {\n  b\n}\n');
   assert.deepEqual(d.diagnostics, []);
   assert.match(render('a [color: #ff8800]\n').svg, /#ff8800/i);
@@ -163,7 +163,7 @@ test('hex and css colours work as colors and pass lint', () => {
   );
 });
 
-test('setPartTone colours panel parts and leaves the rest alone', () => {
+test('setPartTone colors panel parts and leaves the rest alone', () => {
   const tl = 'timeline t {\n  Jan: Design\n  Feb [blue]: Build\n  12:30: deploy\n}\n';
   assert.match(setPartTone(tl, 't', 'Jan', 'red'), /Jan \[red\]: Design/);
   assert.match(setPartTone(tl, 't', 'Feb', null), /\n  Feb: Build/);

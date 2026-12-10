@@ -1,7 +1,7 @@
 # User journey
 
 A user journey maps how someone feels at each step of a task. A `journey`
-panel runs the tasks left to right under coloured section bands. Each task
+panel runs the tasks left to right under colored section bands. Each task
 gets a score from 1 (unhappy) to 5 (happy), drawn as a face on a 1–5 scale,
 and a line joins the faces. The people taking part are dots under each task,
 with a legend.
@@ -26,20 +26,20 @@ to it. Each task is its label, a colon, the score, then `by` and the actors.
 | line                          | draws                                 |
 | ----------------------------- | ------------------------------------- |
 | `--- Go to work ---`          | opens a section                       |
-| `--- Go home [#10b981] ---`   | a section with its own band colour    |
+| `--- Go home [#10b981] ---`   | a section with its own band color     |
 | `Make tea: 5`                 | a task with a score from 1 to 5       |
 | `Make tea: 5 by Me, Cat`      | a task with its actors                |
-| `Make tea [#f43f5e]: 5 by Me` | a task with its own face colour       |
+| `Make tea [#f43f5e]: 5 by Me` | a task with its own face color        |
 | `"Pay: card": 2`              | a quoted label, for text with a colon |
 
 A score outside 1 to 5 gives a warning and is clamped. A task without a score
-gives a warning and is skipped. Sections without a colour cycle through the
-theme's [`series`](../guide/themes#series-colours). Each actor gets a colour in order of first appearance.
+gives a warning and is skipped. Sections without a color cycle through the
+theme's [`series`](../guide/themes#series-colors). Each actor gets a color in order of first appearance.
 
 A journey panel has a `size` handle at its bottom-right corner.
 `day size by 80 40` makes it 80 wider and 40 taller. Each task (`t1`, `t2`, …)
 has a handle on its face: drag it up or down in the editor to set the score.
-Sections and tasks are parts, so the editor can rename, recolour, rescore,
+Sections and tasks are parts, so the editor can rename, recolor, rescore,
 move, add and remove them.
 
 ## Examples

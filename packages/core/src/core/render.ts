@@ -210,7 +210,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   if (head) {
     const pad = parseFloat(d.settings.padding) || 24;
     let y = B.y + pad;
-    // inline markup works in titles: **bold**, `accent`, {green | colour}, {chip | x}
+    // inline markup works in titles: **bold**, `accent`, {green | color}, {chip | x}
     const ink = nodeInk(T, T.title);
     if (title) {
       out.push(
@@ -347,7 +347,7 @@ function renderLane(g: LaidGroup, L: Layout, interactive: boolean): string {
           : richText(lines[0] ?? '', ink, T, font.caps)
       }</text>`
     : '';
-  // zebra: every other lane a shade lighter, so neighbours of one colour still read apart
+  // zebra: every other lane a shade lighter, so neighbours of one color still read apart
   const tint = index % 2 ? 0.55 : 0.85;
   const divider = across
     ? `M${f(hb.x + head)} ${f(g.y)}V${f(g.y + g.h)}`
@@ -443,9 +443,9 @@ function renderEdge(e: LaidEdge, id: string, interactive: boolean): string {
 }
 
 /**
- * Group fills under a label chip that uses the page colour, outermost first:
+ * Group fills under a label chip that uses the page color, outermost first:
  * painted over the chip they make it match the (often translucent) group
- * behind it instead of punching a page-coloured hole into it.
+ * behind it instead of punching a page-colored hole into it.
  */
 function groupTint(x: number, y: number, e: LaidEdge, L: Layout): string[] {
   if (e.style.labelBg !== L.theme.background || L.theme.edge.labelStroke) {

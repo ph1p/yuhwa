@@ -42,7 +42,7 @@ a label on a one-bit field stands on its side.
 | `0..15: Source port`  | bits 0 to 15                          |
 | `16: Flag`            | one bit                               |
 | `+8: Length`          | the next 8 bits after the field above |
-| `0..3 [red]: Version` | a field in a colour                   |
+| `0..3 [red]: Version` | a field in a color                    |
 | `0..7: "Type [hex]"`  | quotes keep `[` `]` in the label      |
 
 Fields go in order and must not overlap. Lines starting with `//` are comments.
@@ -55,7 +55,7 @@ Fields go in order and must not overlap. Lines starting with `//` are comments.
 | `bit-width` | px                        | from `size` | the width of one bit                                            |
 | `numbers`   | `fields`, `all`, `none`   | `fields`    | bit numbers at the edges of each field, over every bit, or none |
 | `order`     | `ascending`, `descending` | `ascending` | `descending` puts bit 0 on the right of each row                |
-| `colors`    | `plain`, `cycle`          | `plain`     | `cycle` gives each field the next series colour                 |
+| `colors`    | `plain`, `cycle`          | `plain`     | `cycle` gives each field the next series color                  |
 
 ## Editing
 
@@ -65,7 +65,7 @@ after it move along, up to the next field with fixed bits. `udp:source-port
 32` in the layout block holds a drag of 32 px that was not written back.
 
 The visual editor lists the fields in the sidebar, each with its label, first
-bit, last bit, width in bits and colour. Up and down swap a field with its
+bit, last bit, width in bits and color. Up and down swap a field with its
 neighbour, so each takes the other's bits. Removing a field leaves its bits
 empty: a `+N` field after it is rewritten as a range so it stays in place. An
 edit that would make fields overlap is refused.

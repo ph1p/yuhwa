@@ -28,8 +28,8 @@ treemap disk "Disk usage" {
 
 Indentation builds the tree. A leaf is `Name: value`; a branch is a name with
 indented children, and its value is the sum of theirs. Each top-level branch
-gets the next colour of the theme's [`series`](../guide/themes#series-colours) and passes it on to its children; `[color]` sets
-a colour for a node and everything under it. Values show under the names
+gets the next color of the theme's [`series`](../guide/themes#series-colors) and passes it on to its children; `[color]` sets
+a color for a node and everything under it. Values show under the names
 when there is room; labels never overflow their rectangle.
 
 ## Syntax
@@ -38,8 +38,8 @@ when there is room; labels never overflow their rectangle.
 | ----------------- | ----------------------------------- |
 | `Media`           | a branch; its children are indented |
 | `Photos: 300`     | a leaf and its value                |
-| `System [slate]`  | a branch in a colour                |
-| `Logs [red]: 12`  | a leaf in a colour                  |
+| `System [slate]`  | a branch in a color                 |
+| `Logs [red]: 12`  | a leaf in a color                   |
 | `"Q3: sales": 40` | quotes keep `:` `[` `]` in the name |
 
 Values must be 0 or more. Lines starting with `//` are comments.
@@ -85,7 +85,7 @@ In the editor the map has a corner handle; dragging it writes
 ## Editing
 
 The visual editor lists every branch and leaf in the sidebar, indented as in
-the source. A branch takes a name and a colour, a leaf also a value. Moving a
+the source. A branch takes a name and a color, a leaf also a value. Moving a
 branch up or down takes everything under it along, as does removing it. `+`
 on a branch adds a leaf at its end, and `+ item` adds one at the top level.
 
@@ -132,7 +132,7 @@ treemap bundle "Bundle" {
 ## From Mermaid
 
 `yuhwa convert` reads `treemap` and `treemap-beta` diagrams. Names, values and
-the hierarchy carry over; a `:::class` becomes the class's `fill` colour.
+the hierarchy carry over; a `:::class` becomes the class's `fill` color.
 
 ```mermaid
 treemap-beta
@@ -160,6 +160,6 @@ treemap treemap {
 }
 ```
 
-Other class styles (stroke, text colour) are dropped with a warning. Mermaid's
+Other class styles (stroke, text color) are dropped with a warning. Mermaid's
 `valueFormat` lives in the front matter config and is not read; set `format`,
 `decimals` and `unit` on the header instead.

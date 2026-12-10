@@ -311,11 +311,11 @@ function editBranch(body: string[], edit: PartEdit, g: Graph, props: Props, b: B
 /**
  * One edit to the git body:
  * - a commit (`commit`, `merge` or `cherry-pick` line): its message, id, tag,
- *   type or colour (a cherry-pick or `from` naming the old id or tag follows
+ *   type or color (a cherry-pick or `from` naming the old id or tag follows
  *   it); up and down swap it with the commit next to it on the same branch;
  *   remove drops it with the `tag` lines after it;
  * - a branch: rename (checkouts, merges, `from` and picks follow), label,
- *   order, colour; add puts a commit at its tip; remove drops an empty one;
+ *   order, color; add puts a commit at its tip; remove drops an empty one;
  * - `add` with no part: a commit at the end.
  * Edits that would make the history read differently (new warnings, or a
  * changed graph for a rename) are refused.

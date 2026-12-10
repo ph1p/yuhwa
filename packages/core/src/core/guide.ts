@@ -15,7 +15,7 @@ import { registry, optionKind } from './plugin.ts';
 const list = (xs: Iterable<string>) => [...xs].join(', ');
 const code = (xs: Iterable<string>) => list([...xs].map((x) => '`' + x + '`'));
 const panels = [...registry.panels.values()];
-const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
+const PLACEHOLDER = { color: '<color>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
 
 const settings = list(
   [...KNOWN_SETTINGS].map((k) => (SETTING_VALUES[k] ? `${k} (${SETTING_VALUES[k].join('|')})` : k)),
@@ -166,8 +166,8 @@ failed -> idle: reset [dashed]
 ## Values
 
 - \`color\` sets fill, border and text in one: \`[blue]\` or \`[color: blue]\`.
-  Colour names: ${list(TONES)}; shades like blue-600; any CSS colour. The colour
-  props (${list(COLORS)}) take the same values and colour one part.
+  Color names: ${list(TONES)}; shades like blue-600; any CSS color. The color
+  props (${list(COLORS)}) take the same values and color one part.
 - Shapes: ${list(SHAPES)}.
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
 - Themes: ${list(THEME_NAMES)}. No theme draws paper, and midnight in dark
@@ -179,12 +179,17 @@ failed -> idle: reset [dashed]
   on one line), then \`theme: brand\`, or \`theme: brand, brand-night\` for a
   pair. Without \`extends\` a theme starts from paper.
   Keys: ${list(Object.keys(THEME_KEYS))}. A theme is dark when its background is,
-  else like the theme it extends; \`mode: dark\` forces it. \`series: teal amber violet\` sets the colours chart series,
+  else like the theme it extends; \`mode: dark\` forces it. \`series: teal amber violet\` sets the colors chart series,
   git lanes and the like take in turn. Quick tweaks also work as settings, on
   both sides of the pair: ${list(SETTING_THEME_KEYS)}.
   \`node-tone\` and \`group-tone\` take three shade levels (fill, border, text:
-  \`50 300 900\`, \`950/50\` adds opacity, \`none\`, or a CSS colour);
-  \`edge-tone\` one. \`yuhwa themes midnight\` prints a built-in theme with every
+  \`50 300 900\`, \`950/50\` adds opacity, \`none\`, or a CSS color);
+  \`edge-tone\` one. A theme names colors of its own on a \`color NAME: VALUE\`
+  line: \`color brand: #f97316\` makes shades 50 to 950 around it, \`color ink: slate\`
+  copies a ramp, eleven colors set every shade; a built-in name is replaced;
+  \`color brand-700: #9a3412\` sets one shade.
+  Use them like any color name: \`[brand]\`, \`fill: brand-100\`, \`accent: brand\`.
+  \`yuhwa themes midnight\` prints a built-in theme with every
   key, to copy and change. \`theme: ./brand\` (or \`--theme ./brand\`, the
   \`.yu\` optional) takes the theme a file defines; a \`yuhwa.kit.yu\` next to
   the files is shared by all of them.
@@ -240,7 +245,7 @@ Text props on every element (node, edge label, group and panel title): \`text-co
 \`font-size\`, \`font-weight\`, \`italic\`; a panel's \`font-size\` scales all its text.
 
 \`legend: .svc Service | --> async | red Deprecated\` and \`footer: a | b\` draw
-strips under the diagram; a legend item starts with a class, colour or arrow.
+strips under the diagram; a legend item starts with a class, color or arrow.
 
 ## Panels: more diagram types in one file
 
@@ -376,6 +381,6 @@ panel. \`yuhwa convert file.mmd\` prints the yuhwa source.
 
 ## Tips
 
-Keep labels short and put detail in \`sub\`. One colour per kind of thing,
+Keep labels short and put detail in \`sub\`. One color per kind of thing,
 defined once as a class. 5 to 20 nodes read best; split larger systems.
 `;

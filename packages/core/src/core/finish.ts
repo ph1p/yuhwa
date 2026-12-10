@@ -2,17 +2,18 @@
  * Checks that need the whole file, run once every line is read: a definition
  * may come after its use (themes, classes, exports, panels below the layout).
  */
-import { lint, didYouMean } from './lint.ts';
+import { colorHint, didYouMean, lint } from './lint.ts';
 import { collecting } from './guard.ts';
-import { THEMES, bool, themeNames, themePair } from './theme.ts';
+import { THEMES, bool, isColor, isNamedColor, seriesWords, themeColorNames, themeNames, themePair } from './theme.ts';
 import { effectiveProps, isLane } from './style.ts';
-import type { PanelDecl } from './types.ts';
+import type { PanelDecl, Props } from './types.ts';
 import { PANELS, TRANSFORMS } from './registry.ts';
 import { panelOverride } from './statements.ts';
 import type { Parser } from './state.ts';
 
 export function finish(p: Parser): void {
   checkThemes(p);
+  checkColors(p);
   checkClasses(p);
   if (p.hasExport) {
     checkExports(p);
@@ -52,6 +53,45 @@ function checkBudget(p: Parser): void {
   nodes.clear();
   edges.length = 0;
   p.d.groups.clear();
+}
+
+/**
+ * The colors in theme keys (`accent: brand`, `series: brand teal`) once every
+ * theme's color names are known, and `[brand]` read as `[color: brand]`
+ * where a theme defines `brand`.
+ */
+function checkColors(p: Parser): void {
+  const names = themeColorNames(p.d.themes);
+  const known = (value: string) => isColor(value) || isNamedColor(value, names);
+  for (const { line, key, value } of p.colorChecks) {
+    if (key === 'series') {
+      const unknown = seriesWords(value).filter((word) => !known(word));
+      if (unknown.length) {
+        p.warn(line, `series takes colors such as blue, teal, #f59e0b, not "${unknown.join(' ')}"`);
+      }
+    } else if (!known(value)) {
+      p.warn(line, `Unknown color "${value}" for ${key}${colorHint(value, names)}`);
+    }
+  }
+  if (!names.size) {
+    return;
+  }
+  const props: Props[] = [
+    ...[...p.d.nodes.values()].map((n) => n.props),
+    ...p.d.edges.map((e) => e.props),
+    ...[...p.d.groups.values()].map((g) => g.props),
+    ...p.d.panels.map((panel) => panel.props),
+    ...Object.values(p.d.classes),
+  ];
+  for (const bag of props) {
+    for (const name of names) {
+      // `[brand]` lexed as a flag before the theme was known
+      if (bag[name] === 'true') {
+        delete bag[name];
+        bag.color ??= name;
+      }
+    }
+  }
 }
 
 /** the theme each `theme NAME extends BASE` names and the `theme:` setting (one name, or a light and a dark one): a theme may be defined further down */

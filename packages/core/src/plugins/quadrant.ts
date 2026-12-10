@@ -13,7 +13,7 @@
  *   }
  *
  * `q1` is top right, `q2` top left, `q3` bottom left, `q4` bottom right, as in
- * Mermaid; `q1 [teal]: …` colours a quadrant. A point is `Name [color]? at x y`
+ * Mermaid; `q1 [teal]: …` colors a quadrant. A point is `Name [color]? at x y`
  * with values from 0 to 1, or 0 to 100 when any value is above 1. Point labels
  * move aside so they never overlap each other or the points.
  *

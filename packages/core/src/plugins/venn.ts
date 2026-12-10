@@ -14,7 +14,7 @@
  * adds one line of text; sets appear in the order they are first named. One,
  * two and three sets are circles, sized by `size` when given (an overlap's
  * `size` sets how far its circles overlap); four sets are four ellipses, which
- * show every overlap. A colour on an overlap tints just that overlap.
+ * show every overlap. A color on an overlap tints just that overlap.
  *
  * Draggable part (`layout { teams size by 60 }`): the bottom right corner makes
  * the circles larger.
@@ -331,7 +331,7 @@ function renderVenn(v: Venn, box: Box, ctx: PanelCtx): string {
   const pfx = `${ctx.idPrefix ?? 'yw'}-venn-${Math.round(box.x)}-${Math.round(box.y)}`;
   const out: string[] = [];
   G.shapes.forEach((s, k) => out.push(shapeEl(s, ox, oy, ` fill="${color(k)}" fill-opacity="${f(opacity)}"`)));
-  // a coloured overlap: the last set's shape, clipped by each of the others
+  // a colored overlap: the last set's shape, clipped by each of the others
   const tinted = v.regions.filter((g) => g.sets.length > 1 && g.tone).sort((a, b) => a.sets.length - b.sets.length);
   if (tinted.length) {
     const used = new Set(tinted.flatMap((g) => g.sets.slice(0, -1)));

@@ -20,13 +20,13 @@ mindmap ideas "Launch plan" {
 
 Indentation is the tree: the first line is the root, each deeper line a child
 of the last shallower one. `- ` and `* ` bullets are optional, so a Markdown
-outline pastes as is. A trailing colour tints a node and its subtree; branches
-without one take the next series colour. `[shape: box | pill | plain | circle]`
+outline pastes as is. A trailing color tints a node and its subtree; branches
+without one take the next series color. `[shape: box | pill | plain | circle]`
 changes one node's look.
 
 | node prop     | result                               |
 | ------------- | ------------------------------------ |
-| `text`        | text colour of this node             |
+| `text`        | text color of this node              |
 | `font-size`   | font size of this node, px           |
 | `font-weight` | font weight of this node, e.g. `300` |
 
@@ -41,7 +41,7 @@ text.
 | `sides: right` / `left` | all branches on one side                                                                  |
 | `sides: down` / `up`    | an org-chart style tree, growing down or up                                               |
 | `sides: radial`         | the root in the middle, each level on a ring around it                                    |
-| `colors: mono`          | no automatic branch colours                                                               |
+| `colors: mono`          | no automatic branch colors                                                                |
 | `font-size: 16`         | first-level size; root 1.2×, deeper 0.92× ([panel style](../guide/panels.md#panel-style)) |
 
 ## Editing
@@ -51,7 +51,7 @@ before it: `layout { ideas:Blog 30 }`. A node is named by its text when that
 is one word and unique, else `n<k>` in reading order.
 
 The visual editor lists every node in the sidebar, indented by depth, with its
-text, shape, text colour, font size, font weight and colour. Up and down swap a
+text, shape, text color, font size, font weight and color. Up and down swap a
 node with its neighbour and remove drops it, each with its whole subtree;
 `+ node` adds a last child in its siblings' indentation. `+ branch` under the
 list adds a branch to the root.

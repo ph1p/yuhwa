@@ -1,4 +1,4 @@
-/** Canvas edits: block colour and hint, item text, colour, block and order. */
+/** Canvas edits: block color and hint, item text, color, block and order. */
 import type { PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, quote, serializeProps, setTrailingProp, splitTrailingProps } from '../../plugin.ts';
 import { freshText } from '../mindmap/outline.ts';
@@ -7,7 +7,7 @@ import { type CBlock, type CItem, type Canvas, itemsOf, parseCanvas, readHead } 
 
 const reread = (body: string[], cv: Canvas) => parseCanvas(body, { type: cv.type }, () => {});
 
-/** a block line with its colour and hint set; `undefined` keeps the one written */
+/** a block line with its color and hint set; `undefined` keeps the one written */
 function headLine(line: string, cv: Canvas, color: string | null | undefined, text: string | null | undefined): string {
   const [core, tail] = splitTrailingProps(line.trim(), onlyColor);
   const h = readHead(core, cv.type)!;
@@ -76,7 +76,7 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
         } else {
           out[block.line] = headLine(body[block.line], cv, color, text);
         }
-        // a hint that reads back as something else (`a [red]` is a colour) is refused
+        // a hint that reads back as something else (`a [red]` is a color) is refused
         const now = reread(out, cv).blocks.find((b) => b.key === block.key)!;
         if (text !== undefined && now.text !== (text ?? undefined)) {
           return null;
@@ -99,7 +99,7 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
         const raw = body[item.line];
         const lead = raw.match(/^\s*(?:[-*]\s+)?/)![0];
         const [core, tail] = splitTrailingProps(raw.slice(lead.length).trim(), onlyColor);
-        // text that would read as a block line, a comment or a colour is quoted
+        // text that would read as a block line, a comment or a color is quoted
         const odd = !/[-*]\s+$/.test(lead) && (!!readHead(text, cv.type) || isComment(text) || ITEM_BULLET.test(text));
         const quoted = /^"[^"]*"$/.test(core) || odd || /\]\s*$/.test(text);
         const s = serializeProps(tail);

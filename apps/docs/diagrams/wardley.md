@@ -62,7 +62,7 @@ After the place, a component takes a `[ ]` with any of these, in any order:
 - decorators: `build` triangle, `buy` diamond, `outsource` square,
   `market`, and `inertia`, a bar on the side it would evolve towards;
 - `label: dx dy`, which moves its label by that many pixels;
-- a colour.
+- a color.
 
 The default stages are Genesis, Custom built, Product (+rental) and Commodity
 (+utility). They end at 0.174, 0.4, 0.7 and 1, as on Simon Wardley's maps.
@@ -105,7 +105,7 @@ The visual editor lists every part of the map in the sidebar:
 
 - a component or anchor: its name (links, evolves and pipelines follow a
   rename), anchor or component, visibility, evolution, where it evolves to,
-  the decorators, a pipeline under it and its colour. Removing one also
+  the decorators, a pipeline under it and its color. Removing one also
   removes its links and evolves; `+ component` adds one to its pipeline;
 - a link: its style (line, dashed or a flow) and its label;
 - a note or force: its text, place and direction; an annotation: its text;

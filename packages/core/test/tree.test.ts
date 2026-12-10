@@ -33,7 +33,7 @@ const SRC = `orgchart eng "Engineering" {
 }
 `;
 
-test('orgchart: reads people, reports, roles, colours and flags', () => {
+test('orgchart: reads people, reports, roles, colors and flags', () => {
   const org = data(SRC);
   assert.deepEqual(
     org.all.map((p: any) => [p.id, p.depth, p.sub ?? null]),
@@ -411,7 +411,7 @@ test('orgchart: dropping a card between its siblings reorders them', () => {
   ]);
 });
 
-test('orgchart: recolours people through setPartTone', () => {
+test('orgchart: recolors people through setPartTone', () => {
   const src = 'orgchart o {\n  Ada [sub: CEO]\n    Grace [red]\n}\n';
   assert.equal(setPartTone(src, 'o', 'ada', 'amber'), src.replace('[sub: CEO]', '[sub: CEO, amber]'));
   assert.equal(setPartTone(src, 'o', 'grace', null), src.replace(' [red]', ''));

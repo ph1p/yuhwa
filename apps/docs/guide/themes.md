@@ -60,7 +60,7 @@ api -> queue "Events" [hexagon, #ec4899]: [flow]
 
 ### mono
 
-Black and white. Good for print and for slides with their own colours.
+Black and white. Good for print and for slides with their own colors.
 
 ```yuhwa no-code
 theme: mono
@@ -298,33 +298,35 @@ changes only the keys you give. That can be a built-in theme or another theme
 of your own. A theme named like a built-in one (`theme midnight [radius: 0]`) adjusts that
 theme in place.
 
-Colours take a colour name (`orange`), which picks a shade that suits the
-role, or any CSS colour. `yuhwa check` warns on unknown keys and colours.
+Colors take a color name (`orange`), which picks a shade that suits the
+role, or any CSS color. A theme can also add
+[color names of its own](#your-own-color-names). `yuhwa check` warns on unknown keys and colors.
 
 The built-in themes are written with these same keys. `yuhwa themes midnight`
 prints one as a `theme` with every key: copy it into your kit, rename it
 or keep its name, and change what you like. In the [editor](./editor), pick
 **Customize…** in the theme menu to do the same.
 
-| key                                              | sets                                                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `mode`                                           | `light` or `dark`. Rarely needed: it follows the background, see [below](#dark-mode)         |
-| `background`                                     | page colour, or `none`                                                                       |
-| `font`                                           | font family; `mono` and `sans` are shortcuts, a name with "mono" in it switches to monospace |
-| `font-size`                                      | base text size in px                                                                         |
-| `node-fill` `node-stroke` `node-text` `node-sub` | box fill, border, label and second line                                                      |
-| `group-fill` `group-stroke` `group-text`         | group background (or `none`), border and label                                               |
-| `group-border`                                   | group border style: `solid`, `dashed`, `dotted` or a dash pattern such as `4 4`              |
-| `panel-fill` `panel-stroke`                      | the box behind every panel and its border; `none` (the default) leaves panels on the page    |
-| `edge-color` `edge-text` `label-fill`            | lines, edge labels, the background behind edge labels                                        |
-| `label-stroke`                                   | outline around edge labels, or `none`                                                        |
-| `node-tone` `group-tone` `edge-tone`             | how a [colour name](#tones) is drawn: shade levels, see [below](#tones-of-a-theme)           |
-| `title-color`                                    | title and panel headings                                                                     |
-| `accent`                                         | code spans, chips and highlights                                                             |
-| `series`                                         | the [series colours](#series-colours) of charts, git lanes, sankey, venn and the like        |
-| `radius` `stroke-width` `edge-width`             | corner radius, box border and line width in px                                               |
-| `shadow`                                         | box shadow colour, or `none`                                                                 |
-| `grid`                                           | background grid colour, or `none`                                                            |
+| key                                              | sets                                                                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `mode`                                           | `light` or `dark`. Rarely needed: it follows the background, see [below](#dark-mode)                                       |
+| `background`                                     | page color, or `none`                                                                                                      |
+| `font`                                           | font family; `mono` and `sans` are shortcuts, a name with "mono" in it switches to monospace                               |
+| `font-size`                                      | base text size in px                                                                                                       |
+| `node-fill` `node-stroke` `node-text` `node-sub` | box fill, border, label and second line                                                                                    |
+| `group-fill` `group-stroke` `group-text`         | group background (or `none`), border and label                                                                             |
+| `group-border`                                   | group border style: `solid`, `dashed`, `dotted` or a dash pattern such as `4 4`                                            |
+| `panel-fill` `panel-stroke`                      | the box behind every panel and its border; `none` (the default) leaves panels on the page                                  |
+| `edge-color` `edge-text` `label-fill`            | lines, edge labels, the background behind edge labels                                                                      |
+| `label-stroke`                                   | outline around edge labels, or `none`                                                                                      |
+| `color NAME`                                     | a [color name of your own](#your-own-color-names): one color, a name to copy, or eleven shades; `color NAME-700` one shade |
+| `node-tone` `group-tone` `edge-tone`             | how a [color name](#color-names) is drawn: shade levels, see [below](#how-a-theme-draws-a-color-name)                      |
+| `title-color`                                    | title and panel headings                                                                                                   |
+| `accent`                                         | code spans, chips and highlights                                                                                           |
+| `series`                                         | the [series colors](#series-colors) of charts, git lanes, sankey, venn and the like                                        |
+| `radius` `stroke-width` `edge-width`             | corner radius, box border and line width in px                                                                             |
+| `shadow`                                         | box shadow color, or `none`                                                                                                |
+| `grid`                                           | background grid color, or `none`                                                                                           |
 
 A few keys also work as settings, for a quick tweak without a theme of your own:
 `accent`, `background`, `font`, `font-size`, `radius`, `stroke-width`,
@@ -341,7 +343,7 @@ a "Build" -> b "Ship"
 
 A light theme with every key, and a dark one to pair it with. `harbor-night`
 builds on `harbor`, so it keeps the font, sizes and shapes and changes only
-the colours. Its dark background makes it a dark theme. `theme: harbor, harbor-night` picks the pair. Switch this page to
+the colors. Its dark background makes it a dark theme. `theme: harbor, harbor-night` picks the pair. Switch this page to
 dark mode to see it.
 
 ```yuhwa
@@ -418,15 +420,15 @@ chart volume "Orders by channel" {
 ```
 
 Keep the font, sizes, `shadow`, `group-border` and the panel box the same on
-both sides. Then one SVG holds both, and the browser only swaps the colours.
+both sides. Then one SVG holds both, and the browser only swaps the colors.
 If they differ, `render()` and the CLI draw the light side only, with a
 warning, while the site integrations still draw two images.
 
-### Series colours
+### Series colors
 
 Charts, git lanes, journeys, packets, sankey, treemaps and venn diagrams give
-each series the next colour of the theme's `series`. Set it to your brand's
-colours in your theme:
+each series the next color of the theme's `series`. Set it to your brand's
+colors in your theme:
 
 ```yuhwa
 theme brand extends paper
@@ -441,11 +443,11 @@ chart sales "Sales" {
 }
 ```
 
-A colour written on a series (`online [red]: 42`) still wins.
+A color written on a series (`online [red]: 42`) still wins.
 
 ### Dark mode
 
-`theme:` takes one theme, or two: the one drawn when the reader's colour
+`theme:` takes one theme, or two: the one drawn when the reader's color
 scheme is light, then the one drawn when it is dark.
 
 ```yuhwa
@@ -457,8 +459,8 @@ One name draws that theme in both modes. With no theme, the page's dark mode
 gets `paper, midnight`.
 
 A pair draws one shape. The dark theme keeps the light theme's font, sizes
-and corners, and only its colours change. A pair of your own is two themes;
-build the dark one on the light one and set its colours:
+and corners, and only its colors change. A pair of your own is two themes;
+build the dark one on the light one and set its colors:
 
 ```yuhwa
 theme brand extends paper
@@ -478,20 +480,20 @@ a "Build" -> b "Ship"
 
 A theme is dark when its background is dark, else it is like the theme it
 extends. `brand-night` sets a dark background, so keys it leaves out and
-colour names such as `[blue]` get shades that suit it. Write `mode: dark` only
+color names such as `[blue]` get shades that suit it. Write `mode: dark` only
 for a background yuhwa cannot read, such as `none`. The settings
 `accent: #8b5cf6` and the other
 [quick tweaks](#your-own-theme) change both themes of the pair.
 
 #### How dark mode is drawn
 
-The CLI and `render()` write one SVG that holds both sides. The colours in the
+The CLI and `render()` write one SVG that holds both sides. The colors in the
 drawing are the light side's, so viewers without CSS (Inkscape, office apps,
 some image pipelines) show the light version. A
 `@media (prefers-color-scheme: dark)` style block inside the SVG repaints it
-in the dark side's colours. The rules are scoped to the SVG's own id, so
+in the dark side's colors. The rules are scoped to the SVG's own id, so
 several diagrams on one page do not affect each other. If a diagram draws
-differently in the two themes, not only in colour, yuhwa keeps the light
+differently in the two themes, not only in color, yuhwa keeps the light
 version and reports a warning.
 
 `--scheme light` or `--scheme dark` on the command line, and the `scheme`
@@ -620,27 +622,103 @@ use({
 `--theme` on the command line also accepts a theme defined in the file:
 `yuhwa render diagram.yu --theme brand`.
 
-## Tones
+## Colors
 
-`color` sets fill, border and text colour in one prop. Each theme picks the
-shades, so a colour name looks right in light and dark themes.
+There are two ways to color a node, edge or group: a **color name** such as
+`red`, or a **CSS color** such as `#e11d48` or `tomato`. Both go in the
+brackets, on their own or as `color: …`:
+
+```yuhwa no-render
+api [blue]
+db [color: #e11d48]
+```
+
+### Color names
+
+A color name is a whole palette, not one color. Each name has eleven shades,
+from `50` (almost white) to `950` (almost black). `[blue]` takes three of them
+at once: a light shade for the fill, a middle one for the border and a dark one
+for the text. On an edge it takes one shade for the line; on a group, a fill,
+border and title color.
 
 ```yuhwa
 direction: right
-gap: 16
-slate [slate], red [red], orange [orange], amber [amber]
-lime [lime], green [green], teal [teal], cyan [cyan]
-blue [blue], indigo [indigo], purple [purple], pink [pink]
-slate -> red -> orange -> amber
-lime -> green -> teal -> cyan
-blue -> indigo -> purple -> pink
+web [blue] -> api [green] -> db [amber]
+api -> queue [purple]
+group backend [teal] {
+  worker [red]
+}
+queue -> worker [pink]
 ```
 
-### Tones of a theme
+The names: `slate`, `gray`, `red`, `orange`, `amber`, `lime`, `green`,
+`teal`, `cyan`, `blue`, `indigo`, `purple` (also `violet`) and `pink`. A theme
+can add [names of its own](#your-own-color-names).
 
-A theme decides how `[blue]` is drawn with three keys. `node-tone` and
-`group-tone` take three shade levels, for fill, border and text; `edge-tone`
-takes one, for the line:
+```yuhwa no-code
+direction: right
+gap: 12
+slate [slate], gray [gray], red [red], orange [orange], amber [amber]
+lime [lime], green [green], teal [teal], cyan [cyan]
+blue [blue], indigo [indigo], purple [purple], pink [pink]
+```
+
+### Why a name and not a hex code
+
+The theme picks the shades, so a name fits every theme. The same diagram in
+`paper` and in `midnight`: `[red]` has a light fill and dark text in the first,
+a dark fill and light text in the second. Nothing in the source changed except
+the `theme:` line.
+
+```yuhwa
+theme: paper
+direction: right
+web [blue] -> api [green] -> db [red]
+```
+
+```yuhwa
+theme: midnight
+direction: right
+web [blue] -> api [green] -> db [red]
+```
+
+### CSS colors
+
+A CSS color (`#e11d48`, `rgb(…)`, `hsl(…)`, `tomato`) gives the exact color
+you wrote. It is used as the border, and yuhwa mixes the fill and text from it.
+Use one for a brand color that must match. It stays the same color in every
+theme, so check it against a dark theme too.
+
+```yuhwa
+direction: right
+name [red] -> hex [#e11d48] -> css [tomato]
+```
+
+### One part only
+
+`color` sets all three parts. To set one part, use `fill`, `stroke` or
+`text-color`. They take a name with a shade, `blue-600`, or any CSS color, and
+override that part of `color`:
+
+```yuhwa
+direction: right
+a [fill: amber-200] -> b [stroke: red-600, stroke-width: 2]
+b -> c [blue, fill: amber-100]
+c -> d [text-color: pink-700]
+```
+
+A name without a shade picks one that suits the part: `fill: amber` is a
+light amber, `stroke: amber` a stronger one.
+
+A `fill` set without `text-color` keeps the text readable: when the theme's
+text color is too close to the fill (a light fill under a dark theme), the text
+switches to a dark or light shade of itself.
+
+### How a theme draws a color name
+
+Three theme keys decide which shades a name uses. `node-tone` and `group-tone`
+take three levels, for fill, border and text; `edge-tone` takes one, for the
+line:
 
 ```yuhwa no-render
 theme soft
@@ -650,8 +728,89 @@ theme soft
 ```
 
 A level is one of `50` to `950`. `950/50` adds 50% opacity, `none` leaves the
-part out, and a CSS colour (`#0f3460`) is used as it is, whatever the colour
-name. Dark themes start from `950 600 100`, light ones from `50 300 900`.
+part out, and a CSS color (`#0f3460`) is used as it is, whatever the name.
+Light themes start from `50 300 900`, dark ones from `950 600 100`.
+
+A theme with strong fills and white text:
+
+```yuhwa
+theme bold extends paper
+  node-tone: 500 700 #ffffff
+  edge-tone: 600
+theme: bold
+direction: right
+web [blue] -> api [green] -> db [red]
+```
+
+### Your own color names
+
+A theme can name colors of its own, one `color NAME: VALUE` line each. The
+name then works everywhere a built-in one does: `[brand]`, `fill: brand-100`,
+`accent: brand`, `series: brand teal`.
+
+```yuhwa
+theme acme extends paper
+  color brand: #f97316
+  color ink: #334155
+  accent: brand
+theme: acme
+direction: right
+web [brand] -> api [ink] -> db [brand]
+api -> cache [fill: brand-100, stroke: brand-600]
+```
+
+The value can be:
+
+- **one color**: `color brand: #f97316`. It becomes shade `500`, and yuhwa
+  mixes the lighter and darker shades from it.
+- **a color name to copy**: `color ink: slate`. `ink` gets every shade of
+  `slate`, so you can rename a color for what it means.
+- **eleven colors**, `50` to `950`, separated by spaces or commas, when you
+  want every shade exact.
+
+To change single shades, write `color NAME-LEVEL: VALUE`. The other shades stay
+as they were, mixed from your color or copied from a built-in ramp:
+
+```yuhwa
+theme acme extends paper
+  color brand: #f97316
+  color brand-50: #fff8f1
+  color brand-900: #431407
+  node-tone: 50 500 900
+theme: acme
+direction: right
+web [brand] -> api [brand]
+```
+
+Define the name first (`color brand: …`), or use a built-in one:
+`color red-50: #fff0f0` changes only the lightest red. The levels are `50`,
+`100` to `900` in steps of 100, and `950`.
+
+A built-in name can be replaced too: `color blue: #1d4ed8` makes every `[blue]`
+in the diagram your blue.
+
+```yuhwa
+theme acme extends paper
+  color ok: green
+  color warn: amber
+  color fail: red
+  color blue: #1d4ed8
+theme: acme
+direction: right
+build [ok] -> test [warn] -> deploy [fail]
+deploy -> docs [blue]
+```
+
+Because the name stands for a whole ramp, it follows the theme's
+[tones](#how-a-theme-draws-a-color-name) like any built-in name. So `[brand]`
+in `paper` draws shades `50`, `300` and `900`, not `#f97316` itself; write
+`stroke: brand-500`, or set `node-tone: 50 500 900`, to see the exact color. In a pair
+(`theme: acme, midnight`) the dark theme knows the names of the light one and
+draws them with its dark shades. A dark theme can define the name again to pick
+a different color for it.
+
+A name is lower case letters, digits and hyphens, starting with a letter. It
+cannot end in a number (`brand-2`), which would read as a shade.
 
 ## Shapes
 

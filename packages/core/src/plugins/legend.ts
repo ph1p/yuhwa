@@ -4,7 +4,7 @@
  *   legend: .svc Service | .store Datastore | --> async call | red Deprecated
  *
  * Each item starts with a swatch: a class (`.svc`, drawn with the class's
- * colours and shape), a tone or colour name (`red`, `#f97316`) or an arrow
+ * colors and shape), a tone or color name (`red`, `#f97316`) or an arrow
  * (`->`, `-->`, `..>`, `=>`, `--`). The rest of the item is its label, with
  * inline markup.
  */

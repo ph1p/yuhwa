@@ -25,12 +25,12 @@ grid, with a faint dashed line at every step and the step numbers on top.
 | line                    | draws                                                |
 | ----------------------- | ---------------------------------------------------- |
 | `clk: p...`             | a lane: the name, then the wave                      |
-| `cs [red]: 10..`        | a coloured lane (else it takes the theme accent)     |
+| `cs [red]: 10..`        | a colored lane (else it takes the theme accent)      |
 | `bus: x=.=. \| A, B`    | labels for the data segments, in order, after a `\|` |
 | `"bus: ready": 01`      | a quoted name, when it holds a `:`                   |
 | `---`                   | a gap with a line between two groups of lanes        |
 | `marker 3: label`       | a dashed line at step 3, with the label on top       |
-| `marker 3: label [red]` | a coloured marker                                    |
+| `marker 3: label [red]` | a colored marker                                     |
 
 ### Wave characters
 
@@ -43,8 +43,8 @@ grid, with a faint dashed line at every step and the step numbers on top.
 | `l`, `h`   | low, high, with a vertical edge instead of a slope      |
 | `x`        | unknown: a hatched bus                                  |
 | `z`        | high impedance: a line in the middle                    |
-| `=`        | a new data segment, in the lane's colour                |
-| `2` to `9` | a new data segment in a colour name                     |
+| `=`        | a new data segment, in the lane's color                 |
+| `2` to `9` | a new data segment in a color name                      |
 | `.`        | the step before, again (a clock repeats its period)     |
 | `\|`       | the step before, again, with a break mark drawn over it |
 

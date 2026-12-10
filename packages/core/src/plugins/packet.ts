@@ -15,7 +15,7 @@
  * a field that runs past the end of a row continues on the next one. Bits no
  * field covers show as an empty dashed cell. `[color]` tints a field.
  *
- * Editors list the fields (label, bits, colour, order) and give each one a
+ * Editors list the fields (label, bits, color, order) and give each one a
  * handle at its last bit that drags its end; see `packet-edit.ts`.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
@@ -285,7 +285,7 @@ export const packetKind: PanelKind<Packet> = {
     'bit-width': 'the width of one bit in px',
     numbers: 'bit numbers above the rows: at the edges of each field, over every bit, or none',
     order: 'ascending puts bit 0 on the left; descending mirrors each row',
-    colors: 'plain fields, or each field in the next series colour',
+    colors: 'plain fields, or each field in the next series color',
   },
   parts: packetParts,
   editPart: editPacket,

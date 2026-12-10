@@ -53,7 +53,7 @@ const blueprint = createTheme('blueprint', {
   'group-tone': 'none 400 200',
   'edge-tone': '300',
 });
-/** black lines on white, colour only in fills */
+/** black lines on white, color only in fills */
 const mono = createTheme('mono', {
   background: '#ffffff',
   'node-fill': '#ffffff',
@@ -166,7 +166,7 @@ const frost = createTheme('frost', {
   radius: '12',
   shadow: 'none',
 });
-/** black on white, thick lines, strong colours: for projectors and low vision */
+/** black on white, thick lines, strong colors: for projectors and low vision */
 const contrast = createTheme('contrast', {
   background: '#ffffff',
   'font-size': '15',

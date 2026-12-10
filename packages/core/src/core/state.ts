@@ -6,7 +6,7 @@
  */
 import { didYouMean } from './lint.ts';
 import { table } from './guard.ts';
-import { TONES, THEME_KEYS, isTone, isColor, seriesWords, toneSlots, toneSlotCount } from './theme.ts';
+import { THEME_KEYS, toneSlots, toneSlotCount } from './theme.ts';
 import type { Component, Diagram, NodeDecl, PanelDecl, Props, SourceRef } from './types.ts';
 import type { Tok } from './lex.ts';
 
@@ -76,6 +76,8 @@ export interface Parser {
   themeLine?: number;
   /** theme name → the line of its definition in this file */
   themeLines: Map<string, number>;
+  /** colors in theme keys (`accent: brand`) checked once every theme's color names are known */
+  colorChecks: { line: number; key: string; value: string }[];
   /** node id → the line that last labelled it */
   labelled: Map<string, number>;
   /** layout entry id → its line */
@@ -178,17 +180,10 @@ export function themeProp(p: Parser, props: Props, key: string, value: string, l
       `Unknown theme key "${key}"${didYouMean(key, THEME_KEY_NAMES) || ` (keys: ${THEME_KEY_NAMES.join(', ')})`}`,
     );
   }
-  const notColours = key === 'series' ? seriesWords(value).filter((word) => !isTone(word) && !isColor(word)) : [];
-  if (notColours.length && !value.includes('$')) {
-    p.warn(li, `series takes colours such as blue, teal, #f59e0b, not "${notColours.join(' ')}"`);
-  }
-  if (
-    THEME_KEYS[key].kind === 'color' &&
-    !['none', 'transparent', ...(THEME_KEYS[key].values ?? [])].includes(value) &&
-    !value.includes('$') &&
-    !isColor(value)
-  ) {
-    p.warn(li, `Unknown color "${value}" for ${key}${didYouMean(value, TONES)}`);
+  const colorKey = key === 'series' || THEME_KEYS[key].kind === 'color';
+  if (colorKey && !value.includes('$') && !['none', 'transparent', ...(THEME_KEYS[key].values ?? [])].includes(value)) {
+    // a color name a theme defines may come later in the file: checked in `finish`
+    p.colorChecks.push({ line: li, key, value });
   }
   if (THEME_KEYS[key].kind === 'number' && !value.includes('$') && !(parseFloat(value) >= 0)) {
     p.warn(li, `${key} takes a number of 0 or more, got "${value}"`);
@@ -197,7 +192,7 @@ export function themeProp(p: Parser, props: Props, key: string, value: string, l
     p.warn(
       li,
       toneSlotCount(key) === 1
-        ? `${key} takes one shade level such as 500, a level with opacity (400/80) or a colour`
+        ? `${key} takes one shade level such as 500, a level with opacity (400/80) or a color`
         : `${key} takes three shade levels for fill, stroke and text, such as 50 300 900 (950/50 adds 50% opacity)`,
     );
   }

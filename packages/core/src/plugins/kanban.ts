@@ -175,7 +175,7 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
   return cols;
 }
 
-/** a line's text and props, rewritten; the colour goes first, bare */
+/** a line's text and props, rewritten; the color goes first, bare */
 function rewrite(line: string, fn: (text: string, props: Props) => string): string {
   const lead = line.match(/^\s*/)![0];
   const [head, p] = splitTrailingProps(line);
@@ -265,7 +265,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
         return t;
       });
       const change = done(out, here);
-      // text that would read back as something else (`b [red]` turns into a colour)
+      // text that would read back as something else (`b [red]` turns into a color)
       // is refused rather than written
       if (text) {
         const c = parseKanban(out, {}, () => {})[here[0]];

@@ -88,7 +88,7 @@ test('cynefin: another name for a domain is not accepted: the warning names the 
   );
 });
 
-test('cynefin: arrows between items, dashed and coloured', () => {
+test('cynefin: arrows between items, dashed and colored', () => {
   const cy = data(`cynefin c {
   complex
     Spike
@@ -154,7 +154,7 @@ test('cynefin: ids in defs are unique per diagram', () => {
   assert.match(svg, /url\(#x[^"]*-cynefin-clip\)/);
 });
 
-test('cynefin: recolours domains and items through their parts', () => {
+test('cynefin: recolors domains and items through their parts', () => {
   const src = 'cynefin c {\n  complex\n    Spike\n  clear [green]: Best practice\n    Runbook [red]\n}\n';
   assert.equal(setPartTone(src, 'c', 'complex', 'amber'), src.replace('  complex\n', '  complex [amber]\n'));
   assert.equal(

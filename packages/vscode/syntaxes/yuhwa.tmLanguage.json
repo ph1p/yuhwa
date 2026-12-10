@@ -309,6 +309,16 @@
           }
         },
         {
+          "comment": "a theme's own color: color brand: #f97316",
+          "match": "^\\s+(color)\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)(?:\\s+((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?))?(?=\\s*(?:\\s//.*)?$)",
+          "captures": {
+            "1": { "name": "keyword.other.color.yuhwa" },
+            "2": { "name": "entity.name.type.color.yuhwa" },
+            "3": { "name": "punctuation.separator.key-value.yuhwa" },
+            "4": { "name": "string.unquoted.value.yuhwa", "patterns": [{ "include": "#value" }] }
+          }
+        },
+        {
           "match": "^\\s+([\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*)\\s*(:)(?:\\s+((?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|.)*?))?(?=\\s*(?:\\s//.*)?$)",
           "captures": {
             "1": {
@@ -604,7 +614,7 @@
       ]
     },
     "value": {
-      "comment": "a value: string, colour, variable or number",
+      "comment": "a value: string, color, variable or number",
       "patterns": [
         {
           "include": "#string"

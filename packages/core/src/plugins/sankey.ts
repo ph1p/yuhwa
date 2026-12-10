@@ -13,16 +13,16 @@
  *
  * A flow is `Source -> Target: value`, or a CSV row `Source,Target,value` as in
  * Mermaid (fields with commas in double quotes, `""` for a quote). A line with
- * just a name, `Name [color]`, colours that node (and fixes its place in the
- * order). `[color]` at the end of a flow colours that one link.
+ * just a name, `Name [color]`, colors that node (and fixes its place in the
+ * order). `[color]` at the end of a flow colors that one link.
  *
  * Nodes fall into columns by the longest path from a source, stack in each
  * column and grow with their total (the larger of what flows in and out).
  * Links are ribbons as wide as their value. A flow that would close a loop is
  * dropped with a warning.
  *
- * Editors list the nodes (rename, colour, remove, add a flow from it) and the
- * links (source, target, value, colour, order); see `sankey-edit.ts`.
+ * Editors list the nodes (rename, color, remove, add a flow from it) and the
+ * links (source, target, value, color, order); see `sankey-edit.ts`.
  *
  * Draggable part (`layout { energy size by 80 40 }`): the bottom right corner
  * makes the plot wider and taller.
@@ -437,7 +437,7 @@ function renderSankey(s: Sankey, box: Box, ctx: PanelCtx): string {
 export const sankeyKind: PanelKind<Sankey> = {
   name: 'sankey',
   guide:
-    'one flow per line, `Source -> Target: value` or the Mermaid CSV row `Source,Target,value` (quote fields with commas); `Name [color]` colours a node; `[color]` after a flow colours that link. Columns follow the flows; loops are dropped.',
+    'one flow per line, `Source -> Target: value` or the Mermaid CSV row `Source,Target,value` (quote fields with commas); `Name [color]` colors a node; `[color]` after a flow colors that link. Columns follow the flows; loops are dropped.',
   layoutParts: '`size DX DY` makes the plot wider and taller',
   syntax: 'sankey id "Title" { links: gradient; Coal -> Power: 40; Power -> Homes: 30 }',
   parse: parseSankey,
@@ -459,8 +459,8 @@ export const sankeyKind: PanelKind<Sankey> = {
     gap: 'number',
   },
   help: {
-    links: 'link colour: of the source node, the target node, or a gradient between them',
-    'link-color': 'one colour for every link, instead of `links`',
+    links: 'link color: of the source node, the target node, or a gradient between them',
+    'link-color': 'one color for every link, instead of `links`',
     align: 'which column nodes go to: sinks to the right (justify), as early or as late as possible, or centred',
     values: 'show each node total after its name',
     unit: 'appended to every value, e.g. " TWh" or "%"; a currency sign ($, €, £) goes in front',

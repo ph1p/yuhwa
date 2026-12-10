@@ -85,7 +85,7 @@ test('venn: one to four sets render as circles or ellipses', () => {
   assert.match(r.svg, /<tspan[^>]*font-weight="750"[^>]*>Data science</);
 });
 
-test('venn: a coloured overlap is clipped by its sets', () => {
+test('venn: a colored overlap is clipped by its sets', () => {
   const r = render(SRC);
   assert.equal((r.svg.match(/<clipPath id="[^"]*-venn-[^"]*"/g) ?? []).length, 2);
   assert.match(r.svg, /clip-path="url\(#[^)]*-venn-[^)]*\)"/);

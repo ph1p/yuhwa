@@ -48,7 +48,7 @@ test('sankey: CSV rows as in Mermaid, with quotes and escaped quotes', () => {
   );
 });
 
-test('sankey: repeated flows merge, a colour at the end tints the link', () => {
+test('sankey: repeated flows merge, a color at the end tints the link', () => {
   const s = data('sankey s {\n  A -> B: 2\n  A -> B: 3 [red]\n}\n');
   assert.equal(s.links.length, 1);
   assert.equal(s.links[0].value, 5);
@@ -215,7 +215,7 @@ test('sankey: links are parts with ends, value and moves', () => {
   );
 });
 
-test('sankey: a link value, ends and colour', () => {
+test('sankey: a link value, ends and color', () => {
   let r = ed({ op: 'set', id: 'Gas -> Heat', key: 'value', value: '20.5' });
   assert.equal(r.source, SRC.replace('Gas -> Heat: 18', 'Gas -> Heat: 20.5'));
   assert.equal(r.id, 'Gas -> Heat');

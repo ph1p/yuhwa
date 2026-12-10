@@ -129,7 +129,7 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 `--text`, or an `-o` path ending in `.txt`, draws the diagram with
 box-drawing characters instead: for a terminal, a commit message or a code
 comment. `--ascii` uses plain ASCII only. Nodes, groups, edges, labels and
-arrowheads carry over. The text renderer omits colours, icons and shapes.
+arrowheads carry over. The text renderer omits colors, icons and shapes.
 Sequence, files panel, timing, user journey, org chart and canvas panels have
 text forms. Other panels leave a `[kind id: no text form]` line.
 

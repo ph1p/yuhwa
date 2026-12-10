@@ -25,13 +25,13 @@ test('panel lines take [props] before the colon or at the end', () => {
   assert.deepEqual([q.q[0].text, q.q[0].tone, q.points[0].tone], ['Wins', 'red', 'teal']);
 });
 
-test('a bracket that is not only a colour stays text where text is allowed', () => {
+test('a bracket that is not only a color stays text where text is allowed', () => {
   const t = data('timeline t {\n  2025: Launch [beta]\n}\n')[0];
   assert.deepEqual([t.title, t.tone], ['Launch [beta]', undefined]);
   assert.equal(data('quadrant q {\n  q2: Later [maybe]\n}\n').q[1].text, 'Later [maybe]');
 });
 
-test('recolouring keeps the bracket where it was written', () => {
+test('recoloring keeps the bracket where it was written', () => {
   const chartSrc = 'chart c {\n  EU: 46 [green]\n  US [red]: 30\n  X: 1\n}\n';
   assert.match(setPartTone(chartSrc, 'c', 'i1', 'blue'), /EU: 46 \[blue\]/);
   assert.match(setPartTone(chartSrc, 'c', 'i1', null), /\n {2}EU: 46\n/);
@@ -44,7 +44,7 @@ test('recolouring keeps the bracket where it was written', () => {
     setPartTone('timeline t {\n  2025: Launch [beta]\n}\n', 't', '2025', 'red'),
     /2025 \[red\]: Launch \[beta\]/,
   );
-  // a colour on both sides: the end one wins and both go on removal
+  // a color on both sides: the end one wins and both go on removal
   assert.equal(setLineProp('  x [red]: 1 [blue]', /^(\s*.+?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/, 'color', null), '  x: 1');
 });
 

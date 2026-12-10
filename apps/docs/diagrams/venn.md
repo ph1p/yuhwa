@@ -28,10 +28,10 @@ Each line names a region and the text to write in it:
 Sets come in the order they are first named, and their names sit just outside
 their circles. A name with `:`, `,` or brackets goes in double quotes.
 
-| line prop | values                                                        |
-| --------- | ------------------------------------------------------------- |
-| `color`   | `[teal]` on a set colours the set; on an overlap, the overlap |
-| `size`    | on a set, its area; on an overlap, how much the sets share    |
+| line prop | values                                                       |
+| --------- | ------------------------------------------------------------ |
+| `color`   | `[teal]` on a set colors the set; on an overlap, the overlap |
+| `size`    | on a set, its area; on an overlap, how much the sets share   |
 
 | prop      | values                                                                       |
 | --------- | ---------------------------------------------------------------------------- |
@@ -69,8 +69,8 @@ The `size` handle at the bottom-right corner resizes the diagram.
 The visual editor lists the sets, then the overlaps, in the sidebar:
 
 - a set: its name (every overlap that names it follows), its texts, its size
-  and colour. Removing a set also removes every overlap it is in;
-- an overlap: its texts, size and colour, and removing it.
+  and color. Removing a set also removes every overlap it is in;
+- an overlap: its texts, size and color, and removing it.
 
 Texts are one field, separated by `;`, and each one gets a line of its own.
 `+ set` under the list adds a set, up to four.
@@ -114,7 +114,7 @@ venn stack "Shared dependencies" {
 - `set A["Label"]:10` becomes a set named `Label` with `size: 10`.
 - `union A,B["Label"]:3` becomes `Label` written in the overlap, with `size: 3`.
 - An indented `text` item goes into the set or union above it.
-- `style A fill:…` colours the set, `style A,B fill:…` the overlap, and
+- `style A fill:…` colors the set, `style A,B fill:…` the overlap, and
   `fill-opacity` becomes the `opacity` prop.
 
 ```text

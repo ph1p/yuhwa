@@ -133,7 +133,7 @@ const EVOLUTION_RE = /^evolution\s+(.+)$/i;
 export const LINK_RE: RegExp =
   /^("[^"]*"|.+?)\s*(->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)(\s*\[\s*dashed\s*\])?\s*(?::\s*(.*))?$/d;
 
-/** the props a component's trailing `[ ]` takes: decorators, a colour and the label offset */
+/** the props a component's trailing `[ ]` takes: decorators, a color and the label offset */
 export const nodeProps = (p: Props): boolean =>
   Object.keys(p).every((k) => k === 'color' || k === 'label' || (DECORATORS as readonly string[]).includes(k));
 
@@ -239,7 +239,7 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
           warn(i, `wardley: label takes an offset in px, e.g. [label: 10 -5], not "${value}"`);
         }
       } else {
-        warn(i, `wardley: unknown prop "${key}" (use ${DECORATORS.join(', ')}, a colour or label: x y)`);
+        warn(i, `wardley: unknown prop "${key}" (use ${DECORATORS.join(', ')}, a color or label: x y)`);
       }
     }
     return { label, decorators, tone };

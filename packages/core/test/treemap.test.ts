@@ -75,7 +75,7 @@ test('treemap: value formats', () => {
   assert.equal(formatValue(1500, { format: 'thousands', decimals: '1' }, 0), '1,500.0');
 });
 
-test('treemap: parts and recolour', () => {
+test('treemap: parts and recolor', () => {
   const parts = treemapKind.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind, p.depth]),
@@ -165,7 +165,7 @@ test('treemap: parts list names, values and moves', () => {
   assert.equal(treemapKind.adds, 'item');
 });
 
-test('treemap: sets names, values and colours in place', () => {
+test('treemap: sets names, values and colors in place', () => {
   const r = ted({ op: 'set', id: 'photos', key: 'text', value: 'Pictures' });
   assert.equal(r.source, SRC.replace('Photos: 300', 'Pictures: 300'));
   assert.equal(r.id, 'pictures');

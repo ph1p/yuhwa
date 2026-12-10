@@ -29,7 +29,7 @@ small, and you can add your own pieces the same way.
 
 ## Charts
 
-Each row takes an optional colour in `[ ]` after its keyword: `bars [green]: …`.
+Each row takes an optional color in `[ ]` after its keyword: `bars [green]: …`.
 
 ```yuhwa
 theme: midnight
@@ -84,7 +84,7 @@ app -> cli -> prefs
 | item             | swatch                                                     |
 | ---------------- | ---------------------------------------------------------- |
 | `.svc Service`   | a small node styled like the class                         |
-| `red Deprecated` | a colour swatch                                            |
+| `red Deprecated` | a color swatch                                             |
 | `--> async`      | an arrow; any arrow from the [edge table](./syntax#arrows) |
 
 ```yuhwa
@@ -124,7 +124,7 @@ shape, marker, frame, row kind or decoration another plugin already owns
 replaces it, with a `console.warn`.
 
 `yuhwa/plugin` holds everything for writing one: the kind types, `definePlugin`
-(types a plugin object without annotations) and the helpers for text, colours,
+(types a plugin object without annotations) and the helpers for text, colors,
 props and geometry. The built-in plugins import nothing else, so a plugin of
 your own can do whatever a built-in one does.
 
@@ -265,7 +265,7 @@ parts and let the user nudge each one:
   removes one); the drop then leaves no `layout` entry.
 - `options` lists the header props and their type. The editor, the language
   server and `yuhwa guide` read it. A list of values is a select. `'color'`
-  shows a colour picker, `'number'` a number field, `'text'` a text field.
+  shows a color picker, `'number'` a number field, `'text'` a text field.
   `'flag'` is a prop that is off unless written, shown as a checkbox:
   `options: { direction: ['right', 'down'], accent: 'color', gap: 'number', numbered: 'flag' }`.
 - `help` maps an option to one line saying what it does. The editor shows it
@@ -327,8 +327,8 @@ The editor lists a panel's parts and edits them in the source. Two fields
 drive this:
 
 - `parts(data)` returns `{ id, label, kind, tone?, color?, depth?, fields?, values?, actions?, adds? }`
-  for each part. `color: false` hides the colour picker, for parts that take
-  no colour. `fields` names what the part can set, by key, in the same
+  for each part. `color: false` hides the color picker, for parts that take
+  no color. `fields` names what the part can set, by key, in the same
   form as a kind's `options`: a list of values becomes a select, and
   `'text'`, `'flag'`, `'date'`, `'number'` or `'color'` the matching field.
   `editPart` is only asked to set those keys and `color`, and never gets a
@@ -342,7 +342,7 @@ drive this:
   or `{ op: 'add', id? }`; `add` without an id adds a top-level part, named by
   the kind's own `adds`.
 
-`color` is always a field. For a kind whose parts only take a colour,
+`color` is always a field. For a kind whose parts only take a color,
 `recolor` builds `editPart` from a function that rewrites the body:
 
 ```ts
@@ -364,21 +364,21 @@ source, see [Editing source](../api#editing-source).
 
 Panels draw lines and props the same way graph edges do with these, all from `yuhwa/plugin`:
 
-| helper                                               | does                                                                                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `renderHead(at, angle, kind, color, width, length?)` | an edge end (`arrow`, `open`, `dot`, `diamond`, `bar` or a plugin marker) with its tip at `at`                                                               |
-| `dashFor(style, width)`                              | the `stroke-dasharray` for `dashed` or `dotted` at a stroke width; `null` for solid                                                                          |
-| `lineStyle(props)`                                   | the line style a prop list asks for (`style: dotted`, bare `dashed`, …)                                                                                      |
-| `splitTrailingProps(text, accept?)`                  | `text [props]` into the text and its props; `accept` may refuse the bracket, which then stays text                                                           |
-| `setLineProp(line, head, key, value, accept?)`       | set or remove one prop on a `label [props]: value` line, keeping the bracket at the end when it was written there; `onlyColor` accepts only a colour bracket |
-| `setTrailingProp(line, key, value)`                  | set or remove one prop in a line's trailing bracket                                                                                                          |
+| helper                                               | does                                                                                                                                                        |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderHead(at, angle, kind, color, width, length?)` | an edge end (`arrow`, `open`, `dot`, `diamond`, `bar` or a plugin marker) with its tip at `at`                                                              |
+| `dashFor(style, width)`                              | the `stroke-dasharray` for `dashed` or `dotted` at a stroke width; `null` for solid                                                                         |
+| `lineStyle(props)`                                   | the line style a prop list asks for (`style: dotted`, bare `dashed`, …)                                                                                     |
+| `splitTrailingProps(text, accept?)`                  | `text [props]` into the text and its props; `accept` may refuse the bracket, which then stays text                                                          |
+| `setLineProp(line, head, key, value, accept?)`       | set or remove one prop on a `label [props]: value` line, keeping the bracket at the end when it was written there; `onlyColor` accepts only a color bracket |
+| `setTrailingProp(line, key, value)`                  | set or remove one prop in a line's trailing bracket                                                                                                         |
 
-`ctx.theme.edge.ink` is the line colour for panel lines that should read
+`ctx.theme.edge.ink` is the line color for panel lines that should read
 stronger than graph edges (sequence messages); `edge-color` on the panel sets
 it together with `edge.stroke`.
 
-`ctx.series(k, tone?)` is the colour of series `k`, as a colour name: its own
-`tone` when it has one, else the theme's [`series`](./themes#series-colours)
+`ctx.series(k, tone?)` is the color of series `k`, as a color name: its own
+`tone` when it has one, else the theme's [`series`](./themes#series-colors)
 in turn. Draw it with `ramp(name, level)`.
 
 ### Statements, shapes and markers
@@ -478,7 +478,7 @@ are merged in.
 ```ts
 use({
   name: 'stamp',
-  // every node without a colour gets one
+  // every node without a color gets one
   transform: (d) => {
     for (const n of d.nodes.values()) n.props.color ??= 'slate';
   },

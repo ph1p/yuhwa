@@ -10,13 +10,14 @@ import type { Component, Diagram } from './types.ts';
 import { lex } from './lex.ts';
 import { importFromAt } from './merge.ts';
 import { PANELS, STATEMENTS } from './registry.ts';
-import { blockLine, closeBlock, closeUnclosed, layoutStmt, panelStmt, themeStmt } from './blocks.ts';
+import { blockLine, closeBlock, closeUnclosed, layoutStmt, panelStmt, themeColorStmt, themeStmt } from './blocks.ts';
 import { SCOPE, componentLine, defBodyLine, substitute } from './components.ts';
 import { classStmt, edgeStmt, groupStmt, nodeStmt, settingStmt } from './declare.ts';
 import { finish } from './finish.ts';
 import { HASH_COMMENT, PANEL_ALIASES, foreignHint, unknownPanelHint } from './foreign.ts';
 import { applyGlobals, exportStmt, importStmt, loadGlobals, useThemeFile } from './imports.ts';
 import { type ParseOptions, type Parser, THEME_KEY_NAMES, declIndent, emptyDiagram } from './state.ts';
+import { isThemeColorLine } from './theme.ts';
 
 // the parser's public surface keeps its old home
 export { type ParseOptions } from './state.ts';
@@ -41,6 +42,7 @@ export function parse(source: string, opts: ParseOptions = {}): Diagram {
     hasExport: false,
     classUses: [],
     themeLines: new Map(),
+    colorChecks: [],
     labelled: new Map(),
     layoutLines: new Map(),
     vars: (d.vars = table<string>({})),
@@ -151,11 +153,16 @@ function statement(p: Parser, raw: string, li: number): void {
     return themeStmt(p, t, raw, li);
   }
 
+  const underTheme = p.lastDecl?.theme && declIndent(p, raw) > p.lastDecl.indent;
+  // `  color brand: #f97316` under a theme: a color name of its own
+  if (underTheme && isThemeColorLine(t)) {
+    return themeColorStmt(p, t, raw, li, codeEnd);
+  }
   // under `theme brand extends paper` only `key: value` lines belong
-  if (p.lastDecl?.theme && declIndent(p, raw) > p.lastDecl.indent && t[1]?.value !== ':') {
+  if (underTheme && t[1]?.value !== ':') {
     return void p.warn(
       li,
-      `Expected "key: value" in theme ${p.lastDecl.theme} (keys: ${THEME_KEY_NAMES.join(', ')})`,
+      `Expected "key: value" or "color NAME: VALUE" in theme ${p.lastDecl!.theme} (keys: ${THEME_KEY_NAMES.join(', ')})`,
       'error',
     );
   }

@@ -22,7 +22,7 @@
  * stands for "more files".
  *
  * After the name: `: note` adds a note, and a trailing `[props]`
- * takes a colour, `icon: name | emoji`, `badge: text`, `note: text`,
+ * takes a color, `icon: name | emoji`, `badge: text`, `note: text`,
  * `size: text`, `collapsed`, `highlight`, `dim`, `folder` / `file`, and a git
  * status: `added`, `modified`, `deleted`, `renamed`, `ignored`.
  *
@@ -36,7 +36,7 @@
  * `spacing: compact | normal | relaxed` (the row height), `slashes: true |
  * false`, `compact` (folds a folder whose only child is a folder into one
  * `a/b/` row), `counts: collapsed | all | none`, `marks: letter | dot |
- * none`, `rollup`, `depth: N`, `indent: N`, and the colours `folder-color`,
+ * none`, `rollup`, `depth: N`, `indent: N`, and the colors `folder-color`,
  * `line-color`, `highlight-color`, `badge-color`, `note-color`, and
  * `strike-width: N` / `strike-color` for the line through deleted entries.
  * The panel's `edge-color` and `edge-width` draw the guide lines, and
@@ -55,7 +55,7 @@ export const filesKind: PanelKind<TreeEntry[]> = {
   name: 'files',
   aliases: { treeview: '', filetree: '' },
   guide:
-    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of the `tree` command are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` adds a note; quote a name that holds `: `. Trailing props: a colour, `icon: ' +
+    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of the `tree` command are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` adds a note; quote a name that holds `: `. Trailing props: a color, `icon: ' +
     TREE_ICONS.join('|') +
     '|<emoji>`, `badge: text`, `size: text`, `collapsed`, `highlight`, `dim`, `' +
     STATUSES.join('|') +
@@ -87,7 +87,7 @@ export const filesKind: PanelKind<TreeEntry[]> = {
     'strike-width': 'number',
   },
   help: {
-    icons: 'how files and folders are drawn: coloured glyphs, one colour, emoji or no icon',
+    icons: 'how files and folders are drawn: colored glyphs, one color, emoji or no icon',
     lines: 'the guide lines that join an entry to its folder',
     sort: 'reorder entries: as written, by name, or folders first',
     notes: 'notes in their own column, or right after the name',
@@ -101,11 +101,11 @@ export const filesKind: PanelKind<TreeEntry[]> = {
     rollup: 'a dot on folders that hold changed files',
     depth: 'show this many levels; deeper folders are drawn collapsed',
     indent: 'how far each level is indented, in pixels',
-    'folder-color': 'the folder icon colour',
-    'line-color': 'the guide line colour',
+    'folder-color': 'the folder icon color',
+    'line-color': 'the guide line color',
     'highlight-color': 'the band behind highlighted entries',
-    'badge-color': 'the badge colour',
-    'note-color': 'the note text colour',
+    'badge-color': 'the badge color',
+    'note-color': 'the note text color',
     'strike-color': 'the line through deleted entries',
     'strike-width': 'how thick the line through deleted entries is',
   },

@@ -201,7 +201,7 @@ test('wardley: a drag reproduces the preview after reloading', () => {
   assert.doesNotMatch(edited, /tea:power/);
 });
 
-test('wardley: recolours components through their parts', () => {
+test('wardley: recolors components through their parts', () => {
   const src = 'wardley m {\n  component Kettle at 0.43 0.35 [build]\n  component Power at 0.1 0.7 [amber]\n}\n';
   assert.deepEqual(
     data(src).nodes.map((n: any) => n.id),
@@ -308,7 +308,7 @@ test('wardley: renaming a component follows its links and evolves', () => {
   assert.match(set('kettle', 'text', 'A -> B'), /component "A -> B" at 0\.4 0\.3/);
 });
 
-test('wardley: sets place, type, decorators and colour', () => {
+test('wardley: sets place, type, decorators and color', () => {
   assert.match(set('kettle', 'visibility', '0.75'), /Kettle at 0\.75 0\.3/);
   assert.match(set('kettle', 'evolution', '0.9'), /Kettle at 0\.4 0\.9/);
   assert.equal(set('kettle', 'evolution', '2'), MAP);

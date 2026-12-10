@@ -168,14 +168,14 @@ export function attachLsp(host: LspHost): Lsp {
     }
     return mine;
   }
-  // a file switch or an edit from the canvas: recolour
+  // a file switch or an edit from the canvas: recolor
   function sync() {
     if (!push() && paintedFor === host.current()) {
       return;
     }
     marks = new Map();
     draw();
-    recolour();
+    recolor();
   }
 
   /** a request about the caret in the open file, with the server up to date first */
@@ -359,7 +359,7 @@ export function attachLsp(host: LspHost): Lsp {
   }
 
   // ---- highlighting ------------------------------------------------------------------
-  // the textarea's text is transparent; a <pre> behind it draws the same text in colour
+  // the textarea's text is transparent; a <pre> behind it draws the same text in color
 
   type Deco = { start: number; end: number; cls: string };
   const paint = document.createElement('pre');
@@ -369,11 +369,11 @@ export function attachLsp(host: LspHost): Lsp {
   wrap.className = 'lsp-wrap';
   ta.replaceWith(wrap);
   wrap.append(paint, ta);
-  let colours = new Map<number, Deco[]>();
+  let colors = new Map<number, Deco[]>();
   let marks = new Map<number, Deco[]>();
   let paintedFor = '';
   let marked: [number, number] | null = null;
-  let colourTimer = 0;
+  let colorTimer = 0;
   let markTimer = 0;
 
   function draw() {
@@ -388,7 +388,7 @@ export function attachLsp(host: LspHost): Lsp {
       if (hi) {
         html += '<span class="src-mark">';
       }
-      const decos = [...(colours.get(li) ?? []), ...(marks.get(li) ?? [])];
+      const decos = [...(colors.get(li) ?? []), ...(marks.get(li) ?? [])];
       if (!decos.length) {
         html += esc(line);
       } else {
@@ -425,9 +425,9 @@ export function attachLsp(host: LspHost): Lsp {
   }
 
   /** ask the server for semantic tokens of the open file and paint them */
-  function recolour() {
-    clearTimeout(colourTimer);
-    colourTimer = window.setTimeout(async () => {
+  function recolor() {
+    clearTimeout(colorTimer);
+    colorTimer = window.setTimeout(async () => {
       await ready;
       push();
       const [file, text] = [host.current(), ta.value];
@@ -444,7 +444,7 @@ export function attachLsp(host: LspHost): Lsp {
         const cls = `t-${legend[r.data[i + 3]]}` + (r.data[i + 4] & 1 ? ' t-decl' : '');
         list.push({ line, start, end: start + r.data[i + 2], cls });
       }
-      colours = byLine(list);
+      colors = byLine(list);
       paintedFor = file;
       draw();
     }, 30);
@@ -481,10 +481,10 @@ export function attachLsp(host: LspHost): Lsp {
   }
 
   ta.addEventListener('input', () => {
-    // the text moved: draw it now with the old colours, recolour shortly
+    // the text moved: draw it now with the old colors, recolor shortly
     marks = new Map();
     draw();
-    recolour();
+    recolor();
     remark();
   });
   ta.addEventListener('scroll', () => (paint.scrollTop = ta.scrollTop));

@@ -71,7 +71,7 @@ export const monthOf = (t: number, add = 0): number => {
   return utcDate(d.getUTCFullYear(), d.getUTCMonth() + add, 1);
 };
 
-/** the colour in a `[teal]` or `[color: teal]` group */
+/** the color in a `[teal]` or `[color: teal]` group */
 function colorIn(s: string): string | undefined {
   return splitTrailingProps(`x [${s}]`, onlyColor)[1].color;
 }
@@ -126,7 +126,7 @@ export function readEntry(line: string, type: CalendarType): (Read & { ok: true 
   return { ok: true, date: b === undefined ? a : `${a}..${b}`, from, to, text, tone };
 }
 
-/** summed values by day (UTC ms); the last colour written wins */
+/** summed values by day (UTC ms); the last color written wins */
 export function dayCells(entries: Entry[]): Map<number, Cell> {
   const days = new Map<number, Cell>();
   for (const e of entries) {

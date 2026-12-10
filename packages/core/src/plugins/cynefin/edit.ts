@@ -30,7 +30,7 @@ function spliced(body: string[], i: number, drop: number, ...add: string[]): str
   return out;
 }
 
-/** a trimmed line split into its text and the trailing colour group, as written */
+/** a trimmed line split into its text and the trailing color group, as written */
 function split(line: string): { pad: string; core: string; tail: string } {
   const t = line.trim();
   const [core] = splitTrailingProps(t, onlyColor);
@@ -155,7 +155,7 @@ const endTok = (name: string) => (/->|:|^\s|\s$/.test(name) ? `"${name}"` : name
 const arrowsAt = (cy: Cynefin, id: string) =>
   cy.arrows.filter((a) => (a.from.kind === 'item' && a.from.id === id) || (a.to.kind === 'item' && a.to.id === id));
 
-/** rename an item, keeping its bullet, quotes and colour; arrows to it follow */
+/** rename an item, keeping its bullet, quotes and color; arrows to it follow */
 function renameItem(body: string[], it: CItem, value: string, cy: Cynefin): PartChange | null {
   if (!value || value.includes('"') || value === it.name) {
     return null;
@@ -244,10 +244,10 @@ function editItem(body: string[], edit: PartEdit, it: CItem, cy: Cynefin): PartC
 
 /**
  * One edit to the cynefin body:
- * - a domain: its description (`complex: text`), its colour; `add` puts a new
+ * - a domain: its description (`complex: text`), its color; `add` puts a new
  *   item under it (its line comes when it has none);
  * - an item: rename it (arrows to it follow), move it to another domain, up
- *   or down among its domain's items, colour; remove drops it with its arrows.
+ *   or down among its domain's items, color; remove drops it with its arrows.
  */
 export function editCynefin(body: string[], edit: PartEdit, cy: Cynefin): PartChange | null {
   if (edit.op === 'set' && edit.key === 'color') {

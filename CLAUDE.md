@@ -75,8 +75,8 @@ message and severity. Errors fail `yuhwa check`, warnings do not.
 - `core/settings.ts` holds `KNOWN_SETTINGS`, `SETTING_VALUES` and `STATEMENT_KEYWORDS`.
 - These constants are the single source of truth. The linter, the LSP completion and hover, and `core/guide.ts` (the AI reference served by `yuhwa guide` and written to `llms.txt`) all read them. Add a prop or setting there rather than hard-coding it elsewhere.
 - `core/theme.ts` holds:
-  - the `Theme` interface and the colour ramps (`RAMPS`, `TONES`);
-  - `resolveColor`, which takes a palette name plus a shade level, or any CSS colour;
+  - the `Theme` interface and the color ramps (`RAMPS`, `TONES`);
+  - `resolveColor`, which takes a palette name plus a shade level, or any CSS color;
   - `createTheme`, which builds a theme from the flat keys in `THEME_KEYS`.
 - `getTheme(name, diagram.themes)` resolves custom themes first. Always pass `diagram.themes` when resolving a theme name.
 

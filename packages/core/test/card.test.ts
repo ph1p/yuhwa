@@ -89,9 +89,9 @@ test('body-size, body-color, body-weight and line-height style the card body', (
   assert.deepEqual(styled.diagnostics, []);
   const body = styled.svg.match(/<g class="body".*?<\/g>/)![0];
   assert.match(body, /font-size="16" fill="#ff0000"[^>]*font-weight="600">one</);
-  // inline colours still win over body-color
+  // inline colors still win over body-color
   assert.doesNotMatch(body, /fill="#ff0000"[^>]*>two</);
-  // the header keeps the node text colour
+  // the header keeps the node text color
   assert.match(styled.svg, /font-weight="500"[^>]*>A</);
   const ys = [...body.matchAll(/y="([\d.]+)"/g)].map((m) => Number(m[1]));
   assert.equal(ys[1] - ys[0], 32);

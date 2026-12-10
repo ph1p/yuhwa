@@ -15,6 +15,7 @@ import {
   type Tok,
 } from '../index.ts';
 import type { Position, Range } from 'vscode-languageserver-types';
+import { isThemeColorLine } from '../core/theme.ts';
 import { PLACEMENT_PROPS } from '../core/lint.ts';
 import { STATEMENT_KEYWORDS } from '../core/settings.ts';
 import { LIST_LINE } from '../core/align.ts';
@@ -270,7 +271,9 @@ export function declAbove(a: Analysis, line: number): number {
   const indent = (l: number) => a.lines[l].match(/^\s*/)![0].length;
   for (let l = line - 1; l >= 0; l--) {
     const t = a.toks[l];
-    if (!t.length || (t[0].kind === 'ident' && t[1]?.value === ':')) {
+    // `key: value` lines, and a theme's `color NAME: VALUE`, belong to the declaration above
+    const keyLine = t[0]?.kind === 'ident' && t[1]?.value === ':';
+    if (!t.length || keyLine || isThemeColorLine(t)) {
       continue;
     }
     // `}` closes a block and forgets the declaration

@@ -297,7 +297,7 @@ export function renderCynefin(cy: Cynefin, box: Box, ctx: PanelCtx): string {
 function chip(c: Chip, domainTone: string, T: Theme, G: Geometry): string {
   const tone = c.item?.tone;
   const { fill, stroke: own, text } = chipColors(tone, T);
-  // an uncoloured chip takes its outline from the domain's tone
+  // an uncolored chip takes its outline from the domain's tone
   const stroke = tone ? own : (ramp(domainTone, T.dark ? 600 : 300) ?? T.node.stroke);
   const ink = nodeInk(T, text);
   const muted = !c.item;

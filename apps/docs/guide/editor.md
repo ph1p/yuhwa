@@ -140,21 +140,21 @@ arrangement. The font field suggests the fonts on your computer and says
 which font of a [fallback list](./fonts.md#fallback-fonts) it shows. The
 canvas lays out again when a web font finishes loading.
 
-Select a node, edge or group to edit its text, colours, shape, line style,
+Select a node, edge or group to edit its text, colors, shape, line style,
 arrow heads, sides and size. Nodes, edges, groups and panels share the same
-text fields: text colour, font size, font weight and italic. They write the
+text fields: text color, font size, font weight and italic. They write the
 [text props](./syntax.md#text); for a panel, font size scales all its text.
 To style only part of a label, write a style span such as
-`{red, size: 18 | part}` in the label field. Every colour has a picker: the palette dots, a
-striped dot for the default and a rainbow dot for any custom colour, written
-as `#hex`. Fill, stroke and text colours also take typed values such as
+`{red, size: 18 | part}` in the label field. Every color has a picker: the palette dots, a
+striped dot for the default and a rainbow dot for any custom color, written
+as `#hex`. Fill, stroke and text colors also take typed values such as
 `blue-600` or `tomato`.
 
-Select a panel to edit its title, options, size, colour and frame. Hover or
+Select a panel to edit its title, options, size, color and frame. Hover or
 focus the **ⓘ** next to an option to read what it does. Click a section title
 to fold it; the editor remembers which sections are folded. **Parts** lists
 its events, items, participants, messages, notes, tasks, branches, commits,
-columns or cards. Click one to open it: a colour picker, plus the fields and
+columns or cards. Click one to open it: a color picker, plus the fields and
 actions its panel kind offers. A kanban card can change its text, column,
 owner, ticket and priority, and move up or down; a column can be renamed,
 take a WIP limit and get a new card with **+ card**. **+ column** under the

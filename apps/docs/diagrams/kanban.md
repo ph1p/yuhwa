@@ -16,7 +16,7 @@ kanban sprint "Sprint 12" {
 ```
 
 A line at the outer indent starts a column, an indented line adds a card and
-deeper lines are the card's details. Card props: a colour, `owner`, `ticket`,
+deeper lines are the card's details. Card props: a color, `owner`, `ticket`,
 `priority: low | medium | high`; any other `key: value` shows as a chip.
 `limit: n` on a column is its WIP limit: the count turns red above it.
 
@@ -41,7 +41,7 @@ kanban glance "At a glance" {
 ```
 
 In the [visual editor](../guide/editor#styling), select the board to edit it: open a
-column or a card in the Parts list to set its colour, text, WIP limit, owner,
+column or a card in the Parts list to set its color, text, WIP limit, owner,
 ticket or priority, move a card to another column, reorder with ↑ ↓, remove
 it with ✕, or add cards and columns.
 

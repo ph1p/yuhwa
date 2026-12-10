@@ -111,7 +111,7 @@ describe('the default pair, and quick tweaks as settings', () => {
     const light = render(src, { scheme: 'light' }).layout.theme;
     const dark = render(src, { scheme: 'dark' }).layout.theme;
     assert.equal(dark.dark, true);
-    // the colour name picks a shade per side
+    // the color name picks a shade per side
     assert.notEqual(light.accent, dark.accent);
     assert.equal(dark.background, render('a', { theme: 'midnight' }).layout.theme.background);
     const midnight = render('theme: midnight\naccent: red\na');

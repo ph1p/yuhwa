@@ -14,7 +14,7 @@
  *
  * Indentation is the tree. A leaf is `Name [color]: value`, a branch a name
  * with lines indented under it; its value is the sum of its leaves. Each
- * top-level branch takes the next series colour, and `[color]` recolours a
+ * top-level branch takes the next series color, and `[color]` recolors a
  * subtree. Rectangles are squarified (Bruls, Huizing and van Wijk), so they
  * stay close to square.
  *
@@ -322,7 +322,7 @@ function renderTreemap(t: Treemap, box: Box, ctx: PanelCtx): string {
 export const treemapKind: PanelKind<Treemap> = {
   name: 'treemap',
   guide:
-    'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next series colour; `[color]` recolours a subtree.',
+    'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next series color; `[color]` recolors a subtree.',
   layoutParts: '`size DX DY` grows the map',
   syntax: 'treemap id "Title" { unit: " GB"; format: thousands; Code [blue] / (indented) src: 120 }',
   parse: parseTreemap,

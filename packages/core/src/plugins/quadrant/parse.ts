@@ -98,7 +98,7 @@ export function parseQuadrant(body: string[], props: Props, warn: (i: number, ms
   return out;
 }
 
-/** replace just the numeric tokens, keeping labels, colour, spacing and percent signs */
+/** replace just the numeric tokens, keeping labels, color, spacing and percent signs */
 export function movePoint(body: string[], q: Quadrant, point: Point, x: number, y: number): string[] | null {
   const out = [...body];
   const round = (v: number) => Number(v.toFixed(5));

@@ -182,7 +182,7 @@ export function renderCanvas(cv: Canvas, box: Box, ctx: PanelCtx): string {
 
 function note(n: Note, c: CellBox, G: Geometry, T: Theme): string {
   const { fill, stroke: own, text } = chipColors(n.item.tone, T);
-  // an uncoloured note takes its outline from the block's tone
+  // an uncolored note takes its outline from the block's tone
   const stroke = n.item.tone ? own : ((c.block.tone && ramp(c.block.tone, T.dark ? 600 : 300)) ?? T.node.stroke);
   const ink = nodeInk(T, text);
   const x = c.x + n.x;

@@ -32,15 +32,15 @@ along the bone, and causes of a cause hang under it. A line no deeper than the
 effect is one more category. `- ` and `* ` bullets are optional, so a Markdown
 outline pastes as is.
 
-A trailing colour tints a category or a cause and everything under it:
-`Equipment [amber]`. Categories without one take the next series colour.
+A trailing color tints a category or a cause and everything under it:
+`Equipment [amber]`. Categories without one take the next series color.
 Quote a line that should keep a leading `- ` or a `//`.
 
 | header prop        | result                                                    |
 | ------------------ | --------------------------------------------------------- |
 | `direction: right` | head on the right, tail on the left (default)             |
 | `direction: left`  | head on the left                                          |
-| `colors: mono`     | no automatic category colours                             |
+| `colors: mono`     | no automatic category colors                              |
 | `font-size: 16`    | text size ([panel style](../guide/panels.md#panel-style)) |
 
 ## Editing
@@ -51,7 +51,7 @@ along the spine, pushing the bones after it toward the head:
 that is unique, else `n<k>` in reading order; the effect is `effect`.
 
 The visual editor lists the effect, the categories and their causes in the
-sidebar with their text and colour. Up and down swap a category or cause with
+sidebar with their text and color. Up and down swap a category or cause with
 its neighbour and remove drops it, each with everything under it; `+ cause`
 and `+ sub-cause` add a last child. `+ category` under the list adds a
 category.
@@ -86,7 +86,7 @@ ishikawa defects "Paint defects" {
 
 ### A quiet outline
 
-`colors: mono` drops the series colours; a colour on one cause still shows.
+`colors: mono` drops the series colors; a color on one cause still shows.
 
 ```yuhwa
 ishikawa churn "Churn" {

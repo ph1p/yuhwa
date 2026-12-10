@@ -32,7 +32,7 @@ export interface Options extends LayoutOptions, RenderOptions {
   /** variables the diagram sees as if defined at its top: `{ brand: 'violet' }` for `$brand` */
   vars?: ParseOptions['vars'];
   /**
-   * The reader's colour scheme. Set, a pair (`theme: sepia, ocean`) draws
+   * The reader's color scheme. Set, a pair (`theme: sepia, ocean`) draws
    * only that side instead of one SVG that follows `prefers-color-scheme`, and
    * a diagram with no theme at all draws paper or midnight.
    * The browser runtime sets it.
@@ -175,7 +175,7 @@ function restyle(d: Diagram, L: Layout, name: string | undefined, side: ColorSch
   return { ...L, theme, nodes, groups, edges, panels };
 }
 
-/** a pair (`theme: paper, midnight`): one SVG whose colours follow `prefers-color-scheme` (see `core/scheme.ts`) */
+/** a pair (`theme: paper, midnight`): one SVG whose colors follow `prefers-color-scheme` (see `core/scheme.ts`) */
 function renderBothSides(
   diagram: Diagram,
   name: string | undefined,
@@ -186,7 +186,7 @@ function renderBothSides(
   const idPrefix = `yuhwa-${hash(source + ':pair')}`;
   const lightOpts: Options = { idPrefix, ...opts, theme: name, scheme: 'light' };
   const L = layout(diagram, lightOpts);
-  // same metrics: only the colours change, so the light layout serves the dark drawing.
+  // same metrics: only the colors change, so the light layout serves the dark drawing.
   // Taken before the light render, which writes into the panels' ctx.
   const reused = restyle(diagram, L, name, 'dark');
   const light = renderSvg(diagram, L, lightOpts);
@@ -240,7 +240,7 @@ function prepare(input: string | DiagramJSON, opts: Options) {
 /** Parse, lay out and render a diagram to an SVG string. Never throws on bad input. */
 export function render(input: string | DiagramJSON, opts: Options = {}): Result {
   const { source, format, diagram, name: given } = prepare(input, opts);
-  // a reader with a colour scheme and a diagram without a theme: the default pair follows it
+  // a reader with a color scheme and a diagram without a theme: the default pair follows it
   const name = given === undefined && opts.scheme ? DEFAULT_PAIR : given;
   if (!opts.scheme && diagramTheme(diagram.settings, diagram.themes, name).darkSide) {
     return renderBothSides(diagram, name, source, format, opts);
@@ -250,16 +250,16 @@ export function render(input: string | DiagramJSON, opts: Options = {}): Result 
   return { svg, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
 }
 
-/** a diagram drawn once per colour scheme; `dark` only when its theme has a dark side */
+/** a diagram drawn once per color scheme; `dark` only when its theme has a dark side */
 export interface Sides {
   light: Result;
   dark?: Result;
 }
 
 /**
- * One SVG per colour scheme, for pages that swap two images: what `render`
+ * One SVG per color scheme, for pages that swap two images: what `render`
  * draws with `scheme: 'light'` and `scheme: 'dark'`, parsed once. No theme
- * draws paper and midnight. When only the colours change, the dark image reuses the
+ * draws paper and midnight. When only the colors change, the dark image reuses the
  * light layout. `dark` is left out for a theme of one side, which looks the
  * same in both. Never throws on bad input.
  */
@@ -435,6 +435,8 @@ export {
   isSafeLink,
   ramp,
   RAMPS,
+  resolveColor,
+  colorNames,
   type Theme,
   type ToneSpecs,
   type ThemeInput,

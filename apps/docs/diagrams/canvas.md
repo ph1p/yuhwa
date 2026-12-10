@@ -45,10 +45,10 @@ canvas bmc "Coffee subscription" {
 | line                         | draws                                 |
 | ---------------------------- | ------------------------------------- |
 | `partners`, `Partners`       | opens a block, in any case            |
-| `value [#f59e0b]`            | colours a block                       |
+| `value [#f59e0b]`            | colors a block                        |
 | `value: What do we promise?` | replaces the block's guiding question |
 | `"Item"`, `Item` or `- Item` | an item in the block above it         |
-| `Item [red]`                 | a coloured item                       |
+| `Item [red]`                 | a colored item                        |
 
 A quoted line or a `- ` bullet is always an item, even when it reads like a
 block name. A block name that the canvas type does not have, such as `problem`
@@ -87,9 +87,9 @@ block not written in the body yet, the note adds that block's line too, unless
 a line of the body has a trailing comment: then the drop stays in the `layout`
 block.
 
-Blocks and items are parts: the editor can recolour them, edit a block's hint,
+Blocks and items are parts: the editor can recolor them, edit a block's hint,
 add an item to a block, and edit, reorder, remove or move an item to another
-block. A new item text that would read as a block line, a comment or a colour
+block. A new item text that would read as a block line, a comment or a color
 is written in quotes.
 
 ## Examples

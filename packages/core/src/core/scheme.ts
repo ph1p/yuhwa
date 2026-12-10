@@ -4,9 +4,9 @@
  * The diagram is drawn twice, once per theme, with the same ids. The light
  * drawing is kept as it is, so viewers without CSS (Inkscape, office apps,
  * some image pipelines) still show a correct light diagram. A
- * `@media (prefers-color-scheme: dark)` block then repaints every colour that
+ * `@media (prefers-color-scheme: dark)` block then repaints every color that
  * differs: CSS beats SVG presentation attributes, so `[fill="#fbf8f1"]` with
- * `fill: #0d1117` turns the light background dark. When one light colour maps
+ * `fill: #0d1117` turns the light background dark. When one light color maps
  * to several dark ones, its occurrences get a `data-yw-<attr>` mark instead.
  * The rules are scoped to the root `<svg id>`, so inline SVGs on one page do
  * not repaint each other.
@@ -20,7 +20,7 @@ const STYLE_RE = /<style>([\s\S]*?)<\/style>/g;
 
 export interface Merged {
   svg: string;
-  /** false when the two drawings differ in more than colours: `svg` is then the light one */
+  /** false when the two drawings differ in more than colors: `svg` is then the light one */
   ok: boolean;
 }
 

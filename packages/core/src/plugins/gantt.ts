@@ -22,8 +22,8 @@
  * bar), `owner: ana` (a note after the bar) and `arrows: hide` (no `after`
  * arrows into the task). `a -> b` (or `a b -> c`) draws an arrow and leaves
  * the dates alone. `--- Section ---` (or
- * `section Name`) starts a group of rows; `--- Build [blue] ---` colours the
- * section and every task in it without a colour of its own. Each section gets
+ * `section Name`) starts a group of rows; `--- Build [blue] ---` colors the
+ * section and every task in it without a color of its own. Each section gets
  * a thin summary bar over its tasks when it has two or more.
  *
  * Header props: `today: <date>` (or `now`) draws a marker line,

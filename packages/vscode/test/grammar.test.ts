@@ -207,7 +207,7 @@ test('setting values, inline marks, panel rows and layout blocks', async () => {
   assert.match(scopeOf(t, 11, '}')!, /punctuation.section.block.end/);
 });
 
-test('every setting is coloured as one', async () => {
+test('every setting is colored as one', async () => {
   const keys = [...KNOWN_SETTINGS];
   const t = await tokens(keys.map((k) => `${k}: x`).join('\n'));
   keys.forEach((k, i) => assert.match(scopeOf(t, i, k) ?? '', /setting/, k));
@@ -294,4 +294,11 @@ test('panel settings, message labels, layout sides and a commented theme line', 
   assert.match(scopeOf(t, 6, 'hi')!, /string.unquoted.label/);
   assert.match(scopeOf(t, 9, 'top')!, /constant.language.side/);
   assert.match(scopeOf(t, 9, 'left')!, /constant.language.side/);
+});
+
+test('a theme names a color of its own: color NAME: VALUE', async () => {
+  const toks = await tokens('theme brand extends paper\n  color brand: #f97316\n  accent: brand\n');
+  assert.equal(scopeOf(toks, 1, 'color'), 'keyword.other.color.yuhwa');
+  assert.equal(scopeOf(toks, 1, 'brand'), 'entity.name.type.color.yuhwa');
+  assert.equal(scopeOf(toks, 1, '#f97316'), 'constant.other.color.rgb-value.yuhwa');
 });

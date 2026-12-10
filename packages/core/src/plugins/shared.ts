@@ -10,7 +10,7 @@ export const moveActions = (k: number, n: number): PartAction[] => [
   ...(k < n - 1 ? ['down' as const] : []),
 ];
 
-/** the colours the branches of a tree (mind map, fishbone) take in turn */
+/** the colors the branches of a tree (mind map, fishbone) take in turn */
 export const BRANCH_PALETTE: string[] = [
   'blue',
   'green',
@@ -41,7 +41,7 @@ export type Label = (
   attrs?: string,
 ) => string;
 
-/** a `Label` in the theme's text colour at font size `fs` */
+/** a `Label` in the theme's text color at font size `fs` */
 export const labeler =
   (T: Theme, fs: number): Label =>
   (x, y, s, anchor = 'start', fill = T.node.text, weight = 400, size = fs, attrs) =>
@@ -70,7 +70,7 @@ export const isItemLine = (core: string): boolean => ITEM_BULLET.test(core) || /
 /** an item line's text: no bullet, no quotes */
 export const itemName = (core: string): string => unquote(core.replace(ITEM_BULLET, '').trim());
 
-/** the colour in a `[teal]` or `[color: teal]` group's inside, if that is all it holds */
+/** the color in a `[teal]` or `[color: teal]` group's inside, if that is all it holds */
 export function colorOf(group: string): string | undefined {
   const [, p] = splitTrailingProps(`x [${group}]`, onlyColor);
   return p.color;
@@ -287,7 +287,7 @@ export function contentEnd(body: string[], to: number = body.length, min: number
 
 export const padOf = (line: string): string => line.match(/^\s*/)![0];
 
-/** the paper colour behind a panel, for strokes that separate marks */
+/** the paper color behind a panel, for strokes that separate marks */
 export const paper = (T: Theme): string => (T.background === 'none' ? T.node.fill : T.background);
 
 const INDICES = new Map<RegExp, RegExp>();
@@ -341,7 +341,7 @@ export function softFill(tone: string | undefined, T: Theme): string {
   return (tone && (T.tone(tone)?.fill ?? ramp(tone, T.dark ? 900 : 50))) || T.node.fill;
 }
 
-/** a card or sticky note in `tone`: fill, stroke and text, else the theme's node colours */
+/** a card or sticky note in `tone`: fill, stroke and text, else the theme's node colors */
 export function chipColors(tone: string | undefined, T: Theme): { fill: string; stroke: string; text: string } {
   if (!tone) {
     return { fill: T.node.fill, stroke: T.node.stroke, text: T.node.text };

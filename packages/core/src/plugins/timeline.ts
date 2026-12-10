@@ -148,7 +148,7 @@ function nextWhen(ev: Event[]): string {
 }
 
 /**
- * One edit to the timeline body: an event's `when`, title or colour; moving
+ * One edit to the timeline body: an event's `when`, title or color; moving
  * it (with its details) past its neighbour; removing it with its details;
  * `add` with no part appends an event.
  */

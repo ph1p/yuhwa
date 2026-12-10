@@ -60,7 +60,7 @@ test('chart: items list their label, value and moves', () => {
   assert.equal(chartKind.adds, 'item');
 });
 
-test('chart: sets the label, value and colour in place', () => {
+test('chart: sets the label, value and color in place', () => {
   assert.equal(set('i2', 'text', 'USA'), BAR.replace('US [green]', 'USA [green]'));
   assert.equal(set('i2', 'value', '12.5'), BAR.replace('31', '12.5'));
   assert.equal(set('i3', 'value', '7'), BAR.replace('APAC: 23 [blue]', 'APAC: 7 [blue]'));

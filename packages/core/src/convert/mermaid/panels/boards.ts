@@ -48,7 +48,7 @@ export const timeline: Converter = (lines, ctx) => {
     const section = l.text.match(SECTION_RE);
     if (section) {
       tone = PALETTE[sections++ % PALETTE.length];
-      ctx.warnOnce('section', l.line, 'timeline sections become a colour per section');
+      ctx.warnOnce('section', l.line, 'timeline sections become a color per section');
       body.push(`// ${oneLine(section[1])}`);
       return true;
     }

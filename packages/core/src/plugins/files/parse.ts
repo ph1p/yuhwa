@@ -124,7 +124,7 @@ export const bare = (text: string): string => text.replace(/\/$/, '');
 function checkProps(props: Props, warn: (msg: string) => void) {
   for (const k of Object.keys(props)) {
     if (!FLAGS.includes(k) && !KEYS.includes(k)) {
-      warn(`files: unknown prop "${k}" (use a colour, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
+      warn(`files: unknown prop "${k}" (use a color, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
     }
   }
   if (props.status && !STATUSES.includes(props.status as Status)) {

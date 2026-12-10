@@ -98,7 +98,7 @@ export interface PanelCtx {
    * id>`, gradients) with it, so two diagrams on one page do not clash
    */
   idPrefix?: string;
-  /** the colour of series `k` (a colour name): its own `tone`, else the theme's `series:` in turn */
+  /** the color of series `k` (a color name): its own `tone`, else the theme's `series:` in turn */
   series(k: number, tone?: string): string;
 }
 
@@ -158,13 +158,13 @@ export interface PanelKind<P = any> {
    * applies to …`. Undefined when it applies or the kind does not know it.
    */
   applies?(data: P, key: string): string | undefined;
-  /** the parts an editor lists with a colour picker */
+  /** the parts an editor lists with a color picker */
   parts?(data: P): PanelPart[];
   /**
    * the body after one edit to a part (see `PanelPart.fields` and
    * `actions`; `color` is always a field), with the id the edited part has
    * afterwards; null when the edit does not apply. `recolor` builds one for
-   * kinds whose parts only take a colour.
+   * kinds whose parts only take a color.
    */
   editPart?(body: string[], edit: PartEdit, data: P): PartChange | null;
   /** names what `editPart({ op: 'add' })` adds at the top level, e.g. `column` */
@@ -254,7 +254,7 @@ export function perPass<D, G>(fn: (data: D, ctx: PanelCtx) => G): (data: D, ctx:
 }
 
 /**
- * an `editPart` for kinds whose parts only take a colour: `fn` gets the part
+ * an `editPart` for kinds whose parts only take a color: `fn` gets the part
  * id and the tone (a tone name or `#hex`; null removes it)
  */
 export function recolor<P>(

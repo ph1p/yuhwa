@@ -71,7 +71,7 @@ test('packet: narrow fields turn their label on its side; long ones are cut', ()
   assert.match(r, /…</);
 });
 
-test('packet: parts and recolour', () => {
+test('packet: parts and recolor', () => {
   assert.deepEqual(
     packetKind.parts!(data(SRC)).map((p) => p.id),
     ['source-port', 'destination-port', 'sequence-number', 'urg', 'data-raw'],
@@ -132,7 +132,7 @@ test('packet: fields are parts with label, bits and moves', () => {
   assert.equal(packetKind.adds, 'field');
 });
 
-test('packet: sets label, bits and colour', () => {
+test('packet: sets label, bits and color', () => {
   let r = ed({ op: 'set', id: 'source-port', key: 'text', value: 'Src' });
   assert.equal(r.source, SRC.replace('Source port', 'Src'));
   assert.equal(r.id, 'src');

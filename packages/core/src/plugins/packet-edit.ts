@@ -101,7 +101,7 @@ export function writeEnd(body: string[], p: Packet, k: number, end: number): str
   return out === null ? null : spliced(body, fd.line, 1, out);
 }
 
-/** the packet's fields, each with its label, bits and colour */
+/** the packet's fields, each with its label, bits and color */
 export function packetParts(p: Packet): PanelPart[] {
   const n = p.fields.length;
   return p.fields.map((fd, k) => ({
@@ -231,7 +231,7 @@ function editField(body: string[], edit: PartEdit, p: Packet, k: number): PartCh
 
 /**
  * One edit to the packet body:
- * - a field: its label, first bit, last bit, width and colour; up and down
+ * - a field: its label, first bit, last bit, width and color; up and down
  *   swap it with its neighbour (the bits stay where they are); remove keeps
  *   the bits of the field after it;
  * - `add` with no part: a field after the last one, up to 8 bits, to the end

@@ -35,13 +35,13 @@ clear domain can fall into chaos.
 | line                                                      | draws                                     |
 | --------------------------------------------------------- | ----------------------------------------- |
 | `complex`, `complicated`, `clear`, `chaotic`, `confusion` | opens a domain                            |
-| `complex [#f59e0b]`                                       | colours a domain                          |
+| `complex [#f59e0b]`                                       | colors a domain                           |
 | `complex: Run safe-to-fail probes`                        | replaces the domain's description         |
 | `Item` or `- Item`                                        | an item in the domain above it            |
-| `Item [red]`                                              | a coloured item                           |
+| `Item [red]`                                              | a colored item                            |
 | `A -> B: label`                                           | a transition between two domains or items |
 | `A --> B`                                                 | a dashed transition                       |
-| `A -> B: label [teal]`                                    | a coloured transition                     |
+| `A -> B: label [teal]`                                    | a colored transition                      |
 
 Each domain has one word. Other names such as `obvious` or `disorder` are not
 accepted: `yuhwa check` names the word to write.
@@ -56,7 +56,7 @@ Respond. Hide these with `descriptions: hide`.
 
 A Cynefin panel has one `size` handle at its bottom-right corner.
 `ops size by 80 40` makes it 80 wider and 40 taller. Domains and items are parts,
-so the editor can recolour them.
+so the editor can recolor them.
 
 ## Examples
 
@@ -120,9 +120,9 @@ The `size` handle at the bottom-right corner resizes the diagram.
 
 The visual editor lists the five domains, then the items, in the sidebar:
 
-- a domain: its description and colour. `+ item` adds an item under it,
+- a domain: its description and color. `+ item` adds an item under it,
   written like the items already there;
-- an item: its name (arrows to it follow a rename), its domain and colour.
+- an item: its name (arrows to it follow a rename), its domain and color.
   Items move up and down within their domain, and removing one also removes
   its arrows.
 

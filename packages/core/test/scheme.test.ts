@@ -7,7 +7,7 @@ import { AFTER_LAYOUT } from '../src/core/extend.ts';
 const SRC =
   'title: Auto\ngroup api [color: blue] {\n  web\n  db [shape: cylinder, color: green]\n}\nweb -> db: query\n';
 
-test('theme: paper, midnight keeps the light colours and repaints them in a dark media block', () => {
+test('theme: paper, midnight keeps the light colors and repaints them in a dark media block', () => {
   const r = render('theme: paper, midnight\n' + SRC);
   assert.deepEqual(r.diagnostics, []);
   const light = render(SRC, { theme: 'paper' }).svg;
@@ -65,7 +65,7 @@ test('theme: paper, midnight draws the dark side from the light layout, as a sec
   }
 });
 
-test('mergeSchemes marks a light colour that maps to several dark ones', () => {
+test('mergeSchemes marks a light color that maps to several dark ones', () => {
   const light = '<svg><rect fill="#fff"/><rect fill="#fff"/><rect fill="#000"/></svg>';
   const dark = '<svg><rect fill="#111"/><rect fill="#222"/><rect fill="#eee"/></svg>';
   const { svg, ok } = mergeSchemes(light, dark, 'd');

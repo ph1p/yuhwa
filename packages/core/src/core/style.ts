@@ -15,6 +15,7 @@ import {
   bool,
   getTheme,
   groupDash,
+  readableOn,
   resolveColor,
   sideOf,
   textFamily,
@@ -46,7 +47,7 @@ export function lineStyle(p: Props, key = 'style'): LineStyle | undefined {
 
 /**
  * `edge-color` and `edge-width` as a diagram setting or on a panel: the ink
- * every line takes unless it has its own colour. Returns `t` itself when
+ * every line takes unless it has its own color. Returns `t` itself when
  * neither is set.
  */
 export function withEdgeInk(t: Theme, p: Props): Theme {
@@ -213,7 +214,9 @@ export function resolveNodeStyle(p: Props, theme: Theme): ResolvedNodeStyle {
   const strokeWidth = size(p['stroke-width'], theme.strokeWidth);
   const fill = resolveColor(p.fill, theme, theme.dark ? 900 : 100) ?? tone?.fill ?? theme.node.fill;
   const stroke = resolveColor(p.stroke, theme, 500) ?? tone?.stroke ?? theme.node.stroke;
-  const text = resolveColor(p['text-color'], theme, theme.dark ? 100 : 800) ?? tone?.text ?? theme.node.text;
+  // a fill of its own: the tone's or theme's text may not read on it, so it gets a shade that does
+  const onFill = (ink: string): string => (p.fill ? readableOn(fill, ink) : ink);
+  const text = resolveColor(p['text-color'], theme, theme.dark ? 100 : 800) ?? onFill(tone?.text ?? theme.node.text);
   // a zero or negative font-size/-weight falls back, like on every other text
   const font = textFont(p, theme.fontSize, 500, theme);
   const fontSize = font.size;
@@ -221,7 +224,7 @@ export function resolveNodeStyle(p: Props, theme: Theme): ResolvedNodeStyle {
     fill,
     stroke,
     text,
-    sub: resolveColor(p['sub-color'], theme, 500) ?? (tone ? text : theme.node.sub),
+    sub: resolveColor(p['sub-color'], theme, 500) ?? (tone ? text : onFill(theme.node.sub)),
     strokeWidth,
     dash: dashFor(lineStyle(p), strokeWidth),
     radius: size(p.radius, theme.radius),
@@ -259,7 +262,7 @@ function borderDash(p: Props, fallback: string | null): string | null {
 }
 
 /**
- * The theme a panel draws with: `theme: <name>` swaps colours for that
+ * The theme a panel draws with: `theme: <name>` swaps colors for that
  * theme's, while font and size stay the diagram's; `edge-color` and
  * `edge-width` restyle its lines.
  */
@@ -294,8 +297,8 @@ export interface PanelStyle {
 
 /**
  * Frame of a panel. `background`/`fill` and `border`/`stroke` take any
- * colour; `stroke: none` drops the border. A panel with
- * its own theme gets that theme's page colour as background.
+ * color; `stroke: none` drops the border. A panel with
+ * its own theme gets that theme's page color as background.
  */
 export function resolvePanelStyle(p: Props, T: Theme, base: Theme): PanelStyle {
   const tone = p.color ? T.groupTone(p.color) : undefined;
@@ -349,20 +352,21 @@ export function resolveEdgeStyle(
   const curve = (['smooth', 'orthogonal', 'straight'].includes(p.curve) ? p.curve : defaultCurve) as Curve;
   const flow = bool(p.flow, false);
   const font = edgeFont(p, theme);
+  const labelBg = resolveColor(p['label-fill'], theme, theme.dark ? 900 : 50) ?? theme.edge.labelBg;
+  const ink = toneColor && !theme.dark ? resolveColor(p.color, theme, 700)! : theme.edge.text;
   return {
     stroke,
     width,
     dash: dashFor(line, width) ?? (flow ? `${width * 4} ${width * 3}` : null),
     curve,
-    text:
-      resolveColor(p['text-color'], theme, 700) ??
-      (toneColor && !theme.dark ? resolveColor(p.color, theme, 700)! : theme.edge.text),
+    // a label fill of its own: the text takes a shade that reads on it, as on a node fill
+    text: resolveColor(p['text-color'], theme, 700) ?? (p['label-fill'] ? readableOn(labelBg, ink) : ink),
     fontSize: font.size,
     fontWeight: font.weight,
     italic: font.italic,
     family: font.family,
     mono: font.mono,
-    labelBg: resolveColor(p['label-fill'], theme, theme.dark ? 900 : 50) ?? theme.edge.labelBg,
+    labelBg,
     flow,
     opacity: num(p.opacity, 1),
   };

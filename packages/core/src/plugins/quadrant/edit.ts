@@ -67,7 +67,7 @@ export function quadrantParts(q: Quadrant): PanelPart[] {
   ];
 }
 
-/** colour a quadrant (adding its line when there is none) or a point */
+/** color a quadrant (adding its line when there is none) or a point */
 const recolorPart = recolor<Quadrant>((body, id, tone, q) => {
   let i: number | undefined;
   const qm = id.match(/^q([1-4])$/);
@@ -154,7 +154,7 @@ function freshName(q: Quadrant): string {
   return name;
 }
 
-/** rename a point, keeping its quotes, colour and values */
+/** rename a point, keeping its quotes, color and values */
 function renamePoint(body: string[], p: Point, value: string): PartChange | null {
   if (!value || /["[\]]/.test(value) || value === p.name) {
     return null;
@@ -210,8 +210,8 @@ function editPoint(body: string[], edit: PartEdit, q: Quadrant, k: number): Part
 /**
  * One edit to the chart body:
  * - `axes`: the four axis ends (`x-axis: left, right`, `y-axis: bottom, top`);
- * - `q1`..`q4`: the label (the line comes and goes as needed) and colour;
- * - a point: its name, x and y (0 to 1, written on the panel's scale), colour,
+ * - `q1`..`q4`: the label (the line comes and goes as needed) and color;
+ * - a point: its name, x and y (0 to 1, written on the panel's scale), color,
  *   moving up or down among the points, removing it;
  * - `add` with no part: a new point in the middle.
  */

@@ -659,7 +659,7 @@ function renderRadar(
       ? `<path d="M${axes.map((_, j) => at(j, d).map(f).join(',')).join('L')}Z"`
       : `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(d)}"`;
   const bg = paper(T);
-  // grid lines in the muted text colour, faint, so they show on light and dark themes alike
+  // grid lines in the muted text color, faint, so they show on light and dark themes alike
   const grid = T.node.sub;
   out.push(`${ring(r)} fill="${T.group.fill}" stroke="${grid}" stroke-width="1.2" stroke-opacity="0.45"/>`);
   for (let k = 1; k < g.ticks; k++) {

@@ -28,7 +28,7 @@ bullets are optional, and so are the `├──`, `│` and `|--` prefixes the `
 command prints, so its output pastes as is (the `N directories, M files`
 line is skipped). An entry is a folder when it has children, ends in `/` or
 says `[folder]`, and a `...` entry stands for "more files". Files get an icon
-and a colour from their name: code, tests, scripts, documents, images, fonts,
+and a color from their name: code, tests, scripts, documents, images, fonts,
 media, config, lockfiles, packages, git files and databases. Folders such as
 `node_modules/`, `dist/` and `.git/` get a grey one.
 
@@ -38,7 +38,7 @@ folder named `[id]` stays a name:
 
 | entry prop                                           | result                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------- |
-| a colour                                             | tints the icon and the name                                 |
+| a color                                              | tints the icon and the name                                 |
 | `icon: folder \| code \| doc \| image \| …`          | another icon; any other text, like an emoji, is drawn as is |
 | `badge: text`                                        | a pill after the name                                       |
 | `note: text`                                         | a note, like `: text`                                       |
@@ -47,7 +47,7 @@ folder named `[id]` stays a name:
 | `highlight`                                          | a band behind the row                                       |
 | `dim`                                                | a faded row                                                 |
 | `folder` / `file`                                    | forces the entry's type                                     |
-| `added`, `modified`, `deleted`, `renamed`, `ignored` | git status: colours the name and adds a letter on the right |
+| `added`, `modified`, `deleted`, `renamed`, `ignored` | git status: colors the name and adds a letter on the right  |
 
 The icon names are `folder`, `folder-open`, `file`, `code`, `doc`, `image`,
 `config`, `lock`, `package`, `git`, `database`, `test`, `font`, `media`,
@@ -70,7 +70,7 @@ A rule that matches nothing gets a warning.
 
 | header prop                                           | result                                                                                                                             |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `icons: color \| mono \| emoji \| none`               | coloured icons (default), grey ones, emoji, none                                                                                   |
+| `icons: color \| mono \| emoji \| none`               | colored icons (default), grey ones, emoji, none                                                                                    |
 | `lines: solid \| rounded \| dashed \| dotted \| none` | the guide lines; `rounded` curves the corner to the last child                                                                     |
 | `sort: none \| name \| folders`                       | as written (default), by name, folders first                                                                                       |
 | `notes: column \| inline`                             | notes in one aligned column (default) or after each name                                                                           |
@@ -174,7 +174,7 @@ files out "tree" {
 
 ### A pull request
 
-Statuses colour the names and add a letter on the right.
+Statuses color the names and add a letter on the right.
 
 ```yuhwa
 files pr "feat: dark mode" {

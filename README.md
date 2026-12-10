@@ -7,7 +7,7 @@
 **Beautiful text diagrams, styled your way, that stay where you put them.**
 
 A few lines of text become a clean SVG that looks great out of the box. Make
-it your own with themes, colours, shapes and icons, and drag things into place
+it your own with themes, colors, shapes and icons, and drag things into place
 in a visual editor that writes your tweaks back into the source. Like Mermaid,
 only friendlier.
 
@@ -76,7 +76,7 @@ site "3. Ship the SVG" [frame: browser docs.example.com, #10b981] {
 edit "Tweak visually" [frame: window yuhwa edit, #f59e0b] {
   drag boxes || {chip, #10b981 | on}
   bend edges || {chip, #10b981 | on}
-  recolour || {chip, #10b981 | on}
+  recolor || {chip, #10b981 | on}
 }
 
 src -> cli
@@ -189,7 +189,7 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
   for syntax, `yuhwa check` for diagnostics and `yuhwa render --text` for a
   terminal preview. [Set it up](https://ph1p.github.io/yuhwa/guide/ai).
 - **Looks good with zero styling.** Clean auto-layout, curved routing, soft
-  colours. Twelve built-in themes, a pair such as `theme: sepia, ocean` for
+  colors. Twelve built-in themes, a pair such as `theme: sepia, ocean` for
   dark mode, or your own in a `theme { }` block.
 - **Layout you control.** Drag boxes and bend edges in the visual editor.
   Positions land in the source as a small `layout { }` block, so the diagram
@@ -283,7 +283,7 @@ Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai)
 ## Editor support
 
 `yuhwa-lsp` ships with the `yuhwa` package: diagnostics, quick fixes,
-completion, hover, rename, formatting and semantic colouring.
+completion, hover, rename, formatting and semantic coloring.
 
 - **VS Code, Cursor, VSCodium:** the [extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode) bundles the server (source in [`packages/vscode`](packages/vscode)).
 - **Zed:** extension in [`packages/zed`](packages/zed).

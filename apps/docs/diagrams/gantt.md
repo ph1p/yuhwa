@@ -27,16 +27,16 @@ an end date; months, quarters and years follow the calendar. Dependency arrows
 are drawn for you, and a cycle or an unknown task gets a warning instead of a
 wrong chart.
 
-| task prop                  | result                      |
-| -------------------------- | --------------------------- |
-| a colour, like `[#10b981]` | bar colour                  |
-| `done`                     | muted bar and a ✓           |
-| `active`                   | the open work is striped    |
-| `crit`                     | red outline                 |
-| `milestone`                | a diamond, no length        |
-| `progress: 60%`            | fills that share of the bar |
-| `owner: ana`               | a note after the bar        |
-| `arrows: hide`             | no `after` arrows into it   |
+| task prop                 | result                      |
+| ------------------------- | --------------------------- |
+| a color, like `[#10b981]` | bar color                   |
+| `done`                    | muted bar and a ✓           |
+| `active`                  | the open work is striped    |
+| `crit`                    | red outline                 |
+| `milestone`               | a diamond, no length        |
+| `progress: 60%`           | fills that share of the bar |
+| `owner: ana`              | a note after the bar        |
+| `arrows: hide`            | no `after` arrows into it   |
 
 Not every task depends on another. Give it a date and it stands alone. To
 draw an arrow without changing any dates, write a link line: `api -> mobile`,
@@ -46,13 +46,13 @@ In the visual editor, select the chart to edit it in the sidebar. Tasks are
 listed under their sections. A task's start and end have date pickers. You can
 also set the tasks it waits for (`after`), its length, the flags, progress,
 owner and arrows. The arrow buttons move a task up or down, past a section
-line too. A section can be renamed, recoloured or removed, and "+ task" adds a
+line too. A section can be renamed, recolored or removed, and "+ task" adds a
 task to it or to the end of the chart. The header's `today` option has a date
 picker with a "now" toggle. Edits keep the comments in the body.
 
 `--- Section ---` (or `section Name`) starts a group of rows, with a summary
-bar over its tasks when it has two or more. `--- Build [teal] ---` colours the section and every task
-in it that has no colour of its own.
+bar over its tasks when it has two or more. `--- Build [teal] ---` colors the section and every task
+in it that has no color of its own.
 
 | header prop | values                                                        |
 | ----------- | ------------------------------------------------------------- |

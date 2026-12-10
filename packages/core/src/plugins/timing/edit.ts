@@ -1,4 +1,4 @@
-/** Timing part edits: a lane's name, wave, data labels and colour; a marker's label, step and colour. */
+/** Timing part edits: a lane's name, wave, data labels and color; a marker's label, step and color. */
 import type { PartChange, PartEdit } from '../../plugin.ts';
 import { quote } from '../../plugin.ts';
 import { freshText } from '../mindmap/outline.ts';

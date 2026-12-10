@@ -493,7 +493,7 @@ function editStages(body: string[], edit: PartEdit, w: Wardley): PartChange | nu
  * One edit to the map body:
  * - a component: rename (links, evolves and pipelines follow), anchor or
  *   component, visibility, evolution, where it evolves to, decorators, a
- *   pipeline under it, colour; remove drops it with its links and evolves,
+ *   pipeline under it, color; remove drops it with its links and evolves,
  *   add puts a component in its pipeline;
  * - a link: its style or label; a note or force: text, place, direction;
  *   an annotation: its text; any of them can be removed;

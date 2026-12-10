@@ -1,9 +1,9 @@
-/** The inspector's building blocks: rows, inputs, colour and font fields, panel parts. */
+/** The inspector's building blocks: rows, inputs, color and font fields, panel parts. */
 import {
   setLabel,
   editPart,
-  TONES,
-  ramp,
+  colorNames,
+  resolveColor,
   fontStack,
   fontFamilies,
   getTheme,
@@ -13,6 +13,7 @@ import {
   type PanelPart,
   type PartEdit,
   type Target,
+  type Theme,
 } from 'yuhwa';
 import { FONT_SUGGESTIONS, available, shownFont } from '../fonts.ts';
 import { type Spacing } from '../spacing.ts';
@@ -226,14 +227,16 @@ export function toggle(label: string, on: boolean, onChange: (on: boolean) => vo
 }
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-/** what a colour value paints: a tone name (optionally `-200`), a #hex or any CSS colour */
-function cssColor(v: string, level = 400): string | undefined {
-  if (!v) {
-    return undefined;
-  }
-  const m = v.match(/^([a-z]+)(?:-(\d{2,3}))?$/);
-  const r = m && ramp(m[1], (m[2] ? Number(m[2]) : level) as Parameters<typeof ramp>[1]);
-  return r ?? (CSS.supports('color', v) ? v : undefined);
+/** what a color value paints: a tone name (optionally `-200`), a #hex or any CSS color */
+function cssColor(v: string, level: 400 | 500 = 400, palette = themeColors()): string | undefined {
+  // a color name (the theme's own ones too) resolves to a shade; anything else must be CSS the browser draws
+  const color = resolveColor(v, { palette }, level);
+  return color && color !== v ? color : v && CSS.supports('color', v) ? v : undefined;
+}
+
+/** the colors the diagram's theme names itself, with `color NAME: VALUE` */
+function themeColors(): NonNullable<Theme['palette']> {
+  return getTheme(S.diagram.settings.theme, S.diagram.themes).palette ?? {};
 }
 /** `<input type=color>` only takes #rrggbb */
 const hex6 = (c: string | undefined) => {
@@ -258,10 +261,11 @@ function swatch(v: string): HTMLElement {
   return i;
 }
 
-/** every palette colour as a dot, "default", and a custom colour that writes #hex */
+/** every palette color as a dot, "default", and a custom color that writes #hex */
 function palette(value: string, onChange: (v: string) => void): HTMLElement {
   const box = document.createElement('div');
   box.className = 'palette';
+  const palette = themeColors();
   const dot = (v: string, title: string) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -269,16 +273,17 @@ function palette(value: string, onChange: (v: string) => void): HTMLElement {
     b.title = title;
     b.setAttribute('aria-label', title);
     if (v) {
-      b.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+      b.style.setProperty('--sw', cssColor(v, 400, palette) ?? 'transparent');
     }
     b.onclick = () => onChange(v);
     return b;
   };
-  box.append(dot('', 'default'), ...TONES.map((t) => dot(t, t)));
+  const names = colorNames(Object.keys(palette));
+  box.append(dot('', 'default'), ...names.map((name) => dot(name, name)));
   const custom = document.createElement('label');
-  const own = !!value && !TONES.includes(value);
+  const own = !!value && !names.includes(value);
   custom.className = `dot custom${own ? ' on' : ''}`;
-  custom.title = 'custom colour';
+  custom.title = 'custom color';
   if (own) {
     custom.style.setProperty('--sw', cssColor(value) ?? 'transparent');
   }
@@ -291,7 +296,7 @@ function palette(value: string, onChange: (v: string) => void): HTMLElement {
   return box;
 }
 
-/** a colour: the full palette under a heading that names the current one */
+/** a color: the full palette under a heading that names the current one */
 export function toneField(label: string, value: string, onChange: (v: string) => void, inherited = ''): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'color-field';
@@ -302,14 +307,14 @@ export function toneField(label: string, value: string, onChange: (v: string) =>
   const cur = document.createElement('code');
   cur.textContent = value || (inherited ? `${inherited} (class)` : 'default');
   head.append(name, cur);
-  // the palette, plus a text box for any CSS colour: #hex, rgb(), hsl(), names
+  // the palette, plus a text box for any CSS color: #hex, rgb(), hsl(), names
   const text = input(value, onChange, 'text', inherited || '#hex, rgb(), hsl(), tomato');
   text.classList.add('color-text');
   wrap.append(head, palette(value, onChange), text);
   return wrap;
 }
 
-/** any other colour: a picker dot, the value as text (palette names work too) and a clear button */
+/** any other color: a picker dot, the value as text (palette names work too) and a clear button */
 export function colorField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'field color';
@@ -319,7 +324,7 @@ export function colorField(label: string, value: string, onChange: (v: string) =
   const dot = document.createElement('label');
   dot.className = `dot${value ? '' : ' none'}`;
   dot.style.setProperty('--sw', cssColor(value, 500) ?? 'transparent');
-  dot.title = 'pick a colour';
+  dot.title = 'pick a color';
   const pick = document.createElement('input');
   pick.type = 'color';
   pick.value = hex6(cssColor(value, 500));

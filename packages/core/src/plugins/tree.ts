@@ -21,7 +21,7 @@
  *
  * One item per line, and indentation is what sits under what; several
  * top-level items draw a forest side by side. Trailing props: `sub: text`
- * (the muted second line), a colour, `aside` (drawn beside the parent's stem
+ * (the muted second line), a color, `aside` (drawn beside the parent's stem
  * instead of in the level below, like an assistant) and `dashed` (a vacancy,
  * a contractor, anything tentative). A dedent that lands between two levels
  * warns. Both kinds are the same panel: `orgchart` only shows the avatars
@@ -51,7 +51,7 @@ import { type Geometry, geometry, renderTree, treeText } from './tree/render.ts'
 export type { Tree, TreeItem } from './tree/parse.ts';
 
 const GUIDE =
-  'one item per line; indentation is what sits under what, and several top-level items are drawn side by side. Trailing props: `sub: text` (a muted second line; quote it when it holds a comma), a colour, `aside` (drawn beside the parent, not in the level below, like an assistant) and `dashed` (a vacancy or anything tentative). A parent with more than `wrap` children that have no children of their own stacks them in a column (top-down only).';
+  'one item per line; indentation is what sits under what, and several top-level items are drawn side by side. Trailing props: `sub: text` (a muted second line; quote it when it holds a comma), a color, `aside` (drawn beside the parent, not in the level below, like an assistant) and `dashed` (a vacancy or anything tentative). A parent with more than `wrap` children that have no children of their own stacks them in a column (top-down only).';
 
 interface TreePanelSpec {
   name: string;

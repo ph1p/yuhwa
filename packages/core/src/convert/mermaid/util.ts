@@ -216,7 +216,7 @@ export const edgeLabel = (s: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ,!?'(
 const CSS_MAP: Record<string, string> = table({
   fill: 'fill',
   stroke: 'stroke',
-  // yuhwa's `color` is the palette colour; Mermaid's `color` is the text
+  // yuhwa's `color` is the palette color; Mermaid's `color` is the text
   color: 'text-color',
   'stroke-width': 'stroke-width',
   'stroke-dasharray': 'style',

@@ -82,7 +82,7 @@ footer: v2.0 | updated 2026-12 | team shop
 - `legend` and `footer` take free text, so they split on `|`.
 - `direction` is `right`, `down`, `left` or `up`.
 - Quick look settings (`accent`, `background`, `font`, `edge-color` …) work
-  here. Everything else about colours goes in a [theme](#themes).
+  here. Everything else about colors goes in a [theme](#themes).
 
 A **rank** is one step of the flow. In a `right` or `left` diagram the ranks
 are columns, so `rank-gap` is the space between columns and `gap` the space
@@ -110,15 +110,15 @@ between nodes in a column. In `down` or `up` the ranks are rows.
 | `shape`          | default node shape                                                                                                                                                                                           | `rounded`               |
 | `font`           | font family or fallback list, e.g. `Inter`, `Lora, Georgia, serif` ([fonts](./fonts.md))                                                                                                                     | theme font              |
 | `font-size`      | px                                                                                                                                                                                                           | theme size              |
-| `background`     | colour, or `none` for transparent                                                                                                                                                                            | theme background        |
-| `grid`           | `true`, `false` or a colour                                                                                                                                                                                  | theme default           |
+| `background`     | color, or `none` for transparent                                                                                                                                                                             | theme background        |
+| `grid`           | `true`, `false` or a color                                                                                                                                                                                   | theme default           |
 | `shadow`         | `true` / `false`                                                                                                                                                                                             | theme default           |
 | `radius`         | node corner radius, px                                                                                                                                                                                       | theme default           |
 | `stroke-width`   | node border width, px                                                                                                                                                                                        | theme default           |
-| `edge-color`     | default colour of every edge, sequence message and Gantt arrow                                                                                                                                               | theme edge colour       |
+| `edge-color`     | default color of every edge, sequence message and Gantt arrow                                                                                                                                                | theme edge color        |
 | `edge-width`     | their default width, px                                                                                                                                                                                      | theme default           |
 | `look`           | `clean`, or `sketch` to draw lines and shapes as if by hand ([more](./themes#hand-drawn-look))                                                                                                               | `clean`                 |
-| `accent`         | colour of `` `code` ``, chips and bars in cards                                                                                                                                                              | theme accent            |
+| `accent`         | color of `` `code` ``, chips and bars in cards                                                                                                                                                               | theme accent            |
 | other theme keys | `node-fill`, `series`, `mode` and the rest go in a [theme](#themes); as settings they warn                                                                                                                   | theme default           |
 | `panels`         | `row` `column` `grid` `wrap` for [arranging panels](./panels#arranging) alongside the graph                                                                                                                  | `row`                   |
 | `panel-gap`      | space between the graph and panels, px                                                                                                                                                                       | `48`                    |
@@ -275,7 +275,7 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 When many edges leave or enter the same node, `merge` draws them as one
 line next to that node that splits (or joins) further out, with a single
 arrow head. `in` merges the edges arriving at a node, `out` those leaving
-it, `both` does both. Only edges on the same side with the same colour,
+it, `both` does both. Only edges on the same side with the same color,
 width, dash and heads merge, so a dashed edge stays its own line.
 
 ```yuhwa
@@ -329,23 +329,25 @@ A bare value that fits only one key names it:
 
 So `db "Postgres" [cylinder, #f59e0b, bold]` needs no keys at all.
 
-### Colours
+### Colors
 
-Any colour prop accepts:
+Any color prop accepts:
 
-- a CSS colour: `#2563eb`, `rgb(59 130 246)`, `tomato`
-- a colour name: `slate` `gray` `red` `orange` `amber` `lime` `green` `teal`
+- a CSS color: `#2563eb`, `rgb(59 130 246)`, `tomato`
+- a color name: `slate` `gray` `red` `orange` `amber` `lime` `green` `teal`
   `cyan` `blue` `indigo` `purple` `pink`. The theme picks shades that fit, so
   they look right in light and dark themes.
-- a colour name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
+- a color name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
+- a color name the theme defines with `color NAME: VALUE`, with or without a
+  shade: `brand`, `brand-200` (see [themes](#themes))
 
-`color` sets fill, border and text colour together. It is the quickest way to
-colour something: `[#e11d48]`, `[#e11d4880]`, `[hsl(350 80% 50%)]` or
+`color` sets fill, border and text color together. It is the quickest way to
+color something: `[#e11d48]`, `[#e11d4880]`, `[hsl(350 80% 50%)]` or
 `[color: blue]`. Yuhwa derives the fill, border and text from it. A hex
-colour adapts to the theme too: dark themes darken its fill.
+color adapts to the theme too: dark themes darken its fill.
 
-The examples on these pages use hex codes, so a colour never reads like a
-keyword. Colour names work in every place a hex code does.
+The examples on these pages use hex codes, so a color never reads like a
+keyword. Color names work in every place a hex code does.
 
 ### Node props
 
@@ -353,11 +355,11 @@ keyword. Colour names work in every place a hex code does.
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `shape`                     | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `plain` `person` `actor` |
 | `color`                     | fill, border and label in one                                                                                                       |
-| `fill` / `stroke`           | background / border colour                                                                                                          |
-| `text-color`                | label colour                                                                                                                        |
+| `fill` / `stroke`           | background / border color                                                                                                           |
+| `text-color`                | label color                                                                                                                         |
 | `style`                     | border `solid` `dashed` `dotted`                                                                                                    |
 | `stroke-width`              | border width, px                                                                                                                    |
-| `sub` / `sub-color`         | second, smaller line of text and its colour                                                                                         |
+| `sub` / `sub-color`         | second, smaller line of text and its color                                                                                          |
 | `icon`                      | emoji or short text shown before the label                                                                                          |
 | `radius`                    | corner radius, px                                                                                                                   |
 | `shadow`                    | `true` / `false`                                                                                                                    |
@@ -373,7 +375,7 @@ keyword. Colour names work in every place a hex code does.
 | `caps`                      | small-caps header label                                                                                                             |
 | `mono`                      | `false` sets a card body in the diagram font                                                                                        |
 | `body-size` / `body-weight` | card body font size, px, and weight ([cards](#cards))                                                                               |
-| `body-color`                | card body text colour; defaults to `text-color`                                                                                     |
+| `body-color`                | card body text color; defaults to `text-color`                                                                                      |
 | `line-height`               | card body row height as a multiple of `body-size`, default `1.75`                                                                   |
 | `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))                    |
 | `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                                           |
@@ -390,9 +392,9 @@ keyword. Colour names work in every place a hex code does.
 | -------------- | ------------------------------------------------------------------------- |
 | `style`        | `solid` `dashed` `dotted`                                                 |
 | `stroke-width` | line width, px                                                            |
-| `color`        | line and label colour                                                     |
-| `stroke`       | line colour only                                                          |
-| `text-color`   | label colour                                                              |
+| `color`        | line and label color                                                      |
+| `stroke`       | line color only                                                           |
+| `text-color`   | label color                                                               |
 | `curve`        | `smooth` `orthogonal` `straight`                                          |
 | `head`         | `arrow` `open` `dot` `diamond` `bar` `none`                               |
 | `tail`         | same values as `head`, for the start                                      |
@@ -401,7 +403,7 @@ keyword. Colour names work in every place a hex code does.
 | `exit`         | `top` `right` `bottom` `left` `auto`: the side the edge leaves from       |
 | `enter`        | `top` `right` `bottom` `left` `auto`: the side it arrives at              |
 | `caption`      | small muted text under the label                                          |
-| `label-fill`   | label background colour                                                   |
+| `label-fill`   | label background color                                                    |
 | `rotate`       | `true` turns the label to run vertically                                  |
 | `constraint`   | `false` keeps the edge from affecting the layout                          |
 | `length`       | ranks the edge spans, 1 to 12 (default 1): pushes the target further away |
@@ -426,21 +428,21 @@ scales the text inside it. Nodes also take `bold`.
 
 To style part of a text, wrap it in a span: `{props | text}`. The part
 before `|` is written like `[ ]`, with the text props as keys plus the flags
-`bold`, `muted` and `chip`. A bare colour sets the text colour, and a bare
+`bold`, `muted` and `chip`. A bare color sets the text color, and a bare
 flag turns it on. A span's `font` takes one name: `{font: mono | code}`.
 Spans work in every text: labels, `sub`, edge labels and captions, group and
 panel titles, card bodies and panel items.
 
 | span                                  | result                |
 | ------------------------------------- | --------------------- |
-| `{#e11d48 \| text}`                   | coloured text         |
+| `{#e11d48 \| text}`                   | colored text          |
 | `{bold \| text}`, `{italic \| text}`  | bold, italic          |
-| `{muted \| text}`                     | muted colour          |
+| `{muted \| text}`                     | muted color           |
 | `{font-size: 18 \| text}`             | bigger, px            |
 | `{font-weight: 800 \| text}`          | heavier               |
 | `{font: mono \| text}`                | monospace             |
 | `{chip \| text}`                      | a small outlined chip |
-| `{chip, #10b981 \| text}`             | a coloured chip       |
+| `{chip, #10b981 \| text}`             | a colored chip        |
 | `{#e11d48, bold, font-size: 18 \| x}` | all at once           |
 
 Markdown shortcuts work in every text too:
@@ -450,7 +452,7 @@ Markdown shortcuts work in every text too:
 | `**bold**`   | `{bold \| bold}`     |
 | `*italic*`   | `{italic \| italic}` |
 | `~~struck~~` | struck through       |
-| `` `code` `` | accent colour        |
+| `` `code` `` | accent color         |
 
 ```yuhwa
 api "{font-size: 18, font-weight: 800 | API} {font: mono | v2}"
@@ -611,9 +613,9 @@ group edge "Edge" { cdn, waf }
 | prop          | values                                                                                  |
 | ------------- | --------------------------------------------------------------------------------------- |
 | `color`       | fill, border and title in one                                                           |
-| `fill`        | background colour                                                                       |
-| `stroke`      | border colour                                                                           |
-| `text-color`  | title colour                                                                            |
+| `fill`        | background color                                                                        |
+| `stroke`      | border color                                                                            |
+| `text-color`  | title color                                                                             |
 | `font`        | title font: `sans` `serif` `mono`                                                       |
 | `font-size`   | title font size, px                                                                     |
 | `font-weight` | title weight, default `600`                                                             |
@@ -689,17 +691,17 @@ laptop "~/shop" .terminal {
 }
 ```
 
-| row                              | result                                    |
-| -------------------------------- | ----------------------------------------- |
-| text                             | a line                                    |
-| `left \|\| right`                | `right` pushed to the right edge          |
-| `---`                            | a divider                                 |
-| empty line                       | a small gap                               |
-| `bars: 3, 5, 8`                  | bar chart; `bars [#10b981]: …` colours it |
-| `spark: 3, 5, 4, 8`              | sparkline with a soft area                |
-| `progress: 72% tests`            | progress bar; `9/12 deploys` works too    |
-| `stat: 99.9% uptime \| 42ms p95` | big numbers side by side                  |
-| `\| a \| b \|`                   | table row; `\|---\|` makes a header       |
+| row                              | result                                   |
+| -------------------------------- | ---------------------------------------- |
+| text                             | a line                                   |
+| `left \|\| right`                | `right` pushed to the right edge         |
+| `---`                            | a divider                                |
+| empty line                       | a small gap                              |
+| `bars: 3, 5, 8`                  | bar chart; `bars [#10b981]: …` colors it |
+| `spark: 3, 5, 4, 8`              | sparkline with a soft area               |
+| `progress: 72% tests`            | progress bar; `9/12 deploys` works too   |
+| `stat: 99.9% uptime \| 42ms p95` | big numbers side by side                 |
+| `\| a \| b \|`                   | table row; `\|---\|` makes a header      |
 
 `bars`, `spark`, `progress`, `stat` and tables come from the built-in
 [plugins](./plugins). [Spans and Markdown shortcuts](#text) work in every
@@ -710,7 +712,7 @@ caps. With `shape: plain` the card has no frame.
 
 The header and the body are styled apart. `font-size`, `font-weight` and
 `text-color` set the header label. `body-size`, `body-weight`, `body-color`
-and `line-height` set the body lines; inline colours still win over
+and `line-height` set the body lines; inline colors still win over
 `body-color`.
 
 ## Themes
@@ -744,6 +746,11 @@ a -> b
 ```
 
 - Without `extends`, a theme starts from `paper`.
+- `color NAME: VALUE` on a line of its own names a color of the theme: one
+  color (`color brand: #f97316`), a name to copy (`color ink: slate`) or
+  eleven shades. Use it like a built-in name: `[brand]`, `fill: brand-100`.
+  `color brand-700: #9a3412` sets one shade of it, or of a built-in name.
+  See [your own color names](./themes#your-own-color-names).
 - A theme is dark when its background is. `mode: dark` forces it.
 - `theme: light, dark` picks a pair: the first for light pages, the second
   for dark ones.

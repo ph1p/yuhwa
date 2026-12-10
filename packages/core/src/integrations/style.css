@@ -47,7 +47,7 @@ figure.yuhwa .yuhwa-error {
   border-radius: 6px;
 }
 
-/* pan and zoom (`zoom` option and `yuhwa/zoom`): a framed viewer, full screen follows the site's colours */
+/* pan and zoom (`zoom` option and `yuhwa/zoom`): a framed viewer, full screen follows the site's colors */
 figure.yuhwa .yuhwa-view {
   border: 1px solid rgb(128 128 128 / 0.25);
   border-radius: 8px;

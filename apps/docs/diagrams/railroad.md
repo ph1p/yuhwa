@@ -44,8 +44,8 @@ Keep a lone `}` off a line of its own: that closes the panel. Write
 | `notation: ebnf`     | read the body as EBNF (default)                           |
 | `notation: abnf`     | read it as ABNF, RFC 5234                                 |
 | `notation: peg`      | read it as a parsing expression grammar                   |
-| `terminal: blue`     | colour of the terminal pills                              |
-| `nonterminal: amber` | colour of the rule boxes                                  |
+| `terminal: blue`     | color of the terminal pills                               |
+| `nonterminal: amber` | color of the rule boxes                                   |
 | `wrap: 600`          | break a rule wider than 600 px into rows; `0` never       |
 | `width: 640`         | frame width; rows fit inside it, in place of `wrap`       |
 | `font-size: 16`      | text size ([panel style](../guide/panels.md#panel-style)) |

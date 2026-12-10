@@ -50,7 +50,7 @@ function reread(body: string[], line: number): { node?: FNode; id?: string } {
   return k < 0 ? {} : { node: nodes[k], id: nodeParts(nodes)[k] };
 }
 
-/** a node's text or colour set; text that would not read back plain is quoted, else refused */
+/** a node's text or color set; text that would not read back plain is quoted, else refused */
 function setField(body: string[], n: FNode, key: string, value: string | null): PartChange | null {
   const line = body[n.line];
   if (line === undefined) {
@@ -71,7 +71,7 @@ function setField(body: string[], n: FNode, key: string, value: string | null): 
   if (key !== 'text' || !value || value === n.text) {
     return null;
   }
-  // the colour tail stays exactly as written
+  // the color tail stays exactly as written
   const [head] = splitTrailingProps(line, onlyColor);
   const tail = line.slice(head.length);
   const lead = leadOf(head);
@@ -80,7 +80,7 @@ function setField(body: string[], n: FNode, key: string, value: string | null): 
 
 /**
  * One edit to the fishbone body:
- * - the effect, a category or a cause: its text and colour; up and down swap
+ * - the effect, a category or a cause: its text and color; up and down swap
  *   a category or cause with its neighbour, remove drops it, each with what
  *   is under it; add gives it a last child (a category, cause or sub-cause);
  * - `add` with no part: a new category (an effect in an empty diagram).

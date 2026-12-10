@@ -247,7 +247,7 @@ export interface PanelDecl {
   labelRef?: LabelRef;
 }
 
-/** a part of a panel an editor offers a colour for */
+/** a part of a panel an editor offers a color for */
 export interface PanelPart {
   id: string;
   label: string;
@@ -256,7 +256,7 @@ export interface PanelPart {
   /** how deep it nests, for parts that form a tree: 0 at the top */
   depth?: number;
   tone?: string;
-  /** false: the part takes no colour, so editors offer no palette for it */
+  /** false: the part takes no color, so editors offer no palette for it */
   color?: false;
   /**
    * what an editor can set through the kind's `editPart`, by key, as for a
@@ -412,7 +412,7 @@ export interface ResolvedNodeStyle {
   radius: number;
   fontSize: number;
   fontWeight: number;
-  /** card body: text colour, font size, weight and row height (× bodySize) */
+  /** card body: text color, font size, weight and row height (× bodySize) */
   body: string;
   bodySize: number;
   bodyWeight: number;

@@ -17,7 +17,17 @@ import { SPAN_KEYS, spanKey } from '../core/inline.ts';
 import { ALIGN_SIDES, ALIGN_SIDES_HINT } from '../core/align.ts';
 import { layoutEdgeName } from '../core/merge.ts';
 import { type Analysis, ALL_PROPS, HEAD_KEYWORDS, declAbove, declProps, inThemeBlock, range } from './analysis.ts';
-import { SIDES, openSpan, propInfo, propValues, settingValues, statementKind, themeValues } from './values.ts';
+import {
+  COLOR_LINE_INFO,
+  SIDES,
+  colorNames,
+  openSpan,
+  propInfo,
+  propValues,
+  settingValues,
+  statementKind,
+  themeValues,
+} from './values.ts';
 
 const ITEM = { Function: 3, Variable: 6, Class: 7, Module: 9, Property: 10, Value: 12, Keyword: 14, File: 17 } as const;
 
@@ -49,6 +59,8 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
   });
   const values = (vs: string[]) => vs.map((v) => item(v, ITEM.Value));
   const themeKeyItems = () => Object.entries(THEME_KEYS).map(([k, { info }]) => item(k, ITEM.Property, info, `${k}: `));
+  // a theme body line also names a color of its own
+  const themeLineItems = () => [...themeKeyItems(), item('color', ITEM.Keyword, COLOR_LINE_INFO, 'color ')];
   const nodes = () =>
     [...d.nodes.values()].map((n) => item(n.id, ITEM.Variable, n.label !== n.id ? n.label : undefined));
   const ends = () => [...nodes(), ...d.panels.map((x) => item(x.id, ITEM.Module, x.kind))];
@@ -111,7 +123,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     if (colon >= 0) {
       const key = seg.slice(0, colon).trim().toLowerCase();
       if (kind === 'theme') {
-        return values(themeValues(key));
+        return values(themeValues(key, d));
       }
       return propItems(key, panel);
     }
@@ -139,6 +151,10 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     return Object.entries(d.classes).map(([c, props]) => item(c, ITEM.Class, serializeProps(props) || undefined));
   }
 
+  // `color NAME: |` in a theme body: a color, or a color name to copy
+  if (/^\s*color\s+[\w-]+\s*:\s*[\p{L}\p{N}_-]*$/u.test(before) && inThemeBlock(a, p.line)) {
+    return values(colorNames(d));
+  }
   // `key: value` lines: settings at the top, props below a statement
   const kv = before.match(/^(\s*)(?:export\s+)?([\w-]+)\s*:\s*[\p{L}\p{N}_-]*$/u);
   if (kv && !toks.some((t) => t.kind === 'arrow')) {
@@ -147,7 +163,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
       return values(settingValues(key, d));
     }
     if (inThemeBlock(a, p.line)) {
-      return values(themeValues(key));
+      return values(themeValues(key, d));
     }
     return propItems(key, a.panelProps.get(p.line));
   }
@@ -205,7 +221,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     return [item('extends', ITEM.Keyword, 'build on other classes: .primary extends .svc [bold]')];
   }
   if (lineStart && inThemeBlock(a, p.line)) {
-    return themeKeyItems();
+    return themeLineItems();
   }
   if (lineStart) {
     const out = ends();

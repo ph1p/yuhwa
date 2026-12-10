@@ -102,7 +102,7 @@ test('files: options change the drawing', () => {
   assert.ok(wide > render(SRC).layout.panels[0].box.h);
 });
 
-test('files: parts and recolouring rewrite the trailing props', () => {
+test('files: parts and recoloring rewrite the trailing props', () => {
   const p = render(SRC).layout.panels[0];
   assert.ok(p);
   assert.match(setPartTone(SRC, 't', 'index.ts', 'red'), /index\.ts: entry point \[red\]/);
@@ -166,7 +166,7 @@ test('files: counts, sizes, rollup and marks', () => {
   assert.doesNotMatch(render(src.replace('t {', 't {\n  marks: dot')).svg, />M</);
 });
 
-test('files: colour options', () => {
+test('files: color options', () => {
   const src = 'files t {\n  line-color: #ff0000\n  note-color: #00ff00\n  a/\n    b: note\n}';
   const svg = render(src).svg;
   assert.match(svg, /stroke="#ff0000"/);
@@ -190,7 +190,7 @@ test('files: a ": " inside props is not the note', () => {
   assert.equal(a.note, 'hello');
 });
 
-test('files: recolouring rewrites only the props the entry has', () => {
+test('files: recoloring rewrites only the props the entry has', () => {
   const src = 'files t {\n  [id]\n  b.ts [blue]: hello\n  c.ts: hi\n}';
   // a lone `[id]` is a name, not props
   assert.match(setPartTone(src, 't', 'n1', 'red'), /\n {2}\[id\] \[red\]\n/);
@@ -253,7 +253,7 @@ test('typed panel options are linted', () => {
   ).diagnostics.map((d) => d.message);
   assert.deepEqual(msgs, [
     'strike-width expects a number, got "abc"',
-    'Unknown folder-color "bogus": use a colour name, #hex, rgb(), hsl() or a CSS colour name',
+    'Unknown folder-color "bogus": use a color name, #hex, rgb(), hsl() or a CSS color name',
     'Unknown lines "roundd" (did you mean "rounded"?)',
     'compact expects true or false, got "yes"',
   ]);

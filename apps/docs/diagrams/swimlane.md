@@ -105,7 +105,7 @@ not shift while a process is still being drawn.
 
 ## Styling
 
-A lane takes the usual [group props](../guide/syntax#group-props): a colour,
+A lane takes the usual [group props](../guide/syntax#group-props): a color,
 `fill`, `stroke`, `text`, the font props, `dashed` and `padding`. Lanes
 alternate in shade to keep neighbours apart. A long label wraps inside the
 header strip.
@@ -132,7 +132,7 @@ Mermaid's `eventmodeling` diagram maps onto lanes too. Its time frames run
 left to right in number order, in three lanes: UI and processors, commands
 and read models, and events. A namespaced entity such as
 `External.InventoryChanged` gets a lane of its own. Each kind keeps its
-event-modeling colour, data blocks show under the label, and `->> 03` adds a
+event-modeling color, data blocks show under the label, and `->> 03` adds a
 link to frame 03. A reset frame (`rf`) keeps its place on the timeline without
 a link from the frame before it.
 

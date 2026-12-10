@@ -23,12 +23,12 @@ four lanes, and the rest show as `+N`.
 
 ## Syntax
 
-| line                              | means                                     |
-| --------------------------------- | ----------------------------------------- |
-| `2026-03-02: Sprint review`       | an event on one day                       |
-| `2026-03-09..2026-03-13: Offsite` | an event across every day of the range    |
-| `2026-03-09 [#10b981]: Offsite`   | an event in its own colour                |
-| `2026-03-20 [red]`                | a marked day: its square takes the colour |
+| line                              | means                                    |
+| --------------------------------- | ---------------------------------------- |
+| `2026-03-02: Sprint review`       | an event on one day                      |
+| `2026-03-09..2026-03-13: Offsite` | an event across every day of the range   |
+| `2026-03-09 [#10b981]: Offsite`   | an event in its own color                |
+| `2026-03-20 [red]`                | a marked day: its square takes the color |
 
 A line with a date that does not exist (`2026-02-30`) or a range that ends
 before it starts is skipped with a warning.
@@ -89,14 +89,14 @@ Fri label the rows. Empty days show as a faint track. The row under the grid
 gives the total and a Less to More legend.
 
 A day written more than once adds up: `2026-01-03: 4` and `2026-01-03: 2`
-give 6, and a range adds to the days it covers. When two lines colour the
+give 6, and a range adds to the days it covers. When two lines color the
 same day, the later one wins. A value that is not a number, or is below 0, is
 skipped with a warning.
 
 Values are shaded in five steps of the theme's accent, from faint to full.
 The largest value in the range is full, unless `max` pins the top of the
 scale. Every value at or above `max` is full then. The `color` header prop
-shades the whole calendar in another colour, and `[color]` on a line shades
+shades the whole calendar in another color, and `[color]` on a line shades
 that day.
 
 Without `from` and `to` a heatmap runs from the first to the last day
@@ -152,7 +152,7 @@ calendar pages "On-call pages" {
 | `from`    | a day, month or quarter            | the first day     |
 | `to`      | a day, month or quarter (its end)  | the last day      |
 | `week`    | `monday`, `sunday`                 | `monday`          |
-| `color`   | a colour                           | the accent        |
+| `color`   | a color                            | the accent        |
 | `columns` | months per row (month view)        | up to 3           |
 | `legend`  | `show`, `hide` (heatmap)           | `show`            |
 | `unit`    | text, such as `commits` (heatmap)  | none              |
@@ -164,7 +164,7 @@ yuhwa warns about it.
 ## Editing
 
 Each line is a part, so the editor lists its date, text (or value) and
-colour, moves it up or down, removes it, and adds the day after the last one.
+color, moves it up or down, removes it, and adds the day after the last one.
 Clearing an event's text turns it into a marked day.
 
 Every entry also has two handles:

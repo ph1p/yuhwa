@@ -143,9 +143,9 @@ function freshName(v: Venn): string {
 /**
  * One edit to the venn body:
  * - a set: rename it (every line naming it follows), its texts (`items`, one
- *   line each, joined by `;`), `size`, colour; remove drops it with every
+ *   line each, joined by `;`), `size`, color; remove drops it with every
  *   overlap it is in;
- * - an overlap: its texts, `size`, colour; remove drops its lines;
+ * - an overlap: its texts, `size`, color; remove drops its lines;
  * - `add` with no part: a new set, while there are fewer than four.
  */
 export function editVenn(body: string[], edit: PartEdit, v: Venn): PartChange | null {

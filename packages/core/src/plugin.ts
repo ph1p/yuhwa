@@ -48,7 +48,7 @@ export type { Seg, InkColors } from './core/inline.ts';
 // panels
 export { perPass, recolor, optionKind } from './core/plugin.ts';
 
-// SVG text: escape, round, inline markup (`**bold**`, `` `code` ``) and colours
+// SVG text: escape, round, inline markup (`**bold**`, `` `code` ``) and colors
 export {
   esc,
   f,
@@ -66,7 +66,7 @@ export {
 } from './core/inline.ts';
 export { approxMeasure, startMeasure } from './core/measure.ts';
 
-// colours: colour names with a shade (`blue-500`) or any CSS colour
+// colors: color names with a shade (`blue-500`) or any CSS color
 export { resolveColor, isColor, cssHex, COLOR_TOKEN, ramp, RAMPS, SANS, MONO, createTheme } from './core/theme.ts';
 
 // output guards: a CSS value that cannot leave its attribute, a safe link

@@ -50,7 +50,7 @@ export interface Link {
 export interface Gantt {
   tasks: Task[];
   sections: string[];
-  /** colour of each section, by index */
+  /** color of each section, by index */
   sectionTones: (string | undefined)[];
   /** body line of each section header */
   sectionLines: number[];

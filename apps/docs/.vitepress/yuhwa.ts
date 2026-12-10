@@ -82,7 +82,7 @@ export function yuhwaFigure(
   // and diagram text would otherwise pollute the local search index
   const img = (svg: string, cls: string) =>
     `<img class="yuhwa-svg${cls}" src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${alt}" loading="lazy">`;
-  // a theme without a dark side looks the same in both colour schemes
+  // a theme without a dark side looks the same in both color schemes
   const imgs = dark ? img(light.svg, ' yuhwa-light') + img(dark.svg, ' yuhwa-dark') : img(light.svg, '');
   // the editor cannot read imported files, so no Edit link for those blocks
   const editable = !light.diagram.imports?.length;

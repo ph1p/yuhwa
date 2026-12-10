@@ -12,7 +12,7 @@
  * boxes that link to their rule.
  *
  * Header options: `notation: ebnf | abnf | peg`; `terminal` and `nonterminal`
- * colours; `wrap: <px>` breaks a rule wider than that into rows (`0` never).
+ * colors; `wrap: <px>` breaks a rule wider than that into rows (`0` never).
  * A panel `width` overrides `wrap`: rows fit the frame, so resizing reflows.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, PartChange, PartEdit, Theme } from '../plugin.ts';
@@ -29,7 +29,7 @@ export interface Railroad {
 
 const NOTATIONS: Notation[] = ['ebnf', 'abnf', 'peg'];
 
-/** a colour option as box colours: a colour name or any CSS colour */
+/** a color option as box colors: a color name or any CSS color */
 function tone(T: Theme, c: string | undefined, fallback: Tone): Tone {
   return (c && T.tone(c)) || fallback;
 }
@@ -112,8 +112,8 @@ export const railroadKind: PanelKind<Railroad> = {
   options: { notation: NOTATIONS, terminal: 'color', nonterminal: 'color', wrap: 'number' },
   help: {
     notation: 'grammar notation of the body: ebnf (default), abnf or peg',
-    terminal: 'colour of terminal pills',
-    nonterminal: 'colour of nonterminal boxes',
+    terminal: 'color of terminal pills',
+    nonterminal: 'color of nonterminal boxes',
     wrap: 'break a rule wider than this many px into rows; 0 never. A panel width sets it',
   },
   parse(body, props, warn) {

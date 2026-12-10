@@ -156,7 +156,7 @@ test('journey: parts list sections with their tasks', () => {
   assert.deepEqual(t2.fields, { text: 'text', score: 'number', actors: 'text' });
 });
 
-test('journey: editPart sets text, score, actors and colour', () => {
+test('journey: editPart sets text, score, actors and color', () => {
   const set = (id: string, key: string, value: string) => editPart(SRC, 'day', { op: 'set', id, key, value }).source;
   assert.match(set('t1', 'text', 'Brew coffee'), /\n {4}Brew coffee: 5 by Me\n/);
   assert.match(set('t1', 'text', 'Pay: card'), /\n {4}"Pay: card": 5 by Me\n/);
@@ -168,7 +168,7 @@ test('journey: editPart sets text, score, actors and colour', () => {
   assert.match(set('s1', 'text', 'Morning'), /\n {2}--- Morning ---\n/);
   assert.match(set('s2', 'color', 'amber'), /\n {2}--- Go home \[amber\] ---\n/);
   assert.match(setPartTone(SRC, 'day', 't2', 'violet'), /Go upstairs \[violet\]: 3 by Me, Cat/);
-  // refused: out of range, not a number, empty text, unknown colour, unknown key
+  // refused: out of range, not a number, empty text, unknown color, unknown key
   for (const [id, key, value] of [
     ['t1', 'score', '6'],
     ['t1', 'score', 'x'],

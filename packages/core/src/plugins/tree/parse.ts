@@ -79,11 +79,11 @@ export function parseTree(
     }
     for (const k of Object.keys(own)) {
       if (!KNOWN.has(k)) {
-        warn(i, `${kind}: unknown prop "${k}" (sub, a colour, aside, dashed)`);
+        warn(i, `${kind}: unknown prop "${k}" (sub, a color, aside, dashed)`);
       }
     }
     if (own.color && !isColor(own.color)) {
-      warn(i, `${kind}: "${own.color}" is not a colour`);
+      warn(i, `${kind}: "${own.color}" is not a color`);
     }
     // close the items this line is not under; a dedent must land on a level written before
     let parent = nesting.parent(indent);

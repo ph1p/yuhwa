@@ -1,5 +1,5 @@
 import { table } from './guard.ts';
-/** Colour ramps: [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] */
+/** Color ramps: [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] */
 export const RAMPS: Record<string, string[]> = table({
   slate: [
     '#f8fafc',
@@ -204,6 +204,141 @@ export function ramp(tone: string, level: Level): string | undefined {
   return RAMPS[tone]?.[L[level]];
 }
 
+/** a color name a theme defines (`color brand: #f97316`): the value as written and its eleven shades, 50 to 950 */
+export interface PaletteColor {
+  value: string;
+  shades: string[];
+  /** shades written one by one (`color brand-700: #9a3412`), by level, as written */
+  set?: Record<string, string>;
+}
+
+/** the color names a theme defines or overrides, on top of the built-in ones (`RAMPS`) */
+export type Palette = Record<string, PaletteColor>;
+
+/** the shades of a color name: the theme's own first, then the built-in ones */
+export const shadesOf = (name: string, palette?: Palette): string[] | undefined =>
+  (palette && Object.hasOwn(palette, name) ? palette[name].shades : undefined) ??
+  (isTone(name) ? RAMPS[name] : undefined);
+
+/** how much of the color the lighter shades keep (50 to 400, mixed with white) and the darker ones (600 to 950, mixed with black) */
+const TINTS = [0.06, 0.13, 0.27, 0.46, 0.73];
+const DARKS = [0.83, 0.68, 0.55, 0.43, 0.25];
+
+/** eleven shades around one color, which becomes shade 500 */
+export function shadesAround(hex: string): string[] {
+  const base = hex.slice(0, 7);
+  return [
+    ...TINTS.map((share) => mix(base, '#ffffff', share)),
+    base,
+    ...DARKS.map((share) => mix(base, '#000000', share)),
+  ];
+}
+
+/** a color name a theme may define: lowercase words joined by `-`, never ending in a shade level */
+export const COLOR_NAME_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*$/;
+
+/** the name and level in a `color NAME-LEVEL` theme key, which sets one shade */
+export function colorShadeKey(key: string): { name: string; level: Level } | undefined {
+  const match = key.match(/^color\s+(\S+)-(50|[1-9]00|950)$/);
+  return match && COLOR_NAME_RE.test(match[1]) ? { name: match[1], level: Number(match[2]) as Level } : undefined;
+}
+
+/** the name in a `color NAME` theme key */
+export const colorKeyName = (key: string): string | undefined => {
+  const match = key.match(/^color\s+(\S+)$/);
+  return match && COLOR_NAME_RE.test(match[1]) ? match[1] : undefined;
+};
+
+/**
+ * The shades `color NAME: VALUE` gives: a color name's shades (`orange`,
+ * `brand`), shades made around one color (`#f97316`, `tomato`, `blue-600`),
+ * or eleven colors written out from 50 to 950.
+ */
+export function paletteShades(value: string, palette?: Palette): string[] | undefined {
+  const written = value.trim();
+  const named = shadesOf(written.toLowerCase(), palette);
+  if (named) {
+    return [...named];
+  }
+  const one = cssHex(resolveColor(written, { palette }, 500) ?? '');
+  if (one) {
+    return shadesAround(one);
+  }
+  const each = written.split(/\s+/).map((word) => cssHex(resolveColor(word, { palette }, 500) ?? ''));
+  return each.length === 11 && each.every((hex) => hex !== undefined) ? (each as string[]) : undefined;
+}
+
+/** the palette of a theme: its base's, plus the `color NAME: VALUE` keys among `props` */
+function readPalette(props: Record<string, string>, base?: Palette): Palette | undefined {
+  let palette = base;
+  const shadeKeys: { name: string; level: Level; value: string }[] = [];
+  for (const [key, value] of Object.entries(props)) {
+    const shadeKey = colorShadeKey(key);
+    if (shadeKey) {
+      shadeKeys.push({ ...shadeKey, value: value.trim() });
+      continue;
+    }
+    const name = colorKeyName(key);
+    const shades = name && paletteShades(value, palette);
+    if (name && shades) {
+      palette = { ...palette, [name]: { value: value.trim(), shades } };
+    }
+  }
+  // one shade written by hand replaces the one made for it, after every whole color is known
+  for (const { name, level, value } of shadeKeys) {
+    const current =
+      palette && Object.hasOwn(palette, name)
+        ? palette[name]
+        : isTone(name)
+          ? { value: name, shades: RAMPS[name] }
+          : undefined;
+    const hex = cssHex(resolveColor(value, { palette }, 500) ?? '');
+    if (!current || !hex) {
+      continue;
+    }
+    const shades = [...current.shades];
+    shades[L[level]] = hex;
+    palette = { ...palette, [name]: { ...current, shades, set: { ...current.set, [level]: value } } };
+  }
+  return palette;
+}
+
+/** the theme keys that write one color name back: `color brand: …` and each shade set by hand */
+function paletteKeys(name: string, color: PaletteColor): [string, string][] {
+  // a built-in color with only some shades set needs no `color red: red`
+  return [
+    ...(color.value === name ? [] : [[`color ${name}`, color.value] as [string, string]]),
+    ...Object.entries(color.set ?? {}).map(([level, value]): [string, string] => [`color ${name}-${level}`, value]),
+  ];
+}
+
+/** the color names the themes of a diagram define (`color NAME: …` in any of them) */
+export function themeColorNames(themes?: Record<string, Record<string, string>>): Set<string> {
+  const names = new Set<string>();
+  for (const props of Object.values(themes ?? {})) {
+    for (const key of Object.keys(props)) {
+      const name = colorKeyName(key);
+      if (name) {
+        names.add(name);
+      }
+    }
+  }
+  return names;
+}
+
+/** the color names to offer: the built-in ones, then `own` (a theme's `color NAME` names) */
+export const colorNames = (own: Iterable<string> = []): string[] => [...new Set([...TONES, ...own])];
+
+/** `color NAME: VALUE` in a theme body, as lexed tokens: the line that names a theme color */
+export const isThemeColorLine = (toks: readonly { kind: string; value: string }[]): boolean =>
+  toks[0]?.value === 'color' && toks[1]?.kind === 'ident' && toks[2]?.value === ':';
+
+/** a color value with a name from `names` (`brand`, `brand-600`) */
+export const isNamedColor = (value: string, names: Set<string>): boolean => {
+  const match = value.toLowerCase().match(/^(.+?)(?:-(\d{2,3}))?$/);
+  return !!match && names.has(match[1]) && (!match[2] || match[2] in L);
+};
+
 export interface ToneColors {
   fill: string;
   stroke: string;
@@ -212,7 +347,7 @@ export interface ToneColors {
 
 export interface Theme {
   name: string;
-  /** a dark theme: keys left out and colour names pick dark shades (`mode: dark`) */
+  /** a dark theme: keys left out and color names pick dark shades (`mode: dark`) */
   dark: boolean;
   /** the theme drawn in dark mode, when the diagram picks a pair (`theme: paper, midnight`) */
   darkSide?: Theme;
@@ -225,14 +360,16 @@ export interface Theme {
   /** the box behind every panel (`panel-fill`, `panel-stroke`); none, unless the theme asks for one */
   panel?: { fill: string; stroke: string };
   /**
-   * `stroke` draws graph edges; `ink` is the stronger line colour of panels
+   * `stroke` draws graph edges; `ink` is the stronger line color of panels
    * (sequence messages). `edge-color` sets both.
    */
   edge: { stroke: string; text: string; labelBg: string; labelStroke?: string; ink: string };
   title: string;
-  /** highlight colour for `code` spans, sparkbars and chips in card bodies */
+  /** highlight color for `code` spans, sparkbars and chips in card bodies */
   accent: string;
-  /** colour names drawn in turn for chart series, git lanes, sankey, venn and the like (`series:`); unset: the default order */
+  /** color names the theme defines or overrides (`color brand: #f97316`), on top of the built-in ones */
+  palette?: Palette;
+  /** color names drawn in turn for chart series, git lanes, sankey, venn and the like (`series:`); unset: the default order */
   series?: string[];
   strokeWidth: number;
   edgeWidth: number;
@@ -251,10 +388,10 @@ export const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Cons
 export const SERIF = "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif";
 
 /**
- * How a theme draws colour names (`[blue]`): the shade levels of a node's
+ * How a theme draws color names (`[blue]`): the shade levels of a node's
  * fill, stroke and text (`50 300 900`), the same for groups, and one level
  * for edges. A slot is a level, a level with an opacity (`950/50`), `none`
- * or a fixed colour.
+ * or a fixed color.
  */
 export interface ToneSpecs {
   node: string;
@@ -280,8 +417,8 @@ const alphaHex = (percent: number): string =>
     .toString(16)
     .padStart(2, '0');
 
-/** the colour one slot of a tone spec gives `tone`, a name in `RAMPS` */
-type SlotColor = (tone: string) => string;
+/** the color one slot of a tone spec takes from the eleven shades of a color name */
+type SlotColor = (shades: string[]) => string;
 
 /** one slot of a tone spec, read once; undefined when the slot is not valid */
 function readSlot(slot: string): SlotColor | undefined {
@@ -289,7 +426,7 @@ function readSlot(slot: string): SlotColor | undefined {
   if (match && Number(match[1]) in L) {
     const level = Number(match[1]) as Level;
     const alpha = match[2] === undefined ? '' : alphaHex(Number(match[2]));
-    return (tone) => RAMPS[tone][L[level]] + alpha;
+    return (shades) => shades[L[level]] + alpha;
   }
   if (slot === 'none') {
     return () => 'none';
@@ -304,16 +441,32 @@ export function toneSlots(spec: string, count: number): string[] | undefined {
   return slots.length === count && slots.every((slot) => readSlot(slot) !== undefined) ? slots : undefined;
 }
 
+/** the shades of a color name, or undefined for a word that names none */
+type ShadeLookup = (tone: string) => string[] | undefined;
+const builtInShades: ShadeLookup = (tone) => shadesOf(tone);
+
 /** the `tone` lookup a `fill stroke text` spec stands for */
-export function toneFromSpec(spec: string): (tone: string) => ToneColors | undefined {
+export function toneFromSpec(
+  spec: string,
+  lookup: ShadeLookup = builtInShades,
+): (tone: string) => ToneColors | undefined {
   const [fill, stroke, text] = (toneSlots(spec, 3) ?? LIGHT_TONES.node.split(' ')).map((slot) => readSlot(slot)!);
-  return (tone) => RAMPS[tone] && { fill: fill(tone), stroke: stroke(tone), text: text(tone) };
+  return (tone) => {
+    const shades = lookup(tone);
+    return shades && { fill: fill(shades), stroke: stroke(shades), text: text(shades) };
+  };
 }
 
 /** the `edgeTone` lookup a one-slot spec stands for */
-export function edgeToneFromSpec(spec: string): (tone: string) => string | undefined {
+export function edgeToneFromSpec(
+  spec: string,
+  lookup: ShadeLookup = builtInShades,
+): (tone: string) => string | undefined {
   const slot = readSlot(toneSlots(spec, 1)?.[0] ?? LIGHT_TONES.edge)!;
-  return (tone) => (RAMPS[tone] ? slot(tone) : undefined);
+  return (tone) => {
+    const shades = lookup(tone);
+    return shades && slot(shades);
+  };
 }
 
 export const THEMES: Record<string, Theme> = table({
@@ -344,7 +497,7 @@ export const THEMES: Record<string, Theme> = table({
 /** every registered theme name: what `theme:`, `extends` and a panel's `theme:` take */
 export const THEME_NAMES: string[] = Object.keys(THEMES);
 
-/** the two sides of a theme that follows the reader's colour scheme */
+/** the two sides of a theme that follows the reader's color scheme */
 export type ColorScheme = 'light' | 'dark';
 
 /** a theme drawn as itself: one side of a pair keeps no dark side of its own */
@@ -365,7 +518,7 @@ export function registerTheme(input: ThemeInput): void {
 
 const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/** CSS named colours, as `name` + 6 hex digits, joined */
+/** CSS named colors, as `name` + 6 hex digits, joined */
 const NAMED = new Map(
   (
     'aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 ' +
@@ -404,9 +557,9 @@ const hex2 = (n: number) =>
 const channel = (v: string, max: number): number => (v.endsWith('%') ? (parseFloat(v) / 100) * max : parseFloat(v));
 
 /**
- * Any CSS colour this library can mix, as `#rrggbb`: `#rgb`, `#rgba`,
+ * Any CSS color this library can mix, as `#rrggbb`: `#rgb`, `#rgba`,
  * `#rrggbb(aa)`, `rgb()`/`rgba()`, `hsl()`/`hsla()` (comma or space syntax)
- * and the CSS colour names. Colour names are not CSS colours: see `isColor`.
+ * and the CSS color names. Color names are not CSS colors: see `isColor`.
  */
 export function cssHex(v: string): string | undefined {
   const c = v.trim().toLowerCase();
@@ -483,7 +636,36 @@ const mix = (a: string, b: string, t: number): string => {
   );
 };
 
-/** colours for any CSS colour (not a colour name): a tint of it on the theme background */
+/** WCAG relative luminance of a `#rrggbb` color, 0 (black) to 1 (white) */
+const luminance = (hex: string): number => {
+  const [red, green, blue] = rgb(hex).map((value) => {
+    const unit = value / 255;
+    return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+/** WCAG contrast ratio of two `#rrggbb` colors, 1 to 21 */
+const contrast = (first: string, second: string): number => {
+  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+/**
+ * `ink` when it reads on `fill`, else a dark or light shade of it that does:
+ * a `fill:` set on its own keeps the theme's text color, which a light fill
+ * under a dark theme (or a dark fill under a light one) would hide.
+ */
+export function readableOn(fill: string, ink: string): string {
+  const fillHex = cssHex(fill);
+  const inkHex = cssHex(ink);
+  if (!fillHex || !inkHex || contrast(fillHex, inkHex) >= 3) {
+    return ink;
+  }
+  return isDarkHex(fillHex) ? mix(inkHex, '#ffffff', 0.12) : mix(inkHex, '#000000', 0.18);
+}
+
+/** colors for any CSS color (not a color name): a tint of it on the theme background */
 function hexTone(css: string, theme: Theme, group: boolean): ToneColors | undefined {
   const c = cssHex(css);
   if (!c) {
@@ -574,7 +756,7 @@ const FAMILIES = new Map<string, FontStack>();
 
 /**
  * A key of a theme definition (`theme name extends paper`): what it sets, the kind of value it
- * takes, and the words it offers besides colours (`none`) or instead of them.
+ * takes, and the words it offers besides colors (`none`) or instead of them.
  */
 export interface ThemeKey {
   info: string;
@@ -583,16 +765,16 @@ export interface ThemeKey {
 }
 
 /**
- * The keys a theme definition (or `createTheme`) takes. Colours take
- * colour names (`slate-800`) or any CSS colour.
+ * The keys a theme definition (or `createTheme`) takes. Colors take
+ * color names (`slate-800`) or any CSS color.
  */
 export const THEME_KEYS: Record<string, ThemeKey> = table({
   mode: {
-    info: "light or dark: keys left out and colour names such as [blue] get shades for it. Defaults to what the background colour is, else the base's",
+    info: "light or dark: keys left out and color names such as [blue] get shades for it. Defaults to what the background color is, else the base's",
     kind: 'word',
     values: ['light', 'dark'],
   },
-  background: { info: 'page colour, or none', kind: 'color', values: ['none'] },
+  background: { info: 'page color, or none', kind: 'color', values: ['none'] },
   font: { info: 'font family; a name with "mono" in it switches to monospace', kind: 'word', values: ['sans', 'mono'] },
   'font-size': { info: 'base text size in px', kind: 'number' },
   'node-fill': { info: 'box fill', kind: 'color' },
@@ -620,26 +802,26 @@ export const THEME_KEYS: Record<string, ThemeKey> = table({
   'title-color': { info: 'title and panel headings', kind: 'color' },
   accent: { info: 'code spans, chips and highlights', kind: 'color' },
   series: {
-    info: 'colours in turn for chart series, git lanes, sankey, venn, treemap and journey: names or hex, such as blue, teal, #f59e0b',
+    info: 'colors in turn for chart series, git lanes, sankey, venn, treemap and journey: names or hex, such as blue, teal, #f59e0b',
     kind: 'word',
   },
   radius: { info: 'corner radius in px', kind: 'number' },
   'stroke-width': { info: 'box border width', kind: 'number' },
   'edge-width': { info: 'line width', kind: 'number' },
-  shadow: { info: 'box shadow colour, or true or false', kind: 'color', values: ['true', 'false', 'none'] },
-  grid: { info: 'background grid colour, or true or false', kind: 'color', values: ['true', 'false', 'none'] },
+  shadow: { info: 'box shadow color, or true or false', kind: 'color', values: ['true', 'false', 'none'] },
+  grid: { info: 'background grid color, or true or false', kind: 'color', values: ['true', 'false', 'none'] },
   'node-tone': {
-    info: 'how [blue] colours a box: shade levels of fill, stroke and text, e.g. 50 300 900; 950/50 adds 50% opacity',
+    info: 'how [blue] colors a box: shade levels of fill, stroke and text, e.g. 50 300 900; 950/50 adds 50% opacity',
     kind: 'tone',
     values: [LIGHT_TONES.node, DARK_TONES.node],
   },
   'group-tone': {
-    info: 'how [blue] colours a group: shade levels of fill, stroke and text, e.g. 50/70 200 700',
+    info: 'how [blue] colors a group: shade levels of fill, stroke and text, e.g. 50/70 200 700',
     kind: 'tone',
     values: [LIGHT_TONES.group, DARK_TONES.group],
   },
   'edge-tone': {
-    info: 'how [blue] colours a line: one shade level, e.g. 500',
+    info: 'how [blue] colors a line: one shade level, e.g. 500',
     kind: 'tone',
     values: [LIGHT_TONES.edge, DARK_TONES.edge],
   },
@@ -648,7 +830,7 @@ export const THEME_KEYS: Record<string, ThemeKey> = table({
 /** how many slots a tone key takes, as many as its default spec: fill, stroke and text, or one for edges */
 export const toneSlotCount = (key: string): number => THEME_KEYS[key].values![0].split(' ').length;
 
-/** the colours chart series and git branches take in turn */
+/** the colors chart series and git branches take in turn */
 export const SERIES_PALETTE: string[] = [
   'blue',
   'purple',
@@ -672,9 +854,11 @@ export const seriesTone = (theme: Pick<Theme, 'series'>, k: number, tone?: strin
 /** the words of a `series:` value, split on spaces or commas */
 export const seriesWords = (value: string): string[] => value.split(/[\s,]+/).filter(Boolean);
 
-/** `series: blue, teal, #f59e0b`: the colours in it, or nothing when it names none */
-function seriesOf(value: string | undefined): string[] | undefined {
-  const names = value === undefined ? [] : seriesWords(value).filter((word) => isTone(word) || isColor(word));
+/** `series: blue, teal, #f59e0b`: the colors in it, or nothing when it names none */
+function seriesOf(value: string | undefined, palette?: Palette): string[] | undefined {
+  const own = new Set(Object.keys(palette ?? {}));
+  const names =
+    value === undefined ? [] : seriesWords(value).filter((word) => isColor(word) || isNamedColor(word, own));
   return names.length ? names : undefined;
 }
 
@@ -682,7 +866,7 @@ const DASH_RE = /^\d+(?:\.\d+)?(?:[\s,]+\d+(?:\.\d+)?)+$/;
 
 /**
  * Build a theme from flat `key: value` props (see `THEME_KEYS`) on top of a
- * base theme. Keys left out keep the base's value; colour names in nodes
+ * base theme. Keys left out keep the base's value; color names in nodes
  * and groups (`[blue]`) follow `mode`.
  *
  * ```ts
@@ -692,17 +876,19 @@ const DASH_RE = /^\d+(?:\.\d+)?(?:[\s,]+\d+(?:\.\d+)?)+$/;
 export function createTheme(name: string, props: Record<string, string>, base?: Theme, darkSide?: Theme): Theme {
   const b = base ?? THEMES[props.base] ?? THEMES.paper;
   const mode = props.mode?.trim().toLowerCase();
-  // light or dark: `mode:`, else what the background colour is, else the base's
+  // light or dark: `mode:`, else what the background color is, else the base's
   const backgroundHex = cssHex(props.background ?? '');
   const dark =
     mode === 'dark' || mode === 'light' ? mode === 'dark' : backgroundHex ? isDarkHex(backgroundHex) : b.dark;
-  const col = (k: string, light: Level, darkLevel: Level) => resolveColor(props[k], b, dark ? darkLevel : light);
+  const palette = readPalette(props, b.palette);
+  const col = (k: string, light: Level, darkLevel: Level) =>
+    resolveColor(props[k], { palette }, dark ? darkLevel : light);
   const n = (k: string, d: number) => {
     const v = parseFloat(props[k]);
     return Number.isFinite(v) && v >= 0 ? v : d;
   };
   const off = (k: string) => !bool(props[k], true);
-  /** grid or shadow: off, `true` (the base's, else `fallback`), a colour, else the base's */
+  /** grid or shadow: off, `true` (the base's, else `fallback`), a color, else the base's */
   const onOff = (k: 'grid' | 'shadow', fallback: string, inherited: string | null): string | null =>
     off(k)
       ? null
@@ -751,7 +937,7 @@ export function createTheme(name: string, props: Record<string, string>, base?: 
     },
     title: col('title-color', 900, 100) ?? b.title,
     accent: col('accent', 600, 400) ?? b.accent,
-    series: seriesOf(props.series) ?? b.series,
+    series: seriesOf(props.series, palette) ?? b.series,
     strokeWidth: n('stroke-width', b.strokeWidth),
     edgeWidth: n('edge-width', b.edgeWidth),
     radius: n('radius', b.radius),
@@ -762,7 +948,8 @@ export function createTheme(name: string, props: Record<string, string>, base?: 
       flip && b.shadow ? (dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.10)') : b.shadow,
     ),
     grid: onOff('grid', dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)', b.grid),
-    ...themeTones(props, b, flip ? (dark ? DARK_TONES : LIGHT_TONES) : undefined),
+    ...themeTones(props, b, flip ? (dark ? DARK_TONES : LIGHT_TONES) : undefined, palette, dark),
+    palette,
     darkSide: darkSide && alone(darkSide),
   };
 }
@@ -775,6 +962,8 @@ function themeTones(
   props: Record<string, string>,
   base: Theme,
   flipped: ToneSpecs | undefined,
+  palette: Palette | undefined,
+  dark: boolean,
 ): Pick<Theme, 'tone' | 'groupTone' | 'edgeTone' | 'toneSpecs'> {
   const own = (key: string) => toneSlots(props[key] ?? '', toneSlotCount(key))?.join(' ');
   const node = own('node-tone') ?? flipped?.node;
@@ -785,10 +974,19 @@ function themeTones(
     group: group ?? base.toneSpecs?.group,
     edge: edge ?? base.toneSpecs?.edge,
   };
+  // the theme's own color names go through its specs; a base drawn without specs keeps its lookup for the rest
+  const lookup: ShadeLookup = (tone) => shadesOf(tone, palette);
+  const defaults = dark ? DARK_TONES : LIGHT_TONES;
+  const ownName = (tone: string) => !!palette && Object.hasOwn(palette, tone);
+  const either = <T>(
+    fromSpec: (tone: string) => T | undefined,
+    inherited: (tone: string) => T | undefined,
+    spec?: string,
+  ) => (spec ? fromSpec : (tone: string) => (ownName(tone) ? fromSpec(tone) : inherited(tone)));
   return {
-    tone: node ? toneFromSpec(node) : base.tone,
-    groupTone: group ? toneFromSpec(group) : base.groupTone,
-    edgeTone: edge ? edgeToneFromSpec(edge) : base.edgeTone,
+    tone: either(toneFromSpec(specs.node ?? defaults.node, lookup), base.tone, specs.node),
+    groupTone: either(toneFromSpec(specs.group ?? defaults.group, lookup), base.groupTone, specs.group),
+    edgeTone: either(edgeToneFromSpec(specs.edge ?? defaults.edge, lookup), base.edgeTone, specs.edge),
     toneSpecs: specs.node && specs.group && specs.edge ? (specs as ToneSpecs) : undefined,
   };
 }
@@ -806,7 +1004,7 @@ const dashKey = (dash: string | null): string =>
  * theme definition needs to draw it from scratch. Built-in themes
  * give their whole definition, so they can be copied and changed like your
  * own. The tone keys are left out for a plugin theme that draws palette
- * colours with its own functions.
+ * colors with its own functions.
  */
 export function themeKeys(theme: Theme): Record<string, string> {
   const keys: Record<string, string> = {
@@ -843,6 +1041,9 @@ export function themeKeys(theme: Theme): Record<string, string> {
     keys['node-tone'] = theme.toneSpecs.node;
     keys['group-tone'] = theme.toneSpecs.group;
     keys['edge-tone'] = theme.toneSpecs.edge;
+  }
+  for (const [name, color] of Object.entries(theme.palette ?? {})) {
+    Object.assign(keys, Object.fromEntries(paletteKeys(name, color)));
   }
   return keys;
 }
@@ -905,6 +1106,17 @@ function oneTheme(name: string, custom?: Record<string, Record<string, string>>)
   return theme;
 }
 
+/** `dark` with the color names of `light` it does not define itself, so `[brand]` draws on both sides of a pair */
+function withPaletteOf(dark: Theme, light: Theme): Theme {
+  const missing = Object.entries(light.palette ?? {}).filter(
+    ([name]) => !dark.palette || !Object.hasOwn(dark.palette, name),
+  );
+  if (!missing.length) {
+    return dark;
+  }
+  return createTheme(dark.name, Object.fromEntries(missing.flatMap(([name, color]) => paletteKeys(name, color))), dark);
+}
+
 /** `light` drawn in light mode and `dark` in dark mode, the same object for the same two */
 function pairTheme(light: Theme, dark: Theme): Theme {
   let byDark = pairs.get(light);
@@ -913,14 +1125,14 @@ function pairTheme(light: Theme, dark: Theme): Theme {
   }
   let pair = byDark.get(dark);
   if (!pair) {
-    byDark.set(dark, (pair = { ...light, darkSide: alone(dark) }));
+    byDark.set(dark, (pair = { ...light, darkSide: withPaletteOf(alone(dark), light) }));
   }
   return pair;
 }
 
 /**
- * The theme a `theme:` value names, with colour lookups that take any CSS
- * colour (`#hex`, `rgb()`, `hsl()`, names). `custom` holds the diagram's own
+ * The theme a `theme:` value names, with color lookups that take any CSS
+ * color (`#hex`, `rgb()`, `hsl()`, names). `custom` holds the diagram's own
  * theme definitions (`Diagram.themes`), which win over registered themes of
  * the same name. A pair (`sepia, ocean`) gives its light theme with the dark
  * one as `darkSide`; `side: 'dark'` gives the theme drawn in dark mode.
@@ -947,9 +1159,9 @@ export const LAYOUT_METRICS: readonly (keyof Theme)[] = [
 ];
 
 /**
- * `theme` as drawn on `side`, with colour lookups that take any CSS colour.
+ * `theme` as drawn on `side`, with color lookups that take any CSS color.
  * A pair draws one shape: its dark side keeps the light theme's font, sizes
- * and corners, and changes only the colours.
+ * and corners, and changes only the colors.
  */
 export function sideOf(theme: Theme, side?: ColorScheme): Theme {
   if (side !== 'dark' || !theme.darkSide) {
@@ -1009,47 +1221,61 @@ export const hasDarkSide = (
   settings: Record<string, string> = {},
 ): boolean => !!diagramTheme(settings, custom, name ?? settings.theme ?? DEFAULT_PAIR).darkSide;
 
+/** the one color a shade or a CSS color stands for, as a hex code; undefined for anything else */
+const exactColor = (value: string, theme: Theme): string | undefined => {
+  const color = resolveColor(value, theme, 500);
+  return color && cssHex(color) ? color : undefined;
+};
+
 function withLookups(t: Theme): Theme {
   let w = withHex.get(t);
   if (!w) {
     w = {
       ...t,
-      tone: (x) => t.tone(x) ?? hexTone(x, w!, false),
-      groupTone: (x) => t.groupTone(x) ?? hexTone(x, w!, true),
-      edgeTone: (x) => t.edgeTone(x) ?? (cssHex(x) ? x : undefined),
+      // a shade (`blue-600`) or any CSS color: one exact color, with a fill and text mixed from it
+      tone: (x) => t.tone(x) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, false),
+      groupTone: (x) => t.groupTone(x) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, true),
+      edgeTone: (x) => t.edgeTone(x) ?? exactColor(x, t),
     };
     withHex.set(t, w);
   }
   return w;
 }
 
-/** true for a colour name (`blue`, `blue-600`) or any CSS colour `cssHex` reads */
+/** true for a color name (`blue`, `blue-600`) or any CSS color `cssHex` reads */
 export const isColor = (v: string): boolean => {
   const m = v.toLowerCase().match(/^([a-z]+)(?:-(\d{2,3}))?$/);
   return (!!m && isTone(m[1]) && (!m[2] || m[2] in L)) || !!cssHex(v);
 };
 
-/** regex source for one colour token inside `[...]`: `#hex`, `rgb(…)`, `hsl(…)` or a word */
+/** regex source for one color token inside `[...]`: `#hex`, `rgb(…)`, `hsl(…)` or a word */
 export const COLOR_TOKEN: string = String.raw`#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\([^)]*\)|[a-zA-Z][\w-]*`;
 
-/** Resolve a colour value: tone names (`blue`, `blue-500`) or any CSS colour. */
-export function resolveColor(v: string | undefined, theme: Theme, fallbackLevel: Level): string | undefined {
+/**
+ * Resolve a color value: a color name (`blue`, `blue-500`), the theme's own
+ * included (`brand`, `brand-700`), or any CSS color.
+ */
+export function resolveColor(
+  v: string | undefined,
+  theme: Pick<Theme, 'palette'>,
+  fallbackLevel: Level,
+): string | undefined {
   if (!v) {
     return undefined;
   }
-  const m = v.match(/^([a-z]+)(?:-(\d{2,3}))?$/);
-  if (m && RAMPS[m[1]]) {
-    const lvl = (m[2] ? Number(m[2]) : fallbackLevel) as Level;
-    return ramp(m[1], lvl in L ? lvl : fallbackLevel);
+  const m = v.match(/^([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)(?:-(\d{2,3}))?$/);
+  const shades = m ? shadesOf(m[1], theme.palette) : undefined;
+  if (shades) {
+    const lvl = (m![2] ? Number(m![2]) : fallbackLevel) as Level;
+    return shades[L[lvl in L ? lvl : fallbackLevel]];
   }
-  void theme;
   return isSafeCss(v) ? v : undefined;
 }
 
 /**
  * True when a value can sit inside an SVG attribute or a style rule as is:
- * any CSS colour or font list passes, quotes, angle brackets, `;`, braces,
- * `&` and backslashes do not. Colours outside the palette go through this.
+ * any CSS color or font list passes, quotes, angle brackets, `;`, braces,
+ * `&` and backslashes do not. Colors outside the palette go through this.
  */
 export const isSafeCss = (v: string): boolean => /^[\w\s#(),.%/+-]*$/.test(v);
 

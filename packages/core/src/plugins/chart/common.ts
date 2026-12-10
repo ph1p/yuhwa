@@ -1,4 +1,4 @@
-/** Helpers every chart type shares: labels, colours, scales and the series legend. */
+/** Helpers every chart type shares: labels, colors, scales and the series legend. */
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { f, inkColor, num, ramp } from '../../plugin.ts';
 import { extent, formatNumber, type Label, maxOf } from '../shared.ts';
@@ -125,7 +125,7 @@ export interface Grip {
 /** the part id of item `k`, or of its value `j` */
 export const gripId = (k: number, j?: number): string => `i${k + 1}${j === undefined ? '' : `v${j + 1}`}`;
 
-/** the item's colour: its own tone, the accent, or the series colours in turn when `multi` */
+/** the item's color: its own tone, the accent, or the series colors in turn when `multi` */
 export function colorOf(it: { tone?: string }, i: number, ctx: PanelCtx, multi: boolean): string {
   if (it.tone) {
     return inkColor(it.tone, ctx.theme, ctx.theme.accent);

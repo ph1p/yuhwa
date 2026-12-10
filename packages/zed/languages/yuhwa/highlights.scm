@@ -63,6 +63,10 @@
   (#eq? @_kw "theme")
   (#eq? @keyword "extends"))
 
+; color brand: #f97316, a color of its own in a theme body
+((line . (identifier) @keyword . (identifier) @type . (label))
+  (#eq? @keyword "color"))
+
 ((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @function)
   (#eq? @_export "export")
   (#eq? @_kw "def"))

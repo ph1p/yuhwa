@@ -169,7 +169,7 @@ test('`//` is the only comment; `#` lines are errors', () => {
     ],
   );
   assert.match(h.diagnostics[0].message, /Comments start with "\/\/"/);
-  // a hex colour on its own is not a comment
+  // a hex color on its own is not a comment
   assert.deepEqual(parse('$c: #fff\na [fill: $c]\n').diagnostics, []);
 });
 
@@ -289,7 +289,7 @@ test('habits from other tools get a fix: Graphviz attributes, # comments, one-li
   assert.deepEqual(msg('group g { a, b }\n'), []);
 });
 
-test('lint checks every colour prop and lets CSS through', () => {
+test('lint checks every color prop and lets CSS through', () => {
   const w = warnings(
     'a [fill: blah, text-color: wat, sub-color: nope]\na -> b: x [label-fill: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
       'sequence s {\n  background: yy\n  a -> b: hi\n}\n',

@@ -1,4 +1,4 @@
-/** Calendar parts: one per entry line, with its date, text (or value) and colour. */
+/** Calendar parts: one per entry line, with its date, text (or value) and color. */
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isoDay } from '../../plugin.ts';
 import { formatNumber, moveActions, padOf } from '../shared.ts';

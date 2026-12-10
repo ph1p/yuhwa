@@ -106,7 +106,7 @@ function renderSettings() {
     ),
     explained(
       textField('legend', s.legend ?? '', set('legend'), '.class Label | #hex Label | --> Label'),
-      'A key under the diagram. Items split at |: a class, a colour or an arrow, then its label.',
+      'A key under the diagram. Items split at |: a class, a color or an arrow, then its label.',
     ),
   );
   section(
@@ -167,7 +167,7 @@ export function renderInspector(): void {
   const set = (key: string) => (v: string) => app.commit(setProp(S.source, target, key, v || null));
   const flag = (key: string, props: Record<string, string>) =>
     toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
-  // the text props every element shares: colour, font, size, weight, italic
+  // the text props every element shares: color, font, size, weight, italic
   const textStyle = (props: Record<string, string>, size = 'auto', c: Record<string, string> = {}) => [
     colorField('text', props['text-color'] ?? '', set('text-color'), c['text-color']),
     ...fontField(props.font ?? '', set('font'), true),
@@ -232,7 +232,7 @@ export function renderInspector(): void {
         explained(numberField('height', p.props.height ?? '', set('height'), 'auto'), PANEL_PROP_HELP.height),
         hint('Or drag the square at the frame’s corner on the canvas.'),
       );
-      // every panel has a frame and can take a colour
+      // every panel has a frame and can take a color
       section(
         'Style',
         toneField('color', p.props.color ?? '', set('color')),
@@ -255,7 +255,7 @@ export function renderInspector(): void {
         'Parts',
         canStyle
           ? partsList(sel.id, parts, pk?.adds)
-          : hint('Write the panel body on its own lines to colour its parts here.'),
+          : hint('Write the panel body on its own lines to color its parts here.'),
       );
     }
     const o = S.diagram.layout.panels?.[sel.id];
@@ -275,7 +275,7 @@ export function renderInspector(): void {
       'Text',
       labelField,
       textField('sub', v('sub'), set('sub'), c.sub),
-      colorField('sub colour', v('sub-color'), set('sub-color'), c['sub-color'] ?? 'muted'),
+      colorField('sub color', v('sub-color'), set('sub-color'), c['sub-color'] ?? 'muted'),
       explained(textField('meta', v('meta'), set('meta'), c.meta), 'Small muted text at the top right of the card.'),
       ...textStyle(n.props, 'auto', c),
       flag('bold', n.props),
@@ -283,7 +283,7 @@ export function renderInspector(): void {
       explained(flag('caps', n.props), 'Small-caps header.'),
       numberField('body size', v('body-size'), set('body-size'), c['body-size'] ?? 'auto'),
       numberField('body weight', v('body-weight'), set('body-weight'), c['body-weight'] ?? 'auto'),
-      colorField('body colour', v('body-color'), set('body-color'), c['body-color'] ?? 'from text'),
+      colorField('body color', v('body-color'), set('body-color'), c['body-color'] ?? 'from text'),
       explained(
         numberField('line height', v('line-height'), set('line-height'), c['line-height'] ?? '1'),
         'Body row height, as a multiple of the default.',
@@ -293,7 +293,7 @@ export function renderInspector(): void {
       textField('tooltip', v('tooltip'), set('tooltip'), c.tooltip),
     );
     section(
-      'Colour',
+      'Color',
       toneField('color', v('color'), set('color'), c.color),
       colorField('fill', v('fill'), set('fill'), c.fill ?? 'from color'),
       colorField('stroke', v('stroke'), set('stroke'), c.stroke ?? 'from color'),
@@ -386,7 +386,7 @@ export function renderInspector(): void {
       flag('caps', g.props),
     );
     section(
-      'Colour',
+      'Color',
       toneField('color', v('color'), set('color')),
       colorField('fill', v('fill'), set('fill'), 'from color'),
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),

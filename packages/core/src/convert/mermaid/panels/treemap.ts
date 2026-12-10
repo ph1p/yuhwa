@@ -23,7 +23,7 @@ export const treemap: Converter = (lines, ctx) => {
         }
       }
       if (/(?:^|[,;])\s*(?!fill\b)[\w-]+\s*:/.test(def[2])) {
-        ctx.warnOnce('classdef', l.line, 'only the fill of a classDef carries over, as the colour');
+        ctx.warnOnce('classdef', l.line, 'only the fill of a classDef carries over, as the color');
       }
       return true;
     }

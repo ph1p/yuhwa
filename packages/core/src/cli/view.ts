@@ -15,7 +15,7 @@ export interface ViewerPageOptions {
   title?: string;
   /** nonce for the inline script, for a `script-src 'nonce-…'` policy */
   nonce?: string;
-  /** page colour behind the diagram, usually the theme's `background` (default white) */
+  /** page color behind the diagram, usually the theme's `background` (default white) */
   background?: string;
 }
 

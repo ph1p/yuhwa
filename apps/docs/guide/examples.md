@@ -8,7 +8,7 @@ One file with every kind of diagram: a graph with groups, classes,
 variables, a component, cards and every arrow, plus a sequence, timeline,
 charts, git graph, mind map, three Gantt charts in different styles, quadrant
 and Kanban board. Some panels use their own theme, background and border, and
-`panels: wrap` lays them out in rows under the graph. Colours mix colour
+`panels: wrap` lays them out in rows under the graph. Colors mix color
 names, `#hex`, `rgb()`, `hsl()` and CSS names. The file is
 `examples/showcase.yu` in the repository.
 
@@ -540,7 +540,7 @@ order -> item: 1..n
 
 ## Team ownership
 
-One class per team carries its colour to the group and to every node in it, so
+One class per team carries its color to the group and to every node in it, so
 ownership reads at a glance.
 
 ```yuhwa
@@ -622,7 +622,7 @@ ci -> flags
 ## Git branching
 
 Feature and hotfix branches with release tags. `merge` draws a merge commit;
-a colour after `branch` colours the lane.
+a color after `branch` colors the lane.
 
 ```yuhwa
 title: Release branches

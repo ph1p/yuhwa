@@ -206,7 +206,7 @@ test('sequence: edits messages', () => {
 
 test('sequence: edits notes and dividers', () => {
   assert.match(set('note1', 'text', 'hash'), /note api: hash\n/);
-  assert.equal(set('note1', 'text', 'slow [red]'), SEQ, 'a trailing colour would be read as props');
+  assert.equal(set('note1', 'text', 'slow [red]'), SEQ, 'a trailing color would be read as props');
   assert.match(set('note1', 'over', 'db'), /note db: checks/);
   assert.match(set('note1', 'to', 'db'), /note api, db: checks/);
   const wide = set('note1', 'to', 'db');

@@ -58,22 +58,22 @@ worker ..> db: [dashed]
 
 ## Props you use most
 
-| prop                           | on                       | values                                                                                                    |
-| ------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `color`                        | node, group, edge        | fill, border and text in one: `blue`, `#e11d48`, `rgb(…)`, `tomato`                                       |
-| `shape`                        | node                     | rounded, box, pill, circle, diamond, hexagon, cylinder, document, note, text ...                          |
-| `sub`                          | node                     | second, smaller line                                                                                      |
-| `icon`                         | node                     | an emoji before the label                                                                                 |
-| `link`                         | node                     | http(s), mailto, `#` or relative URL; the node becomes clickable                                          |
-| `style`                        | edge, sequence message   | solid, dashed, dotted                                                                                     |
-| `edge-color`, `edge-width`     | setting, panel           | default ink and width of edges, messages, Gantt arrows                                                    |
-| `flow`                         | edge                     | `true` animates the edge                                                                                  |
-| `curve`                        | edge, setting            | smooth, orthogonal, straight                                                                              |
-| `exit`, `enter`                | edge                     | top, right, bottom, left, auto                                                                            |
-| `constraint`                   | edge                     | `false`: the edge does not affect layout                                                                  |
-| `below`, `right-of`, ...       | node                     | a node id: place this node next to it, without an edge                                                    |
-| `max-width`                    | setting                  | px: wide right/left diagrams wrap into rows                                                               |
-| `text-color`, `font-size`, ... | node, edge, group, panel | label colour, `font`, size, `font-weight`, `italic`; `{font-size: 18, red \| part}` styles part of a text |
+| prop                           | on                       | values                                                                                                   |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `color`                        | node, group, edge        | fill, border and text in one: `blue`, `#e11d48`, `rgb(…)`, `tomato`                                      |
+| `shape`                        | node                     | rounded, box, pill, circle, diamond, hexagon, cylinder, document, note, text ...                         |
+| `sub`                          | node                     | second, smaller line                                                                                     |
+| `icon`                         | node                     | an emoji before the label                                                                                |
+| `link`                         | node                     | http(s), mailto, `#` or relative URL; the node becomes clickable                                         |
+| `style`                        | edge, sequence message   | solid, dashed, dotted                                                                                    |
+| `edge-color`, `edge-width`     | setting, panel           | default ink and width of edges, messages, Gantt arrows                                                   |
+| `flow`                         | edge                     | `true` animates the edge                                                                                 |
+| `curve`                        | edge, setting            | smooth, orthogonal, straight                                                                             |
+| `exit`, `enter`                | edge                     | top, right, bottom, left, auto                                                                           |
+| `constraint`                   | edge                     | `false`: the edge does not affect layout                                                                 |
+| `below`, `right-of`, ...       | node                     | a node id: place this node next to it, without an edge                                                   |
+| `max-width`                    | setting                  | px: wide right/left diagrams wrap into rows                                                              |
+| `text-color`, `font-size`, ... | node, edge, group, panel | label color, `font`, size, `font-weight`, `italic`; `{font-size: 18, red \| part}` styles part of a text |
 
 `yuhwa guide` lists every prop and every allowed value. Tones: slate, gray,
 red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
@@ -95,7 +95,7 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 Panel bodies hold one statement per line. A line's `[props]` go before its
 colon or at its end: `EU [#10b981]: 46` and `EU: 46 [#10b981]` are the same.
 Where the end is free text (timeline titles, quadrant labels), a bracket
-at the end counts only when it is a colour, so `2025: Launch [beta]` keeps
+at the end counts only when it is a color, so `2025: Launch [beta]` keeps
 its text. Sequence messages take their props at the end only:
 `a -> b: hi [red]`.
 Every kind has its own page under [Diagram types](../diagrams/).

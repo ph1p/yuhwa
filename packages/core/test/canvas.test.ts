@@ -215,7 +215,7 @@ test('canvas: parts list blocks and items', () => {
   assert.equal(parts.filter((p) => p.kind === 'block').length, 9);
 });
 
-test('canvas: recolours blocks and items', () => {
+test('canvas: recolors blocks and items', () => {
   assert.equal(setPartTone(SRC, 'lean', 'problem', 'amber'), SRC.replace('  problem\n', '  problem [amber]\n'));
   assert.equal(
     setPartTone(SRC, 'lean', 'segments', 'blue'),
@@ -232,7 +232,7 @@ test('canvas: recolours blocks and items', () => {
 test('canvas: editPart sets text and hints, moves, adds and removes', () => {
   const ed = (edit: PartEdit, src = SRC) => editPart(src, 'lean', edit);
   const e = (edit: PartEdit, src = SRC) => ed(edit, src).source;
-  // text, keeping the bullet, the quotes and the colour
+  // text, keeping the bullet, the quotes and the color
   assert.match(
     e({ op: 'set', id: 'pricing-unclear', key: 'text', value: 'No pricing page' }),
     /- No pricing page \[red\]\n/,

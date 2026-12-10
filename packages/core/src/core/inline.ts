@@ -24,14 +24,14 @@ export interface Seg {
   w?: number;
 }
 
-/** text, muted text and the line colour of the element the markup sits in */
+/** text, muted text and the line color of the element the markup sits in */
 export interface InkColors {
   text: string;
   sub: string;
   stroke: string;
 }
 
-/** the theme's node ink, with an optional text and line colour */
+/** the theme's node ink, with an optional text and line color */
 export const nodeInk = (
   theme: Theme,
   text: string = theme.node.text,
@@ -42,7 +42,7 @@ export const nodeInk = (
   stroke,
 });
 
-/** the same ink drawn in its muted colour: subtitles, meta and caps lines */
+/** the same ink drawn in its muted color: subtitles, meta and caps lines */
 export const subInk = (col: InkColors): InkColors => ({ ...col, text: col.sub });
 
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?)$/;
@@ -61,7 +61,7 @@ export interface SpanKey {
 
 /** the span keys, the same names as the props: `parseSpanStyle` and the LSP completion and hover read this */
 export const SPAN_KEYS: Record<string, SpanKey> = table({
-  'text-color': { aliases: ['color'], info: 'text colour: a colour name or any CSS colour', values: TONES },
+  'text-color': { aliases: ['color'], info: 'text color: a color name or any CSS color', values: TONES },
   'font-size': { aliases: [], info: 'font size, px', values: [] },
   'font-weight': {
     aliases: [],
@@ -71,8 +71,8 @@ export const SPAN_KEYS: Record<string, SpanKey> = table({
   font: { aliases: [], info: 'font: sans, serif, mono or a font name', values: ['sans', 'serif', 'mono'] },
   bold: { aliases: [], info: 'bold text, weight 700', values: ['true', 'false'], flag: true },
   italic: { aliases: [], info: 'italic text', values: ['true', 'false'], flag: true },
-  muted: { aliases: [], info: 'the muted text colour', values: ['true', 'false'], flag: true },
-  chip: { aliases: [], info: 'a small outlined chip; a colour tints it', values: ['true', 'false'], flag: true },
+  muted: { aliases: [], info: 'the muted text color', values: ['true', 'false'], flag: true },
+  chip: { aliases: [], info: 'a small outlined chip; a color tints it', values: ['true', 'false'], flag: true },
 });
 
 /** the span key a name or alias stands for */
@@ -85,8 +85,8 @@ type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic' | 'font' | 'mo
 };
 
 /**
- * `text-color: red, font-size: 18, font-weight: 700, italic` → a style; a bare colour sets the
- * colour and a bare flag (`bold`, `italic`) means `true`. Undefined when any key is unknown.
+ * `text-color: red, font-size: 18, font-weight: 700, italic` → a style; a bare color sets the
+ * color and a bare flag (`bold`, `italic`) means `true`. Undefined when any key is unknown.
  */
 export function parseSpanStyle(spec: string): SpanStyle | undefined {
   const st: SpanStyle = {};
@@ -378,7 +378,7 @@ export const f = (n: number): string => (Math.round(n * 100) / 100).toString();
 export const textEl = (x: number, y: number, fs: number, fill: string, body: string, extra = ''): string =>
   `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" fill="${fill}"${extra}>${body}</text>`;
 
-/** resolve a tone or CSS colour for marks drawn on top of an element */
+/** resolve a tone or CSS color for marks drawn on top of an element */
 export const inkColor = (c: string | undefined, theme: Theme, fallback: string): string =>
   (c && resolveColor(c, theme, theme.dark ? 400 : 600)) || fallback;
 
@@ -466,7 +466,7 @@ export function renderSegs(
 
 /**
  * Segments as `<tspan>`s inside one `<text>`, so the browser flows them and no
- * measuring is needed. Chips become coloured text here.
+ * measuring is needed. Chips become colored text here.
  */
 export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false): string {
   return segs

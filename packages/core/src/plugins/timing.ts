@@ -34,7 +34,7 @@ export const timingKind: PanelKind<Timing> = {
   name: 'timing',
   aliases: { wavedrom: '', waveform: '' },
   guide:
-    'A digital timing (waveform) diagram with WaveDrom wave characters. `name [color]: wave` is one signal lane, one character per step: `p`/`n` a clock period with a rising/falling edge first (`P`/`N` add an arrow), `0` low, `1` high, `l`/`h` low/high with a vertical edge, `x` unknown (hatched), `z` high impedance (middle line), `=` or `2`-`9` a data bus segment (digits pick a colour), `.` repeats the previous state, `|` repeats it with a break mark. After the wave, `| A0, A1, CRC` labels the bus segments in order. `---` puts a gap between lanes; `marker 3: label` draws a dashed line at step 3 with a label on top.',
+    'A digital timing (waveform) diagram with WaveDrom wave characters. `name [color]: wave` is one signal lane, one character per step: `p`/`n` a clock period with a rising/falling edge first (`P`/`N` add an arrow), `0` low, `1` high, `l`/`h` low/high with a vertical edge, `x` unknown (hatched), `z` high impedance (middle line), `=` or `2`-`9` a data bus segment (digits pick a color), `.` repeats the previous state, `|` repeats it with a break mark. After the wave, `| A0, A1, CRC` labels the bus segments in order. `---` puts a gap between lanes; `marker 3: label` draws a dashed line at step 3 with a label on top.',
   layoutParts:
     '`size DX DY` widens the steps and spaces the lanes; dragging a marker sideways sets its step, dragging a lane name up or down moves the lane',
   syntax: 'timing spi "SPI" { clk: p.......; cs: 10.....1; mosi: x.==.=x. | A0, A1, CRC; marker 2: start }',

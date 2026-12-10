@@ -238,7 +238,7 @@ export const geometry: (tree: Tree, ctx: PanelCtx) => Geometry = perPass(functio
   return { fs, bu, bv, cw, ch, name, sub, cards, groups, inset, w: Math.max(w, cw), h: Math.max(h, ch) };
 });
 
-/** an item's card colours: its own colour, else the theme's node colours */
+/** an item's card colors: its own color, else the theme's node colors */
 function colors(p: TreeItem, T: Theme) {
   const avatar = p.tone
     ? (ramp(p.tone, T.dark ? 600 : 200) ?? inkColor(p.tone, T, T.accent))

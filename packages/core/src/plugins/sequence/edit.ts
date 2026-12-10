@@ -2,7 +2,7 @@
  * Sequence edits: the parts an editor lists and the body changes it asks for.
  *
  * Participants take a label, a type (participant or actor), a place in the
- * order and a colour. A participant that a message or note still names is not
+ * order and a color. A participant that a message or note still names is not
  * removed: the editor offers `remove` only once nothing refers to it, so no
  * message is lost on the way. Messages take their text, arrow and ends; notes
  * their text and the participants they sit over; dividers their text. Rows
@@ -113,7 +113,7 @@ function labelled(item: string, label: string | null): string {
   return `${m[1]}${label === null ? '' : ` "${label}"`}${props}`;
 }
 
-/** the colour of a participant, message or note: the edit the panel took before it had fields */
+/** the color of a participant, message or note: the edit the panel took before it had fields */
 function recolorSeq(body: string[], id: string, tone: string | null, s: Seq): string[] | null {
   const out = [...body];
   const p = s.parts.find((x) => x.key === id);
@@ -134,7 +134,7 @@ function recolorSeq(body: string[], id: string, tone: string | null, s: Seq): st
   if (!st || st.kind === 'divider') {
     return null;
   }
-  // keep the other props of the tail, swap its colour
+  // keep the other props of the tail, swap its color
   const [head, rest] = splitTail(body[st.at]);
   let line = head;
   delete rest.color;

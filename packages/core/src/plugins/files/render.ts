@@ -72,7 +72,7 @@ const on = (v: string | undefined) => v !== undefined && v !== 'false';
 const colorProp = (v: string | undefined) => (v && isSafeCss(v) ? v : undefined);
 const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
-/** the status a folder shows for the changes under it: one kind keeps its colour, a mix reads as modified */
+/** the status a folder shows for the changes under it: one kind keeps its color, a mix reads as modified */
 function rollupOf(n: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> {
   let set = memo.get(n);
   if (set) {
@@ -363,7 +363,7 @@ export function renderFiles(roots: TreeEntry[], box: Box, ctx: PanelCtx): string
     }
 
     // a drawn strike under the glyphs in the muted ink: text-decoration is as
-    // heavy as the letters, takes their colour and swallows hyphens
+    // heavy as the letters, takes their color and swallows hyphens
     if (n.status === 'deleted') {
       const sx = X(g.textX(r));
       row.push(

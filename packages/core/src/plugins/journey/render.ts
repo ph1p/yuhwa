@@ -202,7 +202,7 @@ export function renderJourney(j: Journey, box: Box, ctx: PanelCtx): string {
   out.push(
     `<rect x="${f(gutter)}" y="${f(g.plotTop)}" width="${f(plotW)}" height="${f(g.plotBottom - g.plotTop)}" rx="${f(rx)}" fill="${T.node.fill}" stroke="${T.group.stroke}" stroke-width="1"/>`,
   );
-  // each section: a tinted span of columns under a coloured band
+  // each section: a tinted span of columns under a colored band
   j.sections.forEach((s, k) => {
     const span = g.spans[k];
     if (!span) {
@@ -244,7 +244,7 @@ export function renderJourney(j: Journey, box: Box, ctx: PanelCtx): string {
     );
   }
   j.tasks.forEach((t, k) => out.push(task(j, t, k, g, T, label)));
-  // the swatches take the series colours in actor order, as the dots do
+  // the swatches take the series colors in actor order, as the dots do
   out.push(
     drawLegend(
       j.actors.map((a) => ({ label: a })),

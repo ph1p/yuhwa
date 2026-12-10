@@ -21,6 +21,6 @@ export const sankey: Converter = (lines, ctx) => {
     body.push(`${name(source)} -> ${name(target)}: ${value}`);
     return true;
   });
-  // Mermaid colours links with a gradient unless its config says otherwise
+  // Mermaid colors links with a gradient unless its config says otherwise
   return panel('sankey', panelId(state.title, 'sankey'), state.title, ['links: gradient'], body);
 };

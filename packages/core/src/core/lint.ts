@@ -9,7 +9,7 @@ import { parseDate } from './date.ts';
 import type { PanelKind, PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
 import { parsePadding } from './style.ts';
-import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
+import { TONES, colorNames, isColor, isNamedColor, isSafeLink, themeColorNames, themeNames } from './theme.ts';
 import { LINE_STYLES, effectiveProps } from './style.ts';
 import { table } from './guard.ts';
 import { SPAN_KEYS, isColorName, parseSpanStyle } from './inline.ts';
@@ -134,7 +134,7 @@ export const PANEL_PROP_HELP: Record<string, string> = {
   height: "the smallest height of the panel's frame, in pixels",
   frame: '`true` draws the box; panels have none unless asked (`color`, `background`, `stroke`, `shadow` also draw it)',
   theme: 'a theme name',
-  stroke: '`none`, a colour name or any CSS colour',
+  stroke: '`none`, a color name or any CSS color',
 };
 
 /** allowed values for enum-like props */
@@ -150,7 +150,7 @@ export const ENUMS: Record<string, string[]> = table({
   // on a node or group the edges that end there, as a setting every edge
   merge: ['none', 'in', 'out', 'both'],
 });
-/** props whose value must be a colour (or `none`/`transparent`), on nodes, edges, groups and panels */
+/** props whose value must be a color (or `none`/`transparent`), on nodes, edges, groups and panels */
 export const COLORS: string[] = [
   'color',
   'fill',
@@ -163,12 +163,17 @@ export const COLORS: string[] = [
   'edge-color',
 ];
 // render passes any safe CSS through: allow the keywords and custom properties too
-const badColor = (v: string) =>
+/** not a color: `own` holds the color names the diagram's themes define (`color brand: …`) */
+const badColor = (v: string, own: Set<string>) =>
   !['none', 'transparent', 'currentcolor', 'inherit'].includes(v.toLowerCase()) &&
   !/^var\(--[\w-]+\)$/.test(v) &&
-  !isColor(v);
-const colorHint = (v: string) =>
-  didYouMean(v, TONES) || `: use a colour name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`;
+  !isColor(v) &&
+  !isNamedColor(v, own);
+/** why a color is unknown: a near name, else what a color may be */
+export const colorHint = (v: string, own: Iterable<string>): string => {
+  const names = colorNames(own);
+  return didYouMean(v, names) || `: use a color name (${names.join(', ')}), #hex, rgb(), hsl() or a CSS color name`;
+};
 export const BOOLS: string[] = [
   'dashed',
   'dotted',
@@ -257,6 +262,7 @@ function checkProps(
   what: string,
   line0: number,
   warn: (l: number, m: string) => void,
+  ownColors: Set<string>,
   propLines?: Record<string, number>,
 ) {
   for (const [k, v] of Object.entries(props)) {
@@ -294,8 +300,8 @@ function checkProps(
     const opts = ENUMS[k];
     // free text may follow an enum word: `frame: browser example.com`
     const word = k === 'frame' ? v.trim().split(/\s+/)[0].toLowerCase() : v.toLowerCase();
-    if (COLORS.includes(k) && badColor(v)) {
-      warn(line, `Unknown ${k} "${v}"${colorHint(v)}`);
+    if (COLORS.includes(k) && badColor(v, ownColors)) {
+      warn(line, `Unknown ${k} "${v}"${colorHint(v, ownColors)}`);
     } else if (k === 'shape' && SHAPE_ALIASES[word]) {
       warn(line, `Unknown shape "${v}": write shape: ${SHAPE_ALIASES[word]}`);
     } else if (opts && !opts.includes(word)) {
@@ -339,7 +345,7 @@ function checkPanelOptions(
       if (!isColor(v)) {
         warn(
           line,
-          `Unknown ${k} "${v}"${didYouMean(v, TONES) || ': use a colour name, #hex, rgb(), hsl() or a CSS colour name'}`,
+          `Unknown ${k} "${v}"${didYouMean(v, TONES) || ': use a color name, #hex, rgb(), hsl() or a CSS color name'}`,
         );
       }
     } else if (o === 'number') {
@@ -533,10 +539,11 @@ export type PanelKinds = (kind: string) => Pick<PanelKind, 'options' | 'applies'
 export function lint(d: Diagram, panelKinds?: PanelKinds): void {
   const warn = (line: number, message: string) =>
     d.diagnostics.push({ line: line + 1, message, severity: 'warning', code: 'lint' });
+  const ownColors = themeColorNames(d.themes);
   for (const n of d.nodes.values()) {
     if (n.ref) {
       const lines = { ...n.propAt, ...n.ref.propLines };
-      checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, lines);
+      checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, ownColors, lines);
       checkSpans(n.label, n.ref.line, warn);
     }
   }
@@ -552,12 +559,12 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
       continue;
     }
     seen.add(line);
-    checkProps(e.props, EDGE_PROPS, 'edge', line, warn, e.ref.propLines);
+    checkProps(e.props, EDGE_PROPS, 'edge', line, warn, ownColors, e.ref.propLines);
     checkSpans(e.label, line, warn);
   }
   for (const g of d.groups.values()) {
     if (g.ref) {
-      checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, g.ref.propLines);
+      checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, ownColors, g.ref.propLines);
       checkSpans(g.label, g.ref.line, warn);
     }
   }
@@ -573,8 +580,8 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
       warn(line, `Unknown theme "${pp.theme}"${didYouMean(pp.theme, names) || ` (themes: ${names.join(', ')})`}`);
     }
     for (const k of COLORS) {
-      if (pp[k] && badColor(pp[k])) {
-        warn(line, `Unknown ${k} "${pp[k]}"${colorHint(pp[k])}`);
+      if (pp[k] && badColor(pp[k], ownColors)) {
+        warn(line, `Unknown ${k} "${pp[k]}"${colorHint(pp[k], ownColors)}`);
       }
     }
     const kind = panelKinds?.(p.kind);
@@ -592,7 +599,7 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
   for (const [c, props] of Object.entries(d.classes)) {
     const line = d.classLines?.[c];
     if (line !== undefined) {
-      checkProps(props, any, `class .${c}`, line, warn);
+      checkProps(props, any, `class .${c}`, line, warn, ownColors);
     }
   }
   d.diagnostics.sort((a, b) => a.line - b.line);

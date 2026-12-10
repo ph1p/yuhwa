@@ -127,7 +127,7 @@ also serve prefetched remote files.
 Ids inside the SVG get a prefix derived from the source. Several diagrams
 can therefore share a page.
 
-### One image per colour scheme
+### One image per color scheme
 
 ```ts
 function renderSides(input: string | DiagramJSON, opts?: Omit<Options, 'scheme'>): { light: Result; dark?: Result };
@@ -135,7 +135,7 @@ function renderSides(input: string | DiagramJSON, opts?: Omit<Options, 'scheme'>
 
 Draws the light and the dark side of a diagram as two SVGs, for pages that
 swap two images. It gives what `render` gives with `scheme: 'light'` and
-`scheme: 'dark'`, but parses once. When only the colours differ, the dark
+`scheme: 'dark'`, but parses once. When only the colors differ, the dark
 image also reuses the light layout. No theme draws `paper, midnight`. `dark` is
 left out for a single theme, because it looks the same in both.
 Problems that only the dark pass hits are in `dark.diagnostics`.
@@ -159,7 +159,7 @@ console.log(renderText('a -> b: calls').text);
 
 `render` from `yuhwa/browser` (and `Yuhwa.render` in the script build)
 measures text with a canvas for exact box sizes. When no theme is set, or the
-theme is a pair, it passes the reader's colour scheme as `scheme`, so the
+theme is a pair, it passes the reader's color scheme as `scheme`, so the
 diagram is drawn in one side: `paper` or `midnight` with no theme.
 
 `run(root?, opts?)` renders every yuhwa block under `root` (default
@@ -292,7 +292,7 @@ The visual editor uses them.
 | `writeLayout(source, overrides)`                                 | replace the `layout { }` block                                                                                                                  |
 | `formatLayout(overrides)`                                        | the `layout { }` block as text                                                                                                                  |
 | `setLabel(source, target, text)`                                 | change the label of a node, edge or group                                                                                                       |
-| `setPartTone(source, panelId, partId, tone)`                     | colour one panel part; `null` removes the colour                                                                                                |
+| `setPartTone(source, panelId, partId, tone)`                     | color one panel part; `null` removes the color                                                                                                  |
 | `editPart(source, panelId, edit)`                                | set a field on a panel part, move, add or remove it; returns `{ source, id }` with the part's id afterwards                                     |
 | `addNode(source, { id, label?, from?, group? })`                 | add a node, inside a group and with an edge from `from` when given                                                                              |
 | `removeElement(source, { kind, id })`                            | delete a node (with its edges), an edge or a panel, or unwrap a group; returns the source unchanged when the element shares a line              |
@@ -337,7 +337,7 @@ registry.rows.map((r) => r.kind); // every registered row kind
 | `builtins`, `shapes`, `markers`, `themes`, `charts`, `tables`, `frames`, `legend`, `footer`, `sequence`, `timeline`, `chart`, `git`, `mindmap`, `gantt`, `quadrant`, `kanban`, `files` | the built-in plugins                                                                                                   |
 | `YuhwaPlugin`, `RowKind`, `RowCtx`, `RowPaint`, `FrameKind`, `Decoration`, `PanelKind`, `PanelCtx`                                                                                     | plugin types                                                                                                           |
 | `perPass(fn)`                                                                                                                                                                          | caches a panel's geometry for one layout pass, see [Panel kinds](./guide/plugins#working-out-the-geometry-once)        |
-| `recolor(fn)`                                                                                                                                                                          | an `editPart` for panels whose parts only take a colour                                                                |
+| `recolor(fn)`                                                                                                                                                                          | an `editPart` for panels whose parts only take a color                                                                 |
 | `optionKind(o)`, `PanelOption`                                                                                                                                                         | the field type of a `PanelKind` option: `select`, `color`, `number`, `flag`, `date` or `text`                          |
 | `renderHead`, `dashFor`, `lineStyle`                                                                                                                                                   | edge ends and dash patterns, shared with graph edges                                                                   |
 | `joinPath(from, rel)`                                                                                                                                                                  | how import paths are resolved, for custom resolvers                                                                    |

@@ -44,16 +44,16 @@ sankey budget "Budget" {
 }
 ```
 
-- `Name [color]` on a line of its own colours a node. Nodes cycle through the
-  theme's [`series`](../guide/themes#series-colours) otherwise.
-- `A -> B: 5 [red]` colours just that link.
+- `Name [color]` on a line of its own colors a node. Nodes cycle through the
+  theme's [`series`](../guide/themes#series-colors) otherwise.
+- `A -> B: 5 [red]` colors just that link.
 - The same flow written twice adds up.
 - A flow that would make a loop is skipped with a warning.
 
 | prop         | values                                                            |
 | ------------ | ----------------------------------------------------------------- |
 | `links`      | `source` (default), `target`, `gradient`                          |
-| `link-color` | one colour for every link, instead of `links`                     |
+| `link-color` | one color for every link, instead of `links`                      |
 | `align`      | `justify` (default), `left`, `right`, `center`                    |
 | `values`     | `show` (default), `hide` the totals                               |
 | `unit`       | appended to every total, e.g. `" TWh"`; `$`, `€`, `£` go in front |
@@ -71,9 +71,9 @@ A sankey has one handle, `size`, at its bottom-right corner. `energy size by 80
 
 The visual editor lists the nodes and then the links in the sidebar:
 
-- a node: its name (every flow follows a rename) and its colour. Removing a
+- a node: its name (every flow follows a rename) and its color. Removing a
   node removes its flows too; `+ link` adds a flow from it to a new node;
-- a link, named `Source -> Target`: its source, target, value and colour, and
+- a link, named `Source -> Target`: its source, target, value and color, and
   up and down to change the order of the flows. A flow written on several
   lines is one link: setting its value keeps the first line only. A change
   that would close a loop is refused.
@@ -105,7 +105,7 @@ sankey visits "Visits" {
 }
 ```
 
-### One colour for every link
+### One color for every link
 
 ```yuhwa
 sankey team "Where the week goes" {
@@ -149,4 +149,4 @@ sankey energy "Energy" {
 
 The `sankey` options in the front matter config (`showValues`, `linkColor`,
 `nodeAlignment`, `nodeColors`, …) are not read: set `values`, `links`,
-`align` and the node colours in yuhwa instead.
+`align` and the node colors in yuhwa instead.

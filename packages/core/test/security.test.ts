@@ -135,7 +135,7 @@ test('an unsafe link is dropped with a warning, a safe one is kept', () => {
   assert.match(render('a [link: https://x.dev]').svg, /<a href="https:\/\/x.dev" target="_blank"/);
 });
 
-test('an unsafe colour falls back to the theme colour', () => {
+test('an unsafe color falls back to the theme color', () => {
   const svg = render('a [fill: "red\\" onclick=\\"x"]').svg;
   assert.doesNotMatch(svg, /onclick/);
   assert.match(render('a [fill: rgb(1, 2, 3)]').svg, /fill="rgb\(1, 2, 3\)"/);

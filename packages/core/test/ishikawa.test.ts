@@ -59,7 +59,7 @@ test('ishikawa: renders end to end', () => {
   }
 });
 
-test('ishikawa: direction and colour options', () => {
+test('ishikawa: direction and color options', () => {
   const right = render(SRC);
   const left = render(SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: left\n  colors: mono'));
   assert.deepEqual(left.diagnostics, []);
@@ -78,7 +78,7 @@ test('ishikawa: edge cases render without errors', () => {
   assert.deepEqual(errors(deep), []);
 });
 
-test('ishikawa: parts and recolouring', () => {
+test('ishikawa: parts and recoloring', () => {
   const parts = ishikawaKind.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => p.id),

@@ -56,7 +56,7 @@ test('git: parts list branches and commits with fields and safe moves', () => {
   assert.ok(Object.keys(gitKind.options!).every((k) => gitKind.help?.[k]));
 });
 
-test('git: sets a commit message, type and colour in place', () => {
+test('git: sets a commit message, type and color in place', () => {
   assert.equal(set('c3', 'text', 'login "form"'), SRC.replace('login form', 'login "form"'));
   assert.equal(set('c2', 'text', 'wip'), SRC.replace('  commit\n', '  commit wip\n'));
   assert.equal(set('a1', 'text', null), SRC.replace('commit init [id: a1]', 'commit [id: a1]'));

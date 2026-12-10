@@ -2,7 +2,7 @@
  * Chart rows for card bodies.
  *
  *   bars: 3, 5, 4, 8, 6           small bar chart
- *   bars [green]: 3, 5, 4, 8, 6   … in a colour
+ *   bars [green]: 3, 5, 4, 8, 6   … in a color
  *   spark: 3, 5, 4, 8, 6          sparkline with a soft area
  *   progress: 72% Disk            labelled progress bar
  *   progress [amber]: 9/12 Tasks  fractions work too
@@ -45,7 +45,7 @@ function extent(values: number[]): [number, number] {
 
 const toneOf = (c: string | undefined, ctx: RowPaint) => inkColor(c, ctx.theme, ctx.theme.accent);
 
-/** `name [color]: rest`: a colour name, `#hex`, `rgb(…)`, `hsl(…)` or CSS name in `[ ]` */
+/** `name [color]: rest`: a color name, `#hex`, `rgb(…)`, `hsl(…)` or CSS name in `[ ]` */
 const head = (name: string, line: string) =>
   line.match(new RegExp(`^${name}(?:\\s*\\[\\s*(${COLOR_TOKEN})\\s*\\])?:\\s*(.*)$`));
 

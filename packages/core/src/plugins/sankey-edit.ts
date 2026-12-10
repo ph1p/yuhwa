@@ -57,7 +57,7 @@ export function sankeyParts(s: Sankey): PanelPart[] {
 
 /**
  * a flow line with new parts, keeping its form (arrow or CSV row), its
- * indentation and its trailing colour; unchanged parts stay as written
+ * indentation and its trailing color; unchanged parts stay as written
  */
 function writeFlow(line: string, src: string | null, dst: string | null, value: string | null): string | null {
   const t = line.trim();
@@ -154,7 +154,7 @@ function raise(body: string[], s: Sankey, k: number): string[] | null {
   return spliced(rest, prev.lines[0], 0, ...moved);
 }
 
-/** an edit to a node: rename, colour, remove with its flows, or a new flow from it */
+/** an edit to a node: rename, color, remove with its flows, or a new flow from it */
 function editNode(body: string[], edit: PartEdit, s: Sankey, k: number): PartChange | null {
   const nd = s.nodes[k];
   if (edit.op === 'remove') {
@@ -194,7 +194,7 @@ function editNode(body: string[], edit: PartEdit, s: Sankey, k: number): PartCha
   return { body: next, id };
 }
 
-/** an edit to a link: its ends, value or colour, its place in the list, or removing it */
+/** an edit to a link: its ends, value or color, its place in the list, or removing it */
 function editLink(body: string[], edit: PartEdit, s: Sankey, k: number): PartChange | null {
   const l = s.links[k];
   const [first, ...more] = l.lines;
@@ -224,7 +224,7 @@ function editLink(body: string[], edit: PartEdit, s: Sankey, k: number): PartCha
   let next: string[] | null = null;
   let id = linkId(s, l);
   if (edit.key === 'color') {
-    // the colour lives on the first line; a colour on a later one would win over it
+    // the color lives on the first line; a color on a later one would win over it
     const out = spliced(body, first, 1, setTrailingProp(body[first], 'color', v, onlyColor));
     next = others(out, (line) => setTrailingProp(line, 'color', null, onlyColor));
   } else if (edit.key === 'value') {
@@ -265,9 +265,9 @@ function editLink(body: string[], edit: PartEdit, s: Sankey, k: number): PartCha
 
 /**
  * One edit to the sankey body:
- * - a node: rename it (every flow follows), colour, remove it with its flows,
+ * - a node: rename it (every flow follows), color, remove it with its flows,
  *   or `add` a flow from it to a new node;
- * - a link: its source, target, value and colour, up, down or remove; a link
+ * - a link: its source, target, value and color, up, down or remove; a link
  *   written on several lines keeps its first line;
  * - `add` with no part: a new flow to a new node.
  */

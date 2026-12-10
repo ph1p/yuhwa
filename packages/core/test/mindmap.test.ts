@@ -54,7 +54,7 @@ test('mindmap: a line as shallow as the root goes under it', () => {
   );
 });
 
-test('mindmap: renders every layout with branch colours', () => {
+test('mindmap: renders every layout with branch colors', () => {
   for (const layout of ['both', 'vertical', 'right', 'left', 'down', 'up', 'radial']) {
     const r = render(SRC.replace('"Plan" {', `"Plan" {\n  sides: ${layout}`));
     assert.deepEqual(r.diagnostics, [], layout);
@@ -226,7 +226,7 @@ test('mindmap: refuses values that do not fit or would not read back', () => {
   for (const [key, value] of [
     ['shape', 'hexagon'],
     ['font-size', 'big'],
-    ['text-color', 'notacolour'],
+    ['text-color', 'notacolor'],
     ['text', ''],
     ['text', '- bullet'],
     ['nope', 'x'],

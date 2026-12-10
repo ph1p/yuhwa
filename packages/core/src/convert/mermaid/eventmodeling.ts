@@ -37,7 +37,7 @@ const LANE: Record<Kind, [string, string]> = {
   evt: ['evt', 'Events'],
 };
 
-/** event modeling's sticky-note colours */
+/** event modeling's sticky-note colors */
 const CLASSES: [Kind, string][] = [
   ['ui', '[color: slate]'],
   ['pcr', '[color: purple, shape: hexagon]'],

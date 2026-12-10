@@ -278,7 +278,7 @@ export function setTrailingProp(
   return s ? `${head} [${s}]` : head;
 }
 
-/** accepts a `[props]` group that only sets a colour, so `Launch [beta]` stays text */
+/** accepts a `[props]` group that only sets a color, so `Launch [beta]` stays text */
 export const onlyColor = (p: Props): boolean => {
   const keys = Object.keys(p);
   return keys.length === 1 && keys[0] === 'color' && isColor(p.color);
@@ -325,7 +325,7 @@ export function serializeProps(props: Props): string {
       if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k) && !isColor(k)) {
         return k;
       }
-      // a colour goes bare: [red], [#f80], [rgb(1, 2, 3)]
+      // a color goes bare: [red], [#f80], [rgb(1, 2, 3)]
       if (k === 'color' && isColor(v) && !isShape(v) && !CURVES.has(v.toLowerCase()) && !/[;[\]]/.test(v)) {
         return v;
       }

@@ -1,7 +1,7 @@
 /**
  * A heatmap: an `axes:` line names the columns and each row line gives a
  * value per column. Cells shade from faint to full in the accent, or in the
- * row's own colour; `min` and `max` pin the ends of the scale.
+ * row's own color; `min` and `max` pin the ends of the scale.
  */
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, inkColor } from '../../plugin.ts';
@@ -14,7 +14,7 @@ const FLOOR = 0.08;
 /** a scale strip below the grid: this many steps */
 const STEPS = 5;
 
-/** a cell: the empty track, then the colour at `op` over it */
+/** a cell: the empty track, then the color at `op` over it */
 const shaded = (x: number, y: number, w: number, h: number, rx: number, track: string, color: string, op: number) =>
   `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${rx}" fill="${track}"/>` +
   `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${rx}" fill="${color}" fill-opacity="${f(op)}"/>`;

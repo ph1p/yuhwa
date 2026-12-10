@@ -1,11 +1,12 @@
-/** Semantic tokens: colours for every line, panel and card bodies included. */
+/** Semantic tokens: colors for every line, panel and card bodies included. */
 import { lex, TONES, type Tok } from '../index.ts';
 import type { SemanticTokens } from 'vscode-languageserver-types';
+import { isThemeColorLine } from '../core/theme.ts';
 import { ALIGN_SIDES } from '../core/align.ts';
 import { LAYOUT_KEYWORDS } from '../core/statements.ts';
 import { type Analysis, type NameKind, isKeywordHead } from './analysis.ts';
 
-/** the token types `semanticTokens` reports, by index (standard LSP names, so editor themes colour them) */
+/** the token types `semanticTokens` reports, by index (standard LSP names, so editor themes color them) */
 export const SEMANTIC_LEGEND: { tokenTypes: string[]; tokenModifiers: string[] } = {
   tokenTypes: [
     'comment',
@@ -29,7 +30,7 @@ const NAME_TYPE: Record<NameKind, string> = { node: 'variable', group: 'namespac
 const LAYOUT_WORDS = new Set(LAYOUT_KEYWORDS);
 // layout words a side follows
 const SIDE_AFTER = new Set(['align', 'exit', 'enter']);
-// inside `[...]`: a string, a `key:` (first in its entry), a number or colour, a bare value (`https://x` whole)
+// inside `[...]`: a string, a `key:` (first in its entry), a number or color, a bare value (`https://x` whole)
 const PROP_PART =
   /("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?)|(?<=(?:^|,)\s*)([\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}|-?\d+(?:\.\d+)?%?)(?=[\s,]|$)|([^\s,:"'][^\s,"']*)/g;
 
@@ -57,13 +58,17 @@ export function semanticTokens(a: Analysis): SemanticTokens {
     // colon right after the first word rules out an edge, so the value may
     // hold arrows (a legend's `--> async` swatch)
     const keyed = !layout && t[h]?.kind === 'ident' && t[h + 1]?.value === ':';
+    // `color brand: #f97316` in a theme body names a color: `color` reads as the keyword
+    const colorLine = !layout && !h && isThemeColorLine(t);
     const keywordHead = !!t.length && isKeywordHead(t);
     if (keyed) {
       keyedTokens(li, t, h, push);
+    } else if (colorLine) {
+      keyedTokens(li, t, 1, push, 'type');
     }
     let arrow = false;
     let label = false;
-    for (const [k, x] of keyed ? [] : t.entries()) {
+    for (const [k, x] of keyed || colorLine ? [] : t.entries()) {
       const o = named.get(`${li}:${x.start}`);
       if (o && a.kinds.has(o.key)) {
         push(li, x.start, x.end, NAME_TYPE[a.kinds.get(o.key)!], decls.has(o));
@@ -129,7 +134,7 @@ export function semanticTokens(a: Analysis): SemanticTokens {
 }
 
 /**
- * Colours a line of a panel or node body. Plugins own that syntax, so this
+ * Colors a line of a panel or node body. Plugins own that syntax, so this
  * reads the shapes they share: `keyword args`, `a -> b: text`, `key: value`.
  */
 function bodyTokens(li: number, line: string, push: Push): void {
@@ -181,21 +186,22 @@ function bodyTokens(li: number, line: string, push: Push): void {
 
 /**
  * A `key: value` line. A `$name` key declares a variable. Touching tokens in
- * the value read as one (`2025-01-20`, `https://x.y`), coloured by what they
- * hold: a `$variable`, a number, date or colour, or a bare word.
+ * the value read as one (`2025-01-20`, `https://x.y`), colored by what they
+ * hold: a `$variable`, a number, date or color, or a bare word.
  */
 function keyedTokens(
   li: number,
   toks: Tok[],
   h: number,
   push: (line: number, start: number, end: number, type: string, decl?: boolean) => void,
+  keyType = 'property',
 ): void {
   if (h) {
     push(li, toks[0].start, toks[0].end, 'keyword');
   }
   const key = toks[h];
   const variable = key.value.startsWith('$');
-  push(li, key.start, key.end, variable ? 'variable' : 'property', variable);
+  push(li, key.start, key.end, variable ? 'variable' : keyType, variable || keyType === 'type');
   for (const run of touching(toks.slice(h + 2))) {
     const first = run[0];
     const value = run.map((x) => x.value).join('');

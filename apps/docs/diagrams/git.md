@@ -40,9 +40,9 @@ Commit and merge props:
 | `id: a1b2c3`                      | names the commit for `from` and `cherry-pick`; shown with `direction: down` |
 | `type: highlight` / `[highlight]` | a filled square, for the commit that matters                                |
 | `type: reverse` / `[reverse]`     | a crossed circle, for a revert                                              |
-| a colour, like `[red]`            | colour of this commit                                                       |
+| a color, like `[red]`             | color of this commit                                                        |
 
-Branch props: a colour, `label: "1.x"` (shown instead of the name) and
+Branch props: a color, `label: "1.x"` (shown instead of the name) and
 `order: 2` (moves the lane; lanes otherwise follow creation order).
 
 A cherry-picked commit is drawn as a dashed circle, with a dashed line back to
@@ -136,11 +136,11 @@ In the [visual editor](../guide/editor#styling), select the history to list its
 branches and commits in the Parts list:
 
 - a commit (`commit`, `merge` or `cherry-pick`): its message, `id`, `tag`,
-  type and colour. Renaming an id or tag also renames the `from` and
+  type and color. Renaming an id or tag also renames the `from` and
   `cherry-pick` lines that name it. ↑ ↓ swap it with the commit next to it on
   the same branch, and ✕ removes it with the `tag` lines after it.
 - a branch: rename it (its checkouts, merges, `from` and cherry-picks follow),
-  its `label`, `order` and colour. `+ commit` adds a commit at its tip; an
+  its `label`, `order` and color. `+ commit` adds a commit at its tip; an
   empty branch can be removed.
 - `+ commit` with nothing selected adds a commit at the end.
 

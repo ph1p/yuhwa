@@ -1,6 +1,6 @@
 /**
  * Mermaid C4 diagrams (`C4Context`, `C4Container`, `C4Component`,
- * `C4Dynamic`, `C4Deployment`) → yuhwa nodes in the C4 colours, boundaries
+ * `C4Dynamic`, `C4Deployment`) → yuhwa nodes in the C4 colors, boundaries
  * as dashed groups and relationships as labelled edges.
  */
 import { Graph } from './graph.ts';

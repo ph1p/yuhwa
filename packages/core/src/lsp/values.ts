@@ -7,7 +7,6 @@ import {
   BOOLS,
   NUMBERS,
   COLORS,
-  TONES,
   optionKind,
   THEME_KEYS,
   themeNames,
@@ -15,36 +14,46 @@ import {
   type Diagram,
   type Tok,
 } from '../index.ts';
-import { isSettingThemeKey } from '../core/theme.ts';
+import { colorNames as allColorNames, isSettingThemeKey, themeColorNames } from '../core/theme.ts';
 import { parseSpanStyle } from '../core/inline.ts';
 import { unexported } from './analysis.ts';
 
 export { SIDES } from '../core/lint.ts';
+
+/** the color names: the built-in ones and those the diagram's themes add with `color NAME: VALUE` */
+export function colorNames(d?: Diagram): string[] {
+  return allColorNames(themeColorNames(d?.themes));
+}
+
 export function settingValues(key: string, d?: Diagram): string[] {
   if (key === 'theme') {
     return themeNames(d?.themes);
   }
   if (key === 'accent') {
-    return TONES;
+    return colorNames(d);
   }
   if (key === 'shape') {
     return SHAPES;
   }
   // a theme key written as a setting takes the values it takes in a theme
-  return SETTING_VALUES[key] ?? (isSettingThemeKey(key) ? themeValues(key) : []);
+  return SETTING_VALUES[key] ?? (isSettingThemeKey(key) ? themeValues(key, d) : []);
 }
 
+/** what a `color NAME: VALUE` line of a theme does */
+export const COLOR_LINE_INFO =
+  'names a color of the theme: color brand: #f97316 (shades 50 to 950 made around it), color ink: slate (a copy), or eleven colors from 50 to 950. Use it like a built-in one: [brand], fill: brand-100';
+
 /** values for a key line of a `theme name extends base` definition */
-export function themeValues(key: string): string[] {
+export function themeValues(key: string, d?: Diagram): string[] {
   if (key === 'series') {
-    // series colours: colour names drawn in turn
-    return TONES;
+    // series colors: color names drawn in turn
+    return colorNames(d);
   }
   const k = THEME_KEYS[key];
   if (!k) {
-    return TONES;
+    return colorNames(d);
   }
-  return k.kind === 'color' ? [...(k.values ?? []), ...TONES] : [...(k.values ?? [])];
+  return k.kind === 'color' ? [...(k.values ?? []), ...colorNames(d)] : [...(k.values ?? [])];
 }
 
 export function propValues(key: string, panel?: string, d?: Diagram): string[] {
@@ -57,7 +66,7 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
       case 'flag':
         return ['true', 'false'];
       case 'color':
-        return TONES;
+        return colorNames(d);
       case 'date':
         return ['now'];
       case 'number':
@@ -74,7 +83,7 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
     return themeNames(d?.themes);
   }
   if (panel && key === 'stroke') {
-    return ['none', ...TONES];
+    return ['none', ...colorNames(d)];
   }
   if (ENUMS[key]) {
     return ENUMS[key];
@@ -83,7 +92,7 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
     return ['true', 'false'];
   }
   if (COLORS.includes(key)) {
-    return TONES;
+    return colorNames(d);
   }
   return [];
 }
@@ -119,7 +128,7 @@ function valuesText(o: ReturnType<typeof optionKind>): string {
     return 'a date: YYYY-MM-DD, YYYY-MM, YYYY-Q1 or now';
   }
   if (o.kind === 'color') {
-    return 'a colour name or any CSS colour (#hex, rgb(), hsl())';
+    return 'a color name or any CSS color (#hex, rgb(), hsl())';
   }
   return 'text';
 }
@@ -145,7 +154,7 @@ export function propInfo(key: string, panel?: string): string {
     return `one of: ${ENUMS[key].join(', ')}`;
   }
   if (COLORS.includes(key)) {
-    return 'a colour name or any CSS colour (#hex, rgb(), hsl())';
+    return 'a color name or any CSS color (#hex, rgb(), hsl())';
   }
   if (key === 'padding') {
     return '1 to 4 numbers like CSS: all sides, y x, top x bottom, or top right bottom left';

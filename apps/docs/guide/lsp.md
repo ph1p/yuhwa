@@ -107,7 +107,7 @@ vim.lsp.config('yuhwa', {
 vim.lsp.enable('yuhwa')
 ```
 
-Neovim colours the file from the server's semantic tokens, so you get
+Neovim colors the file from the server's semantic tokens, so you get
 highlighting without a Tree-sitter grammar. The default 0.11 keymaps work:
 <kbd>K</kbd> hover, `grn` rename, `gra` code actions (quick fixes), `grr`
 references, <kbd>Ctrl-]</kbd> definition. Format with
@@ -136,8 +136,8 @@ language-servers = ["yuhwa"]
 ```
 
 Run `hx --health yuhwa` to check that Helix finds the server. Helix does not
-colour files from semantic tokens and has no yuhwa grammar, so `.yu`
-files show uncoloured. Diagnostics, completion, hover, rename and formatting
+color files from semantic tokens and has no yuhwa grammar, so `.yu`
+files show uncolored. Diagnostics, completion, hover, rename and formatting
 work.
 
 ## Zed
@@ -311,19 +311,19 @@ language id is `yuhwa`.
 
 ## Features
 
-| feature                      | what you get                                                                                  |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| diagnostics                  | the same errors and warnings as `yuhwa check`, as you type                                    |
-| quick fixes                  | one click for `did you mean "…"` suggestions                                                  |
-| completion                   | node names, classes, shapes, colours, prop keys and values, settings, style span keys in text |
-| hover                        | what a name is, its label, group and classes; what a style span sets                          |
-| go to definition, references | across imported files                                                                         |
-| highlights                   | every use of the name under the caret                                                         |
-| rename                       | a node, group, class or `def`, everywhere it is used                                          |
-| document symbols, folding    | groups, panels and blocks                                                                     |
-| semantic tokens              | colouring that knows names from keywords and values                                           |
-| formatting                   | two-space indents, trimmed lines, one blank line at most                                      |
-| on-type formatting           | indent after <kbd>Enter</kbd> and `}`, continue `-` / `*` outline bullets                     |
+| feature                      | what you get                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------- |
+| diagnostics                  | the same errors and warnings as `yuhwa check`, as you type                                   |
+| quick fixes                  | one click for `did you mean "…"` suggestions                                                 |
+| completion                   | node names, classes, shapes, colors, prop keys and values, settings, style span keys in text |
+| hover                        | what a name is, its label, group and classes; what a style span sets                         |
+| go to definition, references | across imported files                                                                        |
+| highlights                   | every use of the name under the caret                                                        |
+| rename                       | a node, group, class or `def`, everywhere it is used                                         |
+| document symbols, folding    | groups, panels and blocks                                                                    |
+| semantic tokens              | coloring that knows names from keywords and values                                           |
+| formatting                   | two-space indents, trimmed lines, one blank line at most                                     |
+| on-type formatting           | indent after <kbd>Enter</kbd> and `}`, continue `-` / `*` outline bullets                    |
 
 Files are matched by the `.yu` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.
@@ -382,7 +382,7 @@ found.
 ## In the browser
 
 The server also runs in a Web Worker, with a small client for the page. This is
-how the visual editor gets its diagnostics, completion and colouring.
+how the visual editor gets its diagnostics, completion and coloring.
 
 ```ts
 // yuhwa.worker.ts

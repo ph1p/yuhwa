@@ -46,7 +46,7 @@ Each ` ```yuhwa ` block becomes:
 
 - **Light and dark.** Every diagram renders twice: with `paper` for light mode
   and `midnight` for dark mode. `yuhwa/style.css` shows the one that
-  matches the site's colour toggle. A block that sets `theme:` renders once.
+  matches the site's color toggle. A block that sets `theme:` renders once.
 - **Images, not inline SVG.** Vue-based sites strip the `<style>` inside an
   SVG, MDX rejects raw HTML, and diagram text would clutter the search index.
   The `title:` setting becomes the `alt` text.
@@ -233,7 +233,7 @@ export default defineConfig({
 For plain HTML output, set `zoom: 'inline'`. Each page with a diagram then
 carries the script itself. Do not use `'inline'` with MDX or Vue sites.
 
-The viewer uses the light or dark colours of the page. Set `--yuhwa-zoom-bg`
+The viewer uses the light or dark colors of the page. Set `--yuhwa-zoom-bg`
 to change its background in full screen.
 
 ## VitePress
@@ -497,7 +497,7 @@ The script tag renders those in place:
 <script src="https://cdn.jsdelivr.net/npm/yuhwa/dist/yuhwa.iife.js"></script>
 ```
 
-Without a `theme:` setting each diagram follows the reader's colour scheme.
+Without a `theme:` setting each diagram follows the reader's color scheme.
 See [Embedding](./embedding) for the web component and the API.
 
 ## Something else

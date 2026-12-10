@@ -26,14 +26,14 @@ sequence login "Sign in" {
 sequence id "Title" {
   numbered: true
 
-  participant api "API" [#3b82f6]   // declare to set label, colour or order
+  participant api "API" [#3b82f6]   // declare to set label, color or order
   actor user "Customer"                // rounded, for people
   participant web, db                  // order only
   user -> web: message                 // solid
   web --> user: reply                  // dashed
   web ..> db: async                    // dotted
   web => api: important                // thick
-  api -> db: write [#f59e0b]              // a colour tints one message
+  api -> db: write [#f59e0b]              // a color tints one message
   db --> api: rows [stroke-width: 2, head: open] // edge props style one message
   api -> api: self call
   note api: text over one participant
@@ -43,16 +43,16 @@ sequence id "Title" {
 ```
 
 Participants appear in order of first use unless declared. `numbered` puts a
-number in front of every message. A colour in brackets at the end of a message
-or note colours it: `a -> b: retry [#f43f5e]`, `note api: slow [#f59e0b]`, or
+number in front of every message. A color in brackets at the end of a message
+or note colors it: `a -> b: retry [#f43f5e]`, `note api: slow [#f59e0b]`, or
 `a -> b: [red]` without text. Messages take the edge props `stroke-width`,
 `style: solid | dashed | dotted` (or `dashed`, `dotted`), `thick` and
-`head: arrow | open | none` next to the colour:
+`head: arrow | open | none` next to the color:
 `a -> b: audit [red, dotted, head: open]`. Message text takes the inline
 markup: `**bold**`, `*italic*`, `` `code` `` and style spans like
 `{red, bold | text}` ([text](../guide/syntax.md#text)).
 
-The header styles the lifelines: `lifeline: <colour>` and
+The header styles the lifelines: `lifeline: <color>` and
 `lifeline-style: dashed | dotted | solid` (`dashed` by default).
 `edge-color` and `edge-width` set the ink of every message.
 
@@ -74,13 +74,13 @@ The [visual editor](../guide/editor) lists every participant, message, note
 and divider of the panel in its sidebar and writes changes back into the text:
 
 - a participant takes its label, its type (`participant` or `actor`), a
-  colour and a place in the order. Moving one writes or moves a
+  color and a place in the order. Moving one writes or moves a
   `participant` line in front of the one it passes. `+` adds a message from
   it, and the panel's own `+` adds a participant. A participant is removed
   only once no message or note names it, so removing it never drops
   messages: remove or re-point those first.
 - a message takes its text, arrow (`->`, `-->`, `..>`, `=>`), the
-  participants it goes from and to, and a colour. `+` adds a message after it.
+  participants it goes from and to, and a color. `+` adds a message after it.
 - a note takes its text, the participant it sits over and, for a note
   across several, the one it reaches `to`.
 - a divider takes its text.

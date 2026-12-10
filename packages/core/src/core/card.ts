@@ -275,7 +275,7 @@ export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
 
 // ---- rendering --------------------------------------------------------------
 
-/** `body` is the text colour of the body rows */
+/** `body` is the text color of the body rows */
 export type CardColors = InkColors & { body: string };
 
 /** SVG for the inside of a card whose outer box is (x, y, w, h). */

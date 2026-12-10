@@ -16,7 +16,7 @@
  * `participant a, b, c` fixes the order in one line. Arrows: `->`
  * solid, `-->` dashed reply, `..>` dotted, `=>` thick. `a -> a` loops back.
  * A message takes edge props at its end: `a -> b: ok [green, stroke-width: 2,
- * style: dotted, head: open]`. Header props: `lifeline: <colour>`,
+ * style: dotted, head: open]`. Header props: `lifeline: <color>`,
  * `lifeline-style: dashed|dotted|solid`, and the frame's `edge-color` /
  * `edge-width` for every message.
  *
@@ -405,7 +405,7 @@ export const sequenceKind: PanelKind<Seq> = {
   options: { numbered: 'flag', lifeline: 'color', 'lifeline-style': ['dashed', 'dotted', 'solid'] },
   help: {
     numbered: 'number every message',
-    lifeline: 'colour of the lifelines',
+    lifeline: 'color of the lifelines',
     'lifeline-style': 'line style of the lifelines',
   },
   parts: seqParts,

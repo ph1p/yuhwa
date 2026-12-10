@@ -239,7 +239,7 @@ const OTHERS = Object.fromEntries(
 /** a block line of any type or another name for one, to warn about */
 const ANY_HEAD = headRe([...new Set(TYPES.flatMap((t) => BLOCKS[t].flatMap((b) => [b.key, ...b.others])))]);
 
-/** the block a line opens for this type, with its colour group and hint text */
+/** the block a line opens for this type, with its color group and hint text */
 export function readHead(
   core: string,
   type: CanvasType,

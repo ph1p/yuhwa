@@ -123,7 +123,7 @@ test('mount renders into an element, update re-renders in place, destroy empties
   assert.equal(el.innerHTML, '', 'a destroyed mount stays empty');
 });
 
-test('mount follows the colour scheme only for no theme or auto, and looks for fonts when the theme font changes', async (t) => {
+test('mount follows the color scheme only for no theme or auto, and looks for fonts when the theme font changes', async (t) => {
   const { mount } = await import('../src/browser.ts');
   const listeners = new Set<unknown>();
   const media = {

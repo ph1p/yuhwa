@@ -58,7 +58,7 @@ export const geometry: (t: Timing, ctx: PanelCtx) => Geometry = perPass(function
   return { fs, nameW, stepW, waveH, pitch, top, ys, seps, w: nameW + steps * stepW, h: y };
 });
 
-/** the lane's line colour: its own tone, else the theme accent */
+/** the lane's line color: its own tone, else the theme accent */
 const laneInk = (l: Lane, T: Theme) => inkColor(l.tone, T, T.accent);
 
 /** marker `at` dragged `dx` pixels, snapped to a whole step inside the wave */

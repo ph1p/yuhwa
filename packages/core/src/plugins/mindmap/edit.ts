@@ -123,8 +123,8 @@ function setField(body: string[], n: MNode, key: string, value: string | null): 
 
 /**
  * One edit to the map body:
- * - a node: its text and props tail (shape, text colour, font size and
- *   weight, colour); up and down swap it with a sibling, remove drops it,
+ * - a node: its text and props tail (shape, text color, font size and
+ *   weight, color); up and down swap it with a sibling, remove drops it,
  *   each with its subtree; add gives it a last child;
  * - `add` with no part: a new branch under the root (a root in an empty map).
  */

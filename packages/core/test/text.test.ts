@@ -5,7 +5,7 @@ import { layout, parse, render } from '../src/index.ts';
 import { approxMeasure, FALLBACK_SLACK, startMeasure } from '../src/core/measure.ts';
 import { getTheme } from '../src/core/theme.ts';
 
-test('parseSpanStyle reads keys, bare colours and flags', () => {
+test('parseSpanStyle reads keys, bare colors and flags', () => {
   assert.deepEqual(parseSpanStyle('color: red, font-size: 18, font-weight: 700, italic'), {
     color: 'red',
     size: 18,
@@ -20,7 +20,7 @@ test('parseSpanStyle reads keys, bare colours and flags', () => {
   assert.deepEqual(parseSpanStyle('font-size: 18px'), { size: 18 });
 });
 
-test('keyed spans parse; a colour span keeps later bars', () => {
+test('keyed spans parse; a color span keeps later bars', () => {
   const [s] = parseInline('{font-size: 18, red | big}');
   assert.equal(s.text, 'big');
   assert.equal(s.size, 18);

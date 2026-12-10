@@ -264,7 +264,7 @@ export interface Mounted {
   readonly result: Result;
   /** re-renders with new source, and options merged over the ones given before */
   update(source: string, opts?: MountOptions): Result;
-  /** empties the element and stops following fonts and the colour scheme */
+  /** empties the element and stops following fonts and the color scheme */
   destroy(): void;
 }
 

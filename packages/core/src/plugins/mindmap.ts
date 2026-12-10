@@ -15,8 +15,8 @@
  *
  * Indentation is the tree: the first line is the root, each deeper line a
  * child of the last shallower one. `- ` and `* ` bullets are optional, so a
- * Markdown outline pastes as is. A trailing `[color]` colours a node and its
- * subtree; branches without one take the next series colour. A
+ * Markdown outline pastes as is. A trailing `[color]` colors a node and its
+ * subtree; branches without one take the next series color. A
  * trailing `[shape: box | pill | plain | circle]` overrides the node's look,
  * and `text-color`, `font-size` and `font-weight` style its text.
  * A bracket with any other key (`See RFC [draft]`) stays part of the text.
@@ -374,7 +374,7 @@ export const mindmapKind: PanelKind<MNode | null> = {
   options: { sides: LAYOUTS, colors: ['branches', 'mono'] },
   help: {
     sides: 'where branches grow: both sides (default), vertical, one side, or radial rings',
-    colors: 'branches: a series colour per branch (default); mono: none',
+    colors: 'branches: a series color per branch (default); mono: none',
   },
   parse: parseMindmap,
   measure(root, ctx) {

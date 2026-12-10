@@ -109,8 +109,8 @@ const newTask = (j: Journey) =>
 
 /**
  * One edit to the journey body:
- * - `set` on a task: its label, score (1 to 5), actors or colour; on a
- *   section: its name or colour. Every edit is read back and refused when
+ * - `set` on a task: its label, score (1 to 5), actors or color; on a
+ *   section: its name or color. Every edit is read back and refused when
  *   the line would mean something else.
  * - `up` / `down` move a task past the task or section line next to it, so
  *   it can change sections, and a section with its tasks past the next one.

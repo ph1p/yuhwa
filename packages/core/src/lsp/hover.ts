@@ -1,10 +1,11 @@
 /** Hover: what a name, prop, setting, arrow or style span is. */
-import { serializeProps, PANELS, KNOWN_SETTINGS, SETTING_HELP, PANEL_PROPS } from '../index.ts';
+import { serializeProps, PANELS, KNOWN_SETTINGS, SETTING_HELP, PANEL_PROPS, THEME_KEYS } from '../index.ts';
 import type { Hover, Position } from 'vscode-languageserver-types';
+import { isThemeColorLine } from '../core/theme.ts';
 import { SPAN_KEYS } from '../core/inline.ts';
 import { arrowInfo } from '../core/lex.ts';
-import { type Analysis, ALL_PROPS, declAbove, occAt, range, tokAt } from './analysis.ts';
-import { propInfo, settingValues, spanAt, statementKind } from './values.ts';
+import { type Analysis, ALL_PROPS, declAbove, inThemeBlock, occAt, range, tokAt } from './analysis.ts';
+import { COLOR_LINE_INFO, propInfo, settingValues, spanAt, statementKind } from './values.ts';
 
 export function hover(a: Analysis, p: Position): Hover | null {
   const d = a.diagram;
@@ -82,6 +83,16 @@ export function hover(a: Analysis, p: Position): Hover | null {
     const vs = settingValues(key, a.diagram);
     const help = SETTING_HELP[key] ? `\n\n${SETTING_HELP[key]}` : '';
     return md(`**setting** \`${key}\` · whole diagram${help}${vs.length ? `\n\none of: ${vs.join(', ')}` : ''}`, t);
+  }
+  if (t.kind === 'ident' && inThemeBlock(a, p.line)) {
+    // `color NAME: VALUE` and `key: value` in a theme body
+    if (isThemeColorLine(toks) && (t === toks[0] || t === toks[1])) {
+      return md(`**theme color** \`${toks[1].value}\`: ${COLOR_LINE_INFO}`, t);
+    }
+    const info = t === toks[0] && toks[1]?.value === ':' ? THEME_KEYS[t.value.toLowerCase()]?.info : undefined;
+    if (info) {
+      return md(`**theme key** \`${t.value}\`: ${info}`, t);
+    }
   }
   if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':') {
     const key = t.value.toLowerCase();

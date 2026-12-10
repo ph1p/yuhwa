@@ -338,8 +338,8 @@ export function setSetting(source: string, key: string, value: string | null): s
 }
 
 /**
- * Colour one part of a panel (a participant, message, event, bar, branch, …).
- * `tone` is a tone name or `#hex`; null removes the colour. Returns the source
+ * Color one part of a panel (a participant, message, event, bar, branch, …).
+ * `tone` is a tone name or `#hex`; null removes the color. Returns the source
  * unchanged when the panel or part cannot be edited in place.
  */
 export function setPartTone(
@@ -385,7 +385,7 @@ export function editPart(
 
 /**
  * A set value with brackets must read back as written: a trailing `[red]`
- * easily turns into the part's colour, and `[a [b]]` breaks a props tail.
+ * easily turns into the part's color, and `[a [b]]` breaks a props tail.
  * Other values may come back normalised (`1w` as `7d`), so only these are checked.
  */
 function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: string | undefined): boolean {

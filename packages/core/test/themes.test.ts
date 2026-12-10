@@ -88,7 +88,7 @@ test('a custom theme may override a built-in name', () => {
   assert.equal(t.dark, true, 'base defaults to the built-in of the same name');
 });
 
-test('theme definitions warn on unknown keys, colours and bases', () => {
+test('theme definitions warn on unknown keys, colors and bases', () => {
   const w = warnings('theme brand extends nightmid\n  backgroud: red\n  node-fill: bleu\n');
   assert.ok(
     w.some((m) => /Unknown theme key "backgroud".*background/.test(m)),
@@ -134,7 +134,7 @@ test('a theme takes its keys on indented lines, without braces', () => {
   assert.equal(parse('theme bare\n  radius: 0\n').themes?.bare.radius, '0');
   const w = warnings('theme brand\n  accent red\n  backgroud: red\n');
   assert.ok(
-    w.some((m) => m.startsWith('error: Expected "key: value" in theme brand')),
+    w.some((m) => m.startsWith('error: Expected "key: value" or "color NAME: VALUE" in theme brand')),
     w.join('\n'),
   );
   assert.ok(
@@ -225,7 +225,7 @@ test('font takes a fallback list; sans, serif and mono expand; a generic ending 
   assert.equal(fontStack('Inter, Fira Code').mono, false);
 });
 
-test('series sets the series colours in a theme; palette is no key', () => {
+test('series sets the series colors in a theme; palette is no key', () => {
   const pie = 'chart c {\n  type: pie\n  a: 1\n  b: 2\n  c: 3\n}\n';
   const red = ramp('red', 500)!;
   const orange = ramp('orange', 500)!;
@@ -236,7 +236,7 @@ test('series sets the series colours in a theme; palette is no key', () => {
   const old = render(`theme t extends paper [palette: red orange]\ntheme: t\n${pie}`);
   assert.match(old.diagnostics.map((d) => d.message).join(), /Unknown theme key "palette"/);
   assert.deepEqual(warnings('theme t [series: red bogus]\na -> b'), [
-    'warning: series takes colours such as blue, teal, #f59e0b, not "bogus"',
+    'warning: series takes colors such as blue, teal, #f59e0b, not "bogus"',
   ]);
   const custom = parse('theme t\n  series: red, orange\n').themes;
   assert.equal(themeKeys(getTheme('t', custom)).series, 'red, orange');
@@ -252,7 +252,7 @@ test('renderSides: the sides that render draws, parsed once; no dark for a theme
   assert.equal(renderSides(source, { theme: 'blueprint' }).dark, undefined);
 });
 
-test('series takes every colour name, the aliases too', () => {
+test('series takes every color name, the aliases too', () => {
   assert.deepEqual(warnings('theme t [series: violet rose sky emerald]\na -> b'), []);
 });
 
@@ -269,7 +269,117 @@ test('the dark theme of a pair can build on the light one', () => {
   assert.equal(night.darkSide, undefined);
 });
 
-test('series aliases draw their colour', () => {
+test('series aliases draw their color', () => {
   const { svg } = render('theme t [series: violet rose]\ntheme: t\nchart c {\n  type: pie\n  a: 1\n  b: 2\n}\n');
   assert.ok(svg.includes(ramp('violet', 500)!) && svg.includes(ramp('rose', 500)!));
+});
+
+const BRAND = 'theme brand extends paper\n  color brand: #f97316\n';
+
+test('a shade of a color name colors a node: [red-600], color: red-600', () => {
+  for (const src of ['a [red-600]\n', 'a [color: red-600]\n']) {
+    const { svg, diagnostics } = render(src);
+    assert.deepEqual(diagnostics, []);
+    assert.ok(svg.includes(ramp('red', 600)!), src);
+  }
+});
+
+test('color NAME: VALUE in a theme names a color of its own', () => {
+  const d = parse(`${BRAND}theme: brand\na [brand]\nb [color: brand]\nc [fill: brand-100]\n`);
+  assert.deepEqual(d.diagnostics, []);
+  assert.equal(d.themes?.brand['color brand'], '#f97316');
+  assert.equal(d.nodes.get('a')?.props.color, 'brand', '[brand] is the color, not a flag');
+  const palette = getTheme('brand', d.themes).palette!;
+  assert.equal(palette.brand.shades.length, 11);
+  assert.equal(palette.brand.shades[5], '#f97316', 'the color itself is the 500 shade');
+  const { svg, diagnostics } = render(`${BRAND}theme: brand\na [brand]\n`);
+  assert.deepEqual(diagnostics, []);
+  assert.ok(svg.includes(palette.brand.shades[3]), 'paper draws the border from shade 300');
+});
+
+test('a theme color can copy a ramp, list eleven shades or replace a built-in one', () => {
+  const shades = [
+    '#fff7ed',
+    '#ffedd5',
+    '#fed7aa',
+    '#fdba74',
+    '#fb923c',
+    '#f97316',
+    '#ea580c',
+    '#c2410c',
+    '#9a3412',
+    '#7c2d12',
+    '#431407',
+  ];
+  const src = `theme t extends paper\n  color ink: slate\n  color fire: ${shades.join(' ')}\n  color blue: #1d4ed8\ntheme: t\n`;
+  assert.deepEqual(parse(`${src}a\n`).diagnostics, []);
+  const palette = getTheme('t', parse(src).themes).palette!;
+  assert.equal(palette.ink.shades[5], ramp('slate', 500));
+  assert.deepEqual(palette.fire.shades, shades);
+  assert.equal(palette.blue.shades[5], '#1d4ed8');
+  assert.ok(render(`${src}a [stroke: blue]\n`).svg.includes('#1d4ed8'));
+});
+
+test('theme keys take a theme color, and it round-trips', () => {
+  const d = parse(`${BRAND}  accent: brand-600\n  series: brand, teal\ntheme: brand\na\n`);
+  assert.deepEqual(d.diagnostics, []);
+  const theme = getTheme('brand', d.themes);
+  assert.equal(theme.accent, theme.palette!.brand.shades[6]);
+  assert.equal(themeKeys(theme)['color brand'], '#f97316');
+});
+
+test('the dark side of a pair knows the colors of the light one', () => {
+  const d = parse(`${BRAND}theme: brand, midnight\na [brand]\n`);
+  const night = getTheme('brand, midnight', d.themes).darkSide!;
+  assert.ok(night.tone('brand'), 'midnight draws [brand] too');
+  assert.notEqual(night.tone('brand')!.fill, getTheme('brand', d.themes).tone('brand')!.fill);
+});
+
+test('a bad theme color warns', () => {
+  const has = (src: string, re: RegExp) =>
+    assert.ok(
+      warnings(src).some((m) => re.test(m)),
+      warnings(src).join('\n'),
+    );
+  has('theme t\n  color brand-600: red\n', /Unknown color "brand"/);
+  has('theme t\n  color red-650: #000\n', /650 is no shade level/);
+  has('theme t\n  color brand: nope\n', /color brand takes one color/);
+  has('theme t\n  accent: brnd\n', /Unknown color "brnd"/);
+  has('theme t\n  series: brand teal\n', /brand/);
+  assert.deepEqual(warnings(`${BRAND}  series: brand teal\n`), []);
+  has('a [bleu]\n', /bleu/);
+});
+
+test('color NAME-LEVEL sets one shade of a theme color or a built-in one', () => {
+  const src = `${BRAND}  color brand-700: #9a3412\n  color red-50: #fff0f0\ntheme: brand\n`;
+  const d = parse(`${src}a [brand]\n`);
+  assert.deepEqual(d.diagnostics, []);
+  const theme = getTheme('brand', d.themes);
+  assert.equal(theme.palette!.brand.shades[7], '#9a3412');
+  assert.equal(theme.palette!.brand.shades[5], '#f97316', 'the other shades stay');
+  assert.equal(theme.palette!.red.shades[0], '#fff0f0');
+  assert.equal(theme.palette!.red.shades[5], ramp('red', 500));
+  assert.equal(themeKeys(theme)['color brand-700'], '#9a3412');
+  assert.ok(render(`${src}a [fill: red-50]\n`).svg.includes('#fff0f0'));
+  const has = (text: string, re: RegExp) =>
+    assert.ok(
+      warnings(text).some((m) => re.test(m)),
+      warnings(text).join('\n'),
+    );
+  has('theme t\n  color nope-700: #000\n', /Unknown color "nope"/);
+  has(`${BRAND}  color brand-700: nope\n`, /takes one color/);
+});
+
+test('a fill of its own keeps the text readable', () => {
+  const textOf = (theme: string, props: string) =>
+    render(`theme: ${theme}\na [${props}]\n`).svg.match(/<text[^>]*fill="([^"]+)"/)![1];
+  const dark = (hex: string) => parseInt(hex.slice(1, 3), 16) < 100;
+  assert.ok(dark(textOf('midnight', 'fill: amber-200')), 'light fill, dark theme: dark text');
+  assert.ok(dark(textOf('midnight', 'blue, fill: amber-100')), 'a tone keeps its hue but reads');
+  assert.ok(!dark(textOf('paper', 'fill: #111111')), 'dark fill, light theme: light text');
+  assert.equal(textOf('midnight', 'fill: amber-200, text-color: #ffffff'), '#ffffff', 'text-color wins');
+  const label = render('theme: midnight\na -> b: hi [label-fill: amber-100]\n').svg.match(
+    /fill="(#[0-9a-f]{6})"[^>]*>(?:<tspan[^>]*>)?hi</,
+  )![1];
+  assert.ok(dark(label), 'an edge label on a light label-fill reads too');
 });

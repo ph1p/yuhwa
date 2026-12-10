@@ -11,6 +11,17 @@ import { PANELS } from './registry.ts';
 import { PANEL_PROPS } from './lint.ts';
 import { parseLayoutLine } from './statements.ts';
 import { type Ctx, type Parser, declIndent, defineTheme, themeProp } from './state.ts';
+import {
+  COLOR_NAME_RE,
+  colorShadeKey,
+  isColor,
+  isNamedColor,
+  isTone,
+  paletteShades,
+  themeColorNames,
+} from './theme.ts';
+import { SHAPE_KINDS } from './extend.ts';
+import { CURVES } from './settings.ts';
 
 /** a line inside an open body, panel or layout block; false when the top block is none of them */
 export function blockLine(p: Parser, top: Ctx | undefined, raw: string, li: number): boolean {
@@ -146,6 +157,53 @@ export function closeBlock(p: Parser, li: number): void {
     }
   }
   p.lastDecl = null;
+}
+
+/**
+ * `  color brand: #f97316` under a theme: a color name for `[brand]`,
+ * `fill: brand-200` and the theme's own keys. The value is one color (its
+ * shade 500), a color name to copy, or eleven colors from 50 to 950.
+ */
+export function themeColorStmt(p: Parser, t: Tok[], raw: string, li: number, codeEnd: number): void {
+  const name = t[1]?.kind === 'ident' ? t[1].value : '';
+  const value = raw.slice(t[2].end, codeEnd).trim();
+  const props = p.lastDecl!.targets[0].props;
+  const variable = value.includes('$');
+  const shadeKey = colorShadeKey(`color ${name}`);
+  if (shadeKey) {
+    // `color brand-700: #9a3412` sets one shade of a color the theme names or a built-in one
+    const names = themeColorNames(p.d.themes);
+    if (!isTone(shadeKey.name) && !names.has(shadeKey.name) && !(`color ${shadeKey.name}` in props)) {
+      p.warn(li, `Unknown color "${shadeKey.name}": define it first with color ${shadeKey.name}: …`);
+    } else if (!variable && !isColor(value) && !isNamedColor(value, names)) {
+      p.warn(li, `color ${name} takes one color: #9a3412, orange-700`);
+    }
+    props[`color ${name}`] = value;
+    return;
+  }
+  if (!COLOR_NAME_RE.test(name)) {
+    const level = name.match(/-(\d+)$/)?.[1];
+    return p.warn(
+      li,
+      level
+        ? `${level} is no shade level: the levels are 50, 100 … 900, 950`
+        : `color takes a lowercase name, e.g. color brand: #f97316`,
+      'error',
+    );
+  }
+  if (SHAPE_KINDS.has(name) || CURVES.has(name)) {
+    return p.warn(
+      li,
+      `"${name}" is a ${SHAPE_KINDS.has(name) ? 'shape' : 'curve'}: [${name}] would not read as a color, pick another name`,
+    );
+  }
+  if (!value || (!variable && !paletteShades(value) && !isNamedColor(value, themeColorNames(p.d.themes)))) {
+    p.warn(
+      li,
+      `color ${name} takes one color (#f97316, orange-600), a color name to copy (orange) or eleven colors from 50 to 950`,
+    );
+  }
+  props[`color ${name}`] = value;
 }
 
 /**
