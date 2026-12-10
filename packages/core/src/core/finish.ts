@@ -4,7 +4,7 @@
  */
 import { lint, didYouMean } from './lint.ts';
 import { collecting } from './guard.ts';
-import { bool, themeNames, themePair } from './theme.ts';
+import { THEMES, bool, themeNames, themePair } from './theme.ts';
 import { effectiveProps, isLane } from './style.ts';
 import type { PanelDecl } from './types.ts';
 import { PANELS, TRANSFORMS } from './registry.ts';
@@ -62,6 +62,19 @@ function checkThemes(p: Parser): void {
     if (base && base !== name && !names.includes(base)) {
       p.warn(li, `Unknown base theme "${base}"${didYouMean(base, names)}`);
     }
+    // `theme a extends b`, `theme b extends a`: the loop would start from paper
+    const chain = [name];
+    for (let next = base; next && p.d.themes![next]; next = p.d.themes![next].base) {
+      // `theme midnight extends midnight` tweaks the built-in midnight
+      if (next === chain[chain.length - 1] && THEMES[next]) {
+        break;
+      }
+      if (chain.includes(next)) {
+        p.warn(li, `Theme "${name}" extends itself: ${[...chain, next].join(' extends ')}`);
+        break;
+      }
+      chain.push(next);
+    }
   }
   const theme = p.d.settings.theme;
   if (p.themeLine === undefined || !theme || theme.includes('$')) {
@@ -82,12 +95,17 @@ function checkThemes(p: Parser): void {
 /** every `.class` used, once per line */
 function checkClasses(p: Parser): void {
   const seen = new Set<string>();
-  for (const [c, line] of p.classUses) {
-    if (p.d.classes[c] || seen.has(`${line}.${c}`)) {
+  for (const [c, line, builder] of p.classUses) {
+    if ((p.d.classes[c] && !builder) || seen.has(`${line}.${c}`)) {
       continue;
     }
     seen.add(`${line}.${c}`);
-    p.warn(line, `Unknown class ".${c}"`);
+    p.warn(
+      line,
+      p.d.classes[c]
+        ? `.${builder} extends .${c}, which is defined further down: a class builds on the classes above it`
+        : `Unknown class ".${c}"${didYouMean(c, Object.keys(p.d.classes))}`,
+    );
   }
 }
 

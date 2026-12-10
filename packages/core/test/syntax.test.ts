@@ -359,17 +359,16 @@ test('.a .b without extends is an error', () => {
   assert.match(d.diagnostics[0].message, /Write \.primary extends \.svc \[\.\.\.\]/);
 });
 
-test('the 1.x prop names are unknown props', () => {
+test('the 1.x prop names point to their 2.0 name', () => {
   const d = parse('a [text: red, border: 2]\nb\na -> b: x [width: 3, label-bg: white]\n');
-  const hints = d.diagnostics.map((x) => x.message);
-  assert.equal(hints.length, 4, hints.join('\n'));
-  assert.ok(
-    hints.every((m) => m.startsWith('Unknown')),
-    hints.join('\n'),
-  );
-  assert.ok(
-    hints.some((m) => /label-bg/.test(m) && /label-fill/.test(m)),
-    hints.join('\n'),
+  assert.deepEqual(
+    d.diagnostics.map((x) => x.message),
+    [
+      '"text" is now "text-color": write [text-color: red]',
+      '"border" is now "stroke-width": write [stroke-width: 2]',
+      '"width" is now "stroke-width": write [stroke-width: 3]',
+      '"label-bg" is now "label-fill": write [label-fill: white]',
+    ],
   );
 });
 

@@ -14,7 +14,7 @@ import { blockLine, closeBlock, closeUnclosed, layoutStmt, panelStmt, themeStmt 
 import { SCOPE, componentLine, defBodyLine, substitute } from './components.ts';
 import { classStmt, edgeStmt, groupStmt, nodeStmt, settingStmt } from './declare.ts';
 import { finish } from './finish.ts';
-import { HASH_COMMENT, foreignHint, unknownPanelHint } from './foreign.ts';
+import { HASH_COMMENT, PANEL_ALIASES, foreignHint, unknownPanelHint } from './foreign.ts';
 import { applyGlobals, exportStmt, importStmt, loadGlobals, useThemeFile } from './imports.ts';
 import { type ParseOptions, type Parser, THEME_KEY_NAMES, declIndent, emptyDiagram } from './state.ts';
 
@@ -170,6 +170,12 @@ function statement(p: Parser, raw: string, li: number): void {
     head !== 'group' &&
     head !== 'layout'
   ) {
+    const alias = PANEL_ALIASES.get(head);
+    if (alias && !alias.line) {
+      // `treeview t {`: read the body as the panel it names, so its lines do not spill into the diagram
+      p.warn(li, unknownPanelHint(t), 'error');
+      return panelStmt(p, [{ ...t[0], value: alias.kind }, ...t.slice(1)], li);
+    }
     p.warn(li, unknownPanelHint(t));
   }
 

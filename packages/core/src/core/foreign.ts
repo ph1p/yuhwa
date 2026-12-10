@@ -98,10 +98,9 @@ function mermaidShapes(t: Tok[], raw: string): string | undefined {
 /** `gantt g {`: looks like a panel of a kind nobody registered */
 export function unknownPanelHint(t: Tok[]): string {
   const alias = PANEL_ALIASES.get(t[0].value);
-  return (
-    `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind${PANELS.size ? ` (${[...PANELS.keys()].join(', ')})` : ': none is registered'}` +
-    (alias
-      ? `: write "${alias.kind} ${t[1].value} {"${alias.line ? ` with "${alias.line}" as its first line` : ''}`
-      : '')
-  );
+  if (alias) {
+    // `treeview t {`: another name for a panel kind
+    return `"${t[0].value}" is not a panel kind: write "${alias.kind} ${t[1].value} {"${alias.line ? ` with "${alias.line}" as its first line` : ''}`;
+  }
+  return `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind${PANELS.size ? ` (${[...PANELS.keys()].join(', ')})` : ': none is registered'}`;
 }

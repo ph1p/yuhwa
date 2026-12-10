@@ -68,7 +68,14 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
       return;
     }
     if (indent <= rootIndent) {
-      warn(i, `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`);
+      // `layout: both` read as the root: the 1.x name of the `sides` setting
+      const setting = /^layout:\s*(\S+)$/.exec(root.text);
+      warn(
+        i,
+        setting
+          ? `mindmap: "layout" is now "sides": write sides: ${setting[1]}`
+          : `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`,
+      );
       indent = rootIndent + 1;
     }
     tree.parent(indent)!.children.push(node);

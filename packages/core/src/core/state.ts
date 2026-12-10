@@ -70,7 +70,8 @@ export interface Parser {
   exported: Map<string, number>;
   hasExport: boolean;
   /** every `.class` written on a node, edge or group, with its line: checked once all classes are known */
-  classUses: [string, number][];
+  /** each class a line names, and for `.a extends .b` the class built on it */
+  classUses: [string, number, string?][];
   /** the line of the `theme:` setting, checked once every theme is known */
   themeLine?: number;
   /** theme name → the line of its definition in this file */
@@ -164,6 +165,10 @@ export function themeProp(p: Parser, props: Props, key: string, value: string, l
       `A theme no longer names its ${key} side: the diagram picks the pair, e.g. theme: brand, ${key === 'dark' ? value : 'brand-night'}`,
     );
   }
+  if (key === 'base') {
+    // 1.x named the base theme in the body
+    return p.warn(li, `Unknown theme key "base": a theme names its base with extends, theme NAME extends ${value}`);
+  }
   if (key === 'mode' && !value.includes('$') && !THEME_KEYS.mode.values!.includes(value)) {
     p.warn(li, `Unknown mode "${value}" (use light or dark)`);
   }
@@ -184,6 +189,9 @@ export function themeProp(p: Parser, props: Props, key: string, value: string, l
     !isColor(value)
   ) {
     p.warn(li, `Unknown color "${value}" for ${key}${didYouMean(value, TONES)}`);
+  }
+  if (THEME_KEYS[key].kind === 'number' && !value.includes('$') && !(parseFloat(value) >= 0)) {
+    p.warn(li, `${key} takes a number of 0 or more, got "${value}"`);
   }
   if (THEME_KEYS[key].kind === 'tone' && !value.includes('$') && !toneSlots(value, toneSlotCount(key))) {
     p.warn(

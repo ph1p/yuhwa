@@ -74,7 +74,15 @@ export function parseEdgeStatement(
       }
       const own = !n.ref || n.implicit;
       if (t[k]?.kind === 'props') {
-        addNodeProps(n, nodeProps(t[k], id, li, warn), li);
+        const props = nodeProps(t[k], id, li, warn);
+        // `a -> b [width: 3]`: the 1.x edge width now sizes node b
+        if (target && parseFloat(props.width) < 20) {
+          warn(
+            li,
+            `[width: ${props.width}] sizes node "${id}". For the edge line write: ... -> ${id}: [stroke-width: ${props.width}]`,
+          );
+        }
+        addNodeProps(n, props, li);
         if (own) {
           n.ref = { line: li, props: [t[k].start, t[k].end], insertAt: t[k].start };
         }
@@ -104,7 +112,14 @@ export function parseEdgeStatement(
     const arrow = t[k++].value;
     const targets = readNodes(true);
     if (!targets.length) {
-      warn(li, `Edge "${arrow}" needs a target node`, 'error');
+      // `a ==> b`: the 1.x thick arrow lexes as `==` then `>`
+      warn(
+        li,
+        arrow === '==' && t[k]?.value.startsWith('>')
+          ? 'The thick arrow is now "=>": write a => b'
+          : `Edge "${arrow}" needs a target node`,
+        'error',
+      );
       return;
     }
     segs.push({ from: sources, to: targets, arrow });

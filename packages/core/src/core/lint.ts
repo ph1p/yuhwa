@@ -12,6 +12,7 @@ import { parsePadding } from './style.ts';
 import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
 import { LINE_STYLES, effectiveProps } from './style.ts';
 import { table } from './guard.ts';
+import { SPAN_KEYS, isColorName, parseSpanStyle } from './inline.ts';
 import { SIDES as BOX_SIDES } from './route/geometry.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
@@ -183,6 +184,19 @@ export const BOOLS: string[] = [
   'lane',
 ];
 /** the largest size, coordinate or offset a diagram takes: past it, layout math overflows to Infinity */
+/** 1.x prop names, and the name 2.0 reads instead (see guide/migrate.md) */
+const RENAMED_PROPS: Record<string, string> = {
+  text: 'text-color',
+  'label-color': 'text-color',
+  'label-bg': 'label-fill',
+  'border-style': 'style',
+  border: 'stroke-width',
+  animate: 'flow',
+  'from-side': 'exit',
+  'to-side': 'enter',
+  tone: 'color',
+};
+
 export const MAX_NUMBER = 100_000;
 /** a finite number no further than MAX_NUMBER from 0 */
 export const inRange = (v: number): boolean => Number.isFinite(v) && Math.abs(v) <= MAX_NUMBER;
@@ -252,6 +266,12 @@ function checkProps(
       if (v === 'true' && SHAPE_ALIASES[k.toLowerCase()]) {
         // `[db]`: another tool's name for a shape
         warn(line, `Unknown ${what} prop "${k}": write [${SHAPE_ALIASES[k.toLowerCase()]}]`);
+        continue;
+      }
+      // `[label-color: red]`, an edge's `[width: 2]`: a 1.x name
+      const renamed = RENAMED_PROPS[k] ?? (what === 'edge' && k === 'width' ? 'stroke-width' : undefined);
+      if (renamed) {
+        warn(line, `"${k}" is now "${renamed}": write [${v === 'true' ? renamed : `${renamed}: ${v}`}]`);
         continue;
       }
       // `a -> b [dashed]` styles node b: say where edge props go
@@ -487,6 +507,26 @@ function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => voi
   }
 }
 
+/** 1.x span forms in a label, and the 2.0 form to write instead (see guide/migrate.md) */
+function checkSpans(label: string | undefined, line: number, warn: (line: number, message: string) => void): void {
+  if (!label) {
+    return;
+  }
+  for (const [, color, text] of label.matchAll(/\{(#?[\w-]+):\s*([^{}|\n]+)\}/g)) {
+    if (isColorName(color)) {
+      warn(line, `Spans put the style before a bar: write {${color} | ${text.trim()}}`);
+    }
+  }
+  for (const [, style] of label.matchAll(/\{([^{}|\n]+?)\s?\|[^{}\n]*\}/g)) {
+    if (!parseSpanStyle(style)) {
+      warn(line, `Unknown span style "${style.trim()}": span keys are ${Object.keys(SPAN_KEYS).join(', ')}`);
+    }
+  }
+  for (const [, color, text] of label.matchAll(/\[\[(?:([^[\]:]+):\s*)?([^[\]]+)\]\]/g)) {
+    warn(line, `Chips are spans now: write {chip${color ? `, ${color.trim()}` : ''} | ${text.trim()}}`);
+  }
+}
+
 /** the panel kind of a name, for its header options and where each applies */
 export type PanelKinds = (kind: string) => Pick<PanelKind, 'options' | 'applies'> | undefined;
 
@@ -497,6 +537,7 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
     if (n.ref) {
       const lines = { ...n.propAt, ...n.ref.propLines };
       checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, lines);
+      checkSpans(n.label, n.ref.line, warn);
     }
   }
   checkPlacement(d, warn);
@@ -512,10 +553,12 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
     }
     seen.add(line);
     checkProps(e.props, EDGE_PROPS, 'edge', line, warn, e.ref.propLines);
+    checkSpans(e.label, line, warn);
   }
   for (const g of d.groups.values()) {
     if (g.ref) {
       checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, g.ref.propLines);
+      checkSpans(g.label, g.ref.line, warn);
     }
   }
   checkNodeTypos(d, warn);

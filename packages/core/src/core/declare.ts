@@ -9,6 +9,9 @@ import { parseEdgeStatement } from './statements.ts';
 import { type Ctx, type Parser, currentGroup, declIndent, relabel, themeProp, touchNode, useClass } from './state.ts';
 import { THEME_KEYS, isSettingThemeKey, themePair } from './theme.ts';
 
+/** 1.x arrows and what 2.0 writes instead */
+const OLD_ARROWS: Record<string, string> = { '..': 'a -- b [dotted]', '-': 'a -- b' };
+
 /** prop names that, written alone at the top level, are a misplaced prop rather than a node id */
 const PROP_NAMES: Set<string> = new Set([...NODE_PROPS, ...EDGE_PROPS]);
 const LABEL_WORDS: Set<string> = new Set(['label', 'name', 'title']);
@@ -95,7 +98,8 @@ export function classStmt(p: Parser, t: Tok[], raw: string, li: number): void {
   const base: Props = {};
   for (const x of bases) {
     if (!classes[x.value]) {
-      p.warn(li, `Unknown class ".${x.value}"${didYouMean(x.value, Object.keys(classes))}`);
+      // reported once the file is read: unknown, or defined further down
+      p.classUses.push([x.value, li, t[0].value]);
     } else {
       Object.assign(base, classes[x.value]);
     }
@@ -292,7 +296,9 @@ export function nodeStmt(p: Parser, t: Tok[], raw: string, li: number): void {
       break;
     }
     if (tk.kind !== 'ident') {
-      p.warn(li, `Unexpected "${tk.value}"`, 'error');
+      // `a .. b`, `a - b`: 1.x arrows
+      const arrow = OLD_ARROWS[tk.value];
+      p.warn(li, arrow ? `"${tk.value}" is no arrow: write ${arrow}` : `Unexpected "${tk.value}"`, 'error');
       break;
     }
     sep = false;

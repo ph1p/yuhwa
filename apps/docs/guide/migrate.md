@@ -44,25 +44,25 @@ The [language server](./lsp) shows the same messages in your editor.
 
 ## Props
 
-| 1.x                              | 2.0                               | why                               |
-| -------------------------------- | --------------------------------- | --------------------------------- |
-| `group g [fill: x, stroke: y] {` | prop lines at the top of the body | long `[ ]` lists are hard to read |
-| `text: #hex` (prop)              | `text-color: #hex`                | `text` was also a shape           |
-| `shape: text`                    | `shape: plain`                    | same                              |
-| `label-color`                    | `text-color`                      | one name per thing                |
-| `label-bg`                       | `label-fill`                      | `fill` is a background            |
-| `width` (edge line)              | `stroke-width`                    | same word as node borders         |
-| `border-style`                   | `style`                           | same as edges                     |
-| `border`                         | `stroke-width`                    | one name per thing                |
-| `animate`                        | `flow`                            | one name per thing                |
-| `from-side`, `to-side`           | `exit`, `enter`                   | one name per thing                |
-| `stickman`                       | `actor`                           | one name per thing                |
-| `shape: db`, `[rect]` …          | `shape: cylinder`, `[box]` …      | one name per shape                |
-| `tone`                           | `color`                           | one name per thing                |
-| `direction: LR`, `TB` …          | `right`, `down` …                 | one name per thing                |
-| `lanes: on`                      | `lanes: true`                     | flags are `true` and `false`      |
-| `font: "Lora, serif"` on a line  | `font: Lora, serif`               | quotes only inside `[ ]`          |
-| `def f(lang = Go)`               | `def f(lang: Go)`                 | same as a named argument          |
+| 1.x                                 | 2.0                               | why                                                      |
+| ----------------------------------- | --------------------------------- | -------------------------------------------------------- |
+| `group g [fill: x, stroke: y, …] {` | prop lines at the top of the body | short `[ ]` still works; long lists read better as lines |
+| `text: #hex` (prop)                 | `text-color: #hex`                | `text` was also a shape                                  |
+| `shape: text`                       | `shape: plain`                    | same                                                     |
+| `label-color`                       | `text-color`                      | one name per thing                                       |
+| `label-bg`                          | `label-fill`                      | `fill` is a background                                   |
+| `width` (edge line)                 | `stroke-width`                    | same word as node borders                                |
+| `border-style`                      | `style`                           | same as edges                                            |
+| `border`                            | `stroke-width`                    | one name per thing                                       |
+| `animate`                           | `flow`                            | one name per thing                                       |
+| `from-side`, `to-side`              | `exit`, `enter`                   | one name per thing                                       |
+| `stickman`                          | `actor`                           | one name per thing                                       |
+| `shape: db`, `[rect]` …             | `shape: cylinder`, `[box]` …      | one name per shape                                       |
+| `tone`                              | `color`                           | one name per thing                                       |
+| `direction: LR`, `TB` …             | `right`, `down` …                 | one name per thing                                       |
+| `lanes: on`                         | `lanes: true`                     | flags are `true` and `false`                             |
+| `font: "Lora, serif"` on a line     | `font: Lora, serif`               | quotes only inside `[ ]`                                 |
+| `def f(lang = Go)`                  | `def f(lang: Go)`                 | same as a named argument                                 |
 
 ## Text spans
 
