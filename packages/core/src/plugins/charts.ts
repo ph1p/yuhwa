@@ -9,7 +9,18 @@
  *   stat: 99.9% uptime | 42ms p95 KPI columns (value, then label)
  */
 import type { YuhwaPlugin, RowKind, RowPaint, Seg } from '../plugin.ts';
-import { esc, f, inkColor, parseInline, segsW, renderSegs, textEl, COLOR_TOKEN } from '../plugin.ts';
+import {
+  esc,
+  f,
+  inkColor,
+  parseInline,
+  segsW,
+  splitBars,
+  splitHead,
+  renderSegs,
+  textEl,
+  COLOR_TOKEN,
+} from '../plugin.ts';
 
 const nums = (s: string) =>
   s
@@ -178,13 +189,11 @@ const stat: RowKind<StatRow> = {
     if (!m) {
       return null;
     }
-    const items = m[2]
-      .split('|')
-      .map((s) => s.trim())
+    const items = splitBars(m[2])
       .filter(Boolean)
       .map((s) => {
-        const [v, ...rest] = s.split(/\s+/);
-        return { value: parseInline(v), label: parseInline(rest.join(' ')) };
+        const [value, label] = splitHead(s);
+        return { value: parseInline(value), label: parseInline(label) };
       });
     return { kind: 'stat', items, color: m[1] };
   },

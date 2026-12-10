@@ -1,16 +1,10 @@
 /**
  * A footer strip under the diagram, items spread edge to edge:
  *
- *   footer: **landfall** v2.4 | `eu-central-1` | updated {green: 2 min ago}
+ *   footer: **landfall** v2.4 | `eu-central-1` | updated {green | 2 min ago}
  */
 import type { Decoration, YuhwaPlugin, Measure } from '../plugin.ts';
-import { f, nodeInk, parseInline, segsW, tspans, approxMeasure } from '../plugin.ts';
-
-const split = (v: string) =>
-  v
-    .split('|')
-    .map((s) => s.trim())
-    .filter(Boolean);
+import { f, nodeInk, parseInline, segsW, splitBars, tspans, approxMeasure } from '../plugin.ts';
 
 /** item widths from the last measure, so render places them with the real metrics */
 const measured = new Map<string, number[]>();
@@ -24,7 +18,7 @@ const footerDec: Decoration = {
   name: 'footer',
   setting: 'footer',
   measure(v, theme, m) {
-    const items = split(v);
+    const items = splitBars(v).filter(Boolean);
     if (!items.length) {
       return null;
     }
@@ -38,7 +32,7 @@ const footerDec: Decoration = {
     return { bottom: fs * 2.8, w };
   },
   render(v, area, theme, { pad }) {
-    const items = split(v);
+    const items = splitBars(v).filter(Boolean);
     const fs = theme.fontSize * 0.82;
     const y = area.y + area.h * 0.55;
     const ink = nodeInk(theme);

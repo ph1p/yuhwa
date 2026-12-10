@@ -54,6 +54,8 @@ export {
   f,
   textEl,
   parseInline,
+  splitBars,
+  splitHead,
   renderSegs,
   segsW,
   sumW,

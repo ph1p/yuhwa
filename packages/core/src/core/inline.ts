@@ -181,6 +181,51 @@ export function parseInline(s: string): Seg[] {
 }
 
 /**
+ * Split `text` at each character `isSeparator` accepts, but only outside
+ * `{…}` spans and `code`, at most `limit` times. The pieces are not trimmed.
+ */
+function splitOutsideSpans(text: string, isSeparator: (char: string) => boolean, limit = Infinity): string[] {
+  const pieces: string[] = [];
+  let depth = 0;
+  let inCode = false;
+  let start = 0;
+  for (let index = 0; index < text.length && pieces.length < limit; index++) {
+    const char = text[index];
+    if (char === '`') {
+      inCode = !inCode;
+    } else if (inCode) {
+      continue;
+    } else if (char === '{') {
+      depth++;
+    } else if (char === '}') {
+      depth = Math.max(0, depth - 1);
+    } else if (!depth && isSeparator(char)) {
+      pieces.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  pieces.push(text.slice(start));
+  return pieces;
+}
+
+/**
+ * Split `a | b | c` into its trimmed items, keeping each span whole:
+ * the bar of `{#10b981 | 2 min ago}` or of `` `a|b` `` splits nothing.
+ */
+export function splitBars(text: string): string[] {
+  return splitOutsideSpans(text, (char) => char === '|').map((item) => item.trim());
+}
+
+/**
+ * Split off the first word, keeping a span whole: `{green | 99.9 %} uptime`
+ * gives `{green | 99.9 %}` and `uptime`.
+ */
+export function splitHead(text: string): [head: string, rest: string] {
+  const [head, rest = ''] = splitOutsideSpans(text.trim(), (char) => /\s/.test(char), 1);
+  return [head, rest.trim()];
+}
+
+/**
  * Split a paragraph at spaces for wrapping, keeping each markup span whole so a
  * `{red | two words}` never breaks across lines.
  */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { render, use, registry, portOn, SHAPES, type RowKind, type Box } from '../src/index.ts';
 import { approxMeasure } from '../src/core/measure.ts';
-import { parseInline, segsW } from '../src/core/inline.ts';
+import { parseInline, segsW, splitBars, splitHead } from '../src/core/inline.ts';
 import { getTheme } from '../src/core/theme.ts';
 
 const noNaN = (svg: string) => assert.ok(!/NaN|Infinity/.test(svg), 'svg has NaN or Infinity');
@@ -151,4 +151,16 @@ test('browser frame pill falls back to the node fill when the background is none
   assert.deepEqual(r.diagnostics, []);
   const pill = r.svg.match(/<g class="frame">.*?<rect [^>]*>/)![0];
   assert.doesNotMatch(pill, /<rect [^>]*fill="none"/);
+});
+
+test('bar lists keep spans and code whole', () => {
+  assert.deepEqual(splitBars('a | {#10b981 | 2 min ago} | `x|y` | '), ['a', '{#10b981 | 2 min ago}', '`x|y`', '']);
+  assert.deepEqual(splitHead(' {green | 99.9 %} up time '), ['{green | 99.9 %}', 'up time']);
+  assert.deepEqual(splitHead('41ms'), ['41ms', '']);
+  const { svg, diagnostics } = render(
+    'footer: v2 | updated {#10b981 | 2 min ago}\napi {\n  stat: {green | 99.9%} up | 41ms p95\n}',
+  );
+  assert.deepEqual(diagnostics, []);
+  assert.ok(!svg.includes('{#10b981'), 'span is drawn, not left as text');
+  assert.ok(!svg.includes('99.9%}'));
 });

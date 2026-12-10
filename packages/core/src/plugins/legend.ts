@@ -15,6 +15,7 @@ import {
   nodeInk,
   parseInline,
   segsW,
+  splitBars,
   tspans,
   resolveColor,
   effectiveProps,
@@ -32,9 +33,7 @@ interface Item {
 const ARROW = /^(<-->|<\.\.>|<->|<=>|-->|\.\.>|->|=>|--|==)$/;
 
 function items(v: string): Item[] {
-  return v
-    .split('|')
-    .map((s) => s.trim())
+  return splitBars(v)
     .filter(Boolean)
     .map((s) => {
       const [key, ...rest] = s.split(/\s+/);

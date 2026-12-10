@@ -6,7 +6,7 @@
  *   | api     | 42ms  |      numeric columns align right
  */
 import type { YuhwaPlugin, RowKind, Seg } from '../plugin.ts';
-import { f, parseInline, renderSegs, segsW, plain, sumW } from '../plugin.ts';
+import { f, parseInline, renderSegs, segsW, splitBars, plain, sumW } from '../plugin.ts';
 
 interface TableRow {
   kind: 'table';
@@ -27,7 +27,7 @@ function splitCells(line: string): string[] {
   if (t.endsWith('|')) {
     t = t.slice(0, -1);
   }
-  return t.split('|').map((c) => c.trim());
+  return splitBars(t);
 }
 
 const gapOf = (fs: number) => fs * 1.8;
