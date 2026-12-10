@@ -145,6 +145,9 @@ test('a theme takes its keys on indented lines, without braces', () => {
   const braced = parse('theme brand extends midnight {\n  accent: red\n}\n');
   assert.equal(braced.diagnostics[0].severity, 'error');
   assert.match(braced.diagnostics[0].message, /A theme takes no braces: theme brand extends midnight/);
+  // one error only: the theme is still read and its closing brace swallowed
+  assert.equal(braced.diagnostics.filter((x) => x.severity === 'error').length, 1);
+  assert.equal(braced.themes?.brand.accent, 'red');
 });
 
 test('an exported theme and node keep their indented keys', () => {

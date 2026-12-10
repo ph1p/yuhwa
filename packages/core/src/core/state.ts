@@ -90,7 +90,7 @@ export interface Parser {
   expanded: number;
   tooDeep: Set<string>;
   /** the last declaration, so indented `key: value` lines below it become its props */
-  lastDecl: { indent: number; targets: Target[]; theme?: string } | null;
+  lastDecl: { indent: number; targets: Target[]; theme?: string; braced?: boolean } | null;
   /** the indent of an `export …` line while it is read again without the keyword */
   exportIndent?: number;
   warn: Warn;

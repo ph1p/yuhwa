@@ -135,7 +135,9 @@ function layoutLine(p: Parser, raw: string, li: number): void {
 /** a line that is only "}" outside a verbatim block */
 export function closeBlock(p: Parser, li: number): void {
   if (!p.stack.length) {
-    p.warn(li, 'Unmatched "}"', 'error');
+    if (!p.lastDecl?.braced) {
+      p.warn(li, 'Unmatched "}"', 'error');
+    }
   } else {
     const top = p.stack.pop()!;
     const g = top.kind === 'group' ? p.d.groups.get(top.id!) : undefined;
@@ -169,19 +171,22 @@ export function themeStmt(p: Parser, t: Tok[], raw: string, li: number): void {
     }
     k++;
   }
-  if (t[k]?.value === '{') {
-    return p.warn(
+  // braces are an error, but the theme is still read and its closing `}` swallowed
+  const braced = t[k]?.value === '{';
+  if (braced) {
+    p.warn(
       li,
       `A theme takes no braces: theme ${t[1].value}${props.base ? ` extends ${props.base}` : ''}, then one key: value per indented line`,
       'error',
     );
+    k++;
   }
   if (k < t.length) {
     p.warn(li, `Unexpected "${t[k].value}" in theme ${t[1].value}`, 'error');
   }
   defineTheme(p, t[1].value, props, li);
   // indented `key: value` lines below add to it: defineTheme keeps this object
-  p.lastDecl = { indent: declIndent(p, raw), targets: [{ props }], theme: t[1].value };
+  p.lastDecl = { indent: declIndent(p, raw), targets: [{ props }], theme: t[1].value, braced };
 }
 
 /** sequence id "Title" {  — a panel drawn by a plugin; its props are the first lines of the body */
