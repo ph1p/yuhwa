@@ -3,6 +3,26 @@
 An agent can use the yuhwa CLI to learn the syntax, validate a draft and
 preview the result before rendering it.
 
+## Install
+
+Add the yuhwa skill to your agent (Claude Code, Codex, Cursor and others):
+
+::: code-group
+
+```sh [npm]
+npx skills add ph1p/yuhwa
+```
+
+```sh [pnpm]
+pnpm dlx skills add ph1p/yuhwa
+```
+
+:::
+
+The agent then loads it whenever a task asks for a diagram. Without skills,
+add the [rules snippet](#tell-your-agent) to your rules file. Both run the
+`yuhwa` CLI through `npx`, so there is nothing else to install.
+
 ## The loop
 
 1. `yuhwa guide` prints a compact language reference: statements, every prop,
@@ -69,14 +89,8 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 Agents with skills (Claude Code, Codex and others) load a skill only when a
 task needs it. The `yuhwa` package ships this skill in `skills/yuhwa/SKILL.md`.
 
-Install it with the [skills](https://github.com/vercel-labs/skills) CLI:
-
-```sh
-npx skills add ph1p/yuhwa
-pnpm dlx skills add ph1p/yuhwa
-```
-
-Or, with pnpm 12.11 or later, add `yuhwa` as a direct dependency and approve its
+[Install](#install) puts it in place with the
+[skills](https://github.com/vercel-labs/skills) CLI. Or, with pnpm 12.11 or later, add `yuhwa` as a direct dependency and approve its
 skills once. pnpm then links the skill into `.claude/skills`, `.cursor/skills`,
 `.agents/skills` and the other agent folders of the project, and keeps it in
 step with the installed version

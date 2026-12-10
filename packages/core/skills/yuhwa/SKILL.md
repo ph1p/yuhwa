@@ -3,6 +3,9 @@ name: yuhwa
 description: Draw diagrams (architecture, flows, sequences, timelines, charts, git history) as yuhwa text. Use when asked for a diagram or when editing ```yuhwa blocks or .yu files.
 ---
 
+Install: `npx skills add ph1p/yuhwa` or `pnpm dlx skills add ph1p/yuhwa`.
+No other setup: every command below runs the CLI through `npx`.
+
 1. Run `npx yuhwa guide` and read the whole reference. Its "Pick the
    construct" and "Recipes" sections map a request to a starting point.
 2. Write the diagram to a `.yu` file, or a ```yuhwa block in Markdown.
