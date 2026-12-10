@@ -29,7 +29,7 @@
  * ghost an evolve points at), `note<n>` and `force<n>`
  * (accelerators and deaccelerators, counted together). `size DX DY` makes the map larger.
  *
- * Header props: `grid: none` drops the stage lines, `x-label` / `y-label`
+ * Header props: `grid: hide` drops the stage lines, `x-label` / `y-label`
  * rename the axis titles (`none` hides one), `components: filled` fills the
  * dots.
  */
@@ -47,7 +47,7 @@ export const wardleyKind: PanelKind<Wardley> = {
   syntax:
     'wardley id "Title" { anchor User at 0.95 0.6; component Kettle at 0.4 0.35; User -> Kettle; evolve Kettle to 0.6 }',
   options: {
-    grid: ['show', 'none'],
+    grid: ['show', 'hide'],
     components: ['ring', 'filled'],
     'x-label': 'text',
     'y-label': 'text',

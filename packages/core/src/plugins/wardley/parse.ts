@@ -61,7 +61,7 @@ export interface Force extends Note {
   kind: 'accelerator' | 'deaccelerator';
 }
 
-/** what the header props set: `[grid: none, x-label: Maturity, y-label: none, components: filled]` */
+/** what the panel props set: `grid: hide`, `x-label: Maturity`, `y-label: none`, `components: filled` */
 export interface WStyle {
   /** the dashed lines between the stages */
   grid: boolean;
@@ -186,7 +186,7 @@ export function readStages(
 function readStyle(props: Props): WStyle {
   const label = (v: string | undefined, dflt: string) => (v === undefined ? dflt : v === 'none' ? '' : v);
   return {
-    grid: props.grid !== 'none',
+    grid: props.grid !== 'hide',
     xLabel: label(props['x-label'], 'Evolution'),
     yLabel: label(props['y-label'], 'Value chain'),
     filled: props.components === 'filled',

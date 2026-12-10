@@ -31,7 +31,7 @@
  * the bar look, `labels: bar` puts task names on the bars instead of a
  * column, `notes: length|dates|none` what a bar says, `density:
  * compact|normal|loose` the row height, `arrows: elbow|curved|hide` the
- * dependency lines, `rows: plain` drops the row stripes, `grid: none` the
+ * dependency lines, `rows: plain` drops the row stripes, `grid: hide` the
  * tick lines, `summary: auto|show|hide` the section bars, `weekends: show` shades
  * Saturdays and Sundays. An `active` task stripes the work still open.
  *

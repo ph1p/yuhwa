@@ -262,12 +262,12 @@ test('wardley: header props restyle the map', () => {
   assert.match(plain, />Value chain</);
   assert.match(plain, /stroke-dasharray="4 4"/);
   const svg = render(
-    'wardley m {\n  grid: none\n  x-label: Maturity\n  y-label: none\n  components: filled\n  component A at 0.5 0.5\n}\n',
+    'wardley m {\n  grid: hide\n  x-label: Maturity\n  y-label: none\n  components: filled\n  component A at 0.5 0.5\n}\n',
   ).svg;
   assert.match(svg, />Maturity</);
   assert.doesNotMatch(svg, />Value chain</);
   assert.doesNotMatch(svg, /stroke-dasharray="4 4"/);
-  assert.deepEqual(parse('wardley m {\n  grid: none\n  components: filled\n}\n').diagnostics, []);
+  assert.deepEqual(parse('wardley m {\n  grid: hide\n  components: filled\n}\n').diagnostics, []);
 });
 
 test('wardley: parts list components, links, notes, forces and annotations', () => {

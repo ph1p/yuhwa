@@ -64,7 +64,7 @@ in it that has no colour of its own.
 | `density`   | `compact`, `normal` or `loose` row height                     |
 | `arrows`    | `elbow` (default), `curved` or `hide` (links still draw)      |
 | `rows`      | `striped` (default) or `plain`                                |
-| `grid`      | `show` (default) or `none`: the tick lines                    |
+| `grid`      | `show` (default) or `hide`: the tick lines                    |
 | `summary`   | `auto` (default: 2+ tasks), `show` or `hide`: section bars    |
 | `weekends`  | `show` shades Saturdays and Sundays                           |
 

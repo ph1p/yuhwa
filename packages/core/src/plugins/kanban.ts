@@ -15,7 +15,7 @@
  * it and deeper lines under a card are its details. Card props: a color, `owner`,
  * `ticket`, `priority: low|medium|high`; any other `key: value` shows as a chip.
  * `limit: n` on a column is its WIP limit: the count turns red above it.
- * Header props: `cards: compact` shows card titles only, `counts: none` hides
+ * Header props: `cards: compact` shows card titles only, `counts: hide` hides
  * the count badges (a column over its limit still turns red).
  *
  * Parts: a column by its title in lower case with `-` for spaces when that is
@@ -320,7 +320,7 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const headH = fs * 2.4;
   const chipFs = fs * 0.76;
   const compact = ctx.props.cards === 'compact';
-  const counts = ctx.props.counts !== 'none';
+  const counts = ctx.props.counts !== 'hide';
   const chipW = (c: Card['chips'][number]) => measure(c.text, chipFs, 600, c.mono || theme.mono) + chipFs * 1.1;
   // card text is start-anchored: size the card for a fallback font too
   const textM = startMeasure(measure);
@@ -446,7 +446,7 @@ export const kanbanKind: PanelKind<Column[]> = {
     'a line at the outer indent is a column `Todo [color, limit: 3]`, an indented line `text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
   layoutParts: 'a column by its title (lower case, `-` for spaces), else `c<n>`, adds room before it',
   syntax: 'kanban id "Title" { Todo [gray]\n  Write docs [owner: ana] }',
-  options: { cards: ['full', 'compact'], counts: ['show', 'none'] },
+  options: { cards: ['full', 'compact'], counts: ['show', 'hide'] },
   help: {
     cards: 'full cards, or compact: titles only, no chips or details',
     counts: 'the card count (and WIP limit) badge on each column',

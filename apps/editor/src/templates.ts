@@ -184,7 +184,7 @@ gantt hiring "Hiring" {
   bars: thin
   labels: bar
   rows: plain
-  grid: none
+  grid: hide
   scale: week
   density: loose
 

@@ -150,7 +150,7 @@ test('gantt: grid, summary and density options', () => {
   assert.ok(h('density: compact') < h('density: normal'));
   assert.ok(h('density: normal') < h('density: loose'));
   const ticks = (opts: string) => (r(opts).svg.match(/<path d="M[\d.]+,[\d.]+V[\d.]+"/g) ?? []).length;
-  assert.ok(ticks('grid: none') < ticks('grid: show'));
+  assert.ok(ticks('grid: hide') < ticks('grid: show'));
   assert.ok(r('summary: hide').svg.length < r('summary: show').svg.length);
 });
 

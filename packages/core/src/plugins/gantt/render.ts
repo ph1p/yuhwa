@@ -196,7 +196,7 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
     // labels near the ends are pinned inside; those under the today tag drop out
     const lx = Math.max(box.x + G.labelW + lw / 2, Math.min(tx, plotR - lw / 2));
     const hidden = tag && lx + lw / 2 > tagX - fs * 0.4 && lx - lw / 2 < tagX + tagW + fs * 0.4;
-    if (P.grid !== 'none') {
+    if (P.grid !== 'hide') {
       out.push(
         `<path d="M${f(tx)},${f(box.y + G.axisH * 0.75)}V${f(bottom)}" stroke="${grid}" stroke-width="1" opacity="0.45"/>`,
       );

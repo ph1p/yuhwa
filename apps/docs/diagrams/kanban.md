@@ -23,12 +23,12 @@ deeper lines are the card's details. Card props: a colour, `owner`, `ticket`,
 | header prop      | result                                                        |
 | ---------------- | ------------------------------------------------------------- |
 | `cards: compact` | card titles only: no chips or details (`full` is the default) |
-| `counts: none`   | no count badges; a column over its WIP limit still turns red  |
+| `counts: hide`   | no count badges; a column over its WIP limit still turns red  |
 
 ```yuhwa
 kanban glance "At a glance" {
   cards: compact
-  counts: none
+  counts: hide
 
   Todo [#78716c]
     Write docs [owner: ana]

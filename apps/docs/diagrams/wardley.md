@@ -73,14 +73,14 @@ Header props change how the map looks:
 
 | prop         | values           | does                                             |
 | ------------ | ---------------- | ------------------------------------------------ |
-| `grid`       | `show`, `none`   | the dashed lines between the stages              |
+| `grid`       | `show`, `hide`   | the dashed lines between the stages              |
 | `components` | `ring`, `filled` | components as rings (default) or filled dots     |
 | `x-label`    | text, `none`     | the evolution axis title (default Evolution)     |
 | `y-label`    | text, `none`     | the value chain axis title (default Value chain) |
 
 ```yuhwa
 wardley ops "Platform" {
-  grid: none
+  grid: hide
   components: filled
   x-label: Maturity
   y-label: none

@@ -20,7 +20,7 @@ export const ganttKind: PanelKind<Gantt> = {
     notes: ['length', 'dates', 'none'],
     density: ['compact', 'normal', 'loose'],
     rows: ['striped', 'plain'],
-    grid: ['show', 'none'],
+    grid: ['show', 'hide'],
     summary: ['auto', 'show', 'hide'],
     weekends: ['hide', 'show'],
     arrows: ['elbow', 'curved', 'hide'],
