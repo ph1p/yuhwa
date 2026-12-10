@@ -110,7 +110,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   const blocks = new Map<string, TextBlock>();
   for (const n of d.nodes.values()) {
     const p = effectiveProps(d, n);
-    const style = resolveNodeStyle(d, n, p, theme);
+    const style = resolveNodeStyle(p, theme);
     const shape = normalizeShape(p.shape ?? defaultShape);
     const caps = p.caps !== undefined && p.caps !== 'false';
     const wrap = size(p['max-width'], size(d.settings.wrap, 0));

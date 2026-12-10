@@ -153,7 +153,7 @@ function restyle(d: Diagram, L: Layout, name: string | undefined, side: ColorSch
     return undefined;
   }
   const nodes = new Map(
-    [...L.nodes].map(([id, n]) => [id, { ...n, style: resolveNodeStyle(d, n.decl, effectiveProps(d, n.decl), theme) }]),
+    [...L.nodes].map(([id, n]) => [id, { ...n, style: resolveNodeStyle(effectiveProps(d, n.decl), theme) }]),
   );
   const groups = L.groups.map((g) => ({
     ...g,
@@ -183,7 +183,7 @@ function renderBothSides(
   format: Result['format'],
   opts: Options,
 ): Result {
-  const idPrefix = `yuhwa-${hash(source + 'auto')}`;
+  const idPrefix = `yuhwa-${hash(source + ':pair')}`;
   const lightOpts: Options = { idPrefix, ...opts, theme: name, scheme: 'light' };
   const L = layout(diagram, lightOpts);
   // same metrics: only the colours change, so the light layout serves the dark drawing.

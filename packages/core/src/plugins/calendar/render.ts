@@ -161,7 +161,6 @@ function monthLayout(cal: Calendar, entries: Entry[], ctx: PanelCtx): MonthGeome
   // events cut into week rows, each on the first lane free from its first day
   const chipsOf: { entry: number; from: number; to: number; lane: number }[] = [];
   const marks = new Map<number, number>();
-  const busy = new Map<number, number>();
   let lanes = 1;
   for (const m of months) {
     const mEnd = monthOf(m, 1) - DAY;

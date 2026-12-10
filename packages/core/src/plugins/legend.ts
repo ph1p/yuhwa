@@ -86,7 +86,7 @@ function swatch(it: Item, x: number, y: number, theme: Theme, d: Diagram): strin
   if (it.kind === 'class') {
     const decl: NodeDecl = { id: '', label: '', props: {}, classes: [it.key], implicit: false };
     const p = effectiveProps(d, decl);
-    const s = resolveNodeStyle(d, decl, p, theme);
+    const s = resolveNodeStyle(p, theme);
     const shape = normalizeShape(p.shape ?? d.settings.shape);
     const path = shapePath(shape === 'plain' ? 'rounded' : shape, box, Math.min(s.radius, 4));
     return `<path d="${path}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;

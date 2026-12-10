@@ -207,7 +207,7 @@ export function dashFor(style: string | undefined, width: number): string | null
   }
 }
 
-export function resolveNodeStyle(_diagram: Diagram, n: NodeDecl, p: Props, theme: Theme): ResolvedNodeStyle {
+export function resolveNodeStyle(p: Props, theme: Theme): ResolvedNodeStyle {
   const tone = p.color ? theme.tone(p.color) : undefined;
   // the diagram's `stroke-width:`, `radius:`, `font-size:` and `shadow:` are in the theme already
   const strokeWidth = size(p['stroke-width'], theme.strokeWidth);
@@ -217,7 +217,6 @@ export function resolveNodeStyle(_diagram: Diagram, n: NodeDecl, p: Props, theme
   // a zero or negative font-size/-weight falls back, like on every other text
   const font = textFont(p, theme.fontSize, 500, theme);
   const fontSize = font.size;
-  void n;
   return {
     fill,
     stroke,
