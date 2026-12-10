@@ -10,21 +10,14 @@ import {
   GROUP_PROPS,
   PANEL_PROPS,
   THEME_KEYS,
+  themeNames,
 } from '../index.ts';
 import type { CompletionItem, CompletionItemKind, Position } from 'vscode-languageserver-types';
 import { SPAN_KEYS, spanKey } from '../core/inline.ts';
 import { ALIGN_SIDES, ALIGN_SIDES_HINT } from '../core/align.ts';
+import { layoutEdgeName } from '../core/merge.ts';
 import { type Analysis, ALL_PROPS, HEAD_KEYWORDS, declAbove, declProps, inThemeBlock, range } from './analysis.ts';
-import {
-  DEPRECATED_PROPS,
-  SIDES,
-  openSpan,
-  propInfo,
-  propValues,
-  settingValues,
-  statementKind,
-  themeValues,
-} from './values.ts';
+import { SIDES, openSpan, propInfo, propValues, settingValues, statementKind, themeValues } from './values.ts';
 
 const ITEM = { Function: 3, Variable: 6, Class: 7, Module: 9, Property: 10, Value: 12, Keyword: 14, File: 17 } as const;
 
@@ -118,7 +111,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     if (colon >= 0) {
       const key = seg.slice(0, colon).trim().toLowerCase();
       if (kind === 'theme') {
-        return values(themeValues(key, d));
+        return values(themeValues(key));
       }
       return propItems(key, panel);
     }
@@ -135,9 +128,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
             : panel
               ? [...Object.keys(PANELS.get(panel)?.options ?? {}), ...PANEL_PROPS]
               : NODE_PROPS;
-    return [...new Set(keys)]
-      .filter((k) => !DEPRECATED_PROPS.has(k))
-      .map((k) => item(k, ITEM.Property, propInfo(k, panel), `${k}: `));
+    return [...new Set(keys)].map((k) => item(k, ITEM.Property, propInfo(k, panel), `${k}: `));
   }
   if (inside) {
     return [];
@@ -156,9 +147,9 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
       return values(settingValues(key, d));
     }
     if (inThemeBlock(a, p.line)) {
-      return values(themeValues(key, d));
+      return values(themeValues(key));
     }
-    return propItems(key);
+    return propItems(key, a.panelProps.get(p.line));
   }
 
   const [ls, le] = d.layoutBlock ?? [-1, -1];
@@ -167,27 +158,52 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     if (lineStart) {
       return [
         ...ends(),
-        ...[...new Set(d.edges.map((e) => e.key))].map((k) => item(k, ITEM.Variable, 'edge')),
-        item('rank', ITEM.Keyword),
-        item('align', ITEM.Keyword, `line up nodes or groups: align ${ALIGN_SIDES_HINT} a b c`),
+        ...[...new Set(d.edges.map((e) => layoutEdgeName(e.key)))].map((k) => item(k, ITEM.Variable, 'edge')),
+        item('rank', ITEM.Keyword, 'keep nodes in one rank: rank: a, b, c'),
+        item('align', ITEM.Keyword, `line up nodes or groups: align ${ALIGN_SIDES_HINT}: a, b, c`),
       ];
     }
     const prev = toks.filter((t) => t.end <= wordStart);
+    const listed = prev.some((t) => t.value === ':');
     if (prev[0]?.value === 'rank') {
-      return nodes();
+      return listed ? nodes() : [];
     }
     if (prev[0]?.value === 'align') {
-      return prev.length === 1 ? propItems('align') : alignIds();
+      return listed ? alignIds() : values(ALIGN_SIDES);
     }
     const last = prev[prev.length - 1]?.value;
-    const before2 = prev[prev.length - 2]?.value;
-    if (last === 'ports' || before2 === 'ports') {
+    if (last === 'exit' || last === 'enter') {
       return values(SIDES);
     }
     const edge = prev[1]?.kind === 'arrow';
-    return (edge ? ['via', 'ports', 'label'] : ['at', 'size']).map((k) => item(k, ITEM.Keyword));
+    return (edge ? ['via', 'exit', 'enter', 'label', 'edge'] : ['at', 'size', 'by']).map((k) => item(k, ITEM.Keyword));
   }
 
+  // `theme brand extends |`: the theme to start from; `theme brand |`: the keyword
+  const head = toks.filter((t) => t.end <= wordStart);
+  const themeAt = head[0]?.value === 'export' ? 1 : 0;
+  if (head[themeAt]?.value === 'theme' && head[themeAt + 1]?.kind === 'ident') {
+    if (head.length === themeAt + 3 && head[themeAt + 2].value === 'extends') {
+      return values(themeNames(d.themes).filter((name) => name !== head[themeAt + 1].value));
+    }
+    if (head.length === themeAt + 2) {
+      return [item('extends', ITEM.Keyword, 'start from another theme: theme brand extends paper')];
+    }
+  }
+  // `.primary extends |`: the classes to build on; `.primary |`: the keyword
+  const classAt = themeAt;
+  if (head[classAt]?.kind === 'class' && head.length === classAt + 2 && head[classAt + 1].value === 'extends') {
+    return Object.entries(d.classes)
+      .filter(([name]) => name !== head[classAt].value)
+      .map(([name, props]) => item('.' + name, ITEM.Class, serializeProps(props) || undefined));
+  }
+  if (
+    head[classAt]?.kind === 'class' &&
+    head.length === classAt + 1 &&
+    /^\s*(?:export\s+)?\.[\w-]+\s+$/.test(before.slice(0, wordStart))
+  ) {
+    return [item('extends', ITEM.Keyword, 'build on other classes: .primary extends .svc [bold]')];
+  }
   if (lineStart && inThemeBlock(a, p.line)) {
     return themeKeyItems();
   }
@@ -197,9 +213,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     if (decl >= 0) {
       // indented under a declaration: its props, or another statement
       for (const k of new Set(declProps(a, decl))) {
-        if (!DEPRECATED_PROPS.has(k)) {
-          out.push(item(k, ITEM.Property, propInfo(k), `${k}: `));
-        }
+        out.push(item(k, ITEM.Property, propInfo(k), `${k}: `));
       }
     } else if (a.depth[p.line] === 0) {
       out.push(

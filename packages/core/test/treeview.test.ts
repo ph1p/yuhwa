@@ -11,7 +11,7 @@ const SRC = `treeview t "app" {
     [id]/
       page.tsx
     util.ts [modified]
-  package.json  # deps
+  package.json: deps
   README.md [pink, highlight]
 }
 `;
@@ -76,13 +76,13 @@ test('treeview: collapsed folders and depth hide their children', () => {
   const svg = render(SRC).svg;
   assert.match(svg, /index\.ts/);
   assert.doesNotMatch(svg, /Button\.tsx/);
-  const shallow = render(SRC.replace('"app"', '"app" [depth: 1]')).svg;
+  const shallow = render(SRC.replace('"app" {', '"app" {\n  depth: 1')).svg;
   assert.doesNotMatch(shallow, /index\.ts/);
   assert.match(shallow, /package\.json/);
 });
 
 test('treeview: sort puts folders first, by name with numbers in order', () => {
-  const svg = render('treeview t [sort: folders] {\n  b10.txt\n  b2.txt\n  z/\n  a.txt\n}').svg;
+  const svg = render('treeview t {\n  sort: folders\n  b10.txt\n  b2.txt\n  z/\n  a.txt\n}').svg;
   const order = ['z/', 'a.txt', 'b2.txt', 'b10.txt'].map((s) => svg.indexOf(`>${s}<`));
   assert.ok(
     order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])),
@@ -93,12 +93,12 @@ test('treeview: sort puts folders first, by name with numbers in order', () => {
 test('treeview: options change the drawing', () => {
   const plain = render(SRC).svg;
   assert.match(plain, /<g transform="translate/, 'vector icons by default');
-  assert.doesNotMatch(render(SRC.replace('"app"', '"app" [icons: none]')).svg, /<g transform="translate/);
-  assert.match(render(SRC.replace('"app"', '"app" [icons: emoji]')).svg, /📂/);
-  assert.match(render(SRC.replace('"app"', '"app" [lines: dashed]')).svg, /stroke-dasharray="4 3"/);
+  assert.doesNotMatch(render(SRC.replace('"app" {', '"app" {\n  icons: none')).svg, /<g transform="translate/);
+  assert.match(render(SRC.replace('"app" {', '"app" {\n  icons: emoji')).svg, /📂/);
+  assert.match(render(SRC.replace('"app" {', '"app" {\n  lines: dashed')).svg, /stroke-dasharray="4 3"/);
   assert.match(plain, />M</, 'status letter');
-  assert.match(render(SRC.replace('"app"', '"app" [slashes: false]')).svg, />src</);
-  const wide = render(SRC.replace('"app"', '"app" [spacing: relaxed]')).layout.panels[0].box.h;
+  assert.match(render(SRC.replace('"app" {', '"app" {\n  slashes: false')).svg, />src</);
+  const wide = render(SRC.replace('"app" {', '"app" {\n  spacing: relaxed')).layout.panels[0].box.h;
   assert.ok(wide > render(SRC).layout.panels[0].box.h);
 });
 
@@ -149,9 +149,9 @@ test('treeview: match rules give props, the entry wins', () => {
 });
 
 test('treeview: compact folds single-folder chains', () => {
-  const src = 'treeview t [compact] {\n  src/\n    main/\n      java/\n        App.java\n}';
+  const src = 'treeview t {\n  compact: true\n  src/\n    main/\n      java/\n        App.java\n}';
   assert.match(render(src).svg, />src\/main\/java\/</);
-  assert.doesNotMatch(render(src.replace(' [compact]', '')).svg, />src\/main/);
+  assert.doesNotMatch(render(src.replace('  compact: true\n', '')).svg, />src\/main/);
 });
 
 test('treeview: counts, sizes, rollup and marks', () => {
@@ -161,13 +161,13 @@ test('treeview: counts, sizes, rollup and marks', () => {
   assert.match(svg, />4 KB</);
   assert.match(svg, /<circle [^>]*r="[\d.]+" fill="[^"]+"\/>/, 'rollup dot on src');
   assert.match(svg, />…</);
-  assert.doesNotMatch(render(src.replace('t {', 't [counts: none] {')).svg, />2</);
-  assert.doesNotMatch(render(src.replace('t {', 't [marks: none] {')).svg, />M</);
-  assert.doesNotMatch(render(src.replace('t {', 't [marks: dot] {')).svg, />M</);
+  assert.doesNotMatch(render(src.replace('t {', 't {\n  counts: none')).svg, />2</);
+  assert.doesNotMatch(render(src.replace('t {', 't {\n  marks: none')).svg, />M</);
+  assert.doesNotMatch(render(src.replace('t {', 't {\n  marks: dot')).svg, />M</);
 });
 
 test('treeview: colour options', () => {
-  const src = 'treeview t [line-color: #ff0000, note-color: #00ff00] {\n  a/\n    b: note\n}';
+  const src = 'treeview t {\n  line-color: #ff0000\n  note-color: #00ff00\n  a/\n    b: note\n}';
   const svg = render(src).svg;
   assert.match(svg, /stroke="#ff0000"/);
   assert.match(svg, /#00ff00/);
@@ -202,27 +202,27 @@ test('treeview: recolouring rewrites only the props the entry has', () => {
 
 test('treeview: compact folds single-folder chains, spacing does not', () => {
   const src = (p: string) =>
-    `treeview t [${p}] {\n  main/\n    java/\n      App.java\n  docs/ [badge: wip]\n    api/\n      a.md\n}`;
+    `treeview t {\n  ${p}\n  main/\n    java/\n      App.java\n  docs/ [badge: wip]\n    api/\n      a.md\n}`;
   const names = (p: string) =>
     [...render(src(p)).svg.matchAll(/xml:space="preserve">(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
-  assert.ok(names('compact').includes('main/java/'));
+  assert.ok(names('compact: true').includes('main/java/'));
   // a folder with a prop of its own keeps its row
-  assert.ok(names('compact').includes('docs/'));
+  assert.ok(names('compact: true').includes('docs/'));
   assert.ok(!names('spacing: compact').includes('main/java/'));
 });
 
 test('treeview: panel props style the guides and the highlight', () => {
-  const svg = (p: string) => render(`treeview t [${p}] {\n  src/\n    a.ts [highlight]\n    b.ts\n}`).svg;
+  const svg = (p: string) => render(`treeview t {\n  ${p}\n  src/\n    a.ts [highlight]\n    b.ts\n}`).svg;
   assert.match(svg('edge-width: 3'), /stroke-width="3" stroke-opacity="0.55"/);
   assert.match(svg(''), /stroke-width="1" stroke-opacity="0.55"/);
   assert.match(svg('edge-color: red'), /stroke="#[0-9a-f]+" stroke-width="1" stroke-opacity/);
   const band = (s: string) => Number(s.match(/<rect [^>]*rx="([\d.]+)" fill="[^"]*" fill-opacity="0.14"/)![1]);
   assert.ok(band(svg('radius: 2')) < band(svg('radius: 8')));
-  assert.match(svg('shadow'), /filter="url\(#/);
+  assert.match(svg('shadow: true'), /filter="url\(#/);
 });
 
 test('treeview: lines: rounded curves the corner to the last child', () => {
-  const svg = render('treeview t [lines: rounded] {\n  src/\n    a.ts\n    b.ts\n}').svg;
+  const svg = render('treeview t {\n  lines: rounded\n  src/\n    a.ts\n    b.ts\n}').svg;
   assert.equal((svg.match(/<path d="M[\d.,]+V[\d.]+Q/g) ?? []).length, 1);
   assert.doesNotMatch(render('treeview t {\n  src/\n    a.ts\n}').svg, /<path d="M[\d.,]+V[\d.]+Q/);
 });
@@ -232,7 +232,7 @@ test('treeview: a deleted entry is struck by a line under the text, not text-dec
   assert.doesNotMatch(svg, /line-through/);
   const line = svg.indexOf('<line');
   assert.ok(line > 0 && line < svg.indexOf('old-colors'), 'drawn before the name');
-  const styled = render('treeview t [strike-width: 3, strike-color: red] {\n  a.ts [deleted]\n}');
+  const styled = render('treeview t {\n  strike-width: 3\n  strike-color: red\n  a.ts [deleted]\n}');
   assert.match(styled.svg, /<line[^>]*stroke-width="3"/);
   assert.deepEqual(styled.diagnostics, []);
 });
@@ -249,11 +249,11 @@ test('panel options carry a field type', () => {
 
 test('typed panel options are linted', () => {
   const msgs = render(
-    'treeview t [strike-width: abc, folder-color: bogus, lines: roundd, compact: yes, chevrons, depth: 2] {\n  a\n}',
+    'treeview t {\n  strike-width: abc\n  folder-color: bogus\n  lines: roundd\n  compact: yes\n  chevrons: true\n  depth: 2\n  a\n}',
   ).diagnostics.map((d) => d.message);
   assert.deepEqual(msgs, [
     'strike-width expects a number, got "abc"',
-    'Unknown folder-color "bogus": use a palette name, #hex, rgb(), hsl() or a CSS colour name',
+    'Unknown folder-color "bogus": use a colour name, #hex, rgb(), hsl() or a CSS colour name',
     'Unknown lines "roundd" (did you mean "rounded"?)',
     'compact expects true or false, got "yes"',
   ]);
@@ -278,9 +278,22 @@ test('treeview: entries take text, note, status, icon and flags from the editor'
   assert.match(set('README.md', 'highlight', ''), /README\.md \[pink\]/);
   assert.match(set('README.md', 'icon', 'doc'), /README\.md \[pink, highlight, icon: doc\]/);
   assert.match(set('README.md', 'badge', 'new'), /badge: new/);
-  // text that would read back as props or a note is refused, the source stays
-  assert.equal(set('index.ts', 'text', 'a: b'), SRC);
+  // a name that would read back as a note or props is quoted
+  assert.match(set('index.ts', 'text', 'a: b'), /\n {4}"a: b": entry point\n/);
+  assert.match(set('index.ts', 'text', 'x [y]'), /\n {4}"x \[y\]": entry point\n/);
   assert.equal(set('index.ts', 'status', 'bogus'), SRC);
+});
+
+test('treeview: a quoted name holds a colon and brackets; `#` is no note', () => {
+  const root = entries('treeview t {\n  "a: b.txt": note [red]\n  "x [y]"\n  c.ts # d\n}\n');
+  assert.deepEqual(
+    root.map((entry) => [entry.text, entry.note, entry.tone]),
+    [
+      ['a: b.txt', 'note', 'red'],
+      ['x [y]', undefined, undefined],
+      ['c.ts # d', undefined, undefined],
+    ],
+  );
 });
 
 test('treeview: entries move, go away and get children', () => {
@@ -317,11 +330,11 @@ test('treeview: new children of a tree-drawn folder are indented with spaces', (
 test('treeview: width stretches the frame and right-aligns the columns', () => {
   const box = (s: string) => render(s).layout.panels[0].box;
   const narrow = box(SRC);
-  const wide = box(SRC.replace('"app"', '"app" [width: 600]'));
+  const wide = box(SRC.replace('"app" {', '"app" {\n  width: 600'));
   assert.equal(wide.w, 600);
   assert.equal(wide.h, narrow.h);
-  assert.equal(box(SRC.replace('"app"', '"app" [width: 10]')).w, narrow.w, 'never smaller than the content');
-  assert.deepEqual(parse(SRC.replace('"app"', '"app" [width: 600, height: 400]')).diagnostics, []);
+  assert.equal(box(SRC.replace('"app" {', '"app" {\n  width: 10')).w, narrow.w, 'never smaller than the content');
+  assert.deepEqual(parse(SRC.replace('"app" {', '"app" {\n  width: 600\n  height: 400')).diagnostics, []);
 });
 
 test('mermaid treeView-beta converts to a treeview panel', () => {
@@ -331,7 +344,7 @@ test('mermaid treeView-beta converts to a treeview panel', () => {
   assert.deepEqual(r.diagnostics, []);
   assert.equal(
     r.source,
-    'treeview tree {\n  src/\n    my file.ts  # entry point\n    lib/ [highlight]\n      util.ts [file]\n  README.md\n}\n',
+    'treeview tree {\n  src/\n    my file.ts: entry point\n    lib/ [highlight]\n      util.ts [file]\n  README.md\n}\n',
   );
   const boxes = toSource('treeView-beta\napp/\n├── src/\n│   └── a.ts :::odd\n└── b.json icon(mdi:npm)');
   assert.match(boxes.source, /^treeview tree \{\n {2}app\/\n {4}src\/\n {6}a\.ts\n {4}b\.json\n\}/);

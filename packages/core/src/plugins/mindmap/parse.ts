@@ -6,7 +6,7 @@ export interface MNode {
   text: string;
   tone?: string;
   shape?: string;
-  /** `text`, `font-size` and `font-weight` from the tail */
+  /** `text-color`, `font-size` and `font-weight` from the tail */
   ink?: string;
   size?: number;
   weight?: number;
@@ -23,11 +23,11 @@ const isNum = (v: string) => posNum(v) !== undefined;
 const TAIL: Record<string, (v: string) => boolean> = {
   color: isColor,
   shape: () => true,
-  text: isColor,
+  'text-color': isColor,
   'font-size': isNum,
   'font-weight': isNum,
 };
-/** `[pink, shape: plain]`, `[#f80]`, `[text: red, font-size: 18]`; any other bracket is text */
+/** `[pink, shape: plain]`, `[#f80]`, `[text-color: red, font-size: 18]`; any other bracket is text */
 export const isTail = (p: Record<string, string>): boolean => {
   const keys = Object.keys(p);
   return keys.length > 0 && keys.every((k) => TAIL[k]?.(p[k]));
@@ -52,7 +52,7 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
       text: text.trim(),
       tone: p.color,
       shape: p.shape,
-      ink: p.text,
+      ink: p['text-color'],
       size: posNum(p['font-size']),
       weight: posNum(p['font-weight']),
       line: i,

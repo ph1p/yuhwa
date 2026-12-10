@@ -42,11 +42,11 @@ export const MAX_SCORE = 5;
 /** a score kept inside 1 to 5 */
 export const clampScore = (s: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, s));
 
-export const SECTION_RE: RegExp = /^section(?:\s+(.*))?$/i;
+export const SECTION_RE: RegExp = /^-{3,}\s*(.*?)\s*-{3,}$/;
 const LABEL = String.raw`"(?:[^"\\]|\\.)*"|[^:"]+?`;
-/** a task line: label, an optional `[props]` group, then `: score` and `: actors` */
+/** a task line: label, an optional `[props]` group, then `: score` and `by actors` */
 export const TASK_RE: RegExp = new RegExp(
-  String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*([^:]*?)\s*(?::\s*(.*?))?\s*$`,
+  String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*(.*?)(?:\s+by\s+(.*?))?\s*$`,
 );
 
 export function parseJourney(body: string[], props: Props, warn: (i: number, msg: string) => void): Journey {
@@ -63,7 +63,7 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
     if (sec) {
       const [name, tail] = splitTrailingProps((sec[1] ?? '').trim(), onlyColor);
       if (!name) {
-        return warn(i, 'journey: a section needs a name, as in `section Go to work`');
+        return warn(i, 'journey: a section needs a name, as in `--- Go to work ---`');
       }
       sections.push({ id: `s${sections.length + 1}`, name: unquote(name), tone: tail.color, line: i });
       return;
@@ -74,7 +74,7 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const m = core.match(TASK_RE);
     if (!m) {
-      return warn(i, `journey: cannot read "${line}" (expected "task: score: actor, actor" or "section Name")`);
+      return warn(i, `journey: cannot read "${line}" (expected "task: score by actor, actor" or "--- Section ---")`);
     }
     const label = unquote(m[1].trim());
     let score = m[3] === '' ? NaN : Number(m[3]);

@@ -4,10 +4,11 @@ import { render } from '../src/index.ts';
 import { mergeSchemes } from '../src/core/scheme.ts';
 import { AFTER_LAYOUT } from '../src/core/extend.ts';
 
-const SRC = 'title: Auto\ngroup api [tone: blue] {\n  web\n  db [shape: cylinder, tone: green]\n}\nweb -> db: query\n';
+const SRC =
+  'title: Auto\ngroup api [color: blue] {\n  web\n  db [shape: cylinder, color: green]\n}\nweb -> db: query\n';
 
-test('theme: auto keeps the light colours and repaints them in a dark media block', () => {
-  const r = render('theme: auto\n' + SRC);
+test('theme: paper, midnight keeps the light colours and repaints them in a dark media block', () => {
+  const r = render('theme: paper, midnight\n' + SRC);
   assert.deepEqual(r.diagnostics, []);
   const light = render(SRC, { theme: 'paper' }).svg;
   const id = r.svg.match(/^<svg id="([^"]+)"/)![1];
@@ -23,12 +24,12 @@ test('theme: auto keeps the light colours and repaints them in a dark media bloc
 });
 
 test('the theme option auto works like the setting', () => {
-  assert.match(render(SRC, { theme: 'auto' }).svg, /prefers-color-scheme: dark/);
+  assert.match(render(SRC, { theme: 'paper, midnight' }).svg, /prefers-color-scheme: dark/);
 });
 
-test('theme: auto lints clean and does not repeat layout warnings', () => {
+test('theme: paper, midnight lints clean and does not repeat layout warnings', () => {
   const plain = render(SRC);
-  const auto = render('theme: auto\n' + SRC);
+  const auto = render('theme: paper, midnight\n' + SRC);
   assert.equal(auto.diagnostics.length, plain.diagnostics.length);
 });
 
@@ -42,14 +43,14 @@ function relaid(src: string) {
   }
 }
 
-test('theme: auto draws the dark side from the light layout, as a second layout would', () => {
+test('theme: paper, midnight draws the dark side from the light layout, as a second layout would', () => {
   const samples = [
-    'theme: auto\n' + SRC,
+    'theme: paper, midnight\n' + SRC,
     // panels compute their geometry while measuring; railroad anchors carry the panel id
-    'theme: auto\nrailroad g "G" {\n  expr = term , { "+" , term } ;\n  term = "x" | "(" , expr , ")" ;\n}\n',
-    'theme: auto\nsequence s "S" {\n  a -> b: hi\n  b --> a: ok\n}\n',
+    'theme: paper, midnight\nrailroad g "G" {\n  expr = term , { "+" , term } ;\n  term = "x" | "(" , expr , ")" ;\n}\n',
+    'theme: paper, midnight\nsequence s "S" {\n  a -> b: hi\n  b --> a: ok\n}\n',
     // a dark side with other metrics is laid out again (and here, sized apart, falls back to light)
-    'theme: auto\ntheme midnight {\n  base: paper\n  background: #111111\n  font-size: 18\n}\n' + SRC,
+    'theme: paper, midnight\ntheme midnight extends paper\n  background: #111111\n  font-size: 18\n' + SRC,
   ];
   for (const src of samples) {
     const a = render(src);
@@ -84,44 +85,35 @@ test('mergeSchemes falls back to the light drawing when the shapes differ', () =
   assert.equal(svg, light);
 });
 
-test('auto is a light/dark pair in the theme registry', async () => {
-  const { THEME_NAMES, PLAIN_THEMES, themeNames, plainThemeNames, getScheme, SCHEMES } =
-    await import('../src/index.ts');
-  assert.deepEqual(SCHEMES.auto, { light: 'paper', dark: 'midnight' });
-  assert.equal(THEME_NAMES.at(-1), 'auto', 'pairs come after the themes');
-  assert.deepEqual(THEME_NAMES, [...PLAIN_THEMES, 'auto']);
-  assert.ok(themeNames().includes('auto'));
-  assert.ok(!plainThemeNames().includes('auto'));
-  // a diagram's own `auto` adjusts the pair; with a plain base it is a plain theme
-  assert.ok(!plainThemeNames({ auto: {} }).includes('auto'));
-  assert.ok(plainThemeNames({ auto: { base: 'paper' } }).includes('auto'));
-  assert.equal(getScheme('paper'), undefined);
-  assert.deepEqual(getScheme('auto', { auto: { accent: 'red' } }), { light: 'auto~light', dark: 'auto~dark' });
-  assert.equal(getScheme('auto', { auto: { base: 'paper' } }), undefined);
-  assert.deepEqual(render('theme: auto\n' + SRC).diagnostics, []);
+test('no theme means the pair paper, midnight', async () => {
+  const { THEME_NAMES, hasDarkSide } = await import('../src/index.ts');
+  assert.ok(!THEME_NAMES.includes('auto'));
+  assert.ok(hasDarkSide(undefined));
+  assert.ok(hasDarkSide('paper, midnight'));
+  assert.equal(hasDarkSide('paper'), false);
+  assert.deepEqual(render('theme: paper, midnight\n' + SRC).diagnostics, []);
 });
 
 test('the scheme option draws one side of a pair, or of a diagram without a theme', () => {
   const dark = render(SRC, { theme: 'midnight' }).svg;
   const light = render(SRC, { theme: 'paper' }).svg;
   const strip = (s: string) => s.replace(/yuhwa-\w+/g, 'X');
-  assert.equal(strip(render('theme: auto\n' + SRC, { scheme: 'dark' }).svg), strip(dark));
+  assert.equal(strip(render('theme: paper, midnight\n' + SRC, { scheme: 'dark' }).svg), strip(dark));
   assert.equal(strip(render(SRC, { scheme: 'dark' }).svg), strip(dark));
-  assert.equal(strip(render(SRC, { scheme: 'light', theme: 'auto' }).svg), strip(light));
+  assert.equal(strip(render(SRC, { scheme: 'light', theme: 'paper, midnight' }).svg), strip(light));
   // a set theme stays
   assert.equal(
     strip(render('theme: paper\n' + SRC, { scheme: 'dark' }).svg),
     strip(render('theme: paper\n' + SRC).svg),
   );
-  assert.doesNotMatch(render('theme: auto\n' + SRC, { scheme: 'light' }).svg, /prefers-color-scheme/);
+  assert.doesNotMatch(render('theme: paper, midnight\n' + SRC, { scheme: 'light' }).svg, /prefers-color-scheme/);
 });
 
-test('completion offers auto for the theme setting and a base, not for a light side or a panel theme', async () => {
+test('completion offers theme names for the theme setting, not auto', async () => {
   const { settingValues, themeValues, propValues } = await import('../src/lsp/values.ts');
   const d = render(SRC).diagram;
-  assert.equal(settingValues('theme', d).filter((n) => n === 'auto').length, 1);
-  // a pair as base makes the theme a pair
-  assert.ok(themeValues('base', d).includes('auto'));
-  assert.ok(!themeValues('light', d).includes('auto'));
-  assert.ok(!propValues('theme', 'sequence', d).includes('auto'));
+  assert.ok(settingValues('theme', d).includes('midnight'));
+  assert.ok(!settingValues('theme', d).includes('auto'));
+  assert.deepEqual(themeValues('mode'), ['light', 'dark']);
+  assert.ok(propValues('theme', 'sequence', d).includes('midnight'));
 });

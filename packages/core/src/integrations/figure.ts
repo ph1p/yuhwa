@@ -7,8 +7,7 @@
  * sites strip the SVG's `<style>`, MDX cannot take raw HTML, and diagram text
  * stays out of the site search index.
  */
-import { render, getScheme, type Options, type Result } from '../index.ts';
-import { themeFilePath } from '../core/path.ts';
+import { render, renderSides, type Options, type Result } from '../index.ts';
 import type { Diagnostic } from '../core/types.ts';
 import { zoomScript } from './zoom-script.ts';
 import { zoomHeight } from '../zoom.ts';
@@ -18,14 +17,22 @@ import { svgDataUri } from '../svg-uri.ts';
 import { svgToPng, type PngOptions } from './png.ts';
 import { MD_LANGUAGES } from '../markdown.ts';
 
-export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file'> {
-  /** theme for light mode (default `paper`) */
+export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file' | 'kit'> {
+  /**
+   * Kit files every block shares (themes, classes, variables, settings).
+   * By default the `yuhwa.kit.yu` nearest to the page, as the CLI finds it;
+   * `false` uses none.
+   */
+  kit?: Options['kit'] | false;
+  /**
+   * Theme for every block that names none (default: paper, and
+   * midnight in dark mode). A pair (`sepia, ocean`) gets a dark image too; a block's own theme wins.
+   */
   theme?: string;
   /**
-   * theme for dark mode (default `midnight`); `false` renders one image only.
-   * A block that sets `theme:` itself always renders one image.
+   * `false` draws one image that follows dark mode by itself instead of two.
    */
-  darkTheme?: string | false;
+  darkTheme?: boolean;
   /**
    * How the dark image is picked:
    * - `class` (default): two images; `yuhwa/style.css` shows the one
@@ -196,7 +203,7 @@ export function clientImports(opts: YuhwaDocsOptions = {}): string[] {
 export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: BlockInfo = {}): Figure {
   const {
     theme,
-    darkTheme = 'midnight',
+    darkTheme,
     darkMode = 'class',
     output = 'img',
     png,
@@ -207,26 +214,18 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     zoomHeight: zoomHeightOpt,
     ...rest
   } = opts;
-  const base: Options = { ...rest, file: at.diagram ?? at.file };
-  // two images: each draws one side of a light/dark pair; one image adapts by itself
-  const light = render(source, { ...base, theme, scheme: darkTheme ? 'light' : undefined });
+  const base: Options = { ...rest, kit: rest.kit === false ? undefined : rest.kit, file: at.diagram ?? at.file };
+  // two images, each drawing one side of a theme with a dark side; no theme draws paper and midnight
+  const { light, dark } =
+    darkTheme === false
+      ? { light: render(source, { ...base, theme }), dark: undefined }
+      : renderSides(source, { ...base, theme });
   const errors = light.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length && strict) {
     throw new Error(errorMessage(errors, at));
   }
 
   const alt = light.diagram.settings.title ?? 'diagram';
-  // a theme that is a light/dark pair draws its dark side; a block with its own
-  // plain theme looks the same in both colour schemes
-  const named = theme && !themeFilePath(theme) ? theme : light.diagram.settings.theme;
-  const pair = getScheme(named, light.diagram.themes);
-  const dark = !darkTheme
-    ? undefined
-    : pair
-      ? render(source, { ...base, theme, scheme: 'dark' })
-      : !('theme' in light.diagram.settings)
-        ? render(source, { ...base, theme: darkTheme })
-        : undefined;
 
   const children: HastElement['children'] = [];
   const asPng = output === 'png';

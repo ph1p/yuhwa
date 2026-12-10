@@ -8,7 +8,7 @@ the person's initials.
 ```yuhwa
 orgchart eng "Engineering" {
   Ada Lovelace [role: CEO]
-    Grace Hopper [role: CTO, blue]
+    Grace Hopper [role: CTO, #3b82f6]
       Linus [role: Platform lead]
         Ken
         Dennis
@@ -28,7 +28,7 @@ below her.
 | `Name`                          | a person                                                 |
 | an indented line                | a report of the closest line above that is indented less |
 | `Name [role: CTO]`              | a muted second line under the name                       |
-| `Name [blue]`                   | a coloured card                                          |
+| `Name [#3b82f6]`                | a coloured card                                          |
 | `Name [assistant]`              | an assistant, beside the manager's stem                  |
 | `Name [dashed]`                 | a dashed card: a vacancy or a contractor                 |
 | `- Name`, `"Name [with] marks"` | a bullet and a quoted name both work                     |
@@ -74,15 +74,17 @@ The drop is written into the text, so no layout entry stays behind. A drop
 anywhere else changes nothing and leaves the text as it was.
 
 The panel also has a `size` handle at its bottom-right corner.
-`eng:size 80 40` spreads the cards 80 wider and 40 taller.
+`eng size by 80 40` spreads the cards 80 wider and 40 taller.
 
 ## Examples
 
 ### Large teams stack
 
 ```yuhwa
-orgchart support "Support" [wrap: 3] {
-  Rosa [role: Head of support, teal]
+orgchart support "Support" {
+  wrap: 3
+
+  Rosa [role: Head of support, #14b8a6]
     Night shift [role: Team lead]
       Ivo
       Mae
@@ -103,8 +105,11 @@ has five, more than `wrap: 3`, so they stack.
 ```yuhwa
 theme: dusk
 
-orgchart board "Board" [direction: right, avatars: hide] {
-  Chair [role: Board, violet]
+orgchart board "Board" {
+  direction: right
+  avatars: hide
+
+  Chair [role: Board, #8b5cf6]
     CEO [role: Operations]
       CTO
       CFO

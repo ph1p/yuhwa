@@ -12,7 +12,7 @@ import type {
   PanelHandle,
   Point,
 } from './types.ts';
-import { bool, type Theme } from './theme.ts';
+import { bool, seriesTone, type Theme } from './theme.ts';
 import { startMeasure, type Measure } from './measure.ts';
 import {
   effectiveProps,
@@ -296,7 +296,15 @@ export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: T
   // `font-size` on a panel scales all of its text
   const fs = posNum(decl.props['font-size']) ?? theme.fontSize;
   const w = posNum(decl.props.width);
-  return { theme, measure, fs, props: decl.props, offsets, width: w && Math.max(0, w - PANEL_PAD * 2) };
+  return {
+    theme,
+    measure,
+    fs,
+    props: decl.props,
+    offsets,
+    width: w && Math.max(0, w - PANEL_PAD * 2),
+    series: (k, tone) => seriesTone(theme, k, tone),
+  };
 }
 
 /**

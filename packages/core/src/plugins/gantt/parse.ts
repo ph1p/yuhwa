@@ -35,7 +35,7 @@ export interface Task {
   section: number;
   /** its body line */
   line: number;
-  /** `start, length` after the colon, as written */
+  /** the start and the length (or end date) after the colon, as written */
   schedule: { start: string; length: string };
 }
 
@@ -94,21 +94,45 @@ interface Spec {
   endDate: number;
 }
 
-/** a start token: a date or `after a b` */
-const isStart = (s: string) => /^after\s/i.test(s) || !Number.isNaN(parseDate(s));
+/** a length token at the front: `5d`, `2w`, `3mo` */
+const LENGTH_HEAD = /^(\d+(?:\.\d+)?\s*(?:h|d|w|mo|q|y))(?=\s|$)\s*(.*)$/i;
 
 /**
- * `2025-01-06, 5d` after a task's colon, as written: the start (a date or
- * `after a b`; '' when it follows the task above) and the length or end date
+ * The schedule after a task's colon, as written: `5d from 2025-01-06`,
+ * `4d after a, b`, `2025-01-06 to 2025-01-20`, `after a` or a bare `5d`.
+ * `start` is a date, `after a, b` or '' (it follows the task above);
+ * `length` is a length or an end date.
  */
 export function splitSchedule(rest: string): { start: string; length: string } {
-  const parts = rest
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean);
-  const k = parts.length > 0 && isStart(parts[0]) ? 1 : 0;
-  return { start: k ? parts[0] : '', length: parts[k] ?? '' };
+  let text = rest.trim();
+  let length = '';
+  const to = text.match(/^(.*?)(?:^|\s)to\s+(\d.*)$/i);
+  if (to) {
+    text = to[1].trim();
+    length = to[2];
+  }
+  const head = length ? null : text.match(LENGTH_HEAD);
+  if (head) {
+    length = head[1].replace(/\s+/g, '');
+    text = head[2];
+  }
+  return { start: text.replace(/^from\s+/i, '').trim(), length };
 }
+
+/** the text after a task's colon for a start and a length (or end date) */
+export function formatSchedule(start: string, length: string): string {
+  const span = parseSpan(length) ? length : '';
+  const end = span ? '' : length;
+  const after = /^after\s/i.test(start);
+  return [span, start && span && !after ? `from ${start}` : start, end && `to ${end}`].filter(Boolean).join(' ');
+}
+
+/** the ids of `after a, b` */
+export const afterIds = (start: string): string[] =>
+  start
+    .slice(6)
+    .split(/[\s,]+/)
+    .filter(Boolean);
 
 /** the day a `today:` value marks: `now` is the current day; NaN when none */
 export const todayOf = (v: string | undefined): number =>
@@ -149,7 +173,7 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     const [core, tail] = splitTrailingProps(line);
     const m = core.match(TASK_RE);
     if (!m) {
-      return warn(i, `gantt: cannot read "${line}" (expected "id: 2025-01-06, 5d", "a -> b" or "--- Section ---")`);
+      return warn(i, `gantt: cannot read "${line}" (expected "id: 5d from 2025-01-06", "a -> b" or "--- Section ---")`);
     }
     const [, id, label, rawProps, rest] = m;
     if (tasks.some((t) => t.id === id)) {
@@ -160,9 +184,15 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     const spec: Spec = { line: i, date: NaN, after: [], span: null, endDate: NaN };
     const { start: first, length: second } = splitSchedule(rest);
     if (/^after\s/i.test(first)) {
-      spec.after = first.slice(6).trim().split(/\s+/);
+      spec.after = afterIds(first);
     } else if (first) {
       spec.date = parseDate(first);
+      if (Number.isNaN(spec.date)) {
+        warn(
+          i,
+          `gantt: cannot read "${rest.trim()}": write a length (3h, 5d, 2w, 3mo, 2q, 1y), then "from DATE" or "after a, b"`,
+        );
+      }
     }
     if (second) {
       spec.span = parseSpan(second);
@@ -172,13 +202,13 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
           warn(
             i,
             first
-              ? `gantt: "${second}" is not a length (3h, 5d, 2w, 3mo, 2q, 1y) or an end date`
-              : `gantt: "${second}" is not a date (YYYY-MM-DD), "after id" or a length`,
+              ? `gantt: "${second}" is not an end date (YYYY-MM-DD)`
+              : `gantt: "${second}" is not a date (YYYY-MM-DD)`,
           );
         }
       }
     } else if (!milestone && first) {
-      warn(i, `gantt: task "${id}" needs a length, e.g. "${first}, 3d"`);
+      warn(i, `gantt: task "${id}" needs a length, e.g. "${formatSchedule(first, '3d')}"`);
     }
     const progress = p.progress === undefined ? NaN : parseFloat(p.progress) / (p.progress.endsWith('%') ? 100 : 1);
     if (p.progress !== undefined && !(progress >= 0 && progress <= 1)) {

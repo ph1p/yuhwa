@@ -3,12 +3,12 @@
  *
  *   gantt plan "Q1 plan" [today: 2025-01-20] {
  *     --- Design ---
- *     research "User research": 2025-01-06, 5d
- *     wireframes [blue, done]: after research, 4d
+ *     research "User research": 5d from 2025-01-06
+ *     wireframes [blue, done]: 4d after research
  *     review [milestone]: after wireframes
  *     --- Build ---
- *     api "Build API" [green, active]: 2025-01-15, 2w
- *     ui [crit]: after wireframes api, 10d
+ *     api "Build API" [green, active]: 2w from 2025-01-15
+ *     ui [crit]: 10d after wireframes, api
  *     launch [milestone]: 2025-02-14
  *   }
  *
@@ -34,7 +34,7 @@
  * tick lines, `summary: auto|show|hide` the section bars, `weekends: show` shades
  * Saturdays and Sundays. An `active` task stripes the work still open.
  *
- * Draggable parts (`layout { plan:api 20 }`): a task, by its id, adds room
+ * Draggable parts (`layout { plan api by 20 }`): a task, by its id, adds room
  * above its row.
  */
 import type { YuhwaPlugin } from '../plugin.ts';

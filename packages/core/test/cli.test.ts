@@ -83,14 +83,14 @@ test('cli: render, check and url take the source itself: -e, --source or a sourc
 
 test('cli: check exits 1 on errors, 0 on warnings', () => {
   assert.equal(spawn(['check', '-'], 'a -> b\n').status, 0);
-  assert.equal(spawn(['check', '-'], 'a [tone: bleu]\n').status, 0);
+  assert.equal(spawn(['check', '-'], 'a [color: bleu]\n').status, 0);
   assert.equal(spawn(['check', '-'], 'Web Server -> db\n').status, 1);
 });
 
 test('cli: check takes several files; --json prints an array', () => {
   withDir((dir) => {
     writeFileSync(join(dir, 'a.yu'), 'a -> b\n');
-    writeFileSync(join(dir, 'b.yu'), 'a [tone: bleu]\n');
+    writeFileSync(join(dir, 'b.yu'), 'a [color: bleu]\n');
     const r = run(['check', join(dir, 'a.yu'), join(dir, 'b.yu'), '--json']);
     const reports = JSON.parse(r.stdout);
     assert.equal(reports.length, 2);
@@ -101,7 +101,7 @@ test('cli: check takes several files; --json prints an array', () => {
 
 test('cli: check --strict fails on warnings; --json counts panels', () => {
   assert.equal(run(['check', '-', '--strict'], 'a -> b\n').status, 0);
-  const warned = run(['check', '-', '--strict', '--json'], 'a [tone: bleu]\n');
+  const warned = run(['check', '-', '--strict', '--json'], 'a [color: bleu]\n');
   assert.equal(warned.status, 1);
   assert.equal(JSON.parse(warned.stdout).ok, false);
   const seq = JSON.parse(run(['check', '-', '--json'], 'sequence s {\n  a -> b: hi\n}\n').stdout);
@@ -182,7 +182,7 @@ test('cli: check reads the yuhwa and yu fences of a Markdown page', () => {
       '````',
       '',
       '```yu', // 13
-      'a [tone: bleu]',
+      'a [color: bleu]',
       'Web Server -> db', // 15
       '```',
       '',

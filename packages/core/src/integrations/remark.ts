@@ -4,7 +4,7 @@
  * Nextra, Fumadocs, Rspress, Astro and Starlight.
  *
  *   import remarkYuhwa from 'yuhwa/remark';
- *   remarkPlugins: [[remarkYuhwa, { darkTheme: 'midnight' }]]
+ *   remarkPlugins: [[remarkYuhwa, { theme: 'sepia, ocean' }]]
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
  * A fence with `no-render` (```yuhwa no-render) stays a code block.

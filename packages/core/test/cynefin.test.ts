@@ -12,16 +12,16 @@ const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
 const SRC = `cynefin ops "Incident response" {
   complex
-    "Investigate root cause"
+    Investigate root cause
   complicated [indigo]
-    "Analyze performance data"
+    Analyze performance data
   clear
-    "Restart service"
+    Restart service
   chaotic
-    "Page on-call"
+    Page on-call
   confusion
-    "Unknown failure mode"
-  complex --> complicated : "Pattern identified"
+    Unknown failure mode
+  complex -> complicated: Pattern identified
 }
 `;
 
@@ -81,7 +81,7 @@ test('cynefin: arrows between items, dashed and coloured', () => {
     Spike
   clear
     Runbook
-  Spike -.-> runbook : codify [green]
+  Spike --> runbook: codify [green]
   chaotic -> Spike
 }
 `);
@@ -109,7 +109,7 @@ test('cynefin: warns instead of throwing', () => {
 });
 
 test('cynefin: header props', () => {
-  const cy = data('cynefin c [descriptions: hide, boundary: straight] {\n  clear\n}\n');
+  const cy = data('cynefin c {\n  descriptions: hide\n  boundary: straight\n  clear\n}\n');
   assert.equal(cy.descriptions, false);
   assert.equal(cy.wavy, false);
 });
@@ -130,7 +130,7 @@ test('cynefin: renders end to end', () => {
     assert.ok(r.svg.includes(s), s);
   }
   assert.ok(r.svg.includes('data-part="restart-service"'));
-  const hidden = render('cynefin c [descriptions: hide] {\n  confusion\n    a\n    b\n    c\n    d\n    e\n}\n');
+  const hidden = render('cynefin c {\n  descriptions: hide\n  confusion\n    a\n    b\n    c\n    d\n    e\n}\n');
   assert.ok(hidden.svg.includes('+2 more'));
   assert.ok(!hidden.svg.includes('Probe – Sense – Respond'));
 });
@@ -168,10 +168,10 @@ clear --> clear
     source,
     `cynefin incident-response "Incident response" {
   complex
-    "Investigate root cause"
+    Investigate root cause
   clear
-    "Restart service"
-  complex --> clear : "Codified"
+    Restart service
+  complex -> clear: Codified
 }
 `,
   );
@@ -186,7 +186,7 @@ const E = `cynefin c {
     - Probe [blue]
   clear [green]: Best practice
     "Runbook"
-  Spike -.-> Runbook : codify
+  Spike --> Runbook: codify
 }
 `;
 const ed = (edit: Parameters<typeof editPart>[2], src = E) => editPart(src, 'c', edit);
@@ -218,7 +218,7 @@ test('cynefin: add puts a new item under a domain, written like its siblings', (
   const r = ed({ op: 'add', id: 'clear' });
   assert.match(r.source, /\n {4}"Runbook"\n {4}"New item"\n/);
   assert.equal(r.id, 'new-item');
-  assert.match(ed({ op: 'add', id: 'chaotic' }).source, /\n {2}chaotic\n {4}"New item"\n\}/);
+  assert.match(ed({ op: 'add', id: 'chaotic' }).source, /\n {2}chaotic\n {4}New item\n\}/);
   const bare = 'cynefin c {\n  complex\n    Spike\n}\n';
   assert.match(ed({ op: 'add', id: 'complex' }, bare).source, /\n {4}Spike\n {4}New item\n/);
 });
@@ -226,7 +226,7 @@ test('cynefin: add puts a new item under a domain, written like its siblings', (
 test('cynefin: renaming an item follows its arrows', () => {
   const r = ed({ op: 'set', id: 'runbook', key: 'text', value: 'Playbook' });
   assert.match(r.source, /\n {4}"Playbook"\n/);
-  assert.match(r.source, /Spike -\.-> Playbook : codify/);
+  assert.match(r.source, /Spike --> Playbook: codify/);
   assert.equal(r.id, 'playbook');
   assert.match(set('probe', 'text', 'Test'), /\n {4}- Test \[blue\]\n/);
   assert.match(set('spike', 'text', 'complex'), /\n {4}"complex"\n/);

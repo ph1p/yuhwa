@@ -132,7 +132,7 @@ export function renderInspector(): void {
     toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
   // the text props every element shares: colour, font, size, weight, italic
   const textStyle = (props: Record<string, string>, size = 'auto', c: Record<string, string> = {}) => [
-    colorField('text', props.text ?? props['label-color'] ?? '', set('text'), c.text),
+    colorField('text', props['text-color'] ?? '', set('text-color'), c['text-color']),
     ...fontField(props.font ?? '', set('font'), true),
     numberField('font size', props['font-size'] ?? '', set('font-size'), c['font-size'] ?? size),
     numberField('font weight', props['font-weight'] ?? '', set('font-weight'), c['font-weight'] ?? 'auto'),
@@ -201,9 +201,9 @@ export function renderInspector(): void {
         toneField('color', p.props.color ?? '', set('color')),
         select('theme', ['', ...themeNames(S.diagram.themes)], p.props.theme ?? '', set('theme')),
         colorField('background', p.props.background ?? p.props.fill ?? '', set('background'), 'theme'),
-        colorField('border', p.props.border ?? p.props.stroke ?? '', set('border'), 'theme'),
-        select('border style', LINE_STYLES, lineStyle(p.props) ?? '', set('border-style')),
-        numberField('border width', p.props['border-width'] ?? '', set('border-width'), '1'),
+        colorField('border', p.props.stroke ?? '', set('stroke'), 'theme'),
+        select('border style', LINE_STYLES, lineStyle(p.props) ?? '', set('style')),
+        numberField('border width', p.props['stroke-width'] ?? '', set('stroke-width'), '1'),
         colorField('edge color', p.props['edge-color'] ?? '', set('edge-color'), 'theme'),
         numberField('edge width', p.props['edge-width'] ?? '', set('edge-width'), 'theme'),
         numberField('radius', p.props.radius ?? '', set('radius'), '10'),
@@ -256,7 +256,7 @@ export function renderInspector(): void {
     section(
       'Shape',
       select('shape', ['', ...SHAPES], v('shape'), set('shape')),
-      select('border', LINE_STYLES, lineStyle(n.props) ?? '', set('border-style')),
+      select('border', LINE_STYLES, lineStyle(n.props) ?? '', set('style')),
       numberField('border width', v('stroke-width'), set('stroke-width'), c['stroke-width'] ?? 'theme'),
       numberField('radius', v('radius'), set('radius'), c.radius ?? 'theme'),
       numberField('opacity', v('opacity'), set('opacity'), '1'),
@@ -293,16 +293,15 @@ export function renderInspector(): void {
     const v = (k: string) => e.props[k] ?? '';
     const heads = ['', 'arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
     const sides = ['', 'top', 'right', 'bottom', 'left', 'auto'];
-    section('Text', labelField, ...textStyle(e.props), colorField('label bg', v('label-bg'), set('label-bg')));
+    section('Text', labelField, ...textStyle(e.props), colorField('label fill', v('label-fill'), set('label-fill')));
     section(
       'Line',
       toneField('color', v('color'), set('color')),
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),
       select('style', LINE_STYLES, lineStyle(e.props, 'style') ?? '', set('style')),
-      numberField('width', v('width'), set('width'), 'theme'),
+      numberField('width', v('stroke-width'), set('stroke-width'), 'theme'),
       numberField('opacity', v('opacity'), set('opacity'), '1'),
       flag('flow', e.props),
-      flag('animate', e.props),
     );
     section(
       'Ends',
@@ -330,7 +329,7 @@ export function renderInspector(): void {
       toneField('color', v('color'), set('color')),
       colorField('fill', v('fill'), set('fill'), 'from color'),
       colorField('stroke', v('stroke'), set('stroke'), 'from color'),
-      select('border', LINE_STYLES, lineStyle(g.props) ?? '', set('border-style')),
+      select('border', LINE_STYLES, lineStyle(g.props) ?? '', set('style')),
     );
     section(
       'Content',

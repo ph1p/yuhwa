@@ -76,7 +76,7 @@ test('lanes keep their order with direction left and up', () => {
 
 test('lanes keep their declared order even when the edges suggest another', () => {
   const src = `direction: right
-lanes: on
+lanes: true
 group c "C" {
   z
 }
@@ -116,8 +116,8 @@ test('the header strip sits in front of every node', () => {
   }
 });
 
-test('lanes: on turns every top-level group into a lane, and lane: false opts out', () => {
-  const src = `lanes: on
+test('lanes: true turns every top-level group into a lane, and lane: false opts out', () => {
+  const src = `lanes: true
 group a "A" {
   x
   group inner "Inner" {
@@ -143,7 +143,7 @@ x -> z
 
 test('a group nested in a lane stays inside it', () => {
   const src = `direction: down
-lanes: on
+lanes: true
 group support "Support" {
   triage
   group tier2 "Second line" {
@@ -167,7 +167,7 @@ request -> triage -> investigate -> fix -> answer
 
 test('an empty lane keeps its slot', () => {
   const src = `direction: right
-lanes: on
+lanes: true
 group a "A" {
   x
 }
@@ -187,7 +187,7 @@ x -> y
 test('many lanes stay contiguous and ordered', () => {
   const ids = Array.from({ length: 8 }, (_, i) => `l${i}`);
   const src =
-    'direction: right\nlanes: on\n' +
+    'direction: right\nlanes: true\n' +
     ids.map((id, i) => `group ${id} "Lane ${i}" {\n  n${i}\n}`).join('\n') +
     '\n' +
     ids.map((_, i) => `n${i}`).join(' -> ') +
@@ -208,7 +208,7 @@ test('edges between lanes route inside the lane area', () => {
 });
 
 test('a node outside every lane warns and sits after the lanes', () => {
-  const src = `lanes: on
+  const src = `lanes: true
 group a "A" {
   x
 }
@@ -250,7 +250,7 @@ test('lanes render with data-lane and their header', () => {
 });
 
 test('the lanes setting and the lane prop are known', () => {
-  assert.deepEqual(warnings('lanes: on\ngroup a "A" [lane] {\n  x\n}\n'), []);
+  assert.deepEqual(warnings('lanes: true\ngroup a "A" [lane] {\n  x\n}\n'), []);
   assert.ok(warnings('lanes: maybe\n').length > 0);
 });
 
@@ -285,7 +285,7 @@ swimlane-beta LR
 test('swimlane-beta becomes a flowchart with lanes', () => {
   const r = fromMermaid(SWIMLANE);
   assert.match(r.source, /^title: Support flow$/m);
-  assert.match(r.source, /^lanes: on$/m);
+  assert.match(r.source, /^lanes: true$/m);
   assert.match(r.source, /^direction: right$/m);
   assert.deepEqual(r.warnings, []);
   const d = parse(r.source);
@@ -395,8 +395,8 @@ test('event modeling becomes lanes along a timeline', () => {
 
 test('event modeling maps kinds, data, links and reset frames', () => {
   const { source } = fromMermaid(EVENTS);
-  assert.match(source, /^\.evt \[tone: orange\]$/m);
-  assert.match(source, /^\.pcr \[tone: purple, shape: hexagon\]$/m);
+  assert.match(source, /^\.evt \[color: orange\]$/m);
+  assert.match(source, /^\.pcr \[color: purple, shape: hexagon\]$/m);
   assert.match(source, /f02 "AddItem" \.cmd \[sub: "description: string, price: number"\]/);
   assert.match(source, /f03 "ItemAdded" \.evt \[sub: "description: john, price: 20.4"\]/);
   assert.match(source, /f05 "InventoryChanged" \.evt/);

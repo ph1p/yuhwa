@@ -118,8 +118,8 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
         via.push(add({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, { x: -dir.y, y: dir.x }, off));
       }
     }
-    const wantFrom = o?.ports?.[0] ?? p.exit ?? p['from-side'];
-    const wantTo = o?.ports?.[1] ?? p.enter ?? p['to-side'];
+    const wantFrom = o?.ports?.[0] ?? p.exit;
+    const wantTo = o?.ports?.[1] ?? p.enter;
     const fixed0 = (SIDES as string[]).includes(wantFrom) ? (wantFrom as Side) : null;
     const fixed1 = (SIDES as string[]).includes(wantTo) ? (wantTo as Side) : null;
     let s0 = fixed0 ?? autoSide(a, via[0] ?? center(b), via.length ? null : b, ctx.direction);

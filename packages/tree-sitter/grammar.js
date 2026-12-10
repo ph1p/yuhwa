@@ -34,7 +34,6 @@ export default grammar({
     // a setting's value or a panel row's value
     label: ($) => seq(':', repeat(choice($._token, ':'))),
 
-    // `[[green: pass]]` inline markup nests a list in a list
     props: ($) => seq('[', repeat(choice($.property, $._token, ';')), ']'),
 
     property: ($) => seq(field('name', $.identifier), ':'),
@@ -56,14 +55,14 @@ export default grammar({
         $.span_style,
       ),
 
-    // **bold**, *muted*, ~~strike~~, `code` in labels and card rows
+    // **bold**, *italic*, ~~strike~~, `code` in labels and card rows
     _markup: ($) => choice($.strong, $.emphasis, $.strike, $.code),
     strong: () => /\*\*[^*\n]+\*\*/,
     emphasis: () => /\*[^*\s][^*\n]*\*/,
     strike: () => /~~[^~\n]+~~/,
     code: () => /`[^`\n]+`/,
 
-    // the head of a style span `{size: 18, red | text}`, up to its `|`
+    // the head of a style span `{font-size: 18, red | text}`, up to its `|`
     span_style: () => /\{[\w ,:#.()%-]+\|/,
 
     // `---` between card rows
@@ -89,7 +88,7 @@ export default grammar({
     color: () => /#[0-9a-fA-F]{3,8}/,
 
     // as the yuhwa lexer reads them: `->`, `<->`, `--`, `<-`, `..>`, `==`, `=` …
-    arrow: () => /<?(--|-|\.\.|==|=)>?/,
+    arrow: () => /<-->|<\.\.>|<->|<=>|<--|<\.\.|<-|<=|-->|\.\.>|->|=>|--|==/,
 
     // any other character, so stray input never breaks the line
     punctuation: () => token(prec(-1, /[^\s]/)),

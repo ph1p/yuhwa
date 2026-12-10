@@ -12,9 +12,12 @@ export function laneLine(l: Pick<Lane, 'name' | 'tone' | 'wave' | 'labels'>, pad
   return `${pad}${name}${l.tone ? ` [${l.tone}]` : ''}: ${l.wave}${labels.length ? ` | ${labels.join(', ')}` : ''}`;
 }
 
+/** a marker label as written after `marker 3:`: plain unless a quote, brackets or edge spaces would misread it */
+const markerText = (label: string): string => (/^["']|[[\]\n]|\s\/\/|^\s|\s$/.test(label) ? quote(label) : label);
+
 /** a marker as one body line */
 export function markerLine(m: Pick<Marker, 'at' | 'label' | 'tone'>, pad = ''): string {
-  return `${pad}marker ${m.at}${m.label ? ` ${quote(m.label)}` : ''}${m.tone ? ` [${m.tone}]` : ''}`;
+  return `${pad}marker ${m.at}${m.label ? `: ${markerText(m.label)}` : ''}${m.tone ? ` [${m.tone}]` : ''}`;
 }
 
 /** the body with marker `m` moved to step `at`; null when it stays */

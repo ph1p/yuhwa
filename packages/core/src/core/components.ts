@@ -12,7 +12,7 @@ const MAX_EXPANSION = 50_000;
 const MAX_DEPTH = 16;
 const VAR_RE = /\$\$|\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
 // the value keeps its trailing space: a lazy `(.*?)\s*$` is quadratic on a long blank run
-const VAR_DEF_RE = /^\s*\$([A-Za-z_]\w*)\s*[:=]\s*(.*)$/;
+const VAR_DEF_RE = /^\s*\$([A-Za-z_]\w*)\s*:\s*(.*)$/;
 const DEF_RE = /^\s*def\s+([\p{L}_][\p{L}\p{N}_-]*)\s*\(([^)]*)\)\s*\{\s*$/u;
 const CALL_RE = /^\s*([\p{L}_][\p{L}\p{N}_-]*)\s*\((.*)\)\s*$/u;
 /** the components a component sees: those of the file it was defined in */
@@ -105,7 +105,7 @@ function expand(p: Parser, def: Component, argText: string, li: number): void {
   const local: Record<string, string> = table({});
   let pos = 0;
   for (const a of args) {
-    const named = a.match(/^([A-Za-z_]\w*)\s*[:=]\s*([\s\S]*)$/);
+    const named = a.match(/^([A-Za-z_]\w*)\s*:\s*([\s\S]*)$/);
     if (named && def.params.some((x) => x.name === named[1])) {
       local[named[1]] = unquote(named[2]);
     } else if (pos < def.params.length) {
@@ -173,7 +173,7 @@ export function defBodyLine(p: Parser, top: Ctx, raw: string, li: number, scope:
 }
 
 /**
- * `$name: value`, `def name(a, b = "x") {` or `name(args)`: true when the line
+ * `$name: value`, `def name(a, b: x) {` or `name(args)`: true when the line
  * was one of them and is handled. `done`: variables are already substituted.
  */
 export function componentLine(
@@ -195,9 +195,9 @@ export function componentLine(
       p.warn(li, 'def must be at the top level', 'error');
     }
     const params = splitList(h[2]).map((x) => {
-      const m = x.match(/^([A-Za-z_]\w*)\s*(?:[:=]\s*([\s\S]*))?$/);
+      const m = x.match(/^([A-Za-z_]\w*)\s*(?::\s*([\s\S]*))?$/);
       if (!m) {
-        p.warn(li, `Bad parameter "${x}": def name(a, b = "default") {`, 'error');
+        p.warn(li, `Bad parameter "${x}": def name(a, b: default) {`, 'error');
       }
       return { name: m?.[1] ?? x, default: m?.[2] !== undefined ? unquote(m[2]) : undefined };
     });

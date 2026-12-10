@@ -89,13 +89,13 @@ const recolorPart = recolor<Quadrant>((body, id, tone, q) => {
 /** set one end of an axis; the line goes when both ends are empty and comes when there is none */
 function editAxes(body: string[], key: string, value: string, q: Quadrant): PartChange | null {
   const field = AXIS_FIELDS[key as keyof typeof AXIS_FIELDS];
-  if (!field || /-+>/.test(value)) {
+  if (!field || /,|-+>/.test(value)) {
     return null;
   }
   const [axis, side] = field;
   const ends: [string, string] = [...q[axis]];
   ends[side] = value;
-  const text = ends[1] ? `${ends[0]} -> ${ends[1]}`.trim() : ends[0];
+  const text = ends[1] ? `${ends[0]}, ${ends[1]}`.trim() : ends[0];
   const i = q.axisLine[axis];
   if (i === undefined) {
     if (!text) {
@@ -103,14 +103,14 @@ function editAxes(body: string[], key: string, value: string, q: Quadrant): Part
     }
     // the x axis goes first, the y axis after it
     const at = axis === 'y' && q.axisLine.x !== undefined ? q.axisLine.x + 1 : 0;
-    return { body: spliced(body, at, 0, `${axis}-axis ${text}`), id: 'axes' };
+    return { body: spliced(body, at, 0, `${axis}-axis: ${text}`), id: 'axes' };
   }
   if (!text) {
     return { body: spliced(body, i, 1), id: 'axes' };
   }
   const t = body[i].trim();
-  const head = t.match(/^[xy]-axis(?:\s*:)?/i)![0];
-  const out = `${padOf(body[i])}${head} ${text}`;
+  const head = t.match(/^[xy]-axis/i)![0];
+  const out = `${padOf(body[i])}${head}: ${text}`;
   return out === body[i] ? null : { body: withLine(body, i, out), id: 'axes' };
 }
 
@@ -209,7 +209,7 @@ function editPoint(body: string[], edit: PartEdit, q: Quadrant, k: number): Part
 
 /**
  * One edit to the chart body:
- * - `axes`: the four axis ends (`x-axis left -> right`, `y-axis bottom -> top`);
+ * - `axes`: the four axis ends (`x-axis: left, right`, `y-axis: bottom, top`);
  * - `q1`..`q4`: the label (the line comes and goes as needed) and colour;
  * - a point: its name, x and y (0 to 1, written on the panel's scale), colour,
  *   moving up or down among the points, removing it;
@@ -221,8 +221,8 @@ export function editQuadrant(body: string[], edit: PartEdit, q: Quadrant): PartC
       return null;
     }
     const at = q.points.length ? Math.max(...q.points.map((p) => p.line)) + 1 : body.length;
-    const mid = q.scale === 100 ? '50, 50' : '0.5, 0.5';
-    const next = spliced(body, at, 0, `${freshName(q)}: ${mid}`);
+    const mid = q.scale === 100 ? '50 50' : '0.5 0.5';
+    const next = spliced(body, at, 0, `${freshName(q)} at ${mid}`);
     return { body: next, id: idAt(next, at) };
   }
   if (edit.op === 'set' && edit.key === 'color') {

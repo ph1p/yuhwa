@@ -11,25 +11,15 @@ import {
   optionKind,
   THEME_KEYS,
   themeNames,
-  plainThemeNames,
   SHAPES,
   type Diagram,
   type Tok,
 } from '../index.ts';
+import { isSettingThemeKey } from '../core/theme.ts';
 import { parseSpanStyle } from '../core/inline.ts';
-import { table } from '../core/guard.ts';
 import { unexported } from './analysis.ts';
 
-/** `tone` is the old name of `color`: still read, never offered */
-export const DEPRECATED_PROPS: Set<string> = new Set(['tone']);
 export { SIDES } from '../core/lint.ts';
-export const ARROWS: Record<string, string> = table({
-  '-': 'solid line',
-  '--': 'dashed line',
-  '..': 'dotted line',
-  '=': 'thick line',
-  '==': 'thick line',
-});
 export function settingValues(key: string, d?: Diagram): string[] {
   if (key === 'theme') {
     return themeNames(d?.themes);
@@ -40,21 +30,15 @@ export function settingValues(key: string, d?: Diagram): string[] {
   if (key === 'shape') {
     return SHAPES;
   }
-  return SETTING_VALUES[key] ?? [];
+  // a theme key written as a setting takes the values it takes in a theme
+  return SETTING_VALUES[key] ?? (isSettingThemeKey(key) ? themeValues(key) : []);
 }
 
-/** values for a key of a `theme name { … }` definition */
-export function themeValues(key: string, d: Diagram): string[] {
-  if (key === 'base') {
-    // a pair as base (`base: auto`) makes the theme follow dark mode too
-    return themeNames(d.themes);
-  }
-  if (key === 'light') {
-    return plainThemeNames(d.themes);
-  }
-  if (key === 'dark') {
-    // `dark: true` for a dark theme, or the dark side of a light/dark pair
-    return ['true', 'false', ...plainThemeNames(d.themes)];
+/** values for a key line of a `theme name extends base` definition */
+export function themeValues(key: string): string[] {
+  if (key === 'series') {
+    // series colours: colour names drawn in turn
+    return TONES;
   }
   const k = THEME_KEYS[key];
   if (!k) {
@@ -84,12 +68,12 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
     }
   }
   if (panel && key === 'frame') {
-    return ['false'];
+    return ['true', 'false'];
   }
   if (panel && key === 'theme') {
-    return plainThemeNames(d?.themes);
+    return themeNames(d?.themes);
   }
-  if (panel && key === 'border') {
+  if (panel && key === 'stroke') {
     return ['none', ...TONES];
   }
   if (ENUMS[key]) {
@@ -135,7 +119,7 @@ function valuesText(o: ReturnType<typeof optionKind>): string {
     return 'a date: YYYY-MM-DD, YYYY-MM, YYYY-Q1 or now';
   }
   if (o.kind === 'color') {
-    return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+    return 'a colour name or any CSS colour (#hex, rgb(), hsl())';
   }
   return 'text';
 }
@@ -160,11 +144,8 @@ export function propInfo(key: string, panel?: string): string {
   if (ENUMS[key]) {
     return `one of: ${ENUMS[key].join(', ')}`;
   }
-  if (DEPRECATED_PROPS.has(key)) {
-    return 'old name of `color`';
-  }
   if (COLORS.includes(key)) {
-    return 'a palette name or any CSS colour (#hex, rgb(), hsl())';
+    return 'a colour name or any CSS colour (#hex, rgb(), hsl())';
   }
   if (key === 'padding') {
     return '1 to 4 numbers like CSS: all sides, y x, top x bottom, or top right bottom left';
@@ -182,7 +163,7 @@ export function statementKind(toks: Tok[], props: Tok): string {
   if (head.value === 'group') {
     return 'group';
   }
-  // `theme name [keys]`, or the `theme: auto [keys]` setting that tweaks the theme it names
+  // `theme name [keys]`, or the `theme: paper [keys]` setting that tweaks the theme it names
   if (head.value === 'theme' && (toks[1]?.kind === 'ident' || toks[1]?.value === ':')) {
     return 'theme';
   }

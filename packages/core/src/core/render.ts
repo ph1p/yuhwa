@@ -210,7 +210,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   if (head) {
     const pad = parseFloat(d.settings.padding) || 24;
     let y = B.y + pad;
-    // inline markup works in titles: **bold**, `accent`, {green: colour}, [[chip]]
+    // inline markup works in titles: **bold**, `accent`, {green | colour}, {chip | x}
     const ink = nodeInk(T, T.title);
     if (title) {
       out.push(
@@ -513,7 +513,7 @@ function renderNode(d: Diagram, n: LaidNode, L: Layout, shadowId: string | null)
   const parts: string[] = [];
   const tip = p.tooltip ? `<title>${esc(p.tooltip)}</title>` : '';
   parts.push(`<g${attr('data-node', n.id)}${s.opacity < 1 ? attr('opacity', s.opacity) : ''}>${tip}`);
-  if (n.shape !== 'text') {
+  if (n.shape !== 'plain') {
     parts.push(
       `<path d="${shapePath(n.shape, n, s.radius)}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${f(s.strokeWidth)}"` +
         attr('stroke-dasharray', s.dash) +

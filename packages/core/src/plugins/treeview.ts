@@ -19,7 +19,7 @@
  * when it has children, ends in `/` or says `[folder]`. A `...` / `…` entry
  * stands for "more files".
  *
- * After the name: `: note` or `  # note` adds a note, and a trailing `[props]`
+ * After the name: `: note` adds a note, and a trailing `[props]`
  * takes a colour, `icon: name | emoji`, `badge: text`, `note: text`,
  * `size: text`, `collapsed`, `highlight`, `dim`, `folder` / `file`, and a git
  * status: `added`, `modified`, `deleted`, `renamed`, `ignored`.
@@ -53,7 +53,7 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
   name: 'treeview',
   aliases: { tree: '', filetree: '' },
   guide:
-    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of `tree` output are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` or `name  # note` adds a note. Trailing props: a colour, `icon: ' +
+    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of `tree` output are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` adds a note; quote a name that holds `: `. Trailing props: a colour, `icon: ' +
     TREE_ICONS.join('|') +
     '|<emoji>`, `badge: text`, `size: text`, `collapsed`, `highlight`, `dim`, `' +
     STATUSES.join('|') +

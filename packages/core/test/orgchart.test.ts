@@ -14,7 +14,11 @@ const data = (src: string) => parse(src).panels[0].data as any;
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 const ctxOf = (offsets = {}) =>
   ({ theme: getTheme('paper'), measure: approxMeasure, fs: 14, props: {}, offsets }) as any;
-const bodyOf = (src: string) => src.split('\n').slice(1, -2);
+// the body after the panel's prop lines
+const bodyOf = (src: string) => {
+  const lines = src.split('\n');
+  return lines.slice(parse(src).panels[0].bodyAt ?? 1, -2);
+};
 const quiet = () => {};
 
 const SRC = `orgchart eng "Engineering" {
@@ -55,7 +59,10 @@ test('orgchart: reads people, reports, roles, colours and flags', () => {
 });
 
 test('orgchart: bullets, quoted names, dashed cards and a forest', () => {
-  const org = data(`orgchart o [avatars: hide, wrap: 2, direction: right] {
+  const org = data(`orgchart o {
+  avatars: hide
+  wrap: 2
+  direction: right
   - "Open role [TBD]" [dashed, role: "Head of Sales, EMEA"]
     - Sam
   Board
@@ -72,7 +79,8 @@ test('orgchart: bullets, quoted names, dashed cards and a forest', () => {
 });
 
 test('orgchart: warns on inconsistent indentation and odd props', () => {
-  const w = warnings(`orgchart o [wrap: zero] {
+  const w = warnings(`orgchart o {
+  wrap: zero
   Boss [assistant]
       Deep
     Middle
@@ -114,8 +122,7 @@ test('orgchart: assistants sit beside the stem, between the manager and its repo
 });
 
 test('orgchart: leaf reports past wrap stack in a column', () => {
-  const src = (wrap: number) =>
-    `orgchart o [wrap: ${wrap}] {\n  Boss\n    A\n    B\n    C\n    D\n    E\n}\n`.split('\n').slice(1, -2);
+  const src = (wrap: number) => bodyOf(`orgchart o {\n  wrap: ${wrap}\n  Boss\n    A\n    B\n    C\n    D\n    E\n}\n`);
   const props = (wrap: number) => ({ wrap: String(wrap) });
   const wide = orgchartKind.parse(src(5), props(5), quiet);
   const tall = orgchartKind.parse(src(4), props(4), quiet);
@@ -141,7 +148,7 @@ test('orgchart: direction right lays the levels out left to right', () => {
   assert.equal(g.bu, down.bv);
   assert.equal(g.bv, down.bu);
   assert.ok(g.w > g.h);
-  const svg = render(SRC.replace('"Engineering"', '"Engineering" [direction: right]')).svg;
+  const svg = render(SRC.replace('"Engineering" {', '"Engineering" {\n  direction: right')).svg;
   assert.ok(svg.includes('data-part="ken"'));
 });
 
@@ -163,7 +170,7 @@ test('orgchart: renders end to end', () => {
   for (const s of ['Engineering', 'Ada Lovelace', 'Platform lead', '>AL<', 'data-part="alan"']) {
     assert.ok(r.svg.includes(s), s);
   }
-  const plain = render('orgchart o [avatars: hide] {\n  A [dashed]\n    B\n}\n').svg;
+  const plain = render('orgchart o {\n  avatars: hide\n  A [dashed]\n    B\n}\n').svg;
   assert.ok(!plain.includes('<circle'));
   assert.ok(plain.includes('stroke-dasharray="5 3"'));
   const text = orgchartKind.text!(data(SRC), { ascii: true });
@@ -291,10 +298,10 @@ test("orgchart: dropping a card on another makes it that person's report", () =>
   const src = 'orgchart o {\n  A\n    B\n  C\n}\n';
   const c = dropOf(src, 'c');
   const b = c.centre('b');
-  const moved = src + `layout {\n  o:c ${b.x - c.h.x} ${b.y - c.h.y}\n}\n`;
+  const moved = src + `layout {\n  o c by ${b.x - c.h.x} ${b.y - c.h.y}\n}\n`;
   assert.equal(writePanelDrag(moved, parse(moved), 'o', c.h), 'orgchart o {\n  A\n    B\n      C\n}\n');
   // a drop that changes nothing leaves the body and takes the layout entry away
-  const nowhere = src + `layout {\n  o:c 0 2000\n}\n`;
+  const nowhere = src + `layout {\n  o c by 0 2000\n}\n`;
   assert.equal(writePanelDrag(nowhere, parse(nowhere), 'o', c.h), src);
 });
 
@@ -344,29 +351,29 @@ test('orgchart: a card being dragged previews where it lands', () => {
   const d = dropOf(src, 'a');
   const other = d.centre('other');
   // onto a card: the target is ringed, the card dimmed and a ghost drawn
-  const onto = svgWith(`  o:a ${other.x - d.h.x} ${other.y - d.h.y}`);
+  const onto = svgWith(`  o a by ${other.x - d.h.x} ${other.y - d.h.y}`);
   assert.match(onto, /data-preview="drop"/);
   assert.match(onto, /data-part="a" opacity="0.45"/);
   assert.equal((onto.match(/stroke-dasharray="6 4"/g) ?? []).length, 0);
   // beside a sibling: a bar marks the slot
   const past = d.centre('b').x + d.g.bu * 0.8;
-  const slot = svgWith(`  o:a ${past - d.h.x} 0`);
+  const slot = svgWith(`  o a by ${past - d.h.x} 0`);
   assert.match(slot, /data-preview="drop"[^]*stroke-linecap="round"/);
   // an assistant onto a sibling assistant: a dashed ring on the place it takes
   const pair = 'orgchart o {\n  Boss\n    X [assistant]\n    Y [assistant]\n}\n';
   const p = dropOf(pair, 'x');
   const y = p.centre('y');
-  const swap = render(pair + `layout {\n  o:x ${y.x - p.h.x} ${y.y - p.h.y}\n}\n`).svg;
+  const swap = render(pair + `layout {\n  o x by ${y.x - p.h.x} ${y.y - p.h.y}\n}\n`).svg;
   assert.match(swap, /data-preview="drop"[^]*stroke-dasharray="6 4"/);
   // a drop that changes nothing draws no preview, so a stale offset shows nothing
-  for (const layout of ['  o:a 0 2000', '  o:a 3 0']) {
+  for (const layout of ['  o a by 0 2000', '  o a by 3 0']) {
     const svg = svgWith(layout);
     assert.doesNotMatch(svg, /data-preview/);
     assert.doesNotMatch(svg, /opacity="0.45"/);
   }
   // the measured size ignores the drag
   assert.equal(
-    svgWith(`  o:a ${other.x - d.h.x} ${other.y - d.h.y}`).match(/viewBox="[^"]*"/)![0],
+    svgWith(`  o a by ${other.x - d.h.x} ${other.y - d.h.y}`).match(/viewBox="[^"]*"/)![0],
     render(src).svg.match(/viewBox="[^"]*"/)![0],
   );
 });
@@ -390,12 +397,12 @@ test('orgchart: dropping a card between its siblings reorders them', () => {
     '    C',
   ]);
   // a stacked column reorders down
-  const tall = 'orgchart o [wrap: 2] {\n  Boss\n    A\n    B\n    C\n}\n';
+  const tall = 'orgchart o {\n  wrap: 2\n  Boss\n    A\n    B\n    C\n}\n';
   const s = dropOf(tall, 'a');
   const below = s.centre('c').y + s.g.bv * 0.6;
   assert.deepEqual(s.h.editPosition!(s.body, { x: 0, y: below - s.h.y }), ['  Boss', '    B', '    C', '    A']);
   // left to right: siblings run down
-  const right = 'orgchart o [direction: right] {\n  Boss\n    A\n    B\n}\n';
+  const right = 'orgchart o {\n  direction: right\n  Boss\n    A\n    B\n}\n';
   const r = dropOf(right, 'b');
   assert.deepEqual(r.h.editPosition!(r.body, { x: 0, y: r.centre('a').y - r.g.bu * 0.6 - r.h.y }), [
     '  Boss',

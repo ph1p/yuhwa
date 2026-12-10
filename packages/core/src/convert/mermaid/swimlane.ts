@@ -1,7 +1,7 @@
 /**
  * Mermaid swimlane-beta to yuhwa. A swimlane diagram is a flowchart whose
  * top-level subgraphs are lanes, so the flowchart writer does the work (it
- * keeps each node in its first lane) and `lanes: on` turns its top-level
+ * keeps each node in its first lane) and `lanes: true` turns its top-level
  * groups into lanes.
  */
 import { DIRECTIONS, type Converter } from './util.ts';
@@ -23,7 +23,7 @@ export const swimlane: Converter = (lines, ctx) => {
   for (const w of flow.warnings) {
     ctx.warn(w.line, w.message);
   }
-  const head = ['lanes: on'];
+  const head = ['lanes: true'];
   if (ctx.title !== undefined) {
     head.unshift(`title: ${ctx.title}`);
   }

@@ -1,5 +1,6 @@
 /** Mermaid gitGraph to a yuhwa git panel. */
-import { type Converter, type Ctx, type Line, panel, panelId, pv, q } from '../util.ts';
+import { type Converter, type Ctx, type Line, panel, panelId, pv } from '../util.ts';
+import { gitText } from '../../../plugins/git/parse.ts';
 import { attrs, readStatements, type TitleState, withOptions } from './common.ts';
 
 // ---------------------------------------------------------------- gitGraph
@@ -68,7 +69,7 @@ export const git: Converter = (lines, ctx) => {
     let m: RegExpMatchArray | null;
     if ((m = t.match(COMMIT_RE))) {
       const a = attrs(m[1]);
-      body.push(withOptions(a.msg ? `commit ${q(a.msg)}` : 'commit', commitOptions(a)));
+      body.push(withOptions(a.msg ? `commit ${gitText(a.msg)}` : 'commit', commitOptions(a)));
     } else if ((m = t.match(BRANCH_RE))) {
       const order = attrs(m[2]).order;
       body.push(withOptions(`branch ${gitName(m[1])}`, order ? [`order: ${order}`] : []));

@@ -56,7 +56,7 @@ export interface Calendar {
 
 const DAY_RE = /^\d{4}-\d{1,2}-\d{1,2}$/;
 /** `date` or `date..date`, an optional `[color]`, then `: text` */
-const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?\s*(?:\[([^\]]*)\])?\s*:\s*(.*)$/;
+const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?\s*(?:\[([^\]]*)\])?(?:\s*:\s*(.*))?$/;
 const NUMBER_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 
 /** UTC ms of a full `YYYY-MM-DD`, NaN otherwise */
@@ -94,7 +94,8 @@ export interface Read {
 export function readEntry(line: string, type: CalendarType): (Read & { ok: true }) | { ok: false; error: string } {
   const [core, tail] = splitTrailingProps(line.trim(), onlyColor);
   const m = core.match(LINE_RE);
-  if (!m) {
+  // a day with no text is a bare date: a word with no colon is a mistake, not a date
+  if (!m || (m[4] === undefined && !/^\d/.test(m[1]))) {
     const what = type === 'heatmap' ? 'value' : 'text';
     return { ok: false, error: `calendar: write "YYYY-MM-DD: ${what}", got "${line.trim()}"` };
   }
@@ -112,7 +113,7 @@ export function readEntry(line: string, type: CalendarType): (Read & { ok: true 
   if (to < from) {
     return { ok: false, error: `calendar: the range ${a}..${b} ends before it starts` };
   }
-  const text = raw.trim();
+  const text = (raw ?? '').trim();
   if (type === 'heatmap') {
     if (!NUMBER_RE.test(text)) {
       return { ok: false, error: `calendar: "${text}" is not a number` };

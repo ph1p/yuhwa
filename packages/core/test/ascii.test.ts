@@ -52,7 +52,7 @@ test('text: panels with a text form draw themselves, others leave a placeholder'
 });
 
 test('text: bad input still draws and reports diagnostics', () => {
-  const r = renderText('a -> b [tone: nope]\n');
+  const r = renderText('a -> b [color: nope]\n');
   assert.ok(r.diagnostics.length > 0);
   assert.match(r.text, /a/);
 });

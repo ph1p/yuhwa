@@ -1,7 +1,7 @@
 /** Edits from the visual editor, written back into the treeview body. */
 import type { PanelOption, PartEdit, PartChange, Props } from '../../plugin.ts';
 import { isSafeCss, serializeProps } from '../../plugin.ts';
-import { clearStatus, parseTreeview, STATUSES, TREE_ICONS, type TreeEntry, walk } from './parse.ts';
+import { clearStatus, entryName, parseTreeview, STATUSES, TREE_ICONS, type TreeEntry, walk } from './parse.ts';
 import { entryParts } from './render.ts';
 
 /** the fields an editor offers for an entry */
@@ -23,7 +23,7 @@ const blockEnd = (n: TreeEntry): number => (n.children.length ? blockEnd(n.child
 /** `n`'s line written out again from its name, note and props */
 function writeEntry(n: TreeEntry, text: string, note: string | undefined, props: Props): string {
   const p = serializeProps(props);
-  return n.lead + text + (note ? `: ${note}` : '') + (p ? ` [${p}]` : '');
+  return n.lead + entryName(text) + (note ? `: ${note}` : '') + (p ? ` [${p}]` : '');
 }
 
 /** the indentation (and bullet) a new child of `n`, or a new top-level entry, gets */

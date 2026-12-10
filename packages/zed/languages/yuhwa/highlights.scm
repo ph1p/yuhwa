@@ -42,7 +42,7 @@
 ((line . (identifier) @keyword .)
   (#eq? @keyword "layout"))
 
-; export group api { / export theme brand { / export def card(title) {
+; export group api { / export theme brand / export def card(title) {
 ((line . (identifier) @_export . (identifier) @keyword)
   (#eq? @_export "export")
   (#any-of? @keyword "group" "theme" "def"))
@@ -51,6 +51,17 @@
 ((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @type)
   (#eq? @_export "export")
   (#any-of? @_kw "group" "theme"))
+
+; .primary extends .svc
+((line . ((identifier) @_export)? . (class_name) . (identifier) @keyword)
+  (#eq? @_export "export")
+  (#eq? @keyword "extends"))
+
+; theme night extends midnight
+((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) . (identifier) @keyword . (identifier) @type)
+  (#eq? @_export "export")
+  (#eq? @_kw "theme")
+  (#eq? @keyword "extends"))
 
 ((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @function)
   (#eq? @_export "export")

@@ -8,15 +8,15 @@ import { quadrant, quadrantKind } from '../src/plugins/quadrant.ts';
 use(quadrant);
 
 const SRC = `quadrant prio "Priorities" {
-  x-axis Low effort -> High effort
-  y-axis Low value -> High value
+  x-axis: Low effort, High effort
+  y-axis: Low value, High value
   q1: Quick wins
   q2 [green]: Big bets
   q3: Fill-ins
   q4: Money pit
-  Search [green]: 0.25, 0.8
-  Billing: 0.7, 0.65
-  Search: 0.1, 0.1
+  Search [green] at 0.25 0.8
+  Billing at 0.7 0.65
+  Search at 0.1 0.1
 }
 `;
 
@@ -41,7 +41,7 @@ test('quadrant: parses axes, quadrants and points', () => {
 });
 
 test('quadrant: percent scale and out-of-range warning', () => {
-  const q = data('quadrant q {\n  A: 25, 80\n  B: 70, 65\n}\n');
+  const q = data('quadrant q {\n  A at 25 80\n  B at 70 65\n}\n');
   assert.deepEqual(
     q.points.map((p: any) => [p.x, p.y]),
     [
@@ -49,7 +49,7 @@ test('quadrant: percent scale and out-of-range warning', () => {
       [0.7, 0.65],
     ],
   );
-  const d = parse('quadrant q {\n  A: 50, 140\n  B: 20, 30\n}\n');
+  const d = parse('quadrant q {\n  A at 50 140\n  B at 20 30\n}\n');
   assert.ok(d.diagnostics.length > 0);
 });
 
@@ -60,17 +60,17 @@ test('quadrant: parts and restyle', () => {
     ['axes', 'q1', 'q2', 'q3', 'q4', 'search', 'billing', 'p3'],
   );
   let out = setPartTone(SRC, 'prio', 'billing', '#ff0000');
-  assert.match(out, /Billing \[#ff0000\]: 0\.7, 0\.65/);
+  assert.match(out, /Billing \[#ff0000\] at 0\.7 0\.65/);
   out = setPartTone(out, 'prio', 'q3', 'amber');
   assert.match(out, /q3 \[amber\]: Fill-ins/);
   out = setPartTone(out, 'prio', 'search', null);
-  assert.match(out, /^ {2}Search: 0\.25, 0\.8$/m);
-  const noQ = 'quadrant q {\n  A: 0.2, 0.2\n}\n';
+  assert.match(out, /^ {2}Search at 0\.25 0\.8$/m);
+  const noQ = 'quadrant q {\n  A at 0.2 0.2\n}\n';
   assert.match(setPartTone(noQ, 'q', 'q1', 'red'), /q1 \[red\]:/);
 });
 
 test('quadrant: renders end to end and drags points', () => {
-  const r = render(SRC + 'layout {\n  prio:search 12 -8\n  prio:size 40 40\n}\n');
+  const r = render(SRC + 'layout {\n  prio search by 12 -8\n  prio size by 40 40\n}\n');
   assert.equal(r.diagnostics.filter((x) => x.severity === 'error').length, 0);
   assert.match(r.svg, /Quick wins/);
   assert.match(r.svg, /Billing/);
@@ -87,20 +87,20 @@ function dragPart(src: string, part: string, x: number, y: number): string {
 
 test('drag updates the existing point and removes only its old layout override', () => {
   const src =
-    SRC.replace('  x-axis', '  // axes\n\n  x-axis').replace('0.1, 0.1', '0.1, 0.1 [red] // duplicate name') +
-    'layout {\n  prio:p3 12 -8\n  prio:size 40 40\n}\n';
+    SRC.replace('  x-axis', '  // axes\n\n  x-axis').replace('0.1 0.1', '0.1 0.1 [red] // duplicate name') +
+    'layout {\n  prio p3 by 12 -8\n  prio size by 40 40\n}\n';
   const edited = dragPart(src, 'p3', 10000, -10000);
-  assert.equal(edited, src.replace('0.1, 0.1', '1, 1').replace('  prio:p3 12 -8\n', ''));
+  assert.equal(edited, src.replace('0.1 0.1', '1 1').replace('  prio p3 by 12 -8\n', ''));
 });
 
 test('point drags preserve the percent scale, and size drags still use layout', () => {
-  const src = 'quadrant q {\n  A [red]: 20%, 60%\n  B: 40, 30\n}\n';
-  assert.equal(dragPart(src, 'a', -10000, -10000), src.replace('20%, 60%', '0%, 100%'));
-  assert.match(dragPart(src, 'size', 20, 20), /q:size 20 20/);
+  const src = 'quadrant q {\n  A [red] at 20% 60%\n  B at 40 30\n}\n';
+  assert.equal(dragPart(src, 'a', -10000, -10000), src.replace('20% 60%', '0% 100%'));
+  assert.match(dragPart(src, 'size', 20, 20), /q size by 20 20/);
 });
 
 test('dropping the last large percentage at zero preserves other points', () => {
-  const src = 'quadrant q {\n  A: 20, 60\n  B: 0.5, 1\n}\n';
+  const src = 'quadrant q {\n  A at 20 60\n  B at 0.5 1\n}\n';
   const after = data(dragPart(src, 'a', -10000, 10000));
   assert.deepEqual(
     after.points.map((p: { x: number; y: number }) => [p.x, p.y]),
@@ -112,7 +112,7 @@ test('dropping the last large percentage at zero preserves other points', () => 
 });
 
 test('moving a point on a resized plot reproduces the preview after reloading', () => {
-  const preview = SRC + 'layout {\n  prio:search 32 -18\n  prio:size 90 30\n}\n';
+  const preview = SRC + 'layout {\n  prio search by 32 -18\n  prio size by 90 30\n}\n';
   const position = (src: string) => render(src).layout.panels[0].handles.find((h) => h.part === 'search')!;
   const edited = dragPart(preview, 'search', 32, -18);
   const before = position(preview);
@@ -122,15 +122,21 @@ test('moving a point on a resized plot reproduces the preview after reloading', 
 });
 
 test('quadrant: recolouring finds the point line even after a "#" point', () => {
-  const src = 'quadrant q {\n  #1 bug: 0.2, 0.3\n  other: 0.5, 0.5\n}\n';
+  const src = 'quadrant q {\n  #1 bug at 0.2 0.3\n  other at 0.5 0.5\n}\n';
   assert.equal(data(src).points.length, 2);
-  assert.equal(setPartTone(src, 'q', 'other', 'red'), 'quadrant q {\n  #1 bug: 0.2, 0.3\n  other [red]: 0.5, 0.5\n}\n');
-  assert.match(setPartTone(src, 'q', '1-bug', 'red'), /#1 bug \[red\]: 0\.2, 0\.3\n {2}other: 0\.5/);
+  assert.equal(
+    setPartTone(src, 'q', 'other', 'red'),
+    'quadrant q {\n  #1 bug at 0.2 0.3\n  other [red] at 0.5 0.5\n}\n',
+  );
+  assert.match(setPartTone(src, 'q', '1-bug', 'red'), /#1 bug \[red\] at 0\.2 0\.3\n {2}other at 0\.5/);
 });
 
 test('quadrant: label placement scales to thousands of points', () => {
   // the default plot size, so the labels pile up on each other
-  const pts = Array.from({ length: 8000 }, (_, i) => `P${i}: ${((i * 37) % 1000) / 1000}, ${((i * 91) % 1000) / 1000}`);
+  const pts = Array.from(
+    { length: 8000 },
+    (_, i) => `P${i} at ${((i * 37) % 1000) / 1000} ${((i * 91) % 1000) / 1000}`,
+  );
   const src = `quadrant q {\n${pts.join('\n')}\n}\n`;
   assert.deepEqual(render(src).diagnostics, []);
   // about 1.4s when every candidate checked every nearby label, about 150ms now;
@@ -167,63 +173,63 @@ test('quadrant: parts carry fields, values and actions', () => {
 });
 
 test('quadrant: edits the axis ends, adding and dropping the lines', () => {
-  assert.match(set('axes', 'x-left', 'Easy'), /^ {2}x-axis Easy -> High effort$/m);
-  assert.match(set('axes', 'y-top', null), /^ {2}y-axis Low value$/m);
-  const bare = 'quadrant prio {\n  A: 0.2, 0.2\n}\n';
+  assert.match(set('axes', 'x-left', 'Easy'), /^ {2}x-axis: Easy, High effort$/m);
+  assert.match(set('axes', 'y-top', null), /^ {2}y-axis: Low value$/m);
+  const bare = 'quadrant prio {\n  A at 0.2 0.2\n}\n';
   const y = set('axes', 'y-top', 'Up', bare);
-  assert.match(y, /^ {2}y-axis -> Up\n {2}A:/m);
+  assert.match(y, /^ {2}y-axis: , Up\n {2}A /m);
   clean(y);
   assert.deepEqual(data(y).y, ['', 'Up']);
   const x = set('axes', 'x-left', 'Left', y);
-  assert.match(x, /^ {2}x-axis Left\n {2}y-axis -> Up\n/m);
+  assert.match(x, /^ {2}x-axis: Left\n {2}y-axis: , Up\n/m);
   assert.equal(set('axes', 'x-left', null, x), y);
-  assert.equal(set('axes', 'x-left', 'a -> b'), SRC, 'an arrow is refused');
+  assert.equal(set('axes', 'x-left', 'a, b'), SRC, 'a comma is refused');
 });
 
 test('quadrant: edits quadrant labels', () => {
   assert.match(set('q2', 'text', 'Bets'), /q2 \[green\]: Bets\n/);
   assert.match(set('q2', 'text', null), /q2 \[green\]:\n/);
   assert.doesNotMatch(set('q1', 'text', ''), /q1/);
-  const bare = 'quadrant prio {\n  x-axis L -> R\n  A: 0.2, 0.2\n}\n';
+  const bare = 'quadrant prio {\n  x-axis: L, R\n  A at 0.2 0.2\n}\n';
   const out = set('q3', 'text', 'Later', bare);
-  assert.match(out, /x-axis L -> R\n {2}q3: Later\n {2}A:/);
+  assert.match(out, /x-axis: L, R\n {2}q3: Later\n {2}A /);
   assert.equal(data(out).q[2].text, 'Later');
 });
 
 test('quadrant: renames, moves and places points', () => {
   const r = ed({ op: 'set', id: 'billing', key: 'text', value: 'Invoices' });
-  assert.match(r.source, /^ {2}Invoices: 0\.7, 0\.65$/m);
+  assert.match(r.source, /^ {2}Invoices at 0\.7 0\.65$/m);
   assert.equal(r.id, 'invoices');
-  assert.match(set('search', 'text', 'q1'), /^ {2}"q1" \[green\]: 0\.25, 0\.8$/m);
+  assert.match(set('search', 'text', 'q1'), /^ {2}"q1" \[green\] at 0\.25 0\.8$/m);
   assert.equal(set('search', 'text', 'a [b]'), SRC);
-  const risks = 'quadrant prio {\n  "Data loss" [red]: 0.2, 0.9\n}\n';
-  assert.match(set('data-loss', 'text', 'Loss', risks), /"Loss" \[red\]: 0\.2, 0\.9/);
-  assert.match(set('billing', 'x', '0.1'), /Billing: 0\.1, 0\.65/);
-  assert.match(set('billing', 'y', '1'), /Billing: 0\.7, 1/);
+  const risks = 'quadrant prio {\n  "Data loss" [red] at 0.2 0.9\n}\n';
+  assert.match(set('data-loss', 'text', 'Loss', risks), /"Loss" \[red\] at 0\.2 0\.9/);
+  assert.match(set('billing', 'x', '0.1'), /Billing at 0\.1 0\.65/);
+  assert.match(set('billing', 'y', '1'), /Billing at 0\.7 1/);
   assert.equal(set('billing', 'y', '1.5'), SRC);
-  const pct = 'quadrant prio {\n  A: 20, 60\n  B: 40%, 30%\n}\n';
-  assert.match(set('b', 'x', '0.5', pct), /B: 50%, 30%/);
+  const pct = 'quadrant prio {\n  A at 20 60\n  B at 40% 30%\n}\n';
+  assert.match(set('b', 'x', '0.5', pct), /B at 50% 30%/);
 });
 
 test('quadrant: points move up and down, go and come', () => {
   const down = ed({ op: 'down', id: 'search' });
-  assert.match(down.source, /Billing: 0\.7, 0\.65\n {2}Search \[green\]: 0\.25, 0\.8\n/);
+  assert.match(down.source, /Billing at 0\.7 0\.65\n {2}Search \[green\] at 0\.25 0\.8\n/);
   assert.equal(down.id, 'search');
   assert.equal(ed({ op: 'up', id: 'search' }).source, SRC);
   const gone = ed({ op: 'remove', id: 'billing' }).source;
   assert.doesNotMatch(gone, /Billing/);
   clean(gone);
   const add = ed({ op: 'add' });
-  assert.match(add.source, /Search: 0\.1, 0\.1\n {2}New point: 0\.5, 0\.5\n\}/);
+  assert.match(add.source, /Search at 0\.1 0\.1\n {2}New point at 0\.5 0\.5\n\}/);
   assert.equal(add.id, 'new-point');
-  assert.match(ed({ op: 'add' }, add.source).source, /New point 2: 0\.5, 0\.5/);
-  assert.match(ed({ op: 'add' }, 'quadrant prio {\n  A: 20, 60\n}\n').source, /New point: 50, 50/);
+  assert.match(ed({ op: 'add' }, add.source).source, /New point 2 at 0\.5 0\.5/);
+  assert.match(ed({ op: 'add' }, 'quadrant prio {\n  A at 20 60\n}\n').source, /New point at 50 50/);
   assert.match(set('q1', 'color', 'red'), /q1 \[red\]: Quick wins/);
 });
 
 test('quadrant: labels: hide keeps the names as tooltips', () => {
-  const svg = render(SRC.replace('"Priorities"', '"Priorities" [labels: hide]')).svg;
+  const svg = render(SRC.replace('"Priorities" {', '"Priorities" {\n  labels: hide')).svg;
   assert.match(svg, /<title>Billing<\/title>/);
   assert.doesNotMatch(svg, /<text[^>]*>[^<]*Billing/);
-  assert.deepEqual(render(SRC.replace('"Priorities"', '"Priorities" [labels: hide]')).diagnostics, []);
+  assert.deepEqual(render(SRC.replace('"Priorities" {', '"Priorities" {\n  labels: hide')).diagnostics, []);
 });

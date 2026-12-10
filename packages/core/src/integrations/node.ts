@@ -154,9 +154,11 @@ export function renderBlock(
   }
 
   try {
+    // like the CLI: the kit nearest to the page, unless one is given or kit is false
+    const kit = opts.kit === false ? false : (opts.kit ?? findKit(block.diagram ?? block.file));
     const figure = renderFigure(
       source,
-      { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve },
+      { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve, kit },
       block,
     );
     return { ...figure, files: [...files] };

@@ -58,30 +58,30 @@ test('table: the columns pick the panel', () => {
 test('table: a chart sums per label and turns a repeating column into series', () => {
   assert.equal(
     draw('Product,Sales\nA,"$1,000"\nB,2k\nA,500\n', { title: 'Q1' }),
-    'chart data "Q1" [type: column] {\n  A: 1500\n  B: 2000\n}\n',
+    'chart data "Q1" {\n  type: column\n\n  A: 1500\n  B: 2000\n}\n',
   );
   assert.equal(
     draw('Month,Region,Revenue\n2026-01-15,North,10\n2026-01-20,South,8\n2026-02-03,North,12\n'),
-    'chart data "Data" [type: line] {\n  axes: 2026-01, 2026-02\n  North: 10, 12\n  South: 8, 0\n}\n',
+    'chart data "Data" {\n  type: line\n\n  axes: 2026-01, 2026-02\n  North: 10, 12\n  South: 8, 0\n}\n',
   );
 });
 
 test('table: a kanban keeps the status order and the ticket fields', () => {
   assert.equal(
     draw('Key,Summary,Status,Assignee,Priority\nW-1,"Fix: login, [v2]",In Progress,Ana,Highest\nW-2,Docs,To Do,,Low\n'),
-    'kanban data "Data" {\n  To Do\n    - Docs [ticket: W-2, priority: low]\n  In Progress\n    - Fix: login, v2 [owner: Ana, ticket: W-1, priority: high]\n}\n',
+    'kanban data "Data" {\n  To Do\n    Docs [ticket: W-2, priority: low]\n  In Progress\n    Fix: login, v2 [owner: Ana, ticket: W-1, priority: high]\n}\n',
   );
 });
 
 test('table: a gantt marks done, active and milestones and splits sections', () => {
   assert.equal(
     draw('Task,Phase,Start,Due,Status\nAPI,Build,06.01.2026,16.01.2026,Done\nBeta,Ship,02.02.2026,02.02.2026,\n'),
-    'gantt data "Data" {\n  --- Build ---\n  t1 "API" [done]: 2026-01-06, 2026-01-16\n  --- Ship ---\n  t2 "Beta" [milestone]: 2026-02-02, 0d\n}\n',
+    'gantt data "Data" {\n  --- Build ---\n  t1 "API" [done]: 2026-01-06 to 2026-01-16\n  --- Ship ---\n  t2 "Beta" [milestone]: 2026-02-02\n}\n',
   );
 });
 
 test('table: --as and named columns override the guess; bad input throws', () => {
-  assert.match(draw('Date,Commits\n2026-01-01,3\n', { as: 'calendar' }), /\[type: heatmap/);
+  assert.match(draw('Date,Commits\n2026-01-01,3\n', { as: 'calendar' }), /\{\n {2}type: heatmap\n/);
   assert.match(draw('A,B,N\nx,y,1\n', { columns: { source: 'B', target: 'A' } }), /^ {2}y,x,1$/m);
   assert.throws(() => fromTable('a\n'), /empty/);
   assert.throws(() => fromTable('a,b\n1,2\n', { as: 'pie' as never }), /pie/);

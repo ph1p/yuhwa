@@ -1,5 +1,5 @@
 /**
- * Blocks that hold other lines: panels, `theme name { … }`, `layout { … }` and
+ * Blocks that hold other lines: panels, `layout { … }` and
  * node bodies. The statement that opens each, the lines inside it, and the
  * checks for blocks still open at the end of the file.
  */
@@ -8,18 +8,17 @@ import { dedent } from './inline.ts';
 import type { LabelRef, PanelDecl, Props, SourceRef } from './types.ts';
 import { type Tok, lex, parseProps, unquote } from './lex.ts';
 import { PANELS } from './registry.ts';
+import { PANEL_PROPS } from './lint.ts';
 import { parseLayoutLine } from './statements.ts';
-import { type Ctx, type Parser, THEME_KEY_NAMES, defineTheme, themeProp } from './state.ts';
+import { type Ctx, type Parser, declIndent, defineTheme, themeProp } from './state.ts';
 
-/** a line inside an open body, panel, theme or layout block; false when the top block is none of them */
+/** a line inside an open body, panel or layout block; false when the top block is none of them */
 export function blockLine(p: Parser, top: Ctx | undefined, raw: string, li: number): boolean {
   switch (top?.kind) {
     case 'body':
       return (bodyLine(p, top, raw, li), true);
     case 'panel':
       return (panelLine(p, top, raw, li), true);
-    case 'theme':
-      return (themeBodyLine(p, top, raw, li), true);
     case 'layout':
       return (layoutLine(p, raw, li), true);
     default:
@@ -66,7 +65,12 @@ function closePanel(p: Parser, top: Ctx, end: number): void {
   if (!p.gen && dedent([...code]).join('\n') === panel.body.join('\n')) {
     panel.bodyAt = top.start! + 1 + first;
   }
-  const at = panel.bodyAt ?? top.start! + 1 + Math.max(0, lead);
+  const skipped = takePropLines(panel, panel.bodyAt);
+  // the first line of the body after the prop lines
+  const at = (panel.bodyAt ?? top.start! + 1 + Math.max(0, lead)) + skipped;
+  if (panel.bodyAt !== undefined) {
+    panel.bodyAt = at;
+  }
   try {
     panel.data = PANELS.get(panel.kind)!.parse(panel.body, panel.props, (i, msg) =>
       p.warn(i < 0 ? top.start! : at + i, msg),
@@ -82,22 +86,36 @@ function closePanel(p: Parser, top: Ctx, end: number): void {
   }
 }
 
-/** theme body: `key: value` lines */
-function themeBodyLine(p: Parser, top: Ctx, raw: string, li: number): void {
-  const code = raw.slice(0, lex(raw).codeEnd).trim();
-  if (!code) {
-    return;
+/**
+ * The prop lines at the top of a panel body (`unit: ms`, `type: pie`): a line
+ * at the body's own indent whose key is a panel prop. They become the panel's
+ * props and leave the body with the blank lines after them; the first other
+ * line starts the items. Returns how many lines were taken.
+ */
+function takePropLines(panel: PanelDecl, bodyAt: number | undefined): number {
+  const kind = PANELS.get(panel.kind);
+  const keys = new Set([...PANEL_PROPS, ...Object.keys(kind?.options ?? {})]);
+  const fromBody: Props = {};
+  let taken = 0;
+  for (const line of panel.body) {
+    const m = line.match(/^([a-z][\w-]*)\s*:\s*(.*)$/);
+    if (line.trim() && !(m && keys.has(m[1]))) {
+      break;
+    }
+    if (m) {
+      fromBody[m[1]] = unquote(m[2].trim());
+      // where it sits, so an editor changes the line instead of the header
+      if (bodyAt !== undefined && panel.ref) {
+        (panel.ref.propLines ??= {})[m[1]] = bodyAt + taken;
+      }
+    }
+    taken++;
   }
-  if (code === '}') {
-    p.stack.pop();
-    defineTheme(p, top.id!, top.props!, top.start!);
-    return;
+  if (taken) {
+    panel.body = panel.body.slice(taken);
+    panel.props = fromBody;
   }
-  const m = code.match(/^([A-Za-z][\w-]*)\s*:\s*(.*)$/);
-  if (!m) {
-    return void p.warn(li, `Expected "key: value" in theme ${top.id} (keys: ${THEME_KEY_NAMES.join(', ')})`, 'error');
-  }
-  themeProp(p, top.props!, m[1].toLowerCase(), unquote(m[2].trim()), li);
+  return taken;
 }
 
 function layoutLine(p: Parser, raw: string, li: number): void {
@@ -128,34 +146,45 @@ export function closeBlock(p: Parser, li: number): void {
   p.lastDecl = null;
 }
 
-/** theme brand [base: midnight] {   |   theme brand [base: midnight, accent: red] */
-export function themeStmt(p: Parser, t: Tok[], li: number): void {
+/**
+ * `theme brand extends midnight [accent: #f97316]`, with more keys on the
+ * indented lines below it; braces are an error
+ */
+export function themeStmt(p: Parser, t: Tok[], raw: string, li: number): void {
   if (p.stack.length) {
     p.warn(li, 'theme must be at the top level', 'error');
   }
   const props: Props = {};
   let k = 2;
+  if (t[k]?.value === 'extends') {
+    if (t[k + 1]?.kind !== 'ident') {
+      return p.warn(li, `extends needs the theme to start from, e.g. theme ${t[1].value} extends paper`, 'error');
+    }
+    props.base = t[k + 1].value;
+    k += 2;
+  }
   if (t[k]?.kind === 'props') {
-    for (const [key, v] of Object.entries(parseProps(t[k].value, false))) {
+    for (const [key, v] of Object.entries(parseProps(t[k].value))) {
       themeProp(p, props, key, v, li);
     }
     k++;
   }
   if (t[k]?.value === '{') {
-    k++;
-    if (t[k]?.value === '}') {
-      k++;
-    } else if (k === t.length) {
-      return void p.stack.push({ kind: 'theme', id: t[1].value, start: li, props });
-    }
+    return p.warn(
+      li,
+      `A theme takes no braces: theme ${t[1].value}${props.base ? ` extends ${props.base}` : ''}, then one key: value per indented line`,
+      'error',
+    );
   }
   if (k < t.length) {
     p.warn(li, `Unexpected "${t[k].value}" in theme ${t[1].value}`, 'error');
   }
   defineTheme(p, t[1].value, props, li);
+  // indented `key: value` lines below add to it: defineTheme keeps this object
+  p.lastDecl = { indent: declIndent(p, raw), targets: [{ props }], theme: t[1].value };
 }
 
-/** sequence id "Title" [props] {  — a panel drawn by a plugin */
+/** sequence id "Title" {  — a panel drawn by a plugin; its props are the first lines of the body */
 export function panelStmt(p: Parser, t: Tok[], li: number): void {
   const kind = t[0].value;
   let k = 1;
@@ -167,17 +196,15 @@ export function panelStmt(p: Parser, t: Tok[], li: number): void {
       : { line: li, at: t[k - 1].end };
   const label = t[k]?.kind === 'string' ? t[k++].value : undefined;
   const ref: SourceRef = { line: li, insertAt: t[k - 1].end };
-  let props: Props = {};
   if (t[k]?.kind === 'props') {
-    props = parseProps(t[k].value);
-    ref.props = [t[k].start, t[k].end];
-    k++;
+    // the body is still read, so its lines do not spill into the diagram
+    const first = Object.entries(parseProps(t[k++].value))[0];
+    p.warn(
+      li,
+      `A panel takes its props as the first lines of its body: ${kind} ${id} {, then ${first ? `${first[0]}: ${first[1]}` : 'key: value'}`,
+      'error',
+    );
   }
-  // the flag `vertical` is the old spelling of `direction: down`
-  if (props.vertical !== undefined && props.direction === undefined && props.vertical !== 'false') {
-    props.direction = 'down';
-  }
-  delete props.vertical;
   if (k !== t.length - 1) {
     p.warn(li, `Unexpected "${t[k].value}" in ${kind} header`, 'error');
   }
@@ -188,7 +215,7 @@ export function panelStmt(p: Parser, t: Tok[], li: number): void {
     kind,
     id,
     label,
-    props,
+    props: {},
     body: [],
     data: undefined,
     ref: p.gen ? undefined : ref,
@@ -224,8 +251,6 @@ export function closeUnclosed(p: Parser): void {
       closePanel(p, ctx, last);
     } else if (ctx.kind === 'def') {
       p.warn(ctx.start!, `def ${ctx.id}() is missing "}"`, 'error');
-    } else if (ctx.kind === 'theme') {
-      p.warn(ctx.start!, `theme ${ctx.id} is missing "}"`, 'error');
     } else {
       p.warn(last, 'layout block is missing "}"', 'error');
     }

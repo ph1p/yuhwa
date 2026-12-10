@@ -1,5 +1,5 @@
 /** Git graph parsing: the commands, the graph they build and the part names. */
-import { parseProps, unquote } from '../../plugin.ts';
+import { parseProps, quote, unquote } from '../../plugin.ts';
 
 export type CommitType = 'normal' | 'highlight' | 'reverse';
 export const TYPES: CommitType[] = ['normal', 'highlight', 'reverse'];
@@ -53,6 +53,11 @@ export const CHECKOUT_RE: RegExp = new RegExp(String.raw`^(?:checkout|switch)\s+
 export const MERGE_RE: RegExp = new RegExp(String.raw`^merge\s+(${NAME})(?:\s+(.*?))?${PROPS}$`, 'u');
 export const PICK_RE: RegExp = new RegExp(String.raw`^cherry-pick\s+(\S+?)(?:\s+(.*?))?${PROPS}$`, 'u');
 export const TAG_RE: RegExp = /^tag\s+(\S+)$/;
+
+/** a message as written after `commit` or `merge x`: plain unless quotes, brackets, a comment or edge spaces would misread it */
+export function gitText(text: string): string {
+  return !text || /^["']|[[\]\n]|\s\/\/|^\s|\s$/.test(text) ? quote(text) : text;
+}
 
 /** `tag: v1, red, highlight` → { tag: 'v1', color: 'red', type: 'highlight' }: the core prop reader plus commit types */
 export function readProps(s: string | undefined): Record<string, string> {
@@ -161,7 +166,7 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
       if (src === undefined) {
         return warn(
           i,
-          `git: cherry-pick: unknown commit, tag or branch "${m[1]}" (give the commit an id: commit "msg" [id: abc])`,
+          `git: cherry-pick: unknown commit, tag or branch "${m[1]}" (give the commit an id: commit msg [id: abc])`,
         );
       }
       if (commits[src].lane === cur.lane) {

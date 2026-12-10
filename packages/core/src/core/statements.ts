@@ -1,9 +1,9 @@
 /** One-line statement parsers: edges and layout block lines. */
-import { ALIGN_SIDES_HINT, alignSide, listsIds } from './align.ts';
+import { ALIGN_SIDES, ALIGN_SIDES_HINT, LIST_LINE } from './align.ts';
 import { toId } from '../convert/mermaid/util.ts';
 import type { PanelOverride, Diagram, EdgeDecl, NodeDecl, Props, Side, SourceRef, LabelRef } from './types.ts';
 import { type Tok, addNodeProps, nodeProps, parseProps, arrowInfo, quote } from './lex.ts';
-import { edgeKey } from './merge.ts';
+import { edgeKey, nthEdgeKey } from './merge.ts';
 import { MAX_NUMBER, SIDES, inRange } from './lint.ts';
 
 export function parseEdgeStatement(
@@ -206,32 +206,49 @@ export function parseLayoutLine(
     return out;
   };
   let i = 1;
-  // rank a b c: keep these nodes in one rank (a node called "rank" still takes at/size)
-  const list = listsIds(head, words[1]);
-  if (list && head === 'rank') {
-    const ids = words.slice(1).filter(Boolean);
-    if (ids.length < 2) {
-      return warn(li, 'rank needs two or more node ids: rank a b c');
+  // `rank: a, b, c` keeps nodes in one rank; `align left: a, b` lines them up
+  const list = code.match(LIST_LINE);
+  if (list) {
+    const [, keyword, side, rest] = list;
+    const ids = rest
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (keyword === 'rank') {
+      if (side) {
+        return warn(li, 'rank takes no side: rank: a, b, c');
+      }
+      if (ids.length < 2) {
+        return warn(li, 'rank needs two or more node ids: rank: a, b, c');
+      }
+      (d.layout.ranks ??= []).push(ids);
+      return;
     }
-    (d.layout.ranks ??= []).push(ids);
-    return;
-  }
-  // align [side] a b c: line up nodes or groups (a node called "align" still takes at/size)
-  if (list && head === 'align') {
-    const [side, ids] = alignSide(words.slice(1).filter(Boolean));
-    if (ids.length < 2) {
-      return warn(li, `align needs two or more ids: align ${ALIGN_SIDES_HINT} a b c`);
+    const alignTo = ALIGN_SIDES.find((name) => name === (side ?? 'center'));
+    if (!alignTo) {
+      return warn(li, `align takes a side: align ${ALIGN_SIDES_HINT}: a, b, c`);
     }
-    (d.layout.aligns ??= []).push({ side, ids });
+    if (ids.length < 2) {
+      return warn(li, `align needs two or more ids: align ${ALIGN_SIDES_HINT}: a, b, c`);
+    }
+    (d.layout.aligns ??= []).push({ side: alignTo, ids });
     return;
   }
   if (head.includes('->')) {
-    const m = head.match(/^(.+?)->(.+?)(?:#(\d+))?$/);
+    const m = head.match(/^(.+?)->(.+)$/);
     if (!m) {
       return warn(li, `Bad edge key "${head}"`);
     }
-    const key = `${m[1]}->${m[2]}${m[3] && m[3] !== '1' ? '#' + m[3] : ''}`;
-    const o = (d.layout.edges[key] ??= {});
+    // `edge 2` picks the second edge between the same two nodes; it comes first
+    let nth = 1;
+    if (words[i] === 'edge') {
+      nth = Number(words[i + 1]);
+      if (!Number.isInteger(nth) || nth < 1) {
+        return warn(li, 'edge expects a number: a -> b edge 2');
+      }
+      i += 2;
+    }
+    const o = (d.layout.edges[nthEdgeKey(m[1], m[2], nth)] ??= {});
     while (i < words.length) {
       const kw = words[i++];
       if (kw === 'via') {
@@ -247,33 +264,29 @@ export function parseLayoutLine(
         }
         o.label = { x: v[0], y: v[1] };
         i += 2;
-      } else if (kw === 'ports') {
-        const a = words[i];
-        const b = words[i + 1];
-        if (!SIDES.includes(a) || !SIDES.includes(b)) {
-          return warn(li, `ports expects two sides: ${SIDES.join('|')}`);
+      } else if (kw === 'exit' || kw === 'enter') {
+        const side = words[i++];
+        if (!SIDES.includes(side)) {
+          return warn(li, `${kw} expects a side: ${SIDES.join('|')}`);
         }
-        o.ports = [a as Side, b as Side];
-        i += 2;
+        const ports: [Side | 'auto', Side | 'auto'] = o.ports ?? ['auto', 'auto'];
+        ports[kw === 'exit' ? 0 : 1] = side as Side;
+        o.ports = ports;
       } else {
         return warn(li, `Unknown layout keyword "${kw}"`);
       }
     }
     return;
   }
-  // flow:c3 24 (or 24 -6): nudge one part of a panel (the plugin names the parts); `offset` is optional
-  const colon = head.indexOf(':');
-  if (colon > 0) {
-    const panel = head.slice(0, colon);
-    const part = head.slice(colon + 1);
-    const from = words[1] === 'offset' ? 2 : 1;
-    const count = words.length - from;
+  // `flow c3 by 24` (or `by 24 -6`): nudge one part of a panel (the plugin names the parts)
+  if (words[2] === 'by') {
+    const count = words.length - 3;
     // one number for a part that moves along one line, two for a free one
-    const v = part && (count === 1 || count === 2) ? nums(from, count) : null;
+    const v = count === 1 || count === 2 ? nums(3, count) : null;
     if (!v) {
-      return warn(li, `Bad panel part "${code.trim()}" (expected panel:part d, or panel:part dx dy)`);
+      return warn(li, `Bad panel part "${code.trim()}" (expected panel part by d, or panel part by dx dy)`);
     }
-    (panelOverride(d, panel).parts ??= {})[part] = { x: v[0], y: v[1] ?? 0 };
+    (panelOverride(d, head).parts ??= {})[words[1]] = { x: v[0], y: v[1] ?? 0 };
     return;
   }
   // flow at x y: pin a panel; panels take no size, their content decides it

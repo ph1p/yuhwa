@@ -134,7 +134,7 @@ test('footer places items by their widths so they do not overlap', () => {
 });
 
 test('browser frame pill falls back to the node fill when the background is none', () => {
-  const r = render('theme brand {\n  background: none\n}\ntheme: brand\napp "A" [frame: browser x.com]\n');
+  const r = render('theme brand\n  background: none\ntheme: brand\napp "A" [frame: browser x.com]\n');
   assert.deepEqual(r.diagnostics, []);
   const pill = r.svg.match(/<g class="frame">.*?<rect [^>]*>/)![0];
   assert.doesNotMatch(pill, /<rect [^>]*fill="none"/);

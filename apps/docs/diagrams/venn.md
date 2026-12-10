@@ -8,10 +8,10 @@ venn skills "Data science" {
   Maths: Statistics
   Code: Hacking
   Domain: Expertise
-  Maths & Code: Machine learning
-  Code & Domain: Danger zone
-  Maths & Domain: Research
-  Maths & Code & Domain [amber]: **Data science**
+  Maths, Code: Machine learning
+  Code, Domain: Danger zone
+  Maths, Domain: Research
+  Maths, Code, Domain [#f59e0b]: **Data science**
 }
 ```
 
@@ -20,13 +20,13 @@ venn skills "Data science" {
 Each line names a region and the text to write in it:
 
 - `Set: text` writes in the part of the set that overlaps no other.
-- `A & B: text` writes where A and B overlap, and `A & B & C: text` where all
+- `A, B: text` writes where A and B overlap, and `A, B, C: text` where all
   three do.
 - Each line adds one line of text, so write the line again for a second one.
 - `Set` alone, with no colon, adds a set with nothing written in it.
 
 Sets come in the order they are first named, and their names sit just outside
-their circles. A name with `:`, `&` or brackets goes in double quotes.
+their circles. A name with `:`, `,` or brackets goes in double quotes.
 
 | line prop | values                                                        |
 | --------- | ------------------------------------------------------------- |
@@ -40,7 +40,7 @@ their circles. A name with `:`, `&` or brackets goes in double quotes.
 One, two and three sets are circles. Four sets are four ellipses, which show
 all fifteen regions. At most four sets fit; a fifth is skipped with a warning.
 
-A venn has one handle, `size`, at its bottom-right corner. `skills:size 60 60`
+A venn has one handle, `size`, at its bottom-right corner. `skills size by 60 60`
 makes the circles larger.
 
 ## Sizes
@@ -56,9 +56,9 @@ venn pets "Pet owners" {
   Cats [size: 100]: 100
   Dogs [size: 60]: 60
   Birds [size: 25]: 25
-  Cats & Dogs [size: 20]: 20
-  Dogs & Birds [size: 6]
-  Cats & Birds [size: 0]
+  Cats, Dogs [size: 20]: 20
+  Dogs, Birds [size: 6]
+  Cats, Birds [size: 0]
 }
 ```
 
@@ -81,11 +81,11 @@ Texts are one field, separated by `;`, and each one gets a line of its own.
 
 ```yuhwa
 venn teams "Who owns what" {
-  Frontend [blue]: Components
+  Frontend [#3b82f6]: Components
   Frontend: Design system
-  Backend [purple]: Database
+  Backend [#8b5cf6]: Database
   Backend: Queues
-  Frontend & Backend: API schema
+  Frontend, Backend: API schema
 }
 ```
 
@@ -94,14 +94,16 @@ venn teams "Who owns what" {
 ```yuhwa
 theme: dusk
 
-venn stack "Shared dependencies" [opacity: 0.3] {
+venn stack "Shared dependencies" {
+  opacity: 0.3
+
   Web: React
   Mobile: Swift
   API: Postgres
   Jobs: Redis
-  Web & Mobile: Design tokens
-  API & Jobs: ORM
-  Web & Mobile & API & Jobs [green]: Auth
+  Web, Mobile: Design tokens
+  API, Jobs: ORM
+  Web, Mobile, API, Jobs [#10b981]: Auth
 }
 ```
 
@@ -130,7 +132,7 @@ venn teams "Teams" {
   Frontend [size: 10]
   Frontend: React
   Backend [size: 8]
-  Frontend & Backend [amber, size: 3]: APIs
+  Frontend, Backend [#f59e0b, size: 3]: APIs
 }
 ```
 

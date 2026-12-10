@@ -114,7 +114,7 @@ test('mount renders into an element, update re-renders in place, destroy empties
   assert.notEqual(el.innerHTML, first);
   assert.equal(r, m.result);
   assert.equal(r.layout.nodes.size, 3);
-  assert.ok(m.update('a -> b [tone: nope]').diagnostics.length > 0, 'bad source reports, never throws');
+  assert.ok(m.update('a -> b [color: nope]').diagnostics.length > 0, 'bad source reports, never throws');
   m.update('a -> b', { theme: 'midnight' });
   assert.match(el.innerHTML, /#0d1117/);
   m.destroy();
@@ -156,7 +156,7 @@ test('mount follows the colour scheme only for no theme or auto, and looks for f
   assert.ok(scanned > 0);
   m.update('a -> b -> c');
   assert.equal(checks, scanned, 'same theme font: no new look for fonts');
-  m.update('a -> b', { theme: 'auto' });
+  m.update('a -> b', { theme: 'paper, midnight' });
   assert.equal(listeners.size, 1);
   m.update('theme: midnight\na -> b', { theme: undefined });
   assert.equal(listeners.size, 0, 'the theme setting counts too');

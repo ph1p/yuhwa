@@ -29,7 +29,7 @@ interface Item {
   label: string;
 }
 
-const ARROW = /^(<->|==>|=>|-->|\.\.>|->|--)$/;
+const ARROW = /^(<-->|<\.\.>|<->|<=>|-->|\.\.>|->|=>|--|==)$/;
 
 function items(v: string): Item[] {
   return v
@@ -88,7 +88,7 @@ function swatch(it: Item, x: number, y: number, theme: Theme, d: Diagram): strin
     const p = effectiveProps(d, decl);
     const s = resolveNodeStyle(d, decl, p, theme);
     const shape = normalizeShape(p.shape ?? d.settings.shape);
-    const path = shapePath(shape === 'text' ? 'rounded' : shape, box, Math.min(s.radius, 4));
+    const path = shapePath(shape === 'plain' ? 'rounded' : shape, box, Math.min(s.radius, 4));
     return `<path d="${path}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
   }
   const tone = theme.tone(it.key);

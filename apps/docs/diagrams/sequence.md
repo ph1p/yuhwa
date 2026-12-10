@@ -4,8 +4,10 @@ A sequence diagram shows who talks to whom, in what order: one lifeline per
 participant, one arrow per message, top to bottom.
 
 ```yuhwa
-sequence login "Sign in" [numbered] {
-  actor user "Customer" [purple]
+sequence login "Sign in" {
+  numbered: true
+
+  actor user "Customer" [#8b5cf6]
   participant web, api, db
   user -> web: open /login
   web -> api: POST /login
@@ -21,16 +23,18 @@ sequence login "Sign in" [numbered] {
 ## Syntax
 
 ```yuhwa no-render
-sequence id "Title" [numbered] {
-  participant api "API" [blue]   // declare to set label, colour or order
+sequence id "Title" {
+  numbered: true
+
+  participant api "API" [#3b82f6]   // declare to set label, colour or order
   actor user "Customer"                // rounded, for people
   participant web, db                  // order only
   user -> web: message                 // solid
   web --> user: reply                  // dashed
   web ..> db: async                    // dotted
   web => api: important                // thick
-  api -> db: write [amber]              // a colour tints one message
-  db --> api: rows [width: 2, head: open] // edge props style one message
+  api -> db: write [#f59e0b]              // a colour tints one message
+  db --> api: rows [stroke-width: 2, head: open] // edge props style one message
   api -> api: self call
   note api: text over one participant
   note web, db: text across several
@@ -40,12 +44,12 @@ sequence id "Title" [numbered] {
 
 Participants appear in order of first use unless declared. `numbered` puts a
 number in front of every message. A colour in brackets at the end of a message
-or note colours it: `a -> b: retry [red]`, `note api: slow [amber]`, or
-`a -> b: [red]` without text. Messages take the edge props `width`,
+or note colours it: `a -> b: retry [#f43f5e]`, `note api: slow [#f59e0b]`, or
+`a -> b: [red]` without text. Messages take the edge props `stroke-width`,
 `style: solid | dashed | dotted` (or `dashed`, `dotted`), `thick` and
 `head: arrow | open | none` next to the colour:
 `a -> b: audit [red, dotted, head: open]`. Message text takes the inline
-markup: `**bold**`, `*muted*`, `` `code` `` and style spans like
+markup: `**bold**`, `*italic*`, `` `code` `` and style spans like
 `{red, bold | text}` ([text](../guide/syntax.md#text)).
 
 The header styles the lifelines: `lifeline: <colour>` and
@@ -59,8 +63,8 @@ its left; `m3`, `note1` and `d1` (the third message, first note, first
 
 ```yuhwa no-render
 layout {
-  login:api 40
-  login:m3 24
+  login api by 40
+  login m3 by 24
 }
 ```
 
@@ -90,10 +94,12 @@ Messages, notes and dividers move up and down past each other.
 ```yuhwa
 theme: pastel
 
-sequence oauth "Sign in with GitHub" [numbered] {
-  actor user "User" [purple]
+sequence oauth "Sign in with GitHub" {
+  numbered: true
+
+  actor user "User" [#8b5cf6]
   participant app "App"
-  participant gh "GitHub" [slate]
+  participant gh "GitHub" [#64748b]
   user -> app: click sign in
   app --> user: redirect to GitHub
   user -> gh: authorize the app
@@ -102,7 +108,7 @@ sequence oauth "Sign in with GitHub" [numbered] {
   gh --> app: access token
   note app: stores the token **encrypted**
   --- later ---
-  app -> gh: GET /user [blue]
+  app -> gh: GET /user [#3b82f6]
   gh --> app: profile
 }
 ```
@@ -114,16 +120,18 @@ Dotted lifelines, async messages and a self call.
 ```yuhwa
 theme: midnight
 
-sequence job "Resize an upload" [lifeline-style: dotted] {
-  participant api "API" [blue]
-  participant q "Queue" [amber]
-  participant w "Worker" [green]
+sequence job "Resize an upload" {
+  lifeline-style: dotted
+
+  participant api "API" [#3b82f6]
+  participant q "Queue" [#f59e0b]
+  participant w "Worker" [#10b981]
   api ..> q: enqueue resize
   q ..> w: deliver
   w -> w: resize to 3 sizes
   w -> api: done [dotted, head: open]
   w => q: ack
-  note q, w: retried 3 times on failure [amber]
+  note q, w: retried 3 times on failure [#f59e0b]
 }
 ```
 
@@ -133,7 +141,7 @@ The graph shows the parts, the panel the conversation between them:
 
 ```yuhwa
 title: Checkout
-web "Web" [blue] -> api "API" [blue] -> psp "Payments" [green]
+web "Web" [#3b82f6] -> api "API" [#3b82f6] -> psp "Payments" [#10b981]
 
 sequence pay "Pay" {
   participant web, api, psp

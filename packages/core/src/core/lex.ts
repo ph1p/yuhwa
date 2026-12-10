@@ -23,7 +23,12 @@ const TONE_SET = new Set([...TONES, 'violet']);
 const isShape = (k: string) => SHAPE_KINDS.has(k) || k in SHAPE_ALIASES;
 
 const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
-const ARROW_RE = /^(<)?(--|-|\.\.|==|=)(>)?/;
+/**
+ * The arrows, longest first. Heads: `<` at the start, `>` at the end. Without
+ * heads only `--` (solid) and `==` (thick) are lines: `..` is a range and
+ * `---` a divider.
+ */
+const ARROW_RE = /^(?:<-->|<\.\.>|<->|<=>|<--|<\.\.|<-|<=|-->|\.\.>|->|=>|--|==)/;
 const CLASS_RE = /^\.[\p{L}_][\p{L}\p{N}_-]*/u;
 /** `Label text .cls .cls [props]` after `id:` → label, classes, props */
 export const KEYED_TAIL_RE: RegExp = /^(.*?)((?:\s+\.[\p{L}_][\p{L}\p{N}_-]*)*)\s*(\[[^\]]*\])?$/su;
@@ -159,17 +164,11 @@ export function nodeProps(tok: Tok, id: string, li: number, warn: (line: number,
   return parseProps(tok.value);
 }
 
-/**
- * a prop name as written → its canonical key: on a node or edge `tone` is the
- * old name of `color`; a theme has keys of its own, so it reads them with `alias` off
- */
-export const propKey = (k: string, alias = true): string => {
-  const key = k.trim().toLowerCase();
-  return alias && key === 'tone' ? 'color' : key;
-};
+/** a prop name as written → its key */
+export const propKey = (k: string): string => k.trim().toLowerCase();
 
 /** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
-export function parseProps(raw = '', alias = true): Props {
+export function parseProps(raw = ''): Props {
   const out: Props = {};
   const parts: string[] = [];
   let cur = '';
@@ -226,7 +225,7 @@ export function parseProps(raw = '', alias = true): Props {
       }
       continue;
     }
-    const key = propKey(p.slice(0, colon), alias);
+    const key = propKey(p.slice(0, colon));
     let value = p.slice(colon + 1).trim();
     if (/^(["']).*\1$/s.test(value)) {
       value = unescape(value.slice(1, -1));
@@ -242,19 +241,19 @@ export const stripComment = (s: string): string => {
   return i < 0 ? s : s.slice(0, i).trimEnd();
 };
 
-/** a `[props]` group ending a line; `[[x]]` (an inline chip) is not one */
+/** a `[props]` group ending a line */
 const TRAILING_PROPS = /(?<!\[)\[([^[\]]*)\]\s*$/;
 
 /**
  * `text [props]` → the text before the bracket and its props. `accept` may
  * refuse a bracket (it then stays part of the text), e.g. one whose keys
- * the statement does not know. `alias` is passed on to `parseProps`.
+ * the statement does not know.
  */
-export function splitTrailingProps(text: string, accept?: (p: Props) => boolean, alias = true): [string, Props] {
+export function splitTrailingProps(text: string, accept?: (p: Props) => boolean): [string, Props] {
   // the blank run before the bracket is trimmed here: a leading `\s*` in the
   // regex retries from every blank of a long run, which is quadratic
   const m = text.match(TRAILING_PROPS);
-  const p = m ? parseProps(m[1], alias) : undefined;
+  const p = m ? parseProps(m[1]) : undefined;
   return p && (!accept || accept(p)) ? [text.slice(0, m!.index).trimEnd(), p] : [text, {}];
 }
 
@@ -343,10 +342,9 @@ export function serializeValue(v: string): string {
 }
 
 export function arrowInfo(a: string): { start: boolean; end: boolean; line: LineStyle } {
-  const m = a.match(ARROW_RE)!;
-  const start = !!m[1];
-  const end = !!m[3];
-  const body = m[2];
+  const start = a.startsWith('<');
+  const end = a.endsWith('>');
+  const body = a.replace(/[<>]/g, '');
   let line: LineStyle;
   if (body.startsWith('=')) {
     line = 'thick';

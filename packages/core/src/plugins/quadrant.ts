@@ -2,22 +2,22 @@
  * Quadrant charts as a panel:
  *
  *   quadrant prio "Priorities" {
- *     x-axis Low effort -> High effort
- *     y-axis Low value -> High value
+ *     x-axis: Low effort, High effort
+ *     y-axis: Low value, High value
  *     q1: Quick wins
  *     q2: Big bets
  *     q3: Fill-ins
  *     q4: Money pit
- *     Search [green]: 0.25, 0.8
- *     Billing: 0.7, 0.65
+ *     Search [green] at 0.25 0.8
+ *     Billing at 0.7 0.65
  *   }
  *
  * `q1` is top right, `q2` top left, `q3` bottom left, `q4` bottom right, as in
- * Mermaid; `q1 [teal]: …` colours a quadrant. A point is `Name [color]?: x, y`
+ * Mermaid; `q1 [teal]: …` colours a quadrant. A point is `Name [color]? at x y`
  * with values from 0 to 1, or 0 to 100 when any value is above 1. Point labels
  * move aside so they never overlap each other or the points.
  *
- * Draggable parts (`layout { prio:search 12 -8 }`): a point, by its name in
+ * Draggable parts (`layout { prio search by 12 -8 }`): a point, by its name in
  * lower case with `-` for spaces when that is unique, else `p<n>`, moves by
  * that many px; `size DX DY` makes the plot larger.
  *
@@ -215,10 +215,10 @@ export const quadrantKind: PanelKind<Quadrant> = {
   name: 'quadrant',
   aliases: { quadrantChart: '' },
   guide:
-    '`x-axis Low -> High`, `y-axis Low -> High`, `q1..q4 [color]: label` (q1 top right, counter-clockwise), points `Name [color]: x, y` from 0 to 1.',
+    '`x-axis: Low, High`, `y-axis: Low, High`, `q1..q4 [color]: label` (q1 top right, counter-clockwise), points `Name [color] at x y` from 0 to 1.',
   layoutParts:
     'a point by its name (lower case, `-` for spaces), else `p<n>`, moves by `DX DY`; `size DX DY` grows the plot',
-  syntax: 'quadrant id "Title" { x-axis Low -> High; q1: Quick wins; Search: 0.3, 0.8 }',
+  syntax: 'quadrant id "Title" { x-axis: Low, High; q1: Quick wins; Search at 0.3 0.8 }',
   parse: parseQuadrant,
   measure(q, ctx) {
     const G = geometry(q, ctx);

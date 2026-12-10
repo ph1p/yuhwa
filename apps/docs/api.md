@@ -70,7 +70,7 @@ interface Options {
   file?: string; // path of this source; imports resolve against it
   kit?: string | string[]; // kit files (read with resolve) whose themes, settings, classes, variables and components every diagram shares
   vars?: Record<string, string>; // global variables: { env: 'prod' } for $env; the file's own definitions win
-  scheme?: 'light' | 'dark'; // draw one side of `auto`, of a light/dark pair (and of no theme) instead of both
+  scheme?: 'light' | 'dark'; // draw one side of a theme pair; no theme then means paper or midnight
 }
 
 interface Result {
@@ -127,6 +127,19 @@ also serve prefetched remote files.
 Ids inside the SVG get a prefix derived from the source. Several diagrams
 can therefore share a page.
 
+### One image per colour scheme
+
+```ts
+function renderSides(input: string | DiagramJSON, opts?: Omit<Options, 'scheme'>): { light: Result; dark?: Result };
+```
+
+Draws the light and the dark side of a diagram as two SVGs, for pages that
+swap two images. It gives what `render` gives with `scheme: 'light'` and
+`scheme: 'dark'`, but parses once. When only the colours differ, the dark
+image also reuses the light layout. No theme draws `paper, midnight`. `dark` is
+left out for a single theme, because it looks the same in both.
+Problems that only the dark pass hits are in `dark.diagnostics`.
+
 ### Text render
 
 `renderText(input, opts?)` draws the diagram as text with box-drawing
@@ -146,8 +159,8 @@ console.log(renderText('a -> b: calls').text);
 
 `render` from `yuhwa/browser` (and `Yuhwa.render` in the script build)
 measures text with a canvas for exact box sizes. When no theme is set, or the
-theme is `auto`, it passes the reader's colour scheme as `scheme`, so the
-diagram is drawn in `paper` or `midnight`.
+theme is a pair, it passes the reader's colour scheme as `scheme`, so the
+diagram is drawn in one side: `paper` or `midnight` with no theme.
 
 `run(root?, opts?)` renders every yuhwa block under `root` (default
 `document`).
@@ -157,7 +170,7 @@ live previews and editors. It returns `{ result, update, destroy }`:
 `update(source, opts?)` re-renders in place (options merge over the earlier
 ones), and `destroy()` empties the element. Besides the `render` options it
 takes `render: 'svg' | 'png' | 'canvas'` and `zoom` (`true` or a height).
-With no theme set, or `auto`, the diagram follows the reader's light or dark
+With no theme set, or a pair, the diagram follows the reader's light or dark
 mode as it changes; an update to a fixed theme stops that. Web fonts are
 looked for again only when an update changes the theme's font.
 
@@ -382,23 +395,23 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 
 ## Constants
 
-| export                                             | contents                                                                               |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `THEMES`, `THEME_NAMES`, `getTheme(name, custom?)` | theme objects and names; pass `diagram.themes` to resolve themes defined in the file   |
-| `themeNames(custom?)`                              | built-in names plus the given custom ones                                              |
-| `PLAIN_THEMES`, `plainThemeNames(custom?)`         | the same without the light/dark pairs (`auto`): what `base:` takes                     |
-| `SCHEMES`, `getScheme(name, custom?)`              | the light/dark pairs (`auto`: `paper` and `midnight`) and a name's pair, if it has one |
-| `registerScheme(name, { light, dark })`            | adds a light/dark pair, selectable with `theme:` like `auto`                           |
-| `pairOf(props)`                                    | the pair a theme block's keys make (`light:`, or `dark:` naming a theme), if any       |
-| `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                      |
-| `themeKeys(theme)`                                 | a `Theme` as the flat keys a `theme` block takes                                       |
-| `themeSource(name, custom?, as?)`                  | a theme's whole definition as `theme name { … }` source, ready to copy and change      |
-| `KIT_FILE`, `nearestKit(file, exists)`             | `yuhwa.kit.yu`, and the nearest one above `file` among the paths `exists` knows        |
-| `TONES`                                            | tone names                                                                             |
-| `SHAPES`                                           | node shape names                                                                       |
-| `ALIGN_SIDES`                                      | the sides `align` takes                                                                |
-| `portOn(box, side, t, spread?, depth?)`            | where an edge meets a shape's outline, for `ShapeKind.port`                            |
-| `KNOWN_SETTINGS`                                   | setting keys                                                                           |
-| `SETTING_HELP`                                     | what a setting does and which prop overrides it                                        |
-| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                           |
-| `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                         |
+| export                                             | contents                                                                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `THEMES`, `THEME_NAMES`, `getTheme(name, custom?)` | theme objects and names; pass `diagram.themes` to resolve themes defined in the file                                       |
+| `themeNames(custom?)`                              | built-in names plus the given custom ones                                                                                  |
+| `themePair(value)`, `DEFAULT_PAIR`                 | the one or two names of a `theme:` value; `'paper, midnight'`, what no theme draws in dark mode                            |
+| `getTheme(name, custom?, 'dark')`                  | the theme drawn in dark mode: the dark side, or the theme itself                                                           |
+| `diagramTheme(settings, custom?, name?, scheme?)`  | the theme a diagram draws, with the theme keys it sets as settings on top                                                  |
+| `hasDarkSide(name?, custom?, settings?)`           | whether a diagram draws a dark side; no name means `paper, midnight`, which does; `settings` adds the diagram's theme keys |
+| `THEME_KEYS`                                       | the keys a `theme` block takes, with descriptions                                                                          |
+| `themeKeys(theme)`                                 | a `Theme` as the flat keys a `theme` block takes                                                                           |
+| `themeSource(name, custom?, as?)`                  | a theme's whole definition as `theme name` source with every key, ready to copy and change                                 |
+| `KIT_FILE`, `nearestKit(file, exists)`             | `yuhwa.kit.yu`, and the nearest one above `file` among the paths `exists` knows                                            |
+| `TONES`                                            | tone names                                                                                                                 |
+| `SHAPES`                                           | node shape names                                                                                                           |
+| `ALIGN_SIDES`                                      | the sides `align` takes                                                                                                    |
+| `portOn(box, side, t, spread?, depth?)`            | where an edge meets a shape's outline, for `ShapeKind.port`                                                                |
+| `KNOWN_SETTINGS`                                   | setting keys                                                                                                               |
+| `SETTING_HELP`                                     | what a setting does and which prop overrides it                                                                            |
+| `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                                                               |
+| `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                                                             |

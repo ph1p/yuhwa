@@ -8,6 +8,7 @@
 import { table } from './guard.ts';
 import type { Component, Diagram } from './types.ts';
 import { lex } from './lex.ts';
+import { importFromAt } from './merge.ts';
 import { PANELS, STATEMENTS } from './registry.ts';
 import { blockLine, closeBlock, closeUnclosed, layoutStmt, panelStmt, themeStmt } from './blocks.ts';
 import { SCOPE, componentLine, defBodyLine, substitute } from './components.ts';
@@ -15,7 +16,7 @@ import { classStmt, edgeStmt, groupStmt, nodeStmt, settingStmt } from './declare
 import { finish } from './finish.ts';
 import { HASH_COMMENT, foreignHint, unknownPanelHint } from './foreign.ts';
 import { applyGlobals, exportStmt, importStmt, loadGlobals, useThemeFile } from './imports.ts';
-import { type ParseOptions, type Parser, emptyDiagram } from './state.ts';
+import { type ParseOptions, type Parser, THEME_KEY_NAMES, declIndent, emptyDiagram } from './state.ts';
 
 // the parser's public surface keeps its old home
 export { type ParseOptions } from './state.ts';
@@ -124,7 +125,8 @@ function statement(p: Parser, raw: string, li: number): void {
   }
 
   const head = t[0].kind === 'ident' ? t[0].value : undefined;
-  const selective = t[1]?.value === '{' && t.some((x) => x.kind === 'ident' && x.value === 'from');
+  // `import a, b as c from "./x.yu"`: names, then `from` and the path
+  const selective = head === 'import' && t[1]?.kind !== 'string' && importFromAt(t) > 0;
   if (head === 'import' && (t[1]?.kind === 'string' || t.length === 1 || selective)) {
     return importStmt(p, t, li, selective);
   }
@@ -141,8 +143,21 @@ function statement(p: Parser, raw: string, li: number): void {
     });
   }
 
-  if (head === 'theme' && t[1]?.kind === 'ident' && (t[2]?.kind === 'props' || t[2]?.value === '{')) {
-    return themeStmt(p, t, li);
+  if (
+    head === 'theme' &&
+    t[1]?.kind === 'ident' &&
+    (t.length === 2 || t[2]?.kind === 'props' || t[2]?.value === '{' || t[2]?.value === 'extends')
+  ) {
+    return themeStmt(p, t, raw, li);
+  }
+
+  // under `theme brand extends paper` only `key: value` lines belong
+  if (p.lastDecl?.theme && declIndent(p, raw) > p.lastDecl.indent && t[1]?.value !== ':') {
+    return void p.warn(
+      li,
+      `Expected "key: value" in theme ${p.lastDecl.theme} (keys: ${THEME_KEY_NAMES.join(', ')})`,
+      'error',
+    );
   }
 
   const opensBlock = t[t.length - 1].value === '{';
@@ -178,7 +193,7 @@ function statement(p: Parser, raw: string, li: number): void {
   const last = t[t.length - 1];
   if (
     t[0].kind === 'class' &&
-    t.slice(1, -1).every((x) => x.kind === 'class') &&
+    t.slice(1, -1).every((x, k) => x.kind === 'class' || (k === 0 && x.value === 'extends') || x.value === ',') &&
     (last.kind === 'props' || last.kind === 'class')
   ) {
     return classStmt(p, t, raw, li);

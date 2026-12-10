@@ -1,5 +1,6 @@
 /** Mermaid gantt to a yuhwa gantt panel. */
 import { ACC_RE, type Converter, type Ctx, type Line, oneLine, panel, panelId, q, toId } from '../util.ts';
+import { formatSchedule } from '../../../plugins/gantt/parse.ts';
 import { readStatements, SECTION_RE, type TitleState } from './common.ts';
 
 // ---------------------------------------------------------------- gantt
@@ -72,7 +73,7 @@ function ganttStart(s: string, idMap: Map<string, string>): string {
       ids
         .split(/\s+/)
         .map((x) => idMap.get(x) ?? toId(x))
-        .join(' '),
+        .join(', '),
   );
 }
 
@@ -96,7 +97,7 @@ export const gantt: Converter = (lines, ctx) => {
     return { id: nextId(), to: fields[0] };
   };
 
-  /** a task line as `id "label" [tags]: start, length` */
+  /** a task line as `id "label" [tags]: 5d from 2025-01-06` */
   const readTask = (l: Line, task: GanttTask): void => {
     const tags = task.items.filter((i) => TAGS.has(i));
     const fields = task.items.filter((i) => !TAGS.has(i));
@@ -120,7 +121,7 @@ export const gantt: Converter = (lines, ctx) => {
       to = ganttLength(to, ctx, l.line);
     }
     const start = from ? ganttStart(from, idMap) : '';
-    const value = (tags.includes('milestone') ? [start] : [start, to ?? '']).filter(Boolean).join(', ');
+    const value = formatSchedule(start, tags.includes('milestone') ? '' : (to ?? ''));
     const head = [id, q(oneLine(task.label)), tags.length ? `[${tags.join(', ')}]` : ''].filter(Boolean).join(' ');
     body.push(value ? `${head}: ${value}` : head);
   };

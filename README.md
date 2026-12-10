@@ -43,37 +43,40 @@ subtitle: one text file: graphs, windows, charts, sequences and more
 direction: right
 panels: wrap
 legend: .tool yuhwa | .you You | --> live | ..> writes back
-footer: `npx yuhwa render` | 0 runtime deps | light + dark | {green: 0 diagnostics}
+footer: `npx yuhwa render` | 0 runtime deps | light + dark | {#10b981 | 0 diagnostics}
 
-.tool [blue]
-.you [purple]
+.tool [#3b82f6]
+.you [#8b5cf6]
 
 src "1. Write text" .you [frame: window diagram.yu] {
   web -> api -> db
-  db [cylinder, amber]
+  db [cylinder, #f59e0b]
   api -> cache: read [dashed]
 }
 
-group yuhwa "yuhwa" [blue, dashed] {
+group yuhwa "yuhwa" {
+  color: #3b82f6
+  dashed: true
+
   cli "2. Render" .tool [frame: terminal ~/docs, meta: 1ms] {
     $$ yuhwa render diagram.yu
-    ✓ parse || [[green: ok]]
-    ✓ layout || [[green: ok]]
-    ✓ route || [[green: ok]]
+    ✓ parse || {chip, #10b981 | ok}
+    ✓ layout || {chip, #10b981 | ok}
+    ✓ route || {chip, #10b981 | ok}
   }
   lsp "Language server" .tool [hexagon, sub: "check, hover, format"]
 }
 
-site "3. Ship the SVG" [frame: browser docs.example.com, green] {
+site "3. Ship the SVG" [frame: browser docs.example.com, #10b981] {
   stat: 0 deps | 12 themes | 100% text
   ---
-  spark green: 3 5 4 6 8 7 9 12
+  spark [#10b981]: 3, 5, 4, 6, 8, 7, 9, 12
 }
 
-edit "Tweak visually" [frame: window yuhwa edit, amber] {
-  drag boxes || [[green: on]]
-  bend edges || [[green: on]]
-  recolour || [[green: on]]
+edit "Tweak visually" [frame: window yuhwa edit, #f59e0b] {
+  drag boxes || {chip, #10b981 | on}
+  bend edges || {chip, #10b981 | on}
+  recolour || {chip, #10b981 | on}
 }
 
 src -> cli
@@ -82,17 +85,22 @@ cli -> site: SVG [flow]
 cli --> edit: live preview
 edit ..> src: "writes layout { }"
 
-sequence save "Saving a drag" [numbered] {
-  actor you "You" [purple]
+sequence save "Saving a drag" {
+  numbered: true
+
+  actor you "You" [#8b5cf6]
   you -> editor: drag a box
   editor -> file: write layout { }
   file --> editor: re-render
 }
 
-chart speed "Render time" [type: column, unit: ms] {
-  checkout [blue]: 0.6
-  this picture [purple]: 1.0
-  showcase [green]: 2.7
+chart speed "Render time" {
+  type: column
+  unit: ms
+
+  checkout [#3b82f6]: 0.6
+  this picture [#8b5cf6]: 1.0
+  showcase [#10b981]: 2.7
 }
 
 mindmap kinds "One language" {
@@ -107,20 +115,22 @@ mindmap kinds "One language" {
 
 kanban plan "Docs to draw" {
   Todo
-    - auth flow
-    - deploy pipeline
+    auth flow
+    deploy pipeline
   Doing
-    - login sequence
+    login sequence
   Done
-    - architecture
-    - README hero
+    architecture
+    README hero
 }
 
-timeline ship "Ship it" [direction: right] {
-  write [purple]: source
-  check [blue]: 0 errors
-  tweak [amber]: drag
-  render [green]: SVG
+timeline ship "Ship it" {
+  direction: right
+
+  write [#8b5cf6]: source
+  check [#3b82f6]: 0 errors
+  tweak [#f59e0b]: drag
+  render [#10b981]: SVG
 }
 ```
 
@@ -162,9 +172,9 @@ pnpm add -D yuhwa        # or: npm install -D yuhwa
 
 ```yuhwa
 direction: right                  // a setting
-.svc [blue]                       // a class
+.svc [#3b82f6]                       // a class
 api "Orders API" .svc             // a node: id, label, class
-db [cylinder, amber]              // props in brackets
+db [cylinder, #f59e0b]              // props in brackets
 api -> db: SQL [dashed]           // an edge with a label and props
 group core "Core" { api }         // a group
 ```
@@ -179,7 +189,8 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
   for syntax, `yuhwa check` for diagnostics and `yuhwa render --text` for a
   terminal preview. [Set it up](https://ph1p.github.io/yuhwa/guide/ai).
 - **Looks good with zero styling.** Clean auto-layout, curved routing, soft
-  colours. Twelve built-in themes, or define your own in a `theme { }` block.
+  colours. Twelve built-in themes, a pair such as `theme: sepia, ocean` for
+  dark mode, or your own in a `theme { }` block.
 - **Layout you control.** Drag boxes and bend edges in the visual editor.
   Positions land in the source as a small `layout { }` block, so the diagram
   stays put on every re-render and in every diff.

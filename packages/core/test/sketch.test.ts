@@ -37,8 +37,8 @@ test('look takes only known values', () => {
   assert.ok(r.diagnostics.some((d) => d.severity === 'warning' && /look/.test(d.message)));
 });
 
-test('look: sketch works with theme: auto', () => {
-  const r = render('look: sketch\ntheme: auto\nA -> B', { idPrefix: 'x' });
+test('look: sketch works with theme: paper, midnight', () => {
+  const r = render('look: sketch\ntheme: paper, midnight\nA -> B', { idPrefix: 'x' });
   assert.deepEqual(r.diagnostics, []);
   assert.match(r.svg, /prefers-color-scheme: dark/);
   assert.match(r.svg, /filter="url\(#x-sk\)"/);

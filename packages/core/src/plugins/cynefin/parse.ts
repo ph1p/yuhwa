@@ -71,7 +71,7 @@ export const DOMAIN_RE: RegExp = new RegExp(
   `^(${Object.keys(DOMAIN_ALIASES).join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
   'i',
 );
-export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-\.->|-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
+export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
 
 export function parseCynefin(body: string[], props: Props, warn: (i: number, msg: string) => void): Cynefin {
   const domains = Object.fromEntries(DOMAINS.map((key) => [key, { key, items: [] }])) as unknown as Record<
@@ -113,7 +113,7 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
         to: unquote(a[3].trim()),
         label: label ? unquote(label) : undefined,
         tone: tail.color,
-        dashed: a[2] === '-.->',
+        dashed: a[2] === '-->',
         line: i,
       });
       return;

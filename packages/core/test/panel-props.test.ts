@@ -19,9 +19,9 @@ const data = (src: string) => {
 test('panel lines take [props] before the colon or at the end', () => {
   assert.equal(data('chart c {\n  EU: 46 [green]\n}\n').items[0].tone, 'green');
   assert.equal(data('timeline t {\n  2025: Launch [green]\n}\n')[0].tone, 'green');
-  const g = data('gantt g {\n  a "A": 2025-01-06, 3d [blue, done]\n}\n').tasks[0];
+  const g = data('gantt g {\n  a "A": 3d from 2025-01-06 [blue, done]\n}\n').tasks[0];
   assert.deepEqual([g.tone, g.done, g.label], ['blue', true, 'A']);
-  const q = data('quadrant q {\n  q1: Wins [red]\n  S: 0.2, 0.3 [teal]\n}\n');
+  const q = data('quadrant q {\n  q1: Wins [red]\n  S at 0.2 0.3 [teal]\n}\n');
   assert.deepEqual([q.q[0].text, q.q[0].tone, q.points[0].tone], ['Wins', 'red', 'teal']);
 });
 
@@ -37,9 +37,9 @@ test('recolouring keeps the bracket where it was written', () => {
   assert.match(setPartTone(chartSrc, 'c', 'i1', null), /\n {2}EU: 46\n/);
   assert.match(setPartTone(chartSrc, 'c', 'i2', null), /\n {2}US: 30\n/);
   assert.match(setPartTone(chartSrc, 'c', 'i3', 'teal'), /X \[teal\]: 1/);
-  const ganttSrc = 'gantt g {\n  a "A": 2025-01-06, 3d [blue, done]\n  b [crit]: after a, 2d\n}\n';
-  assert.match(setPartTone(ganttSrc, 'g', 'a', 'red'), /a "A": 2025-01-06, 3d \[red, done\]/);
-  assert.match(setPartTone(ganttSrc, 'g', 'b', 'red'), /b \[red, crit\]: after a, 2d/);
+  const ganttSrc = 'gantt g {\n  a "A": 3d from 2025-01-06 [blue, done]\n  b [crit]: 2d after a\n}\n';
+  assert.match(setPartTone(ganttSrc, 'g', 'a', 'red'), /a "A": 3d from 2025-01-06 \[red, done\]/);
+  assert.match(setPartTone(ganttSrc, 'g', 'b', 'red'), /b \[red, crit\]: 2d after a/);
   assert.match(
     setPartTone('timeline t {\n  2025: Launch [beta]\n}\n', 't', '2025', 'red'),
     /2025 \[red\]: Launch \[beta\]/,
@@ -54,6 +54,6 @@ test('hints for props in the wrong place and other tools’ diagram names', () =
       .diagnostics.map((x) => x.message)
       .join('\n');
   assert.match(msg('sequence s {\n  a -> b [red]: hi\n}\n'), /props go at the end of a message: "a -> b: hi \[red\]"/);
-  assert.match(msg('pie p {\n  a: 1\n}\n'), /write "chart p \[type: pie\] \{"/);
+  assert.match(msg('pie p {\n  a: 1\n}\n'), /write "chart p \{" with "type: pie" as its first line/);
   assert.match(msg('gitGraph g {\n}\n'), /write "git g \{"/);
 });

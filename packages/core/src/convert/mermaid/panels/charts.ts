@@ -111,7 +111,7 @@ const QUADRANT_LABEL_RE = /^quadrant-([1-4])\s+(.*)$/;
 const QUADRANT_POINT_RE = /^(.+?)(?::::[\w-]+)?\s*:\s*\[\s*([\d.]+)\s*,\s*([\d.]+)\s*\]\s*(.*)$/;
 const HEX_COLOR_RE = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
 
-/** `name [#color]: x, y`; radius, stroke and classes are skipped */
+/** `name [#color] at x y`; radius, stroke and classes are skipped */
 function quadrantPoint(l: Line, m: RegExpMatchArray, ctx: Ctx): string {
   const [, name, x, y, style] = m;
   const a = attrs(style.replace(/,/g, ' '));
@@ -122,7 +122,7 @@ function quadrantPoint(l: Line, m: RegExpMatchArray, ctx: Ctx): string {
     ctx.warnOnce('qstyle', l.line, 'point radius and stroke are skipped');
   }
   const color = a.color && HEX_COLOR_RE.test(a.color) ? ` [${a.color}]` : '';
-  return `${oneLine(name)}${color}: ${x}, ${y}`;
+  return `${oneLine(name)}${color} at ${x} ${y}`;
 }
 
 export const quadrant: Converter = (lines, ctx) => {
@@ -133,7 +133,7 @@ export const quadrant: Converter = (lines, ctx) => {
     let m: RegExpMatchArray | null;
     if ((m = t.match(QUADRANT_AXIS_RE))) {
       const [low, high] = m[2].split(/\s*-->\s*/).map((s) => oneLine(s));
-      body.push(`${m[1]}-axis ${low}${high ? ` -> ${high}` : ''}`);
+      body.push(`${m[1]}-axis: ${low}${high ? `, ${high}` : ''}`);
     } else if ((m = t.match(QUADRANT_LABEL_RE))) {
       body.push(`q${m[1]}: ${oneLine(m[2])}`);
     } else if (/^classDef\b/.test(t)) {

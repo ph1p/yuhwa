@@ -5,23 +5,23 @@
  *     Frontend [blue]: React
  *     Frontend: Design system
  *     Backend [size: 12]: Postgres
- *     Frontend & Backend: APIs
- *     Frontend & Backend & Ops: Ship it
+ *     Frontend, Backend: APIs
+ *     Frontend, Backend, Ops: Ship it
  *   }
  *
- * A line names one set or an overlap of sets joined by `&`, then optional
+ * A line names one set or an overlap of sets joined by `,`, then optional
  * props (`color`, `size`), then `: text` to write in that region. Each line
  * adds one line of text; sets appear in the order they are first named. One,
  * two and three sets are circles, sized by `size` when given (an overlap's
  * `size` sets how far its circles overlap); four sets are four ellipses, which
  * show every overlap. A colour on an overlap tints just that overlap.
  *
- * Draggable part (`layout { teams:size 60 }`): the bottom right corner makes
+ * Draggable part (`layout { teams size by 60 }`): the bottom right corner makes
  * the circles larger.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
 import { perPass, esc, f, inkColor, parseInline, segsW, tspans, nodeInk, type Seg } from '../plugin.ts';
-import { maxOf, seriesTone } from './shared.ts';
+import { maxOf } from './shared.ts';
 import { editVenn, vennParts } from './venn/edit.ts';
 import { parseVenn, type Venn } from './venn/parse.ts';
 
@@ -327,7 +327,7 @@ function renderVenn(v: Venn, box: Box, ctx: PanelCtx): string {
   const ox = box.x + G.ox;
   const oy = box.y + G.oy;
   const opacity = Math.min(1, Math.max(0, Number(ctx.props.opacity ?? (T.dark ? 0.3 : 0.22)) || 0));
-  const color = (k: number) => inkColor(seriesTone(v.sets[k].tone, k), T, T.accent);
+  const color = (k: number) => inkColor(ctx.series(k, v.sets[k].tone), T, T.accent);
   const pfx = `${ctx.idPrefix ?? 'yw'}-venn-${Math.round(box.x)}-${Math.round(box.y)}`;
   const out: string[] = [];
   G.shapes.forEach((s, k) => out.push(shapeEl(s, ox, oy, ` fill="${color(k)}" fill-opacity="${f(opacity)}"`)));
@@ -373,9 +373,9 @@ function renderVenn(v: Venn, box: Box, ctx: PanelCtx): string {
 export const vennKind: PanelKind<Venn> = {
   name: 'venn',
   guide:
-    'one region per line: `Set [color, size: n]: text` for a set, `A & B: text` for an overlap (`A & B & C` too); each line adds a line of text, sets come in order of first mention. 1 to 3 sets are circles, sized by `size`; 4 sets are ellipses.',
+    'one region per line: `Set [color, size: n]: text` for a set, `A, B: text` for an overlap (`A, B, C` too); each line adds a line of text, sets come in order of first mention. 1 to 3 sets are circles, sized by `size`; 4 sets are ellipses.',
   layoutParts: '`size DX DY` makes the circles larger',
-  syntax: 'venn id "Title" { Frontend: React; Backend: Postgres; Frontend & Backend: APIs }',
+  syntax: 'venn id "Title" { Frontend: React; Backend: Postgres; Frontend, Backend: APIs }',
   parse: parseVenn,
   measure(v, ctx) {
     if (!v.sets.length) {

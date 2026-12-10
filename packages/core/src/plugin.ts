@@ -64,7 +64,7 @@ export {
 } from './core/inline.ts';
 export { approxMeasure, startMeasure } from './core/measure.ts';
 
-// colours: palette names with a shade (`blue-500`) or any CSS colour
+// colours: colour names with a shade (`blue-500`) or any CSS colour
 export { resolveColor, isColor, cssHex, COLOR_TOKEN, ramp, RAMPS, SANS, MONO, createTheme } from './core/theme.ts';
 
 // output guards: a CSS value that cannot leave its attribute, a safe link

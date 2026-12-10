@@ -36,7 +36,10 @@ A panel starts with its keyword, an id, an optional title and props, and its
 body goes between `{` and a line that is only `}`:
 
 ```yuhwa
-chart langs "Languages" [type: donut, unit: %] {
+chart langs "Languages" {
+  type: donut
+  unit: %
+
   TypeScript: 64
   Rust: 21
   CSS: 15
@@ -44,7 +47,7 @@ chart langs "Languages" [type: donut, unit: %] {
 ```
 
 Every panel takes the same [box props](../guide/panels#panel-style)
-(`color`, `theme`, `background`, `border`, `shadow`, `frame: false`, …) next
+(`color`, `theme`, `background`, `border`, `shadow`, `frame: true`, …) next
 to its own. The linked pages list each panel's own syntax and props, with
 examples to copy.
 

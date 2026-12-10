@@ -5,11 +5,11 @@ import { parse, render, use, formatLayout, joinPath, type Diagnostic, type Yuhwa
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
 const files: Record<string, string> = {
-  'styles.yu': '.svc [tone: blue]\n.store [tone: amber]\n.secret [tone: red]\nexport .svc, .store\n',
+  'styles.yu': '.svc [color: blue]\n.store [color: amber]\n.secret [color: red]\nexport .svc, .store\n',
   'svc.yu':
-    'import { .svc, .store } from "./styles.yu"\nexport api, data, worker\napi "API" .svc\ndb "DB" .store\nhidden "Hidden"\nworker "W"\ngroup data "Data" {\n  pg .store\n  redis\n}\napi -> worker\napi -> hidden\n',
-  'prefix.yu': 'export a "A"\nb "B"\nexport .x [tone: green]\na -> b\n',
-  'lib/base.yu': '.svc [tone: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
+    'import .svc, .store from "./styles.yu"\nexport api, data, worker\napi "API" .svc\ndb "DB" .store\nhidden "Hidden"\nworker "W"\ngroup data "Data" {\n  pg .store\n  redis\n}\napi -> worker\napi -> hidden\n',
+  'prefix.yu': 'export a "A"\nb "B"\nexport .x [color: green]\na -> b\n',
+  'lib/base.yu': '.svc [color: blue]\ntitle: Base\napi "API" .svc\ndb "DB"\napi -> db\n',
   'lib/a.yu': 'import "./base.yu"\na "A"\n',
   'lib/b.yu': 'import "./base.yu"\nb "B"\n',
   'lib/loop1.yu': 'import "./loop2.yu"\n',
@@ -19,7 +19,7 @@ const files: Record<string, string> = {
 const resolve = (p: string) => files[p];
 
 test('selective import takes only the named things', () => {
-  const d = parse('import { api, data } from "./svc.yu"\n', { resolve, file: 'main.yu' });
+  const d = parse('import api, data from "./svc.yu"\n', { resolve, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.deepEqual([...d.nodes.keys()].sort(), ['api', 'pg', 'redis']);
   assert.deepEqual([...d.groups.keys()], ['data']);
@@ -29,22 +29,29 @@ test('selective import takes only the named things', () => {
   assert.deepEqual(Object.keys(d.classes).sort(), ['store', 'svc']);
 });
 
+test('an import list takes no braces', () => {
+  const braced = parse('import { api } from "./svc.yu"\n', { resolve });
+  assert.match(errors(braced)[0].message, /takes no braces: import a, b as c/);
+  // a node named `import` still works when no `from "path"` follows
+  assert.deepEqual(errors(parse('import -> b\n', { resolve })), []);
+});
+
 test('import ... as renames ids, classes and edge keys', () => {
-  const d = parse('import { api as gateway, worker as jobs } from "./svc.yu"\n', { resolve });
+  const d = parse('import api as gateway, worker as jobs from "./svc.yu"\n', { resolve });
   assert.deepEqual(errors(d), []);
   assert.deepEqual([...d.nodes.keys()].sort(), ['gateway', 'jobs']);
   assert.equal(d.edges[0].key, 'gateway->jobs');
-  const c = parse('import { .svc as .service } from "./styles.yu"\nx .service\n', { resolve });
+  const c = parse('import .svc as .service from "./styles.yu"\nx .service\n', { resolve });
   assert.deepEqual(c.diagnostics, []);
   assert.deepEqual(Object.keys(c.classes), ['service']);
 });
 
 test('import errors name the exports', () => {
-  const hidden = errors(parse('import { hidden } from "./svc.yu"\n', { resolve }));
+  const hidden = errors(parse('import hidden from "./svc.yu"\n', { resolve }));
   assert.match(hidden[0].message, /"hidden" is not exported \(exports: api, data, worker\)/);
-  const missing = errors(parse('import { nope } from "./svc.yu"\n', { resolve }));
+  const missing = errors(parse('import nope from "./svc.yu"\n', { resolve }));
   assert.match(missing[0].message, /no "nope" to import/);
-  const secret = errors(parse('import { .secret } from "./styles.yu"\n', { resolve }));
+  const secret = errors(parse('import .secret from "./styles.yu"\n', { resolve }));
   assert.match(secret[0].message, /not exported/);
 });
 
@@ -69,7 +76,7 @@ test('export of an unknown name warns; export is top level only', () => {
 });
 
 test('selective then full import of one file is not deduped away', () => {
-  const d = parse('import { api } from "./svc.yu"\nimport { worker } from "./svc.yu"\n', { resolve });
+  const d = parse('import api from "./svc.yu"\nimport worker from "./svc.yu"\n', { resolve });
   assert.deepEqual([...d.nodes.keys()].sort(), ['api', 'worker']);
   assert.equal(d.edges.length, 0);
 });
@@ -83,7 +90,7 @@ test('joinPath resolves relative to the importing file', () => {
 });
 
 test('import merges classes, nodes and edges; the importer wins', () => {
-  const d = parse('import "./lib/base.yu"\ntitle: Mine\napi [tone: red]\n', { resolve, file: 'main.yu' });
+  const d = parse('import "./lib/base.yu"\ntitle: Mine\napi [color: red]\n', { resolve, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.equal(d.settings.title, 'Mine');
   assert.deepEqual(d.classes.svc, { color: 'blue' });
@@ -117,12 +124,12 @@ test('settings stay in their file unless exported', async () => {
   // the file itself still sees its own theme
   assert.equal(parse(fs['part.yu'], { resolve: res, file: 'part.yu' }).settings.theme, 'pastel');
   // pick one setting
-  d = parse('import { theme, .svc } from "./kit.yu"\n', { resolve: res, file: 'main.yu' });
+  d = parse('import theme, .svc from "./kit.yu"\n', { resolve: res, file: 'main.yu' });
   assert.deepEqual(errors(d), []);
   assert.deepEqual(d.settings, { theme: 'midnight' });
   assert.ok(!d.nodes.has('kit-node'));
   assert.match(
-    errors(parse('import { theme as t } from "./kit.yu"\n', { resolve: res, file: 'm.yu' }))[0].message,
+    errors(parse('import theme as t from "./kit.yu"\n', { resolve: res, file: 'm.yu' }))[0].message,
     /keeps its name/,
   );
   // the editor changes an exported setting in place and keeps the export
@@ -158,9 +165,9 @@ test('import is top level only', () => {
 test('fetchImports loads nested imports once and skips missing files', async () => {
   const { fetchImports } = await import('../src/browser.ts');
   const web: Record<string, string> = {
-    '/d/base.yu': 'import "./lib/x.yu"\nimport "../gone.yu"\n.svc [tone: blue]\n',
+    '/d/base.yu': 'import "./lib/x.yu"\nimport "../gone.yu"\n.svc [color: blue]\n',
     '/d/lib/x.yu': 'import "../../d/lib/y.yu"\nx "X"\n',
-    '/d/lib/y.yu': '.y [tone: red]\n',
+    '/d/lib/y.yu': '.y [color: red]\n',
   };
   const loads: string[] = [];
   const files = await fetchImports('import "./base.yu"\na -> x\n', '/d/main.yu', async (p) => {
@@ -177,8 +184,8 @@ test('fetchImports loads nested imports once and skips missing files', async () 
   assert.match(errors(d)[0].message, /gone\.yu/);
 });
 
-test('tone shorthand, direction aliases and setting typos', () => {
-  const d = parse('direction: TB\na [blue]\nb [tone: red, bold]\n');
+test('tone shorthand and setting typos', () => {
+  const d = parse('direction: down\na [blue]\nb [color: red, bold]\n');
   assert.equal(d.settings.direction, 'down');
   assert.equal(d.nodes.get('a')!.props.color, 'blue');
   assert.equal(d.nodes.get('b')!.props.bold, 'true');
@@ -195,27 +202,27 @@ test('length stretches an edge over several ranks', () => {
 });
 
 test('rank keeps nodes in one rank and round-trips through the layout block', () => {
-  const src = 'direction: down\na -> b -> c\na -> d\n\nlayout {\n  rank c d\n}\n';
+  const src = 'direction: down\na -> b -> c\na -> d\n\nlayout {\n  rank: c, d\n}\n';
   const d = parse(src);
   assert.deepEqual(d.layout.ranks, [['c', 'd']]);
   const L = render(src).layout;
   assert.equal(L.nodes.get('c')!.y, L.nodes.get('d')!.y);
-  assert.match(formatLayout(d.layout), /rank c d/);
+  assert.match(formatLayout(d.layout), /rank: c, d/);
   // a node called rank still works
   assert.deepEqual(parse('layout {\n  rank at 10 20\n}\n').layout.nodes.rank, { x: 10, y: 20 });
 });
 
 test('align parses a side and ids and round-trips through the layout block', () => {
-  const d = parse('a\nb\nc\n\nlayout {\n  align a b\n  align left b c\n}\n');
+  const d = parse('a\nb\nc\n\nlayout {\n  align: a, b\n  align left: b, c\n}\n');
   assert.deepEqual(d.layout.aligns, [
     { side: 'center', ids: ['a', 'b'] },
     { side: 'left', ids: ['b', 'c'] },
   ]);
   const out = formatLayout(d.layout);
-  assert.match(out, /^ {2}align a b$/m);
-  assert.match(out, /^ {2}align left b c$/m);
+  assert.match(out, /^ {2}align: a, b$/m);
+  assert.match(out, /^ {2}align left: b, c$/m);
   // a single id warns, and a node called align still takes a position
-  assert.equal(parse('a\nlayout {\n  align left a\n}\n').diagnostics[0]?.severity, 'warning');
+  assert.equal(parse('a\nlayout {\n  align left: a\n}\n').diagnostics[0]?.severity, 'warning');
   assert.deepEqual(parse('layout {\n  align at 10 20\n}\n').layout.nodes.align, { x: 10, y: 20 });
 });
 
@@ -297,7 +304,7 @@ test('plugins add statements, shapes, markers and hooks', () => {
 });
 
 test('legend lists classes, tones and arrows under the diagram', () => {
-  const r = render('legend: .svc Service | red Deprecated | --> async\n.svc [tone: blue]\na .svc -> b\n');
+  const r = render('legend: .svc Service | red Deprecated | --> async\n.svc [color: blue]\na .svc -> b\n');
   assert.deepEqual(r.diagnostics, []);
   assert.match(r.svg, /class="legend"/);
   for (const t of ['Service', 'Deprecated', 'async']) {
@@ -316,7 +323,7 @@ test('a dotted arrow in the legend is an arrow, not a class', () => {
 
 test('variables substitute into labels, props and settings', () => {
   const d = parse(
-    '$brand: violet\n$db: "Postgres 16"\ntitle: Shop $brand\na "$db" [tone: $brand]\nb "${db}x"\nc "costs $$5"\n',
+    '$brand: violet\n$db: "Postgres 16"\ntitle: Shop $brand\na "$db" [color: $brand]\nb "${db}x"\nc "costs $$5"\n',
   );
   assert.deepEqual(d.diagnostics, []);
   assert.equal(d.settings.title, 'Shop violet');
@@ -330,16 +337,50 @@ test('variables substitute into labels, props and settings', () => {
 });
 
 test('a class built on other classes', () => {
-  const d = parse('.svc [tone: blue, shape: rounded]\n.primary .svc [bold]\n.both .svc .primary\n');
+  const d = parse('.svc [color: blue, shape: rounded]\n.primary extends .svc [bold]\n.both extends .svc, .primary\n');
   assert.deepEqual(d.diagnostics, []);
   assert.deepEqual(d.classes.primary, { color: 'blue', shape: 'rounded', bold: 'true' });
   assert.deepEqual(d.classes.both, d.classes.primary);
-  assert.match(parse('.a .nope [bold]\n').diagnostics[0].message, /Unknown class "\.nope"/);
+  assert.match(parse('.a extends .nope [bold]\n').diagnostics[0].message, /Unknown class "\.nope"/);
+  assert.match(parse('.a extends [bold]\n').diagnostics[0].message, /extends needs the class/);
+});
+
+test('a class that extends another takes its keys on indented lines', () => {
+  const d = parse('.svc [bold]\n.legacy extends .svc\n  color: red\n  dashed: true\na .legacy\n');
+  assert.deepEqual(d.diagnostics, []);
+  assert.deepEqual(d.classes.legacy, { bold: 'true', color: 'red', dashed: 'true' });
+});
+
+test('.a .b without extends is an error', () => {
+  const d = parse('.svc [bold]\n.primary .svc [red]\n');
+  assert.equal(d.classes.primary, undefined);
+  assert.equal(d.diagnostics.length, 1);
+  assert.equal(d.diagnostics[0].severity, 'error');
+  assert.match(d.diagnostics[0].message, /Write \.primary extends \.svc \[\.\.\.\]/);
+});
+
+test('the 1.x prop names are unknown props', () => {
+  const d = parse('a [text: red, border: 2]\nb\na -> b: x [width: 3, label-bg: white]\n');
+  const hints = d.diagnostics.map((x) => x.message);
+  assert.equal(hints.length, 4, hints.join('\n'));
+  assert.ok(
+    hints.every((m) => m.startsWith('Unknown')),
+    hints.join('\n'),
+  );
+  assert.ok(
+    hints.some((m) => /label-bg/.test(m) && /label-fill/.test(m)),
+    hints.join('\n'),
+  );
+});
+
+test('a theme takes label-fill, not label-bg', () => {
+  const d = parse('theme t\n  label-bg: #eee\ntheme: t\n');
+  assert.match(d.diagnostics[0]?.message ?? '', /Unknown theme key "label-bg"/);
 });
 
 test('def components expand where they are called', () => {
   const src =
-    '.svc [tone: blue]\ndef service(id, label, lang = Go) {\n  $id "$label" .svc [sub: $lang]\n  ${id}_db [shape: cylinder]\n  $id -> ${id}_db\n}\nservice(orders, "Orders, EU")\nservice(pay, Payments, lang: Rust)\n';
+    '.svc [color: blue]\ndef service(id, label, lang: Go) {\n  $id "$label" .svc [sub: $lang]\n  ${id}_db [shape: cylinder]\n  $id -> ${id}_db\n}\nservice(orders, "Orders, EU")\nservice(pay, Payments, lang: Rust)\n';
   const d = parse(src);
   assert.deepEqual(d.diagnostics, []);
   assert.deepEqual([...d.nodes.keys()], ['orders', 'orders_db', 'pay', 'pay_db']);
@@ -365,10 +406,10 @@ test('def components expand where they are called', () => {
 test('variables and components export and import', () => {
   const kit: Record<string, string> = {
     'kit.yu':
-      '$brand: violet\n$secret: x\n.svc [tone: $brand]\ndef store(id) {\n  $id [shape: cylinder, tone: $brand]\n}\nexport def service(id) {\n  $id .svc\n  store(${id}_db)\n  $id -> ${id}_db\n}\nexport $brand, .svc\n',
+      '$brand: violet\n$secret: x\n.svc [color: $brand]\ndef store(id) {\n  $id [shape: cylinder, color: $brand]\n}\nexport def service(id) {\n  $id .svc\n  store(${id}_db)\n  $id -> ${id}_db\n}\nexport $brand, .svc\n',
   };
   const r = (p: string) => kit[p];
-  const d = parse('import { service as svc, $brand as $main } from "./kit.yu"\nsvc(b)\ny [tone: $main]\n', {
+  const d = parse('import service as svc, $brand as $main from "./kit.yu"\nsvc(b)\ny [color: $main]\n', {
     resolve: r,
   });
   assert.deepEqual(d.diagnostics, []);
@@ -376,7 +417,7 @@ test('variables and components export and import', () => {
   assert.equal(d.nodes.get('b_db')!.props.color, 'violet');
   assert.deepEqual(d.classes.svc, { color: 'violet' });
   assert.equal(d.nodes.get('y')!.props.color, 'violet');
-  assert.match(errors(parse('import { $secret } from "./kit.yu"\n', { resolve: r }))[0].message, /not exported/);
+  assert.match(errors(parse('import $secret from "./kit.yu"\n', { resolve: r }))[0].message, /not exported/);
   assert.deepEqual(parse(kit['kit.yu']).exports, ['service', '$brand', '.svc']);
 });
 
@@ -391,7 +432,7 @@ test('setProp on a generated node adds a line instead of splicing', async () => 
 test('indented key: value lines are props of the statement above', async () => {
   const { setProp } = await import('../src/index.ts');
   const src =
-    '.svc [blue]\n  shape: pill\ngroup "Order service" {\n  tone: green\n  api "API" .svc\n    sub: "Node 22, LTS"\n  db\n}\napi -> db: SQL\n  style: dashed\ntitle: T\n';
+    '.svc [blue]\n  shape: pill\ngroup "Order service" {\n  color: green\n  api "API" .svc\n    sub: "Node 22, LTS"\n  db\n}\napi -> db: SQL\n  style: dashed\ntitle: T\n';
   const d = parse(src);
   assert.deepEqual(d.diagnostics, []);
   assert.deepEqual(d.classes.svc, { color: 'blue', shape: 'pill' });
@@ -401,7 +442,7 @@ test('indented key: value lines are props of the statement above', async () => {
   assert.deepEqual(d.edges[0].props, { style: 'dashed' });
   assert.equal(d.settings.title, 'T');
   // a class alone on its line, props below
-  assert.deepEqual(parse('.svc\n  tone: blue\n  shape: rounded\n').classes.svc, { color: 'blue', shape: 'rounded' });
+  assert.deepEqual(parse('.svc\n  color: blue\n  shape: rounded\n').classes.svc, { color: 'blue', shape: 'rounded' });
   // the editor edits the prop line, and adds new keys in the same style
   let s = setProp(src, { kind: 'node', id: 'api' }, 'sub', 'Bun');
   s = setProp(s, { kind: 'node', id: 'api' }, 'color', 'red');

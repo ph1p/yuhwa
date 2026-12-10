@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { dirname, join, relative, resolve, basename, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { parse, render, renderText, toSource, themeNames, themeSource } from '../index.ts';
+import { parse, render, renderText, toSource, themeNames, themeSource, type ColorScheme } from '../index.ts';
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
@@ -24,7 +24,7 @@ import { keyValue, rendersTo, runFrom } from './from.ts';
 const HELP = `yuhwa — diagrams that look good and stay where you put them
 
 Usage
-  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name|file.yu] [--block n]
+  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name|file.yu] [--scheme light|dark] [--block n]
   yuhwa check <file|-|source...> [-e source] [--json] [--strict] [--lang yuhwa,yu]
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|file.sql|-|source> [-e source] [-o out.yu]
@@ -55,7 +55,8 @@ folder up to the repository root): its themes, settings, classes, variables
 and components apply to every diagram. --kit file.yu picks one (repeatable),
 --no-kit uses none. --var name=value (repeatable) sets $name for every
 diagram; the file's own definition wins. --theme takes a name or a theme
-file (./brand.yu).
+file (./brand.yu), or a pair: --theme 'sepia, ocean' draws
+one SVG that follows dark mode; --scheme light|dark draws one side only.
 
 render   Render one diagram to SVG (stdout unless -o is given). From a
          Markdown file it renders block --block n (from 0, default 0).
@@ -283,8 +284,8 @@ const fileOpts = (file: string) => {
 
 /**
  * `yuhwa themes`: every theme name, the built-in ones, then those of the
- * nearest kit. `yuhwa themes midnight` prints a theme as a `theme { … }`
- * block with every key, ready to copy into a kit and change.
+ * nearest kit. `yuhwa themes midnight` prints a theme as a `theme name`
+ * definition with every key, ready to copy into a kit and change.
  */
 function cmdThemes(a: Args) {
   // an empty diagram in the current folder: it holds the nearest kit's themes
@@ -326,8 +327,15 @@ function writeOut(out: string | undefined, text: string | Uint8Array) {
 const offsetLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
   at ? ds.map((d) => ({ ...d, line: at + Math.max(d.line, 1) })) : ds;
 
-/** render with the command's `--theme` and the file's import resolver */
-const renderAs = (a: Args, file: string, source: string) => render(source, { theme: themeOf(a), ...fileOpts(file) });
+/** `--scheme light|dark`: one side of a theme with a dark side, not both in one SVG */
+const schemeOf = (a: Args): ColorScheme | undefined => {
+  const scheme = str(a.scheme);
+  return scheme === 'light' || scheme === 'dark' ? scheme : undefined;
+};
+
+/** render with the command's `--theme`, `--scheme` and the file's import resolver */
+const renderAs = (a: Args, file: string, source: string) =>
+  render(source, { theme: themeOf(a), scheme: schemeOf(a), ...fileOpts(file) });
 
 /** the yuhwa blocks of a Markdown page, honouring `--lang` */
 const blocksOf = (a: Args, file: string, source = readInput(file)) => pageBlocks(source, parseLanguages(a.lang));

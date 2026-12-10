@@ -7,12 +7,13 @@
  *
  *   import svg, { source, darkSvg } from './arch.yu';
  *
- * Errors fail the build; imported .yu files are watched. A diagram that sets
- * `theme:` itself gets the same SVG as `darkSvg`.
+ * Errors fail the build; imported .yu files are watched. `darkSvg` draws the
+ * theme's dark side (no theme: midnight); a theme without a dark
+ * side gives the same SVG twice.
  */
 import { readFileSync } from 'node:fs';
 import { diskResolve } from './node.ts';
-import { isYuhwaPath, render } from '../index.ts';
+import { isYuhwaPath, render, renderSides } from '../index.ts';
 import { errorMessage, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
@@ -38,7 +39,7 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
         return null;
       }
       const source = readFileSync(path, 'utf8');
-      // light and dark renders share one read per import
+      // each import is read once, and watched
       const cache = new Map<string, string | undefined>();
       const resolve = (p: string) => {
         if (!cache.has(p)) {
@@ -49,21 +50,19 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
         }
         return cache.get(p);
       };
-      const r = render(source, { theme: opts.theme, measure: opts.measure, file: path, resolve });
-      const errors = r.diagnostics.filter((d) => d.severity === 'error');
+      const io = { theme: opts.theme, measure: opts.measure, file: path, resolve };
+      // like the docs integrations: a theme without a dark side looks the same in both schemes
+      const { light: r, dark: d } =
+        opts.darkTheme === false ? { light: render(source, io), dark: undefined } : renderSides(source, io);
+      const errors = r.diagnostics.filter((x) => x.severity === 'error');
       if (errors.length) {
         this.error(errorMessage(errors, { file: path }));
       }
-      // like the docs integrations: a diagram with its own theme looks the same in both schemes
-      let dark = r.svg;
-      if (opts.darkTheme !== false && !('theme' in r.diagram.settings)) {
-        const d = render(source, { theme: opts.darkTheme ?? 'midnight', measure: opts.measure, file: path, resolve });
-        const darkErrors = d.diagnostics.filter((x) => x.severity === 'error');
-        if (darkErrors.length) {
-          this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
-        }
-        dark = d.svg;
+      const darkErrors = d?.diagnostics.filter((x) => x.severity === 'error') ?? [];
+      if (darkErrors.length) {
+        this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
       }
+      const dark = d?.svg ?? r.svg;
       return [
         `export default ${JSON.stringify(r.svg)};`,
         `export const darkSvg = ${JSON.stringify(dark)};`,

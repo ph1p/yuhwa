@@ -135,7 +135,7 @@ export function fromFiles(paths: string[], opts: FilesOptions = {}): ConvertResu
     }
   };
   walk(root, 0);
-  const source = [`treeview files ${q(opts.title ?? 'files')} [sort: folders] {`, ...body, '}', ''].join('\n');
+  const source = [`treeview files ${q(opts.title ?? 'files')} {`, '  sort: folders', '', ...body, '}', ''].join('\n');
   const warnings = root.children.size ? [] : [{ line: 1, message: 'no files to draw' }];
   return { source, warnings };
 }

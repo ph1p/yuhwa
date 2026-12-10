@@ -42,10 +42,10 @@ test('cli: from git draws the history of a repository', () => {
     git('merge', '-q', '--no-ff', '-m', "Merge branch 'feature'", 'feature');
     const result = run(['from', 'git', dir, '--title', 'demo']);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^git history "demo" \[direction: up\] \{/);
-    assert.match(result.stdout, /commit "init" \[id: [0-9a-f]+, tag: v1\]/);
+    assert.match(result.stdout, /^git history "demo" \{\n {2}direction: up\n/);
+    assert.match(result.stdout, /commit init \[id: [0-9a-f]+, tag: v1\]/);
     assert.match(result.stdout, /branch feature from [0-9a-f]+/);
-    assert.match(result.stdout, /merge feature "Merge branch 'feature'"/);
+    assert.match(result.stdout, /merge feature Merge branch 'feature'/);
     assert.equal(run(['check', '-'], result.stdout).status, 0);
     // --max cuts the history; -o .svg renders instead of printing source
     assert.equal((run(['from', 'git', dir, '--max', '2']).stdout.match(/\[id:/g) ?? []).length, 2);
@@ -58,9 +58,9 @@ test('cli: from git draws the history of a repository', () => {
     assert.doesNotMatch(range.stdout, /"init"/);
     assert.match(
       run(['from', 'git', '--direction', 'left'], '', dir).stdout,
-      /^git history "[^"]+" \[direction: left\]/m,
+      /^git history "[^"]+" \{\n {2}direction: left\n/m,
     );
-    assert.match(range.stdout, /"fix"/);
+    assert.match(range.stdout, /commit fix \[/);
   });
 });
 
@@ -78,7 +78,7 @@ test('cli: from tree lists the files with their git status', () => {
     rmSync(join(dir, 'gone.md'));
     const result = run(['from', 'tree', dir, '--title', 'repo', '--sizes']);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^treeview files "repo" \[sort: folders\] \{/);
+    assert.match(result.stdout, /^treeview files "repo" \{\n {2}sort: folders\n/);
     assert.match(result.stdout, /a\.ts \[modified, size: "7 B"\]/);
     assert.match(result.stdout, /new\.ts \[added, size: "1 B"\]/);
     assert.match(result.stdout, /gone\.md \[deleted\]/);
@@ -117,9 +117,9 @@ test('cli: from data reads a table from a file or stdin; --as and --col steer it
   const result = run(['from', 'data', '-'], csv);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^kanban data/m);
-  assert.match(result.stdout, /- Login \[owner: Ana\]/);
+  assert.match(result.stdout, /\n {4}Login \[owner: Ana\]/);
   const chart = run(['from', 'data', '-', '--as', 'chart', '--col', 'label=Owner', '--type', 'pie'], csv);
-  assert.match(chart.stdout, /chart data "Data" \[type: pie\] \{\n {2}Ana: 1\n {2}Ben: 1\n\}/);
+  assert.match(chart.stdout, /chart data "Data" \{\n {2}type: pie\n\n {2}Ana: 1\n {2}Ben: 1\n\}/);
   assert.match(run(['from', 'data', '-', '--col', 'nope=x'], csv).stderr, /--col takes role=Column/);
   assert.match(run(['from', 'data', '-', '--col', 'label=Missing'], csv).stderr, /no column "Missing"/);
   assert.match(run(['from', 'data']).stderr, /missing file/);
@@ -131,7 +131,7 @@ test('cli: from passes diagram options with --set and --direction', () => {
   const set = run(['from', 'data', '-', '--set', 'theme=paper', '--set', 'color=green'], csv);
   assert.equal(set.status, 0, set.stderr);
   assert.match(set.stdout, /^theme: paper$/m);
-  assert.match(set.stdout, /^kanban data "Data" \[green\] \{/m);
+  assert.match(set.stdout, /^kanban data "Data" \{\n {2}color: green\n/m);
   const schema = 'CREATE TABLE users (id int PRIMARY KEY);\n';
   assert.match(run(['from', 'sql', '-', '--direction', 'left'], schema).stdout, /^direction: left$/m);
   assert.match(run(['from', 'data', '-', '--set', 'nope=1'], csv).stderr, /--set nope is not a setting/);
@@ -152,7 +152,7 @@ test('cli: from git --activity counts commits per day', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(
       result.stdout,
-      'calendar commits "team" [type: heatmap, unit: commits, from: 2026-03-02, to: 2026-03-05] {\n  2026-03-02: 2\n  2026-03-05: 1\n}\n',
+      'calendar commits "team" {\n  type: heatmap\n  unit: commits\n  from: 2026-03-02\n  to: 2026-03-05\n\n  2026-03-02: 2\n  2026-03-05: 1\n}\n',
     );
   });
 });

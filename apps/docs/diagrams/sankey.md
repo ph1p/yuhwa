@@ -5,7 +5,9 @@ from sources to uses, money from income to spending, visitors from page to
 page. Each link is as wide as its value.
 
 ```yuhwa
-sankey energy "Energy" [unit: " TWh"] {
+sankey energy "Energy" {
+  unit: " TWh"
+
   Coal -> Electricity: 40
   Gas -> Electricity: 25
   Gas -> Heat: 18
@@ -29,19 +31,21 @@ Rows as in Mermaid, `Source,Target,value`, work too. A field in double quotes
 can hold commas, and `""` is a quote inside it.
 
 ```yuhwa no-code
-sankey budget "Budget" [links: gradient] {
+sankey budget "Budget" {
+  links: gradient
+
   Salary,Budget,4200
   "Rent, shares",Budget,600
   Budget,Housing,1500
   Budget,Food,700
   Budget,Savings,1200
   Budget,Other,1400
-  Savings [green]
+  Savings [#10b981]
 }
 ```
 
 - `Name [color]` on a line of its own colours a node. Nodes cycle through the
-  palette otherwise.
+  theme's [`series`](../guide/themes#series-colours) otherwise.
 - `A -> B: 5 [red]` colours just that link.
 - The same flow written twice adds up.
 - A flow that would make a loop is skipped with a warning.
@@ -62,7 +66,7 @@ a node with no incoming flow to the column just before its nearest target.
 
 ## Editing
 
-A sankey has one handle, `size`, at its bottom-right corner. `energy:size 80
+A sankey has one handle, `size`, at its bottom-right corner. `energy size by 80
 40` makes the diagram 80 wider and 40 taller.
 
 The visual editor lists the nodes and then the links in the sidebar:
@@ -83,25 +87,32 @@ The visual editor lists the nodes and then the links in the sidebar:
 ```yuhwa
 theme: dusk
 
-sankey visits "Visits" [links: target, align: left] {
+sankey visits "Visits" {
+  links: target
+  align: left
+
   Search -> Landing: 520
   Social -> Landing: 230
   Ads -> Pricing: 180
   Landing -> Pricing: 310
   Landing -> Docs: 260
   Landing -> Exit: 180
-  Pricing -> Signup: 140 [green]
+  Pricing -> Signup: 140 [#10b981]
   Pricing -> Exit: 350
   Docs -> Signup: 90
-  Signup [green]
-  Exit [slate]
+  Signup [#10b981]
+  Exit [#64748b]
 }
 ```
 
 ### One colour for every link
 
 ```yuhwa
-sankey team "Where the week goes" [link-color: slate, unit: h, gap: 14] {
+sankey team "Where the week goes" {
+  link-color: #64748b
+  unit: h
+  gap: 14
+
   Week -> Meetings: 9
   Week -> Building: 22
   Week -> Support: 6
@@ -127,7 +138,9 @@ Electricity,Homes,65
 ```
 
 ```yuhwa no-render
-sankey energy "Energy" [links: gradient] {
+sankey energy "Energy" {
+  links: gradient
+
   Coal -> Electricity: 40
   Gas -> Electricity: 25
   Electricity -> Homes: 65

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { editPart, parse, render, fromMermaid, setPartTone } from '../src/index.ts';
 import { treemapKind, formatValue } from '../src/plugins/treemap.ts';
 
-const SRC = `treemap disk "Disk" [unit: " GB"] {
+const SRC = `treemap disk "Disk" {
+  unit: " GB"
   Code [blue]
     src: 120
     tests: 40
@@ -61,7 +62,7 @@ test('treemap: renders nested rectangles that fill the map', () => {
   }
   assert.match(r.svg, />380 GB</);
   assert.match(r.svg, />820 GB</);
-  const hidden = render(SRC.replace('[unit: " GB"]', '[values: hide, unit: " GB"]')).svg;
+  const hidden = render(SRC.replace('  unit: " GB"', '  values: hide\n  unit: " GB"')).svg;
   assert.doesNotMatch(hidden, / GB</);
 });
 
@@ -127,23 +128,23 @@ classDef class1 fill:red,color:blue,stroke:#FFD600;
 
 test('treemap: padding, gap, headers and depth', () => {
   const geo = (props: string) => {
-    const src = SRC.replace('[unit: " GB"]', `[unit: " GB"${props}]`);
+    const src = SRC.replace('  unit: " GB"', `  unit: " GB"${props}`);
     const p = parse(src).panels[0];
     assert.deepEqual(messages(src), []);
     return p;
   };
-  const rects = (props: string) => render(SRC.replace('[unit: " GB"]', `[unit: " GB"${props}]`)).svg;
-  geo(', padding: 10, gap: 0, headers: hide, depth: 2');
+  const rects = (props: string) => render(SRC.replace('  unit: " GB"', `  unit: " GB"${props}`)).svg;
+  geo('\n  padding: 10\n  gap: 0\n  headers: hide\n  depth: 2');
   // headers: hide drops the branch names, depth: 1 keeps only the top level
   assert.match(rects(''), />Media</);
-  assert.doesNotMatch(rects(', headers: hide'), />Media</);
-  const top = rects(', depth: 1');
+  assert.doesNotMatch(rects('\n  headers: hide'), />Media</);
+  const top = rects('\n  depth: 1');
   assert.match(top, />Media</);
   assert.doesNotMatch(top, />Photos</);
   assert.match(top, />820 GB</);
   // a wider gap leaves the first tile further from the corner
   const x = (svg: string) => Number(svg.match(/<rect x="([\d.]+)"[^>]*fill-opacity="0\.(?:08|14|26|42)"/)![1]);
-  assert.ok(x(rects(', gap: 12')) > x(rects(', gap: 0')));
+  assert.ok(x(rects('\n  gap: 12')) > x(rects('\n  gap: 0')));
 });
 
 const ted = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'disk', edit);
@@ -187,7 +188,7 @@ test('treemap: moves subtrees among their siblings', () => {
   assert.equal(r.id, 'media');
   assert.match(
     r.source,
-    /\{\n {2}Media\n {4}Photos: 300\n {4}Video\n {6}Raw: 380\n {6}Edited: 140\n {2}Code \[blue\]\n {4}src: 120\n/,
+    /\{\n {2}unit: " GB"\n {2}Media\n {4}Photos: 300\n {4}Video\n {6}Raw: 380\n {6}Edited: 140\n {2}Code \[blue\]\n {4}src: 120\n/,
   );
   assert.equal(ted({ op: 'up', id: 'code' }).source, SRC);
   assert.equal(ted({ op: 'down', id: 'other' }).source, SRC);

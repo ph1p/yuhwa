@@ -116,7 +116,7 @@ test('midpoint handles sit on the drawn curve, one per segment', () => {
 });
 
 test('segmentAt finds the segment between waypoints', () => {
-  const src = 'a -> b\nlayout {\n  a at 0 0\n  b at 400 0\n  a->b via 100 200 300 200\n}';
+  const src = 'a -> b\nlayout {\n  a at 0 0\n  b at 400 0\n  a -> b via 100 200 300 200\n}';
   const { L } = setup(src);
   const e = L.edges[0];
   const [m0, m1, m2] = midHandles(e);
@@ -124,7 +124,7 @@ test('segmentAt finds the segment between waypoints', () => {
 });
 
 test('the first waypoint keeps the sides the edge is drawn with', () => {
-  const { diagram, L, g } = setup('a -> b\nlayout {\n  a at 400 0\n  b at 0 100\n  a->b ports auto top\n}');
+  const { diagram, L, g } = setup('a -> b\nlayout {\n  a at 400 0\n  b at 0 100\n  a -> b enter top\n}');
   const e = L.edges[0];
   g.via(e.key, 0, midHandles(e)[0])({ x: 0, y: 0 }, { x: 0, y: -60 }, free);
   assert.deepEqual(diagram.layout.edges[e.key].ports, [e.sides[0], 'top']);

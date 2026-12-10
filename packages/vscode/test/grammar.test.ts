@@ -73,7 +73,7 @@ test('statements, props, comments and edges', async () => {
       '    sub: Kotlin',
       '  api -> db: SQL',
       '}',
-      'export def service(id, lang = Go) {',
+      'export def service(id, lang: Go) {',
       '  $id "$id" .svc',
       '}',
     ].join('\n'),
@@ -172,23 +172,23 @@ test('every example in the repo tokenizes without leaking a block', async () => 
 test('setting values, inline marks, panel rows and layout blocks', async () => {
   const t = await tokens(
     [
-      'title: Shop **v2.4** {green: live}',
+      'title: Shop **v2.4** {green | live}',
       'legend: .svc Service | --> async',
       'service(orders, "Orders", lang: Kotlin)',
       'c [meta: 42s, today: 2025-01-20, frame: browser shop.example.com]',
       'git g {',
       '  commit "init" [tag: v0.1.0]',
-      '  ✓ tests || [[green: 128]]',
+      '  ✓ tests || {chip, green | 128}',
       '  q3: Fill-ins ~~old~~',
       '}',
       'layout {',
-      '  b->c via 340 224 ports bottom right',
+      '  b -> c via 340 224 exit bottom enter right',
       '}',
     ].join('\n'),
   );
   assert.match(scopeOf(t, 0, '**v2.4**')!, /markup.bold/);
   assert.match(scopeOf(t, 0, 'green')!, /support.constant.color/);
-  assert.match(scopeOf(t, 0, 'live')!, /markup.other.tone/);
+  assert.match(scopeOf(t, 0, 'live')!, /markup.other.span/);
   assert.match(scopeOf(t, 1, '.svc')!, /attribute-name.class/);
   assert.match(scopeOf(t, 1, '|')!, /punctuation.separator/);
   assert.match(scopeOf(t, 2, 'service')!, /entity.name.function.call/);
@@ -198,7 +198,8 @@ test('setting values, inline marks, panel rows and layout blocks', async () => {
   assert.match(scopeOf(t, 3, 'shop.example.com')!, /constant.language/);
   assert.match(scopeOf(t, 5, 'commit')!, /keyword.other.row/);
   assert.match(scopeOf(t, 6, '||')!, /punctuation.separator.column/);
-  assert.match(scopeOf(t, 6, '128')!, /chip/);
+  assert.match(scopeOf(t, 6, '128')!, /markup.other.span/);
+  assert.match(scopeOf(t, 6, 'chip')!, /property-name/);
   assert.equal(scopeOf(t, 7, '-'), undefined, 'a hyphen inside a word is not an arrow');
   assert.match(scopeOf(t, 7, '~~old~~')!, /strikethrough/);
   assert.match(scopeOf(t, 10, 'via')!, /keyword.other.layout/);
@@ -251,7 +252,7 @@ test('the grammars name exactly the registered panels', () => {
 });
 
 test('variables are named as the parser reads them', async () => {
-  const t = await tokens(['$x = 5', 'a: costs $$ and $brand-color'].join('\n'));
+  const t = await tokens(['$x: 5', 'a: costs $$ and $brand-color'].join('\n'));
   assert.match(scopeOf(t, 0, '$x')!, /variable.other.constant.declaration/);
   assert.match(scopeOf(t, 1, '$$')!, /constant.character.escape/);
   // the parser stops a name at `-`: `$brand-color` is `$brand` then text

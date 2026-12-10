@@ -8,6 +8,9 @@ export const isYuhwaPath = (path: string): boolean => /\.(yu|yuhwa)$/i.test(path
 
 /** the file a `theme:` value names (`./brand.yu`, or `./brand` with the extension left out); undefined for a theme name */
 export function themeFilePath(value: string): string | undefined {
+  if (value.includes(',')) {
+    return undefined;
+  }
   if (isYuhwaPath(value)) {
     return value;
   }

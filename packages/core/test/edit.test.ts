@@ -136,16 +136,15 @@ test('setLabel rewrites group and panel titles', () => {
 test('setTrailingProp adds, replaces and removes one prop', () => {
   assert.equal(setTrailingProp('branch feat', 'color', 'pink'), 'branch feat [pink]');
   assert.equal(setTrailingProp('commit "a" [highlight]', 'color', 'red'), 'commit "a" [highlight, red]');
-  // `tone` is the old name of `color`
-  assert.equal(setTrailingProp('commit [tone: red]', 'color', '#00ff00'), 'commit [#00ff00]');
-  assert.equal(setTrailingProp('commit [red]', 'tone', null), 'commit');
+  assert.equal(setTrailingProp('commit [color: red]', 'color', '#00ff00'), 'commit [#00ff00]');
+  assert.equal(setTrailingProp('commit [red]', 'color', null), 'commit');
   assert.equal(setTrailingProp('x', 'color', 'rgb(1, 2, 3)'), 'x [rgb(1, 2, 3)]');
 });
 
 test('hex and css colours work as colors and pass lint', () => {
-  const d = parse('a [tone: #ff8800]\ng [tone: #123] {\n  b\n}\n');
+  const d = parse('a [color: #ff8800]\ng [color: #123] {\n  b\n}\n');
   assert.deepEqual(d.diagnostics, []);
-  assert.match(render('a [tone: #ff8800]\n').svg, /#ff8800/i);
+  assert.match(render('a [color: #ff8800]\n').svg, /#ff8800/i);
   const css = parse(
     'a [rgb(255, 136, 0)]\nb [hsl(210 80% 50%), bold]\nc [rebeccapurple]\nd [color: #0f0a]\na -> b: go [color: tomato]\n',
   );
@@ -196,16 +195,13 @@ test('setProp drops the flags a style value replaces', () => {
   const s = setProp(src, { kind: 'edge', id }, 'style', 'dashed');
   assert.equal(s, 'legacy <- orders: export [red, constraint: false, style: dashed]\n');
   assert.equal(parse(setProp(s, { kind: 'edge', id }, 'curve', 'straight')).edges[0].props.curve, 'straight');
-  assert.equal(
-    setProp('a [dashed]\n', { kind: 'node', id: 'a' }, 'border-style', 'solid'),
-    'a [border-style: solid]\n',
-  );
+  assert.equal(setProp('a [dashed]\n', { kind: 'node', id: 'a' }, 'style', 'solid'), 'a [style: solid]\n');
 });
 
 test('lineStyle reads style values and flags alike', () => {
   assert.equal(lineStyle({ dotted: 'true' }), 'dotted');
-  assert.equal(lineStyle({ 'border-style': 'dashed' }), 'dashed');
-  assert.equal(lineStyle({ style: 'solid', dashed: 'true' }, 'style'), 'solid');
+  assert.equal(lineStyle({ style: 'dashed' }), 'dashed');
+  assert.equal(lineStyle({ style: 'solid', dashed: 'true' }), 'solid');
   assert.equal(lineStyle({}), undefined);
 });
 
@@ -215,7 +211,7 @@ test('edge-color and edge-width as a setting and a panel prop', () => {
   const inked = render('edge-color: #ff0000\nedge-width: 3\na -> b\n');
   assert.deepEqual(inked.diagnostics, []);
   assert.ok(strokes(inked.svg).has('stroke="#ff0000"') && !strokes(plain).has('stroke="#ff0000"'));
-  const seq = render('sequence s [edge-color: #ff0000] {\n  a -> b: hi\n}\n');
+  const seq = render('sequence s {\n  edge-color: #ff0000\n  a -> b: hi\n}\n');
   assert.deepEqual(seq.diagnostics, []);
   assert.match(seq.svg, /<path d="M[^"]*H[^"]*" stroke="#ff0000"/);
 });
@@ -240,8 +236,8 @@ test('setSetting leaves `key: value` lines inside a { } body alone', () => {
     'title: New\na\nchart c {\ntitle: Sales\n}\n',
   );
   assert.equal(
-    setSetting('theme t {\nbackground: red\n}\nbackground: white\n', 'background', 'blue'),
-    'theme t {\nbackground: red\n}\nbackground: blue\n',
+    setSetting('theme t\n  background: red\nbackground: white\n', 'background', 'blue'),
+    'theme t\n  background: red\nbackground: blue\n',
   );
 });
 
@@ -266,11 +262,11 @@ test('addNode declares a node, inside a group and connected when asked', () => {
 });
 
 test('removeElement drops a removed node or group from align lines', () => {
-  const src = 'a\nb\nc\ngroup g "G" {\n  d\n}\n\nlayout {\n  align left a b g\n  align c a\n}\n';
+  const src = 'a\nb\nc\ngroup g "G" {\n  d\n}\n\nlayout {\n  align left: a, b, g\n  align: c, a\n}\n';
   const node = removeElement(src, { kind: 'node', id: 'a' });
-  assert.match(node, /align left b g/);
+  assert.match(node, /align left: b, g/);
   assert.doesNotMatch(node, /align c/);
-  assert.match(removeElement(src, { kind: 'group', id: 'g' }), /align left a b\n/);
+  assert.match(removeElement(src, { kind: 'group', id: 'g' }), /align left: a, b\n/);
 });
 
 test('removeElement cuts nodes, edges, groups and panels out of the source', () => {

@@ -235,7 +235,7 @@ function edgeStyle({ start, body, end }: Link): { arrow: string; props: string[]
 /** width and dash for arrows that cannot carry them in the arrow itself (`--`, `<->`) */
 function pushLineProps(props: string[], thick: boolean, dotted: boolean): void {
   if (thick) {
-    props.push('width: 3');
+    props.push('stroke-width: 3');
   }
   if (dotted) {
     props.push('style: dotted');

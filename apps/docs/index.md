@@ -64,9 +64,9 @@ No drawing tools to learn. No endless styling.
 Just describe what connects to what.
 
 ```yuhwa
-user "Customer" [purple, icon: 👤]
-api "API" [blue]
-db "Database" [cylinder, amber]
+user "Customer" [#8b5cf6, icon: 👤]
+api "API" [#3b82f6]
+db "Database" [cylinder, #f59e0b]
 
 user -> api: request
 api -> db: query
@@ -90,8 +90,10 @@ combine a graph and several panels in one file.
 <div class="home-gallery-card">
 
 ```yuhwa no-code
-sequence login [numbered] {
-  actor user "Customer" [purple]
+sequence login {
+  numbered: true
+
+  actor user "Customer" [#8b5cf6]
   participant web, api
   user -> web: open /login
   web -> api: POST /login
@@ -105,7 +107,10 @@ sequence login [numbered] {
 <div class="home-gallery-card">
 
 ```yuhwa no-code
-chart langs [type: donut, unit: %] {
+chart langs {
+  type: donut
+  unit: %
+
   TypeScript: 64
   Rust: 21
   CSS: 15
@@ -119,11 +124,11 @@ chart langs [type: donut, unit: %] {
 
 ```yuhwa no-code
 git flow {
-  commit "init" [tag: v0.1.0]
+  commit init [tag: v0.1.0]
   branch feature/login
-  commit "login form"
+  commit login form
   checkout main
-  commit "fix typo"
+  commit fix typo
   merge feature/login [tag: v0.2.0]
 }
 ```
@@ -134,9 +139,11 @@ git flow {
 <div class="home-gallery-card">
 
 ```yuhwa no-code
-mindmap ideas [layout: both] {
+mindmap ideas {
+  sides: both
+
   **Launch**
-    Marketing [pink]
+    Marketing [#ec4899]
       Blog posts
     Product
       Beta
@@ -151,9 +158,9 @@ mindmap ideas [layout: both] {
 
 ```yuhwa no-code
 gantt plan {
-  research "Research": 2025-01-06, 5d
-  design [blue, done]: after research, 4d
-  build [green, active]: after design, 2w
+  research "Research": 5d from 2025-01-06
+  design [#3b82f6, done]: 4d after research
+  build [#10b981, active]: 2w after design
   launch [milestone]: after build
 }
 ```
@@ -166,8 +173,8 @@ gantt plan {
 ```yuhwa no-code
 timeline roadmap {
   2025 Q1: Private beta
-  2025 Q2 [green]: **Launch**
-  2025 Q4 [amber]: EU region
+  2025 Q2 [#10b981]: **Launch**
+  2025 Q4 [#f59e0b]: EU region
 }
 ```
 
@@ -208,8 +215,10 @@ npx yuhwa render login.yu -o login.svg
 > _"Draw how a login works, from the browser to the database."_
 
 ```yuhwa
-sequence login [numbered] {
-  actor user "User" [purple]
+sequence login {
+  numbered: true
+
+  actor user "User" [#8b5cf6]
   participant web "Web", api "API", db "Database"
   user -> web: sign in
   web -> api: POST /login
@@ -242,25 +251,25 @@ share and review.
 ```yuhwa
 title: Checkout flow
 
-.svc [blue]
-.store [cylinder, amber]
+.svc [#3b82f6]
+.store [cylinder, #f59e0b]
 
-user "Customer" [circle, purple, icon: 👤]
+user "Customer" [circle, #8b5cf6, icon: 👤]
 
-group edge "Edge" [slate] {
+group edge "Edge" [#64748b] {
   cdn "CDN"
   gw "API Gateway"
     sub: auth + rate limit
 }
 
-group core "Core services" [blue] {
+group core "Core services" [#3b82f6] {
   cart "Cart" .svc
   orders "Orders" .svc
-  pay "Payments" .svc [green]
+  pay "Payments" .svc [#10b981]
 }
 
 db "Postgres" .store
-queue "Events" [hexagon, pink]
+queue "Events" [hexagon, #ec4899]
 
 user -> cdn -> gw
 gw -> cart: add item
@@ -279,7 +288,7 @@ layout {
   pay at 837 200
   db at 1016 123
   queue at 1043 238
-  orders->db via 768 240  804 168  852 144 ports top left
+  orders -> db via 768 240  804 168  852 144 exit top enter left
 }
 ```
 

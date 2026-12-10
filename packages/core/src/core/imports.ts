@@ -131,7 +131,11 @@ export function useThemeFile(p: Parser, rel: string, li: number): string | undef
   const { sub, path } = loaded;
   const name = pickTheme(sub);
   if (!name) {
-    return void p.warn(li, `${rel} defines no theme: write theme name { … } in it`, 'error');
+    return void p.warn(
+      li,
+      `${rel} defines no theme: write theme name extends paper in it, with its keys on indented lines`,
+      'error',
+    );
   }
   for (const [k, v] of Object.entries(sub.themes ?? {})) {
     (p.d.themes ??= table({}))[k] ??= v;
@@ -260,7 +264,7 @@ export function applyGlobals(p: Parser, globals: Diagram, settings: boolean): vo
   }
 }
 
-/** import "./shared.yu"  |  import { api, db as store, .svc } from "./shared.yu" */
+/** import "./shared.yu"  |  import api, db as store, .svc from "./shared.yu" */
 export function importStmt(p: Parser, t: Tok[], li: number, selective: boolean): void {
   if (p.stack.length) {
     p.warn(li, 'import must be at the top level', 'error');
@@ -282,13 +286,20 @@ export function importStmt(p: Parser, t: Tok[], li: number, selective: boolean):
 /** export api, .svc  |  export api "API" [blue]  |  export group g { ... } */
 export function exportStmt(p: Parser, t: Tok[], raw: string, li: number): void {
   // blank the keyword (offsets stay valid) and read the line again
-  const reread = () => p.step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+  const reread = () => {
+    p.exportIndent = t[0].start;
+    try {
+      p.step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
+    } finally {
+      p.exportIndent = undefined;
+    }
+  };
   if (p.stack.length) {
     p.warn(li, 'export must be at the top level', 'error');
   }
   // export theme: midnight  — a setting for importers; the file's nodes stay open
   const setting = t[1].kind === 'ident' && t[2]?.value === ':' && KNOWN_SETTINGS.has(t[1].value.toLowerCase());
-  // export theme brand { … }: theme definitions travel with every import anyway
+  // export theme brand extends paper: theme definitions travel with every import anyway
   if (setting || (t[1].value === 'theme' && t[2]?.kind === 'ident')) {
     const key = t[1].value.toLowerCase();
     if (setting && !p.d.sharedSettings?.includes(key)) {
@@ -312,6 +323,8 @@ export function exportStmt(p: Parser, t: Tok[], raw: string, li: number): void {
     }
   }
   if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) {
+    // `export a, b` declares nothing: indented lines below it belong to no one
+    p.lastDecl = null;
     return;
   }
   // a declaration

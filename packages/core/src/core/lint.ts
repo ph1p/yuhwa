@@ -30,10 +30,10 @@ export const PLACEMENT_PROPS: string[] = ['below', 'above', 'right-of', 'left-of
 /**
  * Text props every element takes: nodes (label), edges (label), groups and
  * panels (title). `font` takes `sans`, `serif`, `mono` or font names. Inline
- * `{color: …, size: …, weight: …, font: …, italic | text}` spans
+ * `{text-color: …, font-size: …, font-weight: …, font: …, italic | text}` spans
  * style part of a text.
  */
-export const TEXT_PROPS: string[] = ['text', 'font', 'font-size', 'font-weight', 'italic'];
+export const TEXT_PROPS: string[] = ['text-color', 'font', 'font-size', 'font-weight', 'italic'];
 
 export const NODE_PROPS: string[] = [
   'shape',
@@ -44,9 +44,8 @@ export const NODE_PROPS: string[] = [
   'sub',
   'sub-color',
   'icon',
-  'border',
   'stroke-width',
-  'border-style',
+  'style',
   'dashed',
   'dotted',
   'radius',
@@ -71,25 +70,21 @@ export const NODE_PROPS: string[] = [
 ];
 export const EDGE_PROPS: string[] = [
   'style',
-  'width',
+  'stroke-width',
   'color',
   'stroke',
   'curve',
   'head',
   'tail',
   'flow',
-  'animate',
   'opacity',
   ...TEXT_PROPS,
-  'label-color',
-  'label-bg',
+  'label-fill',
   'dashed',
   'dotted',
   'thick',
   'exit',
-  'from-side',
   'enter',
-  'to-side',
   'constraint',
   'caption',
   'rotate',
@@ -101,7 +96,7 @@ export const GROUP_PROPS: string[] = [
   'fill',
   'stroke',
   ...TEXT_PROPS,
-  'border-style',
+  'style',
   'dashed',
   'dotted',
   'meta',
@@ -119,11 +114,10 @@ export const PANEL_PROPS: string[] = [
   'theme',
   'background',
   'fill',
-  'border',
   'stroke',
   ...TEXT_PROPS,
-  'border-width',
-  'border-style',
+  'stroke-width',
+  'style',
   'radius',
   'shadow',
   'frame',
@@ -137,23 +131,20 @@ export const PANEL_PROPS: string[] = [
 export const PANEL_PROP_HELP: Record<string, string> = {
   width: "the smallest width of the panel's frame, in pixels",
   height: "the smallest height of the panel's frame, in pixels",
-  frame: '`false` drops the box',
+  frame: '`true` draws the box; panels have none unless asked (`color`, `background`, `stroke`, `shadow` also draw it)',
   theme: 'a theme name',
-  border: '`none`, a palette name or any CSS colour',
+  stroke: '`none`, a colour name or any CSS colour',
 };
 
 /** allowed values for enum-like props */
 export const ENUMS: Record<string, string[]> = table({
   shape: [...SHAPES, ...Object.keys(SHAPE_ALIASES)],
-  'border-style': LINE_STYLES,
   style: LINE_STYLES,
   curve: CURVES,
   head: HEADS,
   tail: HEADS,
   exit: SIDES,
-  'from-side': SIDES,
   enter: SIDES,
-  'to-side': SIDES,
   // which ends join a trunk (route.ts MERGE_ENDS): on an edge its own ends,
   // on a node or group the edges that end there, as a setting every edge
   merge: ['none', 'in', 'out', 'both'],
@@ -163,11 +154,10 @@ export const COLORS: string[] = [
   'color',
   'fill',
   'stroke',
-  'text',
+  'text-color',
   'sub-color',
   'body-color',
-  'label-color',
-  'label-bg',
+  'label-fill',
   'background',
   'edge-color',
 ];
@@ -177,7 +167,7 @@ const badColor = (v: string) =>
   !/^var\(--[\w-]+\)$/.test(v) &&
   !isColor(v);
 const colorHint = (v: string) =>
-  didYouMean(v, TONES) || `: use a palette name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`;
+  didYouMean(v, TONES) || `: use a colour name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`;
 export const BOOLS: string[] = [
   'dashed',
   'dotted',
@@ -186,7 +176,6 @@ export const BOOLS: string[] = [
   'italic',
   'shadow',
   'flow',
-  'animate',
   'constraint',
   'caps',
   'mono',
@@ -199,7 +188,6 @@ export const MAX_NUMBER = 100_000;
 export const inRange = (v: number): boolean => Number.isFinite(v) && Math.abs(v) <= MAX_NUMBER;
 
 export const NUMBERS: string[] = [
-  'border',
   'stroke-width',
   'radius',
   'font-size',
@@ -325,7 +313,7 @@ function checkPanelOptions(
       if (!isColor(v)) {
         warn(
           line,
-          `Unknown ${k} "${v}"${didYouMean(v, TONES) || ': use a palette name, #hex, rgb(), hsl() or a CSS colour name'}`,
+          `Unknown ${k} "${v}"${didYouMean(v, TONES) || ': use a colour name, #hex, rgb(), hsl() or a CSS colour name'}`,
         );
       }
     } else if (o === 'number') {
@@ -501,7 +489,8 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
     d.diagnostics.push({ line: line + 1, message, severity: 'warning', code: 'lint' });
   for (const n of d.nodes.values()) {
     if (n.ref) {
-      checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, { ...n.propAt, ...n.ref.propLines });
+      const lines = { ...n.propAt, ...n.ref.propLines };
+      checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, lines);
     }
   }
   checkPlacement(d, warn);
@@ -514,7 +503,7 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
     const line = e.ref.line;
     if (seen.has(line)) {
       continue;
-    } // edges on one line share one prop list
+    }
     seen.add(line);
     checkProps(e.props, EDGE_PROPS, 'edge', line, warn, e.ref.propLines);
   }
@@ -538,13 +527,6 @@ export function lint(d: Diagram, panelKinds?: PanelKinds): void {
       if (pp[k] && badColor(pp[k])) {
         warn(line, `Unknown ${k} "${pp[k]}"${colorHint(pp[k])}`);
       }
-    }
-    const b = pp.border;
-    if (b && !['none', 'false'].includes(b) && !isColor(b) && !Number.isFinite(parseFloat(b))) {
-      warn(line, `border takes a colour, a width or none, got "${b}"`);
-    }
-    if (pp['border-style'] && !LINE_STYLES.includes(pp['border-style'])) {
-      warn(line, `Unknown border-style "${pp['border-style']}" (use one of: ${LINE_STYLES.join(', ')})`);
     }
     const kind = panelKinds?.(p.kind);
     checkPanelOptions(pp, kind?.options, line, warn);

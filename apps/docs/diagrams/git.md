@@ -5,14 +5,14 @@ per branch, tags above the commits, merges as filled dots.
 
 ```yuhwa
 git flow "Release flow" {
-  commit "init" [tag: v0.1.0]
+  commit init [tag: v0.1.0]
   branch feature/login
-  commit "login form"
-  commit "oauth"
+  commit login form
+  commit oauth
   checkout main
-  commit "fix typo"
-  branch fix/cache [amber]
-  commit "cache headers"
+  commit fix typo
+  branch fix/cache [#f59e0b]
+  commit cache headers
   checkout main
   merge fix/cache [tag: v0.1.1]
   merge feature/login [tag: v0.2.0]
@@ -21,13 +21,16 @@ git flow "Release flow" {
 
 | line                                  | meaning                                                                                                   |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `commit ["message"] [props]`          | a commit on the current branch                                                                            |
+| `commit message [props]`              | a commit on the current branch                                                                            |
 | `branch name [from X] [props]`        | create a branch and switch to it; `X` is a branch, a commit id or a tag (default: the current commit)     |
 | `checkout -b name` / `switch -c name` | the same as `branch name`                                                                                 |
 | `checkout name` / `switch name`       | switch to an existing branch                                                                              |
-| `merge X ["message"] [props]`         | a merge commit with two parents: `X` is a branch, a commit id or a tag; the message defaults to `Merge X` |
-| `cherry-pick X ["message"] [props]`   | copy commit `X` (id, tag or branch head) onto the current branch                                          |
+| `merge X message [props]`             | a merge commit with two parents: `X` is a branch, a commit id or a tag; the message defaults to `Merge X` |
+| `cherry-pick X message [props]`       | copy commit `X` (id, tag or branch head) onto the current branch                                          |
 | `tag v1`                              | tag the current commit                                                                                    |
+
+A message is plain text and can be left out. Quote it only when it starts
+with a quote or holds `[`, `]` or ` //`.
 
 Commit and merge props:
 
@@ -48,14 +51,14 @@ warning, as does a commit id used twice. History starts on `main`.
 
 ```yuhwa
 git hotfix "Hotfix on a release branch" {
-  commit "v1.0" [tag: v1.0]
-  commit "new api"
+  commit v1.0 [tag: v1.0]
+  commit new api
   checkout -b feature/search
-  commit "search ui"
+  commit search ui
   checkout main
-  commit "fix auth" [id: fix, highlight, tag: v1.1]
+  commit fix auth [id: fix, highlight, tag: v1.1]
   merge feature/search [tag: v1.2]
-  branch release/1.0 from v1.0 [label: "1.0.x", amber]
+  branch release/1.0 from v1.0 [label: "1.0.x", #f59e0b]
   cherry-pick fix [tag: v1.0.1]
 }
 ```
@@ -63,7 +66,7 @@ git hotfix "Hotfix on a release branch" {
 | header prop        | result                                                                           |
 | ------------------ | -------------------------------------------------------------------------------- |
 | `main: trunk`      | name of the first branch                                                         |
-| `direction: down`  | top to bottom, with branch names at their heads (`vertical` is the old spelling) |
+| `direction: down`  | top to bottom, with branch names at their heads                                  |
 | `direction: right` | left to right (default)                                                          |
 | `direction: left`  | right to left, newest first, with the lane names on the right                    |
 | `direction: up`    | bottom to top, newest on top like `git log --graph`; what `yuhwa from git` draws |
@@ -71,14 +74,17 @@ git hotfix "Hotfix on a release branch" {
 ```yuhwa
 theme: midnight
 
-git log "git log --graph" [direction: up, main: trunk] {
-  commit "initial import" [id: 1a2b3c]
+git log "git log --graph" {
+  direction: up
+  main: trunk
+
+  commit initial import [id: 1a2b3c]
   branch api
-  commit "add /orders" [id: 4d5e6f]
+  commit add /orders [id: 4d5e6f]
   checkout trunk
-  commit "ci: cache deps" [id: 7a8b9c]
+  commit ci: cache deps [id: 7a8b9c]
   checkout api
-  commit "validate body" [id: 0d1e2f]
+  commit validate body [id: 0d1e2f]
   checkout trunk
   merge api [id: 3a4b5c, tag: v2.0]
 }
@@ -104,25 +110,24 @@ and `up` the time axis runs the other way, and so does a positive nudge on it:
 
 ```yuhwa
 git flow "Release flow" {
-  commit "init" [tag: v0.1.0]
+  commit init [tag: v0.1.0]
   branch feature/login
-  commit "login form"
+  commit login form
   checkout main
-  commit "fix typo"
+  commit fix typo
   merge feature/login [tag: v0.2.0]
 }
 
 layout {
   flow at 0 0
-  flow:feature/login 24
-  flow:c3 36
-  flow:v0.2.0^2 -24
+  flow feature/login by 24
+  flow c3 by 36
+  flow v0.2.0^2 by -24
 }
 ```
 
 `flow at X Y` pins the whole panel, like a node. A panel takes no `size`:
-its content decides that. Older files may write `flow:c3 offset 36`; the
-word `offset` is optional. Delete the lines to go back to the automatic
+its content decides that. Delete the lines to go back to the automatic
 drawing.
 
 ## Editing
@@ -150,16 +155,16 @@ A `develop` branch, a feature branch and a release branch merged both ways.
 
 ```yuhwa
 git gitflow "Git flow" {
-  commit "1.0" [tag: v1.0]
-  branch develop [blue]
-  commit "start 1.1"
-  branch feature/cart [green]
-  commit "cart"
-  commit "tests"
+  commit 1.0 [tag: v1.0]
+  branch develop [#3b82f6]
+  commit start 1.1
+  branch feature/cart [#10b981]
+  commit cart
+  commit tests
   checkout develop
   merge feature/cart
-  branch release/1.1 [amber]
-  commit "bump version"
+  branch release/1.1 [#f59e0b]
+  commit bump version
   checkout main
   merge release/1.1 [tag: v1.1]
   checkout develop
@@ -174,14 +179,16 @@ Short branches, merged the same day.
 ```yuhwa
 theme: pastel
 
-git trunk "Trunk-based" [main: trunk] {
+git trunk "Trunk-based" {
+  main: trunk
+
   commit
-  branch a [purple]
-  commit "flag off"
+  branch a [#8b5cf6]
+  commit flag off
   checkout trunk
   merge a
-  branch b [teal]
-  commit "small fix"
+  branch b [#14b8a6]
+  commit small fix
   checkout trunk
   merge b
   commit [tag: deploy-42]
@@ -193,15 +200,17 @@ git trunk "Trunk-based" [main: trunk] {
 ```yuhwa
 theme: terminal
 
-git log "git log --graph --oneline" [direction: up] {
-  commit "initial import" [id: 9fceb02]
+git log "git log --graph --oneline" {
+  direction: up
+
+  commit initial import [id: 9fceb02]
   branch release/2.0
-  commit "bump version" [id: 3a1e5d7]
+  commit bump version [id: 3a1e5d7]
   checkout main
-  commit "add payments" [id: b7c41f0]
-  commit "fix flaky test" [id: 0e8d2a9]
+  commit add payments [id: b7c41f0]
+  commit fix flaky test [id: 0e8d2a9]
   checkout release/2.0
-  commit "changelog" [id: 6d2f3b1, tag: v2.0.0]
+  commit changelog [id: 6d2f3b1, tag: v2.0.0]
   checkout main
   merge release/2.0 [id: c4a9e12]
 }

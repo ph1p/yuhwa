@@ -5,7 +5,7 @@ import { parse } from '../src/index.ts';
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
 test('nodes, labels, props and classes', () => {
-  const d = parse(`.svc [tone: blue]\napi "API" .svc [shape: hexagon, sub: "v2"]\n`);
+  const d = parse(`.svc [color: blue]\napi "API" .svc [shape: hexagon, sub: "v2"]\n`);
   const n = d.nodes.get('api')!;
   assert.equal(n.label, 'API');
   assert.deepEqual(n.classes, ['svc']);
@@ -41,7 +41,7 @@ test('groups nest', () => {
 
 test('settings and layout block', () => {
   const d = parse(
-    'direction: down\ntheme: midnight\na -> b\nlayout {\n  a at 10 20 size 120 60\n  a->b via 50 60 ports right left label 4 -8\n}\n',
+    'direction: down\ntheme: midnight\na -> b\nlayout {\n  a at 10 20 size 120 60\n  a -> b via 50 60 exit right enter left label 4 -8\n}\n',
   );
   assert.equal(d.settings.direction, 'down');
   assert.equal(d.settings.theme, 'midnight');
@@ -64,7 +64,7 @@ test('reports errors with line numbers', () => {
 
 test('nodes in edge chains can be declared inline', () => {
   const d = parse(
-    '.vip [tone: red]\nuser "You" .vip [shape: circle] -> api "API" -> db "DB" [shape: cylinder]: reads\n',
+    '.vip [color: red]\nuser "You" .vip [shape: circle] -> api "API" -> db "DB" [shape: cylinder]: reads\n',
   );
   const u = d.nodes.get('user')!;
   assert.equal(u.label, 'You');
@@ -93,7 +93,7 @@ test('a stray string after an edge hints at the colon', () => {
 });
 
 test('groups take classes; unknown classes on edges warn once', () => {
-  const d = parse('.c [tone: red]\ngroup g "G" .c [dashed] {\n  a\n}\na, b -> c: x .nope');
+  const d = parse('.c [color: red]\ngroup g "G" .c [dashed] {\n  a\n}\na, b -> c: x .nope');
   assert.deepEqual(d.groups.get('g')!.classes, ['c']);
   assert.equal(d.groups.get('g')!.props.dashed, 'true');
   assert.deepEqual(
@@ -205,7 +205,7 @@ test('a node prop warning points at the line that wrote the prop', () => {
 
 test('id: Label declares a node, the way most people sketch one', () => {
   const d = parse(
-    '.svc [tone: blue]\nweb: Web App [cylinder]\napi: "Billing API" .svc\ndb: {shape: cylinder}\nweb -> api\n',
+    '.svc [color: blue]\nweb: Web App [cylinder]\napi: "Billing API" .svc\ndb: {shape: cylinder}\nweb -> api\n',
   );
   assert.deepEqual(d.diagnostics, []);
   assert.equal(d.nodes.get('web')?.label, 'Web App');
@@ -226,7 +226,7 @@ test('id: Label declares a node, the way most people sketch one', () => {
 });
 
 test('shape=cylinder reads as shape: cylinder', () => {
-  const d = parse('db [shape=cylinder, tone=red]\n');
+  const d = parse('db [shape=cylinder, color=red]\n');
   assert.deepEqual(d.diagnostics, []);
   assert.equal(d.nodes.get('db')?.props.shape, 'cylinder');
 });
@@ -251,7 +251,7 @@ test('every keyword the LSP knows is one the parser reads', async () => {
     export: 'a\nexport a',
     layout: 'a\nlayout {\n}',
     def: 'def box(x) {\n  $x\n}',
-    theme: 'theme t [base: paper]',
+    theme: 'theme t extends paper',
   };
   assert.deepEqual(Object.keys(statements), STATEMENT_KEYWORDS);
   for (const [kw, src] of Object.entries(statements)) {
@@ -263,9 +263,9 @@ test('every keyword the LSP knows is one the parser reads', async () => {
     at: 'a at 10 20',
     size: 'a size 100 40',
     via: 'a -> b via 10 10',
-    ports: 'a -> b ports top bottom',
-    rank: 'rank a b',
-    align: 'align top a b',
+    ports: 'a -> b exit top enter bottom',
+    rank: 'rank: a, b',
+    align: 'align top: a, b',
     label: 'a -> b label 4 4',
   };
   assert.deepEqual(Object.keys(layout), LAYOUT_KEYWORDS);
@@ -288,23 +288,23 @@ test('habits from other tools get a fix: Graphviz attributes, # comments, one-li
 
 test('lint checks every colour prop and lets CSS through', () => {
   const w = warnings(
-    'a [fill: blah, text: wat, sub-color: nope]\na -> b: x [label-bg: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
-      'sequence s [background: yy] {\n  a -> b: hi\n}\n',
+    'a [fill: blah, text-color: wat, sub-color: nope]\na -> b: x [label-fill: zz]\ngroup g [stroke: qq] {\n  c\n}\n' +
+      'sequence s {\n  background: yy\n  a -> b: hi\n}\n',
   );
-  for (const k of ['fill', 'text', 'sub-color', 'label-bg', 'stroke', 'background']) {
+  for (const k of ['fill', 'text-color', 'sub-color', 'label-fill', 'stroke', 'background']) {
     assert.ok(
       w.some((m) => m.startsWith(`Unknown ${k} `)),
       `${k}: ${w.join('\n')}`,
     );
   }
   const ok = warnings(
-    'a [fill: none, stroke: currentColor, text: var(--ink), sub-color: rgb(1,2,3), body-color: white]\na -> b: x [label-color: blue-600, label-bg: transparent]\n',
+    'a [fill: none, stroke: currentColor, text-color: var(--ink), sub-color: rgb(1,2,3), body-color: white]\na -> b: x [text-color: blue-600, label-fill: transparent]\n',
   );
   assert.deepEqual(ok, []);
 });
 
 test('lint suggests close matches for props and values', () => {
-  const w = warnings('a [tone: bleu, shpe: box]\na -> b: [sytle: dashed]\nc [bold: yes]\n');
+  const w = warnings('a [color: bleu, shpe: box]\na -> b: [sytle: dashed]\nc [bold: yes]\n');
   assert.ok(
     w.some((m) => m.includes('Unknown color "bleu" (did you mean "blue"?)')),
     w.join('\n'),
@@ -317,7 +317,7 @@ test('lint suggests close matches for props and values', () => {
 test('lint is quiet for valid source', () => {
   assert.deepEqual(
     warnings(
-      '.s [tone: blue, style: dashed]\na "A" .s [shape: cylinder, bold]\na -> b: x .s [flow: true, head: dot]\n',
+      '.s [color: blue, style: dashed]\na "A" .s [shape: cylinder, bold]\na -> b: x .s [flow: true, head: dot]\n',
     ),
     [],
   );

@@ -62,8 +62,8 @@ test('gitlog: rebuilds branches, merges and tags from the parent links', () => {
   assert.equal(lane('499317d'), 'fix/cache', 'a deleted branch is named after its merge');
   assert.equal(lane('ab6d00b'), 'feature/login');
   assert.deepEqual(graph.commits.find((commit) => commit.id === 'f54a8c5')!.tags, ['v0.2.0', 'latest']);
-  assert.match(source, /^git history "git log" \[direction: up\] \{/);
-  assert.match(source, /merge fix\/cache "Merge branch 'fix\/cache'" \[id: c24f701, tag: v0\.1\.1\]/);
+  assert.match(source, /^git history "git log" \{\n {2}direction: up\n/);
+  assert.match(source, /merge fix\/cache Merge branch 'fix\/cache' \[id: c24f701, tag: v0\.1\.1\]/);
 });
 
 test('gitlog: the same history given oldest first comes out the same', () => {
@@ -81,7 +81,7 @@ test('gitlog: merges by commit id when the merged branch has moved on', () => {
     'aaa1\t\t\tinit',
   ].join('\n');
   const { source, graph } = convertLog(log);
-  assert.match(source, /merge bbb2 "Merge early feature"/);
+  assert.match(source, /merge bbb2 Merge early feature/);
   assert.equal(parents(graph).ddd4, 'ccc3 bbb2');
   assert.equal(parents(graph).eee5, 'bbb2');
 });
@@ -99,7 +99,7 @@ test('gitlog: trunk, unsafe branch names and quoting', () => {
     'aaa1\t\ttag: release 1\tfirst',
   ].join('\n');
   const { source, graph } = convertLog(log, { title: 'repo' });
-  assert.match(source, /\[direction: up, main: master\]/);
+  assert.match(source, /\{\n {2}direction: up\n {2}main: master\n\n/);
   assert.match(source, /branch weird-name from bbb2 \[label: "weird\+name"\]/);
   assert.match(source, /tag: "release 1"/);
   assert.equal(graph.commits[2].msg, '"quoted" subject');
@@ -117,13 +117,13 @@ test('gitlog: detection and conversion through toSource', () => {
 
 test('git panel: merge takes a commit id or tag', () => {
   const diagram = parse(`git g {
-  commit "a" [id: a]
+  commit a [id: a]
   branch f
-  commit "b" [id: b, tag: t]
-  commit "c" [id: c]
+  commit b [id: b, tag: t]
+  commit c [id: c]
   checkout main
   merge b
-  merge t "again"
+  merge t again
   merge nope
 }`);
   const graph = diagram.panels[0].data as Graph;

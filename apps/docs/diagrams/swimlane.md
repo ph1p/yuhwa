@@ -1,6 +1,6 @@
 # Swimlane
 
-A flowchart split into lanes: one band per team, system or role, running
+A flowchart split into lanes: truee band per team, system or role, running
 across the whole diagram. The flow keeps its ranks, so a step in one lane
 lines up with the steps beside it in the others.
 
@@ -8,16 +8,25 @@ lines up with the steps beside it in the others.
 title: Order to cash
 direction: right
 
-group sales "Sales" [lane, blue] {
+group sales "Sales" {
+  lane: true
+  color: #3b82f6
+
   lead "New lead"
   offer "Send offer"
-  won "Deal won" [green]
+  won "Deal won" [#10b981]
 }
-group finance "Finance" [lane, amber] {
+group finance "Finance" {
+  lane: true
+  color: #f59e0b
+
   check "Credit check" [diamond]
   invoice "Invoice"
 }
-group warehouse "Warehouse" [lane, teal] {
+group warehouse "Warehouse" {
+  lane: true
+  color: #14b8a6
+
   pick "Pick & pack"
   ship "Ship"
 }
@@ -39,7 +48,7 @@ header on top.
 
 ```yuhwa
 direction: down
-lanes: on
+lanes: true
 
 group customer "Customer" {
   order "Place order"
@@ -58,7 +67,7 @@ order -> pay -> pack -> deliver -> receive
 
 ## Every group at once
 
-`lanes: on` turns every top-level group into a lane, as above. A single group
+`lanes: true` turns every top-level group into a lane, as above. A single group
 opts out with `[lane: false]`; it then sits after the lanes like any node
 outside them. Nodes outside every lane get a warning, since they have no
 band of their own.
@@ -70,7 +79,7 @@ lanes: `lane` on a nested group gives a warning.
 
 ```yuhwa
 direction: right
-lanes: on
+lanes: true
 
 group customer "Customer" {
   request "Request service"
@@ -141,13 +150,13 @@ converts to
 
 ```yuhwa
 direction: right
-lanes: on
+lanes: true
 
-.ui [tone: slate]
-.pcr [tone: purple, shape: hexagon]
-.cmd [tone: blue]
-.rmo [tone: green]
-.evt [tone: orange]
+.ui [color: #64748b]
+.pcr [color: #8b5cf6, shape: hexagon]
+.cmd [color: #3b82f6]
+.rmo [color: #10b981]
+.evt [color: #f97316]
 
 group ui "UI / Automation" {
   f01 "CartUI" .ui

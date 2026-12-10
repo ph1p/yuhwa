@@ -5,7 +5,9 @@ import { fromMermaid, parse, render, setPartTone } from '../src/index.ts';
 const data = (src: string) => parse(src).panels[0].data as any;
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
-const SRC = `chart skills "Skills" [type: radar, max: 5] {
+const SRC = `chart skills "Skills" {
+  type: radar
+  max: 5
   axes: Speed, "Power, raw", Range, Control
   Alice [blue]: 4, 3, 5, 2
   Bob: 2, 5, 3, 4
@@ -27,7 +29,7 @@ test('radar: reads axes and series', () => {
 });
 
 test('radar: pads short series and warns', () => {
-  const src = 'chart r [type: radar] {\n  axes: a, b, c\n  s: 1, 2\n  t: 1, 2, 3, 4\n  oops\n}\n';
+  const src = 'chart r {\n  type: radar\n  axes: a, b, c\n  s: 1, 2\n  t: 1, 2, 3, 4\n  oops\n}\n';
   const c = data(src);
   assert.deepEqual(c.items[0].values, [1, 2, 0]);
   assert.deepEqual(c.items[1].values, [1, 2, 3]);
@@ -38,9 +40,9 @@ test('radar: pads short series and warns', () => {
 });
 
 test('radar: needs named axes, at least three', () => {
-  assert.ok(warnings('chart r [type: radar] {\n  s: 1, 2, 3\n}\n').some((m) => m.includes('needs an "axes')));
+  assert.ok(warnings('chart r {\n  type: radar\n  s: 1, 2, 3\n}\n').some((m) => m.includes('needs an "axes')));
   assert.ok(
-    warnings('chart r [type: radar] {\n  axes: a, b\n  s: 1, 2\n}\n').includes(
+    warnings('chart r {\n  type: radar\n  axes: a, b\n  s: 1, 2\n}\n').includes(
       'chart: a radar chart needs at least 3 axes, got 2',
     ),
   );
@@ -53,16 +55,16 @@ test('radar: renders rings, spokes, axes and a legend', () => {
   }
   // 1 outer ring + 4 inner rings by default
   assert.ok((svg.match(/<circle [^>]*fill="none"/g) ?? []).length >= 4);
-  const poly = render(SRC.replace('max: 5', 'max: 5, grid: polygon, ticks: 2, legend: none')).svg;
+  const poly = render(SRC.replace('max: 5', 'max: 5\n  grid: polygon\n  ticks: 2\n  legend: none')).svg;
   assert.ok(!poly.includes('>Alice<'));
   assert.ok(poly.includes('>2.5<'));
   // an axes line alone still draws the empty grid
-  assert.ok(render('chart r [type: radar] {\n  axes: a, b, c\n}\n').svg.includes('>a<'));
+  assert.ok(render('chart r {\n  type: radar\n  axes: a, b, c\n}\n').svg.includes('>a<'));
   assert.match(render('theme: dark\n' + SRC).svg, /^<svg/);
 });
 
 test('radar: scales to the data when max is not set', () => {
-  const svg = render('chart r [type: radar] {\n  axes: a, b, c\n  s: 3, 7, 1\n}\n').svg;
+  const svg = render('chart r {\n  type: radar\n  axes: a, b, c\n  s: 3, 7, 1\n}\n').svg;
   assert.ok(svg.includes('>10<'));
 });
 
@@ -85,7 +87,14 @@ ticks 4
 `);
   assert.equal(
     source,
-    `chart grades "Grades" [type: radar, max: 100, min: 0, grid: polygon, legend: none, ticks: 4] {
+    `chart grades "Grades" {
+  type: radar
+  max: 100
+  min: 0
+  grid: polygon
+  legend: none
+  ticks: 4
+
   axes: Math, Science, English
   Alice: 85, 90, 80
   Bob: 60, 0, 70
@@ -97,12 +106,12 @@ ticks 4
 });
 
 test('chart: a currency unit goes in front, other units after', () => {
-  assert.ok(render('chart c [unit: "€"] {\n  A: 3\n}\n').svg.includes('€3'));
-  assert.ok(render('chart c [unit: "%"] {\n  A: 3\n}\n').svg.includes('3%'));
+  assert.ok(render('chart c {\n  unit: "€"\n  A: 3\n}\n').svg.includes('€3'));
+  assert.ok(render('chart c {\n  unit: "%"\n  A: 3\n}\n').svg.includes('3%'));
 });
 
 test('radar: its header props warn on other chart types', () => {
-  const w = warnings('chart c [type: bar, max: 5, legend: none, unit: %] {\n  a: 1\n}\n');
+  const w = warnings('chart c {\n  type: bar\n  max: 5\n  legend: none\n  unit: %\n  a: 1\n}\n');
   assert.ok(
     w.includes(
       'chart: "max" only applies to radar, heatmap, gauge, bullet, histogram, box plot and multi-series charts',
@@ -110,10 +119,15 @@ test('radar: its header props warn on other chart types', () => {
   );
   assert.ok(w.includes('chart: "legend" only applies to radar, histogram and multi-series charts'));
   assert.ok(
-    warnings('chart c [type: pie, grid: polygon] {\n  a: 1\n}\n').includes('chart: "grid" only applies to type: radar'),
+    warnings('chart c {\n  type: pie\n  grid: polygon\n  a: 1\n}\n').includes(
+      'chart: "grid" only applies to type: radar',
+    ),
   );
   assert.ok(!w.some((m) => m.includes('"unit"')));
-  assert.deepEqual(warnings('chart c [type: radar, max: 5, legend: none] {\n  axes: a, b, c\n  s: 1, 2, 3\n}\n'), []);
+  assert.deepEqual(
+    warnings('chart c {\n  type: radar\n  max: 5\n  legend: none\n  axes: a, b, c\n  s: 1, 2, 3\n}\n'),
+    [],
+  );
 });
 
 test('radar: each series keeps its body line', () => {

@@ -5,7 +5,7 @@ import { walk } from '../shared.ts';
 import { addChild, freshText, leadOf, moveBlock, parentOf, removeBlock } from './outline.ts';
 import { nodeParts, parseMindmap, SHAPES, splitNode, type MNode } from './parse.ts';
 
-/** the fields a node offers, each but `text` a key of its props tail (`text-color` is the tail's `text`) */
+/** the fields a node offers, each but `text` a key of its props tail */
 const NODE_FIELDS: Record<string, PanelOption> = {
   text: 'text',
   shape: ['', ...SHAPES],
@@ -18,14 +18,14 @@ const NODE_FIELDS: Record<string, PanelOption> = {
 const TAIL_KEY: Record<string, string> = {
   color: 'color',
   shape: 'shape',
-  'text-color': 'text',
+  'text-color': 'text-color',
   'font-size': 'font-size',
   'font-weight': 'font-weight',
 };
 
 /** whether `v` is a value the tail key takes */
 const fits = (key: string, v: string): boolean =>
-  key === 'shape' ? SHAPES.includes(v) : key === 'color' || key === 'text' ? isColor(v) : posNum(v) !== undefined;
+  key === 'shape' ? SHAPES.includes(v) : key === 'color' || key === 'text-color' ? isColor(v) : posNum(v) !== undefined;
 
 /** the map's nodes in reading order with their depth, root first */
 function depths(root: MNode): Map<MNode, number> {

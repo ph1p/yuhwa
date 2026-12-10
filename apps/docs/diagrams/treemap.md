@@ -5,7 +5,9 @@ area is its share of the whole. Disk usage, budgets and bundle sizes read at a
 glance.
 
 ```yuhwa
-treemap disk "Disk usage" [unit: " GB"] {
+treemap disk "Disk usage" {
+  unit: " GB"
+
   Code
     src: 120
     tests: 40
@@ -16,7 +18,7 @@ treemap disk "Disk usage" [unit: " GB"] {
       Raw: 380
       Edited: 140
     Music: 90
-  System [slate]
+  System [#64748b]
     Apps: 160
     Caches: 45
     Logs: 12
@@ -26,7 +28,7 @@ treemap disk "Disk usage" [unit: " GB"] {
 
 Indentation builds the tree. A leaf is `Name: value`; a branch is a name with
 indented children, and its value is the sum of theirs. Each top-level branch
-gets the next palette colour and passes it on to its children; `[color]` sets
+gets the next colour of the theme's [`series`](../guide/themes#series-colours) and passes it on to its children; `[color]` sets
 a colour for a node and everything under it. Values show under the names
 when there is room; labels never overflow their rectangle.
 
@@ -61,13 +63,17 @@ More `padding` and `gap` give the levels room; `depth: 1` draws only the
 top-level boxes, each with its total.
 
 ```yuhwa
-treemap disk "Disk usage" [unit: " GB", padding: 8, gap: 6] {
+treemap disk "Disk usage" {
+  unit: " GB"
+  padding: 8
+  gap: 6
+
   Media
     Photos: 300
     Video
       Raw: 380
       Edited: 140
-  Code [blue]
+  Code [#3b82f6]
     src: 120
     tests: 40
 }
@@ -90,7 +96,10 @@ on a branch adds a leaf at its end, and `+ item` adds one at the top level.
 ```yuhwa
 theme: dusk
 
-treemap budget "Budget" [unit: $, format: compact] {
+treemap budget "Budget" {
+  unit: $
+  format: compact
+
   Engineering
     Salaries: 700000
     Tools: 80000
@@ -104,13 +113,18 @@ treemap budget "Budget" [unit: $, format: compact] {
 ### Shares
 
 ```yuhwa
-treemap bundle "Bundle" [format: percent, decimals: 0, width: 420, height: 220] {
+treemap bundle "Bundle" {
+  format: percent
+  decimals: 0
+  width: 420
+  height: 220
+
   react-dom: 130
   app
     routes: 60
     components: 45
     state: 12
-  lodash [amber]: 70
+  lodash [#f59e0b]: 70
   date-fns: 25
 }
 ```
@@ -138,7 +152,7 @@ becomes
 treemap treemap {
   Section 1
     Leaf 1.1: 12
-    Section 1.2 [red]
+    Section 1.2 [#f43f5e]
       Leaf 1.2.1: 12
   Section 2
     Leaf 2.1: 20

@@ -460,8 +460,10 @@ function writeNode(node: SNode): string {
 }
 
 function writeEdge(edge: Edge): string {
-  const arrow = edge.dotted ? '..' : '->';
-  return `${edge.from} ${arrow} ${edge.to}${edge.label ? ': ' + edgeLabel(edge.label) : ''}`;
+  if (edge.dotted) {
+    return `${edge.from} -- ${edge.to}: ${edge.label ? edgeLabel(edge.label) + ' ' : ''}[dotted]`;
+  }
+  return `${edge.from} -> ${edge.to}${edge.label ? ': ' + edgeLabel(edge.label) : ''}`;
 }
 
 /** the first node of a box, descending into child boxes */

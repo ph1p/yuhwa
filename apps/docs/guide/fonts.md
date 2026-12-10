@@ -18,11 +18,10 @@ client "Browser" -> api "API" -> db "Orders" [shape: cylinder]
 ```
 
 ```yuhwa no-render
-theme {
-  base: paper
+theme brand extends paper
   font: Inter
   font-size: 14
-}
+theme: brand
 ```
 
 | value             | font stack in the SVG                                                                              |

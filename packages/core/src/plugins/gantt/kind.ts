@@ -2,16 +2,16 @@
 import type { PanelKind, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isoDay, parseProps, quote, serializeProps, setLineProp, splitTrailingProps } from '../../plugin.ts';
 import { lengthLabel } from './axis.ts';
-import { type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
+import { formatSchedule, type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
 import { ganttHandles, measureGantt, renderGantt } from './render.ts';
 
 export const ganttKind: PanelKind<Gantt> = {
   name: 'gantt',
   aliases: { roadmap: '' },
   guide:
-    '`id "Label" [color, done, active, crit, milestone, progress: 60%, owner: ana, arrows: hide]: start, length`. start: a date (2025-01-06, 2025-03, 2025-Q2) or `after a b` (empty: after the task above); length: 3h, 5d, 2w, 3mo, 2q, 1y or an end date. `a -> b` draws an arrow without moving dates. `--- Section [color] ---` groups rows.',
+    '`id "Label" [color, done, active, crit, milestone, progress: 60%, owner: ana, arrows: hide]: 5d from 2025-01-06`. The length (3h, 5d, 2w, 3mo, 2q, 1y) comes first, then `from DATE` (2025-01-06, 2025-03, 2025-Q2) or `after a, b`; a bare length follows the task above; `2025-01-06 to 2025-01-20` gives an end date; a milestone has no length. `a -> b` draws an arrow without moving dates. `--- Section [color] ---` groups rows.',
   layoutParts: 'a task id adds room above its row',
-  syntax: 'gantt id "Title" [today: 2025-01-20] { api "Build API": 2025-01-06, 2w }',
+  syntax: 'gantt id "Title" [today: 2025-01-20] { api "Build API": 2w from 2025-01-06 }',
   options: {
     today: 'date',
     scale: ['day', 'week', 'month', 'quarter', 'year'],
@@ -128,7 +128,7 @@ function withLabel(line: string, id: string, v: string | null): string | null {
   return pad + id + (v && v !== id ? ` ${quote(v)}` : '') + line.slice(m[1].length);
 }
 
-/** a task line with `start, length` after its colon replaced */
+/** a task line with the schedule after its colon replaced */
 function withSchedule(line: string, start: string, length: string): string | null {
   const [core] = splitTrailingProps(line);
   const m = core.match(HEAD_RE);
@@ -136,7 +136,7 @@ function withSchedule(line: string, start: string, length: string): string | nul
     return null;
   }
   const colon = m[3].indexOf(':');
-  const rest = `${m[3].slice(0, colon + 1)} ${[start, length].filter(Boolean).join(', ')}`.trimEnd();
+  const rest = `${m[3].slice(0, colon + 1)} ${formatSchedule(start, length)}`.trimEnd();
   // the last group runs to the end of the line, so the head is what comes before it
   return core.slice(0, core.length - m[3].length) + rest + line.slice(core.length);
 }
@@ -260,11 +260,11 @@ function editGantt(body: string[], edit: PartEdit, g: Gantt): PartChange | null 
       out = withSchedule(line, v ?? '', length);
       break;
     case 'after': {
-      if (v && !/^[\w.-]+(?:\s+[\w.-]+)*$/.test(v)) {
+      if (v && !/^[\w.-]+(?:[\s,]+[\w.-]+)*$/.test(v)) {
         return null;
       }
       // clearing it pins the task where it is now
-      out = withSchedule(line, v ? `after ${v}` : isoDay(task.start), length);
+      out = withSchedule(line, v ? `after ${v.split(/[\s,]+/).join(', ')}` : isoDay(task.start), length);
       break;
     }
     case 'end':

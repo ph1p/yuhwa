@@ -24,7 +24,7 @@ export type Step =
       line: 'solid' | 'dashed' | 'dotted' | 'thick';
       n: number;
       tone?: string;
-      /** `width`, `style`, `head` and the other props written after it */
+      /** `stroke-width`, `style`, `head` and the other props written after it */
       props: Props;
       at: number;
     }
@@ -76,13 +76,13 @@ const ITEM: string = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
 export const PART_RE: RegExp = new RegExp(String.raw`^(participant|actor)\s+(${ITEM}(?:\s*,\s*${ITEM})*)$`, 'u');
 export const ITEM_RE: RegExp = new RegExp(String.raw`(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?`, 'gu');
 export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+(${ID}(?:\s*,\s*${ID})*)\s*:\s*(.*)$`, 'u');
-export const DIV_RE: RegExp = /^(?:-{3,}|={2,})\s*(.*?)\s*(?:-{3,}|={2,})?$/;
+export const DIV_RE: RegExp = /^-{3,}\s*(.*?)\s*(?:-{3,})?$/;
 
 /**
  * Trailing props on a message or note: `[red]`, `[#f80]`, `[color: red,
- * width: 2, dotted, head: open]`. A bracket with any other key stays text.
+ * stroke-width: 2, dotted, head: open]`. A bracket with any other key stays text.
  */
-const TAIL_KEYS = ['color', 'width', 'style', 'dashed', 'dotted', 'thick', 'head'];
+const TAIL_KEYS = ['color', 'stroke-width', 'style', 'dashed', 'dotted', 'thick', 'head'];
 const isTail = (p: Props): boolean => {
   const keys = Object.keys(p);
   return keys.length > 0 && keys.every((k) => TAIL_KEYS.includes(k)) && (!p.color || isColor(p.color));

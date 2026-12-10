@@ -44,7 +44,7 @@ const SHAPES: Record<string, string> = {
   'fr-rect': 'box',
   ellipse: 'ellipse',
   oval: 'ellipse',
-  text: 'text',
+  text: 'plain',
 };
 
 /** shapes yuhwa draws only approximately */

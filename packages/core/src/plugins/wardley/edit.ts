@@ -1,6 +1,6 @@
 /** Wardley map edits: the parts an editor lists and the body changes it asks for. */
 import type { PanelHandle, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
-import { onlyColor, serializeProps, setTrailingProp, splitTrailingProps, unquote } from '../../plugin.ts';
+import { serializeProps, setTrailingProp, splitTrailingProps, unquote } from '../../plugin.ts';
 import {
   ANNOTATION_RE,
   CHILD_RE,
@@ -10,6 +10,7 @@ import {
   LINK_RE,
   NODE_RE,
   NOTE_RE,
+  nodeProps,
   PIPELINE_RE,
   parseWardley,
   readStages,
@@ -21,9 +22,6 @@ import {
 } from './parse.ts';
 import { padOf, replaceGroups } from '../shared.ts';
 
-const COORD2_RE = /\[\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\]/d;
-const COORD1_RE = /\[\s*(-?\d*\.?\d+)\s*\]/d;
-
 /** a coordinate as written: clamped to 0..1, three decimals at most */
 const round = (v: number) => Number(Math.min(1, Math.max(0, v)).toFixed(3));
 
@@ -33,8 +31,8 @@ const unitOf = (v: string | null) => (v !== null && /^-?\d*\.?\d+$/.test(v) ? Nu
 /** a name as the body writes it: quoted when the bare form would not read back */
 const nameTok = (name: string) => (/^[\w .,()&/!?'-]+$/.test(name) && !name.includes('->') ? name : `"${name}"`);
 
-/** a free text (note, force) as written: quoted when it ends like a coordinate or starts with a quote */
-const textTok = (s: string) => (/\]\s*$|^"/.test(s) ? `"${s.replace(/"/g, "'")}"` : s);
+/** a free text (note, force) as written: quoted when it holds ` at ` or starts with a quote */
+const textTok = (s: string) => (/\sat\s|^"/i.test(s) ? `"${s.replace(/"/g, "'")}"` : s);
 
 /** a copy of `body` with line `i` set */
 const withLine = (body: string[], i: number, line: string) => body.map((l, k) => (k === i ? line : l));
@@ -49,30 +47,16 @@ function spliced(body: string[], i: number, drop: number, ...add: string[]): str
 /** write a component's new place into its line, keeping everything else */
 export function moveNode(body: string[], n: WNode, vis: number, evo: number): string[] | null {
   const line = body[n.line];
-  if (line === undefined) {
-    return null;
-  }
-  const out = [...body];
-  if (n.pipeline) {
-    const m = COORD1_RE.exec(line);
-    if (!m?.indices?.[1]) {
-      return null;
-    }
-    const [a, b] = m.indices[1];
-    out[n.line] = line.slice(0, a) + round(evo) + line.slice(b);
-    return out;
-  }
-  const m = COORD2_RE.exec(line);
-  if (!m?.indices?.[1] || !m.indices[2]) {
-    return null;
-  }
-  const [a, b] = m.indices[1];
-  const [c, d] = m.indices[2];
-  out[n.line] = line.slice(0, a) + round(vis) + line.slice(b, c) + round(evo) + line.slice(d);
-  return out;
+  const out =
+    line === undefined
+      ? null
+      : n.pipeline
+        ? replaceGroups(line, CHILD_RE, () => ({ 2: `${round(evo)}` }))
+        : replaceGroups(line, NODE_RE, () => ({ 3: `${round(vis)}`, 4: `${round(evo)}` }));
+  return out === null ? null : withLine(body, n.line, out);
 }
 
-/** write a note's or force's new place: its trailing `[v, e]` */
+/** write a note's or force's new place: its trailing `at v e` */
 function moveAt(body: string[], i: number, re: RegExp, g: number, vis: number, evo: number): string[] | null {
   const line = body[i];
   const out =
@@ -128,7 +112,7 @@ export function extraHandles(
 const LINK_STYLES = ['line', 'dashed', 'flow', 'flow back', 'flow both'] as const;
 const LINK_OPS: Record<(typeof LINK_STYLES)[number], string> = {
   line: '->',
-  dashed: '-.->',
+  dashed: '->',
   flow: '+>',
   'flow back': '+<',
   'flow both': '+<>',
@@ -288,14 +272,12 @@ function withDecorator(line: string, n: WNode, d: string, on: boolean): string |
   const restGroup = n.pipeline ? 3 : 5;
   return (
     replaceGroups(line, re, (m) => {
-      const [core, props] = splitTrailingProps(m[restGroup].trim(), onlyColor);
-      let s = core.replace(new RegExp(String.raw`\s*\(\s*${d}\s*\)`, 'gi'), '').trim();
-      if (on) {
-        s = `${s} (${d})`.trim();
-      }
-      const p = serializeProps(props);
-      const rest = [s, p && `[${p}]`].filter(Boolean).join(' ');
-      // the rest starts after the blanks the coordinates leave, which are none when it was empty
+      const [, props] = splitTrailingProps(m[restGroup].trim(), nodeProps);
+      delete props[d];
+      const next: Record<string, string> = on ? { [d]: 'true', ...props } : props;
+      const p = serializeProps(next);
+      const rest = p ? `[${p}]` : '';
+      // the rest starts after the blanks the place leaves, which are none when it was empty
       const subs: Record<number, string> = { [restGroup]: m[restGroup] || !rest ? rest : ` ${rest}` };
       // the keyword form of a market has no decorator to drop
       if (!n.pipeline && d === 'market' && !on && m[1].toLowerCase() === 'market') {
@@ -348,7 +330,7 @@ function editNode(body: string[], edit: PartEdit, w: Wardley, n: WNode): PartCha
     const pad = kids.length ? padOf(body[kids[0].line]) : `${padOf(body[p.line])}  `;
     const name = freshName(w);
     const evo = round(kids.length ? Math.min(1, Math.max(...kids.map((x) => x.evo)) + 0.1) : n.evo);
-    const next = spliced(body, after + 1, 0, `${pad}component ${nameTok(name)} [${evo}]`);
+    const next = spliced(body, after + 1, 0, `${pad}component ${nameTok(name)} at ${evo}`);
     return { body: next, id: idIn(next, name) };
   }
   if (edit.op !== 'set' || line === undefined) {
@@ -359,7 +341,7 @@ function editNode(body: string[], edit: PartEdit, w: Wardley, n: WNode): PartCha
   const set = (out: string | null) => (out === null || out === line ? null : keep(withLine(body, n.line, out)));
   switch (edit.key) {
     case 'color':
-      return set(setTrailingProp(line, 'color', v, onlyColor));
+      return set(setTrailingProp(line, 'color', v, nodeProps));
     case 'text': {
       if (!v || v.includes('"') || v === n.name || w.nodes.some((x) => x.name === v)) {
         return null;
@@ -398,7 +380,7 @@ function editNode(body: string[], edit: PartEdit, w: Wardley, n: WNode): PartCha
       }
       // after the last evolve line, else at the end
       const after = w.evolves.length ? Math.max(...w.evolves.map((e) => e.line)) + 1 : body.length;
-      return keep(spliced(body, after, 0, `evolve ${nameTok(n.name)} ${round(x)}`));
+      return keep(spliced(body, after, 0, `evolve ${nameTok(n.name)} to ${round(x)}`));
     }
     case 'pipeline': {
       if (n.pipeline || n.kind === 'anchor') {
@@ -454,7 +436,8 @@ function editLink(body: string[], edit: PartEdit, l: WLink, id: string): PartCha
   const span = (g: number) => t.slice(m.indices![g]![0], m.indices![g]![1]);
   const from = span(1);
   const to = span(4);
-  const out = `${padOf(line)}${from} ${LINK_OPS[style]} ${to}${label ? `; ${label}` : ''}`;
+  const dashed = style === 'dashed' ? ' [dashed]' : '';
+  const out = `${padOf(line)}${from} ${LINK_OPS[style]} ${to}${dashed}${label ? `: ${label}` : ''}`;
   return out === line ? null : { body: withLine(body, l.line, out), id };
 }
 
@@ -522,7 +505,7 @@ export function editWardley(body: string[], edit: PartEdit, w: Wardley): PartCha
     const name = freshName(w);
     const top = w.nodes.filter((n) => !n.pipeline);
     const at = top.length ? Math.max(...top.map((n) => n.line)) + 1 : body.length;
-    const next = spliced(body, at, 0, `component ${nameTok(name)} [0.5, 0.5]`);
+    const next = spliced(body, at, 0, `component ${nameTok(name)} at 0.5 0.5`);
     return { body: next, id: idIn(next, name) };
   }
   const id = edit.id;

@@ -32,7 +32,7 @@ const IDENT_RE = /[A-Za-z_$][\w$]*/g;
 /**
  * Text a card body line shows as is: when yuhwa would read inline markup in
  * it, breaks that markup up
- * (`**`, `*x*`, `~~`, backticks, `[[`, `{…}` spans, `||`, a leading
+ * (`**`, `*x*`, `~~`, backticks, `{…}` spans, `||`, a leading
  * `|` and a ` //` comment).
  */
 export function bodyText(text: string): string {
@@ -135,7 +135,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
       addEdge(`${decl.id} -- ${targetId(base)}: [head: open]`);
     }
     for (const iface of decl.implements) {
-      addEdge(`${decl.id} .. ${targetId(iface)}: [head: open]`);
+      addEdge(`${decl.id} ..> ${targetId(iface)}: [head: open]`);
     }
   }
   if (opts.associations !== false) {

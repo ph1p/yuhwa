@@ -8,7 +8,8 @@
  * replays the history as `commit`, `branch … from`, `checkout` and `merge` lines.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { q } from './mermaid/util.ts';
+import { propLines, q } from './mermaid/util.ts';
+import { gitText } from '../plugins/git/parse.ts';
 
 /** the `--format` the importer reads: short hash, parents, refs, subject */
 export const GIT_LOG_FORMAT = '%h%x09%p%x09%D%x09%s';
@@ -244,7 +245,7 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     if (c.tags.length) {
       props.push(`tag: ${prop(c.tags[0])}`);
     }
-    const msg = c.subject ? ` ${q(c.subject)}` : '';
+    const msg = c.subject ? ` ${gitText(c.subject)}` : '';
     const from = c.parents[1];
     if (from) {
       octopus ||= c.parents.length > 2;
@@ -266,8 +267,8 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     header.push(`main: ${prop(panelName.get(main) ?? main)}`);
   }
   const source = [
-    `git history ${q(opts.title ?? 'git log')} [${header.join(', ')}] {`,
-    ...body.map((l) => '  ' + l),
+    `git history ${q(opts.title ?? 'git log')} {`,
+    ...[...propLines(header, body.length > 0), ...body].map((line) => (line ? '  ' + line : line)),
     '}',
     '',
   ].join('\n');
@@ -305,7 +306,8 @@ export function fromGitActivity(log: string, opts: GitActivityOptions = {}): Con
   if (from && to) {
     props.push(`from: ${from}`, `to: ${to}`);
   }
-  const lines = [`calendar commits ${q(opts.title ?? 'commits')} [${props.join(', ')}] {`];
+  const lines = [`calendar commits ${q(opts.title ?? 'commits')} {`];
+  lines.push(...propLines(props, sorted.length > 0).map((line) => (line ? '  ' + line : line)));
   for (const [day, count] of sorted) {
     lines.push(`  ${day}: ${count}`);
   }

@@ -200,7 +200,7 @@ test('watches yuhwa files and rechecks importers when one changes on disk', asyn
 
   const main = pathToFileURL(join(dir, 'main.yu')).href;
   s.notify('textDocument/didOpen', {
-    textDocument: { uri: main, languageId: 'yuhwa', version: 1, text: 'import { b } from "./lib.yu"\n' },
+    textDocument: { uri: main, languageId: 'yuhwa', version: 1, text: 'import b from "./lib.yu"\n' },
   });
   const before = await s.next('textDocument/publishDiagnostics');
   assert.ok(before.params.diagnostics.length > 0);

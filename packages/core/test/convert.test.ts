@@ -52,14 +52,17 @@ test('mermaid title, ids and style read the same in every diagram type', () => {
 
 test('mermaid start-only links keep thick and dotted lines', () => {
   const { source } = fromMermaid('graph LR\nA <== B\nC <-.- D\n');
-  assert.equal(source, 'direction: right\n\nA -- B: [width: 3, tail: arrow]\nC -- D: [style: dotted, tail: arrow]\n');
+  assert.equal(
+    source,
+    'direction: right\n\nA -- B: [stroke-width: 3, tail: arrow]\nC -- D: [style: dotted, tail: arrow]\n',
+  );
 });
 
 test('mermaid gantt skips accessibility lines without reading them as tasks', () => {
   const { source, warnings } = fromMermaid(
     'gantt\naccTitle: hi\naccDescr: there\ndateFormat YYYY-MM-DD\na :2024-01-01, 1d\n',
   );
-  assert.match(source, /^ {2}t1 "a": 2024-01-01, 1d$/m);
+  assert.match(source, /^ {2}t1 "a": 1d from 2024-01-01$/m);
   assert.deepEqual(
     warnings.map((w) => w.message),
     ['accessibility titles (accTitle, accDescr) are skipped'],
@@ -69,7 +72,7 @@ test('mermaid gantt skips accessibility lines without reading them as tasks', ()
 test('json converts to yuhwa', () => {
   const { source, errors } = fromJSON({
     direction: 'down',
-    classes: { svc: { tone: 'blue' } },
+    classes: { svc: { color: 'blue' } },
     groups: [{ id: 'core', label: 'Core' }],
     nodes: [{ id: 'api', label: 'API', group: 'core', class: 'svc', shape: 'pill' }],
     edges: [{ from: 'api', to: ['db', 'cache'], label: 'SQL', arrow: '-->' }],
@@ -157,7 +160,7 @@ test('mermaid sequence converts to a sequence panel', () => {
   end`);
   const p = d.panels[0];
   assert.equal(p.kind, 'sequence');
-  assert.match(source, /\[numbered\]/);
+  assert.match(source, /\n {2}numbered: true\n/);
   assert.match(source, /participant A "Alice"/);
   assert.match(source, /B --> A: Fine/);
   assert.match(source, /note A, B: both/);
@@ -242,7 +245,7 @@ test('mermaid stateDiagram converts to nodes and groups', () => {
   assert.equal(d.nodes.get('other')!.group, 'Comp');
   assert.ok(d.edges.some((e) => e.from === 'fork_state' && e.to === 'Comp_start'));
   assert.ok(d.edges.some((e) => e.from === 'Still' && e.label === 'push'));
-  assert.match(source, /\.bad \[fill: #f00, text: white\]/);
+  assert.match(source, /\.bad \[fill: #f00, text-color: white\]/);
   assert.doesNotMatch(source, /tone:/);
 });
 
@@ -289,7 +292,7 @@ test('mermaid mindmap, gantt, quadrant and kanban convert to plugin panels', asy
     Ship     :milestone, m1, 2024-02-01, 0d`);
   assert.equal(gantt.d.panels[0].kind, 'gantt');
   assert.match(gantt.source, /--- Build ---/);
-  assert.match(gantt.source, /a1 "Design".*: 2024-01-01, 10d/);
+  assert.match(gantt.source, /a1 "Design".*: 10d from 2024-01-01/);
 
   const quad = convert(`quadrantChart
   title Reach
@@ -299,8 +302,8 @@ test('mermaid mindmap, gantt, quadrant and kanban convert to plugin panels', asy
   Campaign A: [0.3, 0.6]
   Campaign B: [0.45, 0.23] color: #ff3300`);
   assert.equal(quad.d.panels[0].kind, 'quadrant');
-  assert.match(quad.source, /x-axis Low Reach -> High Reach/);
-  assert.match(quad.source, /Campaign B \[#ff3300\]: 0.45, 0.23/);
+  assert.match(quad.source, /x-axis: Low Reach, High Reach/);
+  assert.match(quad.source, /Campaign B \[#ff3300\] at 0.45 0.23/);
 
   const kan = convert(`kanban
   Todo
@@ -308,7 +311,7 @@ test('mermaid mindmap, gantt, quadrant and kanban convert to plugin panels', asy
   id9[Ready]
     id8[Design grammar]@{ assigned: 'knsv', priority: 'High' }`);
   assert.equal(kan.d.panels[0].kind, 'kanban');
-  assert.match(kan.source, /- Design grammar \[owner: knsv, priority: high\]/);
+  assert.match(kan.source, /Design grammar \[owner: knsv, priority: high\]/);
 });
 
 test('mermaid types yuhwa cannot draw stay errors', () => {

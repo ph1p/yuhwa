@@ -10,22 +10,24 @@ panels: column
 timeline roadmap "Roadmap" {
   2025 Q1: Private beta
     - 40 design partners
-  2025 Q2 [green]: **Launch**
+  2025 Q2 [#10b981]: **Launch**
     - public docs
     - pricing
-  2025 Q4 [amber]: EU region
+  2025 Q4 [#f59e0b]: EU region
 }
-timeline day "Release day" [direction: down] {
+timeline day "Release day" {
+  direction: down
+
   09:00: freeze
-  12:30 [red]: deploy
+  12:30 [#f43f5e]: deploy
     - canary 5%
-  15:00 [green]: done
+  15:00 [#10b981]: done
 }
 ```
 
 Each event is `when [color]: title`, with `- detail` lines below. The colon
 needs a space after it, so times like `12:30` work. `direction: down` runs
-top to bottom (`vertical` is the old spelling).
+top to bottom.
 
 Nudge an event to add space before it: `roadmap:Q2 40` names the event by its
 `when` when that is one unique word, else by position (`e3` is the third).
@@ -45,10 +47,10 @@ end, the year after the last one when that is a year.
 timeline history "Releases" {
   0.1: First render
     - nodes, edges, themes
-  0.5 [blue]: Panels
+  0.5 [#3b82f6]: Panels
     - sequence, timeline, chart
-  0.9 [teal]: Visual editor
-  1.0 [green]: **Stable**
+  0.9 [#14b8a6]: Visual editor
+  1.0 [#10b981]: **Stable**
     - language server
     - VS Code extension
 }
@@ -61,13 +63,15 @@ A vertical timeline reads like a log.
 ```yuhwa
 theme: terminal
 
-timeline outage "Checkout outage" [direction: down] {
-  14:02 [red]: alerts fire
+timeline outage "Checkout outage" {
+  direction: down
+
+  14:02 [#f43f5e]: alerts fire
     - error rate 12%
   14:09: on-call joins
-  14:21 [amber]: bad deploy found
+  14:21 [#f59e0b]: bad deploy found
     - rollback started
-  14:30 [green]: recovered
+  14:30 [#10b981]: recovered
   16:00: postmortem scheduled
 }
 ```
@@ -82,15 +86,15 @@ panels: column
 
 timeline q "2026" {
   Q1: Discovery
-  Q2 [blue]: Beta
-  Q3 [green]: **GA**
-  Q4 [amber]: Personalisation
+  Q2 [#3b82f6]: Beta
+  Q3 [#10b981]: **GA**
+  Q4 [#f59e0b]: Personalisation
 }
 timeline day "Launch day" {
   08:00: freeze
-  10:00 [blue]: deploy
+  10:00 [#3b82f6]: deploy
     - canary 5%
-  12:00 [green]: 100%
+  12:00 [#10b981]: 100%
   16:00: retro
 }
 ```

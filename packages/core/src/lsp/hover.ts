@@ -1,9 +1,10 @@
 /** Hover: what a name, prop, setting, arrow or style span is. */
 import { serializeProps, PANELS, KNOWN_SETTINGS, SETTING_HELP, PANEL_PROPS } from '../index.ts';
 import type { Hover, Position } from 'vscode-languageserver-types';
-import { parseSpanStyle, SPAN_KEYS } from '../core/inline.ts';
+import { SPAN_KEYS } from '../core/inline.ts';
+import { arrowInfo } from '../core/lex.ts';
 import { type Analysis, ALL_PROPS, declAbove, occAt, range, tokAt } from './analysis.ts';
-import { ARROWS, propInfo, settingValues, spanAt, statementKind } from './values.ts';
+import { propInfo, settingValues, spanAt, statementKind } from './values.ts';
 
 export function hover(a: Analysis, p: Position): Hover | null {
   const d = a.diagram;
@@ -44,8 +45,7 @@ export function hover(a: Analysis, p: Position): Hover | null {
   }
   const span = spanAt(a.lines[p.line] ?? '', p.character);
   if (span) {
-    const st = parseSpanStyle(span.spec)!;
-    const parts = Object.entries(st).map(([k, v]) => `${k}: ${v}`);
+    const parts = span.spec.split(',').map((part) => part.trim());
     const keys = Object.entries(SPAN_KEYS)
       .map(([k, { info }]) => `- \`${k}\`: ${info}`)
       .join('\n');
@@ -62,13 +62,10 @@ export function hover(a: Analysis, p: Position): Hover | null {
     return md(`**class** \`.${t.value}\` is not defined`, t);
   }
   if (t.kind === 'arrow') {
-    const m = t.value.match(/^(<)?(--|-|\.\.|==|=)(>)?$/);
-    if (!m) {
-      return null;
-    }
+    const { start, end, line } = arrowInfo(t.value);
     const heads =
-      m[1] && m[3] ? 'heads at both ends' : m[3] ? 'head at the end' : m[1] ? 'head at the start' : 'no heads';
-    return md(`**edge** \`${t.value}\`: ${ARROWS[m[2]]}, ${heads}`, t);
+      start && end ? 'heads at both ends' : end ? 'head at the end' : start ? 'head at the start' : 'no heads';
+    return md(`**edge** \`${t.value}\`: ${line} line, ${heads}`, t);
   }
   const toks = a.toks[p.line];
   if (
@@ -87,7 +84,8 @@ export function hover(a: Analysis, p: Position): Hover | null {
     return md(`**setting** \`${key}\` · whole diagram${help}${vs.length ? `\n\none of: ${vs.join(', ')}` : ''}`, t);
   }
   if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':') {
-    return md(`**prop** \`${t.value}\`: ${propInfo(t.value.toLowerCase())}`, t);
+    const key = t.value.toLowerCase();
+    return md(`**prop** \`${key}\`: ${propInfo(key, a.panelProps.get(p.line))}`, t);
   }
   if (t.kind === 'props') {
     // the `key` of the `key: value` pair under the cursor

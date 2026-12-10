@@ -24,7 +24,7 @@ test('an unclosed body is an error', () => {
 });
 
 test('inline markup splits into styled segments', () => {
-  const segs = parseInline('**b** *m* ~~s~~ `c` [[green: ok]] {red: r} {nope: x}');
+  const segs = parseInline('**b** {muted | m} ~~s~~ `c` {chip, green | ok} {red | r} {nope: x}');
   const kinds = segs.filter((s) => s.text.trim()).map((s) => [s.kind, s.text]);
   assert.deepEqual(kinds.slice(0, 5), [
     ['bold', 'b'],
@@ -41,7 +41,7 @@ test('inline markup splits into styled segments', () => {
 });
 
 test('body rows: right split, rule, gap, bars and tables', () => {
-  const rows = parseBody(['a || b', '---', '', 'bars green: 1 2 3', '| k | v |', '|---|---|', '| x | 1 |']);
+  const rows = parseBody(['a || b', '---', '', 'bars [green]: 1, 2, 3', '| k | v |', '|---|---|', '| x | 1 |']);
   assert.deepEqual(
     rows.map((r) => r.kind),
     ['text', 'rule', 'gap', 'bars', 'table'],

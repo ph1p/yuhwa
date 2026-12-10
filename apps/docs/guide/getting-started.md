@@ -94,7 +94,7 @@ Add colour, groups and a direction. Classes (`.svc`) name a look once:
 title: Orders
 direction: down
 
-.svc [blue]
+.svc [#3b82f6]
 
 group app "Application" {
   api "API" .svc
@@ -103,7 +103,7 @@ group app "Application" {
 }
 
 api -> worker: enqueue
-api, worker -> db "Postgres" [cylinder, amber]
+api, worker -> db "Postgres" [cylinder, #f59e0b]
 ```
 
 - `title:` and `direction:` are settings, one per line.
@@ -123,12 +123,12 @@ up next to the graph:
 
 ```yuhwa
 title: Release 1.1
-web "Web" [blue] -> api "API" [blue]
+web "Web" [#3b82f6] -> api "API" [#3b82f6]
 
 git release "Branches" {
-  commit "1.0" [tag: v1.0]
+  commit 1.0 [tag: v1.0]
   branch feature/search
-  commit "search"
+  commit search
   checkout main
   merge feature/search [tag: v1.1]
 }

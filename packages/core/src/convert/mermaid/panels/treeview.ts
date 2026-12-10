@@ -9,6 +9,7 @@
  */
 import { common, panel, panelId, type Converter } from '../util.ts';
 import { indentTree } from '../../../plugins/shared.ts';
+import { entryName } from '../../../plugins/treeview/parse.ts';
 
 /** box-drawing branch prefixes: their width counts as indentation */
 const PREFIX_RE = /^[│┃├└┣┗─━\s]*/;
@@ -64,12 +65,12 @@ export const treeView: Converter = (lines, ctx) => {
     if (!name) {
       continue;
     }
-    let line = '  '.repeat(depth) + name;
+    let line = '  '.repeat(depth) + entryName(name);
+    if (note) {
+      line += `: ${note}`;
+    }
     if (props.length) {
       line += ` [${props.join(', ')}]`;
-    }
-    if (note) {
-      line += `  # ${note}`;
     }
     body.push(line);
   }

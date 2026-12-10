@@ -20,7 +20,7 @@
  * left out is drawn empty, with its hint. `hints: show|hide` shows every hint
  * or none; by default a hint shows on an empty block or one with its own text.
  *
- * Draggable parts (`layout { lean:size 80 40 }`): `size DX DY` makes the
+ * Draggable parts (`layout { lean size by 80 40 }`): `size DX DY` makes the
  * panel larger. Dragging a note into another block moves the item there, at
  * the drop position;
  * dropping it elsewhere in its own block reorders the block's items.
@@ -33,7 +33,7 @@ import { dropAt, geometry, renderCanvas } from './canvas/render.ts';
 
 export const canvasKind: PanelKind<Canvas> = {
   name: 'canvas',
-  aliases: { bmc: '', swot: '[type: swot]' },
+  aliases: { bmc: '', swot: 'type: swot' },
   guide:
     'A business model canvas, lean canvas or SWOT. `type: business` (default) has the blocks `key partners`, `key activities`, `key resources`, `value propositions`, `customer relationships`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: lean` has `problem`, `solution`, `key metrics`, `unique value proposition`, `unfair advantage`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: swot` has `strengths`, `weaknesses`, `opportunities`, `threats`. A block line (any case; short aliases such as `partners`, `activities`, `resources`, `value`, `uvp`, `relationships`, `segments`, `costs`, `revenue`, `metrics`, `advantage`) opens a block; the lines under it are its items, as `"Quoted text"`, plain text or `- bullets`, each with an optional `[color]`. `block [color]` tints a block, `block: text` replaces its hint. Missing blocks are drawn empty.',
   layoutParts:

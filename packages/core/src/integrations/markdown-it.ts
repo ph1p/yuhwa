@@ -3,7 +3,7 @@
  * Works in VitePress, VuePress, Eleventy, Slidev, Marp and any markdown-it setup.
  *
  *   import yuhwa from 'yuhwa/markdown-it';
- *   md.use(yuhwa, { darkTheme: 'midnight' });
+ *   md.use(yuhwa, { theme: 'sepia, ocean' });
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
  * A fence with `no-render` (```yuhwa no-render) stays a code block.

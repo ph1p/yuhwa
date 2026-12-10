@@ -1,5 +1,5 @@
 /**
- * `align`: the layout block's `align [side] a b c` lines and the `align` prop
+ * `align`: the layout block's `align side: a, b, c` lines and the `align` prop
  * on nodes and groups. Parse, lint, layout and the language server all read
  * them through here, so the warnings describe what the layout does.
  */
@@ -17,13 +17,8 @@ export function alignSide(words: string[]): [AlignSide, string[]] {
   return side ? [side, words.slice(1)] : ['center', words];
 }
 
-/**
- * Whether a layout line lists ids (`rank a b c`, `align left a b`) rather
- * than placing a node that happens to be called `rank` or `align`.
- */
-export function listsIds(head: string | undefined, next: string | undefined): boolean {
-  return (head === 'rank' || head === 'align') && next !== 'at' && next !== 'size';
-}
+/** a layout line that lists ids: `rank: a, b, c`, `align: a, b`, `align left: a, b` */
+export const LIST_LINE: RegExp = /^\s*(rank|align)(?:\s+(\S+?))?\s*:\s*(.*)$/;
 
 export interface AlignProp {
   decl: NodeDecl | GroupDecl;

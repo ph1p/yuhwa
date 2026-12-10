@@ -77,7 +77,7 @@ test('markdown-it: errors fail the build, or show with strict: false', () => {
 
 test('markdown-it: imports resolve against env.path', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
-  writeFileSync(join(dir, 'shared.yu'), '.svc [tone: blue]\ndb "Shared DB"\n');
+  writeFileSync(join(dir, 'shared.yu'), '.svc [color: blue]\ndb "Shared DB"\n');
   const html = new MarkdownIt()
     .use(yuhwaMarkdownIt)
     .render('```yuhwa\nimport "./shared.yu"\napi .svc -> db\n```', { path: join(dir, 'page.md') });

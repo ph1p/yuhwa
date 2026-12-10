@@ -177,7 +177,7 @@ export function editVenn(body: string[], edit: PartEdit, v: Venn): PartChange | 
     return null;
   }
   const lines = region?.lines ?? [];
-  const head = (region ? region.sets : [k]).map((s) => setName(v.sets[s].name)).join(' & ');
+  const head = (region ? region.sets : [k]).map((s) => setName(v.sets[s].name)).join(', ');
   // new lines repeat the head as the region's first line writes it
   const first = lines.length ? readLine(body[lines[0]]) : null;
   const written = first ? first.t.slice(0, first.names[1]) : head;

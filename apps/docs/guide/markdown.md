@@ -46,12 +46,12 @@ again. Only the SVG and the image line change.
 
 ## Options
 
-| option          | effect                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------- |
-| `--dark`        | also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
-| `--keep-fences` | keeps the fenced block visible and adds the image below it                              |
-| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                   |
-| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram       |
+| option          | effect                                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--dark`        | for a [theme pair](./themes#dark-mode) (no theme means `paper, midnight`), also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
+| `--keep-fences` | keeps the fenced block visible and adds the image below it                                                                                                         |
+| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                                                                                              |
+| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram                                                                                  |
 
 Name a block with `<!--yuhwa my-name` to get a stable file name. `<!--yu my-name`
 works too.

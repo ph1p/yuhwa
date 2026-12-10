@@ -4,7 +4,10 @@ A tree view draws a file tree: folders and files with icons, notes, badges
 and git status. Paste the output of `tree` or write the indentation yourself.
 
 ```yuhwa
-treeview files "my-app" [sort: folders, chevrons] {
+treeview files "my-app" {
+  sort: folders
+  chevrons: true
+
   src/
     index.ts: entry point
     components/ [collapsed]
@@ -16,7 +19,7 @@ treeview files "my-app" [sort: folders, chevrons] {
     legacy.js [deleted]
   package.json
   README.md [highlight]
-  diagram.yu  # the source
+  diagram.yu: the source
 }
 ```
 
@@ -29,8 +32,9 @@ and a colour from their name: code, tests, scripts, documents, images, fonts,
 media, config, lockfiles, packages, git files and databases. Folders such as
 `node_modules/`, `dist/` and `.git/` get a grey one.
 
-`name: note` or `name  # note` adds a note. The props go at the end of the
-line, after a space, so a folder named `[id]` stays a name:
+`name: note` adds a note. Quote a name that holds `: ` or ends in brackets,
+like `"a: b.txt"`. The props go at the end of the line, after a space, so a
+folder named `[id]` stays a name:
 
 | entry prop                                           | result                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------- |
@@ -86,7 +90,8 @@ A rule that matches nothing gets a warning.
 | `strike-width: 2`, `strike-color: red`                | the line through `deleted` entries                                                                                                 |
 
 The panel props work as on every panel: `radius`, `shadow`, `border`,
-`background` and `frame: false` style the frame. `edge-color` and
+`background` and `frame: true` draw and style the frame, which a panel
+does not have until one of them asks for it. `edge-color` and
 `edge-width` draw the guide lines (`line-color` wins over `edge-color`), and
 `radius` also rounds the `highlight` band. `width` makes the frame at least
 that wide; the notes, sizes and marks then line up at its right edge.
@@ -96,7 +101,12 @@ that wide; the notes, sizes and marks then line up at its right edge.
 ### Rules, counts and sizes
 
 ```yuhwa
-treeview web "acme-web" [sort: folders, chevrons, compact, folder-color: teal] {
+treeview web "acme-web" {
+  sort: folders
+  chevrons: true
+  compact: true
+  folder-color: #14b8a6
+
   match *.test.ts [dim]
   match docs/ [collapsed]
   src/
@@ -123,7 +133,14 @@ folders show how many entries they hide.
 ### Rounded lines and a styled frame
 
 ```yuhwa
-treeview src "src" [lines: rounded, compact, edge-color: teal, edge-width: 2, radius: 16, shadow] {
+treeview src "src" {
+  lines: rounded
+  compact: true
+  edge-color: #14b8a6
+  edge-width: 2
+  radius: 16
+  shadow: true
+
   main/
     java/
       com/
@@ -160,7 +177,9 @@ treeview out "tree" {
 Statuses colour the names and add a letter on the right.
 
 ```yuhwa
-treeview pr "feat: dark mode" [sort: folders] {
+treeview pr "feat: dark mode" {
+  sort: folders
+
   src/
     theme/
       dark.ts [added]
@@ -177,7 +196,10 @@ treeview pr "feat: dark mode" [sort: folders] {
 Notes line up in one column; badges mark what matters.
 
 ```yuhwa
-treeview repo "acme" [chevrons, rows: striped] {
+treeview repo "acme" {
+  chevrons: true
+  rows: striped
+
   apps/
     web/: the Next.js site
     admin/: internal tools [badge: beta]
@@ -198,7 +220,11 @@ No icons, dashed lines, compact rows.
 ```yuhwa
 theme: mono
 
-treeview plain "layout" [icons: none, lines: dashed, spacing: compact] {
+treeview plain "layout" {
+  icons: none
+  lines: dashed
+  spacing: compact
+
   content/
     posts/
       hello.md
@@ -212,7 +238,9 @@ treeview plain "layout" [icons: none, lines: dashed, spacing: compact] {
 ### Emoji and your own icons
 
 ```yuhwa
-treeview fun "assets" [icons: emoji] {
+treeview fun "assets" {
+  icons: emoji
+
   images/
     logo.svg
     hero.png

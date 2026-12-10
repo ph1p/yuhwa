@@ -52,7 +52,8 @@ test('railroad: W3C EBNF postfix operators, comments and specials', () => {
 });
 
 test('railroad: parses ABNF', () => {
-  const src = `railroad uri [notation: abnf] {
+  const src = `railroad uri {
+  notation: abnf
   scheme = ALPHA *( ALPHA / DIGIT / "+" ) ; letters first
   hex = 2*4HEXDIG / %x41-46
   three = 3DIGIT
@@ -72,7 +73,8 @@ test('railroad: parses ABNF', () => {
 });
 
 test('railroad: parses PEG', () => {
-  const src = `railroad calc [notation: PEG] {
+  const src = `railroad calc {
+  notation: PEG
   Expr <- Term (("+" / "-") Term)* ;  # sums
   Ident <- !Keyword [a-z]+ &.
 }
@@ -106,15 +108,15 @@ test('railroad: renders end to end', () => {
 
 test('railroad: options', () => {
   const plain = render(EBNF).svg;
-  const tinted = render(EBNF.replace('"JSON" {', '"JSON" [terminal: blue, nonterminal: #ffeecc] {'));
+  const tinted = render(EBNF.replace('"JSON" {', '"JSON" {\n  terminal: blue\n  nonterminal: #ffeecc'));
   assert.deepEqual(tinted.diagnostics, []);
   assert.notEqual(tinted.svg, plain);
-  const bad = parse(EBNF.replace('"JSON" {', '"JSON" [notation: yacc] {'));
+  const bad = parse(EBNF.replace('"JSON" {', '"JSON" {\n  notation: yacc'));
   assert.ok(bad.diagnostics.length > 0);
 });
 
 test('railroad: long rules wrap into rows', () => {
-  const long = `railroad g [wrap: 300] {\n  r = ${Array.from({ length: 14 }, (_, k) => `"word${k}"`).join(' , ')} ;\n}\n`;
+  const long = `railroad g {\n  wrap: 300\n  r = ${Array.from({ length: 14 }, (_, k) => `"word${k}"`).join(' , ')} ;\n}\n`;
   assert.deepEqual(errors(long), []);
   const tall = render(long).svg.match(/ width="([\d.]+)" height="([\d.]+)"/)!;
   const wide = render(long.replace('wrap: 300', 'wrap: 0')).svg.match(/ width="([\d.]+)" height="([\d.]+)"/)!;
@@ -123,7 +125,7 @@ test('railroad: long rules wrap into rows', () => {
 });
 
 test('railroad: a panel width sets the row width, so resizing reflows', () => {
-  const long = `railroad g [wrap: 0, width: 400] {\n  r = ${Array.from({ length: 14 }, (_, k) => `"word${k}"`).join(' , ')} ;\n}\n`;
+  const long = `railroad g {\n  wrap: 0\n  width: 400\n  r = ${Array.from({ length: 14 }, (_, k) => `"word${k}"`).join(' , ')} ;\n}\n`;
   const size = (src: string) =>
     render(src)
       .svg.match(/ width="([\d.]+)" height="([\d.]+)"/)!
@@ -131,8 +133,8 @@ test('railroad: a panel width sets the row width, so resizing reflows', () => {
       .map(Number);
   // `wrap: 0` still never breaks
   const [w0, h0] = size(long);
-  const [w1, h1] = size(long.replace('wrap: 0, ', ''));
-  const [w2, h2] = size(long.replace('wrap: 0, width: 400', 'width: 700'));
+  const [w1, h1] = size(long.replace('  wrap: 0\n', ''));
+  const [w2, h2] = size(long.replace('wrap: 0\n  width: 400', 'width: 700'));
   assert.ok(w1 < w0 && h1 > h0);
   assert.ok(w2 > w1 && h2 < h1);
 });
@@ -165,7 +167,7 @@ test('railroad: format breaks long EBNF rules and leaves the rest', () => {
   // comments, ABNF and PEG keep their lines
   for (const body of [
     'railroad g {\n  a = b ; (* c *) d = e ; f = g ;\n}\n',
-    'railroad g [notation: abnf] {\n  a = b ; x\n}\n',
+    'railroad g {\n  notation: abnf\n  a = b ; x\n}\n',
   ]) {
     assert.equal(format(body), body);
   }
@@ -244,14 +246,14 @@ test('railroad: converts Mermaid ABNF and PEG', () => {
   domain = label *( "." label ) ;
 `);
   assert.deepEqual(abnf.warnings, []);
-  assert.match(abnf.source, /^railroad email "Email" \[notation: abnf\] \{/);
+  assert.match(abnf.source, /^railroad email "Email" \{\n {2}notation: abnf\n\n/);
   assert.equal(data(abnf.source).rules.length, 2);
   const peg = converted(`railroad-peg-beta
   Factor <- Number / "(" Expression ")" ;
   Identifier <- !Keyword Letter Letter* ; # names
 `);
   assert.deepEqual(peg.warnings, []);
-  assert.match(peg.source, /^railroad grammar \[notation: peg\] \{/);
+  assert.match(peg.source, /^railroad grammar \{\n {2}notation: peg\n\n/);
   assert.equal(data(peg.source).rules.length, 2);
 });
 

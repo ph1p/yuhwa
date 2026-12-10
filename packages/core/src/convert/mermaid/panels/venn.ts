@@ -19,8 +19,8 @@ interface Region {
   texts: string[];
 }
 
-/** a set name as a venn line reads it: quoted when it holds `:`, `&`, brackets or a quote */
-const setName = (s: string) => quoteIf(s, /[:&[\]"]|^\s|\s$/);
+/** a set name as a venn line reads it: quoted when it holds `:`, `,`, brackets or a quote */
+const setName = (s: string) => quoteIf(s, /[:,[\]"]|^\s|\s$/);
 
 export const venn: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
@@ -123,7 +123,7 @@ export const venn: Converter = (lines, ctx) => {
     body.push(...s.texts.map((t) => `${head}: ${t}`));
   }
   for (const u of unions) {
-    const head = u.ids.map(nameOf).join(' & ');
+    const head = u.ids.map(nameOf).join(', ');
     const extra = props(u);
     if (u.label || extra || !u.texts.length) {
       body.push(`${head}${extra}${u.label ? `: ${u.label}` : ''}`);

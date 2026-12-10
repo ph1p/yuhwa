@@ -1,6 +1,7 @@
 /** The diagram settings (`key: value` at the top level): names, allowed values and help. */
 import { ENUMS } from './lint.ts';
 import { table } from './guard.ts';
+import { SETTING_THEME_KEYS } from './theme.ts';
 
 /**
  * Words that open a statement rather than name a node (parse.ts `statement`
@@ -36,6 +37,8 @@ export const KNOWN_SETTINGS: Set<string> = new Set([
   'merge',
   'look',
   'lanes',
+  // the quick theme tweaks: they change the diagram's theme, on both its sides
+  ...SETTING_THEME_KEYS,
 ]);
 export const SETTING_NAMES: string[] = [...KNOWN_SETTINGS];
 
@@ -46,7 +49,7 @@ export const SETTING_VALUES: Record<string, string[]> = table({
   panels: ['row', 'column', 'grid', 'wrap'],
   merge: ENUMS.merge,
   look: ['clean', 'sketch'],
-  lanes: ['on', 'off'],
+  lanes: ['true', 'false'],
 });
 /**
  * What a setting does, for hover, completion and the editor. Settings hold for
@@ -70,12 +73,4 @@ export const SETTING_HELP: Record<string, string> = table({
     "top-level groups become swimlanes: bands across the whole diagram, in the order they are declared. A group's `lane` prop overrides it",
 });
 
-/** Mermaid-style direction names are accepted too */
-export const DIRECTION_ALIASES: Record<string, string> = table({
-  lr: 'right',
-  rl: 'left',
-  tb: 'down',
-  td: 'down',
-  bt: 'up',
-});
 export const CURVES: Set<string> = new Set(SETTING_VALUES.curve);

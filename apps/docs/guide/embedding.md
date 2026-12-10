@@ -15,8 +15,9 @@ web "Web" -> api "API" -> db "DB" [shape: cylinder]
 
 The script renders `pre > code.language-yuhwa` (and `language-yu`), `pre.yuhwa`
 and `div.yuhwa`. HTML generated from Markdown therefore works unchanged. Without
-a `theme:` setting, each diagram uses `paper` or `midnight` to match the
-reader's colour scheme.
+a `theme:` setting, each diagram uses `paper` or `midnight` to match
+the reader's colour scheme. Any [theme pair](./themes#dark-mode)
+redraws when the reader switches.
 
 Add `data-manual` to the script tag to render yourself. The global `Yuhwa`
 holds the whole API:
@@ -39,8 +40,10 @@ The same script defines `<yuhwa-diagram>`:
 <yuhwa-diagram src="docs/architecture.yu"></yuhwa-diagram>
 ```
 
-- Setting `el.source = '…'` or changing the `theme` or `src` attribute
+- Setting `el.source = '…'` or changing the `theme`, `src` or `kit` attribute
   re-renders the diagram.
+- `kit="yuhwa.kit.yu"` fetches a [kit](./themes#one-kit-for-every-diagram),
+  with its imports, and renders the diagram with it.
 - Each render fires a `yuhwa:render` event. Its `detail` holds the
   diagnostics and the detected format.
 - The diagram renders into light DOM, so page CSS can size it.

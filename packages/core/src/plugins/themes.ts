@@ -1,9 +1,8 @@
 /**
  * The built-in theme pack: midnight, blueprint, mono, pastel, terminal,
- * sepia, frost, contrast, ocean, ember and dusk. `paper` stays in the core
- * as the default.
+ * sepia, frost, contrast, ocean, ember and dusk. `paper` stays in the core as the default.
  *
- * Each one is written with the same flat keys a `theme name { … }` block
+ * Each one is written with the same flat keys a `theme name` definition
  * takes (see `THEME_KEYS`), on top of paper: `themeKeys` gives any of them
  * back as a whole definition to copy and change.
  */
@@ -13,7 +12,7 @@ import { createTheme } from '../plugin.ts';
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
 
 const midnight = createTheme('midnight', {
-  dark: 'true',
+  mode: 'dark',
   background: '#0d1117',
   'node-fill': '#161b26',
   'node-stroke': '#2b3445',
@@ -29,7 +28,7 @@ const midnight = createTheme('midnight', {
 });
 /** white lines on blueprint blue, monospace */
 const blueprint = createTheme('blueprint', {
-  dark: 'true',
+  mode: 'dark',
   background: '#0f3460',
   font: 'mono',
   'font-size': '13',
@@ -43,7 +42,7 @@ const blueprint = createTheme('blueprint', {
   'group-border': 'dashed',
   'edge-color': '#c9dcf5',
   'edge-text': '#eaf2fd',
-  'label-bg': '#0f3460',
+  'label-fill': '#0f3460',
   'title-color': '#eaf2fd',
   accent: '#7dd3fc',
   'edge-width': '1.25',
@@ -67,7 +66,7 @@ const mono = createTheme('mono', {
   'group-border': '4 4',
   'edge-color': '#18181b',
   'edge-text': '#18181b',
-  'label-bg': '#ffffff',
+  'label-fill': '#ffffff',
   'title-color': '#18181b',
   accent: '#18181b',
   'stroke-width': '1.5',
@@ -89,7 +88,7 @@ const pastel = createTheme('pastel', {
   'group-text': '#8b86ad',
   'edge-color': '#b3add6',
   'edge-text': '#5c5685',
-  'label-bg': '#fdfcff',
+  'label-fill': '#fdfcff',
   'title-color': '#3b3561',
   accent: '#a78bfa',
   'stroke-width': '1',
@@ -102,7 +101,7 @@ const pastel = createTheme('pastel', {
 });
 /** near-black with violet lines, monospace */
 const terminal = createTheme('terminal', {
-  dark: 'true',
+  mode: 'dark',
   background: '#0c0c10',
   font: 'mono',
   'font-size': '13',
@@ -115,7 +114,7 @@ const terminal = createTheme('terminal', {
   'group-text': '#8b8b9c',
   'edge-color': '#a78bfa',
   'edge-text': '#ddd6fe',
-  'label-bg': '#16141f',
+  'label-fill': '#16141f',
   'label-stroke': '#6d28d9',
   'title-color': '#f4f4f7',
   accent: '#a78bfa',
@@ -140,7 +139,7 @@ const sepia = createTheme('sepia', {
   'group-text': '#86704f',
   'edge-color': '#9c8460',
   'edge-text': '#5c4a30',
-  'label-bg': '#f6efe1',
+  'label-fill': '#f6efe1',
   'title-color': '#3e2f1c',
   accent: '#b45309',
   radius: '6',
@@ -180,7 +179,7 @@ const contrast = createTheme('contrast', {
   'group-text': '#000000',
   'edge-color': '#000000',
   'edge-text': '#000000',
-  'label-bg': '#ffffff',
+  'label-fill': '#ffffff',
   'label-stroke': '#000000',
   'title-color': '#000000',
   accent: '#1d4ed8',
@@ -194,7 +193,7 @@ const contrast = createTheme('contrast', {
 });
 /** deep blue-green water with cyan lines */
 const ocean = createTheme('ocean', {
-  dark: 'true',
+  mode: 'dark',
   background: '#0b1d2a',
   'node-fill': '#0f2a3b',
   'node-stroke': '#1f4a63',
@@ -211,7 +210,7 @@ const ocean = createTheme('ocean', {
 });
 /** charcoal with warm orange lines */
 const ember = createTheme('ember', {
-  dark: 'true',
+  mode: 'dark',
   background: '#1a1412',
   'node-fill': '#241c19',
   'node-stroke': '#45342c',
@@ -229,7 +228,7 @@ const ember = createTheme('ember', {
 });
 /** violet dusk, soft pink lines, round boxes */
 const dusk = createTheme('dusk', {
-  dark: 'true',
+  mode: 'dark',
   background: '#1c1830',
   'node-fill': '#26203f',
   'node-stroke': '#3d3463',
@@ -240,7 +239,7 @@ const dusk = createTheme('dusk', {
   'group-text': '#a59cc8',
   'edge-color': '#f0abfc',
   'edge-text': '#f5d0fe',
-  'label-bg': '#1c1830',
+  'label-fill': '#1c1830',
   'title-color': '#f3eefe',
   accent: '#c084fc',
   'stroke-width': '1',

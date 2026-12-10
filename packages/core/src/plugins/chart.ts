@@ -34,7 +34,7 @@
  * up), `ticks` (rings, default 5), `grid: circle | polygon` and `legend:
  * right | bottom | none`.
  *
- * Draggable parts: the bottom right corner (`layout { traffic:size 80 40 }`)
+ * Draggable parts: the bottom right corner (`layout { traffic size by 80 40 }`)
  * makes the plot wider and taller. Every value but a pie's, a donut's, a
  * heatmap's or a waterfall total's has a handle too: `i2` for the second item
  * or point, `i2v3` for the third value of the second series. Dropped, it
@@ -922,7 +922,7 @@ function gripHandle(c: ChartData, box: Box, ctx: PanelCtx, g: Grip): PanelHandle
 
 export const chartKind: PanelKind<ChartData> = {
   name: 'chart',
-  aliases: { pie: '[type: pie]', donut: '[type: donut]', bar: '', line: '[type: line]', xychart: '' },
+  aliases: { pie: 'type: pie', donut: 'type: donut', bar: '', line: 'type: line', xychart: '' },
   guide:
     "`label [color]: number` per line; `unit` is appended to values. `type: radar` takes `axes: a, b, c` and one `series [color]: 1, 2, 3` line per series, a value per axis; `min`, `max`, `ticks`, `grid` and `legend` shape it. Bar, column, line and area charts read series the same way, side by side or piled up with `stack`. `type: heatmap` reads rows of cells under `axes:` columns; `type: scatter` takes `point: x, y` or `point: x, y, size` and an optional `axes: X, Y`. `type: funnel` narrows stage by stage; `type: pyramid` stacks levels from the top, each as tall as its share; `type: waterfall` adds each value to a running total, and `label: =` draws the total so far. `type: gauge` (a dial each) and `type: bullet` (a bar on bands each) take `label: value` or `label: value, target` on a `min`..`max` scale. `type: histogram` counts each line's samples, `label: 12, 15, 9, 31`, into `bins`; `type: boxplot` draws each line's samples as a box (quartiles), whiskers and outliers.",
   layoutParts:

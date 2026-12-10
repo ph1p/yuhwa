@@ -1,7 +1,7 @@
 /** Helpers every chart type shares: labels, colours, scales and the series legend. */
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { f, inkColor, num, ramp } from '../../plugin.ts';
-import { extent, formatNumber, type Label, maxOf, seriesTone } from '../shared.ts';
+import { extent, formatNumber, type Label, maxOf } from '../shared.ts';
 export { labeler, type Label } from '../shared.ts';
 
 /** axis tick labels' size, a share of the chart's font size */
@@ -125,7 +125,7 @@ export interface Grip {
 /** the part id of item `k`, or of its value `j` */
 export const gripId = (k: number, j?: number): string => `i${k + 1}${j === undefined ? '' : `v${j + 1}`}`;
 
-/** the item's colour: its own tone, the accent, or the palette in turn when `multi` */
+/** the item's colour: its own tone, the accent, or the series colours in turn when `multi` */
 export function colorOf(it: { tone?: string }, i: number, ctx: PanelCtx, multi: boolean): string {
   if (it.tone) {
     return inkColor(it.tone, ctx.theme, ctx.theme.accent);
@@ -133,7 +133,7 @@ export function colorOf(it: { tone?: string }, i: number, ctx: PanelCtx, multi: 
   if (!multi) {
     return ctx.theme.accent;
   }
-  return ramp(seriesTone(undefined, i), ctx.theme.dark ? 400 : 500)!;
+  return ramp(ctx.series(i), ctx.theme.dark ? 400 : 500)!;
 }
 
 export interface Scale {

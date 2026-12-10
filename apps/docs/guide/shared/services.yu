@@ -1,6 +1,6 @@
 // shared by every checkout diagram in these docs
-.svc [blue]
-.store [amber, cylinder]
+.svc [#3b82f6]
+.store [#f59e0b, cylinder]
 
 web "Web" .svc [sub: "Next.js"]
 api "API" .svc

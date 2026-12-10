@@ -3,16 +3,17 @@
  *
  *   kanban sprint "Sprint 12" {
  *     Todo [gray]
- *       - Write docs [owner: ana, priority: high]
- *       - **Fix** login [red]
+ *       Write docs [owner: ana, priority: high]
+ *       **Fix** login [red]
  *     Doing [blue, limit: 2]
- *       - API v2 [ticket: MER-12]
+ *       API v2 [ticket: MER-12]
  *         needs the new auth flow
  *     Done [green]
  *   }
  *
- * A line at the outer indent starts a column, `- text` adds a card to it and
- * deeper lines under a card are its details. Card props: a color, `owner`,
+ * A line at the outer indent starts a column, an indented line adds a card to
+ * it and deeper lines under a card are its details. A leading `- ` on a card
+ * is allowed and dropped. Card props: a color, `owner`,
  * `ticket`, `priority: low|medium|high`; any other `key: value` shows as a chip.
  * `limit: n` on a column is its WIP limit: the count turns red above it.
  * Header props: `cards: compact` shows card titles only, `counts: none` hides
@@ -20,7 +21,7 @@
  *
  * Parts: a column by its title in lower case with `-` for spaces when that is
  * unique, else `c<n>`; cards are `k<n>`, counted over the whole board. Dragging
- * a column (`layout { sprint:doing 30 }`) adds room before it.
+ * a column (`layout { sprint doing by 30 }`) adds room before it.
  */
 import type {
   YuhwaPlugin,
@@ -82,7 +83,8 @@ function split(s: string): { text: string; props: Props } {
 }
 
 const skip = (l: string) => !l.trim();
-const CARD = /^[-*]\s+/;
+/** an optional list marker in front of a card */
+const BULLET = /^[-*]\s+/;
 
 /** a WIP limit, or undefined when blank or not a number of 0 or more */
 function readLimit(v: string | undefined): number | undefined {
@@ -114,13 +116,17 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
     const ind = indentOf(raw);
     const prev = last;
     last = i;
-    if (CARD.test(line)) {
+    if (ind > base && card && ind > cardIndent) {
+      card.details.push(line);
+      return;
+    }
+    if (ind > base) {
       const col = cols[cols.length - 1];
       if (!col) {
-        return warn(i, 'kanban: a "- card" needs a column above it');
+        return warn(i, `kanban: "${line}" is indented like a card but has no column above it`);
       }
       close(card, prev + 1);
-      const { text, props } = split(line.replace(CARD, ''));
+      const { text, props } = split(line.replace(BULLET, ''));
       const chips: Card['chips'] = [];
       for (const [k, v] of Object.entries(props)) {
         if (k === 'color') {
@@ -143,13 +149,6 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
       cardIndent = ind;
       col.cards.push(card);
       return;
-    }
-    if (ind > base && card && ind > cardIndent) {
-      card.details.push(line);
-      return;
-    }
-    if (ind > base) {
-      warn(i, `kanban: "${line}" is indented like a card; start cards with "- "`);
     }
     close(card, prev + 1);
     close(cols[cols.length - 1], prev + 1);
@@ -249,7 +248,8 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       if (!ok) {
         return null;
       }
-      if (value && /[\r\n]/.test(value)) {
+      // a leading list marker is dropped when the line is read back
+      if (value && (/[\r\n]/.test(value) || (key === 'text' && BULLET.test(value.trim())))) {
         return null;
       }
       if (key === 'limit' && value && readLimit(value) === undefined) {
@@ -269,8 +269,8 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
         return t;
       });
       const change = done(out, here);
-      // text that would read back as something else (`- x` turns a column into a card,
-      // `b [red]` into a colour) is refused rather than written
+      // text that would read back as something else (`b [red]` turns into a colour)
+      // is refused rather than written
       if (text) {
         const c = parseKanban(out, {}, () => {})[here[0]];
         const now = here[1] === undefined ? c?.title : c?.cards[here[1]]?.text;
@@ -308,7 +308,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       if (!col) {
         return null;
       }
-      out.splice(col.end, 0, cardPad(col) + '- New card');
+      out.splice(col.end, 0, cardPad(col) + 'New card');
       return done(out, [ci, -1]);
     }
   }
@@ -447,9 +447,9 @@ export const kanbanKind: PanelKind<Column[]> = {
   name: 'kanban',
   aliases: { board: '' },
   guide:
-    'a line at the outer indent is a column `Todo [color, limit: 3]`, `- text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
+    'a line at the outer indent is a column `Todo [color, limit: 3]`, an indented line `text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
   layoutParts: 'a column by its title (lower case, `-` for spaces), else `c<n>`, adds room before it',
-  syntax: 'kanban id "Title" { Todo [gray]\n  - Write docs [owner: ana] }',
+  syntax: 'kanban id "Title" { Todo [gray]\n  Write docs [owner: ana] }',
   options: { cards: ['full', 'compact'], counts: ['show', 'none'] },
   help: {
     cards: 'full cards, or compact: titles only, no chips or details',

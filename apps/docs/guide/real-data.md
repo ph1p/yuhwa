@@ -75,21 +75,23 @@ The branch lanes are rebuilt from the parent links:
 - Every commit keeps its short hash as `id` and its tags.
 
 ```yuhwa
-git history "shop" [direction: up] {
-  commit "init" [id: dac7aa7, tag: v0.1.0]
+git history "shop" {
+  direction: up
+
+  commit init [id: dac7aa7, tag: v0.1.0]
   branch feature/login from dac7aa7
-  commit "login form" [id: a204d55]
+  commit login form [id: a204d55]
   checkout main
-  commit "fix typo" [id: 159e4f1]
+  commit fix typo [id: 159e4f1]
   branch fix/cache from 159e4f1
-  commit "cache headers" [id: 499317d]
+  commit cache headers [id: 499317d]
   checkout main
-  merge fix/cache "Merge branch 'fix/cache'" [id: c24f701, tag: v0.1.1]
+  merge fix/cache Merge branch 'fix/cache' [id: c24f701, tag: v0.1.1]
   checkout feature/login
-  commit "oauth" [id: ab6d00b]
+  commit oauth [id: ab6d00b]
   checkout main
-  merge feature/login "Merge branch 'feature/login'" [id: f54a8c5, tag: v0.2.0]
-  commit "docs" [id: ffc97af]
+  merge feature/login Merge branch 'feature/login' [id: f54a8c5, tag: v0.2.0]
+  commit docs [id: ffc97af]
 }
 ```
 
@@ -117,7 +119,12 @@ Counts the commits per day and draws them as a
 such as `main`, to count only their commits.
 
 ```yuhwa
-calendar commits "shop" [type: heatmap, unit: commits, from: 2026-01-05, to: 2026-02-27] {
+calendar commits "shop" {
+  type: heatmap
+  unit: commits
+  from: 2026-01-05
+  to: 2026-02-27
+
   2026-01-05: 3
   2026-01-06: 7
   2026-01-08: 2
@@ -145,7 +152,9 @@ Draws the files under `dir` as a [tree view](../diagrams/treeview).
 - **`--sizes`:** adds a size column.
 
 ```yuhwa
-treeview files "app" [sort: folders] {
+treeview files "app" {
+  sort: folders
+
   docs/
     old.md [deleted]
   src/
@@ -290,7 +299,7 @@ Unit "Unit" [sub: "«enum»"] {
   Point
 }
 
-Shape .. Entity: [head: open]
+Shape ..> Entity: [head: open]
 Circle -- Shape: [head: open]
 Canvas -> Shape: shapes [caption: "0..n"]
 ```
@@ -343,7 +352,9 @@ Month,Region,Revenue
 ```
 
 ```yuhwa
-chart data "sales" [type: line] {
+chart data "sales" {
+  type: line
+
   axes: 2026-01, 2026-02, 2026-03
   North: 12400, 15000, 18250
   South: 8100, 9900, 0
@@ -370,11 +381,11 @@ yuhwa from data issues.csv -o board.svg
 ```yuhwa
 kanban data "issues" {
   To Do
-    - Fix checkout totals [owner: Ben, ticket: WEB-2, priority: medium]
+    Fix checkout totals [owner: Ben, ticket: WEB-2, priority: medium]
   In Progress
-    - Login page v2 [owner: Ana, ticket: WEB-1, priority: high]
+    Login page v2 [owner: Ana, ticket: WEB-1, priority: high]
   Done
-    - Dark mode [owner: Ana, ticket: WEB-3, priority: low]
+    Dark mode [owner: Ana, ticket: WEB-3, priority: low]
 }
 ```
 
@@ -386,7 +397,9 @@ yuhwa from data issues.csv --as chart --col label=Assignee --type bar
 ```
 
 ```yuhwa
-chart data "issues" [type: bar] {
+chart data "issues" {
+  type: bar
+
   Ana: 2
   Ben: 1
 }
@@ -409,10 +422,10 @@ Ship,Beta,,2026-02-02,2026-02-02,
 ```yuhwa
 gantt data "plan" {
   --- Build ---
-  t1 "API" [done, owner: Ana]: 2026-01-06, 2026-01-16
-  t2 "UI" [active, owner: Ben]: 2026-01-19, 2026-01-30
+  t1 "API" [done, owner: Ana]: 2026-01-06 to 2026-01-16
+  t2 "UI" [active, owner: Ben]: 2026-01-19 to 2026-01-30
   --- Ship ---
-  t3 "Beta" [milestone]: 2026-02-02, 0d
+  t3 "Beta" [milestone]: 0d from 2026-02-02
 }
 ```
 
@@ -480,12 +493,12 @@ is a Markdown table, pasted from a README:
 
 ```yuhwa
 quadrant data "features" {
-  x-axis Low Effort -> High Effort
-  y-axis Low Impact -> High Impact
-  Search: 0.25, 0.89
-  Export: 0.88, 0.67
-  Themes: 0.38, 0.33
-  SSO: 1, 1
+  x-axis: Low Effort, High Effort
+  y-axis: Low Impact, High Impact
+  Search at 0.25 0.89
+  Export at 0.88 0.67
+  Themes at 0.38 0.33
+  SSO at 1 1
 }
 ```
 

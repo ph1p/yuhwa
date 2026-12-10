@@ -2,7 +2,7 @@
 import type { Box, PanelCtx, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, perPass, ramp, resolveColor } from '../../plugin.ts';
 import { drawLegend, gridLine, type Legend, legendLayout } from '../chart/common.ts';
-import { ellipsize, type Label, labeler, maxOf, paper, seriesTone, wrapWords } from '../shared.ts';
+import { ellipsize, type Label, labeler, maxOf, paper, wrapWords } from '../shared.ts';
 import { clampScore, type JTask, type Journey, MAX_SCORE, MIN_SCORE } from './parse.ts';
 
 /** the most lines a task label wraps to */
@@ -103,7 +103,7 @@ export const geometry: (j: Journey, ctx: PanelCtx) => Geometry = perPass(functio
   if (!Number.isNaN(actorY)) {
     y = actorY + fs * 0.6;
   }
-  const tones = new Map(j.actors.map((a, k) => [a, seriesTone(undefined, k)]));
+  const tones = new Map(j.actors.map((a, k) => [a, ctx.series(k)]));
   // each section's first and last task, in one pass
   const ranges: [number, number][] = [];
   j.tasks.forEach((t, k) => {
@@ -209,7 +209,7 @@ export function renderJourney(j: Journey, box: Box, ctx: PanelCtx): string {
       return;
     }
     const { x0, x1, name } = span;
-    const tone = seriesTone(s.tone, k);
+    const tone = ctx.series(k, s.tone);
     const inset = 1.5;
     out.push(
       `<g data-part="${s.id}">`,
@@ -244,7 +244,7 @@ export function renderJourney(j: Journey, box: Box, ctx: PanelCtx): string {
     );
   }
   j.tasks.forEach((t, k) => out.push(task(j, t, k, g, T, label)));
-  // the swatches take the palette in actor order, as the dots do
+  // the swatches take the series colours in actor order, as the dots do
   out.push(
     drawLegend(
       j.actors.map((a) => ({ label: a })),

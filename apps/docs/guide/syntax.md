@@ -11,7 +11,7 @@ Name things, label the edges and add a little colour:
 
 ```yuhwa
 web "Storefront" -> api "Orders API": place order
-api -> db "Postgres" [cylinder, amber]: SQL
+api -> db "Postgres" [cylinder, #f59e0b]: SQL
 ```
 
 When a line gets long, put the props on their own lines below it:
@@ -20,11 +20,11 @@ When a line gets long, put the props on their own lines below it:
 title: Order pipeline
 
 api "Orders API"
-  color: blue
+  color: #3b82f6
   sub: Kotlin · 3 pods
   link: https://example.com/orders
 
-db "Postgres" [cylinder, amber]
+db "Postgres" [cylinder, #f59e0b]
 
 api -> db: SQL
   style: dashed
@@ -67,36 +67,37 @@ between nodes in a column. In `down` or `up` the ranks are rows.
 | around the edge          | `padding` (diagram)     | `padding` (inside the border)                 |
 | between graph and panels | `panel-gap`             |                                               |
 
-| setting        | values                                                                                                                                                                                                                                                            | default                 |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `title`        | text, with [inline markup](#cards)                                                                                                                                                                                                                                | none                    |
-| `subtitle`     | muted line under the title                                                                                                                                                                                                                                        | none                    |
-| `footer`       | `a \| b \| c`: a strip under the diagram, items spread edge to edge ([plugin](./plugins#footer))                                                                                                                                                                  | none                    |
-| `theme`        | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk`, or [your own](./themes#your-own-theme), or [`auto`](./themes#auto) to follow light or dark mode. Keys in brackets adjust it: `auto [accent: violet]` | `paper`                 |
-| `direction`    | `right` `down` `left` `up`; Mermaid's `LR` `RL` `TB` `TD` `BT` work too                                                                                                                                                                                           | `right`                 |
-| `curve`        | `smooth` `orthogonal` `straight`                                                                                                                                                                                                                                  | `smooth`                |
-| `gap`          | space between nodes in a rank, px                                                                                                                                                                                                                                 | `36`                    |
-| `rank-gap`     | space between ranks, px                                                                                                                                                                                                                                           | `72` (`96` with groups) |
-| `max-width`    | fit the diagram into this width, px: ranks wrap into rows ([more](#fitting-a-narrow-column))                                                                                                                                                                      | none                    |
-| `padding`      | space around the diagram, px                                                                                                                                                                                                                                      | `24`                    |
-| `shape`        | default node shape                                                                                                                                                                                                                                                | `rounded`               |
-| `font`         | font family or fallback list, e.g. `Inter`, `Lora, Georgia, serif` ([fonts](./fonts.md))                                                                                                                                                                          | theme font              |
-| `font-size`    | px                                                                                                                                                                                                                                                                | theme size              |
-| `background`   | colour, or `none` for transparent                                                                                                                                                                                                                                 | theme background        |
-| `grid`         | `true`, `false` or a colour                                                                                                                                                                                                                                       | theme default           |
-| `shadow`       | `true` / `false`                                                                                                                                                                                                                                                  | theme default           |
-| `radius`       | node corner radius, px                                                                                                                                                                                                                                            | theme default           |
-| `stroke-width` | node border width, px                                                                                                                                                                                                                                             | theme default           |
-| `edge-color`   | default colour of every edge, sequence message and Gantt arrow                                                                                                                                                                                                    | theme edge colour       |
-| `look`         | `clean`, or `sketch` to draw lines and shapes as if by hand ([more](./themes#hand-drawn-look))                                                                                                                                                                    | `clean`                 |
-| `edge-width`   | their default width, px                                                                                                                                                                                                                                           | theme default           |
-| `accent`       | colour of `` `code` ``, chips and bars in cards                                                                                                                                                                                                                   | theme accent            |
-| `panels`       | `row` `column` `grid` `wrap` for [arranging panels](./panels#arranging) alongside the graph                                                                                                                                                                       | `row`                   |
-| `panel-gap`    | space between the graph and panels, px                                                                                                                                                                                                                            | `48`                    |
-| `merge`        | `in` `out` `both`: edges that share a node, side and look join into one line there ([more](#merging-edges))                                                                                                                                                       | `none`                  |
-| `wrap`         | wrap node labels wider than this, px                                                                                                                                                                                                                              | none                    |
-| `legend`       | `.class Label \| color Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend))                                                                                                                                                                  | none                    |
-| `lanes`        | `on` `off`: every top-level group becomes a [swimlane](../diagrams/swimlane)                                                                                                                                                                                      | `off`                   |
+| setting          | values                                                                                                                                                                                                       | default                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `title`          | text, with [inline markup](#cards)                                                                                                                                                                           | none                    |
+| `subtitle`       | muted line under the title                                                                                                                                                                                   | none                    |
+| `footer`         | `a \| b \| c`: a strip under the diagram, items spread edge to edge ([plugin](./plugins#footer))                                                                                                             | none                    |
+| `theme`          | `paper` `midnight` `blueprint` `mono` `pastel` `terminal` `sepia` `frost` `contrast` `ocean` `ember` `dusk`, or [your own](./themes#your-own-theme), or two, `light, dark`, for a [pair](./themes#dark-mode) | `paper`                 |
+| `direction`      | `right` `down` `left` `up`; Mermaid's `LR` `RL` `TB` `TD` `BT` work too                                                                                                                                      | `right`                 |
+| `curve`          | `smooth` `orthogonal` `straight`                                                                                                                                                                             | `smooth`                |
+| `gap`            | space between nodes in a rank, px                                                                                                                                                                            | `36`                    |
+| `rank-gap`       | space between ranks, px                                                                                                                                                                                      | `72` (`96` with groups) |
+| `max-width`      | fit the diagram into this width, px: ranks wrap into rows ([more](#fitting-a-narrow-column))                                                                                                                 | none                    |
+| `padding`        | space around the diagram, px                                                                                                                                                                                 | `24`                    |
+| `shape`          | default node shape                                                                                                                                                                                           | `rounded`               |
+| `font`           | font family or fallback list, e.g. `Inter`, `Lora, Georgia, serif` ([fonts](./fonts.md))                                                                                                                     | theme font              |
+| `font-size`      | px                                                                                                                                                                                                           | theme size              |
+| `background`     | colour, or `none` for transparent                                                                                                                                                                            | theme background        |
+| `grid`           | `true`, `false` or a colour                                                                                                                                                                                  | theme default           |
+| `shadow`         | `true` / `false`                                                                                                                                                                                             | theme default           |
+| `radius`         | node corner radius, px                                                                                                                                                                                       | theme default           |
+| `stroke-width`   | node border width, px                                                                                                                                                                                        | theme default           |
+| `edge-color`     | default colour of every edge, sequence message and Gantt arrow                                                                                                                                               | theme edge colour       |
+| `look`           | `clean`, or `sketch` to draw lines and shapes as if by hand ([more](./themes#hand-drawn-look))                                                                                                               | `clean`                 |
+| `edge-width`     | their default width, px                                                                                                                                                                                      | theme default           |
+| `accent`         | colour of `` `code` ``, chips and bars in cards                                                                                                                                                              | theme accent            |
+| other theme keys | `node-fill`, `series`, `mode` and the rest go in a [theme](./themes#your-own-theme); as settings they warn                                                                                                   | theme default           |
+| `panels`         | `row` `column` `grid` `wrap` for [arranging panels](./panels#arranging) alongside the graph                                                                                                                  | `row`                   |
+| `panel-gap`      | space between the graph and panels, px                                                                                                                                                                       | `48`                    |
+| `merge`          | `in` `out` `both`: edges that share a node, side and look join into one line there ([more](#merging-edges))                                                                                                  | `none`                  |
+| `wrap`           | wrap node labels wider than this, px                                                                                                                                                                         | none                    |
+| `legend`         | `.class Label \| color Label \| --> Label`: a key under the diagram ([plugin](./plugins#legend))                                                                                                             | none                    |
+| `lanes`          | `on` `off`: every top-level group becomes a [swimlane](../diagrams/swimlane)                                                                                                                                 | `off`                   |
 
 An unknown setting gives a warning that suggests the closest known one
 (`titel` → `title`). The setting is kept, so typos stay visible.
@@ -110,7 +111,7 @@ id ["Label"] [.class ...] [[props]]
 ```yuhwa
 web
 api "API Gateway"
-.store [amber]
+.store [#f59e0b]
 db "Orders DB" .store [cylinder]
 ```
 
@@ -122,7 +123,7 @@ db "Orders DB" .store [cylinder]
 Several nodes can go on one line, separated by commas:
 
 ```yuhwa
-a "Alpha", b "Beta", c "Gamma" [green]
+a "Alpha", b "Beta", c "Gamma" [#10b981]
 ```
 
 A node does not have to be declared. Using an id in an edge creates it.
@@ -142,16 +143,20 @@ api -> audit: [flow]
 
 ### Arrows
 
-| arrow      | line   | heads        |
-| ---------- | ------ | ------------ |
-| `->`       | solid  | at the end   |
-| `-->`      | dashed | at the end   |
-| `..>`      | dotted | at the end   |
-| `=>` `==>` | thick  | at the end   |
-| `<->`      | solid  | at both ends |
-| `--` `-`   | solid  | none         |
+| arrow  | line   | heads        |
+| ------ | ------ | ------------ |
+| `->`   | solid  | at the end   |
+| `-->`  | dashed | at the end   |
+| `..>`  | dotted | at the end   |
+| `=>`   | thick  | at the end   |
+| `<->`  | solid  | at both ends |
+| `<-->` | dashed | at both ends |
+| `<..>` | dotted | at both ends |
+| `<=>`  | thick  | at both ends |
+| `--`   | solid  | none         |
+| `==`   | thick  | none         |
 
-Props can override all of these: `style`, `width`, `head` and `tail`.
+Props can override all of these: `style`, `stroke-width`, `head` and `tail`.
 
 ### Labels and props after a colon
 
@@ -160,9 +165,9 @@ apart from inline node declarations (see the next section).
 
 ```yuhwa
 a -> b: add item
-.warn [red]
+.warn [#f43f5e]
 a -> b: "label: with a colon"
-a -> b: retry .warn [width: 2]
+a -> b: retry .warn [stroke-width: 2]
 a -> b: [dotted]
 ```
 
@@ -175,7 +180,7 @@ A label, classes or props written directly after an id in an edge declare that
 node, exactly like a node statement:
 
 ```yuhwa
-web "Web" [blue] -> api "API" -> db "DB" [cylinder]: SQL
+web "Web" [#3b82f6] -> api "API" -> db "DB" [cylinder]: SQL
 ```
 
 Here `[cylinder]` belongs to `db` and `SQL` labels every edge on the
@@ -203,15 +208,15 @@ statement.
 ### Repeated edges
 
 Two edges between the same nodes are both drawn. In the `layout` block the
-second one is addressed as `a->b#2`.
+second one is addressed as `a -> b edge 2`.
 
 ## Classes
 
 A class is a named set of props.
 
 ```yuhwa
-.svc [blue, rounded]
-.store [amber, cylinder]
+.svc [#3b82f6, rounded]
+.store [#f59e0b, cylinder]
 .async [dashed, flow]
 
 orders "Orders" .svc
@@ -229,9 +234,9 @@ A class can build on other classes. The new class gets their props, then its
 own:
 
 ```yuhwa
-.svc [blue, rounded]
-.primary .svc [bold, stroke-width: 2]
-.legacy .svc [gray, dashed]
+.svc [#3b82f6, rounded]
+.primary extends .svc [bold, stroke-width: 2]
+.legacy extends .svc [#78716c, dashed]
 
 api "API" .primary
 old "Old API" .legacy
@@ -245,7 +250,7 @@ A variable holds a value you use in many places. Define it with
 bodies.
 
 ```yuhwa
-$brand: violet
+$brand: #8b5cf6
 $db: "Postgres 16"
 title: Shop
 accent: $brand
@@ -284,10 +289,10 @@ call it like a function:
 
 ```yuhwa
 $db: Postgres
-.svc [blue, rounded]
-.store [amber, cylinder]
+.svc [#3b82f6, rounded]
+.store [#f59e0b, cylinder]
 
-def service(id, label, lang = Go) {
+def service(id, label, lang: Go) {
   $id "$label" .svc [sub: $lang]
   ${id}_db "$db" .store
   $id -> ${id}_db
@@ -299,7 +304,7 @@ service(search, "Search", lang: Kotlin)
 gateway "Gateway" -> orders, payments, search
 ```
 
-- Parameters are variables inside the body. `name = value` gives a default.
+- Parameters are variables inside the body. `name: value` gives a default.
 - Arguments go by position or by name (`lang: Rust`). Quote an argument that
   holds a comma.
 - A body can hold nodes, edges, groups, cards and calls to other components.
@@ -318,7 +323,7 @@ group id ["Label"] [.class ...] [[props]] {
 ```
 
 ```yuhwa
-group backend "Backend" [blue] {
+group backend "Backend" [#3b82f6] {
   api "API"
   worker "Worker"
   group data "Data" {
@@ -336,7 +341,7 @@ group edge "Edge" { cdn, waf }
 - Edges can be written inside or outside a group. Where an edge is written
   does not change membership of nodes that are already in a group.
 - Edges can not point at a group.
-- `[lane]` on a top-level group, or the `lanes: on` setting, makes it a
+- `[lane]` on a top-level group, or the `lanes: true` setting, makes it a
   [swimlane](../diagrams/swimlane): a band across the whole diagram.
 
 ## Props
@@ -369,11 +374,11 @@ reads better than a long `[...]` list:
 
 ```yuhwa
 .svc
-  color: blue
+  color: #3b82f6
   shape: rounded
 
 group payments "Payments" {
-  color: green
+  color: #10b981
   pay "Payment API" .svc
     sub: Rust
     tooltip: "charges, refunds, payouts"
@@ -399,15 +404,19 @@ pay -> ledger: write
 Any colour prop accepts:
 
 - a CSS colour: `#2563eb`, `rgb(…)`, `tomato`
-- a palette name: `blue`, `amber`, … The theme picks a fitting shade.
-- a palette name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
+- a colour name: `blue`, `amber`, … The theme picks a fitting shade.
+- a colour name with a shade: `blue-600`, `slate-100` (50, 100 … 900, 950)
+
+The examples on these pages use hex codes, so a colour never reads like a
+keyword. Colour names work in every place a hex code does. A hex colour
+adapts to the theme too: dark themes darken its fill.
 
 ### `color`
 
 `color` sets fill, border and text colour together. It is the quickest way to
 colour something. Write it bare, `[blue]`, or as `[color: blue]`.
 
-Palette names: `slate` `gray` `red` `orange` `amber` `lime` `green` `teal`
+Colour names: `slate` `gray` `red` `orange` `amber` `lime` `green` `teal`
 `cyan` `blue` `indigo` `purple` `pink`. The theme picks shades that fit, so
 they look right in light and dark themes.
 
@@ -415,74 +424,72 @@ Any CSS colour works too, bare or with the key: `[#e11d48]`, `[#e11d4880]`,
 `[rgb(225, 29, 72)]`, `[hsl(350 80% 50%)]`, `[tomato]`. Yuhwa derives the
 fill, border and text from it.
 
-`tone` is the old name of `color` and still works.
-
 ### Node props
 
-| prop                        | values                                                                                                                                                |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shape`                     | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `text` `person` `actor` (alias `stickman`) |
-| `color`                     | palette name or any CSS colour: fill, border and label in one                                                                                         |
-| `fill`                      | colour                                                                                                                                                |
-| `stroke`                    | border colour                                                                                                                                         |
-| `text`                      | label colour                                                                                                                                          |
-| `sub`                       | second, smaller line of text                                                                                                                          |
-| `sub-color`                 | colour of the `sub` line                                                                                                                              |
-| `icon`                      | emoji or short text shown before the label                                                                                                            |
-| `border` / `stroke-width`   | border width, px                                                                                                                                      |
-| `border-style`              | `solid` `dashed` `dotted`                                                                                                                             |
-| `dashed`                    | shorthand for `border-style: dashed`                                                                                                                  |
-| `radius`                    | corner radius, px                                                                                                                                     |
-| `bold` / `italic`           | flags                                                                                                                                                 |
-| `font`                      | label font: `sans` `serif` `mono` or font names (quote a list: `font: "Lora, serif"`)                                                                 |
-| `font-size` / `font-weight` | numbers                                                                                                                                               |
-| `shadow`                    | `true` / `false`                                                                                                                                      |
-| `opacity`                   | 0 to 1                                                                                                                                                |
-| `width` / `height`          | box size, px                                                                                                                                          |
-| `max-width`                 | wrap the label at this width, px (overrides the `wrap` setting)                                                                                       |
-| `link`                      | URL; the node becomes a link in the SVG. Only http(s), mailto, `#anchor` and relative links render                                                    |
-| `tooltip`                   | text shown on hover                                                                                                                                   |
-| `meta`                      | muted text at the top right of a card                                                                                                                 |
-| `caps`                      | small-caps header label                                                                                                                               |
-| `mono`                      | `false` sets a card body in the diagram font                                                                                                          |
-| `body-size` / `body-weight` | card body font size, px, and weight ([cards](#cards))                                                                                                 |
-| `body-color`                | card body text colour; defaults to `text`                                                                                                             |
-| `line-height`               | card body row height as a multiple of `body-size`, default `1.75`                                                                                     |
-| `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))                                      |
-| `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                                                             |
-| `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                                                             |
-| `rank`                      | node id: put this node in the same rank as that one                                                                                                   |
-| `align`                     | `[side] id`: line this node up with another node or group ([aligning](#aligning-nodes))                                                               |
-| `merge`                     | `in` `out` `both` `none`: merge the edges that end at this node ([merging](#merging-edges))                                                           |
+| prop                        | values                                                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `shape`                     | `rounded` `box` `pill` `circle` `ellipse` `diamond` `hexagon` `cylinder` `parallelogram` `document` `note` `plain` `person` `actor` |
+| `color`                     | colour name or any CSS colour: fill, border and label in one                                                                        |
+| `fill`                      | colour                                                                                                                              |
+| `stroke`                    | border colour                                                                                                                       |
+| `text-color`                | label colour                                                                                                                        |
+| `sub`                       | second, smaller line of text                                                                                                        |
+| `sub-color`                 | colour of the `sub` line                                                                                                            |
+| `icon`                      | emoji or short text shown before the label                                                                                          |
+| `stroke-width`              | border width, px                                                                                                                    |
+| `style`                     | `solid` `dashed` `dotted`                                                                                                           |
+| `dashed`                    | shorthand for `style: dashed`                                                                                                       |
+| `radius`                    | corner radius, px                                                                                                                   |
+| `bold` / `italic`           | flags                                                                                                                               |
+| `font`                      | label font: `sans` `serif` `mono` or font names (a list in `[ ]` takes quotes: `[font: "Lora, serif"]`)                             |
+| `font-size` / `font-weight` | numbers                                                                                                                             |
+| `shadow`                    | `true` / `false`                                                                                                                    |
+| `opacity`                   | 0 to 1                                                                                                                              |
+| `width` / `height`          | box size, px                                                                                                                        |
+| `max-width`                 | wrap the label at this width, px (overrides the `wrap` setting)                                                                     |
+| `link`                      | URL; the node becomes a link in the SVG. Only http(s), mailto, `#anchor` and relative links render                                  |
+| `tooltip`                   | text shown on hover                                                                                                                 |
+| `meta`                      | muted text at the top right of a card                                                                                               |
+| `caps`                      | small-caps header label                                                                                                             |
+| `mono`                      | `false` sets a card body in the diagram font                                                                                        |
+| `body-size` / `body-weight` | card body font size, px, and weight ([cards](#cards))                                                                               |
+| `body-color`                | card body text colour; defaults to `text-color`                                                                                     |
+| `line-height`               | card body row height as a multiple of `body-size`, default `1.75`                                                                   |
+| `frame`                     | `browser <url>`, `window <title>` or `terminal <path>`: window chrome around a card ([plugin](./plugins#frames))                    |
+| `below` / `above`           | node id: place this node under or over that one ([placement](#placement))                                                           |
+| `right-of` / `left-of`      | node id: place this node to the right or left of that one                                                                           |
+| `rank`                      | node id: put this node in the same rank as that one                                                                                 |
+| `align`                     | `[side] id`: line this node up with another node or group ([aligning](#aligning-nodes))                                             |
+| `merge`                     | `in` `out` `both` `none`: merge the edges that end at this node ([merging](#merging-edges))                                         |
 
-`shape: text` draws only the label, with no box. Use it for annotations.
+`shape: plain` draws only the label, with no box. Use it for annotations.
 
 ### Edge props
 
-| prop                 | values                                                                    |
-| -------------------- | ------------------------------------------------------------------------- |
-| `style`              | `solid` `dashed` `dotted`                                                 |
-| `width`              | line width, px                                                            |
-| `color`              | line and label colour: palette name or any CSS colour                     |
-| `stroke`             | line colour only                                                          |
-| `curve`              | `smooth` `orthogonal` `straight`                                          |
-| `head`               | `arrow` `open` `dot` `diamond` `bar` `none`                               |
-| `tail`               | same values as `head`, for the start                                      |
-| `flow` / `animate`   | animated dashes along the edge                                            |
-| `opacity`            | 0 to 1                                                                    |
-| `text`               | label text colour (`label-color` works too)                               |
-| `font`               | label font: `sans` `serif` `mono` or font names                           |
-| `font-size`          | label font size, px                                                       |
-| `font-weight`        | label weight: `400`, `600`, `700` ...                                     |
-| `italic`             | italic label                                                              |
-| `label-bg`           | label background colour                                                   |
-| `exit` / `from-side` | `top` `right` `bottom` `left`                                             |
-| `enter` / `to-side`  | `top` `right` `bottom` `left`                                             |
-| `constraint`         | `false` keeps the edge from affecting the layout                          |
-| `length`             | ranks the edge spans, 1 to 12 (default 1): pushes the target further away |
-| `caption`            | small muted text under the label                                          |
-| `rotate`             | `true` turns the label to run vertically                                  |
-| `merge`              | `both`, `in`, `out`: which of its ends join shared lines; `none` never    |
+| prop           | values                                                                    |
+| -------------- | ------------------------------------------------------------------------- |
+| `style`        | `solid` `dashed` `dotted`                                                 |
+| `stroke-width` | line width, px                                                            |
+| `color`        | line and label colour: colour name or any CSS colour                      |
+| `stroke`       | line colour only                                                          |
+| `curve`        | `smooth` `orthogonal` `straight`                                          |
+| `head`         | `arrow` `open` `dot` `diamond` `bar` `none`                               |
+| `tail`         | same values as `head`, for the start                                      |
+| `flow`         | animated dashes along the edge                                            |
+| `opacity`      | 0 to 1                                                                    |
+| `text-color`   | label text colour                                                         |
+| `font`         | label font: `sans` `serif` `mono` or font names                           |
+| `font-size`    | label font size, px                                                       |
+| `font-weight`  | label weight: `400`, `600`, `700` ...                                     |
+| `italic`       | italic label                                                              |
+| `label-fill`   | label background colour                                                   |
+| `exit`         | `top` `right` `bottom` `left`                                             |
+| `enter`        | `top` `right` `bottom` `left`                                             |
+| `constraint`   | `false` keeps the edge from affecting the layout                          |
+| `length`       | ranks the edge spans, 1 to 12 (default 1): pushes the target further away |
+| `caption`      | small muted text under the label                                          |
+| `rotate`       | `true` turns the label to run vertically                                  |
+| `merge`        | `both`, `in`, `out`: which of its ends join shared lines; `none` never    |
 
 The `curve:` setting picks the default for the whole diagram. An edge's own
 `curve` overrides it, so one diagram can mix all three. A class works too:
@@ -527,25 +534,25 @@ when the setting is off, `in` or `out` merges only that end.
 
 ### Group props
 
-| prop           | values                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `color`        | palette name or any CSS colour                                                          |
-| `fill`         | background colour                                                                       |
-| `stroke`       | border colour                                                                           |
-| `text`         | title colour                                                                            |
-| `font`         | title font: `sans` `serif` `mono`                                                       |
-| `font-size`    | title font size, px                                                                     |
-| `font-weight`  | title weight, default `600`                                                             |
-| `italic`       | italic title                                                                            |
-| `border-style` | `solid` `dashed` `dotted`                                                               |
-| `dashed`       | shorthand for `border-style: dashed`                                                    |
-| `meta`         | muted text at the top right                                                             |
-| `caps`         | small-caps title                                                                        |
-| `align`        | `side` lines up the members; `[side] id` lines up the group with another node or group  |
-| `merge`        | `in` `out` `both` `none` for every node inside                                          |
-| `gap`          | space between the members, px; default the parent group's `gap`, else the `gap` setting |
-| `padding`      | space inside the border, px, written like CSS: `18`, `8 24`, `8 24 16`, `8 24 16 32`    |
-| `lane`         | on a top-level group: a [swimlane](../diagrams/swimlane) across the whole diagram       |
+| prop          | values                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `color`       | colour name or any CSS colour                                                           |
+| `fill`        | background colour                                                                       |
+| `stroke`      | border colour                                                                           |
+| `text-color`  | title colour                                                                            |
+| `font`        | title font: `sans` `serif` `mono`                                                       |
+| `font-size`   | title font size, px                                                                     |
+| `font-weight` | title weight, default `600`                                                             |
+| `italic`      | italic title                                                                            |
+| `style`       | `solid` `dashed` `dotted`                                                               |
+| `dashed`      | shorthand for `style: dashed`                                                           |
+| `meta`        | muted text at the top right                                                             |
+| `caps`        | small-caps title                                                                        |
+| `align`       | `side` lines up the members; `[side] id` lines up the group with another node or group  |
+| `merge`       | `in` `out` `both` `none` for every node inside                                          |
+| `gap`         | space between the members, px; default the parent group's `gap`, else the `gap` setting |
+| `padding`     | space inside the border, px, written like CSS: `18`, `8 24`, `8 24 16`, `8 24 16 32`    |
+| `lane`        | on a top-level group: a [swimlane](../diagrams/swimlane) across the whole diagram       |
 
 A group is as wide as its label and `meta` need. When other nodes leave too
 little room beside the group, the label wraps onto more lines instead.
@@ -561,7 +568,11 @@ they set their own.
 
 ```yuhwa
 direction: right
-group renderers "Renderers" [align: left, gap: 16, padding: 28 24] {
+group renderers "Renderers" {
+  align: left
+  gap: 16
+  padding: 28 24
+
   svg "SVG"
   png "PNG"
   pdf "PDF"
@@ -573,7 +584,7 @@ core -> pdf
 
 ### Text
 
-Every element takes the same five text props: `text` (colour), `font`,
+Every element takes the same five text props: `text-color`, `font`,
 `font-size`, `font-weight` and `italic`. They style a node's label, an edge's label, a
 group's title and a panel's title. On a panel, `font-size` also scales the
 text inside it.
@@ -582,38 +593,43 @@ text inside it.
 `serif`, `mono` or font names. Quote a list, since commas separate props:
 `[font: "Lora, serif"]`.
 
-To style only part of a text, wrap it in a span: `{keys | text}`. The keys are
-`color`, `size`, `weight`, `font` and `italic`, separated by commas. A span's
-`font` takes one name: `{font: mono | code}`. A bare colour
-sets the colour, and a bare `bold` or `italic` sets that flag. Spans work in
-every text: labels, `sub`, edge labels and captions, group and panel titles,
-card bodies and panel items.
+To style only part of a text, wrap it in a span: `{keys | text}`. The keys
+are the text props, `text-color`, `font-size`, `font-weight`, `font` and
+`italic`, plus the flags `bold`, `muted` and `chip`, separated by commas. A
+span's `font` takes one name: `{font: mono | code}`. A bare colour sets the
+colour, and a bare flag turns it on. Spans work in every text: labels, `sub`,
+edge labels and captions, group and panel titles, card bodies and panel items.
 
-| span                            | result                   |
-| ------------------------------- | ------------------------ |
-| `{color: red \| text}`          | coloured text            |
-| `{size: 18 \| text}`            | bigger text, px          |
-| `{weight: 700 \| text}`         | heavier text             |
-| `{italic \| text}`              | italic text              |
-| `{font: mono \| text}`          | monospace text           |
-| `{red, bold, size: 18 \| text}` | all at once, short form  |
-| `{red: text}`                   | coloured text, as before |
+| span                                 | result                  |
+| ------------------------------------ | ----------------------- |
+| `{text-color: red \| text}`          | coloured text           |
+| `{font-size: 18 \| text}`            | bigger text, px         |
+| `{font-weight: 700 \| text}`         | heavier text            |
+| `{italic \| text}`                   | italic text             |
+| `{font: mono \| text}`               | monospace text          |
+| `{muted \| text}`                    | the muted text colour   |
+| `{chip \| text}`                     | a small outlined chip   |
+| `{red, bold, font-size: 18 \| text}` | all at once, short form |
 
-The other [inline markup](#cards) (`**bold**`, `*muted*`, `[[chip]]` ...) works
-in these texts too.
+The other [inline markup](#cards) (`**bold**`, `*italic*`, `` `code` `` ...)
+works in these texts too.
 
 ```yuhwa
 direction: right
 
-api "{size: 18, weight: 800 | API} {font: mono | v2}" [sub: "{green | ●} healthy", italic]
-db "Orders" [shape: cylinder, font: serif, font-size: 16, font-weight: 700, text: indigo]
+api "{font-size: 18, font-weight: 800 | API} {font: mono | v2}" [sub: "{#10b981 | ●} healthy", italic]
+db "Orders" [shape: cylinder, font: serif, font-size: 16, font-weight: 700, text-color: #6366f1]
 
-group back "Backend" [font-size: 14, font-weight: 800, text: teal] {
+group back "Backend" {
+  font-size: 14
+  font-weight: 800
+  text-color: #14b8a6
+
   api
   db
 }
 
-api -> db: "{bold | writes}, {italic | async}" [font-size: 13, text: orange]
+api -> db: "{bold | writes}, {italic | async}" [font-size: 13, text-color: #f97316]
 ```
 
 ## Cards
@@ -626,11 +642,11 @@ closes with a line that is only `}`.
 theme: terminal
 
 checks "checks" [meta: 42s, caps] {
-  ✓ typecheck || [[green: pass]]
-  ✓ tests     || [[green: 128]]
+  ✓ typecheck || {chip, #10b981 | pass}
+  ✓ tests     || {chip, #10b981 | 128}
   *skipped: e2e*
   ---
-  bars: 3 5 4 6 8 7 9
+  bars: 3, 5, 4, 6, 8, 7, 9
 }
 
 release "release" [meta: v0.1.0, caps] {
@@ -654,7 +670,7 @@ Body lines:
 | `left \|\| right`                | `right` is aligned to the right edge                      |
 | `---`                            | a divider                                                 |
 | empty line                       | a small gap                                               |
-| `bars: 3 5 8`                    | a bar chart; `bars green: …` picks a colour               |
+| `bars: 3, 5, 8`                  | a bar chart; `bars [green]: …` picks a colour             |
 | `spark: 3 5 4 8`                 | a sparkline with a soft area                              |
 | `progress: 72% tests`            | a labelled progress bar; `9/12 deploys` works too         |
 | `stat: 99.9% uptime \| 42ms p95` | big numbers with labels, side by side                     |
@@ -665,20 +681,21 @@ Body lines:
 
 Inline markup inside a line:
 
-| markup                            | result                      |
-| --------------------------------- | --------------------------- |
-| `**bold**`                        | bold                        |
-| `*muted*`                         | muted colour                |
-| `~~text~~`                        | struck through              |
-| `` `code` ``                      | accent colour               |
-| `[[chip]]` / `[[green: chip]]`    | a small outlined chip       |
-| `{red: text}` / `{#f97316: text}` | coloured text               |
-| `{size: 18, weight: 700 \| text}` | styled text ([text](#text)) |
+| markup                                      | result                      |
+| ------------------------------------------- | --------------------------- |
+| `**bold**`                                  | bold                        |
+| `*italic*`                                  | italic                      |
+| `{muted \| text}`                           | muted colour                |
+| `~~text~~`                                  | struck through              |
+| `` `code` ``                                | accent colour               |
+| `{chip \| x}` / `{chip, green \| x}`        | a small outlined chip       |
+| `{red \| text}` / `{#f97316 \| text}`       | coloured text               |
+| `{font-size: 18, font-weight: 700 \| text}` | styled text ([text](#text)) |
 
 `meta` puts muted text at the top right, `caps` turns the header into small
-caps. With `shape: text` the card has no frame.
+caps. With `shape: plain` the card has no frame.
 
-The header and the body are styled apart. `font-size`, `font-weight` and `text`
+The header and the body are styled apart. `font-size`, `font-weight` and `text-color`
 set the header label. `body-size`, `body-weight`, `body-color` and
 `line-height` set the body lines; inline colours still win over `body-color`.
 
@@ -687,9 +704,9 @@ theme: midnight
 
 laptop "~/shop" [frame: window your laptop, font-size: 18, body-size: 15, body-weight: 500, body-color: #e2e8f0, line-height: 1.6] {
   $ lf setup vps --host <server-ip>
-  {green: ✓} docker · ufw · fail2ban · traefik
+  {#10b981 | ✓} docker · ufw · fail2ban · traefik
   $ lf deploy
-  {green: ✓} live → https://shop.example.com
+  {#10b981 | ✓} live → https://shop.example.com
 }
 ```
 
@@ -752,24 +769,24 @@ layout {
   a at 40 40
   b at 260 40 size 160 64
   c at 40 200
-  a->b label 0 -14
-  b->c via 340 224 ports bottom right
+  a -> b label 0 -14
+  b -> c via 340 224 exit bottom enter right
 }
 ```
 
-| line                     | meaning                                                                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `id at X Y`              | pin a node or group at this top-left position                                                                                          |
-| `id ... size W H`        | fixed size                                                                                                                             |
-| `a->b via X Y [X Y ...]` | waypoints the edge passes through                                                                                                      |
-| `a->b ... ports S S`     | start and end sides: `top` `right` `bottom` `left` (`auto` to let the router pick)                                                     |
-| `a->b ... label DX DY`   | move the label from its default place                                                                                                  |
-| `a->b#2 ...`             | the second edge from `a` to `b`, when there are several                                                                                |
-| `rank a b c`             | keep these nodes in the same rank (row or column)                                                                                      |
-| `align [side] a b c`     | line up nodes or groups: `center` (the default), `left`, `right`, `top` or `bottom`                                                    |
-| `panel at X Y`           | pin a [panel](./panels) at this top-left position (panels take no `size`)                                                              |
-| `panel:part D`           | nudge one part of a panel along the axis it moves on; the panel kind names its parts (see [git](../diagrams/git#adjusting-the-layout)) |
-| `panel:part DX DY`       | nudge a part that moves freely in both directions                                                                                      |
+| line                       | meaning                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id at X Y`                | pin a node or group at this top-left position                                                                                              |
+| `id ... size W H`          | fixed size                                                                                                                                 |
+| `a -> b via X Y [X Y ...]` | waypoints the edge passes through                                                                                                          |
+| `a -> b ... exit S`        | the side the edge leaves from: `top` `right` `bottom` `left`; `enter S` is the side it arrives at; leave either out to let the router pick |
+| `a -> b ... label DX DY`   | move the label from its default place                                                                                                      |
+| `a -> b edge 2 ...`        | the second edge from `a` to `b`, when there are several                                                                                    |
+| `rank: a, b, c`            | keep these nodes in the same rank (row or column)                                                                                          |
+| `align [side]: a, b, c`    | line up nodes or groups: `center` (the default), `left`, `right`, `top` or `bottom`                                                        |
+| `panel at X Y`             | pin a [panel](./panels) at this top-left position (panels take no `size`)                                                                  |
+| `panel part by D`          | nudge one part of a panel along the axis it moves on; the panel kind names its parts (see [git](../diagrams/git#adjusting-the-layout))     |
+| `panel part by DX DY`      | nudge a part that moves freely in both directions                                                                                          |
 
 Nodes without a position are still laid out automatically around the pinned
 ones. Delete the block to return to full auto-layout.
@@ -837,7 +854,7 @@ group app "App" {
 lb -> api
 cron -> billing
 layout {
-  align left edge app
+  align left: edge, app
 }
 ```
 
@@ -852,7 +869,7 @@ import { api, .svc as .service } from "./x"    // only some things, renamed
 import { service, $brand } from "./kit"        // components and variables
 export api, data, .svc                         // what importers may take
 export db "Orders DB" .store                   // export in front of a declaration
-export $brand: violet                          // ... or a variable
+export $brand: #8b5cf6                         // ... or a variable
 export def service(id) { ... }                 // ... or a component
 ```
 

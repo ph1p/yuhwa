@@ -68,7 +68,7 @@ test('interfaces, implements, enums and type literals', () => {
   assert.match(source, /^ {2}\(x: number\): void$/m);
   assert.match(source, /^Pet -- Named: \[head: open\]$/m);
   assert.match(source, /^Pet -- Fed: \[head: open\]$/m);
-  assert.match(source, /^Dog \.\. Pet: \[head: open\]$/m);
+  assert.match(source, /^Dog \.\.> Pet: \[head: open\]$/m);
   assert.match(source, /^Color "Color" \[sub: "«enum»"\] \{\n {2}Red = 'red'\n {2}Green\n {2}Blue = 3\n\}$/m);
   assert.match(source, /^Person "Person" \[sub: "«type»"\] \{$/m);
   assert.ok(!/^Id\b/m.test(source), 'a union alias is no card');
@@ -236,7 +236,7 @@ test('its own source converts without a warning', async () => {
 test('bodyText leaves plain text alone and breaks markup', () => {
   assert.equal(bodyText('+a: Record<string, number>'), '+a: Record<string, number>');
   assert.equal(bodyText('+tpl: ${string}'), '+tpl: ${string}');
-  for (const markup of ['**x**', '*x*', '~~x~~', '`x`', '[[x]]', '{red: x}', '{size: 1 | 2}', '{a | b}']) {
+  for (const markup of ['**x**', '*x*', '~~x~~', '`x`', '{chip | x}', '{red | x}', '{font-size: 1 | 2}', '{a | b}']) {
     const out = bodyText(`+t: ${markup}`);
     assert.ok(
       parseInline(out).every((seg) => seg.kind === 'text'),

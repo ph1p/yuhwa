@@ -1,22 +1,13 @@
 /** Declarations: nodes, edges, groups, classes and `key: value` lines (settings or props). */
 import { didYouMean, EDGE_PROPS, GROUP_PROPS, NODE_PROPS } from './lint.ts';
 import type { GroupDecl, Props, SourceRef } from './types.ts';
-import {
-  type Tok,
-  KEYED_TAIL_RE,
-  addNodeProps,
-  nodeProps,
-  parseProps,
-  propKey,
-  quote,
-  splitTrailingProps,
-  unescape,
-} from './lex.ts';
+import { type Tok, KEYED_TAIL_RE, addNodeProps, nodeProps, parseProps, propKey, quote, unescape } from './lex.ts';
 import { useThemeFile } from './imports.ts';
 import { themeFilePath } from './path.ts';
-import { DIRECTION_ALIASES, KNOWN_SETTINGS, SETTING_NAMES, SETTING_VALUES } from './settings.ts';
+import { KNOWN_SETTINGS, SETTING_NAMES, SETTING_VALUES } from './settings.ts';
 import { parseEdgeStatement } from './statements.ts';
-import { type Ctx, type Parser, currentGroup, indentOf, relabel, touchNode, useClass } from './state.ts';
+import { type Ctx, type Parser, currentGroup, declIndent, relabel, themeProp, touchNode, useClass } from './state.ts';
+import { THEME_KEYS, isSettingThemeKey, themePair } from './theme.ts';
 
 /** prop names that, written alone at the top level, are a misplaced prop rather than a node id */
 const PROP_NAMES: Set<string> = new Set([...NODE_PROPS, ...EDGE_PROPS]);
@@ -57,7 +48,7 @@ export function groupStmt(p: Parser, t: Tok[], raw: string, li: number): void {
     k++;
   }
   g.ref = ref;
-  p.lastDecl = { indent: indentOf(raw), targets: [g] };
+  p.lastDecl = { indent: declIndent(p, raw), targets: [g] };
   p.d.groups.set(id, g);
   if (t[k]?.value !== '{') {
     p.warn(li, `Expected "{" after group ${id}`, 'error');
@@ -84,28 +75,34 @@ export function groupStmt(p: Parser, t: Tok[], raw: string, li: number): void {
   p.stack.push({ kind: 'group', id });
 }
 
-/** .class [props]  |  .primary .svc [bold]: a class built on other classes  |  .class alone, props on lines below */
+/** .class [props]  |  .primary extends .svc [bold]: a class built on other classes  |  .class alone, props on lines below */
 export function classStmt(p: Parser, t: Tok[], raw: string, li: number): void {
   const { classes } = p.d;
   const last = t[t.length - 1];
+  const extended = t[1]?.value === 'extends';
+  const bases = t.slice(extended ? 2 : 1).filter((x) => x.kind === 'class');
+  if (extended && !bases.length) {
+    return p.warn(li, `extends needs the class to build on, e.g. .${t[0].value} extends .svc`, 'error');
+  }
+  if (!extended && bases.length) {
+    const list = bases.map((x) => '.' + x.value).join(', ');
+    return p.warn(
+      li,
+      `Write .${t[0].value} extends ${list}${last.kind === 'props' ? ' [...]' : ''} to build on other classes`,
+      'error',
+    );
+  }
   const base: Props = {};
-  for (const x of t.slice(1)) {
-    if (x.kind !== 'class') {
-      continue;
-    }
+  for (const x of bases) {
     if (!classes[x.value]) {
       p.warn(li, `Unknown class ".${x.value}"${didYouMean(x.value, Object.keys(classes))}`);
     } else {
       Object.assign(base, classes[x.value]);
     }
   }
-  classes[t[0].value] = {
-    ...classes[t[0].value],
-    ...base,
-    ...(last.kind === 'props' ? parseProps(last.value) : {}),
-  };
+  classes[t[0].value] = { ...classes[t[0].value], ...base, ...(last.kind === 'props' ? parseProps(last.value) : {}) };
   (p.d.classLines ??= {})[t[0].value] = li;
-  p.lastDecl = { indent: indentOf(raw), targets: [{ props: classes[t[0].value] }] };
+  p.lastDecl = { indent: declIndent(p, raw), targets: [{ props: classes[t[0].value] }] };
 }
 
 /** `id: Label [props]` or `id: {props}` read as `id "Label" [props]`; false when it is not one */
@@ -139,7 +136,11 @@ export function settingStmt(p: Parser, t: Tok[], raw: string, li: number, codeEn
     value = unescape(value.slice(1, -1));
   }
   // indented under a declaration: a prop of it; directly inside a group: a prop of the group
-  const deeper = p.lastDecl && indentOf(raw) > p.lastDecl.indent ? p.lastDecl.targets : null;
+  const deeper = p.lastDecl && declIndent(p, raw) > p.lastDecl.indent ? p.lastDecl.targets : null;
+  if (deeper && p.lastDecl!.theme) {
+    // `  accent: #8b5cf6` under `theme brand extends paper`
+    return themeProp(p, deeper[0].props, t[0].value.toLowerCase(), value, li);
+  }
   const grp = top?.kind === 'group' ? p.d.groups.get(top.id!) : undefined;
   // `api: Orders API` (the YAML / D2 habit) declares a node when the key is
   // no setting or group prop, nor a typo of one
@@ -147,6 +148,16 @@ export function settingStmt(p: Parser, t: Tok[], raw: string, li: number, codeEn
   const isKnown = KNOWN_SETTINGS.has(key) || known.includes(key);
   // label, name and title are words of their own, never a typo of `lane` or `lanes`
   const typo = isKnown || LABEL_WORDS.has(key) ? '' : didYouMean(key, known);
+  if (!deeper && !grp && !isKnown && (key in THEME_KEYS || key === 'dark')) {
+    // `node-fill: red`: theme keys live in a theme; `dark: ocean` is the second name in theme:
+    p.warn(
+      li,
+      key === 'dark'
+        ? `Name the light and the dark theme in theme:, e.g. theme: ${themePair(p.d.settings.theme || 'paper')[0]}, ${value}`
+        : `${key} is a theme key: set it in a theme, e.g. theme brand extends paper [${key}: ${value}], then theme: brand`,
+    );
+    return;
+  }
   const ownLine = !deeper || deeper[0] === grp;
   if (ownLine && !isKnown && !typo && !PROP_NAMES.has(key) && keyedNode(p, t, raw, li, codeEnd)) {
     return;
@@ -172,23 +183,28 @@ export function settingStmt(p: Parser, t: Tok[], raw: string, li: number, codeEn
     p.warn(li, `Unknown setting "${key}"${(grp ? didYouMean(key, SETTING_NAMES) : typo) || hint}`);
     return;
   }
-  if (key === 'direction') {
-    value = DIRECTION_ALIASES[value.toLowerCase()] ?? value;
+  if (key === 'theme' && /\[.*\]\s*$/.test(value)) {
+    return p.warn(
+      li,
+      'theme: takes theme names only: write each theme key as a setting of its own, e.g. accent: violet',
+      'error',
+    );
+  }
+  if (isSettingThemeKey(key)) {
+    // `accent: violet`: a key of the diagram's theme, on both its sides
+    themeProp(p, p.d.settings, key, value, li);
+    return;
   }
   if (key === 'theme') {
-    // `theme: auto [accent: violet]` tweaks the theme it names, for this file
-    const [name, props] = splitTrailingProps(value, undefined, false);
-    if (name !== value) {
-      value = name;
-      p.themeTweak = { props, li };
-    }
-  }
-  const themeFile = key === 'theme' ? themeFilePath(value) : undefined;
-  if (themeFile) {
-    // `theme: ./brand` (or ./brand.yu) uses the theme that file defines
-    value = useThemeFile(p, themeFile, li) ?? value;
-  }
-  if (key === 'theme') {
+    // `theme: ./brand` (or ./brand.yu) uses the theme that file defines; `theme: a, b` is a light and a dark one
+    value = value
+      .split(',')
+      .map((part) => part.trim())
+      .map((name) => {
+        const themeFile = themeFilePath(name);
+        return (themeFile && useThemeFile(p, themeFile, li)) || name;
+      })
+      .join(', ');
     // checked at the end: the file may define it further down
     p.themeLine = li;
   }
@@ -213,7 +229,7 @@ export function edgeStmt(p: Parser, t: Tok[], raw: string, li: number, codeEnd: 
     (n, tok, line, onEdge) => relabel(p, n, tok, line, onEdge),
     (c, line) => useClass(p, c, line),
   );
-  p.lastDecl = { indent: indentOf(raw), targets: d.edges.slice(ne) };
+  p.lastDecl = { indent: declIndent(p, raw), targets: d.edges.slice(ne) };
   if (!p.gen) {
     return;
   }
@@ -309,6 +325,6 @@ export function nodeStmt(p: Parser, t: Tok[], raw: string, li: number): void {
       k++;
     }
     n.ref = ref;
-    p.lastDecl = { indent: indentOf(raw), targets: [n] };
+    p.lastDecl = { indent: declIndent(p, raw), targets: [n] };
   }
 }

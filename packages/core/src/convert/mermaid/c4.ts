@@ -204,13 +204,13 @@ const convertC4 =
         for (const [key, prop] of [
           ['bgColor', 'fill'],
           ['borderColor', 'stroke'],
-          ['fontColor', 'text'],
+          ['fontColor', 'text-color'],
         ]) {
           const value = named.get(key);
           if (value) {
             const v = /^[\w#]+$/.test(value) ? value : q(value);
             target.props.push(`${prop}: ${v}`);
-            if (prop === 'text') {
+            if (prop === 'text-color') {
               target.props.push(`sub-color: ${v}`);
             }
           }

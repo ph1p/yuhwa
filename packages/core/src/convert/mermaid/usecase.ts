@@ -228,7 +228,7 @@ export const usecase: Converter = (lines, ctx) => {
         const m = metaOf(body);
         const animate = m.get('animate') ?? (m.has('animation') ? 'true' : undefined);
         if (animate === 'true') {
-          edge.props.push('animate');
+          edge.props.push('flow');
         }
         return true;
       }

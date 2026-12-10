@@ -14,12 +14,12 @@
  * Participants appear in order of first use unless declared;
  * `participant a, b, c` fixes the order in one line. Arrows: `->`
  * solid, `-->` dashed reply, `..>` dotted, `=>` thick. `a -> a` loops back.
- * A message takes edge props at its end: `a -> b: ok [green, width: 2,
+ * A message takes edge props at its end: `a -> b: ok [green, stroke-width: 2,
  * style: dotted, head: open]`. Header props: `lifeline: <colour>`,
  * `lifeline-style: dashed|dotted|solid`, and the frame's `edge-color` /
  * `edge-width` for every message.
  *
- * Draggable parts (`layout { login:api 40 }`): a participant by its id moves
+ * Draggable parts (`layout { login api by 40 }`): a participant by its id moves
  * its lifeline and every one after it sideways; `m3` (the third message),
  * `note2` and `d1` (the first `---` divider) add room above that row. A
  * participant whose id looks like a row (`m1`, `note2`, `d3`) is `p-m1`, so
@@ -187,7 +187,7 @@ function renderSeq(s: Seq, box: Box, ctx: PanelCtx): string {
       const b = g.idx(st.to);
       const p = st.props;
       const style = lineStyle(p, 'style') ?? (st.line === 'thick' ? 'solid' : st.line);
-      const sw = num(p.width, st.line === 'thick' || bool(p.thick, false) ? T.edgeWidth * 2 : T.edgeWidth);
+      const sw = num(p['stroke-width'], st.line === 'thick' || bool(p.thick, false) ? T.edgeWidth * 2 : T.edgeWidth);
       const dash = dashArray(style, sw);
       const head = p.head ?? (st.line === 'dashed' ? 'open' : 'arrow');
       const label = parseInline(g.num(st) + st.text);

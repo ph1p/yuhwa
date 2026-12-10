@@ -8,12 +8,12 @@ string as it is.
 ```yuhwa
 timing spi "SPI write" {
   clk: p.......
-  cs [red]: 10.....1
+  cs [#f43f5e]: 10.....1
   mosi: x.==.=x. | A0, A1, CRC
   miso: z.......
   ---
   ready: 0...1...
-  marker 3 "start"
+  marker 3: start
 }
 ```
 
@@ -22,15 +22,15 @@ grid, with a faint dashed line at every step and the step numbers on top.
 
 ## Syntax
 
-| line                     | draws                                                |
-| ------------------------ | ---------------------------------------------------- |
-| `clk: p...`              | a lane: the name, then the wave                      |
-| `cs [red]: 10..`         | a coloured lane (else it takes the theme accent)     |
-| `bus: x=.=. \| A, B`     | labels for the data segments, in order, after a `\|` |
-| `"bus: ready": 01`       | a quoted name, when it holds a `:`                   |
-| `---`                    | a gap with a line between two groups of lanes        |
-| `marker 3 "label"`       | a dashed line at step 3, with the label on top       |
-| `marker 3 "label" [red]` | a coloured marker                                    |
+| line                    | draws                                                |
+| ----------------------- | ---------------------------------------------------- |
+| `clk: p...`             | a lane: the name, then the wave                      |
+| `cs [red]: 10..`        | a coloured lane (else it takes the theme accent)     |
+| `bus: x=.=. \| A, B`    | labels for the data segments, in order, after a `\|` |
+| `"bus: ready": 01`      | a quoted name, when it holds a `:`                   |
+| `---`                   | a gap with a line between two groups of lanes        |
+| `marker 3: label`       | a dashed line at step 3, with the label on top       |
+| `marker 3: label [red]` | a coloured marker                                    |
 
 ### Wave characters
 
@@ -44,7 +44,7 @@ grid, with a faint dashed line at every step and the step numbers on top.
 | `x`        | unknown: a hatched bus                                  |
 | `z`        | high impedance: a line in the middle                    |
 | `=`        | a new data segment, in the lane's colour                |
-| `2` to `9` | a new data segment in a palette colour                  |
+| `2` to `9` | a new data segment in a colour name                     |
 | `.`        | the step before, again (a clock repeats its period)     |
 | `\|`       | the step before, again, with a break mark drawn over it |
 
@@ -61,18 +61,22 @@ before it is part of the wave.
 ### I2C start condition
 
 ```yuhwa
-timing i2c "I2C start" [step: 1.5] {
+timing i2c "I2C start" {
+  step: 1.5
+
   SCL: 1..p....1
   SDA: 1.0..=.=.. | A6, R/W
-  marker 1 "start"
-  marker 8 "ack" [green]
+  marker 1: start
+  marker 8: ack [#10b981]
 }
 ```
 
 ### A clock divider
 
 ```yuhwa
-timing div "Clock divider" [ticks: hide] {
+timing div "Clock divider" {
+  ticks: hide
+
   clk: P.......
   "clk / 2": 10101010
   "clk / 4": 1.0.1.0.
@@ -105,7 +109,7 @@ timing bus "Bus states" {
 
 ## Editing
 
-A timing panel has a `size` handle at its bottom-right corner. `div:size 80
+A timing panel has a `size` handle at its bottom-right corner. `div size by 80
 40` makes the steps wider so that the panel grows by 80, and spaces the lanes
 by 40 in all.
 

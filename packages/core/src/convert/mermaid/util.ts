@@ -92,17 +92,33 @@ export function panelId(title: string | undefined, fallback: string): string {
   return /^[\p{L}_]/u.test(id) ? id : fallback;
 }
 
-/** `kind id "Title" [props] {`, the body indented, `}` */
+/**
+ * Props as the lines at the top of a panel body: `key: value` stays, a bare
+ * flag becomes `flag: true`. A blank line follows when the body goes on.
+ */
+export function propLines(props: string[], bodyFollows = true): string[] {
+  if (!props.length) {
+    return [];
+  }
+  const lines = props.map((prop) => (prop.includes(':') ? prop : `${prop}: true`));
+  return bodyFollows ? [...lines, ''] : lines;
+}
+
+/** `kind id "Title" {`, its props as the first body lines, the body indented, `}` */
 export function panel(kind: string, id: string, title: string | undefined, props: string[], body: string[]): string[] {
   const head = [kind, id];
   if (title) {
     head.push(q(title));
   }
-  if (props.length) {
-    head.push(`[${props.join(', ')}]`);
-  }
   head.push('{');
-  return [head.join(' '), ...body.map((l) => (l ? '  ' + l : l)), '}'];
+  const lines = [
+    ...propLines(
+      props,
+      body.some((line) => line.trim()),
+    ),
+    ...body,
+  ];
+  return [head.join(' '), ...lines.map((line) => (line ? '  ' + line : line)), '}'];
 }
 
 const TITLE = /^title\b(?!\s*(?:[-=.~<>&|[({]|:::))\s*:?\s*(.*)$/;
@@ -201,9 +217,9 @@ const CSS_MAP: Record<string, string> = table({
   fill: 'fill',
   stroke: 'stroke',
   // yuhwa's `color` is the palette colour; Mermaid's `color` is the text
-  color: 'text',
+  color: 'text-color',
   'stroke-width': 'stroke-width',
-  'stroke-dasharray': 'border-style',
+  'stroke-dasharray': 'style',
   'font-weight': 'font-weight',
   'font-size': 'font-size',
   rx: 'radius',
@@ -225,7 +241,7 @@ export function cssProps(css: string, warn: (m: string) => void): string {
       warn(`style "${k}" is not supported and was skipped`);
       continue;
     }
-    if (prop === 'border-style') {
+    if (prop === 'style') {
       v = 'dashed';
     } else {
       v = v.replace(/px$/, '');

@@ -1,6 +1,6 @@
 /** Wardley map bodies: the OWM / Mermaid wardley-beta statements read into a map. */
 import type { Props } from '../../plugin.ts';
-import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
+import { splitTrailingProps, unquote } from '../../plugin.ts';
 import { partId } from '../shared.ts';
 
 export const DECORATORS = ['build', 'buy', 'outsource', 'market', 'inertia'] as const;
@@ -36,7 +36,7 @@ export interface WLink {
 
 export interface Pipeline {
   parent: string;
-  /** the span along evolution, when written as `pipeline Name [lo, hi]` */
+  /** the span along evolution, when written as `pipeline Name lo..hi` */
   span?: [number, number];
   line: number;
 }
@@ -100,29 +100,42 @@ export const STAGES: Wardley['stages'] = [
 
 // matched against the trimmed line; `d` gives the group spans that edits replace
 const NUM = String.raw`-?\d*\.?\d+`;
-const COORD = String.raw`\[\s*(${NUM})\s*,\s*(${NUM})\s*\]`;
+/** ` at visibility evolution`: two groups */
+const AT = String.raw`\s+at\s+(${NUM})(?:\s*,\s*|\s+)(${NUM})`;
 const NAME = String.raw`("[^"]*"|[^"[\]]+?)`;
 export const NODE_RE: RegExp = new RegExp(
-  String.raw`^(anchor|component|market|submap|ecosystem)\s+${NAME}\s*${COORD}\s*(.*)$`,
+  String.raw`^(anchor|component|market|submap|ecosystem)\s+${NAME}${AT}\s*(.*)$`,
   'id',
 );
-export const CHILD_RE: RegExp = new RegExp(String.raw`^component\s+${NAME}\s*\[\s*(${NUM})\s*\]\s*(.*)$`, 'id');
+// one number only: a second one makes it a component of its own
+export const CHILD_RE: RegExp = new RegExp(
+  String.raw`^component\s+${NAME}\s+at\s+(${NUM})(?![\d.]|\s*,?\s*-?\.?\d)\s*(.*)$`,
+  'id',
+);
 export const PIPELINE_RE: RegExp = new RegExp(
-  String.raw`^pipeline\s+${NAME}\s*(?:\[\s*(${NUM})\s*,\s*(${NUM})\s*\])?\s*\{?\s*$`,
+  String.raw`^pipeline\s+${NAME}(?:\s+(${NUM})\s*\.\.\s*(${NUM}))?\s*$`,
   'id',
 );
-export const EVOLVE_RE: RegExp = new RegExp(String.raw`^evolve\s+${NAME}\s+(${NUM})\s*(?:label\s*${COORD})?\s*$`, 'id');
-export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+("[^"]*"|.+?)\s*${COORD}\s*$`, 'id');
-const ANNOTATIONS_RE = new RegExp(String.raw`^annotations\s*${COORD}\s*$`, 'i');
-export const ANNOTATION_RE: RegExp = /^annotation\s+(\d+)\s*,?\s*(\[.*\])\s*(.*)$/di;
-export const FORCE_RE: RegExp = new RegExp(
-  String.raw`^(accelerator|deaccelerator)\s+("[^"]*"|.+?)\s*${COORD}\s*$`,
-  'id',
+export const EVOLVE_RE: RegExp = new RegExp(String.raw`^evolve\s+${NAME}\s+to\s+(${NUM})\s*$`, 'id');
+export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+("[^"]*"|.+?)${AT}\s*$`, 'id');
+const ANNOTATIONS_RE = new RegExp(String.raw`^annotations${AT}\s*$`, 'i');
+const PAIR = String.raw`${NUM}\s+${NUM}`;
+/** a label offset: `x y` */
+const OFFSET_RE = new RegExp(String.raw`^(${NUM})\s+(${NUM})$`);
+/** each `x y` pair of an annotation's places */
+const PAIR_ALL_RE = new RegExp(String.raw`(${NUM})\s+(${NUM})`, 'g');
+export const ANNOTATION_RE: RegExp = new RegExp(
+  String.raw`^annotation\s+(\d+)\s+at\s+(${PAIR}(?:\s*,\s*${PAIR})*)\s*:\s*(.*)$`,
+  'di',
 );
+export const FORCE_RE: RegExp = new RegExp(String.raw`^(accelerator|deaccelerator)\s+("[^"]*"|.+?)${AT}\s*$`, 'id');
 const EVOLUTION_RE = /^evolution\s+(.+)$/i;
 export const LINK_RE: RegExp =
-  /^("[^"]*"|.+?)\s*(-\.->|-->|->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)\s*(?:;\s*(.*))?$/d;
-const LABEL_RE = new RegExp(String.raw`label\s*${COORD}`, 'i');
+  /^("[^"]*"|.+?)\s*(->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)(\s*\[\s*dashed\s*\])?\s*(?::\s*(.*))?$/d;
+
+/** the props a component's trailing `[ ]` takes: decorators, a colour and the label offset */
+export const nodeProps = (p: Props): boolean =>
+  Object.keys(p).every((k) => k === 'color' || k === 'label' || (DECORATORS as readonly string[]).includes(k));
 
 /** a coordinate from 0 to 1; outside that it is clamped with a warning */
 function unit(v: number, what: string, i: number, warn: (i: number, msg: string) => void): number {
@@ -203,27 +216,33 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     w.nodes.push({ ...n, id: partId(n.name, ids, `c${w.nodes.length + 1}`, /^c\d+$/) });
   };
 
-  /** decorators, `label [x, y]` and a colour after the coordinates */
+  /** the trailing `[build, #f59e0b, label: 10 -5]` after the place */
   const tail = (rest: string, i: number) => {
-    const [core, props] = splitTrailingProps(rest.trim(), onlyColor);
-    let s = core;
-    const lm = s.match(LABEL_RE);
-    const label = lm ? { x: Number(lm[1]), y: Number(lm[2]) } : undefined;
-    s = s.replace(LABEL_RE, '');
+    const [core, props] = splitTrailingProps(rest.trim());
+    if (core) {
+      warn(i, `wardley: cannot read "${core}" after the place (write props in [ ], e.g. [build, #f59e0b])`);
+    }
     const decorators: Decorator[] = [];
-    for (const m of s.matchAll(/\(\s*([\w-]+)\s*\)/g)) {
-      const d = m[1].toLowerCase() as Decorator;
+    let label: { x: number; y: number } | undefined;
+    let tone: string | undefined;
+    for (const [key, value] of Object.entries(props)) {
+      const d = key.toLowerCase() as Decorator;
       if (DECORATORS.includes(d)) {
         decorators.push(d);
+      } else if (key === 'color') {
+        tone = value;
+      } else if (key === 'label') {
+        const m = value.match(OFFSET_RE);
+        if (m) {
+          label = { x: Number(m[1]), y: Number(m[2]) };
+        } else {
+          warn(i, `wardley: label takes an offset in px, e.g. [label: 10 -5], not "${value}"`);
+        }
       } else {
-        warn(i, `wardley: unknown decorator "(${m[1]})" (use ${DECORATORS.map((x) => `(${x})`).join(', ')})`);
+        warn(i, `wardley: unknown prop "${key}" (use ${DECORATORS.join(', ')}, a colour or label: x y)`);
       }
     }
-    s = s.replace(/\(\s*[\w-]+\s*\)/g, '').trim();
-    if (s) {
-      warn(i, `wardley: cannot read "${s}" after the coordinates`);
-    }
-    return { label, decorators, tone: props.color };
+    return { label, decorators, tone };
   };
 
   body.forEach((raw, i) => {
@@ -297,12 +316,12 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
       return;
     }
     if ((m = line.match(ANNOTATION_RE))) {
-      const at = [...m[2].matchAll(new RegExp(COORD, 'g'))].map(
+      const at = [...m[2].matchAll(PAIR_ALL_RE)].map(
         (c) =>
           [unit(Number(c[1]), 'visibility', i, warn), unit(Number(c[2]), 'evolution', i, warn)] as [number, number],
       );
       if (!at.length) {
-        warn(i, `wardley: annotation ${m[1]} needs a place, e.g. "annotation ${m[1]},[0.5, 0.5] text"`);
+        warn(i, `wardley: annotation ${m[1]} needs a place, e.g. "annotation ${m[1]} at 0.5 0.5: text"`);
         return;
       }
       w.annotations.push({ n: m[1], at, text: unquote(m[3]), line: i });
@@ -334,16 +353,16 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
       w.links.push({
         from: unquote(m[1]),
         to: unquote(m[4]),
-        dashed: op === '-.->',
+        dashed: m[5] !== undefined,
         arrow: op === '+<>' ? 'both' : op === '+<' ? 'from' : op.startsWith('+') ? 'to' : 'none',
-        label: m[3] ?? (m[5] ? unquote(m[5]) : undefined),
+        label: m[3] ?? (m[6] ? unquote(m[6]) : undefined),
         line: i,
       });
       return;
     }
     warn(
       i,
-      `wardley: cannot read "${line}" (expected "component Name [visibility, evolution]", "A -> B", "evolve Name 0.8" or "note text [v, e]")`,
+      `wardley: cannot read "${line}" (expected "component Name at visibility evolution", "A -> B", "evolve Name to 0.8" or "note text at v e")`,
     );
   });
 

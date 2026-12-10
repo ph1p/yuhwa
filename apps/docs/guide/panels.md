@@ -13,10 +13,12 @@ A panel is a block with a kind, an id, an optional title and props:
 title: Sign in
 subtitle: the flow and the conversation behind it
 
-web "Web" [blue] -> api "API" [blue] -> db "Postgres" [cylinder, amber]
+web "Web" [#3b82f6] -> api "API" [#3b82f6] -> db "Postgres" [cylinder, #f59e0b]
 
-sequence login "Sign in" [numbered] {
-  actor user "Customer" [purple]
+sequence login "Sign in" {
+  numbered: true
+
+  actor user "Customer" [#8b5cf6]
   participant web, api, db
   user -> web: open /login
   web -> api: POST /login
@@ -49,24 +51,33 @@ A file without nodes is fine. It is then just its panels:
 ```yuhwa
 panels: grid
 
-chart traffic "Traffic by region" [type: donut, unit: %] {
+chart traffic "Traffic by region" {
+  type: donut
+  unit: %
+
   EU: 46
   US: 31
   APAC: 23
 }
-chart latency "Latency p95" [unit: ms] {
+chart latency "Latency p95" {
+  unit: ms
+
   checkout: 120
-  search [green]: 48
+  search [#10b981]: 48
   login: 80
 }
-chart deploys "Deploys" [type: column] {
+chart deploys "Deploys" {
+  type: column
+
   Mon: 4
   Tue: 7
   Wed: 3
   Thu: 9
   Fri: 2
 }
-chart users "Users" [type: line] {
+chart users "Users" {
+  type: line
+
   Jan: 120
   Feb: 180
   Mar: 160
@@ -80,14 +91,16 @@ An edge may name a panel id instead of a node. It runs from or to the
 panel's border, like an edge between nodes:
 
 ```yuhwa
-api "API" [blue]
+api "API" [#3b82f6]
 api -> plan: schedules
 
 timeline plan "Plan" {
   2024: beta
   2025: launch
 }
-chart sales "Sales" [type: column] {
+chart sales "Sales" {
+  type: column
+
   Q1: 4
   Q2: 7
 }
@@ -103,45 +116,55 @@ Panels are placed after the graph, so these edges do not move them. Set
 
 Every panel takes these props for its box, next to its own:
 
-| prop                   | result                                                       |
-| ---------------------- | ------------------------------------------------------------ |
-| `color: teal`          | tints the box, the border and the title                      |
-| `theme: midnight`      | draws this panel in another theme                            |
-| `background: #0f172a`  | box fill (`none` for no fill)                                |
-| `border: orange`       | border colour, a width (`border: 2`) or `none`               |
-| `border-width: 2`      | border width                                                 |
-| `border-style: dashed` | `solid`, `dashed` or `dotted`                                |
-| `radius: 4`            | corner radius                                                |
-| `shadow`               | a drop shadow                                                |
-| `frame: false`         | no box at all                                                |
-| `width: 480`           | the smallest frame width; wider frames stretch their content |
-| `height: 300`          | the smallest frame height                                    |
-| `edge-color: slate`    | colour of the panel's lines: sequence messages, Gantt arrows |
-| `edge-width: 2`        | width of those lines                                         |
-| `text: indigo`         | title colour                                                 |
-| `font-size: 16`        | base font size: the title and all text inside scale with it  |
-| `font-weight: 800`     | title weight                                                 |
-| `italic`               | italic title                                                 |
+| prop                  | result                                                       |
+| --------------------- | ------------------------------------------------------------ |
+| `color: teal`         | tints the box, the border and the title                      |
+| `theme: midnight`     | draws this panel in another theme                            |
+| `background: #0f172a` | box fill (`none` for no fill)                                |
+| `stroke: orange`      | border colour, or `none`                                     |
+| `stroke-width: 2`     | border width                                                 |
+| `style: dashed`       | `solid`, `dashed` or `dotted`                                |
+| `radius: 4`           | corner radius                                                |
+| `shadow`              | a drop shadow                                                |
+| `frame: true`         | the default box; `false` drops it even when styled           |
+| `width: 480`          | the smallest frame width; wider frames stretch their content |
+| `height: 300`         | the smallest frame height                                    |
+| `edge-color: #64748b` | colour of the panel's lines: sequence messages, Gantt arrows |
+| `edge-width: 2`       | width of those lines                                         |
+| `text-color: indigo`  | title colour                                                 |
+| `font-size: 16`       | base font size: the title and all text inside scale with it  |
+| `font-weight: 800`    | title weight                                                 |
+| `italic`              | italic title                                                 |
 
 ```yuhwa
 panels: row
 
-chart night "Night shift" [theme: midnight, shadow] {
+chart night "Night shift" {
+  theme: midnight
+  shadow: true
+
   api: 42
   jobs: 18
 }
-chart draft "Draft numbers" [background: lightyellow, border: orange, border-style: dashed, radius: 4] {
+chart draft "Draft numbers" {
+  background: lightyellow
+  stroke: #f97316
+  style: dashed
+  radius: 4
+
   api: 30
   jobs: 12
 }
 ```
 
-Every panel takes `color` to colour its box and `frame: false` to drop it.
-Parts take a colour too: a timeline event (`Q2 [green]: Launch`), a chart item
+A panel sits on the page with no box. `frame: true` draws the default box;
+`color`, `background`, `stroke`, `shadow` or a panel `theme` draw it too,
+styled. `frame: false` drops it again.
+Parts take a colour too: a timeline event (`Q2 [#10b981]: Launch`), a chart item
 (`"Search" [teal]: 48`), a sequence participant, message or note, and a git
-branch or commit (`[pink]`). Any colour may be a palette name, `#hex`, `rgb()`, `hsl()` or a CSS name.
+branch or commit (`[pink]`). Any colour may be a colour name, `#hex`, `rgb()`, `hsl()` or a CSS name.
 On timeline, chart, gantt and quadrant lines the bracket may also end the
-line: `Q2: Launch [green]`, `"Search": 48 [teal]`. A bracket at the end of
+line: `Q2: Launch [#10b981]`, `"Search": 48 [#14b8a6]`. A bracket at the end of
 free text counts only when it is a colour, so `Q2: Launch [beta]` keeps its
 text. The editor keeps a colour where you wrote it. The
 [visual editor](./editor#styling) lists every part of a selected panel with a
@@ -160,8 +183,8 @@ exports them, see [settings across files](#settings-across-files).
 
 ```yuhwa no-render
 // shared/services.yu
-.svc [blue]
-.store [amber, cylinder]
+.svc [#3b82f6]
+.store [#f59e0b, cylinder]
 
 web "Web" .svc
   sub: Next.js
@@ -174,7 +197,7 @@ import "./shared/services.yu"
 title: Checkout
 direction: right
 
-api [purple]   // restyle an imported node
+api [#8b5cf6]   // restyle an imported node
 web -> api
 api -> db: SQL
 ```
@@ -204,9 +227,9 @@ everything is importable.
 
 ```yuhwa no-render
 // shared/styles.yu
-.svc [blue]
-.store [amber, cylinder]
-.internal [red]           // private: not in the export list
+.svc [#3b82f6]
+.store [#f59e0b, cylinder]
+.internal [#f43f5e]           // private: not in the export list
 
 export .svc, .store
 ```
@@ -227,9 +250,9 @@ For a large deck, keep one kit file with the shared look and building blocks:
 
 ```yuhwa no-render
 // kit.yu
-export $brand: violet
+export $brand: #8b5cf6
 export .svc [color: $brand, rounded]
-export .store [amber, cylinder]
+export .store [#f59e0b, cylinder]
 
 export def service(id, label) {
   $id "$label" .svc
@@ -251,8 +274,8 @@ An importer takes everything that is exported, or names what it wants:
 
 ```yuhwa no-render
 import "./shared/styles.yu"                        // .svc and .store
-import { orders, payments as billing } from "./services.yu"
-import { .svc as .service } from "./shared/styles.yu"
+import orders, payments as billing from "./services.yu"
+import .svc as .service from "./shared/styles.yu"
 ```
 
 - Classes carry their leading dot: `.svc`. Variables carry their `$`:
@@ -280,7 +303,7 @@ To share a setting, export it:
 // kit.yu
 export theme: midnight
 export curve: orthogonal
-export .svc [blue, rounded]
+export .svc [#3b82f6, rounded]
 ```
 
 ```yuhwa no-render
@@ -297,7 +320,7 @@ theme: paper                   // its own setting wins over the import
 ```
 
 - A plain `import` takes every exported setting. A selective import takes the
-  ones it names: `import { theme, .svc } from "./kit.yu"`. A setting keeps
+  ones it names: `import theme, .svc from "./kit.yu"`. A setting keeps
   its name, so `as` is an error.
 - The importing file's own setting always wins.
 - An exported setting does not close the file: without other `export` lines,
@@ -324,14 +347,16 @@ web -> api
 api -> db: SQL
 
 git branches "Branches" {
-  commit "v1" [tag: v1.0]
+  commit v1 [tag: v1.0]
   branch checkout-v2
-  commit "new cart"
+  commit new cart
   checkout main
   merge checkout-v2 [tag: v2.0]
 }
 
-chart errors "Errors after deploy" [type: line] {
+chart errors "Errors after deploy" {
+  type: line
+
   Mon: 12
   Tue: 4
   Wed: 2

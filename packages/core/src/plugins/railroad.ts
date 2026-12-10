@@ -29,7 +29,7 @@ export interface Railroad {
 
 const NOTATIONS: Notation[] = ['ebnf', 'abnf', 'peg'];
 
-/** a colour option as box colours: a palette name or any CSS colour */
+/** a colour option as box colours: a colour name or any CSS colour */
 function tone(T: Theme, c: string | undefined, fallback: Tone): Tone {
   return (c && T.tone(c)) || fallback;
 }

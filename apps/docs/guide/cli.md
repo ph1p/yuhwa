@@ -70,7 +70,8 @@ yuhwa render -e $'a -> b\nb -> c' > diagram.svg
 
 Writes the SVG to stdout unless `-o` is given. `--theme` overrides the
 `theme:` setting. It takes a theme name or a
-[theme file](./themes#theme-files): `--theme ./brand.yu`.
+[theme file](./themes#theme-files): `--theme ./brand.yu`. A [theme pair](./themes#dark-mode),
+`--theme 'sepia, ocean'`, gives one SVG that follows dark mode; `--scheme light` or `--scheme dark` draws one side only.
 
 Instead of a file, give the source itself with `-e` (or `--source`). An
 argument that names no file but reads as source (an arrow, a `--` edge or a
@@ -354,5 +355,5 @@ zoom viewer instead: the hosted one, or `/yuhwa/view/…` on your server with
 ```sh
 yuhwa guide    # the language reference, written for AI agents (alias: llms)
 yuhwa themes            # list the themes, the kit's own included
-yuhwa themes midnight   # midnight as a theme block with every key, to copy and change
+yuhwa themes midnight   # midnight as a theme with every key, to copy and change
 ```

@@ -1,6 +1,6 @@
 /** The treeview body: entries, their props and `match` rules, read into a tree. */
 import type { Props } from '../../plugin.ts';
-import { isSafeCss, parseProps } from '../../plugin.ts';
+import { isSafeCss, parseProps, quote, unquote } from '../../plugin.ts';
 import { indentTree } from '../shared.ts';
 import { compileGlob, type Glob } from './glob.ts';
 
@@ -90,8 +90,9 @@ const BULLET = /^[-*+]\s+/;
 // `name [props]` at the end of the line: a lone `[id]` is a Next.js folder, not props.
 // No `[` inside, so a line of unclosed `[`s stays linear
 const TRAILING_PROPS = /\s\[([^[\]]*)\]\s*$/;
-// single blanks only: callers trim, and `\s+#` is quadratic on long blank runs
-const NOTE = /:\s|\s#\s|:$/;
+const NOTE = /:\s|:$/;
+// a quoted name, for one that holds `: ` or ends in brackets
+const QUOTED = /^"(?:[^"\\]|\\.)*"/;
 const TREE_SUMMARY = /^\d+ director(?:y|ies)(?:, \d+ files?)?$/;
 const MATCH = /^match\s+(\S+)\s+\[([^\]]*)\]\s*$/;
 export const ELLIPSIS: RegExp = /^(?:\.{3}|…)$/;
@@ -108,9 +109,14 @@ interface Rule {
   hits: number;
 }
 
-/** `s` with every closed `[...]` blanked out, so a `: ` inside props is not a note */
+/** `s` with a leading quoted name and every closed `[...]` blanked out, so a `: ` inside them is not a note */
 function outsideBrackets(s: string): string {
-  return s.replace(/\[[^[\]]*\]/g, (m) => 'x'.repeat(m.length));
+  return s.replace(QUOTED, (m) => 'x'.repeat(m.length)).replace(/\[[^[\]]*\]/g, (m) => 'x'.repeat(m.length));
+}
+
+/** a name as an entry line writes it: quoted when it would read back as a note, props, a comment or a rule */
+export function entryName(text: string): string {
+  return /^["'#]|^match\s|:\s|:$|\[[^[\]]*\]$|^\s|\s$/.test(text) ? quote(text) : text;
 }
 
 export const bare = (text: string): string => text.replace(/\/$/, '');
@@ -172,6 +178,7 @@ export function parseTreeview(body: string[], _props: unknown, warn: (i: number,
 
     let props: Props = {};
     let propSpan: [number, number] | undefined;
+    const quotedName = rest.match(QUOTED)?.[0];
     const pm = rest.match(TRAILING_PROPS);
     if (pm) {
       props = parseProps(pm[1]);
@@ -193,7 +200,7 @@ export function parseTreeview(body: string[], _props: unknown, warn: (i: number,
     }
     checkProps(props, (m) => warn(i, m));
     const node: TreeEntry = {
-      text: rest,
+      text: quotedName && rest === quotedName ? unquote(rest) : rest,
       collapsed: false,
       highlight: false,
       dim: false,

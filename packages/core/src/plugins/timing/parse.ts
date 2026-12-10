@@ -74,7 +74,7 @@ export const TICKS = ['show', 'hide'] as const;
 export const WAVE_CHARS = 'pnPN01lhxz=23456789.|';
 
 const LANE_RE = /^("[^"]*"|[^:[\]"]+?)\s*(?:\[([^\]]*)\])?\s*:\s*(.*)$/;
-const MARKER_RE = /^marker\s+(-?\d+(?:\.\d+)?)\s*(.*)$/i;
+const MARKER_RE = /^marker\s+(-?\d+(?:\.\d+)?)\s*(?::\s*(.*))?$/i;
 const SEP_RE = /^-{3,}$/;
 
 /** a wave split into pieces; unknown characters go to `bad` and repeat the previous state */
@@ -186,12 +186,18 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
       if (at < 0) {
         return warn(i, `timing: marker ${mk[1]} is before the first step`);
       }
-      markers.push({ id: `m${markers.length + 1}`, at, label: unquote(mk[2].trim()), tone: tail.color, line: i });
+      markers.push({
+        id: `m${markers.length + 1}`,
+        at,
+        label: unquote((mk[2] ?? '').trim()),
+        tone: tail.color,
+        line: i,
+      });
       return;
     }
     const m = line.match(LANE_RE);
     if (!m) {
-      return warn(i, `timing: cannot read "${line}" (expected "name: wave", "---" or "marker 3 \\"label\\"")`);
+      return warn(i, `timing: cannot read "${line}" (expected "name: wave", "---" or "marker 3: label")`);
     }
     const name = unquote(m[1].trim());
     const rest = m[3].match(/^(\S*)(?:\s+\|\s*(.*))?$/);

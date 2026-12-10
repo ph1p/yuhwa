@@ -61,10 +61,10 @@ test('ishikawa: renders end to end', () => {
 
 test('ishikawa: direction and colour options', () => {
   const right = render(SRC);
-  const left = render(SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: left, colors: mono] {'));
+  const left = render(SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: left\n  colors: mono'));
   assert.deepEqual(left.diagnostics, []);
   assert.notEqual(left.svg, right.svg);
-  const bad = parse(SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: up] {'));
+  const bad = parse(SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: up'));
   assert.ok(bad.diagnostics.length > 0);
 });
 
@@ -229,11 +229,11 @@ test('ishikawa: a category handle adds room before its bone', () => {
       ['environment', 'x'],
     ],
   );
-  const moved = render(SRC + 'layout {\n  why:equipment 40\n}\n').layout.panels[0];
+  const moved = render(SRC + 'layout {\n  why equipment by 40\n}\n').layout.panels[0];
   assert.ok(Math.abs(moved.handles[1].x - plain.handles[1].x - 40) < 0.01);
   // head on the left: room grows toward the left
-  const left = SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: left] {');
+  const left = SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: left');
   const l0 = render(left).layout.panels[0];
-  const l1 = render(left + 'layout {\n  why:equipment -40\n}\n').layout.panels[0];
+  const l1 = render(left + 'layout {\n  why equipment by -40\n}\n').layout.panels[0];
   assert.ok(Math.abs(l0.handles[1].x - l1.handles[1].x - 40) < 0.01);
 });

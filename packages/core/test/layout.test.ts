@@ -207,7 +207,7 @@ test('align props line up nodes and group members', () => {
 
 test('align lines up nodes across ranks on their centre or one edge', () => {
   const src = 'direction: down\nweb -> cdn\nweb -> api -> queue -> worker -> db\nadmin -> api\napi -> db\n';
-  const L = layout(parse(`${src}layout {\n  align web api db\n  align left queue worker\n}\n`));
+  const L = layout(parse(`${src}layout {\n  align: web, api, db\n  align left: queue, worker\n}\n`));
   const n = (id: string) => L.nodes.get(id)!;
   const mid = (id: string) => n(id).x + n(id).w / 2;
   // coordinates are rounded to whole pixels
@@ -219,7 +219,7 @@ test('align lines up nodes across ranks on their centre or one edge', () => {
 test('align moves whole groups and keeps their insides', () => {
   const src =
     'direction: down\ngroup edge "Edge" {\n  dns -> lb\n}\ngroup app "App" {\n  api -> auth\n  api -> billing\n}\n' +
-    'lb -> api\ncron -> billing\nlayout {\n  align left edge app\n}\n';
+    'lb -> api\ncron -> billing\nlayout {\n  align left: edge, app\n}\n';
   const L = layout(parse(src));
   const g = (id: string) => L.groups.find((x) => x.id === id)!;
   assert.equal(g('edge').x, g('app').x);
@@ -228,7 +228,7 @@ test('align moves whole groups and keeps their insides', () => {
 
 test('align top or bottom in a down diagram puts nodes in one rank', () => {
   const L = layout(
-    parse('direction: down\na -> b\na -> c -> d\nx [shape: cylinder]\nlayout {\n  align bottom b d x\n}\n'),
+    parse('direction: down\na -> b\na -> c -> d\nx [shape: cylinder]\nlayout {\n  align bottom: b, d, x\n}\n'),
   );
   const bottom = (id: string) => L.nodes.get(id)!.y + L.nodes.get(id)!.h;
   assert.equal(bottom('b'), bottom('d'));

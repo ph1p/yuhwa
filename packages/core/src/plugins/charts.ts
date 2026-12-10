@@ -1,11 +1,11 @@
 /**
  * Chart rows for card bodies.
  *
- *   bars: 3 5 4 8 6               small bar chart
- *   bars green: 3 5 4 8 6         … in a colour
- *   spark: 3 5 4 8 6              sparkline with a soft area
+ *   bars: 3, 5, 4, 8, 6           small bar chart
+ *   bars [green]: 3, 5, 4, 8, 6   … in a colour
+ *   spark: 3, 5, 4, 8, 6          sparkline with a soft area
  *   progress: 72% Disk            labelled progress bar
- *   progress amber: 9/12 Tasks    fractions work too
+ *   progress [amber]: 9/12 Tasks  fractions work too
  *   stat: 99.9% uptime | 42ms p95 KPI columns (value, then label)
  */
 import type { YuhwaPlugin, RowKind, RowPaint, Seg } from '../plugin.ts';
@@ -34,8 +34,9 @@ function extent(values: number[]): [number, number] {
 
 const toneOf = (c: string | undefined, ctx: RowPaint) => inkColor(c, ctx.theme, ctx.theme.accent);
 
-/** `name [color]: rest`: a palette name, `#hex`, `rgb(…)`, `hsl(…)` or CSS name */
-const head = (name: string, line: string) => line.match(new RegExp(`^${name}(?:\\s+(${COLOR_TOKEN}))?:\\s*(.*)$`));
+/** `name [color]: rest`: a colour name, `#hex`, `rgb(…)`, `hsl(…)` or CSS name in `[ ]` */
+const head = (name: string, line: string) =>
+  line.match(new RegExp(`^${name}(?:\\s*\\[\\s*(${COLOR_TOKEN})\\s*\\])?:\\s*(.*)$`));
 
 // ---- bars ---------------------------------------------------------------------
 
@@ -47,7 +48,7 @@ interface BarsRow {
 
 const bars: RowKind<BarsRow> = {
   kind: 'bars',
-  syntax: 'bars [color]: 3 5 4 8 6',
+  syntax: 'bars [color]: 3, 5, 4, 8, 6',
   parse(line) {
     const m = head('bars', line);
     return m ? { kind: 'bars', values: nums(m[2]), color: m[1] } : null;
@@ -78,7 +79,7 @@ interface SparkRow {
 
 const spark: RowKind<SparkRow> = {
   kind: 'spark',
-  syntax: 'spark [color]: 3 5 4 8 6',
+  syntax: 'spark [color]: 3, 5, 4, 8, 6',
   parse(line) {
     const m = head('spark', line);
     return m ? { kind: 'spark', values: nums(m[2]), color: m[1] } : null;

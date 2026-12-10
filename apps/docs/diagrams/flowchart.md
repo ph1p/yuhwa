@@ -7,10 +7,10 @@ decides where it goes.
 ```yuhwa
 direction: down
 
-start "Start" [pill, green] -> form "Fill in form" -> valid "Valid?" [diamond, amber]
+start "Start" [pill, #10b981] -> form "Fill in form" -> valid "Valid?" [diamond, #f59e0b]
 valid -> save "Save order": yes
 valid -> form: no [dashed, constraint: false]
-save -> mail "Send receipt" [document] -> done "Done" [pill, green]
+save -> mail "Send receipt" [document] -> done "Done" [pill, #10b981]
 ```
 
 This page is a tour with examples. [Syntax](../guide/syntax) is the full
@@ -29,8 +29,8 @@ web -> api -> db
 Labels go in quotes, edge labels after a colon, props in brackets:
 
 ```yuhwa
-web "Storefront" [blue] -> api "Orders API" [blue]: place order
-api -> db "Postgres" [cylinder, amber]: SQL
+web "Storefront" [#3b82f6] -> api "Orders API" [#3b82f6]: place order
+api -> db "Postgres" [cylinder, #f59e0b]: SQL
 api -> cache "Redis" [cylinder]: read-through [dashed]
 ```
 
@@ -42,7 +42,7 @@ api -> cache "Redis" [cylinder]: read-through [dashed]
 ```yuhwa
 direction: down
 
-idea "Idea" -> spec "Spec" -> build "Build" -> ship "Ship" [green]
+idea "Idea" -> spec "Spec" -> build "Build" -> ship "Ship" [#10b981]
 ```
 
 ## Shapes
@@ -53,7 +53,7 @@ A shape name works as a flag: `[diamond]` is short for `[shape: diamond]`.
 ```yuhwa
 rounded "rounded" -- box "box" [box] -- pill "pill" [pill] -- circle "circle" [circle]
 ellipse "ellipse" [ellipse] -- diamond "diamond" [diamond] -- hexagon "hexagon" [hexagon] -- cylinder "cylinder" [cylinder]
-para "parallelogram" [parallelogram] -- document "document" [document] -- note "note" [note] -- text "text" [text]
+para "parallelogram" [parallelogram] -- document "document" [document] -- note "note" [note] -- plain "plain" [plain]
 ```
 
 Aliases cover the names other tools use: `rect`, `stadium`, `decision`,
@@ -61,14 +61,18 @@ Aliases cover the names other tools use: `rect`, `stadium`, `decision`,
 
 ## Arrows
 
-| arrow      | line   | heads        |
-| ---------- | ------ | ------------ |
-| `->`       | solid  | at the end   |
-| `-->`      | dashed | at the end   |
-| `..>`      | dotted | at the end   |
-| `=>` `==>` | thick  | at the end   |
-| `<->`      | solid  | at both ends |
-| `--` `-`   | solid  | none         |
+| arrow  | line   | heads        |
+| ------ | ------ | ------------ |
+| `->`   | solid  | at the end   |
+| `-->`  | dashed | at the end   |
+| `..>`  | dotted | at the end   |
+| `=>`   | thick  | at the end   |
+| `<->`  | solid  | at both ends |
+| `<-->` | dashed | at both ends |
+| `<..>` | dotted | at both ends |
+| `<=>`  | thick  | at both ends |
+| `--`   | solid  | none         |
+| `==`   | thick  | none         |
 
 ```yuhwa
 a "A" -> b "B": calls
@@ -92,17 +96,17 @@ A group draws a box around its nodes. Groups nest.
 title: Shop
 direction: right
 
-user "Customer" [circle, purple]
+user "Customer" [circle, #8b5cf6]
 
 group edge "Edge" [dashed] {
   cdn "CDN"
 }
-group app "App" [blue] {
+group app "App" [#3b82f6] {
   web "Web"
   api "API"
   worker "Worker"
 }
-group data "Data" [amber] {
+group data "Data" [#f59e0b] {
   db "Postgres" [cylinder]
   queue "Queue" [pill]
 }
@@ -128,7 +132,7 @@ shop "Shop" [frame: browser shop.example.com] {
   **Cart** || 3 items
   ---
   progress: 2/3 checkout
-  spark: 3 5 4 8 7 9
+  spark: 3, 5, 4, 8, 7, 9
 }
 cli "Deploy" [frame: terminal ~/shop] {
   yuhwa render shop.yu
@@ -149,8 +153,8 @@ title: Order states
 
 new "New" [pill] -> paid "Paid" [pill]: pay
 paid -> shipped "Shipped" [pill]: ship
-shipped -> done "Delivered" [pill, green]: deliver
-new, paid -> cancelled "Cancelled" [pill, red]: cancel [dashed]
+shipped -> done "Delivered" [pill, #10b981]: deliver
+new, paid -> cancelled "Cancelled" [pill, #f43f5e]: cancel [dashed]
 shipped -> paid: return [dotted, constraint: false]
 ```
 
@@ -161,9 +165,9 @@ direction: down
 theme: pastel
 
 q1 "Is it broken?" [diamond] -> q2 "Did you touch it?" [diamond]: yes
-q1 -> ok "Leave it" [pill, green]: no
-q2 -> fix "Fix it" [pill, amber]: yes
-q2 -> log "Read the logs" [pill, blue]: no
+q1 -> ok "Leave it" [pill, #10b981]: no
+q2 -> fix "Fix it" [pill, #f59e0b]: yes
+q2 -> log "Read the logs" [pill, #3b82f6]: no
 ```
 
 ### Data model

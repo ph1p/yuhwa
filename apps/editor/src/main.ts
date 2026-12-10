@@ -12,6 +12,8 @@ import {
   removeElement,
   SETTING_VALUES,
   themeNames,
+  themePair,
+  DEFAULT_PAIR,
   themeSource,
   nearestKit,
   joinPath,
@@ -64,7 +66,7 @@ Object.assign(app, { rebuild, commit, commitLayout, deleteSelection, addNodeAt }
 const SAMPLE = `title: Hello yuhwa
 direction: right
 
-.svc [blue]
+.svc [#3b82f6]
 
 user "You" [shape: circle, purple]
 
@@ -72,7 +74,7 @@ group app "Your app" {
   web "Web app" .svc [sub: "Next.js"]
   api "API" .svc
 }
-db "Database" [shape: cylinder, amber]
+db "Database" [shape: cylinder, #f59e0b]
 
 user -> web: visits
 web -> api
@@ -327,22 +329,32 @@ function showDiagnostics() {
   }
 }
 
+/** the theme select's options: the file's own themes join the built-in ones, after the default pair and the diagram's own pair */
+function themeOptions(): string[] {
+  const own = S.diagram.settings.theme;
+  const pairs = [DEFAULT_PAIR, ...(own && themePair(own).length === 2 ? [themePair(own).join(', ')] : [])];
+  return [...new Set([...pairs, ...themeNames(S.diagram.themes)])];
+}
+
 function syncToolbar() {
-  // the file's own `theme name { … }` definitions join the built-in ones
-  const names = themeNames(S.diagram.themes);
+  const names = themeOptions();
   if ([...themeSel.options].map((o) => o.value).join() !== [...names, CUSTOMIZE].join()) {
     // the last option copies the theme into the kit, to change it there
-    themeSel.replaceChildren(...names.map((t) => new Option(t, t)), new Option('Customize…', CUSTOMIZE));
+    themeSel.replaceChildren(
+      ...names.map((name) => new Option(name.replace(', ', ' / '), name)),
+      new Option('Customize…', CUSTOMIZE),
+    );
   }
   themeSel.value = shownTheme(names);
   dirSel.value = S.diagram.settings.direction || 'right';
   curveSel.value = S.diagram.settings.curve || 'smooth';
 }
 
-/** the theme select's value: the diagram's theme when the select knows it */
-function shownTheme(names = themeNames(S.diagram.themes)): string {
+/** the theme select's value: the diagram's theme (a pair written `a, b`) when the select knows it */
+function shownTheme(names = themeOptions()): string {
   const theme = S.diagram.settings.theme;
-  return names.includes(theme) ? theme : 'paper';
+  const written = theme && themePair(theme).join(', ');
+  return written && names.includes(written) ? written : 'paper';
 }
 
 // ---- inspector ----------------------------------------------------------------
@@ -888,7 +900,8 @@ templateSel.onchange = () => {
 themeSel.onchange = () => {
   if (themeSel.value === CUSTOMIZE) {
     themeSel.value = shownTheme();
-    return customizeTheme(themeSel.value);
+    // a pair copies its light theme: the dark one stays as it is
+    return customizeTheme(themePair(themeSel.value)[0]);
   }
   commit(
     setSetting(
@@ -902,8 +915,9 @@ themeSel.onchange = () => {
 /** what a new kit starts with: one of everything it can share */
 const KIT_STARTER = `// Every diagram in this folder and below shares what this file defines:
 // variables, classes, components, themes and settings.
-$brand: violet
-theme: auto [accent: $brand]
+$brand: #8b5cf6
+theme: paper, midnight
+accent: $brand
 
 .service [$brand, rounded]
 `;
@@ -913,9 +927,12 @@ function isKitFile(path: string): boolean {
   return path.split('/').pop() === KIT_FILE;
 }
 
-/** true when `text` defines `theme name { … }` or `theme name [ … ]` itself */
+/** true when `text` defines `theme name` itself: bare, with `extends`, `[ … ]` or the old `{ … }` */
 const definesTheme = (text: string, name: string) =>
-  new RegExp(`^\\s*(?:export\\s+)?theme\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[{[]`, 'm').test(text);
+  new RegExp(
+    `^\\s*(?:export\\s+)?theme\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s*[{[]|\\s+extends\\b|\\s*(?://.*)?$)`,
+    'm',
+  ).test(text);
 
 /** open the kit, making one next to the open file when there is none */
 function openKit(starter = KIT_STARTER): string {

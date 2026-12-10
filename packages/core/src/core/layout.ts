@@ -1,18 +1,8 @@
 import type { Align, Diagram, Direction, LaidEdge, LaidNode, LaidPanel, Layout, Point, Curve, Side } from './types.ts';
-import { bool, fontStack, getTheme, resolveColor, type Theme } from './theme.ts';
+import { diagramTheme, type ColorScheme, type Theme } from './theme.ts';
 import { approxMeasure, type Measure } from './measure.ts';
 import { normalizeShape, sizeForShape } from './shapes.ts';
-import {
-  edgeFont,
-  effectiveProps,
-  num,
-  size,
-  resolveNodeStyle,
-  withEdgeInk,
-  groupGap,
-  groupPadding,
-  groupPath,
-} from './style.ts';
+import { edgeFont, effectiveProps, num, size, resolveNodeStyle, groupGap, groupPadding, groupPath } from './style.ts';
 import { routeEdges, FORWARD, OPPOSITE, type EdgeEnd } from './route.ts';
 import { cardBlock } from './card.ts';
 import { lineHeight as linesHeight, richW } from './inline.ts';
@@ -59,42 +49,8 @@ export interface LayoutOptions {
   measureFor?: (theme: Theme) => Measure;
   /** override the theme named in the source */
   theme?: string;
-}
-
-/** Diagram-level settings that override the theme (background, font, grid, ...). */
-export function applySettings(base: Theme, s: Record<string, string>): Theme {
-  const t: Theme = Object.create(base);
-  const bg = resolveColor(s.background, base, base.dark ? 950 : 50);
-  if (bg) {
-    t.background = s.background === 'none' || s.background === 'transparent' ? 'none' : bg;
-    // label chips blend into the page when the theme used the page colour for them
-    if (base.edge.labelBg === base.background && t.background !== 'none') {
-      t.edge = { ...base.edge, labelBg: bg };
-    }
-  }
-  if (s.font) {
-    ({ font: t.font, mono: t.mono } = fontStack(s.font));
-  }
-  const accent = resolveColor(s.accent, base, base.dark ? 400 : 600);
-  if (accent) {
-    t.accent = accent;
-  }
-  if (s['font-size'] && Number.isFinite(parseFloat(s['font-size']))) {
-    t.fontSize = parseFloat(s['font-size']);
-  }
-  if (s.grid !== undefined) {
-    t.grid = !bool(s.grid, true)
-      ? null
-      : s.grid === 'true' || s.grid === 'on' || s.grid === 'yes' || s.grid === ''
-        ? (base.grid ?? (base.dark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.05)'))
-        : (resolveColor(s.grid, base, base.dark ? 800 : 200) ?? base.grid);
-  }
-  if (!bool(s.shadow, true)) {
-    t.shadow = null;
-  } else if (s.shadow !== undefined && !t.shadow) {
-    t.shadow = base.dark ? 'rgba(0,0,0,.5)' : 'rgba(15,23,42,.12)';
-  }
-  return withEdgeInk(t, s);
+  /** which side of a theme with a dark side to draw; light by default */
+  scheme?: ColorScheme;
 }
 
 /**
@@ -135,7 +91,7 @@ export function layout(d: Diagram, opts: LayoutOptions = {}): Layout {
 }
 
 function place(d: Diagram, opts: LayoutOptions): Layout {
-  const theme = applySettings(getTheme(opts.theme ?? d.settings.theme, d.themes), d.settings);
+  const theme = diagramTheme(d.settings, d.themes, opts.theme ?? d.settings.theme, opts.scheme);
   const measure = opts.measure ?? opts.measureFor?.(theme) ?? approxMeasure;
   const dir = (
     ['right', 'down', 'left', 'up'].includes(d.settings.direction) ? d.settings.direction : 'right'
@@ -182,7 +138,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
           italic: style.italic,
           body: n.body,
           mono: p.mono !== 'false',
-          frameless: shape === 'text',
+          frameless: shape === 'plain',
           fontSize: style.fontSize,
           weight: style.fontWeight,
           frame: p.frame,
@@ -234,7 +190,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
   for (const a of alignSets(d)) {
     (orderSides.includes(a.side) ? orderAligns : rankAligns).push(a);
   }
-  // `rank a b c` in the layout block: those nodes share a rank
+  // `rank: a, b, c` in the layout block: those nodes share a rank
   const sameRank = [...(d.layout.ranks ?? []), ...placed.same, ...rankAligns.filter((a) => !a.within).map((a) => a.ids)]
     .map((set) => set.filter((id) => nodes.has(id)))
     .filter((set) => set.length > 1);

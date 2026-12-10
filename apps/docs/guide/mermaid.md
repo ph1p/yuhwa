@@ -100,7 +100,7 @@ Flowchart details:
 
 Mermaid `style` and `classDef` colours pass through: `fill` and `stroke` keep
 their hex or `rgb()` value. Mermaid's `color` is the text colour, so it becomes
-`text`. yuhwa's own `color` prop sets the palette colour of a node.
+`text-color`. yuhwa's own `color` prop sets the palette colour of a node.
 
 ### What gives a warning
 
@@ -158,14 +158,14 @@ instead.
 
 | Mermaid                                                            | yuhwa                                                                                |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| styles repeat on every node, or need `classDef` plus `class` lines | `.svc [blue]` once, `.primary .svc [bold]` to extend                                 |
+| styles repeat on every node, or need `classDef` plus `class` lines | `.svc [#3b82f6]` once, `.primary extends .svc [bold]` to extend                      |
 | colours are CSS strings per diagram type                           | one palette everywhere: `[red]`, `[color: teal]`, or a hex, `rgb()` or `hsl()` value |
-| no variables                                                       | `$brand: violet`, then `color: $brand` anywhere                                      |
+| no variables                                                       | `$brand: #8b5cf6`, then `color: $brand` anywhere                                     |
 | no reuse of node patterns                                          | `def service(id, label) { … }`, then `service(cart, "Cart")`                         |
 | one file per diagram                                               | `import`, with `export` lists and `import { a as b }`                                |
 | one diagram type per block                                         | a graph and any number of panels (sequence, chart, git, gantt, …) in one file        |
 | positions cannot be fixed                                          | drag in the editor; positions land in a `layout { }` block                           |
-| a gantt task needs an id and a date format                         | `design "Design": 2024-01-01, 10d`, and the next task follows on its own             |
+| a gantt task needs an id and a date format                         | `design "Design": 10d from 2024-01-01`, and the next task follows on its own         |
 | kanban metadata is a YAML-like `@{ }` block                        | chips: `- Fix login [owner: ana, priority: high]`                                    |
 | a class or ER diagram is its own syntax                            | they are ordinary nodes, so classes, groups and themes apply                         |
 | errors stop the render                                             | warnings with line numbers and _did you mean_ hints; the rest still renders          |

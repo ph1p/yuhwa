@@ -13,7 +13,7 @@ canvas bmc "Coffee subscription" {
     - Sourcing beans
   resources
     - Barista network
-  value [amber]
+  value [#f59e0b]
     - Fresh coffee every week
     - Curated by baristas
   relationships
@@ -45,7 +45,7 @@ canvas bmc "Coffee subscription" {
 | line                                       | draws                                 |
 | ------------------------------------------ | ------------------------------------- |
 | `partners`, `Key Partners`, `key-partners` | opens a block, in any case            |
-| `value [amber]`                            | colours a block                       |
+| `value [#f59e0b]`                          | colours a block                       |
 | `value: What do we promise?`               | replaces the block's guiding question |
 | `"Item"`, `Item` or `- Item`               | an item in the block above it         |
 | `Item [red]`                               | a coloured item                       |
@@ -87,7 +87,7 @@ shows every hint, and `hints: hide` none.
 
 ## Editing
 
-A canvas has a `size` handle at its bottom-right corner. `bmc:size 80 40`
+A canvas has a `size` handle at its bottom-right corner. `bmc size by 80 40`
 makes it 80 wider and 40 taller.
 
 Each note has a handle at its centre. Dropping a note moves its item to that
@@ -106,16 +106,18 @@ is written in quotes.
 ### Lean canvas
 
 ```yuhwa
-canvas lean "Acme lean canvas" [type: lean] {
+canvas lean "Acme lean canvas" {
+  type: lean
+
   problem
     - Slow onboarding
-    - Pricing unclear [red]
+    - Pricing unclear [#f43f5e]
   solution
     "Guided setup"
     "Simple plans"
   metrics
     - Weekly active teams
-  uvp [violet]
+  uvp [#8b5cf6]
     - Ship your first report in five minutes
   advantage
   channels
@@ -132,7 +134,10 @@ canvas lean "Acme lean canvas" [type: lean] {
 ### SWOT
 
 ```yuhwa
-canvas product "Product SWOT" [type: swot, hints: show] {
+canvas product "Product SWOT" {
+  type: swot
+  hints: show
+
   strengths
     - Loyal users
     - Fast release cadence
@@ -141,7 +146,7 @@ canvas product "Product SWOT" [type: swot, hints: show] {
   opportunities
     - Enterprise plans
   threats
-    - New competitors [red]
+    - New competitors [#f43f5e]
 }
 ```
 

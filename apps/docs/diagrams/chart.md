@@ -5,9 +5,11 @@ heatmap, scatter, gauge, bullet, histogram and box plot charts from a list of
 numbers.
 
 ```yuhwa
-chart latency "Latency p95" [unit: ms] {
+chart latency "Latency p95" {
+  unit: ms
+
   checkout: 120
-  search [green]: 48
+  search [#10b981]: 48
   login: 80
 }
 ```
@@ -35,10 +37,10 @@ A prop on a type it does nothing for gets a warning.
 
 Bars, columns, lines and areas use the theme accent unless a line sets a colour.
 Pie, donut, funnel and pyramid slices, and series without a colour, cycle through the
-palette. For small charts inside a node, use the
+theme's [`series`](../guide/themes#series-colours). For small charts inside a node, use the
 [card rows](../guide/syntax#cards) `bars`, `spark` and `progress` instead.
 
-The `size` handle sits at a chart's bottom-right corner. `stats:size 80 40`
+The `size` handle sits at a chart's bottom-right corner. `stats size by 80 40`
 makes the plot 80 wider and 40 taller.
 
 Every value has a handle too, except in pie, donut, heatmap and histogram
@@ -77,37 +79,51 @@ their axis, and a new axis starts at 0.
 ```yuhwa
 panels: grid
 
-chart bar "bar" [type: bar] {
+chart bar "bar" {
+  type: bar
+
   EU: 46
   US: 31
   APAC: 23
 }
-chart column "column" [type: column] {
+chart column "column" {
+  type: column
+
   Mon: 4
   Tue: 7
   Wed: 3
   Thu: 9
   Fri: 2
 }
-chart line "line" [type: line] {
+chart line "line" {
+  type: line
+
   Jan: 120
   Feb: 180
   Mar: 160
   Apr: 260
 }
-chart area "area" [type: area] {
+chart area "area" {
+  type: area
+
   Jan: 120
   Feb: 180
   Mar: 160
   Apr: 260
 }
-chart pie "pie" [type: pie, unit: %] {
+chart pie "pie" {
+  type: pie
+  unit: %
+
   Chrome: 64
   Safari: 19
   Firefox: 9
   Other: 8
 }
-chart donut "donut" [type: donut, unit: %] {
+chart donut "donut" {
+  type: donut
+  unit: %
+
   TypeScript: 64
   Rust: 21
   CSS: 15
@@ -124,15 +140,22 @@ side; `stack` piles them up instead.
 ```yuhwa
 panels: row
 
-chart sales "Sales by region" [type: column, unit: k] {
+chart sales "Sales by region" {
+  type: column
+  unit: k
+
   axes: Q1, Q2, Q3, Q4
-  North [blue]: 12, 15, 18, 21
+  North [#3b82f6]: 12, 15, 18, 21
   South: 8, 9, 14, 11
   West: 4, -3, 6, 9
 }
-chart stacked "Stacked" [type: column, unit: k, stack] {
+chart stacked "Stacked" {
+  type: column
+  unit: k
+  stack: true
+
   axes: Q1, Q2, Q3, Q4
-  North [blue]: 12, 15, 18, 21
+  North [#3b82f6]: 12, 15, 18, 21
   South: 8, 9, 14, 11
   West: 4, 6, 6, 9
 }
@@ -141,12 +164,18 @@ chart stacked "Stacked" [type: column, unit: k, stack] {
 ```yuhwa
 panels: row
 
-chart visits "Visits" [type: line, legend: right] {
+chart visits "Visits" {
+  type: line
+  legend: right
+
   axes: Mon, Tue, Wed, Thu, Fri
   web: 120, 180, 160, 240, 210
   app: 80, 95, 140, 130, 190
 }
-chart traffic "Traffic" [type: area, stack] {
+chart traffic "Traffic" {
+  type: area
+  stack: true
+
   axes: Mon, Tue, Wed, Thu, Fri
   web: 120, 180, 160, 240, 210
   app: 80, 95, 140, 130, 190
@@ -162,7 +191,9 @@ A funnel narrows from stage to stage. Each stage shows its value and its share
 of the first stage.
 
 ```yuhwa
-chart pipeline "Pipeline" [type: funnel] {
+chart pipeline "Pipeline" {
+  type: funnel
+
   Visits: 1000
   Signups: 400
   Trials: 180
@@ -176,7 +207,10 @@ A waterfall adds each value to a running total: gains are green, losses red.
 A line with `=` instead of a number draws the total so far.
 
 ```yuhwa
-chart cash "Cash" [type: waterfall, unit: k] {
+chart cash "Cash" {
+  type: waterfall
+  unit: k
+
   Start: 100
   Sales: 30
   Costs: -45
@@ -191,7 +225,9 @@ A pyramid stacks levels from the apex down. Each level is as tall as its share
 of the largest, and its label and value sit to the right.
 
 ```yuhwa
-chart levels "Testing" [type: pyramid] {
+chart levels "Testing" {
+  type: pyramid
+
   "End to end": 10
   Integration: 25
   Unit: 60
@@ -208,13 +244,21 @@ across the dial or bar. All lines share one scale, from `min` (default 0) to
 ```yuhwa
 panels: row
 
-chart usage "Usage" [type: gauge, max: 100, unit: %] {
+chart usage "Usage" {
+  type: gauge
+  max: 100
+  unit: %
+
   CPU: 72, 90
-  Memory [green]: 41
+  Memory [#10b981]: 41
 }
-chart goals "Goals" [type: bullet, max: 300, unit: k] {
+chart goals "Goals" {
+  type: bullet
+  max: 300
+  unit: k
+
   Revenue: 220, 250
-  Profit [green]: 120, 100
+  Profit [#10b981]: 120, 100
   Orders: 280
 }
 ```
@@ -233,15 +277,21 @@ and samples past them are dots.
 ```yuhwa
 panels: row
 
-chart spread "Latency" [type: histogram, unit: ms] {
+chart spread "Latency" {
+  type: histogram
+  unit: ms
+
   axes: Latency
   web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16, 20, 19, 13
   app: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
 }
-chart boxes "Latency" [type: boxplot, unit: ms] {
+chart boxes "Latency" {
+  type: boxplot
+  unit: ms
+
   axes: Latency
   web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16, 20, 19, 13, 70
-  app [green]: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
+  app [#10b981]: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
 }
 ```
 
@@ -252,11 +302,13 @@ line gives a value per column. Cells shade from faint to full in the accent,
 or in the row's colour; `min` and `max` pin the ends of the scale.
 
 ```yuhwa
-chart load "Load" [type: heatmap] {
+chart load "Load" {
+  type: heatmap
+
   axes: Mon, Tue, Wed, Thu, Fri
   Morning: 1, 5, 9, 3, 2
   Noon: 4, 7, 8, 6, 5
-  Evening [green]: 2, 0, 4, 10, 1
+  Evening [#10b981]: 2, 0, 4, 10, 1
 }
 ```
 
@@ -267,11 +319,13 @@ value, `x, y, size`, makes it a bubble. An optional `axes: X title, Y title`
 line names the axes.
 
 ```yuhwa
-chart options "Options" [type: scatter] {
+chart options "Options" {
+  type: scatter
+
   axes: Cost, Value
   A: 1, 5, 4
   B: 3, 2, 10
-  C [red]: 4, 4, 3
+  C [#f43f5e]: 4, 4, 3
   D: 2.5, 3, 1
 }
 ```
@@ -283,9 +337,12 @@ line names the spokes, clockwise from the top. Each series line gives one
 value per axis, `label [color]: 1, 2, 3`.
 
 ```yuhwa
-chart skills "Team skills" [type: radar, max: 5] {
+chart skills "Team skills" {
+  type: radar
+  max: 5
+
   axes: Design, Frontend, Backend, Ops, Data
-  Alice [blue]: 5, 4, 2, 3, 2
+  Alice [#3b82f6]: 5, 4, 2, 3, 2
   Bob: 2, 3, 5, 4, 4
   Chen: 3, 5, 3, 2, 5
 }
@@ -301,15 +358,20 @@ chart skills "Team skills" [type: radar, max: 5] {
 
 `grid` only applies to radar charts; `min`, `max`, `ticks` and `legend` also
 work for [several series](#several-series). A series with fewer values than axes gets 0 for the rest, with a warning.
-Series without a colour cycle through the palette.
+Series without a colour cycle through the theme's [`series`](../guide/themes#series-colours).
 
 ```yuhwa
 theme: dusk
 
-chart stack "Framework fit" [type: radar, grid: polygon, ticks: 4, legend: bottom] {
+chart stack "Framework fit" {
+  type: radar
+  grid: polygon
+  ticks: 4
+  legend: bottom
+
   axes: Speed, "Ease of use", Ecosystem, Docs, Stability, Tooling
-  Svelte [orange]: 90, 85, 60, 75, 70, 70
-  React [cyan]: 70, 65, 95, 85, 85, 90
+  Svelte [#f97316]: 90, 85, 60, 75, 70, 70
+  React [#06b6d4]: 70, 65, 95, 85, 85, 90
 }
 ```
 
@@ -334,11 +396,14 @@ Values that are not numbers and unknown axes are dropped, with a warning.
 ### Colours per item
 
 ```yuhwa
-chart budget "Cloud spend" [type: column, unit: k€] {
+chart budget "Cloud spend" {
+  type: column
+  unit: k€
+
   compute: 42
-  storage [teal]: 18
+  storage [#14b8a6]: 18
   network: 9
-  "data transfer" [red]: 27
+  "data transfer" [#f43f5e]: 27
 }
 ```
 
@@ -348,9 +413,11 @@ chart budget "Cloud spend" [type: column, unit: k€] {
 title: Search
 direction: right
 
-web "Web" [blue] -> search "Search API" [blue] -> idx "Index" [cylinder, amber]
+web "Web" [#3b82f6] -> search "Search API" [#3b82f6] -> idx "Index" [cylinder, #f59e0b]
 
-chart qps "Queries per second" [type: line] {
+chart qps "Queries per second" {
+  type: line
+
   Mon: 820
   Tue: 940
   Wed: 1100
@@ -365,13 +432,16 @@ chart qps "Queries per second" [type: line] {
 theme: midnight
 panels: row
 
-chart uptime "Uptime" [type: donut, unit: %] {
-  up [green]: 99.9
-  down [red]: 0.1
+chart uptime "Uptime" {
+  type: donut
+  unit: %
+
+  up [#10b981]: 99.9
+  down [#f43f5e]: 0.1
 }
 chart errors "Errors by service" {
-  api [red]: 14
-  jobs [amber]: 6
+  api [#f43f5e]: 14
+  jobs [#f59e0b]: 6
   web: 2
 }
 ```

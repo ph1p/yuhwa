@@ -5,7 +5,7 @@ import { use } from '../src/core/plugin.ts';
 import { canvas, canvasKind } from '../src/plugins/canvas.ts';
 import { itemsOf } from '../src/plugins/canvas/parse.ts';
 import { approxMeasure } from '../src/core/measure.ts';
-import { getTheme } from '../src/core/theme.ts';
+import { getTheme, seriesTone } from '../src/core/theme.ts';
 import type { PanelCtx } from '../src/core/plugin.ts';
 
 use(canvas);
@@ -18,9 +18,11 @@ const ctx = (offsets: PanelCtx['offsets'] = {}): PanelCtx => ({
   fs: 14,
   props: {},
   offsets,
+  series: (k, tone) => seriesTone(getTheme('default'), k, tone),
 });
 
-const SRC = `canvas lean "Acme lean canvas" [type: lean] {
+const SRC = `canvas lean "Acme lean canvas" {
+  type: lean
   problem
     - Slow onboarding
     - Pricing unclear [red]
@@ -80,12 +82,12 @@ test('canvas: block aliases, any case, per type', () => {
     itemsOf(cv).map((i: any) => i.block),
     ['partners', 'activities', 'value'],
   );
-  const lean = data('canvas c [type: lean] {\n  uvp\n    x\n  metrics\n  advantage\n  value proposition\n    y\n}\n');
+  const lean = data('canvas c {\n  type: lean\n  uvp\n    x\n  metrics\n  advantage\n  value proposition\n    y\n}\n');
   assert.deepEqual(
     itemsOf(lean).map((i: any) => i.block),
     ['uvp', 'uvp'],
   );
-  const swot = data('canvas c [type: swot] {\n  strength\n  weakness\n  opportunity\n  threat [purple]\n}\n');
+  const swot = data('canvas c {\n  type: swot\n  strength\n  weakness\n  opportunity\n  threat [purple]\n}\n');
   assert.deepEqual(
     swot.blocks.map((b: any) => [b.key, b.tone, b.line]),
     [
@@ -112,7 +114,8 @@ test('canvas: quoted and bulleted lines are always items', () => {
 });
 
 test('canvas: warns about unknown blocks and stray items', () => {
-  const w = warnings(`canvas c [type: swot] {
+  const w = warnings(`canvas c {
+  type: swot
   orphan
   strengths
     fine
@@ -125,10 +128,10 @@ test('canvas: warns about unknown blocks and stray items', () => {
   assert.ok(w.some((m) => m.includes('"problem" is not a swot canvas block')));
   assert.ok(w.some((m) => m.includes('"nonsense" is not a swot canvas block')));
   assert.ok(w.some((m) => m.includes('"orphan" is not a swot canvas block')));
-  const flat = warnings('canvas c [type: swot] {\nstray\nstrengths\nfine\n}\n');
+  const flat = warnings('canvas c {\ntype: swot\nstray\nstrengths\nfine\n}\n');
   assert.ok(flat.some((m) => m.includes('"stray" comes before any block line')));
-  assert.equal(itemsOf(data('canvas c [type: swot] {\n  problem\n    x\n}\n')).length, 0);
-  assert.ok(warnings('canvas c [type: nope] {\n}\n').some((m) => m.includes('nope')));
+  assert.equal(itemsOf(data('canvas c {\n  type: swot\n  problem\n    x\n}\n')).length, 0);
+  assert.ok(warnings('canvas c {\n  type: nope\n}\n').some((m) => m.includes('nope')));
 });
 
 test('canvas: each type renders its blocks', () => {
@@ -149,7 +152,7 @@ test('canvas: each type renders its blocks', () => {
     swot: ['Strengths', 'Weaknesses', 'Opportunities', 'Threats', 'What do we do well?'],
   };
   for (const [type, words] of Object.entries(expect)) {
-    const r = render(`canvas c [type: ${type}] {\n}\n`);
+    const r = render(`canvas c {\n  type: ${type}\n}\n`);
     assert.deepEqual(r.diagnostics, [], type);
     for (const s of words) {
       assert.ok(r.svg.includes(s), `${type}: ${s}`);
@@ -161,8 +164,8 @@ test('canvas: each type renders its blocks', () => {
   assert.ok(r.svg.includes('Small agencies'));
   // a block with items hides its hint by default
   assert.ok(!r.svg.includes('Top three problems'));
-  assert.ok(render(SRC.replace('[type: lean]', '[type: lean, hints: show]')).svg.includes('Top three problems'));
-  const hidden = render(SRC.replace('[type: lean]', '[type: lean, hints: hide]')).svg;
+  assert.ok(render(SRC.replace('  type: lean', '  type: lean\n  hints: show')).svg.includes('Top three problems'));
+  const hidden = render(SRC.replace('  type: lean', '  type: lean\n  hints: hide')).svg;
   assert.ok(!hidden.includes('Key activities you measure'));
   assert.ok(!hidden.includes('Small agencies'));
 });
@@ -183,7 +186,7 @@ test('canvas: size handle grows the panel', () => {
   const hd = canvasKind.handles!(cv, { x: 0, y: 0, w: 0, h: 0 }, ctx()).at(-1)!;
   assert.equal(hd.part, 'size');
   assert.ok(Math.abs(hd.x - a.w) < 0.01);
-  const r = render(SRC + 'layout {\n  lean:size 80 40\n}\n');
+  const r = render(SRC + 'layout {\n  lean size by 80 40\n}\n');
   assert.equal(r.diagnostics.length, 0);
 });
 
@@ -319,7 +322,8 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
     'unfair advantage',
     '  - Freelancers',
   ]);
-  const src = SRC + 'layout {\n  lean:freelancers ' + (pricing.x - free.x) + ' ' + (pricing.y - free.y + 10) + '\n}\n';
+  const src =
+    SRC + 'layout {\n  lean freelancers by ' + (pricing.x - free.x) + ' ' + (pricing.y - free.y + 10) + '\n}\n';
   assert.equal(
     writePanelDrag(src, parse(src), 'lean', free),
     SRC.replace('    - Freelancers\n', '').replace(
@@ -349,11 +353,11 @@ test('canvas: a drag onto a block not written yet adds its line', () => {
   const dx = Math.round(panel.box.x + g.w * 0.75 - free.x);
   const dy = Math.round(panel.box.y + 60 - free.y);
   const drag = (src: string) => {
-    const s = src + `layout {\n  lean:freelancers ${dx} ${dy}\n}\n`;
+    const s = src + `layout {\n  lean freelancers by ${dx} ${dy}\n}\n`;
     return writePanelDrag(s, parse(s), 'lean', free);
   };
   assert.equal(drag(SRC), SRC.replace('    - Freelancers\n', '  unfair advantage\n    - Freelancers\n'));
   // a trailing comment can't follow its line when the count changes: the drag stays in layout
   const commented = SRC.replace('    "Guided setup"\n', '    "Guided setup" // keep\n');
-  assert.match(drag(commented), /layout \{\n {2}lean:freelancers /);
+  assert.match(drag(commented), /layout \{\n {2}lean freelancers by /);
 });

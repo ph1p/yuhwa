@@ -61,19 +61,20 @@ Each ` ```yuhwa ` block becomes:
 
 All integrations take the same options:
 
-| option                | default           | effect                                                                                                                |
-| --------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `theme`               | `'paper'`         | theme for light mode                                                                                                  |
-| `darkTheme`           | `'midnight'`      | theme for dark mode; `false` renders one image                                                                        |
-| `darkMode`            | `'class'`         | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS |
-| `output`              | `'img'`           | what the page gets: `'img'`, `'svg'`, `'png'` or `'canvas'`, see [Output](#output)                                    |
-| `png`                 |                   | `{ scale, fonts, systemFonts }` for `output: 'png'`; scale 2 and system fonts by default                              |
-| `strict`              | `true`            | `false` shows errors under the diagram instead of failing the build                                                   |
-| `languages`           | `['yuhwa', 'yu']` | fence languages to render                                                                                             |
-| `root`                |                   | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                             |
-| `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                         |
-| `zoomHeight`          |                   | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                  |
-| `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                   |
+| option                | default           | effect                                                                                                                   |
+| --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `theme`               | `paper, midnight` | the theme; a [pair](./themes#dark-mode) draws a second image for dark mode                                               |
+| `darkTheme`           |                   | `false` draws one image, which follows dark mode by itself                                                               |
+| `kit`                 | nearest kit       | a [kit](./themes#one-kit-for-every-diagram) file; by default the nearest `yuhwa.kit.yu` above the page, `false` for none |
+| `darkMode`            | `'class'`         | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS    |
+| `output`              | `'img'`           | what the page gets: `'img'`, `'svg'`, `'png'` or `'canvas'`, see [Output](#output)                                       |
+| `png`                 |                   | `{ scale, fonts, systemFonts }` for `output: 'png'`; scale 2 and system fonts by default                                 |
+| `strict`              | `true`            | `false` shows errors under the diagram instead of failing the build                                                      |
+| `languages`           | `['yuhwa', 'yu']` | fence languages to render                                                                                                |
+| `root`                |                   | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                                |
+| `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                            |
+| `zoomHeight`          |                   | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                     |
+| `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                      |
 
 `style.css` switches to dark mode under `.dark`, `[data-theme="dark"]`,
 `[data-mode="dark"]` or `.theme-dark` on any ancestor. That covers the toggles
@@ -188,16 +189,16 @@ height. A `no-zoom` flag then leaves one block out.
 title: **Shopfront**
 direction: right
 
-group edge "Edge" [color: blue] {
+group edge "Edge" [color: #3b82f6] {
   cdn "CDN"
   waf "WAF"
 }
-group app "App" [color: green] {
+group app "App" [color: #10b981] {
   web "Web"
   api "API"
   jobs "Jobs"
 }
-group data "Data" [color: amber] {
+group data "Data" [color: #f59e0b] {
   db "Orders" [shape: cylinder]
   cache "Cache" [shape: cylinder]
   queue "Queue" [shape: queue]

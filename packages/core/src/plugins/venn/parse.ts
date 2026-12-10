@@ -29,12 +29,12 @@ export interface Venn {
 }
 
 export const MAX_SETS = 4;
-const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[^:"[\]&])+?`;
-/** the ` & ` between two names of a region, outside quotes; the group keeps it when splitting */
-export const SPLIT_RE: RegExp = /(\s*&\s*)(?=(?:(?:[^"\\]|\\.)*"(?:[^"\\]|\\.)*")*(?:[^"\\]|\\.)*$)/;
-export const LINE_RE: RegExp = new RegExp(String.raw`^(${NAME}(?:\s*&\s*${NAME})*)(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
+const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[^:"[\],])+?`;
+/** the `, ` between two names of a region, outside quotes; the group keeps it when splitting */
+export const SPLIT_RE: RegExp = /(\s*,\s*)(?=(?:(?:[^"\\]|\\.)*"(?:[^"\\]|\\.)*")*(?:[^"\\]|\\.)*$)/;
+export const LINE_RE: RegExp = new RegExp(String.raw`^(${NAME}(?:\s*,\s*${NAME})*)(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
 export const HEAD_RE: RegExp = new RegExp(
-  String.raw`^(\s*${NAME}(?:\s*&\s*${NAME})*)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`,
+  String.raw`^(\s*${NAME}(?:\s*,\s*${NAME})*)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`,
 );
 
 const keyOf = (sets: number[]) => sets.join('&');
@@ -55,7 +55,7 @@ export function parseVenn(
     }
     const m = line.match(LINE_RE);
     if (!m) {
-      return warn(i, `venn: cannot read "${line}" (expected "Set: text" or "A & B: text")`);
+      return warn(i, `venn: cannot read "${line}" (expected "Set: text" or "A, B: text")`);
     }
     const names = m[1]
       .split(SPLIT_RE)
@@ -119,7 +119,7 @@ export function parseVenn(
 
 /** a set name as written: quoted when it would not read back */
 export const setName = (name: string): string =>
-  /[:"[\]&]|^\s|\s$|^(#|%%|\/\/)/.test(name) ? JSON.stringify(name) : name;
+  /[:"[\],]|^\s|\s$|^(#|%%|\/\/)/.test(name) ? JSON.stringify(name) : name;
 
 /** an overlap's part id: its sets' ids joined by `+` */
 export const regionId = (v: Venn, g: VRegion): string => g.sets.map((k) => v.sets[k].id).join('+');

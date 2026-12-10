@@ -4,7 +4,7 @@ import { editPart, parse, render, writePanelDrag } from '../src/index.ts';
 import { chartKind } from '../src/plugins/chart.ts';
 import { charts } from '../src/plugins/charts.ts';
 import { approxMeasure } from '../src/core/measure.ts';
-import { getTheme } from '../src/core/theme.ts';
+import { getTheme, seriesTone } from '../src/core/theme.ts';
 import type { PanelCtx, RowPaint } from '../src/core/plugin.ts';
 
 const noNaN = (svg: string) => assert.ok(!/NaN|Infinity/.test(svg), 'svg has NaN or Infinity');
@@ -15,9 +15,12 @@ const ctxOf = (offsets: PanelCtx['offsets'] = {}): PanelCtx => ({
   fs: 14,
   props: {},
   offsets,
+  series: (k, tone) => seriesTone(getTheme('paper'), k, tone),
 });
 
-const BAR = `chart c "Traffic" [type: donut, unit: %] {
+const BAR = `chart c "Traffic" {
+  type: donut
+  unit: %
   EU: 46
   // a comment stays
   US [green]: 31
@@ -25,7 +28,9 @@ const BAR = `chart c "Traffic" [type: donut, unit: %] {
 }
 `;
 
-const RADAR = `chart r [type: radar, max: 5] {
+const RADAR = `chart r {
+  type: radar
+  max: 5
   axes: Speed, Power, Range
   Alice [blue]: 4, 3, 5
   Bob: 2, 5, 3
@@ -73,7 +78,7 @@ test('chart: sets the label, value and colour in place', () => {
 test('chart: moves, removes and adds items', () => {
   const down = ed({ op: 'down', id: 'i1' });
   assert.equal(down.id, 'i2');
-  assert.match(down.source, /\{\n {2}US \[green\]: 31\n {2}\/\/ a comment stays\n {2}EU: 46\n/);
+  assert.match(down.source, /unit: %\n {2}US \[green\]: 31\n {2}\/\/ a comment stays\n {2}EU: 46\n/);
   assert.equal(ed({ op: 'up', id: 'i1' }).source, BAR);
   assert.equal(ed({ op: 'down', id: 'i3' }).source, BAR);
   const rm = ed({ op: 'remove', id: 'i2' }).source;
@@ -102,7 +107,7 @@ test('chart: radar parts are the axes and one per series', () => {
   assert.deepEqual(p[1].values, { text: 'Alice', Speed: '4', Power: '3', Range: '5' });
   assert.equal(p[1].kind, 'series');
   // an axis named like a fixed field gets a numbered key
-  const odd = parts('chart r [type: radar] {\n  axes: text, a, a\n  S: 1, 2, 3\n}\n');
+  const odd = parts('chart r {\n  type: radar\n  axes: text, a, a\n  S: 1, 2, 3\n}\n');
   assert.deepEqual(Object.keys(odd[1].fields!), ['text', 'axis 1', 'a', 'axis 3']);
 });
 
@@ -121,8 +126,8 @@ test('chart: edits radar series and axes', () => {
   assert.equal(add.id, 'i3');
   clean(add.source);
   assert.match(ed({ op: 'up', id: 'i2' }, RADAR).source, /axes: .*\n {2}Bob: 2, 5, 3\n {2}Alice/);
-  const noAxes = 'chart r [type: radar] {\n  S: 1, 2, 3\n}\n';
-  assert.match(set('axes', 'axes', 'a, b, c', noAxes), /\{\n {2}axes: a, b, c\n {2}S: 1, 2, 3\n/);
+  const noAxes = 'chart r {\n  type: radar\n  S: 1, 2, 3\n}\n';
+  assert.match(set('axes', 'axes', 'a, b, c', noAxes), /\{\n {2}type: radar\n {2}axes: a, b, c\n {2}S: 1, 2, 3\n/);
 });
 
 /** the chart's handles, by part */
@@ -135,11 +140,11 @@ const drag = (src: string, part: string, o: { x: number; y: number }) =>
 test('chart: every value but a pie slice gets a drag handle', () => {
   const parts = (src: string) => [...handlesOf(src).keys()].join(' ');
   assert.equal(parts('chart c {\n  a: 1\n  b: 2\n}\n'), 'i1 i2 size');
-  assert.equal(parts('chart c [type: pie] {\n  a: 1\n  b: 2\n}\n'), 'size');
-  assert.equal(parts('chart c [type: heatmap] {\n  axes: x, y\n  a: 1, 2\n}\n'), 'size');
-  assert.equal(parts('chart c [type: waterfall] {\n  a: 5\n  b: -2\n  t: =\n}\n'), 'i1 i2 size');
+  assert.equal(parts('chart c {\n  type: pie\n  a: 1\n  b: 2\n}\n'), 'size');
+  assert.equal(parts('chart c {\n  type: heatmap\n  axes: x, y\n  a: 1, 2\n}\n'), 'size');
+  assert.equal(parts('chart c {\n  type: waterfall\n  a: 5\n  b: -2\n  t: =\n}\n'), 'i1 i2 size');
   assert.equal(
-    parts('chart c [type: column] {\n  axes: Q1, Q2\n  a: 1, 2\n  b: 3, 4\n}\n'),
+    parts('chart c {\n  type: column\n  axes: Q1, Q2\n  a: 1, 2\n  b: 3, 4\n}\n'),
     'i1v1 i1v2 i2v1 i2v2 size',
   );
   assert.equal(
@@ -149,7 +154,7 @@ test('chart: every value but a pie slice gets a drag handle', () => {
       .concat('size')
       .join(' '),
   );
-  assert.equal(parts('chart c [type: scatter] {\n  p: 1, 2\n  q: 3, 4, 5\n}\n'), 'i1 i2 size');
+  assert.equal(parts('chart c {\n  type: scatter\n  p: 1, 2\n  q: 3, 4, 5\n}\n'), 'i1 i2 size');
 });
 
 test('chart: dragging a bar end sets its value, keeping the line as written', () => {
@@ -163,7 +168,7 @@ test('chart: dragging a bar end sets its value, keeping the line as written', ()
   // never below zero
   assert.deepEqual(drag(src, 'i1', { x: -1000, y: 0 }), ['a: 0', 'b [green]: 20']);
   // dropped, it is written into the source and the layout entry goes
-  const moved = src + 'layout {\n  c:i2 ' + 5 / per + '\n}\n';
+  const moved = src + 'layout {\n  c i2 by ' + 5 / per + '\n}\n';
   assert.equal(
     writePanelDrag(moved, parse(moved), 'c', handlesOf(src).get('i2')!),
     'chart c {\n  a: 10\n  b [green]: 25 // keep\n}\n',
@@ -171,10 +176,10 @@ test('chart: dragging a bar end sets its value, keeping the line as written', ()
 });
 
 test('chart: the preview draws a dragged value where the handle is', () => {
-  const src = 'chart c [type: column] {\n  a: 10\n  b: 20\n}\n';
+  const src = 'chart c {\n  type: column\n  a: 10\n  b: 20\n}\n';
   const h = handlesOf(src).get('i1')!;
   assert.equal(h.axis, 'y');
-  const moved = handlesOf(src + 'layout {\n  c:i1 -30\n}\n').get('i1')!;
+  const moved = handlesOf(src + 'layout {\n  c i1 by -30\n}\n').get('i1')!;
   assert.equal(moved.y, h.y - 30);
   assert.equal(moved.x, h.x);
   // up raises the value
@@ -183,7 +188,7 @@ test('chart: the preview draws a dragged value where the handle is', () => {
 });
 
 test('chart: series, radar and scatter values drag one by one', () => {
-  const src = 'chart c [type: line] {\n  axes: Q1, Q2, Q3\n  a: 1, 2,  3\n  b: 4, 5, 6\n}\n';
+  const src = 'chart c {\n  type: line\n  axes: Q1, Q2, Q3\n  a: 1, 2,  3\n  b: 4, 5, 6\n}\n';
   const out = drag(src, 'i1v2', { x: -1000, y: 0 })!;
   // only the dragged value changes; the others keep their spacing
   assert.match(out[1], /^a: 1, -?\d+(\.\d+)?,  3$/);
@@ -197,7 +202,7 @@ test('chart: series, radar and scatter values drag one by one', () => {
   assert.equal(r.filter((l, i) => l !== before[i]).length, 1);
 
   // a scatter point moves in both directions, and keeps its size
-  const sc = 'chart s [type: scatter] {\n  p: 10, 10, 3\n  q: 20, 30\n}\n';
+  const sc = 'chart s {\n  type: scatter\n  p: 10, 10, 3\n  q: 20, 30\n}\n';
   const h = handlesOf(sc).get('i1')!;
   assert.equal(h.axis, undefined);
   const [p] = drag(sc, 'i1', { x: 40, y: -40 })!;
@@ -207,11 +212,11 @@ test('chart: series, radar and scatter values drag one by one', () => {
 });
 
 test('chart: a waterfall total follows the changes dragged before it', () => {
-  const src = 'chart w [type: waterfall] {\n  a: 10\n  b: 5\n  t: =\n}\n';
+  const src = 'chart w {\n  type: waterfall\n  a: 10\n  b: 5\n  t: =\n}\n';
   const before = render(src).svg;
   assert.match(before, />15</);
   const h = handlesOf(src).get('i2')!;
-  const after = render(src + 'layout {\n  w:i2 ' + -(h.y - handlesOf(src).get('i1')!.y) + '\n}\n').svg;
+  const after = render(src + 'layout {\n  w i2 by ' + -(h.y - handlesOf(src).get('i1')!.y) + '\n}\n').svg;
   assert.doesNotMatch(after, />15</);
   assert.deepEqual(drag(src, 'i2', { x: 0, y: 0 }), ['a: 10', 'b: 5', 't: =']);
 });
@@ -219,7 +224,7 @@ test('chart: a waterfall total follows the changes dragged before it', () => {
 test('chart warns about values too large to draw instead of drawing NaN', () => {
   const big = '9'.repeat(320);
   for (const type of ['bar', 'column', 'line', 'pie', 'donut']) {
-    const r = render(`chart c [type: ${type}] {\n  a: ${big}\n  b: 3\n}\n`);
+    const r = render(`chart c {\n  type: ${type}\n  a: ${big}\n  b: 3\n}\n`);
     noNaN(r.svg);
     assert.ok(
       r.diagnostics.some((d) => d.severity === 'warning' && /too large/.test(d.message)),

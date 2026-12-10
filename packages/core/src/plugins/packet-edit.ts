@@ -16,12 +16,12 @@ function headFor(start: number, end: number, implied: number, plus: boolean): st
   if (plus && start === implied) {
     return `+${end - start + 1}`;
   }
-  return start === end ? `${start}` : `${start}-${end}`;
+  return start === end ? `${start}` : `${start}..${end}`;
 }
 
 /** the line with its bit range replaced, keeping everything after it */
 function withHead(line: string, head: string): string | null {
-  const m = line.match(/^(\s*)(\d+(?:\s*-\s*\d+)?|\+\s*\d+)/);
+  const m = line.match(/^(\s*)(\d+(?:\s*\.\.\s*\d+)?|\+\s*\d+)/);
   return m ? m[1] + head + line.slice(m[0].length) : null;
 }
 
@@ -106,7 +106,7 @@ export function packetParts(p: Packet): PanelPart[] {
   const n = p.fields.length;
   return p.fields.map((fd, k) => ({
     id: fd.id,
-    label: fd.label || `${fd.start}-${fd.end}`,
+    label: fd.label || `${fd.start}..${fd.end}`,
     kind: 'field',
     tone: fd.tone,
     fields: { text: 'text', start: 'number', end: 'number', bits: 'number' },

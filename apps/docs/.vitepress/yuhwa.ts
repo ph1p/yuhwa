@@ -12,9 +12,7 @@
 import type { MarkdownRenderer } from 'vitepress';
 import { zoomHeight } from 'yuhwa/zoom';
 import { readFileSync } from 'node:fs';
-import { MD_LANGUAGES, isYuhwaPath, render } from 'yuhwa';
-
-const DARK = 'midnight';
+import { MD_LANGUAGES, isYuhwaPath, renderSides } from 'yuhwa';
 
 export function yuhwaFence(md: MarkdownRenderer, base: string): void {
   const fence = md.renderer.rules.fence!;
@@ -71,23 +69,21 @@ export function yuhwaFigure(
       }
     },
   };
-  const light = render(source, io);
+  // no theme draws auto: paper here, midnight in the dark image
+  const { light, dark } = renderSides(source, io);
   const errors = light.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length) {
     throw new Error(
       `yuhwa block at ${opts.where ?? 'docs'}:\n${errors.map((d) => `  line ${d.line}: ${d.message}`).join('\n')}`,
     );
   }
-  // a block that sets its own theme looks the same in both colour schemes
-  const fixedTheme = 'theme' in light.diagram.settings;
   const alt = escapeHtml(light.diagram.settings.title ?? 'yuhwa diagram');
   // <img> instead of inline SVG: Vue strips the SVG's <style> (flow animation),
   // and diagram text would otherwise pollute the local search index
   const img = (svg: string, cls: string) =>
     `<img class="yuhwa-svg${cls}" src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${alt}" loading="lazy">`;
-  const imgs = fixedTheme
-    ? img(light.svg, '')
-    : img(light.svg, ' yuhwa-light') + img(render(source, { ...io, theme: DARK }).svg, ' yuhwa-dark');
+  // a theme without a dark side looks the same in both colour schemes
+  const imgs = dark ? img(light.svg, ' yuhwa-light') + img(dark.svg, ' yuhwa-dark') : img(light.svg, '');
   // the editor cannot read imported files, so no Edit link for those blocks
   const editable = !light.diagram.imports?.length;
   const href = `${base}editor/#src=${Buffer.from(source, 'utf8').toString('base64url')}`;

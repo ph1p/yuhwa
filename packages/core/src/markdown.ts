@@ -13,8 +13,7 @@
  * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
  */
-import { render, type Options } from './api.ts';
-import { getScheme } from './core/theme.ts';
+import { renderSides, type Options } from './api.ts';
 
 export interface MdBlock {
   index: number;
@@ -33,7 +32,11 @@ export interface MdOptions {
   outDir?: string;
   /** used to name unnamed blocks: <baseName>-<n> */
   baseName?: string;
-  /** also write a dark variant and emit a <picture> element */
+  /**
+   * Blocks with a theme pair (`theme: sepia, ocean`) always get a dark
+   * variant and a `<picture>`. This also gives one to blocks without a
+   * theme, drawn as paper and midnight.
+   */
   dark?: boolean;
   /** keep ```yuhwa and ```yu fences instead of converting them to comments */
   keepFences?: boolean;
@@ -196,8 +199,12 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   // edit bottom-up so line numbers stay valid
   for (const b of [...blocks].reverse()) {
     const io = { resolve: opts.resolve, file: opts.file, kit: opts.kit, vars: opts.vars };
-    // with a dark variant, each image draws one side of the diagram's light/dark pair
-    const light = render(b.source, { ...io, scheme: opts.dark ? 'light' : undefined });
+    // each image draws one side: a block without a theme draws paper
+    const sides = renderSides(b.source, io);
+    const { light } = sides;
+    const { settings } = light.diagram;
+    // a pair (`theme: a, b`) gets a dark image; no theme only when asked (`dark: true`)
+    const dark = settings.theme !== undefined || opts.dark ? sides.dark : undefined;
     for (const dg of light.diagnostics) {
       diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
     }
@@ -206,9 +213,7 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
     // the viewer gets the text only, so a block with imports keeps a plain image
     const href = light.diagram.imports?.length ? undefined : opts.view?.(b.source);
     let ref = imageRef(b.name, lightPath, undefined, href);
-    if (opts.dark) {
-      const pair = getScheme(light.diagram.settings.theme, light.diagram.themes);
-      const dark = render(b.source, { ...io, theme: pair?.dark ?? 'midnight' });
+    if (dark) {
       const darkPath = inDir(outDir, `${b.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
       ref = imageRef(b.name, lightPath, darkPath, href);

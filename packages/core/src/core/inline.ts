@@ -1,8 +1,8 @@
 /**
  * Inline markup shared by card bodies, titles, footers and plugins.
  *
- *   **bold**  *muted*  ~~struck~~  `accent`  [[chip]]  [[green: chip]]  {green: coloured}
- *   {color: red, size: 18, weight: 700, italic | styled}   {red, bold | short form}
+ *   **bold**  *italic*  ~~struck~~  `accent`  {chip | x}  {chip, green | x}  {muted | x}
+ *   {text-color: red, font-size: 18, font-weight: 700, italic | styled}   {red, bold | short form}
  */
 import type { Measure } from './measure.ts';
 import { isColor, isTone, resolveColor, textFamily, TONES, type Theme } from './theme.ts';
@@ -13,7 +13,7 @@ export interface Seg {
   kind: SegKind;
   text: string;
   color?: string;
-  /** set by a `{size: 18, weight: 700, font: serif, italic | …}` span */
+  /** set by a `{font-size: 18, font-weight: 700, font: serif, italic | …}` span */
   size?: number;
   weight?: number;
   italic?: boolean;
@@ -46,11 +46,10 @@ export const nodeInk = (
 export const subInk = (col: InkColors): InkColors => ({ ...col, text: col.sub });
 
 const COLOR_RE = /^(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?)$/;
-const LEGACY_RE = /^\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.+)\}$/;
-// spans are at most 1000 characters: an unclosed `[[` or `{x|` then scans
+// spans are at most 1000 characters: an unclosed `{x|` then scans
 // that far, not to the end of the text, so a long label stays linear
 const INLINE_RE =
-  /\*\*(.{1,1000}?)\*\*|~~(.{1,1000}?)~~|`([^`]+)`|\[\[(.{1,1000}?)\]\]|\{([^{}|\n]{1,1000}?)[ ]?\|[ ]?(.{1,1000}?)\}|\{(#[0-9a-fA-F]{3,8}|[a-z]+(?:-\d{2,3})?):[ ]?(.{1,1000}?)\}|\*(.{1,1000}?)\*/g;
+  /\*\*(.{1,1000}?)\*\*|~~(.{1,1000}?)~~|`([^`]+)`|\{([^{}|\n]{1,1000}?)[ ]?\|[ ]?(.{1,1000}?)\}|\*(.{1,1000}?)\*/g;
 
 /** a key of a `{key: value | text}` span; a flag needs no value */
 export interface SpanKey {
@@ -60,32 +59,33 @@ export interface SpanKey {
   flag?: boolean;
 }
 
-/** the span keys: `parseSpanStyle` and the LSP completion and hover read this */
+/** the span keys, the same names as the props: `parseSpanStyle` and the LSP completion and hover read this */
 export const SPAN_KEYS: Record<string, SpanKey> = table({
-  color: { aliases: ['text'], info: 'text colour: a palette name or any CSS colour', values: TONES },
-  size: { aliases: ['font-size'], info: 'font size, px', values: [] },
-  weight: {
-    aliases: ['font-weight'],
+  'text-color': { aliases: ['color'], info: 'text colour: a colour name or any CSS colour', values: TONES },
+  'font-size': { aliases: [], info: 'font size, px', values: [] },
+  'font-weight': {
+    aliases: [],
     info: 'font weight: 400, 600, 700 ...',
     values: ['300', '400', '500', '600', '700', '800', '900'],
   },
-  font: {
-    aliases: ['family', 'font-family'],
-    info: 'font: sans, serif, mono or a font name',
-    values: ['sans', 'serif', 'mono'],
-  },
-  italic: { aliases: [], info: 'italic text', values: ['true', 'false'], flag: true },
+  font: { aliases: [], info: 'font: sans, serif, mono or a font name', values: ['sans', 'serif', 'mono'] },
   bold: { aliases: [], info: 'bold text, weight 700', values: ['true', 'false'], flag: true },
+  italic: { aliases: [], info: 'italic text', values: ['true', 'false'], flag: true },
+  muted: { aliases: [], info: 'the muted text colour', values: ['true', 'false'], flag: true },
+  chip: { aliases: [], info: 'a small outlined chip; a colour tints it', values: ['true', 'false'], flag: true },
 });
 
 /** the span key a name or alias stands for */
 export const spanKey = (k: string): string | undefined =>
   k in SPAN_KEYS ? k : Object.keys(SPAN_KEYS).find((n) => SPAN_KEYS[n].aliases.includes(k));
 
-type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic' | 'font' | 'mono'>;
+type SpanStyle = Pick<Seg, 'color' | 'size' | 'weight' | 'italic' | 'font' | 'mono'> & {
+  muted?: boolean;
+  chip?: boolean;
+};
 
 /**
- * `color: red, size: 18, weight: 700, italic` → a style; a bare colour sets the
+ * `text-color: red, font-size: 18, font-weight: 700, italic` → a style; a bare colour sets the
  * colour and a bare flag (`bold`, `italic`) means `true`. Undefined when any key is unknown.
  */
 export function parseSpanStyle(spec: string): SpanStyle | undefined {
@@ -108,9 +108,13 @@ export function parseSpanStyle(spec: string): SpanStyle | undefined {
         return;
       }
       if (v === 'true') {
-        k === 'italic' ? (st.italic = true) : (st.weight = 700);
+        if (k === 'bold') {
+          st.weight = 700;
+        } else {
+          st[k as 'italic' | 'muted' | 'chip'] = true;
+        }
       }
-    } else if (k === 'color') {
+    } else if (k === 'text-color') {
       if (!isColor(v)) {
         return;
       }
@@ -129,7 +133,7 @@ export function parseSpanStyle(spec: string): SpanStyle | undefined {
       if (!(n > 0 && n <= 1000)) {
         return;
       }
-      k === 'size' ? (st.size = n) : (st.weight = n);
+      k === 'font-size' ? (st.size = n) : (st.weight = n);
     }
   }
   return st;
@@ -161,30 +165,15 @@ export function parseInline(s: string): Seg[] {
     } else if (m[3] !== undefined) {
       push({ kind: 'accent', text: m[3] });
     } else if (m[4] !== undefined) {
-      const c = m[4].match(/^([#\w-]+):\s*(.+)$/);
-      if (c && isColorName(c[1])) {
-        push({ kind: 'chip', text: c[2], color: c[1] });
-      } else {
-        push({ kind: 'chip', text: m[4] });
-      }
-    } else if (m[5] !== undefined) {
-      const st = parseSpanStyle(m[5]);
-      const legacy = st ? null : m[0].match(LEGACY_RE);
+      const st = parseSpanStyle(m[4]);
       if (st) {
-        push({ kind: 'color', text: m[6], ...st });
-      } else if (legacy && isColorName(legacy[1])) {
-        push({ kind: 'color', text: legacy[2], color: legacy[1] });
-      } else {
-        push({ kind: 'text', text: m[0] });
-      }
-    } else if (m[7] !== undefined) {
-      if (isColorName(m[7])) {
-        push({ kind: 'color', text: m[8], color: m[7] });
+        const { chip, muted, ...style } = st;
+        push({ kind: chip ? 'chip' : muted ? 'muted' : 'color', text: m[5], ...style });
       } else {
         push({ kind: 'text', text: m[0] });
       }
     } else {
-      push({ kind: 'muted', text: m[9] });
+      push({ kind: 'color', text: m[6], italic: true });
     }
   }
   push({ kind: 'text', text: s.slice(last) });
@@ -224,7 +213,7 @@ export function splitWords(para: string): string[] {
 }
 
 /** a line with no markup characters needs no parsing (the common plain label) */
-const MARKUP_RE = /[*~`[{]/;
+const MARKUP_RE = /[*~`{]/;
 
 /** segments of a label line; `caps` upper-cases the text, not the markup */
 function richSegs(line: string, caps = false): Seg[] {

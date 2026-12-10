@@ -1,7 +1,9 @@
 /**
  * Mind maps as a panel:
  *
- *   mindmap ideas "Launch" [layout: both] {
+ *   mindmap ideas "Launch" {
+ *     sides: both
+ *
  *     **Launch**
  *       Marketing [pink]
  *         Blog posts
@@ -14,12 +16,12 @@
  * Indentation is the tree: the first line is the root, each deeper line a
  * child of the last shallower one. `- ` and `* ` bullets are optional, so a
  * Markdown outline pastes as is. A trailing `[color]` colours a node and its
- * subtree; branches without one take the next colour of the palette. A
+ * subtree; branches without one take the next series colour. A
  * trailing `[shape: box | pill | plain | circle]` overrides the node's look,
- * and `text` (colour), `font-size` and `font-weight` style its text.
+ * and `text-color`, `font-size` and `font-weight` style its text.
  * A bracket with any other key (`See RFC [draft]`) stays part of the text.
  *
- * Header options: `layout:` `both` (branches left and right of the root, the
+ * Options (in the header or as lines at the top of the body): `sides:` `both` (branches left and right of the root, the
  * default) or `vertical` (above and below it), or one side only: `right`,
  * `left`, `down` (an org chart) or `up`, or `radial` (rings around the root);
  * `colors: branches | mono`, `font-size` (of the first-level branches; the
@@ -63,7 +65,7 @@ const LAYOUTS = ['both', 'vertical', 'right', 'left', 'down', 'up', 'radial'] as
 const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = posNum(props['font-size']) ?? ctx.fs * 0.9;
-  const mode = pick(props.layout, LAYOUTS);
+  const mode = pick(props.sides, LAYOUTS);
   const radial = mode === 'radial';
   // branches grow up or down, stacked side by side; else left or right, stacked on top of each other
   const vert = mode === 'down' || mode === 'up' || mode === 'vertical';
@@ -209,7 +211,7 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
 });
 
 /**
- * `layout: radial`: the root in the middle, each depth on a ring around it.
+ * `sides: radial`: the root in the middle, each depth on a ring around it.
  * A subtree gets a slice of the circle by its leaf count; a ring sits far
  * enough out that its nodes clear the ring inside and fit their slices.
  */
@@ -366,13 +368,13 @@ export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
   aliases: { mindMap: '' },
   guide:
-    'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node, `[text: red, font-size: 18, font-weight: 700]` styles its text.',
+    'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node, `[text-color: red, font-size: 18, font-weight: 700]` styles its text.',
   layoutParts: 'a node by its one-word text, else `n<k>`, adds room before it among its siblings',
-  syntax: 'mindmap id "Title" [layout: both] { Root\\n  Branch [green]\\n    Leaf }',
-  options: { layout: LAYOUTS, colors: ['branches', 'mono'] },
+  syntax: 'mindmap id "Title" { sides: both\\n  Root\\n    Branch [green]\\n      Leaf }',
+  options: { sides: LAYOUTS, colors: ['branches', 'mono'] },
   help: {
-    layout: 'where branches grow: both sides (default), vertical, one side, or radial rings',
-    colors: 'branches: a palette colour per branch (default); mono: none',
+    sides: 'where branches grow: both sides (default), vertical, one side, or radial rings',
+    colors: 'branches: a series colour per branch (default); mono: none',
   },
   parse: parseMindmap,
   measure(root, ctx) {

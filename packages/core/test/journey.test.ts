@@ -7,10 +7,10 @@ import { journey, journeyKind } from '../src/plugins/journey.ts';
 use(journey);
 
 const SRC = `journey day "My working day" {
-  section Go to work
-    Make tea: 5: Me
-    Go upstairs: 3: Me, Cat
-  section Go home [green]
+  --- Go to work ---
+    Make tea: 5 by Me
+    Go upstairs: 3 by Me, Cat
+  --- Go home [green] ---
     Sit down [red]: 4
 }
 `;
@@ -44,7 +44,7 @@ test('journey: parses sections, tasks, scores and actors', () => {
 
 test('journey: quoted labels and actors, tasks above any section', () => {
   const j = data(`journey j {
-  "Pay: card": 2: "Smith, J", Me
+  "Pay: card": 2 by "Smith, J", Me
   Plain: 1
 }`);
   assert.deepEqual(
@@ -58,9 +58,9 @@ test('journey: quoted labels and actors, tasks above any section', () => {
 
 test('journey: warns on bad scores, unreadable lines and empty sections', () => {
   const d = parse(`journey j {
-  section
+  --- ---
   A: 9
-  B: 0: Me
+  B: 0 by Me
   C: x
   D
   title Day
@@ -84,7 +84,7 @@ test('journey: warns on bad scores, unreadable lines and empty sections', () => 
 });
 
 test('journey: header props', () => {
-  const j = data('journey j [legend: right, faces: hide] {\n  A: 3\n}');
+  const j = data('journey j {\n  legend: right\n  faces: hide\n  A: 3\n}');
   assert.equal(j.legend, 'right');
   assert.equal(j.faces, false);
   assert.ok(journeyKind.options?.legend.includes('none'));
@@ -100,15 +100,15 @@ test('journey: renders faces, bands, actors and legend', () => {
   assert.match(svg, /<text[^>]*>Cat<\/text>/);
   for (const variant of [
     'theme: dark\n' + SRC,
-    SRC.replace('journey day "My working day"', 'journey day [faces: hide, legend: right]'),
-    SRC.replace('journey day "My working day"', 'journey day [legend: none]'),
+    SRC.replace('journey day "My working day" {', 'journey day {\n  faces: hide\n  legend: right'),
+    SRC.replace('journey day "My working day" {', 'journey day {\n  legend: none'),
     'journey empty {\n}\n',
   ]) {
     const r = render(variant);
     assert.ok(!r.diagnostics.some((x) => x.severity === 'error'), variant);
     assert.ok(r.svg.startsWith('<svg'));
   }
-  const none = render(SRC.replace('journey day "My working day"', 'journey day [legend: none]'));
+  const none = render(SRC.replace('journey day "My working day" {', 'journey day {\n  legend: none'));
   assert.doesNotMatch(none.svg, /<text[^>]*>Cat<\/text>/);
 });
 
@@ -124,11 +124,11 @@ test('journey: Mermaid converts to a journey panel', () => {
   assert.equal(
     source,
     `journey my-day "My day" {
-  section Work
-    Make tea: 5: Me
-    Do work: 5: Me, Cat
-  section Home
-    Sit down: 4
+  --- Work ---
+  Make tea: 5 by Me
+  Do work: 5 by Me, Cat
+  --- Home ---
+  Sit down: 4
 }
 `,
   );
@@ -158,16 +158,16 @@ test('journey: parts list sections with their tasks', () => {
 
 test('journey: editPart sets text, score, actors and colour', () => {
   const set = (id: string, key: string, value: string) => editPart(SRC, 'day', { op: 'set', id, key, value }).source;
-  assert.match(set('t1', 'text', 'Brew coffee'), /\n {4}Brew coffee: 5: Me\n/);
-  assert.match(set('t1', 'text', 'Pay: card'), /\n {4}"Pay: card": 5: Me\n/);
-  assert.match(set('t2', 'score', '1'), /\n {4}Go upstairs: 1: Me, Cat\n/);
-  assert.match(set('t2', 'actors', 'Dog, "Smith, J"'), /Go upstairs: 3: Dog, "Smith, J"\n/);
+  assert.match(set('t1', 'text', 'Brew coffee'), /\n {4}Brew coffee: 5 by Me\n/);
+  assert.match(set('t1', 'text', 'Pay: card'), /\n {4}"Pay: card": 5 by Me\n/);
+  assert.match(set('t2', 'score', '1'), /\n {4}Go upstairs: 1 by Me, Cat\n/);
+  assert.match(set('t2', 'actors', 'Dog, "Smith, J"'), /Go upstairs: 3 by Dog, "Smith, J"\n/);
   assert.match(set('t2', 'actors', ''), /\n {4}Go upstairs: 3\n/);
   assert.match(set('t3', 'color', ''), /\n {4}Sit down: 4\n/);
-  assert.match(set('t1', 'color', 'teal'), /\n {4}Make tea \[teal\]: 5: Me\n/);
-  assert.match(set('s1', 'text', 'Morning'), /\n {2}section Morning\n/);
-  assert.match(set('s2', 'color', 'amber'), /\n {2}section Go home \[amber\]\n/);
-  assert.match(setPartTone(SRC, 'day', 't2', 'violet'), /Go upstairs \[violet\]: 3: Me, Cat/);
+  assert.match(set('t1', 'color', 'teal'), /\n {4}Make tea \[teal\]: 5 by Me\n/);
+  assert.match(set('s1', 'text', 'Morning'), /\n {2}--- Morning ---\n/);
+  assert.match(set('s2', 'color', 'amber'), /\n {2}--- Go home \[amber\] ---\n/);
+  assert.match(setPartTone(SRC, 'day', 't2', 'violet'), /Go upstairs \[violet\]: 3 by Me, Cat/);
   // refused: out of range, not a number, empty text, unknown colour, unknown key
   for (const [id, key, value] of [
     ['t1', 'score', '6'],
@@ -187,12 +187,12 @@ test('journey: editPart moves, removes and adds', () => {
   // a task moves past its neighbour, and across a section line
   assert.equal(
     inner(ed({ op: 'down', id: 't1' }).source),
-    '  section Go to work\n    Go upstairs: 3: Me, Cat\n    Make tea: 5: Me\n  section Go home [green]\n    Sit down [red]: 4\n',
+    '  --- Go to work ---\n    Go upstairs: 3 by Me, Cat\n    Make tea: 5 by Me\n  --- Go home [green] ---\n    Sit down [red]: 4\n',
   );
   const across = ed({ op: 'down', id: 't2' });
   assert.equal(
     inner(across.source),
-    '  section Go to work\n    Make tea: 5: Me\n  section Go home [green]\n    Go upstairs: 3: Me, Cat\n    Sit down [red]: 4\n',
+    '  --- Go to work ---\n    Make tea: 5 by Me\n  --- Go home [green] ---\n    Go upstairs: 3 by Me, Cat\n    Sit down [red]: 4\n',
   );
   assert.equal(across.id, 't2');
   assert.equal(ed({ op: 'down', id: 't3' }).source, SRC);
@@ -201,7 +201,7 @@ test('journey: editPart moves, removes and adds', () => {
   const up = ed({ op: 'up', id: 's2' });
   assert.equal(
     inner(up.source),
-    '  section Go home [green]\n    Sit down [red]: 4\n  section Go to work\n    Make tea: 5: Me\n    Go upstairs: 3: Me, Cat\n',
+    '  --- Go home [green] ---\n    Sit down [red]: 4\n  --- Go to work ---\n    Make tea: 5 by Me\n    Go upstairs: 3 by Me, Cat\n',
   );
   assert.equal(up.id, 's1');
   assert.doesNotMatch(ed({ op: 'remove', id: 't2' }).source, /Go upstairs/);
@@ -210,10 +210,10 @@ test('journey: editPart moves, removes and adds', () => {
   assert.equal(data(noSection).tasks.length, 3);
   // add a task to a section, or a new section
   const task = ed({ op: 'add', id: 's1' });
-  assert.match(task.source, /Go upstairs: 3: Me, Cat\n {4}New task: 3\n {2}section Go home/);
+  assert.match(task.source, /Go upstairs: 3 by Me, Cat\n {4}New task: 3\n {2}--- Go home/);
   assert.equal(task.id, 't3');
   const sec = ed({ op: 'add' });
-  assert.match(sec.source, /Sit down \[red\]: 4\n {2}section New section\n {4}New task: 3\n\}/);
+  assert.match(sec.source, /Sit down \[red\]: 4\n {2}--- New section ---\n {4}New task: 3\n\}/);
   assert.equal(sec.id, 's3');
   assert.deepEqual(parse(sec.source).diagnostics, []);
 });
@@ -240,16 +240,16 @@ test('journey: dragging a task writes its score', () => {
   assert.ok(handles[0].y < t2.y);
   // a one-axis offset keeps its distance in x; up is negative
   const step = t2.y - handles[0].y;
-  assert.match(dragPart(SRC, 't2', -step / 2, 0), /Go upstairs: 4: Me, Cat/);
-  assert.match(dragPart(SRC, 't2', step * 10, 0), /Go upstairs: 1: Me, Cat/);
-  assert.match(dragPart(SRC, 't2', -step * 10, 0), /Go upstairs: 5: Me, Cat/);
+  assert.match(dragPart(SRC, 't2', -step / 2, 0), /Go upstairs: 4 by Me, Cat/);
+  assert.match(dragPart(SRC, 't2', step * 10, 0), /Go upstairs: 1 by Me, Cat/);
+  assert.match(dragPart(SRC, 't2', -step * 10, 0), /Go upstairs: 5 by Me, Cat/);
   const back = dragPart(SRC, 't2', step / 2, 0);
   assert.doesNotMatch(back, /layout/);
 });
 
 test('journey: the size handle stays in layout and grows the panel', () => {
   const out = dragPart(SRC, 'size', 80, 40);
-  assert.match(out, /day:size 80 40/);
+  assert.match(out, /day size by 80 40/);
   const a = render(SRC).layout.panels[0];
   const b = render(out).layout.panels[0];
   assert.ok(b.box.w > a.box.w && b.box.h > a.box.h);
@@ -272,7 +272,7 @@ test('journey: text lists sections and tasks with their scores', () => {
 test('journey: repeated adds pick fresh names', () => {
   const once = editPart(SRC, 'day', { op: 'add' }).source;
   const twice = editPart(once, 'day', { op: 'add' }).source;
-  assert.match(twice, /section New section 2\n {4}New task 2: 3\n/);
+  assert.match(twice, /--- New section 2 ---\n {4}New task 2: 3\n/);
   const t = editPart(once, 'day', { op: 'add', id: 's3' }).source;
   assert.match(t, /New task: 3\n {4}New task 2: 3\n/);
 });

@@ -4,19 +4,20 @@ A kanban board: columns, cards with owners and tickets, and WIP limits.
 
 ```yuhwa
 kanban sprint "Sprint 12" {
-  Todo [gray]
-    - Write docs [owner: ana, priority: high]
-    - **Fix** login [red]
-  Doing [blue, limit: 2]
-    - API v2 [ticket: MER-12]
+  Todo [#78716c]
+    Write docs [owner: ana, priority: high]
+    **Fix** login [#f43f5e]
+  Doing [#3b82f6, limit: 2]
+    API v2 [ticket: MER-12]
       needs the new auth flow
-  Done [green]
-    - Ship 1.0
+  Done [#10b981]
+    Ship 1.0
 }
 ```
 
-A line at the outer indent starts a column, `- text` adds a card and deeper
-lines are the card's details. Card props: a colour, `owner`, `ticket`,
+A line at the outer indent starts a column, an indented line adds a card and
+deeper lines are the card's details. A leading `- ` on a card is allowed and
+dropped. Card props: a colour, `owner`, `ticket`,
 `priority: low | medium | high`; any other `key: value` shows as a chip.
 `limit: n` on a column is its WIP limit: the count turns red above it.
 
@@ -26,14 +27,17 @@ lines are the card's details. Card props: a colour, `owner`, `ticket`,
 | `counts: none`   | no count badges; a column over its WIP limit still turns red  |
 
 ```yuhwa
-kanban glance "At a glance" [cards: compact, counts: none] {
-  Todo [gray]
-    - Write docs [owner: ana]
-  Doing [blue, limit: 1]
-    - API v2 [ticket: MER-12]
+kanban glance "At a glance" {
+  cards: compact
+  counts: none
+
+  Todo [#78716c]
+    Write docs [owner: ana]
+  Doing [#3b82f6, limit: 1]
+    API v2 [ticket: MER-12]
       needs the new auth flow
-    - Cache
-  Done [green]
+    Cache
+  Done [#10b981]
 }
 ```
 
@@ -50,14 +54,14 @@ it with ✕, or add cards and columns.
 theme: pastel
 
 kanban bugs "Bug triage" {
-  New [gray]
-    - Login loops on Safari [priority: high]
-    - Typo in footer [priority: low]
-  Investigating [amber, limit: 2]
-    - Slow search [owner: kai, ticket: BUG-88]
+  New [#78716c]
+    Login loops on Safari [priority: high]
+    Typo in footer [priority: low]
+  Investigating [#f59e0b, limit: 2]
+    Slow search [owner: kai, ticket: BUG-88]
       p95 up 40% since Monday
-  Fixed [green]
-    - CSV export encoding [owner: ana]
+  Fixed [#10b981]
+    CSV export encoding [owner: ana]
 }
 ```
 
@@ -68,14 +72,14 @@ title: Launch
 panels: row
 
 kanban board "This week" {
-  Doing [blue]
-    - Pricing page [owner: ana]
-  Done [green]
-    - Docs
+  Doing [#3b82f6]
+    Pricing page [owner: ana]
+  Done [#10b981]
+    Docs
 }
 timeline plan "Plan" {
   Mon: Freeze
-  Wed [blue]: Launch
-  Fri [green]: Retro
+  Wed [#3b82f6]: Launch
+  Fri [#10b981]: Retro
 }
 ```

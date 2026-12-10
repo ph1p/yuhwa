@@ -10,7 +10,9 @@ test('files: paths become a tree, folders first', () => {
   clean(result.source);
   assert.equal(
     result.source,
-    `treeview files "files" [sort: folders] {
+    `treeview files "files" {
+  sort: folders
+
   src/
     util/
       a.ts

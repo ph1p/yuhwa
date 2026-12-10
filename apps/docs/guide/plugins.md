@@ -29,7 +29,7 @@ small, and you can add your own pieces the same way.
 
 ## Charts
 
-Each row takes an optional colour after its keyword: `bars green: …`.
+Each row takes an optional colour in `[ ]` after its keyword: `bars [green]: …`.
 
 ```yuhwa
 theme: midnight
@@ -37,13 +37,13 @@ theme: midnight
 api "API" [meta: 24h] {
   stat: 99.9% uptime | 42ms p95 | 1.2k rps
   ---
-  spark blue: 3 5 4 6 8 7 9 12 10 14
+  spark [#3b82f6]: 3, 5, 4, 6, 8, 7, 9, 12, 10, 14
 }
 ci "CI" [meta: main] {
-  progress green: 72% tests
-  progress amber: 9/12 deploys
+  progress [#10b981]: 72% tests
+  progress [#f59e0b]: 9/12 deploys
   ---
-  bars purple: 3 5 4 8 6 9
+  bars [#8b5cf6]: 3, 5, 4, 8, 6, 9
 }
 api -> ci
 ```
@@ -61,17 +61,17 @@ api -> ci
 the bar: a URL for `browser`, a title for `window`, a path for `terminal`.
 
 ```yuhwa
-app "Storefront" [frame: browser shop.example.com, blue] {
+app "Storefront" [frame: browser shop.example.com, #3b82f6] {
   **Checkout** is live
   *since 09:12*
 }
 cli "Deploy" [frame: terminal ~/shop] {
-  ✓ build || [[green: 42s]]
-  ✓ push  || [[green: 8s]]
+  ✓ build || {chip, #10b981 | 42s}
+  ✓ push  || {chip, #10b981 | 8s}
 }
 prefs "Flags" [frame: window Settings] {
-  new-checkout || [[green: on]]
-  dark-mode    || [[off]]
+  new-checkout || {chip, #10b981 | on}
+  dark-mode    || {chip | off}
 }
 app -> cli -> prefs
 ```
@@ -88,12 +88,12 @@ app -> cli -> prefs
 | `--> async`      | an arrow; any arrow from the [edge table](./syntax#arrows) |
 
 ```yuhwa
-legend: .svc Service | .store Datastore | --> async | red Deprecated
+legend: .svc Service | .store Datastore | --> async | #f43f5e Deprecated
 
-.svc [blue]
-.store [amber, cylinder]
+.svc [#3b82f6]
+.store [#f59e0b, cylinder]
 web "Web" .svc -> api "API" .svc -> db "Orders" .store
-api --> queue "Queue" [red]
+api --> queue "Queue" [#f43f5e]
 ```
 
 ## Footer
@@ -104,7 +104,7 @@ spans included.
 
 ```yuhwa
 title: Shop release **v2.4**
-footer: **landfall** v2.4 | `eu-central-1` | updated {green: 2 min ago}
+footer: **landfall** v2.4 | `eu-central-1` | updated {#10b981 | 2 min ago}
 
 web "Web" -> api "API" -> db "DB" [cylinder]
 ```
@@ -158,23 +158,22 @@ render('x "Rating" {\n  dots: 3/5\n}');
 
 A plugin can provide any of these:
 
-| field                         | what it is                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `themes`                      | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text`                                |
-| `schemes`                     | light/dark pairs by name, `{ brand: { light: 'day', dark: 'night' } }`, selectable with `theme:` like `auto` |
-| `rows`                        | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it                                 |
-| `frames`                      | chrome for the `frame` prop: `inset` reserves space, `render` draws it                                       |
-| `panels`                      | whole diagram types next to the graph, see below                                                             |
-| `decorations`                 | strips around the diagram, switched on by a setting                                                          |
-| `settings`                    | extra settings accepted without a warning                                                                    |
-| `props`                       | extra `node`, `edge` and `group` props accepted without a warning                                            |
-| `enums` / `bools` / `numbers` | value checks for those props                                                                                 |
-| `statements`                  | new top-level keywords, like `service api "API"`                                                             |
-| `shapes`                      | new node shapes for the `shape` prop                                                                         |
-| `markers`                     | new edge ends for `head` and `tail`                                                                          |
-| `transform(d)`                | change the parsed diagram before layout                                                                      |
-| `afterLayout(L, d)`           | move or resize things after automatic layout                                                                 |
-| `postRender(svg, d, L)`       | return a changed SVG string                                                                                  |
+| field                         | what it is                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `themes`                      | `Theme` objects, selectable with `theme:`; `edge.ink` defaults to `edge.text` |
+| `rows`                        | card body rows: `parse` claims a line, `measure` sizes it, `render` draws it  |
+| `frames`                      | chrome for the `frame` prop: `inset` reserves space, `render` draws it        |
+| `panels`                      | whole diagram types next to the graph, see below                              |
+| `decorations`                 | strips around the diagram, switched on by a setting                           |
+| `settings`                    | extra settings accepted without a warning                                     |
+| `props`                       | extra `node`, `edge` and `group` props accepted without a warning             |
+| `enums` / `bools` / `numbers` | value checks for those props                                                  |
+| `statements`                  | new top-level keywords, like `service api "API"`                              |
+| `shapes`                      | new node shapes for the `shape` prop                                          |
+| `markers`                     | new edge ends for `head` and `tail`                                           |
+| `transform(d)`                | change the parsed diagram before layout                                       |
+| `afterLayout(L, d)`           | move or resize things after automatic layout                                  |
+| `postRender(svg, d, L)`       | return a changed SVG string                                                   |
 
 Row `parse` gets every trimmed body line in order. Return a row object to claim
 the line, `true` when you merged it into the previous row (as tables do), or
@@ -182,8 +181,9 @@ the line, `true` when you merged it into the previous row (as tables do), or
 
 ### Panel kinds
 
-A panel kind owns a block `kind id "Title" [props] { ... }`. The parser hands
-it the body lines verbatim (dedented); layout places the box; you draw inside it.
+A panel kind owns a block `kind id "Title" { ... }`. The parser reads the
+`key: value` prop lines at the top of the body and hands it the rest verbatim
+(dedented); layout places the box; you draw inside it.
 
 ```ts
 import { use } from 'yuhwa';
@@ -237,8 +237,8 @@ quoted attribute values.
 (the header props come from `options`). A kind with `handles` also sets
 `layoutParts`, naming its parts for the `layout` block.
 
-`aliases` maps other tools' names for the kind to the header props that make
-one, such as `{ pie: '[type: pie]', bar: '' }`. A header with an unknown
+`aliases` maps other tools' names for the kind to the body line that makes
+one, such as `{ pie: 'type: pie', bar: '' }`. A header with an unknown
 keyword that matches an alias is told to write this kind instead. Only
 registered kinds suggest anything.
 
@@ -376,6 +376,10 @@ Panels draw lines and props the same way graph edges do with these, all from `yu
 `ctx.theme.edge.ink` is the line colour for panel lines that should read
 stronger than graph edges (sequence messages); `edge-color` on the panel sets
 it together with `edge.stroke`.
+
+`ctx.series(k, tone?)` is the colour of series `k`, as a colour name: its own
+`tone` when it has one, else the theme's [`series`](./themes#series-colours)
+in turn. Draw it with `ramp(name, level)`.
 
 ### Statements, shapes and markers
 

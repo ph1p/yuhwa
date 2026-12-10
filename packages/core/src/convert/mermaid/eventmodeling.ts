@@ -39,11 +39,11 @@ const LANE: Record<Kind, [string, string]> = {
 
 /** event modeling's sticky-note colours */
 const CLASSES: [Kind, string][] = [
-  ['ui', '[tone: slate]'],
-  ['pcr', '[tone: purple, shape: hexagon]'],
-  ['cmd', '[tone: blue]'],
-  ['rmo', '[tone: green]'],
-  ['evt', '[tone: orange]'],
+  ['ui', '[color: slate]'],
+  ['pcr', '[color: purple, shape: hexagon]'],
+  ['cmd', '[color: blue]'],
+  ['rmo', '[color: green]'],
+  ['evt', '[color: orange]'],
 ];
 
 interface Frame {
@@ -179,7 +179,7 @@ export const eventmodeling: Converter = (lines, ctx) => {
   if (ctx.title !== undefined) {
     out.push(`title: ${ctx.title}`);
   }
-  out.push('direction: right', 'lanes: on', '');
+  out.push('direction: right', 'lanes: true', '');
   const kinds = new Set(frames.map((f) => f.kind));
   for (const [kind, props] of CLASSES) {
     if (kinds.has(kind)) {

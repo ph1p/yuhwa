@@ -133,7 +133,7 @@ function slotIn(body: string[], cy: Cynefin, key: DomainKey, skip?: CItem): { at
 function addItem(body: string[], key: DomainKey, cy: Cynefin): PartChange | null {
   const name = freshName(cy);
   const sample = cy.domains[key].items[0];
-  let text = `"${name}"`;
+  let text = name;
   if (sample) {
     const { core } = split(body[sample.line]);
     const bullet = core.match(ITEM_BULLET)?.[0];
@@ -149,7 +149,7 @@ function addItem(body: string[], key: DomainKey, cy: Cynefin): PartChange | null
 }
 
 /** an item's name as an arrow end writes it */
-const endTok = (name: string) => (/-\.?->|->|:|^\s|\s$/.test(name) ? `"${name}"` : name);
+const endTok = (name: string) => (/->|:|^\s|\s$/.test(name) ? `"${name}"` : name);
 
 /** the arrows that start or end at item `id` */
 const arrowsAt = (cy: Cynefin, id: string) =>

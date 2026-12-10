@@ -163,9 +163,12 @@ function cardLines(card: Card, pad: string): string[] {
 
 function relLine(rel: Rel): string {
   const label = rel.label ? edgeLabel(rel.label) : '';
-  const props = rel.props.length ? `[${rel.props.join(', ')}]` : '';
+  // Mermaid's `..` is a dotted line without heads; in yuhwa `..` is a range
+  const dotted = rel.arrow === '..';
+  const allProps = dotted ? ['dotted', ...rel.props] : rel.props;
+  const props = allProps.length ? `[${allProps.join(', ')}]` : '';
   const tail = [label, props].filter(Boolean).join(' ');
-  return `${rel.from} ${rel.arrow} ${rel.to}${tail ? ': ' + tail : ''}`;
+  return `${rel.from} ${dotted ? '--' : rel.arrow} ${rel.to}${tail ? ': ' + tail : ''}`;
 }
 
 function emit(state: DiagramState, classDefs: string[], scopes: Scope[]): string[] {

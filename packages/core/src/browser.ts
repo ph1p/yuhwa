@@ -11,7 +11,7 @@
  *   <yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>   // or png; default svg
  *   el.source = 'a -> b'   // re-renders
  */
-import { render as renderCore, getScheme, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
+import { render as renderCore, hasDarkSide, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
 import { themeFilePath } from './core/path.ts';
 import { zoomable, zoomHeight, type ZoomOptions } from './zoom.ts';
@@ -59,6 +59,24 @@ export async function renderCanvas(
 const IMPORT_RE = /^\s*import\s+(?:\{[^}]*\}\s*from\s+)?"([^"]+)"/gm;
 /** `theme: ./brand.yu`: a theme file is read like an import */
 const THEME_FILE_RE = /^\s*(?:export\s+)?theme\s*:\s*"?(\.{0,2}\/[^"\s[]+)"?/gim;
+
+/** kit files by path: every diagram on a page that names one kit fetches it once */
+const KITS = new Map<string, Promise<{ text: string; files: Record<string, string> }>>();
+
+function sharedKit(
+  attr: string,
+  path: string,
+  load: (attr: string, path: string) => Promise<{ text: string; files: Record<string, string> }>,
+) {
+  let kit = KITS.get(path);
+  if (!kit) {
+    kit = load(attr, path);
+    // a failed fetch is tried again by the next diagram
+    kit.catch(() => KITS.delete(path));
+    KITS.set(path, kit);
+  }
+  return kit;
+}
 
 /**
  * Fetches every file that `source` imports, and what those import, so
@@ -252,7 +270,7 @@ export interface Mounted {
 
 /**
  * Renders `source` into `el` and keeps it there: `update` re-renders in place,
- * for live previews and editors. With no theme set, or `auto`, the diagram
+ * for live previews and editors. With no theme set, or a pair, the diagram
  * follows the reader's light or dark mode as it changes. Never throws on bad
  * source: the diagnostics are on `result`.
  */
@@ -263,7 +281,7 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
   let alive = true;
   const scheme = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)');
   let following = false;
-  // the light/dark listener, on while the theme is unset or a pair (`auto`)
+  // the light/dark listener, on while the theme is unset or a pair
   const follow = (on: boolean) => {
     if (scheme && on !== following) {
       following = on;
@@ -291,8 +309,7 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
       fonts: scan && families,
       live: () => alive,
     });
-    const theme = renderOpts.theme ?? result.diagram.settings.theme;
-    follow(theme === undefined || getScheme(theme, result.diagram.themes) !== undefined);
+    follow(hasDarkSide(renderOpts.theme, result.diagram.themes, result.diagram.settings));
     return result;
   };
   paint();
@@ -326,12 +343,13 @@ const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as ty
  * viewer, `wheel` lets the plain mouse wheel zoom it.
  */
 export class YuhwaDiagram extends Base {
-  static observedAttributes: string[] = ['theme', 'src', 'zoom', 'wheel', 'render'];
+  static observedAttributes: string[] = ['theme', 'src', 'kit', 'zoom', 'wheel', 'render'];
   #source: string | null = null;
   #fetched: string | null = null;
   #request = 0;
   #file: string | undefined;
   #files: Record<string, string> = {};
+  #kit: string | undefined;
 
   get source(): string {
     return this.#source ?? '';
@@ -360,29 +378,46 @@ export class YuhwaDiagram extends Base {
 
   #update() {
     const src = this.getAttribute('src');
-    if (src === this.#fetched) {
+    const kit = this.getAttribute('kit');
+    const fetching = `${src}\n${kit}`;
+    if (fetching === this.#fetched) {
       return this.#draw();
     }
     const request = ++this.#request;
-    this.#fetched = src;
-    if (!src) {
+    this.#fetched = fetching;
+    if (!src && !kit) {
+      this.#files = {};
+      this.#kit = undefined;
       return this.#draw();
     }
-    const url = new URL(src, location.href);
     // same origin: work with the path so `import "../x"` stays on this site
-    const file = url.origin === location.origin ? url.pathname : url.href;
-    fetchText(url.href)
-      .then(async (t) => {
+    const pathOf = (attr: string) => {
+      const url = new URL(attr, location.href);
+      return url.origin === location.origin ? url.pathname : url.href;
+    };
+    const file = src ? pathOf(src) : this.#file;
+    const kitFile = kit ? pathOf(kit) : undefined;
+    // the kit file and what it imports, like the source and its imports
+    const withImports = async (attr: string, path: string) => {
+      const text = await fetchText(new URL(attr, location.href).href);
+      return { text, files: { [path]: text, ...(await fetchImports(text, path)) } };
+    };
+    Promise.all([
+      src && file ? withImports(src, file) : undefined,
+      kit && kitFile ? sharedKit(kit, kitFile, withImports) : undefined,
+    ])
+      .then(([own, shared]) => {
         if (request !== this.#request) {
           return;
         }
-        const files = await fetchImports(t, file);
-        if (request !== this.#request) {
-          return;
-        }
-        this.#files = files;
+        this.#files = { ...shared?.files, ...own?.files };
         this.#file = file;
-        this.source = t;
+        this.#kit = kitFile;
+        if (own) {
+          this.source = own.text;
+        } else {
+          this.#draw();
+        }
       })
       .catch((e: Error) => {
         if (request === this.#request) {
@@ -400,6 +435,7 @@ export class YuhwaDiagram extends Base {
       const r = render(this.#source, {
         theme: this.getAttribute('theme') ?? undefined,
         file: this.#file,
+        kit: this.#kit,
         resolve: (p) => files[p],
       });
       const zoom = this.getAttribute('zoom');

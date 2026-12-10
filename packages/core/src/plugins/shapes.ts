@@ -200,7 +200,6 @@ const kinds: ShapeKind[] = [
   {
     // a stick figure with the label under it, for use case actors
     name: 'actor',
-    aliases: ['stickman'],
     textOffset: FIGURE / 2,
     size: (cw, ch) => ({ w: Math.max(cw + 16, 56), h: ch + FIGURE + 12 }),
     path: ({ x, y, w }) => {
@@ -217,8 +216,8 @@ const kinds: ShapeKind[] = [
     },
   },
   {
-    name: 'text',
-    aliases: ['label', 'plain', 'none'],
+    name: 'plain',
+    aliases: ['label', 'none'],
     textCorners: 'none',
     size: (cw, ch) => ({ w: cw + 12, h: ch + 8 }),
     path: (b, radius) => rectPath(b.x, b.y, b.w, b.h, round(b, radius)),

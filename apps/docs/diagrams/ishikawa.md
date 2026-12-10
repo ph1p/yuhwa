@@ -33,7 +33,7 @@ effect is one more category. `- ` and `* ` bullets are optional, so a Markdown
 outline pastes as is.
 
 A trailing colour tints a category or a cause and everything under it:
-`Equipment [amber]`. Categories without one take the next palette colour.
+`Equipment [amber]`. Categories without one take the next series colour.
 Quote a line that should keep a leading `- ` or a `//`.
 
 | header prop        | result                                                    |
@@ -47,7 +47,7 @@ Quote a line that should keep a leading `- ` or a `//`.
 
 Each category has a drag handle on its label that adds room before its bone
 along the spine, pushing the bones after it toward the head:
-`layout { why:equipment 40 }`. A part is named by the slug of its text when
+`layout { why equipment by 40 }`. A part is named by the slug of its text when
 that is unique, else `n<k>` in reading order; the effect is `effect`.
 
 The visual editor lists the effect, the categories and their causes in the
@@ -63,7 +63,9 @@ category.
 The classic manufacturing categories, with the head on the left.
 
 ```yuhwa
-ishikawa defects "Paint defects" [direction: left] {
+ishikawa defects "Paint defects" {
+  direction: left
+
   Paint defects
     Machine
       Nozzle clogs
@@ -71,7 +73,7 @@ ishikawa defects "Paint defects" [direction: left] {
     Method
       Too few coats
     Material
-      Thinner batch varies [red]
+      Thinner batch varies [#f43f5e]
     Man
       New shift untrained
     Measurement
@@ -84,14 +86,16 @@ ishikawa defects "Paint defects" [direction: left] {
 
 ### A quiet outline
 
-`colors: mono` drops the palette; a colour on one cause still shows.
+`colors: mono` drops the series colours; a colour on one cause still shows.
 
 ```yuhwa
-ishikawa churn "Churn" [colors: mono] {
+ishikawa churn "Churn" {
+  colors: mono
+
   - Customers leave
     - Product
       - slow search
-      - missing exports [red]
+      - missing exports [#f43f5e]
     - Price
       - no monthly plan
     - Support

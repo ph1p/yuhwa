@@ -14,7 +14,7 @@ test('tidy: unused classes, variables and components', () => {
     '$unused: red // $unused in a comment',
     '.svc [$used]',
     '.base [bold]',
-    '.primary .base [green]',
+    '.primary extends .base [green]',
     '.dead [red]',
     'def box(n) {',
     '  $n "Box"',

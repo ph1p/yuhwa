@@ -17,8 +17,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Sequence diagram',
     group: 'Panels',
     id: 'seq',
-    text: `sequence {id} "Checkout" [numbered] {
-  actor user "Customer" [purple]
+    text: `sequence {id} "Checkout" {
+  numbered: true
+
+  actor user "Customer" [#8b5cf6]
   participant web, api, db
   user -> web: add to cart
   web -> api: POST /orders
@@ -35,25 +37,30 @@ export const SNIPPETS: Snippet[] = [
     text: `timeline {id} "Roadmap" {
   2026 Q1: Private beta
     - 40 design partners
-  2026 Q2 [green]: **Launch**
-  2026 Q4 [amber]: EU region
+  2026 Q2 [#10b981]: **Launch**
+  2026 Q4 [#f59e0b]: EU region
 }`,
   },
   {
     label: 'Bar chart',
     group: 'Panels',
     id: 'chart',
-    text: `chart {id} "Requests by service" [type: bar] {
+    text: `chart {id} "Requests by service" {
+  type: bar
+
   api: 420
   web: 310
-  worker [amber]: 95
+  worker [#f59e0b]: 95
 }`,
   },
   {
     label: 'Donut chart',
     group: 'Panels',
     id: 'share',
-    text: `chart {id} "Traffic by region" [type: donut, unit: %] {
+    text: `chart {id} "Traffic by region" {
+  type: donut
+  unit: %
+
   EU: 46
   US: 31
   APAC: 23
@@ -63,7 +70,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Line chart',
     group: 'Panels',
     id: 'latency',
-    text: `chart {id} "p95 latency" [type: line, unit: ms] {
+    text: `chart {id} "p95 latency" {
+  type: line
+  unit: ms
+
   Mon: 120
   Tue: 96
   Wed: 140
@@ -75,7 +85,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Grouped columns',
     group: 'Panels',
     id: 'sales',
-    text: `chart {id} "Sales by quarter" [type: column, unit: k] {
+    text: `chart {id} "Sales by quarter" {
+  type: column
+  unit: k
+
   axes: Q1, Q2, Q3, Q4
   North: 12, 15, 18, 21
   South: 8, 9, 14, 11
@@ -85,7 +98,9 @@ export const SNIPPETS: Snippet[] = [
     label: 'Funnel',
     group: 'Panels',
     id: 'funnel',
-    text: `chart {id} "Pipeline" [type: funnel] {
+    text: `chart {id} "Pipeline" {
+  type: funnel
+
   Visits: 1000
   Signups: 400
   Trials: 180
@@ -96,7 +111,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Waterfall',
     group: 'Panels',
     id: 'cash',
-    text: `chart {id} "Cash" [type: waterfall, unit: k] {
+    text: `chart {id} "Cash" {
+  type: waterfall
+  unit: k
+
   Start: 100
   Sales: 30
   Costs: -45
@@ -107,7 +125,9 @@ export const SNIPPETS: Snippet[] = [
     label: 'Heatmap',
     group: 'Panels',
     id: 'load',
-    text: `chart {id} "Load" [type: heatmap] {
+    text: `chart {id} "Load" {
+  type: heatmap
+
   axes: Mon, Tue, Wed, Thu, Fri
   Morning: 1, 5, 9, 3, 2
   Evening: 2, 0, 4, 10, 1
@@ -117,7 +137,9 @@ export const SNIPPETS: Snippet[] = [
     label: 'Scatter',
     group: 'Panels',
     id: 'options',
-    text: `chart {id} "Options" [type: scatter] {
+    text: `chart {id} "Options" {
+  type: scatter
+
   axes: Cost, Value
   A: 1, 5
   B: 3, 2, 10
@@ -128,7 +150,11 @@ export const SNIPPETS: Snippet[] = [
     label: 'Gauge',
     group: 'Panels',
     id: 'usage',
-    text: `chart {id} "Usage" [type: gauge, max: 100, unit: %] {
+    text: `chart {id} "Usage" {
+  type: gauge
+  max: 100
+  unit: %
+
   CPU: 72, 90
   Memory: 41
 }`,
@@ -137,7 +163,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Bullet',
     group: 'Panels',
     id: 'goals',
-    text: `chart {id} "Goals" [type: bullet, max: 300] {
+    text: `chart {id} "Goals" {
+  type: bullet
+  max: 300
+
   Revenue: 220, 250
   Profit: 120, 100
 }`,
@@ -146,7 +175,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Histogram',
     group: 'Panels',
     id: 'spread',
-    text: `chart {id} "Latency" [type: histogram, unit: ms] {
+    text: `chart {id} "Latency" {
+  type: histogram
+  unit: ms
+
   web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16
 }`,
   },
@@ -154,7 +186,10 @@ export const SNIPPETS: Snippet[] = [
     label: 'Box plot',
     group: 'Panels',
     id: 'boxes',
-    text: `chart {id} "Latency" [type: boxplot, unit: ms] {
+    text: `chart {id} "Latency" {
+  type: boxplot
+  unit: ms
+
   web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 70
   app: 22, 25, 29, 41, 32, 28, 27, 35
 }`,
@@ -163,7 +198,9 @@ export const SNIPPETS: Snippet[] = [
     label: 'Pyramid',
     group: 'Panels',
     id: 'levels',
-    text: `chart {id} "Levels" [type: pyramid] {
+    text: `chart {id} "Levels" {
+  type: pyramid
+
   Vision: 10
   Strategy: 20
   Tactics: 35
@@ -175,12 +212,12 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'git',
     text: `git {id} "Release flow" {
-  commit "init" [tag: v1.0]
+  commit init [tag: v1.0]
   checkout -b feature/login
-  commit "login form"
-  commit "oauth"
+  commit login form
+  commit oauth
   checkout main
-  commit "hotfix" [id: fix, type: highlight, tag: v1.0.1]
+  commit hotfix [id: fix, type: highlight, tag: v1.0.1]
   merge feature/login [tag: v1.1]
   branch release/1.0 from v1.0 [label: "1.0.x"]
   cherry-pick fix
@@ -192,11 +229,11 @@ export const SNIPPETS: Snippet[] = [
     id: 'ideas',
     text: `mindmap {id} "Launch plan" {
   **Launch**
-    Marketing [pink]
+    Marketing [#ec4899]
       Blog posts
       Newsletter
     Product
-      Beta [green]
+      Beta [#10b981]
     Sales
 }`,
   },
@@ -204,7 +241,11 @@ export const SNIPPETS: Snippet[] = [
     label: 'File tree',
     group: 'Panels',
     id: 'files',
-    text: `treeview {id} "my-app" [sort: folders, chevrons, compact] {
+    text: `treeview {id} "my-app" {
+  sort: folders
+  chevrons: true
+  compact: true
+
   match *.test.ts [dim]
   src/
     index.ts: entry point
@@ -224,10 +265,10 @@ export const SNIPPETS: Snippet[] = [
     id: 'plan',
     text: `gantt {id} "Q1 plan" {
   --- Design ---
-  research "User research": 2026-01-05, 5d
-  wireframes [blue]: after research, 4d
+  research "User research": 5d from 2026-01-05
+  wireframes [#3b82f6]: 4d after research
   --- Build ---
-  api "Build API" [green, active]: after wireframes, 2w
+  api "Build API" [#10b981, active]: 2w after wireframes
   launch [milestone]: after api
 }`,
   },
@@ -236,14 +277,14 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'prio',
     text: `quadrant {id} "Priorities" {
-  x-axis Low effort -> High effort
-  y-axis Low value -> High value
+  x-axis: Low effort, High effort
+  y-axis: Low value, High value
   q1: Quick wins
   q2: Big bets
   q3: Fill-ins
   q4: Money pit
-  Search [teal]: 0.25, 0.8
-  Billing: 0.7, 0.65
+  Search [#14b8a6] at 0.25 0.8
+  Billing at 0.7 0.65
 }`,
   },
   {
@@ -251,21 +292,24 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'board',
     text: `kanban {id} "Sprint" {
-  Todo [gray]
-    - Write docs [owner: ana]
-  Doing [blue, limit: 2]
-    - API v2 [ticket: MER-12]
-  Done [green]
-    - Ship 1.0
+  Todo [#78716c]
+    Write docs [owner: ana]
+  Doing [#3b82f6, limit: 2]
+    API v2 [ticket: MER-12]
+  Done [#10b981]
+    Ship 1.0
 }`,
   },
   {
     label: 'Radar chart',
     group: 'Panels',
     id: 'skills',
-    text: `chart {id} "Team skills" [type: radar, max: 5] {
+    text: `chart {id} "Team skills" {
+  type: radar
+  max: 5
+
   axes: Design, Frontend, Backend, Ops, Data
-  Alice [blue]: 5, 4, 2, 3, 2
+  Alice [#3b82f6]: 5, 4, 2, 3, 2
   Bob: 2, 3, 5, 4, 4
 }`,
   },
@@ -274,18 +318,20 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'udp',
     text: `packet {id} "UDP header" {
-  0-15: Source port
-  16-31: Destination port
+  0..15: Source port
+  16..31: Destination port
   +16: Length
-  +16 [amber]: Checksum
-  64-95: Data
+  +16 [#f59e0b]: Checksum
+  64..95: Data
 }`,
   },
   {
     label: 'Treemap',
     group: 'Panels',
     id: 'disk',
-    text: `treemap {id} "Disk usage" [unit: " GB"] {
+    text: `treemap {id} "Disk usage" {
+  unit: " GB"
+
   Code
     src: 120
     tests: 40
@@ -313,7 +359,7 @@ export const SNIPPETS: Snippet[] = [
     text: `venn {id} "Overlap" {
   A: only A
   B: only B
-  A & B: both
+  A, B: both
 }`,
   },
   {
@@ -344,14 +390,14 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'tea',
     text: `wardley {id} "Tea shop" {
-  anchor Customer [0.95, 0.63]
-  component Cup of Tea [0.79, 0.61]
-  component Kettle [0.43, 0.35]
-  component Power [0.1, 0.75]
+  anchor Customer at 0.95 0.63
+  component Cup of Tea at 0.79 0.61
+  component Kettle at 0.43 0.35
+  component Power at 0.1 0.75
   Customer -> Cup of Tea
   Cup of Tea -> Kettle
   Kettle -> Power
-  evolve Kettle 0.62
+  evolve Kettle to 0.62
 }`,
   },
   {
@@ -360,16 +406,16 @@ export const SNIPPETS: Snippet[] = [
     id: 'cynefin',
     text: `cynefin {id} "Incident response" {
   complex
-    "Investigate root cause"
+    Investigate root cause
   complicated
-    "Analyze performance data"
+    Analyze performance data
   clear
-    "Restart service"
+    Restart service
   chaotic
-    "Page on-call"
+    Page on-call
   confusion
-    "Unknown failure mode"
-  chaotic --> complex : "Stabilised"
+    Unknown failure mode
+  chaotic -> complex: Stabilised
 }`,
   },
   {
@@ -381,7 +427,7 @@ export const SNIPPETS: Snippet[] = [
   cs: 10.....1
   mosi: x.==.=x. | A0, A1, CRC
   miso: z.......
-  marker 3 "start"
+  marker 3: start
 }`,
   },
   {
@@ -389,13 +435,13 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'journey',
     text: `journey {id} "My working day" {
-  section Go to work
-    Make tea: 5: Me
-    Go upstairs: 3: Me
-    Do work: 1: Me, Cat
-  section Go home
-    Go downstairs: 5: Me
-    Sit down: 5: Me
+  --- Go to work ---
+    Make tea: 5 by Me
+    Go upstairs: 3 by Me
+    Do work: 1 by Me, Cat
+  --- Go home ---
+    Go downstairs: 5 by Me
+    Sit down: 5 by Me
 }`,
   },
   {
@@ -404,7 +450,7 @@ export const SNIPPETS: Snippet[] = [
     id: 'org',
     text: `orgchart {id} "Engineering" {
   Ada Lovelace [role: CEO]
-    Grace Hopper [role: CTO, blue]
+    Grace Hopper [role: CTO, #3b82f6]
       Linus [role: Platform lead]
       Margaret [role: Apollo lead]
     Alan [role: Assistant, assistant]
@@ -417,8 +463,8 @@ export const SNIPPETS: Snippet[] = [
     id: 'cal',
     text: `calendar {id} "Team" {
   2026-03-02: Sprint review
-  2026-03-09..2026-03-13 [green]: Offsite
-  2026-03-20 [red]:
+  2026-03-09..2026-03-13 [#10b981]: Offsite
+  2026-03-20 [#f43f5e]:
   2026-03-26: Release
 }`,
   },
@@ -426,10 +472,13 @@ export const SNIPPETS: Snippet[] = [
     label: 'Calendar heatmap',
     group: 'Panels',
     id: 'commits',
-    text: `calendar {id} "Commits" [type: heatmap, unit: commits] {
+    text: `calendar {id} "Commits" {
+  type: heatmap
+  unit: commits
+
   2026-01-05: 3
   2026-01-06: 5
-  2026-01-08 [red]: 9
+  2026-01-08 [#f43f5e]: 9
   2026-01-12..2026-01-16: 2
   2026-01-20: 6
 }`,
@@ -449,7 +498,7 @@ export const SNIPPETS: Snippet[] = [
     - Monthly subscription
 }`,
   },
-  { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [blue]` },
+  { label: 'Node', group: 'Graph', id: 'node', text: `{id} "New node" [#3b82f6]` },
   {
     label: 'Group',
     group: 'Graph',
@@ -468,15 +517,15 @@ export const SNIPPETS: Snippet[] = [
   {id}_a "First"
 }`,
   },
-  { label: 'Class (shared style)', group: 'Graph', id: 'style', text: `.{id} [color: teal, shape: pill]` },
-  { label: 'Variable', group: 'Graph', id: 'color', text: `\${id}: teal` },
+  { label: 'Class (shared style)', group: 'Graph', id: 'style', text: `.{id} [color: #14b8a6, shape: pill]` },
+  { label: 'Variable', group: 'Graph', id: 'color', text: `\${id}: #14b8a6` },
   {
     label: 'Component (reusable nodes)',
     group: 'Graph',
     id: 'service',
-    text: `def {id}(id, label, lang = Go) {
-  $id "$label" [color: blue, sub: $lang]
-  $id-db [shape: cylinder, color: amber]
+    text: `def {id}(id, label, lang: Go) {
+  $id "$label" [color: #3b82f6, sub: $lang]
+  $id-db [shape: cylinder, color: #f59e0b]
   $id -> $id-db
 }
 {id}(first, "First")
@@ -486,13 +535,13 @@ export const SNIPPETS: Snippet[] = [
     label: 'Card with rows',
     group: 'Graph',
     id: 'card',
-    text: `{id} "orders" [meta: 12k/day, color: amber] {
+    text: `{id} "orders" [meta: 12k/day, color: #f59e0b] {
   | field  | type  |
   |--------|-------|
   | id     | uuid  |
   | total  | money |
   ---
-  spark: 3 5 4 8 7 9
+  spark: 3, 5, 4, 8, 7, 9
 }`,
   },
 ];

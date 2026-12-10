@@ -3,14 +3,15 @@
  * misread get a message that says what to write instead.
  */
 import { isColor } from './theme.ts';
-import { type Tok, quote } from './lex.ts';
+import { type Tok, quote, unquote } from './lex.ts';
 import { PANELS, STATEMENTS } from './registry.ts';
 
 /**
- * other tools' diagram names → the yuhwa panel header to write instead (`ID`
- * is the panel id); filled by `use` from each panel kind's `aliases`
+ * other tools' diagram names → the panel kind to write instead and the first
+ * body line it needs, if any (`pie` → `chart`, `type: pie`); filled by `use`
+ * from each panel kind's `aliases`
  */
-export const PANEL_ALIASES: Map<string, string> = new Map();
+export const PANEL_ALIASES: Map<string, { kind: string; line?: string }> = new Map();
 
 /** a `#` comment, at the start of a line or after a statement */
 export const HASH_COMMENT = 'Comments start with "//", not "#"';
@@ -34,18 +35,14 @@ function graphvizAttr(t: Tok[]): string | undefined {
   if (ownSyntax(t[0]?.value)) {
     return undefined;
   }
+  // `label="x"` lexes as the word `label` and the word `="x"`
   const at = t.findIndex(
-    (x, i) =>
-      i > 0 &&
-      x.kind === 'ident' &&
-      t[i + 1]?.value === '=' &&
-      t[i + 1].start === x.end &&
-      t[i + 2]?.start === t[i + 1].end,
+    (x, i) => i > 0 && x.kind === 'ident' && t[i + 1]?.start === x.end && /^=[^=]/.test(t[i + 1].value),
   );
   if (at < 0) {
     return undefined;
   }
-  const [key, val] = [t[at].value, t[at + 2].value];
+  const [key, val] = [t[at].value, unquote(t[at + 1].value.slice(1))];
   const edge = t.some((x, i) => i < at && x.kind === 'arrow');
   const fix =
     key === 'label'
@@ -103,6 +100,8 @@ export function unknownPanelHint(t: Tok[]): string {
   const alias = PANEL_ALIASES.get(t[0].value);
   return (
     `"${t[0].value} ${t[1].value} {" reads as two nodes; "${t[0].value}" is not a panel kind${PANELS.size ? ` (${[...PANELS.keys()].join(', ')})` : ': none is registered'}` +
-    (alias ? `: write "${alias.replace('ID', t[1].value)} {"` : '')
+    (alias
+      ? `: write "${alias.kind} ${t[1].value} {"${alias.line ? ` with "${alias.line}" as its first line` : ''}`
+      : '')
   );
 }

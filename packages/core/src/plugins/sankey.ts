@@ -22,7 +22,7 @@
  * Editors list the nodes (rename, colour, remove, add a flow from it) and the
  * links (source, target, value, colour, order); see `sankey-edit.ts`.
  *
- * Draggable part (`layout { energy:size 80 40 }`): the bottom right corner
+ * Draggable part (`layout { energy size by 80 40 }`): the bottom right corner
  * makes the plot wider and taller.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
@@ -42,7 +42,7 @@ import {
   splitTrailingProps,
 } from '../plugin.ts';
 import { editSankey, sankeyParts } from './sankey-edit.ts';
-import { maxOf, partId, unquote, isComment, formatNumber, pick, seriesTone } from './shared.ts';
+import { maxOf, partId, unquote, isComment, formatNumber, pick } from './shared.ts';
 
 export interface SNode {
   name: string;
@@ -372,7 +372,7 @@ function renderSankey(s: Sankey, box: Box, ctx: PanelCtx): string {
   const G = geometry(s, ctx);
   const ox = box.x;
   const oy = box.y + G.top;
-  const color = (k: number) => inkColor(seriesTone(s.nodes[k].tone, k), T, ramp('blue', 500)!);
+  const color = (k: number) => inkColor(ctx.series(k, s.nodes[k].tone), T, ramp('blue', 500)!);
   const ribbon = T.dark ? 0.45 : 0.38;
   const mode = ctx.props.links ?? 'source';
   const fixed = ctx.props['link-color'] ? inkColor(ctx.props['link-color'], T, T.node.sub) : undefined;

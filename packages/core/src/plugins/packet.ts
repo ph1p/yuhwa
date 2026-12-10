@@ -2,14 +2,14 @@
  * Packet diagrams (bit-field layouts) as a panel:
  *
  *   packet udp "UDP header" [bits: 32] {
- *     0-15: Source port
- *     16-31: Destination port
+ *     0..15: Source port
+ *     16..31: Destination port
  *     +16: Length
- *     +16 [amber]: Checksum
- *     64-95: Data
+ *     +16 [#f59e0b]: Checksum
+ *     64..95: Data
  *   }
  *
- * A field is `start-end: label`, `bit: label` for one bit, or `+N: label` for
+ * A field is `start..end: label`, `bit: label` for one bit, or `+N: label` for
  * N bits after the field above. `bits` sets the bits per row (32 by default);
  * a field that runs past the end of a row continues on the next one. Bits no
  * field covers show as an empty dashed cell. `[color]` tints a field.
@@ -34,7 +34,7 @@ import {
   splitTrailingProps,
 } from '../plugin.ts';
 import { dragEnd, dragged, editPacket, packetParts, writeEnd } from './packet-edit.ts';
-import { seriesTone, ellipsize, partId, unquote, isComment, pick } from './shared.ts';
+import { ellipsize, partId, unquote, isComment, pick } from './shared.ts';
 
 export interface Field {
   label: string;
@@ -43,7 +43,7 @@ export interface Field {
   end: number;
   tone?: string;
   line: number;
-  /** how its bits are written: `0-15`, `16` or `+8` */
+  /** how its bits are written: `0..15`, `16` or `+8` */
   form: 'range' | 'bit' | 'plus';
 }
 
@@ -61,8 +61,8 @@ interface Cell {
 }
 
 /** a field line; the `d` flag gives editors each part's place */
-export const FIELD_RE: RegExp = /^(?:(\d+)(?:\s*-\s*(\d+))?|\+\s*(\d+))(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/d;
-export const HEAD_RE: RegExp = /^(\s*(?:\d+(?:\s*-\s*\d+)?|\+\s*\d+))(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
+export const FIELD_RE: RegExp = /^(?:(\d+)(?:\s*\.\.\s*(\d+))?|\+\s*(\d+))(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/d;
+export const HEAD_RE: RegExp = /^(\s*(?:\d+(?:\s*\.\.\s*\d+)?|\+\s*\d+))(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
 /** more bits than this would draw thousands of rows */
 export const MAX_BITS: number = 1 << 16;
 const NUMBERS = ['fields', 'all', 'none'] as const;
@@ -86,7 +86,7 @@ export function parsePacket(body: string[], props: Props, warn: (i: number, msg:
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const m = core.match(FIELD_RE);
     if (!m) {
-      return warn(i, `packet: cannot read "${line}" (expected "0-15: label", "16: label" or "+8: label")`);
+      return warn(i, `packet: cannot read "${line}" (expected "0..15: label", "16: label" or "+8: label")`);
     }
     let start: number;
     let end: number;
@@ -102,13 +102,13 @@ export function parsePacket(body: string[], props: Props, warn: (i: number, msg:
       end = m[2] === undefined ? start : Number(m[2]);
     }
     if (end < start) {
-      return warn(i, `packet: the range ${start}-${end} runs backwards; write the lower bit first`);
+      return warn(i, `packet: the range ${start}..${end} runs backwards; write the lower bit first`);
     }
     if (end >= MAX_BITS) {
       return warn(i, `packet: bit ${end} is past the last bit a packet can show (${MAX_BITS - 1})`);
     }
     if (start < next) {
-      return warn(i, `packet: bits ${start}-${end} overlap the field above, which ends at bit ${next - 1}`);
+      return warn(i, `packet: bits ${start}..${end} overlap the field above, which ends at bit ${next - 1}`);
     }
     const label = unquote(m[5]);
     const id = partId(label, seen, `f${fields.length + 1}`, /^f\d+$/);
@@ -212,7 +212,7 @@ function renderPacket(data: Packet, box: Box, ctx: PanelCtx): string {
       );
     } else {
       const fd = p.fields[c.field];
-      const tone = cycle ? seriesTone(fd.tone, c.field) : fd.tone;
+      const tone = cycle ? ctx.series(c.field, fd.tone) : fd.tone;
       const tc = tone ? T.tone(tone) : undefined;
       const fill = tone ? (tc?.fill ?? ramp(tone, T.dark ? 900 : 50) ?? inkColor(tone, T, T.node.fill)) : T.node.fill;
       const stroke = tone ? (tc?.stroke ?? inkColor(tone, T, T.node.stroke)) : T.node.stroke;
@@ -264,8 +264,8 @@ function renderPacket(data: Packet, box: Box, ctx: PanelCtx): string {
 export const packetKind: PanelKind<Packet> = {
   name: 'packet',
   guide:
-    'one field per line: `start-end: label`, `bit: label` for a single bit, or `+N: label` for N bits after the field above; a trailing `[color]` tints a field. Fields wrap at `bits` per row (32 by default); uncovered bits show as an empty dashed cell.',
-  syntax: 'packet id "Title" [bits: 32] { 0-15: Source port; +16: Destination port; 32 [red]: Flag }',
+    'one field per line: `start..end: label`, `bit: label` for a single bit, or `+N: label` for N bits after the field above; a trailing `[color]` tints a field. Fields wrap at `bits` per row (32 by default); uncovered bits show as an empty dashed cell.',
+  syntax: 'packet id "Title" [bits: 32] { 0..15: Source port; +16: Destination port; 32 [red]: Flag }',
   parse: parsePacket,
   measure(p, ctx) {
     const G = geometry(p, ctx);
@@ -284,7 +284,7 @@ export const packetKind: PanelKind<Packet> = {
     'bit-width': 'the width of one bit in px',
     numbers: 'bit numbers above the rows: at the edges of each field, over every bit, or none',
     order: 'ascending puts bit 0 on the left; descending mirrors each row',
-    colors: 'plain fields, or each field in the next palette colour',
+    colors: 'plain fields, or each field in the next series colour',
   },
   parts: packetParts,
   editPart: editPacket,

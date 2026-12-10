@@ -212,13 +212,18 @@ export interface ToneColors {
 
 export interface Theme {
   name: string;
+  /** a dark theme: keys left out and colour names pick dark shades (`mode: dark`) */
   dark: boolean;
+  /** the theme drawn in dark mode, when the diagram picks a pair (`theme: paper, midnight`) */
+  darkSide?: Theme;
   background: string;
   font: string;
   mono: boolean;
   fontSize: number;
   node: ToneColors & { sub: string };
   group: ToneColors & { dash: string | null };
+  /** the box behind every panel (`panel-fill`, `panel-stroke`); none, unless the theme asks for one */
+  panel?: { fill: string; stroke: string };
   /**
    * `stroke` draws graph edges; `ink` is the stronger line colour of panels
    * (sequence messages). `edge-color` sets both.
@@ -227,6 +232,8 @@ export interface Theme {
   title: string;
   /** highlight colour for `code` spans, sparkbars and chips in card bodies */
   accent: string;
+  /** colour names drawn in turn for chart series, git lanes, sankey, venn and the like (`series:`); unset: the default order */
+  series?: string[];
   strokeWidth: number;
   edgeWidth: number;
   radius: number;
@@ -244,7 +251,7 @@ export const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Cons
 export const SERIF = "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif";
 
 /**
- * How a theme draws palette colours (`[blue]`): the shade levels of a node's
+ * How a theme draws colour names (`[blue]`): the shade levels of a node's
  * fill, stroke and text (`50 300 900`), the same for groups, and one level
  * for edges. A slot is a level, a level with an opacity (`950/50`), `none`
  * or a fixed colour.
@@ -260,6 +267,7 @@ const DARK_TONES: ToneSpecs = { node: '950 600 100', group: '950/50 800 300', ed
 
 /** prop words that read as false */
 const FALSE_WORDS = ['false', 'no', 'off', '0', 'none'];
+const TRUE_WORDS = ['true', 'yes', 'on', '1'];
 
 /** the group border dash each named line style draws */
 const GROUP_DASHES: Record<string, string> = { dashed: '6 4', dotted: '1.5 4' };
@@ -333,112 +341,14 @@ export const THEMES: Record<string, Theme> = table({
   },
 });
 
-/**
- * Light/dark pairs: a theme name that stands for two themes and follows the
- * reader's colour scheme. `render` draws both into one SVG (see
- * `core/scheme.ts`); the browser runtime draws the side the reader is on.
- */
-export interface Scheme {
-  light: string;
-  dark: string;
-}
+/** every registered theme name: what `theme:`, `extends` and a panel's `theme:` take */
+export const THEME_NAMES: string[] = Object.keys(THEMES);
 
-export const SCHEMES: Record<string, Scheme> = { auto: { light: 'paper', dark: 'midnight' } };
+/** the two sides of a theme that follows the reader's colour scheme */
+export type ColorScheme = 'light' | 'dark';
 
-/** registered theme names without the light/dark pairs: what `base:` and a panel's `theme:` take */
-export const PLAIN_THEMES: string[] = Object.keys(THEMES);
-/** every theme name `theme:` takes: the plain themes, then the light/dark pairs */
-export const THEME_NAMES: string[] = [...PLAIN_THEMES, ...Object.keys(SCHEMES)];
-
-/** words `bool` reads: a `dark:` holding anything else names the dark side of a light/dark pair */
-const BOOL_WORDS = ['true', 'yes', 'on', '1', ...FALSE_WORDS];
-
-/**
- * The light/dark pair a theme definition stands for: one with `light:`, or
- * with a `dark:` that names a theme instead of saying `true` or `false`.
- * The side left out is `auto`'s (paper or midnight).
- */
-export function pairOf(props: Record<string, string> | undefined): Scheme | undefined {
-  if (!props) {
-    return undefined;
-  }
-  const dark = props.dark?.trim();
-  const darkNamed = dark !== undefined && dark !== '' && !BOOL_WORDS.includes(dark.toLowerCase());
-  if (props.light === undefined && !darkNamed) {
-    return undefined;
-  }
-  return { light: props.light?.trim() || SCHEMES.auto.light, dark: darkNamed ? dark : SCHEMES.auto.dark };
-}
-
-/** keys that say which pair a theme is: every other key styles both sides */
-const PAIR_KEYS = new Set(['light', 'dark', 'base']);
-/** joins a theme's name to the side it draws: `brand~dark` */
-const SIDE_MARK = '~';
-
-/**
- * The pair a definition follows when it names none itself: its `base:`, or the
- * registered pair it shares its name with (`theme auto { accent: violet }`).
- */
-function basePair(name: string, custom: Record<string, Record<string, string>>, seen: string[]): Scheme | undefined {
-  const baseName = custom[name].base?.trim() ?? (Object.hasOwn(SCHEMES, name) ? name : undefined);
-  if (baseName === name) {
-    return SCHEMES[name];
-  }
-  if (!baseName || seen.includes(baseName)) {
-    return undefined;
-  }
-  return schemeOf(baseName, custom, [...seen, name]);
-}
-
-function schemeOf(name: string, custom: Record<string, Record<string, string>>, seen: string[]): Scheme | undefined {
-  const props = custom[name];
-  if (!props) {
-    return Object.hasOwn(SCHEMES, name) ? SCHEMES[name] : undefined;
-  }
-  const explicit = pairOf(props);
-  const pair = explicit ?? basePair(name, custom, seen);
-  if (!pair) {
-    return undefined;
-  }
-  // keys besides the pair's own style both sides: each side becomes a theme of its own
-  const styled = Object.keys(props).some((k) => !PAIR_KEYS.has(k)) || !explicit;
-  return styled ? { light: `${name}${SIDE_MARK}light`, dark: `${name}${SIDE_MARK}dark` } : explicit;
-}
-
-/**
- * The light/dark pair `name` stands for: a pair the diagram defines
- * (`theme brand [light: day, dark: night]`, or a theme built on a pair:
- * `theme brand [base: auto, accent: violet]`) or a registered one (`auto`).
- */
-export const getScheme = (
-  name: string | undefined,
-  custom?: Record<string, Record<string, string>>,
-): Scheme | undefined => (name ? schemeOf(name, custom ?? {}, []) : undefined);
-
-/** the side `brand~dark` names: brand's keys on the theme its pair draws in dark mode */
-function sideTheme(name: string, custom: Record<string, Record<string, string>>, seen: string[]): Theme | undefined {
-  const markAt = name.lastIndexOf(SIDE_MARK);
-  const owner = name.slice(0, markAt);
-  const side = name.slice(markAt + 1);
-  const props = custom[owner];
-  if (markAt < 0 || !props || (side !== 'light' && side !== 'dark')) {
-    return undefined;
-  }
-  const pair = pairOf(props) ?? basePair(owner, custom, [...seen, owner]);
-  if (!pair) {
-    return undefined;
-  }
-  const own = Object.fromEntries(Object.entries(props).filter(([k]) => !PAIR_KEYS.has(k)));
-  return createTheme(name, own, namedTheme(pair[side], custom, [...seen, owner]));
-}
-
-/** Add a light/dark pair (or replace one with the same name). Plugins call this through `use`. */
-export function registerScheme(name: string, pair: Scheme): void {
-  SCHEMES[name] = { light: pair.light, dark: pair.dark };
-  if (!THEME_NAMES.includes(name)) {
-    THEME_NAMES.push(name);
-  }
-}
+/** a theme drawn as itself: one side of a pair keeps no dark side of its own */
+const alone = (t: Theme): Theme => (t.darkSide ? { ...t, darkSide: undefined } : t);
 
 /** a theme as plugins hand it in: `edge.ink` defaults to `edge.text` */
 export type ThemeInput = Omit<Theme, 'edge'> & { edge: Omit<Theme['edge'], 'ink'> & { ink?: string } };
@@ -449,9 +359,7 @@ export function registerTheme(input: ThemeInput): void {
   t.edge.ink ??= t.edge.text;
   THEMES[t.name] = t;
   if (!THEME_NAMES.includes(t.name)) {
-    PLAIN_THEMES.push(t.name);
-    // the light/dark pairs stay last
-    THEME_NAMES.splice(PLAIN_THEMES.length - 1, 0, t.name);
+    THEME_NAMES.push(t.name);
   }
 }
 
@@ -498,7 +406,7 @@ const channel = (v: string, max: number): number => (v.endsWith('%') ? (parseFlo
 /**
  * Any CSS colour this library can mix, as `#rrggbb`: `#rgb`, `#rgba`,
  * `#rrggbb(aa)`, `rgb()`/`rgba()`, `hsl()`/`hsla()` (comma or space syntax)
- * and the CSS colour names. Palette names are not CSS colours: see `isColor`.
+ * and the CSS colour names. Colour names are not CSS colours: see `isColor`.
  */
 export function cssHex(v: string): string | undefined {
   const c = v.trim().toLowerCase();
@@ -557,6 +465,12 @@ const rgb = (hex: string): number[] => {
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 };
 
+/** a dark background: its luminance is under half */
+const isDarkHex = (hex: string): boolean => {
+  const [red, green, blue] = rgb(hex);
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128;
+};
+
 /** `a` mixed into `b` by `t` (0..1), both hex */
 const mix = (a: string, b: string, t: number): string => {
   const rb = rgb(b);
@@ -569,7 +483,7 @@ const mix = (a: string, b: string, t: number): string => {
   );
 };
 
-/** colours for any CSS colour (not a palette name): a tint of it on the theme background */
+/** colours for any CSS colour (not a colour name): a tint of it on the theme background */
 function hexTone(css: string, theme: Theme, group: boolean): ToneColors | undefined {
   const c = cssHex(css);
   if (!c) {
@@ -586,6 +500,7 @@ function hexTone(css: string, theme: Theme, group: boolean): ToneColors | undefi
 
 const withHex = new WeakMap<Theme, Theme>();
 const customThemes = new WeakMap<Record<string, Record<string, string>>, Map<string, Theme>>();
+const pairs = new WeakMap<Theme, WeakMap<Theme, Theme>>();
 
 /** a `true` / `false` prop value: `false`, `no`, `off`, `0` and `none` are false */
 export const bool = (v: string | undefined, d: boolean): boolean =>
@@ -658,7 +573,7 @@ export function textFamily(v: string | undefined): FontStack | undefined {
 const FAMILIES = new Map<string, FontStack>();
 
 /**
- * A key of a `theme name { … }` block: what it sets, the kind of value it
+ * A key of a theme definition (`theme name extends paper`): what it sets, the kind of value it
  * takes, and the words it offers besides colours (`none`) or instead of them.
  */
 export interface ThemeKey {
@@ -668,22 +583,14 @@ export interface ThemeKey {
 }
 
 /**
- * The keys a `theme name { … }` block (or `createTheme`) takes. Colours take
- * palette names (`slate-800`) or any CSS colour.
+ * The keys a theme definition (or `createTheme`) takes. Colours take
+ * colour names (`slate-800`) or any CSS colour.
  */
 export const THEME_KEYS: Record<string, ThemeKey> = table({
-  base: {
-    info: 'the theme to start from (default: paper); a light/dark pair such as auto makes this one follow dark mode too',
+  mode: {
+    info: "light or dark: keys left out and colour names such as [blue] get shades for it. Defaults to what the background colour is, else the base's",
     kind: 'word',
-  },
-  dark: {
-    info: 'true for a dark theme: palette colours pick dark shades; or, with light, the theme for dark mode',
-    kind: 'word',
-    values: ['true', 'false'],
-  },
-  light: {
-    info: 'makes this a light/dark pair that follows the reader, like auto: the theme for light mode (dark: names the other)',
-    kind: 'word',
+    values: ['light', 'dark'],
   },
   background: { info: 'page colour, or none', kind: 'color', values: ['none'] },
   font: { info: 'font family; a name with "mono" in it switches to monospace', kind: 'word', values: ['sans', 'mono'] },
@@ -700,17 +607,27 @@ export const THEME_KEYS: Record<string, ThemeKey> = table({
     kind: 'word',
     values: LINE_STYLES,
   },
+  'panel-fill': {
+    info: 'box behind every panel (chart, git, sequence, …); none by default, so panels sit on the page',
+    kind: 'color',
+    values: ['none'],
+  },
+  'panel-stroke': { info: 'border of every panel box, or none (the default)', kind: 'color', values: ['none'] },
   'edge-color': { info: 'lines', kind: 'color' },
   'edge-text': { info: 'edge labels and panel ink', kind: 'color' },
-  'label-bg': { info: 'background behind edge labels', kind: 'color' },
+  'label-fill': { info: 'background behind edge labels', kind: 'color' },
   'label-stroke': { info: 'border around edge labels, or none', kind: 'color', values: ['none'] },
   'title-color': { info: 'title and panel headings', kind: 'color' },
   accent: { info: 'code spans, chips and highlights', kind: 'color' },
+  series: {
+    info: 'colours in turn for chart series, git lanes, sankey, venn, treemap and journey: names or hex, such as blue, teal, #f59e0b',
+    kind: 'word',
+  },
   radius: { info: 'corner radius in px', kind: 'number' },
   'stroke-width': { info: 'box border width', kind: 'number' },
   'edge-width': { info: 'line width', kind: 'number' },
-  shadow: { info: 'box shadow colour, or none', kind: 'color', values: ['none'] },
-  grid: { info: 'background grid colour, or none', kind: 'color', values: ['none'] },
+  shadow: { info: 'box shadow colour, or true or false', kind: 'color', values: ['true', 'false', 'none'] },
+  grid: { info: 'background grid colour, or true or false', kind: 'color', values: ['true', 'false', 'none'] },
   'node-tone': {
     info: 'how [blue] colours a box: shade levels of fill, stroke and text, e.g. 50 300 900; 950/50 adds 50% opacity',
     kind: 'tone',
@@ -731,27 +648,69 @@ export const THEME_KEYS: Record<string, ThemeKey> = table({
 /** how many slots a tone key takes, as many as its default spec: fill, stroke and text, or one for edges */
 export const toneSlotCount = (key: string): number => THEME_KEYS[key].values![0].split(' ').length;
 
+/** the colours chart series and git branches take in turn */
+export const SERIES_PALETTE: string[] = [
+  'blue',
+  'purple',
+  'teal',
+  'amber',
+  'pink',
+  'lime',
+  'orange',
+  'cyan',
+  'indigo',
+  'red',
+  'green',
+];
+
+/** series `k`'s own tone, else the theme's `series:` (or the default order) in turn */
+export const seriesTone = (theme: Pick<Theme, 'series'>, k: number, tone?: string): string => {
+  const series = theme.series?.length ? theme.series : SERIES_PALETTE;
+  return tone ?? series[k % series.length];
+};
+
+/** the words of a `series:` value, split on spaces or commas */
+export const seriesWords = (value: string): string[] => value.split(/[\s,]+/).filter(Boolean);
+
+/** `series: blue, teal, #f59e0b`: the colours in it, or nothing when it names none */
+function seriesOf(value: string | undefined): string[] | undefined {
+  const names = value === undefined ? [] : seriesWords(value).filter((word) => isTone(word) || isColor(word));
+  return names.length ? names : undefined;
+}
+
 const DASH_RE = /^\d+(?:\.\d+)?(?:[\s,]+\d+(?:\.\d+)?)+$/;
 
 /**
  * Build a theme from flat `key: value` props (see `THEME_KEYS`) on top of a
- * base theme. Keys left out keep the base's value; palette colours in nodes
- * and groups (`[blue]`) follow `dark`.
+ * base theme. Keys left out keep the base's value; colour names in nodes
+ * and groups (`[blue]`) follow `mode`.
  *
  * ```ts
  * use({ name: 'brand', themes: [createTheme('brand', { base: 'midnight', accent: '#ff5a1f' })] });
  * ```
  */
-export function createTheme(name: string, props: Record<string, string>, base?: Theme): Theme {
+export function createTheme(name: string, props: Record<string, string>, base?: Theme, darkSide?: Theme): Theme {
   const b = base ?? THEMES[props.base] ?? THEMES.paper;
-  const dark = bool(props.dark, b.dark);
+  const mode = props.mode?.trim().toLowerCase();
+  // light or dark: `mode:`, else what the background colour is, else the base's
+  const backgroundHex = cssHex(props.background ?? '');
+  const dark =
+    mode === 'dark' || mode === 'light' ? mode === 'dark' : backgroundHex ? isDarkHex(backgroundHex) : b.dark;
   const col = (k: string, light: Level, darkLevel: Level) => resolveColor(props[k], b, dark ? darkLevel : light);
   const n = (k: string, d: number) => {
     const v = parseFloat(props[k]);
     return Number.isFinite(v) && v >= 0 ? v : d;
   };
   const off = (k: string) => !bool(props[k], true);
-  const background = off('background') ? 'none' : (col('background', 50, 950) ?? b.background);
+  /** grid or shadow: off, `true` (the base's, else `fallback`), a colour, else the base's */
+  const onOff = (k: 'grid' | 'shadow', fallback: string, inherited: string | null): string | null =>
+    off(k)
+      ? null
+      : TRUE_WORDS.includes(props[k]?.trim().toLowerCase() ?? '')
+        ? (b[k] ?? fallback)
+        : (col(k, 200, k === 'grid' ? 800 : 950) ?? inherited);
+  const transparent = props.background?.trim() === 'transparent';
+  const background = off('background') || transparent ? 'none' : (col('background', 50, 950) ?? b.background);
   const edgeText = col('edge-text', 700, 300) ?? b.edge.text;
   const flip = dark !== b.dark;
   const font = props.font?.trim();
@@ -777,24 +736,34 @@ export function createTheme(name: string, props: Record<string, string>, base?: 
         ? props['group-border'].trim().replace(/[\s,]+/g, ' ')
         : groupDash(props['group-border'], b.group.dash),
     },
+    panel: {
+      fill: off('panel-fill') ? 'none' : (col('panel-fill', 50, 950) ?? b.panel?.fill ?? 'none'),
+      stroke: off('panel-stroke') ? 'none' : (col('panel-stroke', 200, 800) ?? b.panel?.stroke ?? 'none'),
+    },
     edge: {
       stroke: col('edge-color', 500, 400) ?? b.edge.stroke,
       text: edgeText,
       labelBg:
-        col('label-bg', 50, 950) ?? (b.edge.labelBg === b.background || props.background ? background : b.edge.labelBg),
+        col('label-fill', 50, 950) ??
+        (b.edge.labelBg === b.background || props.background ? background : b.edge.labelBg),
       labelStroke: off('label-stroke') ? undefined : (col('label-stroke', 700, 300) ?? b.edge.labelStroke),
       ink: props['edge-text'] ? edgeText : (col('edge-color', 600, 300) ?? b.edge.ink),
     },
     title: col('title-color', 900, 100) ?? b.title,
     accent: col('accent', 600, 400) ?? b.accent,
+    series: seriesOf(props.series) ?? b.series,
     strokeWidth: n('stroke-width', b.strokeWidth),
     edgeWidth: n('edge-width', b.edgeWidth),
     radius: n('radius', b.radius),
-    shadow: off('shadow')
-      ? null
-      : (col('shadow', 200, 950) ?? (flip ? (dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.10)') : b.shadow)),
-    grid: off('grid') ? null : (col('grid', 200, 800) ?? b.grid),
+    shadow: onOff(
+      'shadow',
+      dark ? 'rgba(0, 0, 0, 0.5)' : 'rgba(15, 23, 42, 0.12)',
+      // a base without a shadow keeps none when the mode flips
+      flip && b.shadow ? (dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.10)') : b.shadow,
+    ),
+    grid: onOff('grid', dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)', b.grid),
     ...themeTones(props, b, flip ? (dark ? DARK_TONES : LIGHT_TONES) : undefined),
+    darkSide: darkSide && alone(darkSide),
   };
 }
 
@@ -834,14 +803,14 @@ const dashKey = (dash: string | null): string =>
 
 /**
  * Every key of a theme as flat `key: value` props (see `THEME_KEYS`): what a
- * `theme name { … }` block needs to draw it from scratch. Built-in themes
+ * theme definition needs to draw it from scratch. Built-in themes
  * give their whole definition, so they can be copied and changed like your
  * own. The tone keys are left out for a plugin theme that draws palette
  * colours with its own functions.
  */
 export function themeKeys(theme: Theme): Record<string, string> {
   const keys: Record<string, string> = {
-    dark: String(theme.dark),
+    mode: theme.dark ? 'dark' : 'light',
     background: theme.background,
     font: fontKey(theme.font),
     'font-size': String(theme.fontSize),
@@ -853,9 +822,11 @@ export function themeKeys(theme: Theme): Record<string, string> {
     'group-stroke': theme.group.stroke,
     'group-text': theme.group.text,
     'group-border': dashKey(theme.group.dash),
+    'panel-fill': theme.panel?.fill ?? 'none',
+    'panel-stroke': theme.panel?.stroke ?? 'none',
     'edge-color': theme.edge.stroke,
     'edge-text': theme.edge.text,
-    'label-bg': theme.edge.labelBg,
+    'label-fill': theme.edge.labelBg,
     'label-stroke': theme.edge.labelStroke ?? 'none',
     'title-color': theme.title,
     accent: theme.accent,
@@ -865,6 +836,9 @@ export function themeKeys(theme: Theme): Record<string, string> {
     shadow: theme.shadow ?? 'none',
     grid: theme.grid ?? 'none',
   };
+  if (theme.series) {
+    keys.series = theme.series.join(', ');
+  }
   if (theme.toneSpecs) {
     keys['node-tone'] = theme.toneSpecs.node;
     keys['group-tone'] = theme.toneSpecs.group;
@@ -874,24 +848,19 @@ export function themeKeys(theme: Theme): Record<string, string> {
 }
 
 /**
- * A theme the diagram defines (`theme name { … }`), built on its base. The
+ * A theme the diagram defines (`theme name extends paper`), built on its base. The
  * base may be another theme of the same diagram; cycles fall back to paper.
  */
 function customTheme(name: string, custom: Record<string, Record<string, string>>, seen: string[] = []): Theme {
   const props = custom[name];
-  const pair = getScheme(name, custom);
-  if (pair) {
-    // a pair on its own (a panel's `theme:`, a `base:`) draws its light side
-    return namedTheme(pair.light, custom, [...seen, name]);
-  }
-  // `theme midnight { accent: red }` tweaks the built-in midnight
-  const baseName = props.base ?? (THEMES[name] ? name : undefined);
-  const base =
-    baseName && baseName !== name ? namedTheme(baseName, custom, [...seen, name]) : THEMES[baseName ?? 'paper'];
-  return createTheme(name, props, base ?? THEMES.paper);
+  // `theme midnight [accent: red]` tweaks the built-in midnight
+  const baseName = props.base?.trim() || (THEMES[name] ? name : 'paper');
+  const base = baseName === name ? THEMES[name] : namedTheme(baseName, custom, [...seen, name]);
+  // a base is one theme: a pair starts from its light side
+  return createTheme(name, props, alone(base ?? THEMES.paper));
 }
 
-/** a theme by name: the diagram's own, a registered one, or the light side of a pair; paper when unknown or circular */
+/** a theme by name: the diagram's own or a registered one; paper when unknown or circular */
 function namedTheme(name: string, custom: Record<string, Record<string, string>>, seen: string[]): Theme {
   if (seen.includes(name)) {
     return THEMES.paper;
@@ -899,43 +868,146 @@ function namedTheme(name: string, custom: Record<string, Record<string, string>>
   if (custom[name]) {
     return customTheme(name, custom, seen);
   }
-  return sideTheme(name, custom, seen) ?? THEMES[name] ?? THEMES[getScheme(name)?.light ?? 'paper'] ?? THEMES.paper;
+  return THEMES[name] ?? THEMES.paper;
 }
 
-/** the theme names a diagram can use: built-in and registered ones, the light/dark pairs, plus its own */
+/** the theme names a diagram can use: built-in and registered ones, plus its own */
 export const themeNames = (custom?: Record<string, unknown>): string[] => [
   ...new Set([...THEME_NAMES, ...Object.keys(custom ?? {})]),
 ];
 
-/** `themeNames` without the light/dark pairs: what `base:` and a panel's `theme:` offer */
-export const plainThemeNames = (custom?: Record<string, Record<string, string>>): string[] => [
-  ...new Set([...PLAIN_THEMES, ...Object.keys(custom ?? {}).filter((k) => !getScheme(k, custom))]),
+/** what a diagram without a theme draws where the page has a dark mode */
+export const DEFAULT_PAIR = 'paper, midnight';
+
+/**
+ * The two names of a `theme:` value: `sepia, ocean` draws sepia in light mode
+ * and ocean in dark mode; a single name draws that theme in both.
+ */
+export function themePair(value: string): string[] {
+  const [light, dark] = value.split(',').map((name) => name.trim());
+  return dark ? [light, dark] : [light];
+}
+
+/** one theme the diagram can name, built once per definitions object */
+function oneTheme(name: string, custom?: Record<string, Record<string, string>>): Theme {
+  if (!custom) {
+    return namedTheme(name, {}, []);
+  }
+  // built once per definitions object, so `withLookups` hits its cache on later calls
+  let built = customThemes.get(custom);
+  if (!built) {
+    customThemes.set(custom, (built = new Map()));
+  }
+  let theme = built.get(name);
+  if (!theme) {
+    built.set(name, (theme = namedTheme(name, custom, [])));
+  }
+  return theme;
+}
+
+/** `light` drawn in light mode and `dark` in dark mode, the same object for the same two */
+function pairTheme(light: Theme, dark: Theme): Theme {
+  let byDark = pairs.get(light);
+  if (!byDark) {
+    pairs.set(light, (byDark = new WeakMap()));
+  }
+  let pair = byDark.get(dark);
+  if (!pair) {
+    byDark.set(dark, (pair = { ...light, darkSide: alone(dark) }));
+  }
+  return pair;
+}
+
+/**
+ * The theme a `theme:` value names, with colour lookups that take any CSS
+ * colour (`#hex`, `rgb()`, `hsl()`, names). `custom` holds the diagram's own
+ * theme definitions (`Diagram.themes`), which win over registered themes of
+ * the same name. A pair (`sepia, ocean`) gives its light theme with the dark
+ * one as `darkSide`; `side: 'dark'` gives the theme drawn in dark mode.
+ */
+export function getTheme(
+  given: string | undefined,
+  custom?: Record<string, Record<string, string>>,
+  side?: ColorScheme,
+): Theme {
+  // no `theme:` setting draws paper: a diagram's own `theme paper` included
+  const [light, dark] = themePair(given || 'paper');
+  const theme = oneTheme(light || 'paper', custom);
+  return sideOf(dark ? pairTheme(alone(theme), oneTheme(dark, custom)) : theme, side);
+}
+
+/** the theme values layout reads: two themes that agree on these place everything alike */
+export const LAYOUT_METRICS: readonly (keyof Theme)[] = [
+  'font',
+  'mono',
+  'fontSize',
+  'strokeWidth',
+  'edgeWidth',
+  'radius',
 ];
 
 /**
- * A theme whose colour lookups also take any CSS colour (`#hex`, `rgb()`,
- * `hsl()`, names). `custom` holds the diagram's own theme definitions
- * (`Diagram.themes`), which win over registered themes of the same name.
+ * `theme` as drawn on `side`, with colour lookups that take any CSS colour.
+ * A pair draws one shape: its dark side keeps the light theme's font, sizes
+ * and corners, and changes only the colours.
  */
-export function getTheme(given: string | undefined, custom?: Record<string, Record<string, string>>): Theme {
-  // no `theme:` setting draws paper: a diagram's own `theme paper { … }` included
-  const name = given || 'paper';
-  if (custom) {
-    // built once per definitions object, so `withLookups` hits its cache on later calls;
-    // a pair's side (`brand~dark`) resolves through the same definitions
-    let built = customThemes.get(custom);
-    if (!built) {
-      customThemes.set(custom, (built = new Map()));
-    }
-    let t = built.get(name);
-    if (!t) {
-      built.set(name, (t = withLookups(namedTheme(name, custom, []))));
-    }
-    return t;
+export function sideOf(theme: Theme, side?: ColorScheme): Theme {
+  if (side !== 'dark' || !theme.darkSide) {
+    return withLookups(theme);
   }
-  // a light/dark pair on its own draws its light side
-  return withLookups(namedTheme(name, {}, []));
+  const shape = Object.fromEntries(LAYOUT_METRICS.map((key) => [key, theme[key]]));
+  return withLookups({ ...theme.darkSide, ...shape });
 }
+
+/**
+ * The theme keys that also work as diagram settings (`accent: violet`), the
+ * quick tweaks. Every other key lives in a theme definition.
+ */
+export const SETTING_THEME_KEYS: readonly string[] = [
+  'accent',
+  'background',
+  'font',
+  'font-size',
+  'radius',
+  'stroke-width',
+  'edge-color',
+  'edge-width',
+  'shadow',
+  'grid',
+];
+
+export const isSettingThemeKey = (key: string): boolean => SETTING_THEME_KEYS.includes(key);
+
+export function settingThemeKeys(settings: Record<string, string>): Record<string, string> | undefined {
+  const keys = Object.entries(settings).filter(([key]) => isSettingThemeKey(key));
+  return keys.length ? Object.fromEntries(keys) : undefined;
+}
+
+/**
+ * The theme a diagram draws on `side`: `name` (else its `theme:` setting),
+ * with the theme keys it sets at the top level on top of both sides.
+ */
+export function diagramTheme(
+  settings: Record<string, string>,
+  custom: Record<string, Record<string, string>> | undefined,
+  name: string | undefined = settings.theme,
+  side?: ColorScheme,
+): Theme {
+  const keys = settingThemeKeys(settings);
+  const theme = getTheme(name, custom);
+  if (!keys) {
+    return sideOf(theme, side);
+  }
+  const tweak = (t: Theme) => createTheme(t.name, keys, t);
+  return sideOf(createTheme(theme.name, keys, theme, theme.darkSide && tweak(theme.darkSide)), side);
+}
+
+/** whether a diagram draws a dark side: no theme means the default pair, which does; `settings` adds its theme keys */
+export const hasDarkSide = (
+  name: string | undefined,
+  custom?: Record<string, Record<string, string>>,
+  settings: Record<string, string> = {},
+): boolean => !!diagramTheme(settings, custom, name ?? settings.theme ?? DEFAULT_PAIR).darkSide;
 
 function withLookups(t: Theme): Theme {
   let w = withHex.get(t);
@@ -951,13 +1023,11 @@ function withLookups(t: Theme): Theme {
   return w;
 }
 
-/** true for a palette name (`blue`, `blue-600`) or any CSS colour `cssHex` reads */
+/** true for a colour name (`blue`, `blue-600`) or any CSS colour `cssHex` reads */
 export const isColor = (v: string): boolean => {
   const m = v.toLowerCase().match(/^([a-z]+)(?:-(\d{2,3}))?$/);
   return (!!m && isTone(m[1]) && (!m[2] || m[2] in L)) || !!cssHex(v);
 };
-/** @deprecated use `isColor` */
-export const isToneOrHex: (v: string) => boolean = isColor;
 
 /** regex source for one colour token inside `[...]`: `#hex`, `rgb(…)`, `hsl(…)` or a word */
 export const COLOR_TOKEN: string = String.raw`#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\([^)]*\)|[a-zA-Z][\w-]*`;
@@ -997,16 +1067,12 @@ export const isSafeLink = (v: string): boolean => {
 };
 
 /**
- * A theme written out as a `theme name { … }` block with every key, for any
+ * A theme written out as `theme name` with every key on an indented line, for any
  * theme `theme:` takes: built-in, registered or the diagram's own (`custom`).
- * A light/dark pair gives its two sides. Paste it into a diagram or a kit
- * and change what you like: a block named like a built-in tweaks that one.
+ * A pair such as `paper, midnight` gives its light theme. Paste it into a diagram or a
+ * kit and change what you like: a theme named like a built-in tweaks that one.
  */
 export function themeSource(name: string, custom?: Record<string, Record<string, string>>, as: string = name): string {
-  const pair = getScheme(name, custom);
-  const own = custom?.[name];
-  // a pair stays a pair: the diagram's own as written, a registered one by its two sides
-  const keys = pair && own ? own : pair ? { light: pair.light, dark: pair.dark } : themeKeys(getTheme(name, custom));
-  const lines = Object.entries(keys).map(([key, value]) => `  ${key}: ${value}`);
-  return `theme ${as} {\n${lines.join('\n')}\n}\n`;
+  const lines = Object.entries(themeKeys(getTheme(name, custom))).map(([key, value]) => `  ${key}: ${value}`);
+  return `theme ${as}\n${lines.join('\n')}\n`;
 }

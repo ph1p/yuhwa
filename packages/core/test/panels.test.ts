@@ -6,17 +6,17 @@ import type { Diagnostic } from '../src/core/types.ts';
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
 test('panels parse their body and report on the right line', () => {
-  const d = parse('a -> b\n\nchart c "Load" [type: column] {\n  x: 1\n  oops\n  y: 2\n}\n');
+  const d = parse('a -> b\n\nchart c "Load" {\n  type: column\n  x: 1\n  oops\n  y: 2\n}\n');
   assert.equal(d.panels.length, 1);
   const p = d.panels[0];
   assert.equal(p.kind, 'chart');
   assert.equal(p.label, 'Load');
   assert.equal(p.props.type, 'column');
-  assert.deepEqual(p.lines, [2, 6]);
+  assert.deepEqual(p.lines, [2, 7]);
   assert.equal((p.data as { items: unknown[] }).items.length, 2);
   const w = d.diagnostics.find((x) => x.message.includes('oops'))!;
-  assert.equal(w.line, 5);
-  const head = parse('chart c [type: radar] {\n  x: 1\n}\n').diagnostics.find((x) => x.message.includes('radar'))!;
+  assert.equal(w.line, 6);
+  const head = parse('chart c {\n  type: radar\n  x: 1\n}\n').diagnostics.find((x) => x.message.includes('radar'))!;
   assert.equal(head.line, 1);
 });
 
@@ -52,7 +52,7 @@ test('panels lay out as row, column and grid', () => {
 });
 
 test('panels without a graph render without errors', () => {
-  const r = render('chart c "Mix" [type: donut] {\n  a: 1\n  b: 2\n}\n');
+  const r = render('chart c "Mix" {\n  type: donut\n  a: 1\n  b: 2\n}\n');
   assert.deepEqual(errors(r), []);
   assert.match(r.svg, /class="panels"/);
   assert.ok(r.layout.panels[0].box.x < 60);
@@ -78,7 +78,7 @@ test('edges connect panels to panels and to nodes', () => {
 
 test('panel bodies drop trailing comments before the plugin reads them', () => {
   const d = parse(
-    'sequence s {\n  participant api "API" [tone: blue]   // declare\n  actor user "Customer"  // people\n  user -> api: hi  // solid\n}\n',
+    'sequence s {\n  participant api "API" [color: blue]   // declare\n  actor user "Customer"  // people\n  user -> api: hi  // solid\n}\n',
   );
   assert.deepEqual(d.diagnostics, []);
   assert.match(render('sequence s {\n  a -> b: hi  // note\n}\n').svg, />hi</);
@@ -86,18 +86,18 @@ test('panel bodies drop trailing comments before the plugin reads them', () => {
 
 test('sequence, timeline and chart: handles and layout offsets', () => {
   const src =
-    'sequence s [numbered] {\n  user -> api: hi\n  api -> api: think\n  note api: x\n  --- part ---\n}\ntimeline t {\n  Q1: a\n  Q2: b\n  2025 Q3: c\n}\nchart c [type: column] {\n  a: 1\n  b: 2\n}\n';
+    'sequence s {\n  numbered: true\n  user -> api: hi\n  api -> api: think\n  note api: x\n  --- part ---\n}\ntimeline t {\n  Q1: a\n  Q2: b\n  2025 Q3: c\n}\nchart c {\n  type: column\n  a: 1\n  b: 2\n}\n';
   type L = ReturnType<typeof render>['layout'];
   const parts = (L: L) => L.panels.map((p) => p.handles.map((h) => h.part).join(' '));
   const base = render(src).layout;
   assert.deepEqual(parts(base), ['api m1 m2 note1 d1', 'Q2 e3', 'i1 i2 size']);
-  const moved = render(src + 'layout {\n  s:api 40\n  s:m2 30\n  t:Q2 50\n  c:size 40 20\n}\n').layout;
+  const moved = render(src + 'layout {\n  s api by 40\n  s m2 by 30\n  t Q2 by 50\n  c size by 40 20\n}\n').layout;
   const size = (L: L, i: number) => [L.panels[i].box.w, L.panels[i].box.h];
   assert.deepEqual(size(moved, 0), [size(base, 0)[0] + 40, size(base, 0)[1] + 30]);
   assert.equal(size(moved, 1)[0], size(base, 1)[0] + 50);
   assert.deepEqual(size(moved, 2), [size(base, 2)[0] + 40, size(base, 2)[1] + 20]);
   // a lifeline never moves into its neighbour
-  const squeezed = render(src + 'layout {\n  s:api -500\n}\n').layout;
+  const squeezed = render(src + 'layout {\n  s api by -500\n}\n').layout;
   assert.ok(squeezed.panels[0].box.w > 100);
 });
 
@@ -127,7 +127,7 @@ test('panels: wrap flows panels in rows under the graph', () => {
 
 test('panels: own theme, background and border', () => {
   const r = render(
-    'chart c "X" [theme: midnight, background: lightyellow, border: orange, border-style: dashed, radius: 4] {\n  a: 1\n}\n',
+    'chart c "X" {\n  theme: midnight\n  background: lightyellow\n  stroke: orange\n  style: dashed\n  radius: 4\n  a: 1\n}\n',
   );
   assert.deepEqual(r.diagnostics, []);
   const frame = r.svg.match(/class="panel panel-chart"><rect [^>]*>/)?.[0] ?? '';
@@ -136,9 +136,29 @@ test('panels: own theme, background and border', () => {
   assert.match(frame, /rx="4"/);
   // midnight text colour
   assert.match(r.svg, /fill="#e6edf3"/);
-  const bad = render('chart c [theme: midnite, border: wobbly] {\n  a: 1\n}\n').diagnostics.map((d) => d.message);
+  const bad = render('chart c {\n  theme: midnite\n  stroke: wobbly\n  a: 1\n}\n').diagnostics.map((d) => d.message);
   assert.ok(bad.some((m) => m.includes('Unknown theme "midnite"')));
-  assert.ok(bad.some((m) => m.includes('border takes a colour')));
+  assert.ok(bad.some((m) => m.includes('Unknown stroke "wobbly"')));
+});
+
+test('panels: the box is opt-in', () => {
+  const box = (src: string) => render(src).svg.match(/class="panel panel-chart"><rect [^>]*>/)?.[0];
+  assert.equal(box('chart c "X" {\n  a: 1\n}\n'), undefined);
+  assert.match(box('chart c "X" {\n  frame: true\n  a: 1\n}\n')!, /fill="#f3f1ea" stroke="#e4e0d4"/);
+  // only what was asked for: a background without a border, a border without a background
+  assert.match(box('chart c {\n  background: lightyellow\n  a: 1\n}\n')!, /fill="lightyellow" stroke="none"/);
+  assert.match(box('chart c {\n  stroke: orange\n  a: 1\n}\n')!, /fill="none" stroke="[^n"][^"]*"/);
+  assert.match(box('chart c {\n  color: teal\n  a: 1\n}\n')!, /fill="(?!none)[^"]+" stroke="(?!none)[^"]+"/);
+  assert.equal(box('chart c {\n  color: teal\n  frame: false\n  a: 1\n}\n'), undefined);
+});
+
+test('panels: a theme boxes every panel with panel-fill and panel-stroke', () => {
+  const src = 'theme brand [panel-fill: #fafafa, panel-stroke: #dddddd]\ntheme: brand\nchart c {\n  a: 1\n}\n';
+  const r = render(src);
+  assert.deepEqual(r.diagnostics, []);
+  assert.match(r.svg, /class="panel panel-chart"><rect [^>]*fill="#fafafa" stroke="#dddddd"/);
+  // frame: false still drops it
+  assert.doesNotMatch(render(src.replace('chart c {', 'chart c {\n  frame: false')).svg, /panel-chart"><rect/);
 });
 
 test('panels skip #, %% and // comment lines alike', () => {
@@ -146,18 +166,19 @@ test('panels skip #, %% and // comment lines alike', () => {
     sankey: 'A -> B: 3',
     venn: 'A: x',
     treemap: 'A: 3',
-    packet: '0-7: Byte',
+    packet: '0..7: Byte',
     ishikawa: 'Problem\n  Cause',
     chart: 'A: 3',
-    'chart [type: radar]': 'axes: a, b, c\nS: 1, 2, 3',
-    gantt: 'Task: 2024-01-01, 3d',
+    'chart type: radar': 'axes: a, b, c\nS: 1, 2, 3',
+    gantt: 'Task: 3d from 2024-01-01',
     timeline: '2024: Launch',
   };
   for (const [head, body] of Object.entries(bodies)) {
-    const [kind, props = ''] = head.split(/ (.*)/);
-    const plain = parse(`${kind} p ${props} {\n${body}\n}\n`);
+    const [kind, props] = head.split(/ (.*)/);
+    const open = props ? `${kind} p {\n${props}` : `${kind} p {`;
+    const plain = parse(`${open}\n${body}\n}\n`);
     assert.deepEqual(plain.diagnostics, [], kind);
-    const commented = parse(`${kind} p ${props} {\n# hash\n%% mermaid\n// slashes\n${body}\n}\n`);
+    const commented = parse(`${open}\n# hash\n%% mermaid\n// slashes\n${body}\n}\n`);
     // the parser itself still flags `#` (comments start with //): only the panel's own warnings count
     assert.deepEqual(
       commented.diagnostics.filter((x) => x.message.startsWith(`${kind}:`)),

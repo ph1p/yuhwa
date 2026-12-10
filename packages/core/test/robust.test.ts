@@ -36,7 +36,7 @@ test('names of Object.prototype keys are plain names', () => {
       `${k}()`,
       `theme ${k} { accent: red }\ntheme: ${k}\na`,
       `direction: ${k}\na -> b`,
-      `timeline [color: ${k}] {\n  2020: x\n}`,
+      `timeline {\n  color: ${k}\n  2020: x\n}`,
     ]) {
       const r = quick(src);
       assert.doesNotMatch(r.svg, /native code|undefined|NaN/, src);

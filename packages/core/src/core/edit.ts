@@ -16,6 +16,7 @@ import type {
 } from './types.ts';
 import type { PanelKind } from './plugin.ts';
 import { parse } from './parse.ts';
+import { layoutEdgeName } from './merge.ts';
 import { PANELS } from './registry.ts';
 import { blockBraces, lex, parseProps, propKey, serializeProps, serializeValue } from './lex.ts';
 
@@ -42,18 +43,22 @@ export function formatLayout(o: LayoutOverrides): string {
     }
   }
   for (const set of o.ranks ?? []) {
-    lines.push(`  rank ${set.join(' ')}`);
+    lines.push(`  rank: ${set.join(', ')}`);
   }
   for (const a of o.aligns ?? []) {
-    lines.push(`  align ${a.side === 'center' ? '' : a.side + ' '}${a.ids.join(' ')}`);
+    lines.push(`  align${a.side === 'center' ? '' : ' ' + a.side}: ${a.ids.join(', ')}`);
   }
   for (const [key, e] of Object.entries(o.edges)) {
-    const parts = [key];
+    // `a->b#2` is the second edge from a to b: `a -> b edge 2`
+    const parts = [layoutEdgeName(key)];
     if (e.via?.length) {
       parts.push('via ' + e.via.map((p) => `${r(p.x)} ${r(p.y)}`).join('  '));
     }
-    if (e.ports && (e.ports[0] !== 'auto' || e.ports[1] !== 'auto')) {
-      parts.push(`ports ${e.ports[0]} ${e.ports[1]}`);
+    if (e.ports?.[0] && e.ports[0] !== 'auto') {
+      parts.push(`exit ${e.ports[0]}`);
+    }
+    if (e.ports?.[1] && e.ports[1] !== 'auto') {
+      parts.push(`enter ${e.ports[1]}`);
     }
     if (e.label && (r(e.label.x) || r(e.label.y))) {
       parts.push(`label ${r(e.label.x)} ${r(e.label.y)}`);
@@ -68,7 +73,7 @@ export function formatLayout(o: LayoutOverrides): string {
     }
     for (const [part, v] of Object.entries(p.parts ?? {})) {
       if (r(v.x) || r(v.y)) {
-        lines.push(`  ${panel}:${part} ${r(v.x)}${r(v.y) ? ` ${r(v.y)}` : ''}`);
+        lines.push(`  ${panel} ${part} by ${r(v.x)}${r(v.y) ? ` ${r(v.y)}` : ''}`);
       }
     }
   }
@@ -213,7 +218,7 @@ export function setLabel(source: string, target: Target, text: string, d: Diagra
  * Shorthand flags a prop replaces: setting `style: solid` on a `[dotted]`
  * edge must drop `dotted`, or the flag keeps winning on the next read.
  */
-const REPLACES: Record<string, string[]> = { style: ['dashed', 'dotted'], 'border-style': ['dashed', 'dotted'] };
+const REPLACES: Record<string, string[]> = { style: ['dashed', 'dotted'] };
 
 /**
  * Set (value = string) or remove (value = null) one prop on a node, edge, group
@@ -255,13 +260,17 @@ function writeProp(
     }
     return declare(source, lines, d, [`${target.id} [${serializeProps({ [key]: value })}]`]);
   }
+  const inline = ref.props ? parseProps(lines[ref.line].slice(ref.props[0] + 1, ref.props[1] - 1)) : {};
   // props written one per line below the statement: edit them there
   const pl = ref.propLines;
   if (pl) {
-    const inline = ref.props ? parseProps(lines[ref.line].slice(ref.props[0] + 1, ref.props[1] - 1)) : {};
     if (key in pl) {
       if (value === null) {
         lines.splice(pl[key], 1);
+        // the last prop line of a panel takes the blank line after it along
+        if (target.kind === 'panel' && Object.keys(pl).length === 1 && !lines[pl[key]]?.trim()) {
+          lines.splice(pl[key], 1);
+        }
       } else {
         lines[pl[key]] = `${indentOf(lines[pl[key]])}${key}: ${serializeValue(value)}`;
       }
@@ -276,6 +285,15 @@ function writeProp(
       lines.splice(at + 1, 0, `${indentOf(lines[at])}${key}: ${serializeValue(value)}`);
       return joinLines(lines, source);
     }
+  }
+  // a panel's props are the first lines of its body
+  const panel = target.kind === 'panel' ? d.panels.find((each) => each.id === target.id) : undefined;
+  if (panel?.lines && value !== null && !(key in inline) && lines[ref.line].trimEnd().endsWith('{')) {
+    const [head, end] = panel.lines;
+    const bodyIndent = indentOf(lines[head]) + '  ';
+    const bodyFollows = lines.slice(head + 1, end).some((line) => line.trim());
+    lines.splice(head + 1, 0, `${bodyIndent}${key}: ${serializeValue(value)}`, ...(bodyFollows ? [''] : []));
+    return joinLines(lines, source);
   }
   editInline(lines, ref, target.kind, key, value);
   return joinLines(lines, source);
@@ -399,7 +417,7 @@ export function writePanelDrag(source: string, d: Diagram, id: string, handle: P
       out = setProp(out, { kind: 'panel', id }, key, value);
     }
     const lines = splitLines(out);
-    dropPartEntry(lines, parse(out).layoutBlock, id + ':' + handle.part);
+    dropPartEntry(lines, parse(out).layoutBlock, id, handle.part);
     return joinLines(lines, out);
   }
   if (!offset || !handle.editPosition || !decl?.lines || decl.ref?.generated) {
@@ -409,7 +427,8 @@ export function writePanelDrag(source: string, d: Diagram, id: string, handle: P
   const lines = splitLines(source);
   const body = lines.slice(start + 1, end);
   const code = body.map((line) => line.slice(0, lex(line).codeEnd));
-  const first = code.findIndex((line) => line.trim());
+  // the body starts after the panel's prop lines
+  const first = decl.bodyAt !== undefined ? decl.bodyAt - start - 1 : code.findIndex((line) => line.trim());
   if (first < 0) {
     return writeLayout(source, d.layout, d);
   }
@@ -430,18 +449,21 @@ export function writePanelDrag(source: string, d: Diagram, id: string, handle: P
   // a layout block after the panel moved with the lines it gained or lost
   const lb = d.layoutBlock;
   const shift = lb && lb[0] > start ? edited.length - editable.length : 0;
-  dropPartEntry(lines, lb && [lb[0] + shift, lb[1] + shift], id + ':' + handle.part);
+  dropPartEntry(lines, lb && [lb[0] + shift, lb[1] + shift], id, handle.part);
   return joinLines(lines, source);
 }
 
-/** drop the `key` entry from the layout block at `block`, and the block when nothing else is left in it */
-function dropPartEntry(lines: string[], block: [number, number] | undefined, key: string): void {
+/** removes the layout block's `panel part by …` line, and the block when nothing is left */
+function dropPartEntry(lines: string[], block: [number, number] | undefined, panel: string, part: string): void {
   if (!block) {
     return;
   }
   const [a, b] = block;
   const entries = lines.slice(a + 1, b);
-  const keep = entries.filter((line) => line.trimStart().split(/\s+/, 1)[0] !== key);
+  const keep = entries.filter((line) => {
+    const words = line.trim().split(/\s+/);
+    return !(words[0] === panel && words[1] === part && words[2] === 'by');
+  });
   if (keep.length === entries.length) {
     return;
   }

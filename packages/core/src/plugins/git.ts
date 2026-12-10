@@ -2,21 +2,23 @@
  * Git history as a panel:
  *
  *   git flow "Release flow" {
- *     commit "init"
+ *     commit init
  *     branch feature/login
- *     commit "login form"
+ *     commit login form
  *     checkout main
- *     commit "fix typo" [tag: v1.0.1]
+ *     commit fix typo [tag: v1.0.1]
  *     merge feature/login [tag: v1.1]
  *   }
  *
  * Commands:
- *   commit ["message"] [tag: v1, id: a1b2c3, red, highlight | reverse]
+ *   commit message [tag: v1, id: a1b2c3, red, highlight | reverse]
  *   branch name [from <branch | commit id | tag>] [color, order: 2, label: "…"]
  *   checkout name / switch name          (checkout -b name / switch -c name create)
- *   merge name ["message"] [tag: …]
- *   cherry-pick <commit id | tag | branch> ["message"] [tag: …]
+ *   merge name message [tag: …]
+ *   cherry-pick <commit id | tag | branch> message [tag: …]
  *   tag v1                               (tags the current commit)
+ * A message is plain text and optional; quote it only when it starts with a
+ * quote or holds `[`, `]` or ` //`.
  * History starts on `main`; `[main: trunk]` on the header renames it.
  * `[direction: down]` draws it top to bottom; `left` and `up` run the other
  * way, newest first, and `up` reads like `git log --graph`. Lanes follow the order branches were created in; `order`
@@ -24,7 +26,6 @@
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
 import { MONO, perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, ramp } from '../plugin.ts';
-import { SERIES_PALETTE } from './shared.ts';
 import { commitParts, parseGit, type Branch, type Graph } from './git/parse.ts';
 import { editGit, gitParts } from './git/edit.ts';
 
@@ -33,7 +34,7 @@ function laneColor(g: Graph, lane: number, ctx: PanelCtx): string {
   if (tone) {
     return inkColor(tone, ctx.theme, ctx.theme.accent);
   }
-  return ramp(SERIES_PALETTE[lane % SERIES_PALETTE.length], ctx.theme.dark ? 400 : 500)!;
+  return ramp(ctx.series(lane), ctx.theme.dark ? 400 : 500)!;
 }
 
 /** everything measured once, shared by measure, render and handles; positions relative to the box */
@@ -368,14 +369,15 @@ export const gitKind: PanelKind<Graph> = {
   name: 'git',
   aliases: { gitGraph: '' },
   guide:
-    '`commit ["msg"] [tag: v1, id: a1b2, color, highlight|reverse]`, `branch name [from <branch|commit id|tag>] [color, order: 2, label: "…"]` (creates and checks out), `checkout name` / `switch name`, `merge name ["msg"] [tag: v2]`, `cherry-pick <id|tag|branch>`, `tag v1`. Starts on `main` (`[main: trunk]` renames it); `order` moves a lane.',
+    '`commit msg [tag: v1, id: a1b2, color, highlight|reverse]` (msg is plain text and optional), `branch name [from <branch|commit id|tag>] [color, order: 2, label: "…"]` (creates and checks out), `checkout name` / `switch name`, `merge name msg [tag: v2]`, `cherry-pick <id|tag|branch>`, `tag v1`. Starts on `main` (`[main: trunk]` renames it); `order` moves a lane.',
   layoutParts:
     'a branch name (its lane), a commit (id, first tag or `c<n>`; a branch name wins), `<commit>^1` / `^2` (the bend from its first / second parent), `<commit>^pick`',
   syntax:
-    'git id "Title" [direction: right|down|left|up] { commit "msg" [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
+    'git id "Title" [direction: right|down|left|up] { commit msg [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
   parse: parseGit,
-  options: { direction: ['right', 'down', 'left', 'up'] },
+  options: { direction: ['right', 'down', 'left', 'up'], main: 'text' },
   help: {
+    main: 'name of the first branch (default main)',
     direction:
       'run left to right (default) or top to bottom, or the other way with left and up: newest first, up like git log --graph',
   },

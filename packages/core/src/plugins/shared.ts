@@ -10,21 +10,6 @@ export const moveActions = (k: number, n: number): PartAction[] => [
   ...(k < n - 1 ? ['down' as const] : []),
 ];
 
-/** the colours chart series and git branches take in turn */
-export const SERIES_PALETTE: string[] = [
-  'blue',
-  'purple',
-  'teal',
-  'amber',
-  'pink',
-  'lime',
-  'orange',
-  'cyan',
-  'indigo',
-  'red',
-  'green',
-];
-
 /** the colours the branches of a tree (mind map, fishbone) take in turn */
 export const BRANCH_PALETTE: string[] = [
   'blue',
@@ -206,10 +191,6 @@ export function maxOf(values: Iterable<number>, init: number = -Infinity): numbe
  * strips `//` comments already; editors pass the raw lines)
  */
 export const isComment = (line: string): boolean => /^(\/\/|#|%%)/.test(line.trimStart());
-
-/** a series' own tone, else the `k`th palette colour */
-export const seriesTone = (tone: string | undefined, k: number): string =>
-  tone ?? SERIES_PALETTE[k % SERIES_PALETTE.length];
 
 /** how deep a body line is indented, a tab counting as two spaces */
 export const indentOf = (raw: string): number => raw.match(/^\s*/)![0].replace(/\t/g, '  ').length;

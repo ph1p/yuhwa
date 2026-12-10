@@ -1,5 +1,5 @@
 /**
- * `theme: auto`: one SVG that follows the reader's light or dark mode.
+ * A theme pair (`theme: paper, midnight`): one SVG that follows the reader's light or dark mode.
  *
  * The diagram is drawn twice, once per theme, with the same ids. The light
  * drawing is kept as it is, so viewers without CSS (Inkscape, office apps,
@@ -15,6 +15,7 @@
 /** the attributes a theme changes, each also a CSS property of the same name */
 const COLOR_ATTR_RE =
   /\s(fill|stroke|stop-color|flood-color|color|fill-opacity|stroke-opacity|stop-opacity|flood-opacity|opacity)="([^"]*)"/g;
+const FONT_RE = /\sfont-family="[^"]*"/g;
 const STYLE_RE = /<style>([\s\S]*?)<\/style>/g;
 
 export interface Merged {
@@ -28,7 +29,9 @@ const sel = (v: string) => v.replace(/\\/g, '\\\\');
 
 /** Merges a light and a dark drawing of the same diagram, drawn with the same `idPrefix`. */
 export function mergeSchemes(light: string, dark: string, id: string): Merged {
-  const shape = (s: string) => s.replace(COLOR_ATTR_RE, ' $1=""').replace(STYLE_RE, '<style></style>');
+  // the layout is measured with the light theme's font, so the light font-family stays
+  const shape = (s: string) =>
+    s.replace(COLOR_ATTR_RE, ' $1=""').replace(STYLE_RE, '<style></style>').replace(FONT_RE, ' font-family=""');
   if (shape(light) !== shape(dark)) {
     return { svg: light, ok: false };
   }

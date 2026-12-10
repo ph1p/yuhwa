@@ -4,20 +4,23 @@ import type { Diagram } from './types.ts';
 import { emptyDiagram } from './state.ts';
 import { type Tok, lex } from './lex.ts';
 
-/** `import { a, b as c, .svc } from "path"` → names and path, or null after an error */
+/** `import a, b as c, .svc from "path"` → names and path, or null after an error */
 export function readImportList(
   t: Tok[],
   li: number,
   warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
 ): { path: string; names: [string, string][] } | null {
-  const close = t.findIndex((x) => x.value === '}');
-  const fail = (msg: string) => (warn(li, `${msg}: import { a, b as c, .style } from "./file.yu"`, 'error'), null);
-  if (close < 0) {
-    return fail('import list is missing "}"');
+  const fail = (msg: string) => (warn(li, `${msg}: import a, b as c, .style from "./file.yu"`, 'error'), null);
+  if (t[1]?.value === '{') {
+    return fail('An import list takes no braces');
+  }
+  const fromAt = importFromAt(t);
+  if (fromAt < 0) {
+    return fail('Expected from "path" after the import list');
   }
   const names: [string, string][] = [];
-  let k = 2;
-  while (k < close) {
+  let k = 1;
+  while (k < fromAt) {
     const x = t[k];
     if (x.value === ',') {
       k++;
@@ -29,33 +32,31 @@ export function readImportList(
     const name = x.kind === 'class' ? `.${x.value}` : x.value;
     let alias = name;
     k++;
-    if (t[k]?.kind === 'ident' && t[k].value === 'as') {
-      const a = t[k + 1];
+    if (t[k]?.kind === 'ident' && t[k].value === 'as' && k < fromAt) {
+      const aliasTok = t[k + 1];
       if (
-        !a ||
-        (a.kind !== 'ident' && a.kind !== 'class') ||
-        (a.kind === 'class') !== name.startsWith('.') ||
-        a.value.startsWith('$') !== name.startsWith('$')
+        !aliasTok ||
+        k + 1 >= fromAt ||
+        (aliasTok.kind !== 'ident' && aliasTok.kind !== 'class') ||
+        (aliasTok.kind === 'class') !== name.startsWith('.') ||
+        aliasTok.value.startsWith('$') !== name.startsWith('$')
       ) {
         return fail(
           `"as" needs a new ${name.startsWith('.') ? 'class' : name.startsWith('$') ? 'variable' : 'name'} after "${name}"`,
         );
       }
-      alias = a.kind === 'class' ? `.${a.value}` : a.value;
+      alias = aliasTok.kind === 'class' ? `.${aliasTok.value}` : aliasTok.value;
       k += 2;
     }
     names.push([name, alias]);
   }
-  if (t[close + 1]?.value !== 'from' || t[close + 2]?.kind !== 'string') {
-    return fail('Expected from "path" after the import list');
-  }
-  if (t.length > close + 3) {
-    return fail(`Unexpected "${t[close + 3].value}" after import path`);
+  if (t.length > fromAt + 2) {
+    return fail(`Unexpected "${t[fromAt + 2].value}" after import path`);
   }
   if (!names.length) {
     return fail('Empty import list');
   }
-  return { path: t[close + 2].value, names };
+  return { path: t[fromAt + 1].value, names };
 }
 
 /**
@@ -75,10 +76,10 @@ export function narrow(sub: Diagram, wanted: [string, string][] | undefined, fai
   if (wanted) {
     for (const [name, alias] of wanted) {
       const id = name.replace(/^\./, '');
-      // a shared setting: `import { theme } from "./kit.yu"`
+      // a shared setting: `import theme from "./kit.yu"`
       if (sub.sharedSettings?.includes(name) && !sub.nodes.has(name) && !sub.groups.has(name)) {
         if (alias !== name) {
-          fail(`a setting keeps its name: import { ${name} }`);
+          fail(`a setting keeps its name: import ${name} from …`);
         } else {
           names.add(name);
         }
@@ -194,11 +195,29 @@ export function narrow(sub: Diagram, wanted: [string, string][] | undefined, fai
 
 /** `a->b` for the first edge between two nodes, then `a->b#2`, `a->b#3`, … */
 export function edgeKey(edgeCount: Map<string, number>, from: string, to: string): string {
-  const base = `${from}->${to}`;
+  const base = nthEdgeKey(from, to);
   const n = (edgeCount.get(base) ?? 0) + 1;
   edgeCount.set(base, n);
-  return n === 1 ? base : `${base}#${n}`;
+  return nthEdgeKey(from, to, n);
 }
+
+/** the key of the nth edge from `from` to `to`: `a->b`, then `a->b#2` */
+export const nthEdgeKey = (from: string, to: string, nth = 1): string =>
+  nth > 1 ? `${from}->${to}#${nth}` : `${from}->${to}`;
+
+/** an edge key as a `layout { }` line names it: `a -> b`, or `a -> b edge 2` */
+export function layoutEdgeName(key: string): string {
+  const match = key.match(/^(.+?)->(.+?)(?:#(\d+))?$/);
+  if (!match) {
+    return key;
+  }
+  const nth = Number(match[3] ?? 1);
+  return `${match[1]} -> ${match[2]}${nth > 1 ? ` edge ${nth}` : ''}`;
+}
+
+/** where `from "path"` starts in an import line (`import a, b as c from "./x.yu"`), or -1 */
+export const importFromAt = (t: Tok[]): number =>
+  t.findIndex((x, k) => k > 1 && x.kind === 'ident' && x.value === 'from' && t[k + 1]?.kind === 'string');
 
 /**
  * Merge an imported diagram into `d`. Things `d` already has keep their

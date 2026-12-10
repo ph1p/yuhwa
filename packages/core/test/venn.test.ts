@@ -12,10 +12,10 @@ const SRC = `venn skills "Data science" {
   Maths: Statistics
   Code [purple]: Hacking
   Domain: Expertise
-  Maths & Code: Machine learning
-  Code & Domain: Danger zone
-  Maths & Domain: Research
-  Maths & Code & Domain [amber]: **Data science**
+  Maths, Code: Machine learning
+  Code, Domain: Danger zone
+  Maths, Domain: Research
+  Maths, Code, Domain [amber]: **Data science**
 }
 `;
 
@@ -50,7 +50,7 @@ test('venn: sets in order of mention, regions by their sets', () => {
 });
 
 test('venn: repeated lines add text, order of names does not matter', () => {
-  const v = data('venn v {\n  A: one\n  A: two\n  B & A: both\n  A & B: also\n  "x & y" [size: 3]\n}\n');
+  const v = data('venn v {\n  A: one\n  A: two\n  B, A: both\n  A, B: also\n  "x & y" [size: 3]\n}\n');
   assert.deepEqual(v.regions[0].texts, ['one', 'two']);
   assert.deepEqual(v.regions[1].sets, [0, 1]);
   assert.deepEqual(v.regions[1].texts, ['both', 'also']);
@@ -70,9 +70,9 @@ test('venn: more than four sets, unknown props and bad lines warn', () => {
 test('venn: one to four sets render as circles or ellipses', () => {
   const cases: [string, RegExp][] = [
     ['venn v {\n  A: only\n}\n', /<circle/],
-    ['venn v {\n  A: a\n  B: b\n  A & B: ab\n}\n', /<circle/],
+    ['venn v {\n  A: a\n  B: b\n  A, B: ab\n}\n', /<circle/],
     [SRC, /<circle/],
-    ['venn v {\n  A: a\n  B: b\n  C: c\n  D: d\n  A & B & C & D: all\n}\n', /<ellipse[^>]*rotate/],
+    ['venn v {\n  A: a\n  B: b\n  C: c\n  D: d\n  A, B, C, D: all\n}\n', /<ellipse[^>]*rotate/],
   ];
   for (const [src, shape] of cases) {
     const r = render(src);
@@ -99,16 +99,16 @@ test('venn: sizes set radii and overlap', () => {
     ]);
   const [a, b] = r('venn v {\n  A [size: 100]\n  B [size: 25]\n}\n');
   assert.ok(Math.abs(a[1] / b[1] - 2) < 0.01, 'radius goes with the square root of the size');
-  const near = r('venn v {\n  A [size: 100]\n  B [size: 100]\n  A & B [size: 80]\n}\n');
-  const far = r('venn v {\n  A [size: 100]\n  B [size: 100]\n  A & B [size: 10]\n}\n');
-  const apart = r('venn v {\n  A [size: 100]\n  B [size: 100]\n  A & B [size: 0]\n}\n');
+  const near = r('venn v {\n  A [size: 100]\n  B [size: 100]\n  A, B [size: 80]\n}\n');
+  const far = r('venn v {\n  A [size: 100]\n  B [size: 100]\n  A, B [size: 10]\n}\n');
+  const apart = r('venn v {\n  A [size: 100]\n  B [size: 100]\n  A, B [size: 0]\n}\n');
   const gap = (c: number[][]) => c[1][0] - c[0][0];
   assert.ok(gap(near) < gap(far));
   assert.ok(gap(apart) > near[0][1] + near[1][1]);
 });
 
 test('venn: opacity option and an empty panel', () => {
-  assert.match(render('venn v [opacity: 0.5] {\n  A\n}\n').svg, /fill-opacity="0.5"/);
+  assert.match(render('venn v {\n  opacity: 0.5\n  A\n}\n').svg, /fill-opacity="0.5"/);
   const r = render('venn v "Empty" {\n}\n');
   assert.deepEqual(r.diagnostics, []);
 });
@@ -132,15 +132,15 @@ test('venn: parts and restyle', () => {
   out = setPartTone(out, 'skills', 'code', null);
   assert.match(out, /\n {2}Code: Hacking\n/);
   out = setPartTone(out, 'skills', 'code+domain', 'teal');
-  assert.match(out, /\n {2}Code & Domain \[teal\]: Danger zone\n/);
+  assert.match(out, /\n {2}Code, Domain \[teal\]: Danger zone\n/);
   // a set named only in overlaps gets a line of its own
-  const only = 'venn v {\n  A & B: ab\n}\n';
+  const only = 'venn v {\n  A, B: ab\n}\n';
   assert.match(setPartTone(only, 'v', 'b', 'green'), /\n {2}B \[green\]\n\}/);
 });
 
 test('venn: the size handle grows the panel', () => {
   const a = render(SRC);
-  const b = render(SRC + 'layout {\n  skills:size 60 60\n}\n');
+  const b = render(SRC + 'layout {\n  skills size by 60 60\n}\n');
   assert.ok(b.layout.panels[0].box.w > a.layout.panels[0].box.w);
   assert.ok(a.layout.panels[0].handles.some((h) => h.part === 'size'));
 });
@@ -161,13 +161,15 @@ test('venn: Mermaid conversion round trip', () => {
   assert.deepEqual(r.warnings, []);
   assert.equal(
     r.source,
-    `venn team-overlap "Team overlap" [opacity: 0.4] {
+    `venn team-overlap "Team overlap" {
+  opacity: 0.4
+
   Frontend [#3b82f6, size: 10]
   Frontend: React
   Backend [size: 8]
   C
-  Frontend & Backend [amber, size: 3]: APIs
-  Frontend & Backend: GraphQL
+  Frontend, Backend [amber, size: 3]: APIs
+  Frontend, Backend: GraphQL
 }
 `,
   );
@@ -187,7 +189,7 @@ test('venn: Mermaid styles yuhwa lacks warn', () => {
 
 test('venn: Mermaid set names with quotes and backslashes are escaped', () => {
   const r = fromMermaid('venn-beta\n  set A[Say "hi": a\\b]\n  set B\n  union A,B["both"]\n');
-  assert.match(r.source, /^ {2}"Say \\"hi\\": a\\\\b" & B: both$/m);
+  assert.match(r.source, /^ {2}"Say \\"hi\\": a\\\\b", B: both$/m);
   const v = parse(r.source).panels[0].data as any;
   assert.deepEqual(
     v.sets.map((s: any) => s.name),
@@ -197,7 +199,7 @@ test('venn: Mermaid set names with quotes and backslashes are escaped', () => {
 });
 
 test('venn: a set name with quotes reads back after an edit writes it', () => {
-  const src = 'venn v {\n  "say \\"hi\\"" & "a & b": both\n}\n';
+  const src = 'venn v {\n  "say \\"hi\\"", "a & b": both\n}\n';
   const v = data(src);
   assert.deepEqual(
     v.sets.map((s: any) => s.name),
@@ -232,16 +234,16 @@ test('venn: parts carry text, items and size', () => {
 test('venn: renaming a set follows it into every overlap', () => {
   const r = ed({ op: 'set', id: 'code', key: 'text', value: 'Hacking skills' });
   assert.match(r.source, /\n {2}Hacking skills \[purple\]: Hacking\n/);
-  assert.match(r.source, /\n {2}Maths & Hacking skills: Machine learning\n/);
-  assert.match(r.source, /\n {2}Maths & Hacking skills & Domain \[amber\]:/);
+  assert.match(r.source, /\n {2}Maths, Hacking skills: Machine learning\n/);
+  assert.match(r.source, /\n {2}Maths, Hacking skills, Domain \[amber\]:/);
   assert.equal(r.id, 'hacking-skills');
   assert.deepEqual(parse(r.source).diagnostics, []);
   assert.equal(set('code', 'text', 'Maths'), SRC, 'a taken name is refused');
-  const q = set('code', 'text', 'a & b');
-  assert.match(q, /Maths & "a & b": Machine learning/);
+  const q = set('code', 'text', 'a, b');
+  assert.match(q, /Maths, "a, b": Machine learning/);
   assert.deepEqual(
     data(q).sets.map((x: any) => x.name),
-    ['Maths', 'a & b', 'Domain'],
+    ['Maths', 'a, b', 'Domain'],
   );
 });
 
@@ -251,10 +253,10 @@ test('venn: items set, add and drop text lines', () => {
   assert.deepEqual(data(more).regions[0].texts, ['Statistics', 'Algebra']);
   assert.equal(set('maths', 'items', 'Statistics', more), SRC);
   assert.match(set('maths', 'items', ''), /\n {2}Maths\n {2}Code/);
-  assert.match(set('maths+code', 'items', 'ML'), /\n {2}Maths & Code: ML\n/);
+  assert.match(set('maths+code', 'items', 'ML'), /\n {2}Maths, Code: ML\n/);
   // a set seen only in overlaps gets its text line
   assert.match(
-    ed({ op: 'set', id: 'b', key: 'items', value: 'bee' }, 'venn v {\n  A & B: ab\n}\n', 'v').source,
+    ed({ op: 'set', id: 'b', key: 'items', value: 'bee' }, 'venn v {\n  A, B: ab\n}\n', 'v').source,
     /\n {2}B: bee\n\}/,
   );
 });
@@ -265,14 +267,14 @@ test('venn: size goes on the first line and comes off', () => {
   assert.equal(data(big).sets[0].size, 2);
   assert.equal(set('maths', 'size', null, big), SRC);
   assert.equal(set('maths', 'size', 'big'), SRC);
-  assert.match(set('code+domain', 'size', '0.5'), /Code & Domain \[size: 0\.5\]: Danger zone/);
+  assert.match(set('code+domain', 'size', '0.5'), /Code, Domain \[size: 0\.5\]: Danger zone/);
 });
 
 test('venn: remove a set with its overlaps, or one overlap', () => {
   const gone = ed({ op: 'remove', id: 'code' }).source;
   assert.equal(
     gone,
-    'venn skills "Data science" {\n  Maths: Statistics\n  Domain: Expertise\n  Maths & Domain: Research\n}\n',
+    'venn skills "Data science" {\n  Maths: Statistics\n  Domain: Expertise\n  Maths, Domain: Research\n}\n',
   );
   const one = ed({ op: 'remove', id: 'maths+domain' }).source;
   assert.doesNotMatch(one, /Research/);
@@ -281,7 +283,7 @@ test('venn: remove a set with its overlaps, or one overlap', () => {
 
 test('venn: add puts a new set after the set lines, up to four', () => {
   const r = ed({ op: 'add' });
-  assert.match(r.source, /\n {2}Domain: Expertise\n {2}New set\n {2}Maths & Code/);
+  assert.match(r.source, /\n {2}Domain: Expertise\n {2}New set\n {2}Maths, Code/);
   assert.equal(r.id, 'new-set');
   const four = r.source;
   assert.equal(ed({ op: 'add' }, four).source, four);
@@ -289,8 +291,8 @@ test('venn: add puts a new set after the set lines, up to four', () => {
 });
 
 test('venn: a set renamed to "#…" is quoted, so it does not read as a comment', () => {
-  const src = 'venn p {\n  A\n  B\n  A & B: x\n}\n';
+  const src = 'venn p {\n  A\n  B\n  A, B: x\n}\n';
   const out = editPart(src, 'p', { op: 'set', id: 'a', key: 'text', value: '#tag' });
-  assert.match(out.source, /"#tag" & B: x/);
+  assert.match(out.source, /"#tag", B: x/);
   assert.deepEqual(parse(out.source).diagnostics, []);
 });

@@ -6,28 +6,31 @@ import { approxMeasure, FALLBACK_SLACK, startMeasure } from '../src/core/measure
 import { getTheme } from '../src/core/theme.ts';
 
 test('parseSpanStyle reads keys, bare colours and flags', () => {
-  assert.deepEqual(parseSpanStyle('color: red, size: 18, weight: 700, italic'), {
+  assert.deepEqual(parseSpanStyle('color: red, font-size: 18, font-weight: 700, italic'), {
     color: 'red',
     size: 18,
     weight: 700,
     italic: true,
   });
   assert.deepEqual(parseSpanStyle('green, bold'), { color: 'green', weight: 700 });
-  assert.deepEqual(parseSpanStyle('font-size: 12, text: #f97316'), { size: 12, color: '#f97316' });
+  assert.deepEqual(parseSpanStyle('font-size: 12, text-color: #f97316'), { size: 12, color: '#f97316' });
   assert.equal(parseSpanStyle('nope: 1'), undefined);
-  assert.equal(parseSpanStyle('size: big'), undefined);
-  assert.deepEqual(parseSpanStyle('size: 18px'), { size: 18 });
+  assert.equal(parseSpanStyle('font-size: big'), undefined);
+  assert.equal(parseSpanStyle('size: 18'), undefined);
+  assert.deepEqual(parseSpanStyle('font-size: 18px'), { size: 18 });
 });
 
-test('keyed spans parse; legacy colour spans still work', () => {
-  const [s] = parseInline('{size: 18, red | big}');
+test('keyed spans parse; a colour span keeps later bars', () => {
+  const [s] = parseInline('{font-size: 18, red | big}');
   assert.equal(s.text, 'big');
   assert.equal(s.size, 18);
   assert.equal(s.color, 'red');
-  assert.equal(parseInline('{red: x}')[0].color, 'red');
-  const legacy = parseInline('{red: a | b}')[0];
-  assert.equal(legacy.color, 'red');
-  assert.equal(legacy.text, 'a | b');
+  assert.equal(parseInline('{red | x}')[0].color, 'red');
+  const barred = parseInline('{red | a | b}')[0];
+  assert.equal(barred.color, 'red');
+  assert.equal(barred.text, 'a | b');
+  assert.equal(parseInline('{red: x}')[0].kind, 'text');
+  assert.equal(parseInline('[[x]]')[0].kind, 'text');
   assert.equal(
     parseInline('{nope | x}')
       .map((x) => x.text)
@@ -37,12 +40,12 @@ test('keyed spans parse; legacy colour spans still work', () => {
 });
 
 test('splitWords never breaks inside markup', () => {
-  assert.deepEqual(splitWords('a {size: 18 | b c} **d e** f'), ['a', '{size: 18 | b c}', '**d e**', 'f']);
+  assert.deepEqual(splitWords('a {font-size: 18 | b c} **d e** f'), ['a', '{font-size: 18 | b c}', '**d e**', 'f']);
 });
 
 test('spans style node labels, edge labels and group titles', () => {
   const { svg, diagnostics } = render(
-    `group g "{italic | Team} A" {\n  a "{size: 20 | Big} a"\n}\nb\na -> b: "{weight: 800 | go}"`,
+    `group g "{italic | Team} A" {\n  a "{font-size: 20 | Big} a"\n}\nb\na -> b: "{font-weight: 800 | go}"`,
   );
   assert.deepEqual(diagnostics, []);
   assert.match(svg, /font-style="italic"[^>]*>Team</);
@@ -58,7 +61,7 @@ test('caps labels upper-case text, not markup', () => {
 
 test('edges, groups and panels take the text props', () => {
   const { svg, diagnostics } = render(
-    `group g "G" [font-size: 17, font-weight: 800, italic, text: red] {\n  a\n}\nb\na -> b: "hi" [font-size: 15, font-weight: 300, italic]\nsequence s "Seq" [font-size: 19, font-weight: 900] {\n  x -> y: m\n}`,
+    `group g "G" [font-size: 17, font-weight: 800, italic, text-color: red] {\n  a\n}\nb\na -> b: "hi" [font-size: 15, font-weight: 300, italic]\nsequence s "Seq" {\n  font-size: 19\n  font-weight: 900\n  x -> y: m\n}`,
   );
   assert.deepEqual(diagnostics, []);
   assert.match(svg, /font-size="17"[^>]*font-weight="800"[^>]*>G</);
@@ -76,7 +79,7 @@ test('a zero or negative node font-size or font-weight falls back', () => {
 
 test("the font prop and span set a text's font family", () => {
   const { svg, diagnostics } = render(
-    `group g "G" [font: serif] {\n  a "{font: mono | code} A" [font: "Georgia, serif"]\n}\nb\na -> b: "hi" [font: mono]\nsequence s "Seq" [font: serif] {\n  x -> y: m\n}`,
+    `group g "G" [font: serif] {\n  a "{font: mono | code} A" [font: "Georgia, serif"]\n}\nb\na -> b: "hi" [font: mono]\nsequence s "Seq" {\n  font: serif\n  x -> y: m\n}`,
   );
   assert.deepEqual(diagnostics, []);
   assert.match(svg, /font-family="ui-serif[^"]*"[^>]*>G</);

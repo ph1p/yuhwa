@@ -10,6 +10,7 @@
  */
 import { quote, serializeValue } from '../core/lex.ts';
 import type { ConvertResult } from './mermaid.ts';
+import { formatSchedule } from '../plugins/gantt/parse.ts';
 
 export interface Table {
   columns: string[];
@@ -653,7 +654,7 @@ function chart(table: Table, columns: Columns, output: Output, type?: string): s
     categories = categories.filter((category) => largest.has(category));
   }
   const chartType = type ?? (byDate ? 'line' : categories.length > 8 ? 'bar' : 'column');
-  const header = `chart data "${'$TITLE'}" [type: ${chartType}] {`;
+  const header = `chart data "${'$TITLE'}" {`;
   const body: string[] = [];
   if (seriesNames.length > 1) {
     body.push(`  axes: ${categories.map((category) => category.replace(/,/g, ' ')).join(', ')}`);
@@ -669,7 +670,7 @@ function chart(table: Table, columns: Columns, output: Output, type?: string): s
       body.push(`  ${lineName(category)}: ${formatNumber(sums.get(category)![0])}`);
     }
   }
-  output.lines.push(header, ...body, '}');
+  output.lines.push(header, `  type: ${chartType}`, '', ...body, '}');
   return chartType;
 }
 
@@ -736,7 +737,7 @@ function kanban(table: Table, columns: Columns, output: Output) {
     for (const row of rowsByStatus.get(statusName)!) {
       const text = plain(row[label]) || '(untitled)';
       output.lines.push(
-        `    - ${text}${props({
+        `    ${text}${props({
           owner: owner !== undefined ? row[owner] : undefined,
           ticket: id !== undefined ? row[id] : undefined,
           priority: priority(priorityColumn !== undefined ? row[priorityColumn] : undefined),
@@ -804,7 +805,7 @@ function gantt(table: Table, columns: Columns, output: Output) {
               ? `${formatNumber(percent <= 1 && percent > 0 ? percent * 100 : percent)}%`
               : undefined,
           owner: owner !== undefined ? row[owner] : undefined,
-        })}: ${from}, ${length === from ? '0d' : length}`,
+        })}: ${length === from || length === '0d' ? from : formatSchedule(from, length)}`,
       );
       if (taskCount >= MAX_ROWS) {
         break;
@@ -898,7 +899,7 @@ function calendar(table: Table, columns: Columns, output: Output) {
     value === undefined ? (columns.find('text', (column) => !columns.numeric[column]) ?? columns.text()) : undefined;
   const heatmap = value !== undefined || text === undefined;
   output.used.push(...headersOf(table, [date, end, value, text]));
-  output.lines.push(`calendar data "$TITLE"${heatmap ? ' [type: heatmap]' : ''} {`);
+  output.lines.push(`calendar data "$TITLE" {`, ...(heatmap ? ['  type: heatmap', ''] : []));
   for (const { row, day } of rows) {
     if (heatmap) {
       output.lines.push(`  ${day}: ${value !== undefined ? formatNumber(parseNumber(row[value]) ?? 0) : 1}`);
@@ -1016,16 +1017,16 @@ function quadrant(table: Table, columns: Columns, output: Output) {
   };
   const scaleX = scaleTo01(xValues);
   const scaleY = scaleTo01(yValues);
-  const axisName = (column: number) => plain(table.columns[column]).replace(/->/g, '-');
+  const axisName = (column: number) => plain(table.columns[column]).replace(/->|,/g, '-');
   output.lines.push(
     `quadrant data "$TITLE" {`,
-    `  x-axis Low ${axisName(x)} -> High ${axisName(x)}`,
-    `  y-axis Low ${axisName(y)} -> High ${axisName(y)}`,
+    `  x-axis: Low ${axisName(x)}, High ${axisName(x)}`,
+    `  y-axis: Low ${axisName(y)}, High ${axisName(y)}`,
   );
   table.rows.slice(0, MAX_ROWS).forEach((row, index) => {
     const pointName = label !== undefined ? row[label] : `Item ${index + 1}`;
     output.lines.push(
-      `  ${lineName(pointName)}: ${formatNumber(scaleX(xValues[index]))}, ${formatNumber(scaleY(yValues[index]))}`,
+      `  ${lineName(pointName)} at ${formatNumber(scaleX(xValues[index]))} ${formatNumber(scaleY(yValues[index]))}`,
     );
   });
   output.lines.push('}');

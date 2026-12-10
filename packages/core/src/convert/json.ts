@@ -48,7 +48,7 @@ export interface JsonResult {
   errors: string[];
 }
 
-const ARROWS = new Set(['->', '-->', '..>', '=>', '==>', '<->', '--', '-']);
+const ARROWS = new Set(['->', '-->', '..>', '=>', '<->', '<-->', '<..>', '<=>', '--', '==']);
 const ID_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*$/u;
 const CLASS_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u;
 const KEY_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u;

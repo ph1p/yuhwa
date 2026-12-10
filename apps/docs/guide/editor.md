@@ -33,7 +33,7 @@ The tabs above the source are files. One diagram can be split over them with
 
 ```yuhwa no-render
 // shared.yu
-.svc [blue]
+.svc [#3b82f6]
 api "API" .svc
 
 // main.yu
@@ -185,7 +185,7 @@ a "Client" -> b "Server": HTTPS
 layout {
   a at 40 40
   b at 280 140 size 140 56
-  a->b via 200 168 ports right left label 0 -14
+  a -> b via 200 168 exit right enter left label 0 -14
 }
 ```
 

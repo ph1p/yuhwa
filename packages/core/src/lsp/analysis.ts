@@ -17,7 +17,7 @@ import {
 import type { Position, Range } from 'vscode-languageserver-types';
 import { PLACEMENT_PROPS } from '../core/lint.ts';
 import { STATEMENT_KEYWORDS } from '../core/settings.ts';
-import { listsIds } from '../core/align.ts';
+import { LIST_LINE } from '../core/align.ts';
 
 export type NameKind = 'node' | 'group' | 'panel' | 'class';
 
@@ -36,6 +36,8 @@ export interface Analysis {
   toks: Tok[][];
   /** lines inside panel and card bodies: free text, not statements */
   opaque: boolean[];
+  /** the prop lines at the top of a panel body: line → the panel's kind */
+  panelProps: Map<number, string>;
   /** `{` nesting depth at the start of each line */
   depth: number[];
   /** line of the innermost `{` still open at the start of each line, -1 at the top */
@@ -96,8 +98,17 @@ export function analyze(
       }
     }
   };
+  const panelProps = new Map<number, string>();
   for (const p of diagram.panels) {
-    body(p.lines);
+    if (!p.lines) {
+      continue;
+    }
+    // the body is free text only after its prop lines
+    const bodyAt = p.bodyAt ?? p.lines[0] + 1;
+    for (let i = p.lines[0] + 1; i < bodyAt; i++) {
+      panelProps.set(i, p.kind);
+    }
+    body([bodyAt - 1, p.lines[1]]);
   }
   for (const n of diagram.nodes.values()) {
     body(n.bodyLines);
@@ -145,7 +156,7 @@ export function analyze(
     const known = (x: Tok | undefined): x is Tok => !!x && x.kind === 'ident' && kinds.has(x.value);
     if (li > ls && li < le) {
       // layout lines: `id at x y`, `a->b via …`, `rank a b`, `align left a b`, `panel:part dx`
-      if (listsIds(t[0].value, t[1]?.value)) {
+      if (LIST_LINE.test(lines[li])) {
         for (const x of t.slice(1)) {
           if (known(x)) {
             add(li, x);
@@ -229,7 +240,7 @@ export function analyze(
     declare('.' + c, line);
   }
 
-  const a: Analysis = { diagram, file, lines, toks, opaque, depth, open, blocks, kinds, occ, decl };
+  const a: Analysis = { diagram, file, lines, toks, opaque, panelProps, depth, open, blocks, kinds, occ, decl };
   return a;
 }
 
@@ -241,10 +252,14 @@ export function tokAt(a: Analysis, p: Position): Tok | undefined {
   return a.toks[p.line]?.find((t) => t.start <= p.character && p.character <= t.end);
 }
 
-/** true when `line` sits directly inside a `theme name {` block, closed or not */
+/**
+ * true when `line` holds a key of a theme definition: indented under
+ * `theme name extends paper`
+ */
 export function inThemeBlock(a: Analysis, line: number): boolean {
-  const t = a.toks[a.open[line]] ?? [];
-  return t[t[0]?.value === 'export' ? 1 : 0]?.value === 'theme';
+  const isTheme = (t: Tok[]) => t[t[0]?.value === 'export' ? 1 : 0]?.value === 'theme' && t[1]?.value !== ':';
+  const decl = a.depth[line] === 0 ? declAbove(a, line) : -1;
+  return decl >= 0 && isTheme(a.toks[decl]);
 }
 
 /**

@@ -6,7 +6,7 @@
  */
 import { didYouMean } from './lint.ts';
 import { table } from './guard.ts';
-import { TONES, THEME_KEYS, isColor, toneSlots, toneSlotCount } from './theme.ts';
+import { TONES, THEME_KEYS, isTone, isColor, seriesWords, toneSlots, toneSlotCount } from './theme.ts';
 import type { Component, Diagram, NodeDecl, PanelDecl, Props, SourceRef } from './types.ts';
 import type { Tok } from './lex.ts';
 
@@ -43,7 +43,7 @@ export interface ParseOptions {
 
 /** an open block */
 export interface Ctx {
-  kind: 'group' | 'layout' | 'body' | 'panel' | 'def' | 'theme';
+  kind: 'group' | 'layout' | 'body' | 'panel' | 'def';
   id?: string;
   /** def: open braces and parameters */
   depth?: number;
@@ -51,8 +51,6 @@ export interface Ctx {
   start?: number;
   lines?: string[];
   panel?: PanelDecl;
-  /** theme: the props read so far */
-  props?: Props;
 }
 
 /** what an indented `key: value` line below a declaration writes to */
@@ -75,8 +73,6 @@ export interface Parser {
   classUses: [string, number][];
   /** the line of the `theme:` setting, checked once every theme is known */
   themeLine?: number;
-  /** `theme: name [keys]`: keys laid over the named theme once the file is read */
-  themeTweak?: { props: Props; li: number };
   /** theme name → the line of its definition in this file */
   themeLines: Map<string, number>;
   /** node id → the line that last labelled it */
@@ -94,7 +90,9 @@ export interface Parser {
   expanded: number;
   tooDeep: Set<string>;
   /** the last declaration, so indented `key: value` lines below it become its props */
-  lastDecl: { indent: number; targets: Target[] } | null;
+  lastDecl: { indent: number; targets: Target[]; theme?: string } | null;
+  /** the indent of an `export …` line while it is read again without the keyword */
+  exportIndent?: number;
   warn: Warn;
   /** one source line: variables, components, then the statement itself */
   step: (raw: string, li: number, done?: boolean, scope?: Record<string, Component>) => void;
@@ -118,6 +116,9 @@ export const emptyDiagram = (): Diagram => ({
 export const THEME_KEY_NAMES: string[] = Object.keys(THEME_KEYS);
 
 export const indentOf = (line: string): number => line.match(/^\s*/)![0].length;
+
+/** the indent of a declaration line: an exported one keeps the indent of its `export` */
+export const declIndent = (p: Parser, line: string): number => p.exportIndent ?? indentOf(line);
 
 export const useClass = (p: Parser, c: string, li: number): void => void p.classUses.push([c, li]);
 
@@ -157,15 +158,28 @@ export function relabel(p: Parser, n: NodeDecl, tok: Tok, lineNo: number, onEdge
 
 /** one `key: value` of a theme, checked against the theme keys */
 export function themeProp(p: Parser, props: Props, key: string, value: string, li: number): void {
+  if (key === 'light' || key === 'dark') {
+    return p.warn(
+      li,
+      `A theme no longer names its ${key} side: the diagram picks the pair, e.g. theme: brand, ${key === 'dark' ? value : 'brand-night'}`,
+    );
+  }
+  if (key === 'mode' && !value.includes('$') && !THEME_KEYS.mode.values!.includes(value)) {
+    p.warn(li, `Unknown mode "${value}" (use light or dark)`);
+  }
   if (!(key in THEME_KEYS)) {
     return p.warn(
       li,
       `Unknown theme key "${key}"${didYouMean(key, THEME_KEY_NAMES) || ` (keys: ${THEME_KEY_NAMES.join(', ')})`}`,
     );
   }
+  const notColours = key === 'series' ? seriesWords(value).filter((word) => !isTone(word) && !isColor(word)) : [];
+  if (notColours.length && !value.includes('$')) {
+    p.warn(li, `series takes colours such as blue, teal, #f59e0b, not "${notColours.join(' ')}"`);
+  }
   if (
     THEME_KEYS[key].kind === 'color' &&
-    !['none', 'transparent'].includes(value) &&
+    !['none', 'transparent', ...(THEME_KEYS[key].values ?? [])].includes(value) &&
     !value.includes('$') &&
     !isColor(value)
   ) {

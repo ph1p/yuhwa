@@ -2,7 +2,7 @@
 import type { PanelPart, PartChange, PartEdit, Props } from '../../plugin.ts';
 
 type PartAction = NonNullable<PanelPart['actions']>[number];
-import { quote, serializeProps, splitTrailingProps, unquote } from '../../plugin.ts';
+import { serializeProps, splitTrailingProps, unquote } from '../../plugin.ts';
 import {
   BRANCH_RE,
   CHECKOUT_RE,
@@ -13,6 +13,7 @@ import {
   TAG_RE,
   TYPES,
   commitParts,
+  gitText,
   parseGit,
   readProps,
   type Branch,
@@ -78,11 +79,11 @@ function withMessage(line: string, c: Commit, v: string | null): string | null {
   const span = m.indices[msg];
   const has = span && span[1] > span[0];
   if (!has) {
-    return v === null ? null : `${padOf(line)}${t.slice(0, head)} ${quote(v)}${t.slice(head)}`;
+    return v === null ? null : `${padOf(line)}${t.slice(0, head)} ${gitText(v)}${t.slice(head)}`;
   }
   return v === null
     ? padOf(line) + t.slice(0, head) + t.slice(span[1])
-    : padOf(line) + t.slice(0, span[0]) + quote(v) + t.slice(span[1]);
+    : padOf(line) + t.slice(0, span[0]) + gitText(v) + t.slice(span[1]);
 }
 
 /** a commit's lines: its own and the `tag` lines right after it */
@@ -158,7 +159,7 @@ function checked(
   return { body: next, id: id(after.g) };
 }
 
-const NEW_COMMIT = `commit ${quote('New commit')}`;
+const NEW_COMMIT = 'commit New commit';
 
 function editCommit(body: string[], edit: PartEdit, g: Graph, props: Props, k: number): PartChange | null {
   const c = g.commits[k];

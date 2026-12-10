@@ -28,8 +28,9 @@ export interface Quadrant {
 
 export const AXIS_RE: RegExp = /^([xy])-axis\s*:?\s*(.*)$/i;
 export const Q_RE: RegExp = /^q([1-4])(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/i;
-export const POINT_RE: RegExp = /^(.+?)(?:\s*\[([^\]]*)\])?\s*:\s*(-?\d*\.?\d+)\s*%?\s*,\s*(-?\d*\.?\d+)\s*%?$/;
-export const HEAD_RE: RegExp = /^(\s*(?:q[1-4]|.+?))(?:\s*\[([^\]]*)\])?(\s*:.*)$/i;
+export const POINT_RE: RegExp =
+  /^(.+?)(?:\s*\[([^\]]*)\])?\s+at\s+(-?\d*\.?\d+)\s*%?(?:\s*,\s*|\s+)(-?\d*\.?\d+)\s*%?$/;
+export const HEAD_RE: RegExp = /^(\s*(?:q[1-4]|.+?))(?:\s*\[([^\]]*)\])?(\s*:.*|\s+at\s+-?[\d.].*)$/i;
 export const Q_TONES: string[] = ['teal', 'blue', 'slate', 'amber'];
 
 export function parseQuadrant(body: string[], props: Props, warn: (i: number, msg: string) => void): Quadrant {
@@ -51,7 +52,7 @@ export function parseQuadrant(body: string[], props: Props, warn: (i: number, ms
     }
     const ax = line.match(AXIS_RE);
     if (ax) {
-      const [lo, hi = ''] = ax[2].split(/\s*-+>\s*/);
+      const [lo, hi = ''] = ax[2].split(/\s*(?:,|-+>)\s*/);
       const axis = ax[1].toLowerCase() as 'x' | 'y';
       out[axis] = [lo.trim(), hi.trim()];
       out.axisLine[axis] = i;
@@ -66,7 +67,7 @@ export function parseQuadrant(body: string[], props: Props, warn: (i: number, ms
     }
     const m = core.match(POINT_RE);
     if (!m) {
-      return warn(i, `quadrant: cannot read "${line}" (expected "Name: x, y", "q1: label" or "x-axis low -> high")`);
+      return warn(i, `quadrant: cannot read "${line}" (expected "Name at x y", "q1: label" or "x-axis: low, high")`);
     }
     raw.push({
       name: unquote(m[1]),

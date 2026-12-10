@@ -13,11 +13,11 @@
  *
  * Indentation is the tree. A leaf is `Name [color]: value`, a branch a name
  * with lines indented under it; its value is the sum of its leaves. Each
- * top-level branch takes the next palette colour, and `[color]` recolours a
+ * top-level branch takes the next series colour, and `[color]` recolours a
  * subtree. Rectangles are squarified (Bruls, Huizing and van Wijk), so they
  * stay close to square.
  *
- * Draggable part (`layout { disk:size 80 40 }`): the bottom right corner
+ * Draggable part (`layout { disk size by 80 40 }`): the bottom right corner
  * makes the map wider and taller.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
@@ -36,17 +36,7 @@ import {
   parseProps,
   splitTrailingProps,
 } from '../plugin.ts';
-import {
-  ellipsize,
-  partId,
-  unquote,
-  isComment,
-  formatNumber,
-  pick,
-  indentOf,
-  indentTree,
-  seriesTone,
-} from './shared.ts';
+import { ellipsize, partId, unquote, isComment, formatNumber, pick, indentOf, indentTree } from './shared.ts';
 import { editTreemap, treemapParts } from './treemap-edit.ts';
 
 export interface TNode {
@@ -250,7 +240,7 @@ const geometry = perPass(function geometry(t: Treemap, ctx: PanelCtx) {
       }
     });
   };
-  place(t.roots, { x: 0, y: 0, w, h }, (_, k) => seriesTone(undefined, k));
+  place(t.roots, { x: 0, y: 0, w, h }, (_, k) => ctx.series(k));
   return { fs, w, h, headH, placed };
 });
 
@@ -331,7 +321,7 @@ function renderTreemap(t: Treemap, box: Box, ctx: PanelCtx): string {
 export const treemapKind: PanelKind<Treemap> = {
   name: 'treemap',
   guide:
-    'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next palette colour; `[color]` recolours a subtree.',
+    'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next series colour; `[color]` recolours a subtree.',
   layoutParts: '`size DX DY` grows the map',
   syntax: 'treemap id "Title" [unit: " GB", format: thousands] { Code [blue] / (indented) src: 120 }',
   parse: parseTreemap,

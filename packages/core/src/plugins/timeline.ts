@@ -8,11 +8,11 @@
  *     2025 Q4 [amber]: EU region
  *   }
  *
- * `when [color]: title`, then indented `- detail` lines. A colon only splits
+ * `when [color]: title`, then indented detail lines. A colon only splits
  * when a space follows it, so times like `12:30: deploy` work. Add
  * `[direction: down]` to the header to run top to bottom.
  *
- * Draggable parts (`layout { roadmap:e3 40 }`): an event, by its `when` when
+ * Draggable parts (`layout { roadmap e3 by 40 }`): an event, by its `when` when
  * that is one word and unique, else `e<n>`, adds room before it along the axis.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, PanelPart, PartChange, PartEdit } from '../plugin.ts';
@@ -42,6 +42,9 @@ interface Event {
 const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
 const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(:\s+.*)$/;
 
+/** a detail line: indented under its event, or with a leading `- ` */
+const isDetail = (raw: string): boolean => /^\s/.test(raw) || /^[-*]\s/.test(raw.trim());
+
 function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Event[] {
   const out: Event[] = [];
   body.forEach((raw, i) => {
@@ -49,12 +52,12 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
     if (!line || isComment(line)) {
       return;
     }
-    const det = line.match(/^[-*]\s+(.*)$/);
-    if (det) {
+    const det = isDetail(raw) ? line.replace(/^[-*]\s+/, '') : undefined;
+    if (det !== undefined) {
       if (out.length) {
-        out[out.length - 1].details.push(det[1]);
+        out[out.length - 1].details.push(det);
       } else {
-        warn(i, 'timeline: a "- detail" line needs an event above it');
+        warn(i, 'timeline: a detail line needs an event above it');
       }
       return;
     }
@@ -63,7 +66,7 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
     if (m) {
       out.push({ when: m[1].trim(), tone: tail.color ?? parseProps(m[2]).color, title: m[3], details: [] });
     } else {
-      warn(i, `timeline: cannot read "${line}" (expected "when: title" or "- detail")`);
+      warn(i, `timeline: cannot read "${line}" (expected "when: title", or an indented detail under it)`);
     }
   });
   return out;
@@ -84,21 +87,21 @@ function eventLines(body: string[]): number[] {
   body.forEach((raw, i) => {
     const line = raw.trim();
     // match the parser: trailing `[props]` come off before the event pattern
-    if (line && !isComment(line) && !/^[-*]\s/.test(line) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) {
+    if (line && !isComment(line) && !isDetail(raw) && EVENT_RE.test(splitTrailingProps(line, onlyColor)[0])) {
       out.push(i);
     }
   });
   return out;
 }
 
-/** each event's body span: its `when: title` line through its last `- detail` line */
+/** each event's body span: its `when: title` line through its last detail line */
 function eventBlocks(body: string[]): { start: number; end: number }[] {
   const starts = eventLines(body);
   return starts.map((start, k) => {
     const stop = starts[k + 1] ?? body.length;
     let end = start + 1;
     for (let i = start + 1; i < stop; i++) {
-      if (/^[-*]\s/.test(body[i].trim())) {
+      if (body[i].trim() && isDetail(body[i])) {
         end = i + 1;
       }
     }
@@ -305,7 +308,7 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
 export const timelineKind: PanelKind<Event[]> = {
   name: 'timeline',
   guide:
-    '`when [color]: title`, then indented `- detail` lines. The colon needs a space after it, so `12:30: deploy` works.',
+    '`when [color]: title`, then indented detail lines under it. The colon needs a space after it, so `12:30: deploy` works.',
   layoutParts: 'an event by its one-word `when`, else `e<n>`, adds room before it',
   syntax: 'timeline id "Title" [direction: down] { 2025 Q1: Launch }',
   options: { direction: ['right', 'down'] },

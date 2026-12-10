@@ -88,7 +88,7 @@ export interface LabelRef {
   generated?: boolean;
 }
 
-/** `def name(a, b = "x") { ... }`: lines stamped out by `name(1, 2)` */
+/** `def name(a, b: x) { ... }`: lines stamped out by `name(1, 2)` */
 export interface Component {
   name: string;
   params: { name: string; default?: string }[];
@@ -177,7 +177,7 @@ export interface LayoutOverrides {
 export interface PanelOverride {
   /** `flow at x y`: pinned top-left corner */
   at?: Point;
-  /** `flow:c3 24` / `flow:c3 24 -6`: per-part nudges; one-axis parts keep their number in x */
+  /** `flow c3 by 24` / `flow c3 by 24 -6`: per-part nudges; one-axis parts keep their number in x */
   parts?: Record<string, Point>;
 }
 
@@ -215,7 +215,7 @@ export interface Diagram {
   vars?: Record<string, string>;
   /** `def` components by name */
   defs?: Record<string, Component>;
-  /** `theme name { … }` definitions: flat props (see `THEME_KEYS`) by theme name */
+  /** `theme name extends base` definitions: flat props (see `THEME_KEYS`) by theme name */
   themes?: Record<string, Props>;
   /** free space for plugin statements to keep what they parsed, keyed by plugin */
   data?: Record<string, unknown>;
@@ -305,7 +305,7 @@ export interface LaidPanel {
 
 /**
  * A draggable point inside a panel. Dragging it changes the offset stored as
- * `panel:part offset dx dy` in the layout block; `axis` limits the drag.
+ * `panel part by dx dy` in the layout block; `axis` limits the drag.
  */
 export interface PanelHandle {
   part: string;
@@ -341,7 +341,7 @@ export type ShapeName =
   | 'parallelogram'
   | 'document'
   | 'note'
-  | 'text'
+  | 'plain'
   // a shape a plugin registered
   | (string & {});
 

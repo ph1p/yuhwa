@@ -7,7 +7,8 @@ import { sankey, sankeyKind, csvFields } from '../src/plugins/sankey.ts';
 
 use(sankey);
 
-const SRC = `sankey energy "Energy" [unit: " TWh"] {
+const SRC = `sankey energy "Energy" {
+  unit: " TWh"
   Coal -> Electricity: 40
   Gas -> Electricity: 25
   Gas -> Heat: 18
@@ -78,15 +79,15 @@ test('sankey: renders ribbons, nodes and totals', () => {
 test('sankey: link modes, alignments and hidden values all render', () => {
   for (const links of ['source', 'target', 'gradient']) {
     for (const align of ['justify', 'left', 'right', 'center']) {
-      const src = SRC.replace('[unit: " TWh"]', `[links: ${links}, align: ${align}, values: hide]`);
+      const src = SRC.replace('  unit: " TWh"', `  links: ${links}\n  align: ${align}\n  values: hide`);
       const r = render(src);
       assert.deepEqual(r.diagnostics, [], `${links} ${align}`);
       assert.doesNotMatch(r.svg, /NaN/);
       assert.doesNotMatch(r.svg, /TWh/);
     }
   }
-  assert.match(render(SRC.replace('[unit', '[links: gradient, unit')).svg, /<linearGradient id="[^"]*-sk-/);
-  const one = SRC.replace('[unit', '[link-color: #123456, unit');
+  assert.match(render(SRC.replace('  unit', '  links: gradient\n  unit')).svg, /<linearGradient id="[^"]*-sk-/);
+  const one = SRC.replace('  unit', '  link-color: #123456\n  unit');
   assert.deepEqual(render(one).diagnostics, []);
   assert.equal((render(one).svg.match(/<path[^>]*fill="#123456"/g) ?? []).length, 6);
 });
@@ -114,7 +115,7 @@ test('sankey: parts and restyle', () => {
 
 test('sankey: the size handle grows the panel', () => {
   const a = render(SRC);
-  const b = render(SRC + 'layout {\n  energy:size 80 60\n}\n');
+  const b = render(SRC + 'layout {\n  energy size by 80 60\n}\n');
   const box = (r: typeof a) => r.layout.panels[0].box;
   assert.ok(box(b).w > box(a).w);
   assert.ok(box(b).h > box(a).h);
@@ -135,7 +136,7 @@ Bio-conversion,"Solid ""fuel""",280.322
 `;
   const r = fromMermaid(m);
   assert.deepEqual(r.warnings, []);
-  assert.match(r.source, /^sankey energy-flows "Energy flows" \[links: gradient\] \{/);
+  assert.match(r.source, /^sankey energy-flows "Energy flows" \{\n {2}links: gradient\n\n/);
   assert.match(r.source, /Agricultural 'waste' -> Bio-conversion: 124\.729/);
   assert.match(r.source, /"Bio, conversion" -> Losses: 26\.862/);
   const d = render(r.source);
@@ -184,7 +185,7 @@ test('sankey: a node name with quotes reads back after an edit writes it', () =>
 });
 
 test('sankey: a currency unit goes in front of values', () => {
-  const svg = render('sankey s [unit: "$"] {\n  A -> B: 3.5\n}\n').svg;
+  const svg = render('sankey s {\n  unit: "$"\n  A -> B: 3.5\n}\n').svg;
   assert.ok(svg.includes('$3.5'), 'currency in front');
   assert.ok(!svg.includes('3.5$'));
 });
@@ -248,10 +249,10 @@ test('sankey: links on several lines and CSV rows', () => {
 
 test('sankey: links move up and down', () => {
   let r = ed({ op: 'up', id: 'Gas -> Electricity' });
-  assert.match(r.source, /\{\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
+  assert.match(r.source, /\{\n {2}unit: " TWh"\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
   assert.equal(r.id, 'Gas -> Electricity');
   r = ed({ op: 'down', id: 'Coal -> Electricity' });
-  assert.match(r.source, /\{\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
+  assert.match(r.source, /\{\n {2}unit: " TWh"\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
   assert.equal(ed({ op: 'up', id: 'Coal -> Electricity' }).source, SRC);
   assert.equal(ed({ op: 'down', id: 'Heat -> Homes' }).source, SRC);
 });

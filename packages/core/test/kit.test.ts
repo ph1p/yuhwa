@@ -8,11 +8,10 @@ import {
   use,
   unuse,
   createTheme,
-  getScheme,
+  hasDarkSide,
   getTheme,
   THEME_NAMES,
   THEME_KEYS,
-  PLAIN_THEMES,
   themeKeys,
   themeSource,
   nearestKit,
@@ -25,15 +24,14 @@ import { runCli } from '../src/cli/index.ts';
 import { YuhwaService } from '../src/lsp/service.ts';
 
 const files: Record<string, string> = {
-  '/p/brand.yu': 'theme brand [base: paper, accent: #fb923c]\n',
+  '/p/brand.yu': 'theme brand extends paper [accent: #fb923c]\n',
   '/p/two.yu': 'theme one [accent: red]\ntheme two [accent: blue]\ntheme: one\n',
   '/p/none.yu': 'a -> b\n',
-  '/p/pair.yu':
-    'theme day [accent: orange]\ntheme night [base: midnight, accent: orange]\ntheme duo [light: day, dark: night]\n',
+  '/p/pair.yu': 'theme night extends midnight [accent: orange]\ntheme duo [accent: orange]\ntheme: duo, night\n',
   '/p/yuhwa.kit.yu': [
     '$brand: violet',
     '.svc [$brand]',
-    'theme corp [base: paper, accent: #7c3aed]',
+    'theme corp extends paper [accent: #7c3aed]',
     'theme: corp',
     'direction: down',
     'def svc(id) {',
@@ -48,110 +46,106 @@ const opts = { resolve, file: '/p/x.yu' };
 const messages = (r: { diagnostics: { message: string }[] }) => r.diagnostics.map((d) => d.message);
 const DARK_QUERY = 'prefers-color-scheme';
 
-describe('light/dark pairs', () => {
-  const PAIR =
-    'theme day [accent: orange]\ntheme night [base: midnight, accent: orange]\ntheme duo [light: day, dark: night]\n';
+describe('a theme pair', () => {
+  const DUO = 'theme night extends midnight [accent: orange]\ntheme duo [accent: orange]\n';
 
-  test('a theme with light and dark names is a pair and draws like auto', () => {
-    const r = render(`${PAIR}theme: duo\na -> b`);
+  test('theme: light, dark draws the second theme in dark mode, and the diagram follows dark mode', () => {
+    const r = render(`${DUO}theme: duo, night\na -> b`);
     assert.deepEqual(messages(r), []);
     assert.ok(r.svg.includes(DARK_QUERY));
-    assert.deepEqual(getScheme('duo', r.diagram.themes), { light: 'day', dark: 'night' });
+    assert.equal(render(`${DUO}theme: duo, night\na`, { scheme: 'light' }).layout.theme.name, 'duo');
+    assert.equal(render(`${DUO}theme: duo, night\na`, { scheme: 'dark' }).layout.theme.name, 'night');
+    assert.ok(!render(`${DUO}theme: duo, night\na`, { scheme: 'light' }).svg.includes(DARK_QUERY));
   });
 
-  test('scheme picks one side of a pair', () => {
-    const light = render(`${PAIR}theme: duo\na -> b`, { scheme: 'light' });
-    const dark = render(`${PAIR}theme: duo\na -> b`, { scheme: 'dark' });
-    assert.equal(light.layout.theme.name, 'day');
-    assert.equal(dark.layout.theme.name, 'night');
-    assert.ok(!light.svg.includes(DARK_QUERY));
+  test('a pair takes built-in themes too; one theme draws in both modes', () => {
+    const src = 'theme deep [accent: red]\ntheme: deep, ocean\na';
+    assert.equal(render('theme: sepia\na', { scheme: 'dark' }).layout.theme.name, 'sepia');
+    assert.ok(!render('theme: sepia\na').svg.includes(DARK_QUERY));
+    assert.equal(render(src, { scheme: 'light' }).layout.theme.name, 'deep');
+    assert.equal(render(src, { scheme: 'dark' }).layout.theme.name, 'ocean');
   });
 
-  test('a missing side is paper or midnight', () => {
-    const r = render('theme deep [dark: ocean]\ntheme: deep\na', { scheme: 'light' });
-    assert.equal(r.layout.theme.name, 'paper');
-    assert.equal(render('theme deep [dark: ocean]\ntheme: deep\na', { scheme: 'dark' }).layout.theme.name, 'ocean');
-  });
-
-  test('dark: true is still a dark theme, not a pair', () => {
-    const r = render('theme ink [dark: true, background: #000]\ntheme: ink\na');
+  test('mode: dark makes a dark theme of one side', () => {
+    const r = render('theme ink [mode: dark, background: #000]\ntheme: ink\na');
+    assert.deepEqual(messages(r), []);
     assert.ok(!r.svg.includes(DARK_QUERY));
-    assert.equal(getScheme('ink', r.diagram.themes), undefined);
+    assert.equal(r.layout.theme.dark, true);
   });
 
-  test('a pair warns on base, pairs as sides and unknown sides', () => {
-    const r = render('theme a [light: paper, base: ocean]\ntheme b [light: a]\ntheme c [dark: nope]\nx');
-    const text = messages(r).join('\n');
-    assert.match(text, /names its light and dark sides: base is not used/);
-    assert.match(text, /light side of "b" must be a plain theme/);
-    assert.match(text, /Unknown dark theme/);
+  test('light: and dark: in a theme warn: the diagram picks the pair', () => {
+    const text = messages(render('theme a [light: paper]\ntheme c [dark: ocean]\nx')).join('\n');
+    assert.match(text, /no longer names its light side/);
+    assert.match(text, /no longer names its dark side/);
   });
 
-  test('a plugin adds a pair with schemes, and unuse takes it back', () => {
+  test('more than two themes, and unknown ones, warn', () => {
+    assert.match(messages(render('theme: paper, ocean, sepia\na')).join(), /takes one theme, or two/);
+    assert.match(messages(render('theme: paper, nope\na')).join(), /Unknown theme "nope"/);
+  });
+
+  test('a plugin theme with a dark side follows dark mode, and unuse takes it back', () => {
     const names = [...THEME_NAMES];
-    use({
-      name: 't-pair',
-      themes: [createTheme('tday', { accent: 'violet' }), createTheme('tnight', { base: 'midnight' })],
-      schemes: { tduo: { light: 'tday', dark: 'tnight' } },
-    });
+    const night = createTheme('tnight', { base: 'midnight' });
+    use({ name: 't-pair', themes: [createTheme('tduo', { accent: 'violet' }, undefined, night)] });
     assert.ok(THEME_NAMES.includes('tduo'));
+    assert.ok(hasDarkSide('tduo'));
     assert.equal(render('theme: tduo\na', { scheme: 'dark' }).layout.theme.name, 'tnight');
     assert.equal(unuse('t-pair'), true);
     assert.deepEqual(THEME_NAMES, names);
-    assert.equal(getScheme('tduo'), undefined);
+    assert.equal(hasDarkSide('tduo'), false);
   });
 });
 
-describe('one-line themes that follow dark mode', () => {
-  test('a theme built on a pair is a pair: its keys style both sides', () => {
-    const src = 'theme brand [base: auto, accent: violet]\ntheme: brand\na -> b';
+describe('the default pair, and quick tweaks as settings', () => {
+  test('auto is no theme: the pair is written theme: paper, midnight', () => {
+    assert.match(messages(render('theme: auto\na -> b')).join(), /Unknown theme "auto"/);
+    assert.ok(!THEME_NAMES.includes('auto'));
+  });
+
+  test('quick tweaks are settings: they style both themes of the pair', () => {
+    const src = 'theme: paper, midnight\naccent: violet\na -> b';
     const r = render(src);
     assert.deepEqual(messages(r), []);
     assert.ok(r.svg.includes(DARK_QUERY));
     const light = render(src, { scheme: 'light' }).layout.theme;
     const dark = render(src, { scheme: 'dark' }).layout.theme;
-    assert.equal(light.dark, false);
     assert.equal(dark.dark, true);
-    // the palette colour picks a shade per side
+    // the colour name picks a shade per side
     assert.notEqual(light.accent, dark.accent);
     assert.equal(dark.background, render('a', { theme: 'midnight' }).layout.theme.background);
+    const midnight = render('theme: midnight\naccent: red\na');
+    assert.ok(!midnight.svg.includes(DARK_QUERY));
+    assert.notEqual(midnight.layout.theme.accent, render('a', { theme: 'midnight' }).layout.theme.accent);
   });
 
-  test('theme: auto [keys] tweaks auto in one line', () => {
-    const r = render('theme: auto [accent: violet]\na -> b');
-    assert.deepEqual(messages(r), []);
-    assert.ok(r.svg.includes(DARK_QUERY));
-    assert.deepEqual(r.diagram.themes?.auto, { accent: 'violet' });
-    assert.equal(render('theme: auto [accent: violet]\na', { scheme: 'dark' }).layout.theme.dark, true);
+  test('dark: and other theme keys as settings warn and do nothing', () => {
+    const r = render('theme: paper\ndark: ocean\na', { scheme: 'dark' });
+    assert.deepEqual(messages(r), ['Name the light and the dark theme in theme:, e.g. theme: paper, ocean']);
+    assert.equal(r.layout.theme.name, 'paper');
+    assert.match(messages(render('node-fill: red\na')).join(), /node-fill is a theme key: set it in a theme,/);
   });
 
-  test('theme: name [keys] tweaks a plain theme, and checks the keys', () => {
-    const r = render('theme: midnight [accent: red]\na');
-    assert.ok(!r.svg.includes(DARK_QUERY));
-    assert.equal(r.layout.theme.dark, true);
-    assert.notEqual(r.layout.theme.accent, render('a', { theme: 'midnight' }).layout.theme.accent);
-    assert.match(messages(render('theme: auto [acent: red]\na')).join(), /did you mean "accent"/);
-    assert.match(messages(render('theme: brnd [accent: red]\na')).join(), /Unknown theme "brnd"/);
+  test('theme: name [keys] is an error and is not applied', () => {
+    const r = render('theme: paper, midnight [accent: violet]\na', { scheme: 'dark' });
+    assert.match(messages(r).join(), /theme: takes theme names only/);
+    assert.equal(r.diagnostics[0].severity, 'error');
   });
 
-  test('keys next to light and dark style both sides; pairs build on pairs', () => {
-    const r = render('theme duo [light: paper, dark: ocean, radius: 2]\ntheme: duo\na', { scheme: 'dark' });
-    assert.equal(r.layout.theme.dark, true);
-    assert.equal(r.layout.theme.radius, 2);
+  test('themes build on themes, and a pair joins any two', () => {
     const nested =
-      'theme brand [base: auto, accent: violet]\ntheme sea [base: brand, edge-color: teal]\ntheme: sea\na -> b';
-    const dark = render(nested, { scheme: 'dark' }).layout.theme;
-    assert.equal(dark.dark, true);
-    assert.equal(dark.accent, render('theme: auto [accent: violet]\na', { scheme: 'dark' }).layout.theme.accent);
+      'theme brand extends paper [accent: violet]\ntheme sea extends brand [edge-color: teal]\ntheme: sea, midnight\na -> b';
+    const light = render(nested, { scheme: 'light' }).layout.theme;
+    assert.equal(light.accent, render('theme: paper\naccent: violet\na').layout.theme.accent);
+    assert.equal(render(nested, { scheme: 'dark' }).layout.theme.name, 'midnight');
   });
 
   test('tone in a theme is not read as color: themes have keys of their own', () => {
-    const warning = messages(render('theme: auto [tone: blue]\na')).join();
-    assert.match(warning, /Unknown theme key "tone"/);
+    assert.match(messages(render('theme t [tone: blue]\na')).join(), /Unknown theme key "tone"/);
   });
 
   test('a base cycle falls back to paper without hanging', () => {
-    const r = render('theme a1 [base: b1]\ntheme b1 [base: a1]\ntheme: a1\nx');
+    const r = render('theme a1 extends b1\ntheme b1 extends a1\ntheme: a1\nx');
     assert.ok(!r.svg.includes(DARK_QUERY));
   });
 
@@ -161,9 +155,9 @@ describe('one-line themes that follow dark mode', () => {
     assert.equal(r.layout.theme.name, 'brand');
   });
 
-  test('the language service offers theme keys in theme: auto [ ]', () => {
+  test('the language service offers theme keys as settings', () => {
     const svc = new YuhwaService({ resolve });
-    const text = 'theme: auto [acc';
+    const text = 'acc';
     const labels = svc.completion(text, { line: 0, character: text.length }).map((i) => i.label);
     assert.ok(labels.includes('accent'));
   });
@@ -188,7 +182,7 @@ describe('theme files', () => {
     assert.equal(r.layout.theme.name, 'brand');
   });
 
-  test('a file with a pair is used as that pair', () => {
+  test('a file whose theme: is a pair stands for the pair', () => {
     const r = render('theme: ./pair.yu\na', opts);
     assert.ok(r.svg.includes(DARK_QUERY));
     assert.equal(render('theme: ./pair.yu\na', { ...opts, scheme: 'dark' }).layout.theme.name, 'night');
@@ -322,19 +316,20 @@ test('fetchImports also loads theme files', async () => {
   assert.deepEqual(Object.keys(got), ['/d/brand.yu']);
 });
 
-describe('built-in themes are theme blocks', () => {
+describe('built-in themes are theme definitions', () => {
   test('every theme survives themeKeys and themeSource unchanged', () => {
-    for (const name of PLAIN_THEMES) {
+    for (const name of THEME_NAMES) {
       const source = themeSource(name, undefined, 'copy');
       const copy = render(`${source}theme: copy\na -> b [blue]\ngroup g {\n  c [red]\n}`, { idPrefix: 't' });
       assert.deepEqual(messages(copy), [], name);
       const original = render(`theme: ${name}\na -> b [blue]\ngroup g {\n  c [red]\n}`, { idPrefix: 't' });
-      assert.equal(copy.svg, original.svg, name);
+      const sameId = (svg: string) => svg.replace(/yuhwa-\w+/g, 'yuhwa-id');
+      assert.equal(sameId(copy.svg), sameId(original.svg), name);
     }
   });
 
-  test('a pair prints its two sides', () => {
-    assert.match(themeSource('auto'), /^theme auto \{\n {2}light: paper\n {2}dark: midnight\n\}/);
+  test('a pair prints its light theme', () => {
+    assert.equal(themeSource('paper, midnight', undefined, 'x'), themeSource('paper', undefined, 'x'));
   });
 
   test('themeKeys lists every theme key a theme sets', () => {
@@ -349,10 +344,10 @@ describe('built-in themes are theme blocks', () => {
   });
 
   test('tone keys take shade levels and warn on anything else', () => {
-    const soft = render('theme soft {\n  node-tone: 100 400 #123456\n  edge-tone: 600\n}\ntheme: soft\na -> b [blue]');
+    const soft = render('theme soft\n  node-tone: 100 400 #123456\n  edge-tone: 600\ntheme: soft\na -> b [blue]');
     assert.deepEqual(messages(soft), []);
     assert.match(soft.svg, /#123456/);
-    const bad = render('theme soft {\n  node-tone: 1 2\n  edge-tone: 600 700\n}\ntheme: soft\na');
+    const bad = render('theme soft\n  node-tone: 1 2\n  edge-tone: 600 700\ntheme: soft\na');
     assert.equal(bad.diagnostics.length, 2);
     assert.match(messages(bad)[0], /three shade levels/);
     assert.match(messages(bad)[1], /one shade level/);
@@ -383,9 +378,9 @@ test('yuhwa themes prints a theme to copy, and lists the kit’s', () => {
   try {
     const one = runCli(['themes', 'midnight']);
     assert.equal(one.code, 0, one.stderr);
-    assert.match(one.stdout, /^theme midnight \{\n {2}dark: true\n/);
+    assert.match(one.stdout, /^theme midnight\n {2}mode: dark\n/);
     assert.match(runCli(['themes'], { cwd: dir }).stdout, /^corp$/m);
-    assert.match(runCli(['themes', 'corp'], { cwd: dir }).stdout, /^theme corp \{\n[^]*accent: #/);
+    assert.match(runCli(['themes', 'corp'], { cwd: dir }).stdout, /^theme corp\n[^]*accent: #/);
     assert.equal(runCli(['themes', 'nope']).code, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -400,4 +395,21 @@ test('the language server shares a kit among the open documents', () => {
   });
   assert.deepEqual(service.diagnostics('svc(api)\n', '/w/a.yu'), []);
   assert.notDeepEqual(service.diagnostics('svc(api)\n', '/elsewhere/a.yu'), []);
+});
+
+test('docs integrations find the nearest kit, and kit: false turns it off', async () => {
+  const { renderBlock } = await import('../src/integrations/node.ts');
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-kit-'));
+  try {
+    mkdirSync(join(dir, '.git'));
+    mkdirSync(join(dir, 'docs'));
+    writeFileSync(join(dir, 'yuhwa.kit.yu'), 'theme corp [accent: #7c3aed, background: #fff0ff]\ntheme: corp\n');
+    const page = { file: join(dir, 'docs', 'page.md'), line: 1 };
+    const found = renderBlock('a -> b', '', { output: 'svg' }, page);
+    assert.match(found.html, /#fff0ff/);
+    const none = renderBlock('a -> b', '', { output: 'svg', kit: false }, page);
+    assert.doesNotMatch(none.html, /#fff0ff/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

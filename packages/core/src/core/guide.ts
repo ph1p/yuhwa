@@ -6,7 +6,7 @@
  */
 import '../setup.ts';
 import { SHAPES } from './shapes.ts';
-import { TONES, PLAIN_THEMES, THEME_KEYS, SCHEMES } from './theme.ts';
+import { TONES, THEME_NAMES, THEME_KEYS, SETTING_THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
@@ -15,9 +15,6 @@ import { registry, optionKind } from './plugin.ts';
 const list = (xs: Iterable<string>) => [...xs].join(', ');
 const code = (xs: Iterable<string>) => list([...xs].map((x) => '`' + x + '`'));
 const panels = [...registry.panels.values()];
-/** the light/dark pairs in words: `auto` follows light or dark mode (paper/midnight) */
-const schemes = () =>
-  list(Object.entries(SCHEMES).map(([n, s]) => `\`${n}\` follows light or dark mode (${s.light}/${s.dark})`));
 const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
 
 const settings = list(
@@ -63,11 +60,11 @@ landed where you meant.
 title: Checkout
 direction: right
 
-.svc [blue]
-.store [color: amber, shape: cylinder]
+.svc [#3b82f6]
+.store [color: #f59e0b, shape: cylinder]
 
-user "Customer" [shape: circle, color: purple]
-group core "Core services" [blue] {
+user "Customer" [shape: circle, color: #8b5cf6]
+group core "Core services" [#3b82f6] {
   api "API Gateway" .svc [sub: "auth + rate limit"]
   orders "Orders" .svc
 }
@@ -97,11 +94,11 @@ Flowchart with a decision and a loop back:
 
 \`\`\`yuhwa
 direction: down
-start "Start" [pill, green]
+start "Start" [pill, #10b981]
 form "Fill in form"
-valid "Valid?" [diamond, amber]
+valid "Valid?" [diamond, #f59e0b]
 save "Save order"
-done "Done" [pill, green]
+done "Done" [pill, #10b981]
 start -> form -> valid
 valid -> save: yes
 valid -> form: no [dashed]
@@ -114,9 +111,9 @@ State machine:
 direction: right
 .state [pill]
 idle "Idle" .state
-running "Running" .state [blue]
+running "Running" .state [#3b82f6]
 paused "Paused" .state
-failed "Failed" .state [red]
+failed "Failed" .state [#f43f5e]
 idle -> running: start
 running -> paused: pause
 paused -> running: resume
@@ -139,15 +136,15 @@ failed -> idle: reset [dashed]
   adds a start head (\`<->\`, \`<-->\`, \`<=>\`); \`a <- b\` is \`b -> a\`. Without
   \`>\` there is no head: \`--\` / \`-\` solid, \`..\` dotted, \`==\` thick.
 - Class: \`.name [props]\` defines, \`.name\` after a node, edge or group applies.
-  \`.primary .svc [bold]\` builds on other classes.
+  \`.primary extends .svc [bold]\` builds on other classes.
 - Variable: \`$name: value\`, then \`$name\` or \`\${name}\` in later lines (labels,
   props, settings, panel bodies). \`$$\` is a literal \`$\`.
-- Component: \`def name(a, b = "default") {\` ... \`}\` at top level, the body uses
+- Component: \`def name(a, b: default) {\` ... \`}\` at top level, the body uses
   \`$a\`. \`name(x, "Label, with comma", b: y)\` stamps it out. Use one per
   repeated shape of nodes instead of copying lines.
 - Group: \`group id "Label" .class [props] { ... }\`, may nest. \`group "Label" {\`
   gets a slug id. Edges connect nodes and panel ids (\`plan -> sales\`), never groups.
-- Swimlanes: \`[lane]\` on a top-level group, or \`lanes: on\` for every
+- Swimlanes: \`[lane]\` on a top-level group, or \`lanes: true\` for every
   top-level group, lays them out as bands across the whole diagram (rows with
   \`direction: right\`, columns with \`direction: down\`) in declared order,
   with a header strip. Nodes keep their ranks across lanes; groups may nest in a lane.
@@ -169,21 +166,28 @@ failed -> idle: reset [dashed]
 ## Values
 
 - \`color\` sets fill, border and text in one: \`[blue]\` or \`[color: blue]\`.
-  Palette: ${list(TONES)}; shades like blue-600; any CSS colour. The colour
+  Colour names: ${list(TONES)}; shades like blue-600; any CSS colour. The colour
   props (${list(COLORS)}) take the same values and colour one part.
 - Shapes: ${list(SHAPES)}.
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
-- Themes: ${list(PLAIN_THEMES)}; ${schemes()}. Define one with \`theme brand [base: midnight, accent: orange]\`
-  or \`theme brand {\` and one \`key: value\` per line, then \`theme: brand\`.
-  Keys: ${list(Object.keys(THEME_KEYS))}. \`node-tone\` and \`group-tone\` take
-  three shade levels (fill, border, text: \`50 300 900\`, \`950/50\` adds opacity,
-  \`none\`, or a CSS colour); \`edge-tone\` one. \`yuhwa themes midnight\` prints a
-  built-in theme with every key, to copy and change. \`theme: auto [accent: violet]\`
-  adds keys to the theme it picks, in one line. A theme built on a pair
-  (\`theme brand [base: auto, accent: violet]\`) or naming its sides
-  (\`theme brand [light: sepia, dark: ocean]\`) follows light/dark mode; other
-  keys apply to both sides. \`theme: ./brand\` (or \`--theme ./brand\`, the
-  \`.yu\` optional) takes the theme a file defines.
+- Themes: ${list(THEME_NAMES)}. No theme draws paper, and midnight in dark
+  mode where the page has one. \`theme: sepia\` draws sepia
+  in light and dark mode; \`theme: sepia, ocean\` draws sepia in light mode and
+  ocean in dark mode.
+  Define a theme with \`theme brand extends paper\` and one \`key: value\` per
+  indented line below it (or \`theme brand extends midnight [accent: #f97316]\`
+  on one line), then \`theme: brand\`, or \`theme: brand, brand-night\` for a
+  pair. Without \`extends\` a theme starts from paper.
+  Keys: ${list(Object.keys(THEME_KEYS))}. A theme is dark when its background is,
+  else like the theme it extends; \`mode: dark\` forces it. \`series: teal amber violet\` sets the colours chart series,
+  git lanes and the like take in turn. Quick tweaks also work as settings, on
+  both sides of the pair: ${list(SETTING_THEME_KEYS)}.
+  \`node-tone\` and \`group-tone\` take three shade levels (fill, border, text:
+  \`50 300 900\`, \`950/50\` adds opacity, \`none\`, or a CSS colour);
+  \`edge-tone\` one. \`yuhwa themes midnight\` prints a built-in theme with every
+  key, to copy and change. \`theme: ./brand\` (or \`--theme ./brand\`, the
+  \`.yu\` optional) takes the theme a file defines; a \`yuhwa.kit.yu\` next to
+  the files is shared by all of them.
 
 ## Props
 
@@ -193,7 +197,7 @@ failed -> idle: reset [dashed]
 
 \`sub\` is a second, smaller line; \`icon\` an emoji before the label; \`link\`
 makes a node clickable; \`flow: true\` animates an edge; \`constraint: false\`
-keeps an edge out of the layout; \`shape: text\` is an annotation without a box.
+keeps an edge out of the layout; \`shape: plain\` is an annotation without a box.
 
 \`merge: in|out|both\` joins edges sharing a node and side into one trunk with
 a single arrow head. It works as a setting, on a node or group (the edges
@@ -216,10 +220,10 @@ wraps the ranks of a right or left diagram into rows that fit that width.
 \`\`\`yuhwa
 theme: terminal
 checks "checks" [meta: 42s, caps: true] {
-  ✓ typecheck || [[green: pass]]
-  *skipped: e2e*
+  ✓ typecheck || {chip, #10b981 | pass}
+  {muted | skipped: e2e}
   ---
-  bars: 3 5 4 6 8
+  bars: 3, 5, 4, 6, 8
   | type | bump  |
   |------|-------|
   | feat | minor |
@@ -229,10 +233,10 @@ checks "checks" [meta: 42s, caps: true] {
 Lines: text, \`left || right\` (right-aligned part), \`---\` divider, empty gap.
 Rows: ${code(registry.rows.map((r) => r.syntax ?? r.kind))}; a \`|---|\` row makes a table header.
 Inline markup (in every text: labels, \`sub\`, edge labels, group and panel titles,
-\`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*muted*\`, \`~~strike~~\`, \`\`code\`\`,
-\`[[chip]]\` / \`[[green: chip]]\`, \`{red: text}\`, and styled spans
-\`{color: red, size: 18, weight: 700, italic | text}\` (short: \`{red, bold | text}\`).
-Text props on every element (node, edge label, group and panel title): \`text\`,
+\`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*italic*\`, \`~~strike~~\`, \`\`code\`\`,
+\`{chip | x}\` / \`{chip, green | x}\`, \`{muted | x}\`, and styled spans
+\`{text-color: red, font-size: 18, font-weight: 700, italic | text}\` (short: \`{red, bold | text}\`).
+Text props on every element (node, edge label, group and panel title): \`text-color\`,
 \`font-size\`, \`font-weight\`, \`italic\`; a panel's \`font-size\` scales all its text.
 
 \`legend: .svc Service | --> async | red Deprecated\` and \`footer: a | b\` draw
@@ -240,39 +244,48 @@ strips under the diagram; a legend item starts with a class, colour or arrow.
 
 ## Panels: more diagram types in one file
 
-A panel is a block \`kind id "Title" [props] { ... }\` next to the graph; its
-plugin reads the body line by line. \`panels:\` arranges graph and panels,
+A panel is a block \`kind id "Title" { ... }\` next to the graph. Its props
+are \`key: value\` lines at the top of the body; its plugin reads the rest line
+by line. \`panels:\` arranges graph and panels,
 \`panel-gap\` spaces them. A file may hold only panels.
 
 \`\`\`yuhwa
 panels: row
 web -> api -> db
 
-sequence login "Sign in" [numbered] {
-  actor user "Customer" [purple]
+sequence login "Sign in" {
+  numbered: true
+
+  actor user "Customer" [#8b5cf6]
   user -> web: open /login
   web -> api: POST /login
   api --> web: 200 + cookie
 }
-chart p95 "Latency p95" [type: column, unit: ms] {
+chart p95 "Latency p95" {
+  type: column
+  unit: ms
+
   checkout: 120
-  search [green]: 48
+  search [#10b981]: 48
 }
 \`\`\`
 
-Every panel takes ${code(PANEL_PROPS)}; \`frame: false\` drops the box. Body
+Every panel takes ${code(PANEL_PROPS)}. A panel has no box until \`frame: true\`,
+\`color\`, \`background\`, \`stroke\`, \`shadow\` or its own \`theme\` asks for one. Body
 lines take \`[props]\` before the colon or at the end of the line.
 
 ${panelLines}
 
 \`\`\`yuhwa
 panels: row
-gantt plan "Launch" [today: 2026-03-10] {
+gantt plan "Launch" {
+  today: 2026-03-10
+
   --- Build ---
-  api "API": 2026-03-02, 5d
-  ui "UI" [active]: after api, 4d
+  api "API": 5d from 2026-03-02
+  ui "UI" [active]: 4d after api
   --- Ship ---
-  beta "Beta" [milestone]: after ui, 0d
+  beta "Beta" [milestone]: 0d after ui
 }
 treeview repo "Repo" {
   src/
@@ -282,9 +295,9 @@ treeview repo "Repo" {
   package.json
 }
 git flow "Release" {
-  commit "init"
+  commit init
   branch feature
-  commit "add login"
+  commit add login
   checkout main
   merge feature [tag: v1.0]
 }
@@ -295,9 +308,9 @@ git flow "Release" {
 \`import "./shared.yu"\` at top level pulls in another file's classes,
 nodes, groups, edges, panels, variables and components; paths resolve against
 the importing file, and the importing file wins on conflicts.
-\`import { api, .svc as .service, $brand } from "./x.yu"\` takes only those.
+\`import api, .svc as .service, $brand from "./x.yu"\` takes only those.
 A file with \`export api, .svc\` (or \`export\` before a declaration:
-\`export def ...\`, \`export $x: 1\`, \`export theme brand {\`) offers only those.
+\`export def ...\`, \`export $x: 1\`, \`export theme brand extends paper\`) offers only those.
 Custom themes come along with every import. Settings stay in their file unless
 written \`export theme: midnight\`; the importer's own setting wins. In the
 browser pass \`render(src, { resolve: (path) => source | undefined })\`.
@@ -317,15 +330,15 @@ a -> b
 layout {
   a at 40 40
   b at 260 40 size 160 64
-  a->b via 150 0 ports right left
+  a -> b via 150 0 exit right enter left
 }
 \`\`\`
 
-\`rank a b c\` keeps nodes in one rank. \`align ${ALIGN_SIDES_HINT} a b c\`
+\`rank: a, b, c\` keeps nodes in one rank. \`align ${ALIGN_SIDES_HINT}: a, b, c\`
 lines up nodes or groups on one edge or their centres; neither pins anything.
 
-The editor also writes \`panel at X Y\` (pins a panel) and \`panel:part D\`
-(\`panel:part DX DY\` for free parts, nudges one part). Keep them when editing;
+The editor also writes \`panel at X Y\` (pins a panel) and \`panel part by D\`
+(\`panel part by DX DY\` for free parts, nudges one part). Keep them when editing;
 never write them from scratch:
 
 ${partLines}

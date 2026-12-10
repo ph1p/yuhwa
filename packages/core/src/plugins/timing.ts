@@ -8,7 +8,7 @@
  *     miso: z.......
  *     ---
  *     ready: 0...1...
- *     marker 3 "start"
+ *     marker 3: start
  *   }
  *
  * `name [color]: wave` is one signal lane, one character per step: `p`/`n` a
@@ -19,7 +19,7 @@
  * the bus segments in order. `---` leaves a gap between lanes, `marker N
  * "label"` a dashed line at step N.
  *
- * Draggable parts (`layout { spi:size 80 40 }`): `size DX DY` widens the
+ * Draggable parts (`layout { spi size by 80 40 }`): `size DX DY` widens the
  * steps and spaces the lanes. Dragging a marker sideways rewrites its step,
  * dragging a lane's name up or down moves the lane.
  */
@@ -33,10 +33,10 @@ export const timingKind: PanelKind<Timing> = {
   name: 'timing',
   aliases: { wavedrom: '', waveform: '' },
   guide:
-    'A digital timing (waveform) diagram with WaveDrom wave characters. `name [color]: wave` is one signal lane, one character per step: `p`/`n` a clock period with a rising/falling edge first (`P`/`N` add an arrow), `0` low, `1` high, `l`/`h` low/high with a vertical edge, `x` unknown (hatched), `z` high impedance (middle line), `=` or `2`-`9` a data bus segment (digits pick a colour), `.` repeats the previous state, `|` repeats it with a break mark. After the wave, `| A0, A1, CRC` labels the bus segments in order. `---` puts a gap between lanes; `marker 3 "label"` draws a dashed line at step 3 with a label on top.',
+    'A digital timing (waveform) diagram with WaveDrom wave characters. `name [color]: wave` is one signal lane, one character per step: `p`/`n` a clock period with a rising/falling edge first (`P`/`N` add an arrow), `0` low, `1` high, `l`/`h` low/high with a vertical edge, `x` unknown (hatched), `z` high impedance (middle line), `=` or `2`-`9` a data bus segment (digits pick a colour), `.` repeats the previous state, `|` repeats it with a break mark. After the wave, `| A0, A1, CRC` labels the bus segments in order. `---` puts a gap between lanes; `marker 3: label` draws a dashed line at step 3 with a label on top.',
   layoutParts:
     '`size DX DY` widens the steps and spaces the lanes; dragging a marker sideways sets its step, dragging a lane name up or down moves the lane',
-  syntax: 'timing spi "SPI" { clk: p.......; cs: 10.....1; mosi: x.==.=x. | A0, A1, CRC; marker 2 "start" }',
+  syntax: 'timing spi "SPI" { clk: p.......; cs: 10.....1; mosi: x.==.=x. | A0, A1, CRC; marker 2: start }',
   options: { step: 'number', ticks: TICKS },
   help: {
     step: 'how wide one step is, as a multiple of the default (1)',

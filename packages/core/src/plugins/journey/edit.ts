@@ -49,7 +49,7 @@ export function journeyParts(j: Journey): PanelPart[] {
 
 /** a label as a task line writes it: quoted when it would not read back plain */
 export function labelToken(s: string): string {
-  return /[:"[\]]/.test(s) || /^section\b/i.test(s) || isComment(s) ? quote(s) : s;
+  return /[:"[\]]/.test(s) || /^-{3,}/.test(s) || isComment(s) ? quote(s) : s;
 }
 
 const actorToken = (s: string) => (/[,"[\]]/.test(s) || s !== s.trim() ? quote(s) : s);
@@ -62,12 +62,12 @@ export function taskLine(
   score: number,
   actors: string[],
 ): string {
-  const who = actors.length ? `: ${actors.map(actorToken).join(', ')}` : '';
+  const who = actors.length ? ` by ${actors.map(actorToken).join(', ')}` : '';
   return `${indent}${head}${tone ? ` [${tone}]` : ''}: ${score}${who}`;
 }
 
 const sectionLine = (indent: string, name: string, tone: string | undefined) =>
-  `${indent}section ${name}${tone ? ` [${tone}]` : ''}`;
+  `${indent}--- ${name}${tone ? ` [${tone}]` : ''} ---`;
 
 /** the body with task `t`'s score set; null when it would not read back */
 export function setScore(body: string[], t: JTask, score: number): string[] | null {
@@ -127,7 +127,9 @@ export function editJourney(body: string[], edit: PartEdit, j: Journey): PartCha
       j.sections.map((s) => s.name),
       'New section',
     );
-    next.splice(at, 0, `${indent}section ${name}`, `${indent}  ${newTask(j)}: 3`);
+    // the new task takes the indent the tasks already have
+    const taskIndent = j.tasks.length ? padOf(body[j.tasks[j.tasks.length - 1].line]) : indent;
+    next.splice(at, 0, sectionLine(indent, name, undefined), `${taskIndent}${newTask(j)}: 3`);
     return { body: next, id: idAt(next, at) };
   }
   const sk = j.sections.findIndex((s) => s.id === edit.id);

@@ -60,7 +60,7 @@ export const requirement: Converter = (lines, ctx) => {
       if (!name) {
         ctx.warn(l.line, `field "${field[1]}" is not known; it was kept as a line`);
       }
-      card.body.push(`*${name ?? field[1]}:* ${cleanLabel(field[2])}`);
+      card.body.push(`{muted | ${name ?? field[1]}:} ${cleanLabel(field[2])}`);
       return true;
     }
     const title = titleOf(text);

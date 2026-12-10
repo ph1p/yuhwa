@@ -59,7 +59,9 @@ two to four times, `3a` exactly three. `%x41-5A` and `%d65` are terminals,
 line.
 
 ```yuhwa
-railroad uri "URI" [notation: abnf] {
+railroad uri "URI" {
+  notation: abnf
+
   URI = scheme ":" hier-part [ "?" query ] [ "#" fragment ]
   scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ; RFC 3986
   dec-octet = DIGIT / %x31-39 DIGIT / "1" 2DIGIT / "25" %x30-35
@@ -74,7 +76,10 @@ and `!a` look ahead without consuming, `.` is any character, `[a-z]` a
 character class, and `#` starts a comment.
 
 ```yuhwa
-railroad calc "Calculator" [notation: peg, terminal: blue] {
+railroad calc "Calculator" {
+  notation: peg
+  terminal: #3b82f6
+
   Expr <- Term (("+" / "-") Term)*
   Term <- Factor (("*" / "/") Factor)*
   Factor <- Number / "(" Expr ")"
@@ -91,7 +96,9 @@ Rules wider than `wrap` break into rows; the track returns along the left.
 A rule may span several lines: it ends at its `;`.
 
 ```yuhwa
-railroad select "SELECT" [wrap: 520] {
+railroad select "SELECT" {
+  wrap: 520
+
   select = "SELECT" , [ "DISTINCT" ] , columns , "FROM" , table ,
     [ "WHERE" , condition ] ,
     [ "ORDER" , "BY" , column , [ "ASC" | "DESC" ] ] ,

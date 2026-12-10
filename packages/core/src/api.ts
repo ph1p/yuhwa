@@ -1,13 +1,13 @@
 import type { Diagram, Diagnostic, Layout } from './core/types.ts';
 import { parse, type ParseOptions } from './core/parse.ts';
 import { themeFilePath } from './core/path.ts';
-import { applySettings, layout, type LayoutOptions } from './core/layout.ts';
+import { layout, type LayoutOptions } from './core/layout.ts';
 import { AFTER_LAYOUT } from './core/extend.ts';
 import { effectiveProps, panelTheme, resolveEdgeStyle, resolveGroupStyle, resolveNodeStyle } from './core/style.ts';
 import { renderSvg, type RenderOptions } from './core/render.ts';
 import { mergeSchemes } from './core/scheme.ts';
 import { registry } from './core/plugin.ts';
-import { getScheme, getTheme, SCHEMES, type Scheme, type Theme } from './core/theme.ts';
+import { DEFAULT_PAIR, diagramTheme, LAYOUT_METRICS, type ColorScheme } from './core/theme.ts';
 import { drawText, type TextOptions } from './core/ascii.ts';
 import { fromJSON, type DiagramJSON } from './convert/json.ts';
 import { fromMermaid, isMermaid, isOtherMermaid } from './convert/mermaid.ts';
@@ -32,11 +32,12 @@ export interface Options extends LayoutOptions, RenderOptions {
   /** variables the diagram sees as if defined at its top: `{ brand: 'violet' }` for `$brand` */
   vars?: ParseOptions['vars'];
   /**
-   * The reader's colour scheme. Set, a light/dark pair theme (`auto`), and a
-   * diagram with no theme at all, draw only that side instead of one SVG that
-   * follows `prefers-color-scheme`. The browser runtime sets it.
+   * The reader's colour scheme. Set, a pair (`theme: sepia, ocean`) draws
+   * only that side instead of one SVG that follows `prefers-color-scheme`, and
+   * a diagram with no theme at all draws paper or midnight.
+   * The browser runtime sets it.
    */
-  scheme?: 'light' | 'dark';
+  scheme?: ColorScheme;
 }
 
 export interface Result {
@@ -141,23 +142,13 @@ const parseOpts = (opts: Options, themeFile?: string): ParseOptions => ({
   themeFile,
 });
 
-/** the theme values layout reads: two themes that agree on these place everything alike */
-const LAYOUT_METRICS = [
-  'font',
-  'mono',
-  'fontSize',
-  'strokeWidth',
-  'edgeWidth',
-  'radius',
-] as const satisfies (keyof Theme)[];
-
 /**
  * `L` repainted in the theme `name`, without laying it out again, when that
  * theme's layout metrics match the ones `L` was laid out with. Undefined
  * otherwise, or when a plugin's `afterLayout` hook may have used the theme.
  */
-function restyle(d: Diagram, L: Layout, name: string): Layout | undefined {
-  const theme = applySettings(getTheme(name, d.themes), d.settings);
+function restyle(d: Diagram, L: Layout, name: string | undefined, side: ColorScheme): Layout | undefined {
+  const theme = diagramTheme(d.settings, d.themes, name, side);
   if (AFTER_LAYOUT.length || LAYOUT_METRICS.some((k) => theme[k] !== L.theme[k])) {
     return undefined;
   }
@@ -184,16 +175,22 @@ function restyle(d: Diagram, L: Layout, name: string): Layout | undefined {
   return { ...L, theme, nodes, groups, edges, panels };
 }
 
-/** a light/dark pair (`theme: auto`): one SVG whose colours follow `prefers-color-scheme` (see `core/scheme.ts`) */
-function renderPair(diagram: Diagram, pair: Scheme, source: string, format: Result['format'], opts: Options): Result {
+/** a pair (`theme: paper, midnight`): one SVG whose colours follow `prefers-color-scheme` (see `core/scheme.ts`) */
+function renderBothSides(
+  diagram: Diagram,
+  name: string | undefined,
+  source: string,
+  format: Result['format'],
+  opts: Options,
+): Result {
   const idPrefix = `yuhwa-${hash(source + 'auto')}`;
-  const lightOpts = { idPrefix, ...opts, theme: pair.light };
+  const lightOpts: Options = { idPrefix, ...opts, theme: name, scheme: 'light' };
   const L = layout(diagram, lightOpts);
   // same metrics: only the colours change, so the light layout serves the dark drawing.
   // Taken before the light render, which writes into the panels' ctx.
-  const reused = restyle(diagram, L, pair.dark);
+  const reused = restyle(diagram, L, name, 'dark');
   const light = renderSvg(diagram, L, lightOpts);
-  const darkOpts = { ...lightOpts, theme: pair.dark };
+  const darkOpts: Options = { ...lightOpts, scheme: 'dark' };
   // the second pass reports what the first already did
   const seen = diagram.diagnostics.length;
   const dark = renderSvg(diagram, reused ?? layout(diagram, darkOpts), darkOpts);
@@ -202,7 +199,7 @@ function renderPair(diagram: Diagram, pair: Scheme, source: string, format: Resu
   if (!merged.ok) {
     diagram.diagnostics.push({
       line: 0,
-      message: 'theme: auto could not follow dark mode here; the light theme is used',
+      message: 'The theme could not follow dark mode here; the light theme is used',
       severity: 'warning',
       code: 'layout',
     });
@@ -229,22 +226,73 @@ export function renderText(
   return { text, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
 }
 
-/** Parse, lay out and render a diagram to an SVG string. Never throws on bad input. */
-export function render(input: string | DiagramJSON, opts: Options = {}): Result {
+/** the parsed diagram and the theme name it draws: a theme file's, else `opts.theme`, else its own `theme:` */
+function prepare(input: string | DiagramJSON, opts: Options) {
   const { source, format, diagnostics: pre } = toSource(input);
   // `theme: './brand.yu'` names a theme file: its theme wins over the diagram's `theme:`
   const themeFile = opts.theme ? themeFilePath(opts.theme) : undefined;
   const diagram = parse(source, parseOpts(opts, themeFile));
   diagram.diagnostics.unshift(...pre);
   const name = themeFile ? diagram.settings.theme : (opts.theme ?? diagram.settings.theme);
-  const pair = name === undefined && opts.scheme ? SCHEMES.auto : getScheme(name, diagram.themes);
-  if (pair && !opts.scheme) {
-    return renderPair(diagram, pair, source, format, opts);
+  return { source, format, diagram, name };
+}
+
+/** Parse, lay out and render a diagram to an SVG string. Never throws on bad input. */
+export function render(input: string | DiagramJSON, opts: Options = {}): Result {
+  const { source, format, diagram, name: given } = prepare(input, opts);
+  // a reader with a colour scheme and a diagram without a theme: the default pair follows it
+  const name = given === undefined && opts.scheme ? DEFAULT_PAIR : given;
+  if (!opts.scheme && diagramTheme(diagram.settings, diagram.themes, name).darkSide) {
+    return renderBothSides(diagram, name, source, format, opts);
   }
-  const theme = pair ? pair[opts.scheme!] : themeFile ? name : opts.theme;
-  const L = layout(diagram, { ...opts, theme });
-  const svg = renderSvg(diagram, L, { idPrefix: `yuhwa-${hash(source + (theme ?? ''))}`, ...opts });
+  const L = layout(diagram, { ...opts, theme: name });
+  const svg = renderSvg(diagram, L, { idPrefix: `yuhwa-${hash(source + (name ?? ''))}`, ...opts });
   return { svg, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
+}
+
+/** a diagram drawn once per colour scheme; `dark` only when its theme has a dark side */
+export interface Sides {
+  light: Result;
+  dark?: Result;
+}
+
+/**
+ * One SVG per colour scheme, for pages that swap two images: what `render`
+ * draws with `scheme: 'light'` and `scheme: 'dark'`, parsed once. No theme
+ * draws paper and midnight. When only the colours change, the dark image reuses the
+ * light layout. `dark` is left out for a theme of one side, which looks the
+ * same in both. Never throws on bad input.
+ */
+export function renderSides(input: string | DiagramJSON, opts: Omit<Options, 'scheme'> = {}): Sides {
+  const { source, format, diagram, name: given } = prepare(input, opts);
+  const name = given ?? DEFAULT_PAIR;
+  const lightOpts: Options = { idPrefix: `yuhwa-${hash(source + name)}`, ...opts, theme: name, scheme: 'light' };
+  const L = layout(diagram, lightOpts);
+  const hasDark = !!diagramTheme(diagram.settings, diagram.themes, name).darkSide;
+  // taken before the light render, which writes into the panels' ctx
+  const reused = hasDark ? restyle(diagram, L, name, 'dark') : undefined;
+  const light: Result = {
+    svg: renderSvg(diagram, L, lightOpts),
+    source,
+    format,
+    diagram,
+    layout: L,
+    diagnostics: diagram.diagnostics,
+  };
+  if (!hasDark) {
+    return { light };
+  }
+  // the dark pass reports what the light one did, and what only it hits: those stay on `dark`
+  const seen = diagram.diagnostics.length;
+  const darkOpts: Options = { ...lightOpts, scheme: 'dark' };
+  const darkLayout = reused ?? layout(diagram, darkOpts);
+  const svg = renderSvg(diagram, darkLayout, darkOpts);
+  const diagnostics = diagram.diagnostics.slice();
+  diagram.diagnostics.length = seen;
+  return {
+    light,
+    dark: { svg, source, format, diagram: { ...diagram, diagnostics }, layout: darkLayout, diagnostics },
+  };
 }
 
 export {
@@ -278,14 +326,10 @@ export { renderSvg } from './core/render.ts';
 export {
   THEMES,
   THEME_NAMES,
-  PLAIN_THEMES,
-  SCHEMES,
   TONES,
   getTheme,
-  getScheme,
-  pairOf,
-  registerScheme,
-  isToneOrHex,
+  diagramTheme,
+  hasDarkSide,
   fontStack,
   fontFamilies,
   isGenericFont,
@@ -384,7 +428,8 @@ export {
   themeKeys,
   themeSource,
   themeNames,
-  plainThemeNames,
+  themePair,
+  DEFAULT_PAIR,
   THEME_KEYS,
   isSafeCss,
   isSafeLink,
@@ -393,6 +438,6 @@ export {
   type Theme,
   type ToneSpecs,
   type ThemeInput,
-  type Scheme,
+  type ColorScheme,
 } from './core/theme.ts';
 export { renderHead } from './core/extend.ts';

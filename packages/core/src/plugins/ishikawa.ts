@@ -20,12 +20,12 @@
  * and below it; deeper lines are causes along the bone, and causes of causes
  * hang below them. `- ` and `* ` bullets are optional. A trailing `[color]`
  * colours a category (or a cause) and everything under it; categories without
- * one take the next colour of the palette.
+ * one take the next series colour.
  *
  * Header options: `direction: right` (head on the right, the default) or
  * `left`; `colors: categories | mono`.
  *
- * Draggable parts (`layout { why:process 40 }`): a category, by its part id,
+ * Draggable parts (`layout { why process by 40 }`): a category, by its part id,
  * adds room before its bone along the spine.
  *
  * Editors list the effect, categories and causes with their text; a category
@@ -315,7 +315,7 @@ export const ishikawaKind: PanelKind<Fish> = {
   options: { direction: ['right', 'left'], colors: ['categories', 'mono'] },
   help: {
     direction: 'side of the head: right (default) or left',
-    colors: 'categories: a palette colour per bone (default); mono: none',
+    colors: 'categories: a series colour per bone (default); mono: none',
   },
   parse: parseIshikawa,
   measure(root, ctx) {

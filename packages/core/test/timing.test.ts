@@ -9,14 +9,15 @@ use(timing);
 const data = (src: string) => parse(src).panels[0].data as any;
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
-const SRC = `timing spi "SPI write" [step: 1] {
+const SRC = `timing spi "SPI write" {
+  step: 1
   clk: p.......
   cs [red]: 10.....1
   mosi: x.==.=x. | A0, A1, CRC
   miso: z.......
   ---
   ready: 0...1...
-  marker 3 "start"
+  marker 3: start
 }
 `;
 
@@ -88,10 +89,11 @@ test('timing: arrows, sharp edges and leading dots', () => {
 });
 
 test('timing: warnings', () => {
-  const w = warnings(`timing t [step: -2] {
+  const w = warnings(`timing t {
+  step: -2
   a: 01q?.
   b: =.=. | one, two, three
-  marker 20 "late"
+  marker 20: late
   what is this
 }
 `);
@@ -108,7 +110,7 @@ test('timing: renders waves, hatching, gaps, labels and markers', () => {
   bus: x=.|2 | A0, B1
   z: z...
   ---
-  marker 2 "go"
+  marker 2: go
 }
 `).svg;
   assert.match(svg, /<pattern id="[^"]*-timing-hatch"/);
@@ -120,7 +122,8 @@ test('timing: renders waves, hatching, gaps, labels and markers', () => {
   assert.match(svg, />clk<\/text>/);
   // tick numbers 0-4
   assert.match(svg, />4<\/text>/);
-  const hidden = render(`timing t [ticks: hide] {
+  const hidden = render(`timing t {
+  ticks: hide
   a: 01
 }
 `).svg;
@@ -134,7 +137,7 @@ test('timing: the size handle widens the steps', () => {
 `;
   const w = (s: string) => Number(render(s).svg.match(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/)![1]);
   const grown = `${src}layout {
-  t:size 80 40
+  t size by 80 40
 }
 `;
   assert.ok(w(grown) >= w(src) + 79);
@@ -177,9 +180,9 @@ test('timing: editPart sets fields with read-back', () => {
   assert.equal(set('clk', 'wave', 'p p').source, SRC);
   assert.equal(set('clk', 'nope', 'x').source, SRC);
   r = set('m1', 'text', 'go');
-  assert.match(r.source, /marker 3 "go"/);
+  assert.match(r.source, /marker 3: go/);
   r = set('m1', 'at', '5');
-  assert.match(r.source, /marker 5 "start"/);
+  assert.match(r.source, /marker 5: start/);
   assert.equal(set('m1', 'at', 'soon').source, SRC);
   assert.match(setPartTone(SRC, 'spi', 'clk', 'teal'), /clk \[teal\]: p\.{7}/);
   assert.match(setPartTone(SRC, 'spi', 'cs', null), /\n {2}cs: 10/);
@@ -210,16 +213,16 @@ test('timing: a marker drags sideways to another step', () => {
   const size = panel.handles.find((x) => x.part === 'size')!;
   const stepW = (size.x - h.x) / 5;
   const body = d.panels[0].body;
-  assert.equal(h.editPosition!(body, { x: stepW * 2.2, y: 0 })![6], 'marker 5 "start"');
-  assert.equal(h.editPosition!(body, { x: -stepW * 9, y: 0 })![6], 'marker 0 "start"');
-  assert.equal(h.editPosition!(body, { x: stepW * 30, y: 0 })![6], 'marker 8 "start"');
+  assert.equal(h.editPosition!(body, { x: stepW * 2.2, y: 0 })![6], 'marker 5: start');
+  assert.equal(h.editPosition!(body, { x: -stepW * 9, y: 0 })![6], 'marker 0: start');
+  assert.equal(h.editPosition!(body, { x: stepW * 30, y: 0 })![6], 'marker 8: start');
   assert.equal(h.editPosition!(body, { x: stepW * 0.3, y: 0 }), null);
   // the preview draws the marker at the snapped step
-  const moved = render(SRC + 'layout {\n  spi:m1 ' + stepW * 2 + '\n}\n');
+  const moved = render(SRC + 'layout {\n  spi m1 by ' + stepW * 2 + '\n}\n');
   assert.notEqual(moved.svg, render(SRC).svg);
   const out = writePanelDrag(
-    SRC + 'layout {\n  spi:m1 ' + stepW * 2 + '\n}\n',
-    parse(SRC + 'layout {\n  spi:m1 ' + stepW * 2 + '\n}\n'),
+    SRC + 'layout {\n  spi m1 by ' + stepW * 2 + '\n}\n',
+    parse(SRC + 'layout {\n  spi m1 by ' + stepW * 2 + '\n}\n'),
     'spi',
     h,
   );

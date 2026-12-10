@@ -8,16 +8,16 @@ commits.
 ```yuhwa
 calendar team "Team" {
   2026-03-02: Sprint review
-  2026-03-09..2026-03-13 [green]: Offsite
+  2026-03-09..2026-03-13 [#10b981]: Offsite
   2026-03-11: Board call
-  2026-03-20 [red]:
+  2026-03-20 [#f43f5e]:
   2026-03-26: Release
-  2026-04-06..2026-04-10 [blue]: Hack week
+  2026-04-06..2026-04-10 [#3b82f6]: Hack week
   2026-04-23: Retro
 }
 ```
 
-Each line is a day or a range of days, then a colon and the event's text.
+Each line is a day or a range of days, then a colon and the event's text. A bare day with no text is marked.
 Weekends are tinted. Events that overlap stack in lanes. A day holds up to
 four lanes, and the rest show as `+N`.
 
@@ -27,8 +27,8 @@ four lanes, and the rest show as `+N`.
 | --------------------------------- | ----------------------------------------- |
 | `2026-03-02: Sprint review`       | an event on one day                       |
 | `2026-03-09..2026-03-13: Offsite` | an event across every day of the range    |
-| `2026-03-09 [green]: Offsite`     | an event in its own colour                |
-| `2026-03-20 [red]:`               | a marked day: its square takes the colour |
+| `2026-03-09 [#10b981]: Offsite`   | an event in its own colour                |
+| `2026-03-20 [red]`                | a marked day: its square takes the colour |
 
 A line with a date that does not exist (`2026-02-30`) or a range that ends
 before it starts is skipped with a warning.
@@ -44,10 +44,15 @@ and warns when the range is longer.
 row, four months make two rows of two, and more make rows of three.
 
 ```yuhwa
-calendar q2 "Q2" [from: 2026-04, to: 2026-06, columns: 3, week: sunday] {
+calendar q2 "Q2" {
+  from: 2026-04
+  to: 2026-06
+  columns: 3
+  week: sunday
+
   2026-04-15: Taxes
-  2026-05-01..2026-05-03 [orange]: Conference
-  2026-06-19 [purple]:
+  2026-05-01..2026-05-03 [#f97316]: Conference
+  2026-06-19 [#8b5cf6]:
 }
 ```
 
@@ -58,10 +63,15 @@ value per day. Weeks are columns and weekdays are rows. The more a day holds,
 the stronger its cell.
 
 ```yuhwa
-calendar commits "Commits" [type: heatmap, from: 2026-01-01, to: 2026-06-30, unit: commits] {
+calendar commits "Commits" {
+  type: heatmap
+  from: 2026-01-01
+  to: 2026-06-30
+  unit: commits
+
   2026-01-05: 3
   2026-01-06: 5
-  2026-01-08 [red]: 9
+  2026-01-08 [#f43f5e]: 9
   2026-01-12..2026-01-16: 2
   2026-02-03: 4
   2026-02-17: 7
@@ -96,7 +106,12 @@ above it. A heatmap draws at most three years and warns when the range is
 longer.
 
 ```yuhwa
-calendar runs "Morning runs" [type: heatmap, unit: km, color: green, week: sunday] {
+calendar runs "Morning runs" {
+  type: heatmap
+  unit: km
+  color: #10b981
+  week: sunday
+
   2025-01-04: 5
   2025-03-15..2025-03-21: 6
   2025-06-01: 21
@@ -112,10 +127,16 @@ calendar runs "Morning runs" [type: heatmap, unit: km, color: green, week: sunda
 ```yuhwa
 theme: dusk
 
-calendar pages "On-call pages" [type: heatmap, from: 2026-03, to: 2026-04, max: 5, legend: hide] {
+calendar pages "On-call pages" {
+  type: heatmap
+  from: 2026-03
+  to: 2026-04
+  max: 5
+  legend: hide
+
   2026-03-02: 1
   2026-03-03: 2
-  2026-03-11 [red]: 8
+  2026-03-11 [#f43f5e]: 8
   2026-03-12: 4
   2026-03-20..2026-03-22: 1
   2026-04-06: 3
@@ -154,4 +175,4 @@ Every entry also has two handles:
   there; it never ends before it starts.
 
 Both rewrite the date in the source. The `size` handle at the bottom-right
-corner grows the days: `team:size 80 40` in the `layout` block.
+corner grows the days: `team size by 80 40` in the `layout` block.

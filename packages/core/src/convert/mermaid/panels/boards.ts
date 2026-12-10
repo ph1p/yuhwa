@@ -118,7 +118,7 @@ export const mindmap: Converter = (lines, ctx) => {
     const text = node.text.replace(/\s*\n\s*/g, ' ');
     body.push('  '.repeat(depth) + text + (node.shape ? ` [shape: ${node.shape}]` : ''));
   }
-  return panel('mindmap', panelId(ctx.title, 'map'), ctx.title, ['layout: both'], body);
+  return panel('mindmap', panelId(ctx.title, 'map'), ctx.title, ['sides: both'], body);
 };
 
 // ---------------------------------------------------------------- kanban
@@ -191,7 +191,7 @@ export const kanban: Converter = (lines, ctx) => {
       body.push(text);
       continue;
     }
-    body.push(withOptions(`  - ${text}`, kanbanProps(meta, ctx, l.line)));
+    body.push(withOptions(`  ${text}`, kanbanProps(meta, ctx, l.line)));
   }
   return panel('kanban', panelId(ctx.title, 'board'), ctx.title, [], body);
 };

@@ -24,7 +24,7 @@
  * rail, so wide teams stay compact (top-down only: left to right, reports
  * already run down a column).
  *
- * Draggable parts: `size DX DY` (`layout { eng:size 80 40 }`) spreads the
+ * Draggable parts: `size DX DY` (`layout { eng size by 80 40 }`) spreads the
  * cards apart, and every card is a handle. Dropped on another card, a person
  * becomes that person's report, with everyone under them; dropped beside
  * their siblings, they move to that place in the row. An assistant dropped
