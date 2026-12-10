@@ -1,7 +1,8 @@
 /**
  * Business model canvas, lean canvas and SWOT as a panel:
  *
- *   canvas lean "Acme lean canvas" [type: lean] {
+ *   canvas lean "Acme lean canvas" {
+ *     type: lean
  *     problem
  *       - Slow onboarding
  *       - Pricing unclear [red]
@@ -38,7 +39,7 @@ export const canvasKind: PanelKind<Canvas> = {
     'A business model canvas, lean canvas or SWOT. `type: business` (default) has the blocks `key partners`, `key activities`, `key resources`, `value propositions`, `customer relationships`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: lean` has `problem`, `solution`, `key metrics`, `unique value proposition`, `unfair advantage`, `channels`, `customer segments`, `cost structure`, `revenue streams`; `type: swot` has `strengths`, `weaknesses`, `opportunities`, `threats`. A block line (any case; short aliases such as `partners`, `activities`, `resources`, `value`, `uvp`, `relationships`, `segments`, `costs`, `revenue`, `metrics`, `advantage`) opens a block; the lines under it are its items, as `"Quoted text"`, plain text or `- bullets`, each with an optional `[color]`. `block [color]` tints a block, `block: text` replaces its hint. Missing blocks are drawn empty.',
   layoutParts:
     '`size DX DY` grows the panel; dragging a note into another block moves the item there at the drop position, within its block it reorders the items',
-  syntax: 'canvas id "Title" [type: lean] { problem; - Slow onboarding; solution; "Guided setup" }',
+  syntax: 'canvas id "Title" { type: lean; problem; - Slow onboarding; solution; "Guided setup" }',
   options: { type: TYPES, hints: HINTS },
   help: {
     type: 'business model canvas (nine blocks), lean canvas or SWOT (2×2)',

@@ -108,7 +108,7 @@ export const railroadKind: PanelKind<Railroad> = {
   name: 'railroad',
   guide:
     'one grammar rule per statement, `name = definition ;`, drawn as a railroad diagram each. EBNF (default): `"x"` terminals, names for rules, `,` or a space in sequence, `|` alternatives, `[a]` or `a?` optional, `{a}` or `a*` zero or more, `a+` one or more, `( )` groups, `? text ?` a special sequence, `(* comments *)`. `notation: abnf` reads RFC 5234 (`/`, `*a`, `1*a`, `%x41`, `; comment`), `notation: peg` reads `Name <- a / b` with `&a`, `!a` and `.`. Keep a lone `}` off its own line: it ends the panel.',
-  syntax: 'railroad id "Title" [notation: ebnf] { rule = "a" , ( b | c ) , { d } , [ e ] ; }',
+  syntax: 'railroad id "Title" { notation: ebnf\\n  rule = "a" , ( b | c ) , { d } , [ e ] ; }',
   options: { notation: NOTATIONS, terminal: 'color', nonterminal: 'color', wrap: 'number' },
   help: {
     notation: 'grammar notation of the body: ebnf (default), abnf or peg',

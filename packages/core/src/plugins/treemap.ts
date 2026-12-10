@@ -1,7 +1,8 @@
 /**
  * Treemaps as a panel:
  *
- *   treemap disk "Disk usage" [unit: " GB"] {
+ *   treemap disk "Disk usage" {
+ *     unit: " GB"
  *     Code [blue]
  *       src: 120
  *       tests: 40
@@ -323,7 +324,7 @@ export const treemapKind: PanelKind<Treemap> = {
   guide:
     'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next series colour; `[color]` recolours a subtree.',
   layoutParts: '`size DX DY` grows the map',
-  syntax: 'treemap id "Title" [unit: " GB", format: thousands] { Code [blue] / (indented) src: 120 }',
+  syntax: 'treemap id "Title" { unit: " GB"; format: thousands; Code [blue] / (indented) src: 120 }',
   parse: parseTreemap,
   measure(t, ctx) {
     if (!t.roots.length) {

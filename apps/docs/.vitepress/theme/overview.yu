@@ -58,7 +58,7 @@ layout {
   web at 1200 208 size 170 44
   cli at 1200 264 size 170 44
   lsp at 1200 320 size 170 44
-  editor->text via 1285 36 285 36 ports top top
-  plugins->parse ports left bottom
-  plugins->draw ports right bottom
+  editor -> text via 1285 36 285 36 exit top enter top
+  plugins -> parse exit left enter bottom
+  plugins -> draw exit right enter bottom
 }

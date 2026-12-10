@@ -1,7 +1,9 @@
 /**
  * Sankey diagrams as a panel:
  *
- *   sankey energy "Energy" [links: gradient, unit: " TWh"] {
+ *   sankey energy "Energy" {
+ *     links: gradient
+ *     unit: " TWh"
  *     Coal -> Electricity: 40
  *     Gas -> Electricity: 25
  *     Electricity -> Homes: 38
@@ -437,7 +439,7 @@ export const sankeyKind: PanelKind<Sankey> = {
   guide:
     'one flow per line, `Source -> Target: value` or the Mermaid CSV row `Source,Target,value` (quote fields with commas); `Name [color]` colours a node; `[color]` after a flow colours that link. Columns follow the flows; loops are dropped.',
   layoutParts: '`size DX DY` makes the plot wider and taller',
-  syntax: 'sankey id "Title" [links: gradient] { Coal -> Power: 40; Power -> Homes: 30 }',
+  syntax: 'sankey id "Title" { links: gradient; Coal -> Power: 40; Power -> Homes: 30 }',
   parse: parseSankey,
   measure(s, ctx) {
     if (!s.nodes.length) {

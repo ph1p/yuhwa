@@ -1,7 +1,8 @@
 /**
  * Digital timing diagrams as a panel, with WaveDrom wave characters:
  *
- *   timing spi "SPI write" [step: 1] {
+ *   timing spi "SPI write" {
+ *     step: 1
  *     clk: p.......
  *     cs [red]: 10.....1
  *     mosi: x.==.=x. | A0, A1, CRC

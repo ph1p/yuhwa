@@ -373,7 +373,7 @@ export const gitKind: PanelKind<Graph> = {
   layoutParts:
     'a branch name (its lane), a commit (id, first tag or `c<n>`; a branch name wins), `<commit>^1` / `^2` (the bend from its first / second parent), `<commit>^pick`',
   syntax:
-    'git id "Title" [direction: right|down|left|up] { commit msg [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
+    'git id "Title" { direction: right|down|left|up / commit msg [tag: v1, id: a1, highlight] / branch name [from v1, order: 0, label: "…"] / checkout main / merge name / cherry-pick a1 }',
   parse: parseGit,
   options: { direction: ['right', 'down', 'left', 'up'], main: 'text' },
   help: {

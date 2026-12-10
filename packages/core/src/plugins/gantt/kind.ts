@@ -11,7 +11,7 @@ export const ganttKind: PanelKind<Gantt> = {
   guide:
     '`id "Label" [color, done, active, crit, milestone, progress: 60%, owner: ana, arrows: hide]: 5d from 2025-01-06`. The length (3h, 5d, 2w, 3mo, 2q, 1y) comes first, then `from DATE` (2025-01-06, 2025-03, 2025-Q2) or `after a, b`; a bare length follows the task above; `2025-01-06 to 2025-01-20` gives an end date; a milestone has no length. `a -> b` draws an arrow without moving dates. `--- Section [color] ---` groups rows.',
   layoutParts: 'a task id adds room above its row',
-  syntax: 'gantt id "Title" [today: 2025-01-20] { api "Build API": 2w from 2025-01-06 }',
+  syntax: 'gantt id "Title" { today: 2025-01-20; api "Build API": 2w from 2025-01-06 }',
   options: {
     today: 'date',
     scale: ['day', 'week', 'month', 'quarter', 'year'],

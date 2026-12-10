@@ -1,7 +1,8 @@
 /**
  * Gantt charts as a panel:
  *
- *   gantt plan "Q1 plan" [today: 2025-01-20] {
+ *   gantt plan "Q1 plan" {
+ *     today: 2025-01-20
  *     --- Design ---
  *     research "User research": 5d from 2025-01-06
  *     wireframes [blue, done]: 4d after research

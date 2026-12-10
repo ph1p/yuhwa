@@ -37,7 +37,7 @@ $warn: rgb(234, 88, 12)
 // a component: one service, its database and the edge between them
 def service(id, label, lang: Go) {
   $id "$label" .svc [sub: $lang]
-  ${id}_db "$label DB" .store
+  ${id}_db "$label DB" .store [sub: $db]
   $id -> ${id}_db: SQL
 }
 

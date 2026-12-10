@@ -95,7 +95,7 @@ title: Order flow
 direction: right
 
 shop "Shop" -> cart "Cart" -> checkout "Checkout" -> pay "Payment" [shape: hexagon]
-pay -> bank "Bank" [shape: cloud]
+pay -> bank "Bank" [shape: ellipse]
 pay -> orders "Orders" [shape: cylinder]
 orders -> ship "Shipping" -> mail "Mail" [shape: document]
 orders -> invoice "Invoice" [shape: document]

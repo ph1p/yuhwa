@@ -1,7 +1,9 @@
 /**
  * Charts as a panel:
  *
- *   chart traffic "Traffic by region" [type: donut, unit: %] {
+ *   chart traffic "Traffic by region" {
+ *     type: donut
+ *     unit: %
  *     EU: 46
  *     US [green]: 31
  *     APAC: 23
@@ -23,7 +25,9 @@
  *
  * A radar chart compares several series over several axes:
  *
- *   chart skills "Skills" [type: radar, max: 5] {
+ *   chart skills "Skills" {
+ *     type: radar
+ *     max: 5
  *     axes: Speed, Power, Range, Control
  *     Alice [blue]: 4, 3, 5, 2
  *     Bob: 2, 5, 3, 4
@@ -927,7 +931,7 @@ export const chartKind: PanelKind<ChartData> = {
     "`label [color]: number` per line; `unit` is appended to values. `type: radar` takes `axes: a, b, c` and one `series [color]: 1, 2, 3` line per series, a value per axis; `min`, `max`, `ticks`, `grid` and `legend` shape it. Bar, column, line and area charts read series the same way, side by side or piled up with `stack`. `type: heatmap` reads rows of cells under `axes:` columns; `type: scatter` takes `point: x, y` or `point: x, y, size` and an optional `axes: X, Y`. `type: funnel` narrows stage by stage; `type: pyramid` stacks levels from the top, each as tall as its share; `type: waterfall` adds each value to a running total, and `label: =` draws the total so far. `type: gauge` (a dial each) and `type: bullet` (a bar on bands each) take `label: value` or `label: value, target` on a `min`..`max` scale. `type: histogram` counts each line's samples, `label: 12, 15, 9, 31`, into `bins`; `type: boxplot` draws each line's samples as a box (quartiles), whiskers and outliers.",
   layoutParts:
     "`size DX DY` grows the plot; `i2 D` (one axis) or `i2 DX DY` (a scatter point) and `i2v3 D` (a series value) drag a value, written into its line when dropped (a box plot's `i2` moves all its samples); `bins D` widens a histogram's bins",
-  syntax: `chart id "Title" [type: ${TYPES.join('|')}, unit: %] { label: 42 }`,
+  syntax: `chart id "Title" { type: ${TYPES.join('|')}; unit: %; label: 42 }`,
   parse: parseChart,
   measure(c, ctx) {
     if (isEmpty(c)) {

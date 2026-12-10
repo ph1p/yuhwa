@@ -1,7 +1,8 @@
 /**
  * Sequence diagrams as a panel:
  *
- *   sequence login "Sign in" [numbered] {
+ *   sequence login "Sign in" {
+ *     numbered: true
  *     participant user "Customer" [purple]
  *     user -> api: POST /login
  *     api -> db: find user
@@ -393,7 +394,7 @@ export const sequenceKind: PanelKind<Seq> = {
     '`participant|actor id "Label" [color]` (`participant a "A", b, c` lists several and fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
   layoutParts:
     'a participant id (`p-<id>` when the id looks like a row) moves its lifeline and the ones after it; `m<n>` (message), `note<n>`, `d<n>` (divider) add room above that row',
-  syntax: 'sequence id "Title" [numbered] { a -> b: message }',
+  syntax: 'sequence id "Title" { numbered: true; a -> b: message }',
   parse: parseSeq,
   measure(s, ctx) {
     const g = geometry(s, ctx);

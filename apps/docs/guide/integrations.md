@@ -201,7 +201,7 @@ group app "App" [color: #10b981] {
 group data "Data" [color: #f59e0b] {
   db "Orders" [shape: cylinder]
   cache "Cache" [shape: cylinder]
-  queue "Queue" [shape: queue]
+  queue "Queue" [shape: parallelogram]
 }
 cdn -> waf -> web -> api
 api -> db

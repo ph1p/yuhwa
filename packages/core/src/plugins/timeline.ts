@@ -310,7 +310,7 @@ export const timelineKind: PanelKind<Event[]> = {
   guide:
     '`when [color]: title`, then indented detail lines under it. The colon needs a space after it, so `12:30: deploy` works.',
   layoutParts: 'an event by its one-word `when`, else `e<n>`, adds room before it',
-  syntax: 'timeline id "Title" [direction: down] { 2025 Q1: Launch }',
+  syntax: 'timeline id "Title" { direction: down; 2025 Q1: Launch }',
   options: { direction: ['right', 'down'] },
   help: { direction: 'run left to right (default) or top to bottom' },
   parse: parseTimeline,

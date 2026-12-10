@@ -1,7 +1,8 @@
 /**
  * Packet diagrams (bit-field layouts) as a panel:
  *
- *   packet udp "UDP header" [bits: 32] {
+ *   packet udp "UDP header" {
+ *     bits: 32
  *     0..15: Source port
  *     16..31: Destination port
  *     +16: Length
@@ -265,7 +266,7 @@ export const packetKind: PanelKind<Packet> = {
   name: 'packet',
   guide:
     'one field per line: `start..end: label`, `bit: label` for a single bit, or `+N: label` for N bits after the field above; a trailing `[color]` tints a field. Fields wrap at `bits` per row (32 by default); uncovered bits show as an empty dashed cell.',
-  syntax: 'packet id "Title" [bits: 32] { 0..15: Source port; +16: Destination port; 32 [red]: Flag }',
+  syntax: 'packet id "Title" { bits: 32; 0..15: Source port; +16: Destination port; 32 [red]: Flag }',
   parse: parsePacket,
   measure(p, ctx) {
     const G = geometry(p, ctx);

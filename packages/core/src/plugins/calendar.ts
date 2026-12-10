@@ -1,13 +1,16 @@
 /**
  * A calendar as a panel: month grids with events, or a contribution heatmap.
  *
- *   calendar team "Team" [from: 2026-03] {
+ *   calendar team "Team" {
+ *     from: 2026-03
  *     2026-03-02: Sprint review
  *     2026-03-09..2026-03-13 [green]: Offsite
  *     2026-03-20 [red]:
  *   }
  *
- *   calendar commits "Commits" [type: heatmap, unit: commits] {
+ *   calendar commits "Commits" {
+ *     type: heatmap
+ *     unit: commits
  *     2026-01-03: 4
  *     2026-02-10..2026-02-14: 2
  *   }
