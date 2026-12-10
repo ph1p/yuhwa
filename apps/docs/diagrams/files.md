@@ -1,10 +1,10 @@
-# Tree view
+# Files
 
-A tree view draws a file tree: folders and files with icons, notes, badges
+A files panel draws a file tree: folders and files with icons, notes, badges
 and git status. Paste the output of `tree` or write the indentation yourself.
 
 ```yuhwa
-treeview files "my-app" {
+files app "my-app" {
   sort: folders
   chevrons: true
 
@@ -101,7 +101,7 @@ that wide; the notes, sizes and marks then line up at its right edge.
 ### Rules, counts and sizes
 
 ```yuhwa
-treeview web "acme-web" {
+files web "acme-web" {
   sort: folders
   chevrons: true
   compact: true
@@ -133,7 +133,7 @@ folders show how many entries they hide.
 ### Rounded lines and a styled frame
 
 ```yuhwa
-treeview src "src" {
+files src "src" {
   lines: rounded
   compact: true
   edge-color: #14b8a6
@@ -160,7 +160,7 @@ treeview src "src" {
 The drawing characters and the summary line are skipped.
 
 ```yuhwa
-treeview out "tree" {
+files out "tree" {
   .
   ├── src
   │   ├── main.go
@@ -177,7 +177,7 @@ treeview out "tree" {
 Statuses colour the names and add a letter on the right.
 
 ```yuhwa
-treeview pr "feat: dark mode" {
+files pr "feat: dark mode" {
   sort: folders
 
   src/
@@ -196,7 +196,7 @@ treeview pr "feat: dark mode" {
 Notes line up in one column; badges mark what matters.
 
 ```yuhwa
-treeview repo "acme" {
+files repo "acme" {
   chevrons: true
   rows: striped
 
@@ -220,7 +220,7 @@ No icons, dashed lines, compact rows.
 ```yuhwa
 theme: mono
 
-treeview plain "layout" {
+files plain "layout" {
   icons: none
   lines: dashed
   spacing: compact
@@ -238,7 +238,7 @@ treeview plain "layout" {
 ### Emoji and your own icons
 
 ```yuhwa
-treeview fun "assets" {
+files fun "assets" {
   icons: emoji
 
   images/

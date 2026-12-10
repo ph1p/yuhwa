@@ -36,8 +36,8 @@
 ((line . (identifier) @keyword . [(identifier) (string) (props) "{"])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"
-    "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin" "timing" "journey" "orgchart" "calendar" "canvas"))
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "files"
+    "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin" "timing" "journey" "tree" "orgchart" "calendar" "canvas"))
 
 ((line . (identifier) @keyword .)
   (#eq? @keyword "layout"))

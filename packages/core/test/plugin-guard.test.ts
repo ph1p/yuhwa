@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('unclosed panels', () => {
-  for (const kind of ['sequence', 'timeline', 'chart', 'git', 'mindmap', 'gantt', 'quadrant', 'kanban', 'treeview']) {
+  for (const kind of ['sequence', 'timeline', 'chart', 'git', 'mindmap', 'gantt', 'quadrant', 'kanban', 'files']) {
     test(`${kind} at the end of the file is parsed, not dropped`, () => {
       const r = render(`${kind} p "P" {\n  a`);
       assert.ok(r.svg.startsWith('<svg'));

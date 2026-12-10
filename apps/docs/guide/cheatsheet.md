@@ -90,7 +90,7 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 | `quadrant id "Title" { ... }`        | 2x2 matrix with points                       |
 | `mindmap id "Title" { ... }`         | mind map from an indented outline            |
 | `kanban id "Title" { ... }`          | board of columns and cards                   |
-| `treeview id "Title" { ... }`        | file tree or outline, with icons             |
+| `files id "Title" { ... }`           | file tree or outline, with icons             |
 
 Panel bodies hold one statement per line. A line's `[props]` go before its
 colon or at its end: `EU [#10b981]: 46` and `EU: 46 [#10b981]` are the same.

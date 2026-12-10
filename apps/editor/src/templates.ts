@@ -230,7 +230,7 @@ git release_flow "Release flow" {
 }
 
 // a file tree: rules, compact folders, counts, sizes and git status
-treeview repo "Repo" {
+files repo "Repo" {
   sort: folders
   chevrons: true
   compact: true
@@ -378,12 +378,22 @@ journey checkout "Checkout" {
 
 // who runs which team
 orgchart team "Shop team" {
-  Mira [role: Head of product]
-    Jon [role: Checkout lead, #3b82f6]
+  Mira [sub: Head of product]
+    Jon [sub: Checkout lead, #3b82f6]
       Ana
       Raj
-    Lee [role: Search lead]
-    Kim [role: Assistant, assistant]
+    Lee [sub: Search lead]
+    Kim [sub: Chief of staff, aside]
+}
+
+// what the shop sells
+tree catalogue "Catalogue" {
+  Shop
+    Apparel [sub: 120 items]
+      Shirts
+      Shoes
+    Home [sub: 45 items, #f59e0b]
+    Gift cards [dashed]
 }
 
 // deploys per day this quarter
@@ -658,7 +668,7 @@ subtitle: what lives where, and what this PR touches
 theme: paper
 panels: wrap
 
-treeview layout "acme" {
+files layout "acme" {
   sort: folders
   chevrons: true
   compact: true
@@ -716,7 +726,7 @@ treeview layout "acme" {
   README.md [highlight]
 }
 
-treeview pr "feat: dark mode" {
+files pr "feat: dark mode" {
   sort: folders
   marks: letter
   highlight-color: #f59e0b

@@ -64,7 +64,7 @@ test('cli: from git draws the history of a repository', () => {
   });
 });
 
-test('cli: from tree lists the files with their git status', () => {
+test('cli: from files lists the files with their git status', () => {
   withRepo((dir, git) => {
     mkdirSync(join(dir, 'src'));
     writeFileSync(join(dir, 'src/a.ts'), 'a');
@@ -76,19 +76,19 @@ test('cli: from tree lists the files with their git status', () => {
     writeFileSync(join(dir, 'new.ts'), 'n');
     writeFileSync(join(dir, 'secret.txt'), 's');
     rmSync(join(dir, 'gone.md'));
-    const result = run(['from', 'tree', dir, '--title', 'repo', '--sizes']);
+    const result = run(['from', 'files', dir, '--title', 'repo', '--sizes']);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^treeview files "repo" \{\n {2}sort: folders\n/);
+    assert.match(result.stdout, /^files repo "repo" \{\n {2}sort: folders\n/);
     assert.match(result.stdout, /a\.ts \[modified, size: "7 B"\]/);
     assert.match(result.stdout, /new\.ts \[added, size: "1 B"\]/);
     assert.match(result.stdout, /gone\.md \[deleted\]/);
     assert.doesNotMatch(result.stdout, /secret/);
     // a subfolder lists its own files, with the status read relative to it
-    const sub = run(['from', 'tree', join(dir, 'src')]);
+    const sub = run(['from', 'files', join(dir, 'src')]);
     assert.match(sub.stdout, /^ {2}a\.ts \[modified\]$/m);
     assert.doesNotMatch(sub.stdout, /new\.ts/);
     // --no-git walks the folder and sees ignored files too
-    assert.match(run(['from', 'tree', dir, '--no-git']).stdout, /secret\.txt/);
+    assert.match(run(['from', 'files', dir, '--no-git']).stdout, /secret\.txt/);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Mermaid `treeView-beta` → a yuhwa `treeview` panel.
+ * Mermaid `treeView-beta` → a yuhwa `files` panel.
  *
  * Indentation or `├──` / `└──` / `│` prefixes (light or heavy) give the depth.
  * A trailing `/` keeps its folder meaning, `"quoted names"` lose their quotes,
@@ -9,7 +9,7 @@
  */
 import { common, panel, panelId, type Converter } from '../util.ts';
 import { indentTree } from '../../../plugins/shared.ts';
-import { entryName } from '../../../plugins/treeview/parse.ts';
+import { entryName } from '../../../plugins/files/parse.ts';
 
 /** box-drawing branch prefixes: their width counts as indentation */
 const PREFIX_RE = /^[│┃├└┣┗─━\s]*/;
@@ -74,5 +74,5 @@ export const treeView: Converter = (lines, ctx) => {
     }
     body.push(line);
   }
-  return panel('treeview', panelId(ctx.title, 'tree'), ctx.title, [], body);
+  return panel('files', panelId(ctx.title, 'repo'), ctx.title, [], body);
 };

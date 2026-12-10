@@ -19,7 +19,7 @@ import { mindmap } from './mindmap.ts';
 import { gantt } from './gantt.ts';
 import { quadrant } from './quadrant.ts';
 import { kanban } from './kanban.ts';
-import { treeview } from './treeview.ts';
+import { files } from './files.ts';
 import { packet } from './packet.ts';
 import { treemap } from './treemap.ts';
 import { sankey } from './sankey.ts';
@@ -30,7 +30,7 @@ import { wardley } from './wardley.ts';
 import { cynefin } from './cynefin.ts';
 import { timing } from './timing.ts';
 import { journey } from './journey.ts';
-import { orgchart } from './orgchart.ts';
+import { tree } from './tree.ts';
 import { calendar } from './calendar.ts';
 import { canvas } from './canvas.ts';
 
@@ -51,7 +51,7 @@ export {
   gantt,
   quadrant,
   kanban,
-  treeview,
+  files,
   packet,
   treemap,
   sankey,
@@ -62,7 +62,7 @@ export {
   cynefin,
   timing,
   journey,
-  orgchart,
+  tree,
   calendar,
   canvas,
 };
@@ -84,7 +84,7 @@ export const builtins: YuhwaPlugin[] = [
   gantt,
   quadrant,
   kanban,
-  treeview,
+  files,
   packet,
   treemap,
   sankey,
@@ -95,7 +95,7 @@ export const builtins: YuhwaPlugin[] = [
   cynefin,
   timing,
   journey,
-  orgchart,
+  tree,
   calendar,
   canvas,
 ];

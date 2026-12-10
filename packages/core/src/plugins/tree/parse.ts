@@ -1,4 +1,4 @@
-/** Org chart body: one person per line, indentation is who reports to whom. */
+/** Tree body: one item per line, indentation is what sits under what. */
 import type { Props } from '../../plugin.ts';
 import { isColor, splitTrailingProps, unquote } from '../../plugin.ts';
 import { BULLET, indentOf, indentTree, isComment, partId, pick } from '../shared.ts';
@@ -6,22 +6,22 @@ import { BULLET, indentOf, indentTree, isComment, partId, pick } from '../shared
 export const DIRECTIONS = ['down', 'right'] as const;
 export const AVATARS = ['show', 'hide'] as const;
 
-/** how many leaf reports sit side by side before they stack under their manager */
+/** how many leaf children sit side by side before they stack under their parent */
 export const DEFAULT_WRAP = 4;
 
-/** the props a person line takes */
-const KNOWN = new Set(['role', 'color', 'assistant', 'dashed']);
+/** the props an item line takes */
+const KNOWN = new Set(['sub', 'color', 'aside', 'dashed']);
 
-/** a person nests this deep at most; deeper lines stay at the deepest level */
+/** an item nests this deep at most; deeper lines stay at the deepest level */
 const MAX_DEPTH = 64;
 
-export interface Person {
+export interface TreeItem {
   id: string;
   name: string;
-  role?: string;
+  sub?: string;
   tone?: string;
-  /** drawn beside the manager's stem, not in the level below */
-  assistant: boolean;
+  /** drawn beside the parent's stem, not in the level below */
+  aside: boolean;
   /** a vacancy or a contractor: a dashed card */
   dashed: boolean;
   /** the body line */
@@ -31,25 +31,35 @@ export interface Person {
   /** the props as written, for edits */
   props: Props;
   depth: number;
-  children: Person[];
+  children: TreeItem[];
 }
 
-export interface Org {
-  roots: Person[];
-  /** every person in reading order */
-  all: Person[];
+export interface Tree {
+  roots: TreeItem[];
+  /** every item in reading order */
+  all: TreeItem[];
   wrap: number;
   direction: (typeof DIRECTIONS)[number];
   avatars: boolean;
 }
 
-export function parseOrgchart(body: string[], props: Props, warn: (i: number, msg: string) => void): Org {
-  const roots: Person[] = [];
-  const all: Person[] = [];
+/**
+ * `kind` names the panel in warnings; `avatarDefault` is what `avatars` falls
+ * back to (a tree hides them, an orgchart shows them)
+ */
+export function parseTree(
+  body: string[],
+  props: Props,
+  warn: (i: number, msg: string) => void,
+  kind = 'tree',
+  avatarDefault: (typeof AVATARS)[number] = 'hide',
+): Tree {
+  const roots: TreeItem[] = [];
+  const all: TreeItem[] = [];
   const seen = new Set<string>(['size']);
-  const tree = indentTree<Person>();
-  /** each person's indentation, to check a dedent against */
-  const indents = new Map<Person, number>();
+  const nesting = indentTree<TreeItem>();
+  /** each item's indentation, to check a dedent against */
+  const indents = new Map<TreeItem, number>();
   let tooDeep = false;
   body.forEach((raw, i) => {
     if (!raw.trim() || isComment(raw)) {
@@ -69,67 +79,67 @@ export function parseOrgchart(body: string[], props: Props, warn: (i: number, ms
     }
     for (const k of Object.keys(own)) {
       if (!KNOWN.has(k)) {
-        warn(i, `orgchart: unknown prop "${k}" (role, a colour, assistant, dashed)`);
+        warn(i, `${kind}: unknown prop "${k}" (sub, a colour, aside, dashed)`);
       }
     }
     if (own.color && !isColor(own.color)) {
-      warn(i, `orgchart: "${own.color}" is not a colour`);
+      warn(i, `${kind}: "${own.color}" is not a colour`);
     }
-    // close the people this line is not under; a dedent must land on a level written before
-    let parent = tree.parent(indent);
-    // the last line closed is the newest report of the parent (or the newest top-level person)
+    // close the items this line is not under; a dedent must land on a level written before
+    let parent = nesting.parent(indent);
+    // the last line closed is the newest child of the parent (or the newest top-level item)
     const closed = (parent ? parent.children : roots).at(-1);
     if (closed && indents.get(closed)! > indent) {
       warn(
         i,
-        `orgchart: "${name}" is indented inconsistently; it reports to the closest line above that is indented less`,
+        `${kind}: "${name}" is indented inconsistently; it sits under the closest line above that is indented less`,
       );
     }
-    if (tree.depth >= MAX_DEPTH) {
+    if (nesting.depth >= MAX_DEPTH) {
       if (!tooDeep) {
-        warn(i, `orgchart: people nest at most ${MAX_DEPTH} levels deep`);
+        warn(i, `${kind}: items nest at most ${MAX_DEPTH} levels deep`);
       }
       tooDeep = true;
-      parent = tree.cut(MAX_DEPTH - 1);
+      parent = nesting.cut(MAX_DEPTH - 1);
     }
-    const p: Person = {
+    const p: TreeItem = {
       id: partId(name, seen, `p${all.length + 1}`, /^p\d+$/),
       name,
-      role: own.role?.trim() || undefined,
+      sub: own.sub?.trim() || undefined,
       tone: own.color && isColor(own.color) ? own.color : undefined,
-      assistant: own.assistant === 'true',
+      aside: own.aside === 'true',
       dashed: own.dashed === 'true',
       line: i,
       lead,
       props: own,
-      depth: tree.depth,
+      depth: nesting.depth,
       children: [],
     };
-    if (p.assistant && !parent) {
-      warn(i, `orgchart: "${name}" is an assistant without a manager; indent it under one`);
-      p.assistant = false;
+    if (p.aside && !parent) {
+      warn(i, `${kind}: "${name}" is an aside without a parent; indent it under one`);
+      p.aside = false;
     }
     (parent ? parent.children : roots).push(p);
     all.push(p);
-    tree.push(indent, p);
+    nesting.push(indent, p);
     indents.set(p, indent);
   });
   for (const p of all) {
-    if (p.assistant && p.children.length) {
-      warn(p.line, `orgchart: the assistant "${p.name}" has reports, so it is drawn as a regular report`);
-      p.assistant = false;
+    if (p.aside && p.children.length) {
+      warn(p.line, `${kind}: the aside "${p.name}" has children, so it is drawn as a regular child`);
+      p.aside = false;
     }
   }
   const wrap = Number(props.wrap);
   if (props.wrap !== undefined && !(Number.isFinite(wrap) && wrap >= 1)) {
-    warn(-1, `orgchart: wrap takes a whole number of 1 or more, not "${props.wrap}"`);
+    warn(-1, `${kind}: wrap takes a whole number of 1 or more, not "${props.wrap}"`);
   }
   return {
     roots,
     all,
     wrap: Number.isFinite(wrap) && wrap >= 1 ? Math.floor(wrap) : DEFAULT_WRAP,
     direction: pick(props.direction, DIRECTIONS),
-    avatars: pick(props.avatars, AVATARS) === 'show',
+    avatars: pick(props.avatars, AVATARS, avatarDefault) === 'show',
   };
 }
 

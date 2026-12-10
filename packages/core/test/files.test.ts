@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, optionKind, parse, PANELS, render, setPartTone, toSource } from '../src/index.ts';
-import { compileGlob, type TreeEntry } from '../src/plugins/treeview.ts';
+import { compileGlob, type TreeEntry } from '../src/plugins/files.ts';
 
-const SRC = `treeview t "app" {
+const SRC = `files t "app" {
   src/
     index.ts: entry point
     components/ [collapsed]
@@ -18,7 +18,7 @@ const SRC = `treeview t "app" {
 
 const entries = (src: string) => parse(src).panels.find((x) => x.id === 't')!.data as TreeEntry[];
 
-test('treeview: indentation is the tree, several roots are fine', () => {
+test('files: indentation is the tree, several roots are fine', () => {
   const d = parse(SRC);
   assert.deepEqual(d.diagnostics, []);
   const roots = entries(SRC);
@@ -38,8 +38,8 @@ test('treeview: indentation is the tree, several roots are fine', () => {
   assert.equal(roots[2].highlight, true);
 });
 
-test('treeview: pasted `tree` output parses', () => {
-  const roots = entries(`treeview t {
+test('files: pasted `tree` output parses', () => {
+  const roots = entries(`files t {
   .
   ├── src
   │   ├── main.go
@@ -58,7 +58,7 @@ test('treeview: pasted `tree` output parses', () => {
     roots[0].children[0].children.map((c) => c.text),
     ['main.go', '+page.svelte'],
   );
-  const ascii = entries('treeview t {\n  root\n  |-- a\n  |   `-- b\n  `-- c\n}');
+  const ascii = entries('files t {\n  root\n  |-- a\n  |   `-- b\n  `-- c\n}');
   assert.deepEqual(
     ascii[0].children.map((c) => c.text),
     ['a', 'c'],
@@ -66,13 +66,13 @@ test('treeview: pasted `tree` output parses', () => {
   assert.equal(ascii[0].children[0].children[0].text, 'b');
 });
 
-test('treeview: warns about unknown props and statuses', () => {
-  const msgs = parse('treeview t {\n  a [shiny]\n  b [status: lost]\n}').diagnostics.map((d) => d.message);
+test('files: warns about unknown props and statuses', () => {
+  const msgs = parse('files t {\n  a [shiny]\n  b [status: lost]\n}').diagnostics.map((d) => d.message);
   assert.ok(msgs.some((m) => /unknown prop "shiny"/.test(m)));
   assert.ok(msgs.some((m) => /unknown status "lost"/.test(m)));
 });
 
-test('treeview: collapsed folders and depth hide their children', () => {
+test('files: collapsed folders and depth hide their children', () => {
   const svg = render(SRC).svg;
   assert.match(svg, /index\.ts/);
   assert.doesNotMatch(svg, /Button\.tsx/);
@@ -81,8 +81,8 @@ test('treeview: collapsed folders and depth hide their children', () => {
   assert.match(shallow, /package\.json/);
 });
 
-test('treeview: sort puts folders first, by name with numbers in order', () => {
-  const svg = render('treeview t {\n  sort: folders\n  b10.txt\n  b2.txt\n  z/\n  a.txt\n}').svg;
+test('files: sort puts folders first, by name with numbers in order', () => {
+  const svg = render('files t {\n  sort: folders\n  b10.txt\n  b2.txt\n  z/\n  a.txt\n}').svg;
   const order = ['z/', 'a.txt', 'b2.txt', 'b10.txt'].map((s) => svg.indexOf(`>${s}<`));
   assert.ok(
     order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])),
@@ -90,7 +90,7 @@ test('treeview: sort puts folders first, by name with numbers in order', () => {
   );
 });
 
-test('treeview: options change the drawing', () => {
+test('files: options change the drawing', () => {
   const plain = render(SRC).svg;
   assert.match(plain, /<g transform="translate/, 'vector icons by default');
   assert.doesNotMatch(render(SRC.replace('"app" {', '"app" {\n  icons: none')).svg, /<g transform="translate/);
@@ -102,7 +102,7 @@ test('treeview: options change the drawing', () => {
   assert.ok(wide > render(SRC).layout.panels[0].box.h);
 });
 
-test('treeview: parts and recolouring rewrite the trailing props', () => {
+test('files: parts and recolouring rewrite the trailing props', () => {
   const p = render(SRC).layout.panels[0];
   assert.ok(p);
   assert.match(setPartTone(SRC, 't', 'index.ts', 'red'), /index\.ts: entry point \[red\]/);
@@ -110,7 +110,7 @@ test('treeview: parts and recolouring rewrite the trailing props', () => {
   assert.match(setPartTone(SRC, 't', 'util.ts', 'blue'), /util\.ts \[blue, modified\]/);
 });
 
-test('treeview: globs match names and paths', () => {
+test('files: globs match names and paths', () => {
   const re = (g: string) => compileGlob(g);
   assert.ok(re('*.test.ts').test('Button.test.ts'));
   assert.ok(!re('*.ts').test('src/a.ts'));
@@ -120,8 +120,8 @@ test('treeview: globs match names and paths', () => {
   assert.ok(re('?.md').test('a.md') && !re('?.md').test('ab.md'));
 });
 
-test('treeview: match rules give props, the entry wins', () => {
-  const src = `treeview t {
+test('files: match rules give props, the entry wins', () => {
+  const src = `files t {
   match *.test.ts [dim, green]
   match src/ [collapsed]
   match lib/**/*.js [badge: old]
@@ -137,7 +137,7 @@ test('treeview: match rules give props, the entry wins', () => {
   const d = parse(src);
   assert.deepEqual(
     d.diagnostics.map((x) => x.message),
-    ['treeview: "match nothing.*" matches no entry'],
+    ['files: "match nothing.*" matches no entry'],
   );
   const roots = entries(src);
   assert.equal(roots[0].collapsed, true);
@@ -148,14 +148,14 @@ test('treeview: match rules give props, the entry wins', () => {
   assert.match(render(src).svg, /<g opacity="0\.45">/);
 });
 
-test('treeview: compact folds single-folder chains', () => {
-  const src = 'treeview t {\n  compact: true\n  src/\n    main/\n      java/\n        App.java\n}';
+test('files: compact folds single-folder chains', () => {
+  const src = 'files t {\n  compact: true\n  src/\n    main/\n      java/\n        App.java\n}';
   assert.match(render(src).svg, />src\/main\/java\/</);
   assert.doesNotMatch(render(src.replace('  compact: true\n', '')).svg, />src\/main/);
 });
 
-test('treeview: counts, sizes, rollup and marks', () => {
-  const src = 'treeview t {\n  src/\n    a.ts [modified, size: 4 KB]\n  lib/ [collapsed]\n    b.ts\n    c.ts\n  ...\n}';
+test('files: counts, sizes, rollup and marks', () => {
+  const src = 'files t {\n  src/\n    a.ts [modified, size: 4 KB]\n  lib/ [collapsed]\n    b.ts\n    c.ts\n  ...\n}';
   const svg = render(src).svg;
   assert.match(svg, />2</, 'count on the collapsed folder');
   assert.match(svg, />4 KB</);
@@ -166,14 +166,14 @@ test('treeview: counts, sizes, rollup and marks', () => {
   assert.doesNotMatch(render(src.replace('t {', 't {\n  marks: dot')).svg, />M</);
 });
 
-test('treeview: colour options', () => {
-  const src = 'treeview t {\n  line-color: #ff0000\n  note-color: #00ff00\n  a/\n    b: note\n}';
+test('files: colour options', () => {
+  const src = 'files t {\n  line-color: #ff0000\n  note-color: #00ff00\n  a/\n    b: note\n}';
   const svg = render(src).svg;
   assert.match(svg, /stroke="#ff0000"/);
   assert.match(svg, /#00ff00/);
 });
 
-test('treeview: globs run in linear time', () => {
+test('files: globs run in linear time', () => {
   const t = performance.now();
   assert.ok(!compileGlob('*a*a*a*a*a*a*a*a*b').test('a'.repeat(40)));
   assert.ok(!compileGlob('**/**/**/**/**/x').test('a/'.repeat(5000)));
@@ -183,15 +183,15 @@ test('treeview: globs run in linear time', () => {
   assert.ok(performance.now() - t < 500);
 });
 
-test('treeview: a ": " inside props is not the note', () => {
-  const [a] = entries('treeview t {\n  a.ts [badge: x]: hello\n}');
+test('files: a ": " inside props is not the note', () => {
+  const [a] = entries('files t {\n  a.ts [badge: x]: hello\n}');
   assert.equal(a.text, 'a.ts');
   assert.equal(a.badge, 'x');
   assert.equal(a.note, 'hello');
 });
 
-test('treeview: recolouring rewrites only the props the entry has', () => {
-  const src = 'treeview t {\n  [id]\n  b.ts [blue]: hello\n  c.ts: hi\n}';
+test('files: recolouring rewrites only the props the entry has', () => {
+  const src = 'files t {\n  [id]\n  b.ts [blue]: hello\n  c.ts: hi\n}';
   // a lone `[id]` is a name, not props
   assert.match(setPartTone(src, 't', 'n1', 'red'), /\n {2}\[id\] \[red\]\n/);
   // props before a note are rewritten in place
@@ -200,9 +200,9 @@ test('treeview: recolouring rewrites only the props the entry has', () => {
   assert.match(setPartTone(src, 't', 'c.ts', 'red'), /\n {2}c\.ts: hi \[red\]\n/);
 });
 
-test('treeview: compact folds single-folder chains, spacing does not', () => {
+test('files: compact folds single-folder chains, spacing does not', () => {
   const src = (p: string) =>
-    `treeview t {\n  ${p}\n  main/\n    java/\n      App.java\n  docs/ [badge: wip]\n    api/\n      a.md\n}`;
+    `files t {\n  ${p}\n  main/\n    java/\n      App.java\n  docs/ [badge: wip]\n    api/\n      a.md\n}`;
   const names = (p: string) =>
     [...render(src(p)).svg.matchAll(/xml:space="preserve">(.*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   assert.ok(names('compact: true').includes('main/java/'));
@@ -211,8 +211,8 @@ test('treeview: compact folds single-folder chains, spacing does not', () => {
   assert.ok(!names('spacing: compact').includes('main/java/'));
 });
 
-test('treeview: panel props style the guides and the highlight', () => {
-  const svg = (p: string) => render(`treeview t {\n  ${p}\n  src/\n    a.ts [highlight]\n    b.ts\n}`).svg;
+test('files: panel props style the guides and the highlight', () => {
+  const svg = (p: string) => render(`files t {\n  ${p}\n  src/\n    a.ts [highlight]\n    b.ts\n}`).svg;
   assert.match(svg('edge-width: 3'), /stroke-width="3" stroke-opacity="0.55"/);
   assert.match(svg(''), /stroke-width="1" stroke-opacity="0.55"/);
   assert.match(svg('edge-color: red'), /stroke="#[0-9a-f]+" stroke-width="1" stroke-opacity/);
@@ -221,18 +221,18 @@ test('treeview: panel props style the guides and the highlight', () => {
   assert.match(svg('shadow: true'), /filter="url\(#/);
 });
 
-test('treeview: lines: rounded curves the corner to the last child', () => {
-  const svg = render('treeview t {\n  lines: rounded\n  src/\n    a.ts\n    b.ts\n}').svg;
+test('files: lines: rounded curves the corner to the last child', () => {
+  const svg = render('files t {\n  lines: rounded\n  src/\n    a.ts\n    b.ts\n}').svg;
   assert.equal((svg.match(/<path d="M[\d.,]+V[\d.]+Q/g) ?? []).length, 1);
-  assert.doesNotMatch(render('treeview t {\n  src/\n    a.ts\n}').svg, /<path d="M[\d.,]+V[\d.]+Q/);
+  assert.doesNotMatch(render('files t {\n  src/\n    a.ts\n}').svg, /<path d="M[\d.,]+V[\d.]+Q/);
 });
 
-test('treeview: a deleted entry is struck by a line under the text, not text-decoration', () => {
-  const svg = render('treeview t {\n  old-colors.ts [deleted]\n}').svg;
+test('files: a deleted entry is struck by a line under the text, not text-decoration', () => {
+  const svg = render('files t {\n  old-colors.ts [deleted]\n}').svg;
   assert.doesNotMatch(svg, /line-through/);
   const line = svg.indexOf('<line');
   assert.ok(line > 0 && line < svg.indexOf('old-colors'), 'drawn before the name');
-  const styled = render('treeview t {\n  strike-width: 3\n  strike-color: red\n  a.ts [deleted]\n}');
+  const styled = render('files t {\n  strike-width: 3\n  strike-color: red\n  a.ts [deleted]\n}');
   assert.match(styled.svg, /<line[^>]*stroke-width="3"/);
   assert.deepEqual(styled.diagnostics, []);
 });
@@ -240,7 +240,7 @@ test('treeview: a deleted entry is struck by a line under the text, not text-dec
 test('panel options carry a field type', () => {
   assert.deepEqual(optionKind(['a', 'b']), { kind: 'select', values: ['a', 'b'] });
   assert.deepEqual(optionKind('color'), { kind: 'color' });
-  const o = PANELS.get('treeview')!.options!;
+  const o = PANELS.get('files')!.options!;
   assert.equal(optionKind(o['folder-color']).kind, 'color');
   assert.equal(optionKind(o.depth).kind, 'number');
   assert.equal(optionKind(o.chevrons).kind, 'flag');
@@ -249,7 +249,7 @@ test('panel options carry a field type', () => {
 
 test('typed panel options are linted', () => {
   const msgs = render(
-    'treeview t {\n  strike-width: abc\n  folder-color: bogus\n  lines: roundd\n  compact: yes\n  chevrons: true\n  depth: 2\n  a\n}',
+    'files t {\n  strike-width: abc\n  folder-color: bogus\n  lines: roundd\n  compact: yes\n  chevrons: true\n  depth: 2\n  a\n}',
   ).diagnostics.map((d) => d.message);
   assert.deepEqual(msgs, [
     'strike-width expects a number, got "abc"',
@@ -259,15 +259,15 @@ test('typed panel options are linted', () => {
   ]);
 });
 
-test('a treeview nested thousands of levels deep renders with a warning', () => {
+test('a files nested thousands of levels deep renders with a warning', () => {
   const body = Array.from({ length: 3000 }, (_, i) => '  '.repeat(i + 1) + 'n' + i).join('\n');
-  const r = render(`treeview t {\n${body}\n}\n`);
+  const r = render(`files t {\n${body}\n}\n`);
   assert.ok(!r.diagnostics.some((x) => x.severity === 'error'), JSON.stringify(r.diagnostics));
   assert.ok(r.diagnostics.some((x) => x.line === 102 && x.message.includes('100 levels')));
   assert.ok(r.svg.includes('>n2999<'));
 });
 
-test('treeview: entries take text, note, status, icon and flags from the editor', () => {
+test('files: entries take text, note, status, icon and flags from the editor', () => {
   const set = (id: string, key: string, value: string | null) =>
     editPart(SRC, 't', { op: 'set', id, key, value }).source;
   assert.match(set('index.ts', 'text', 'main.ts'), /\n {4}main\.ts: entry point\n/);
@@ -284,8 +284,8 @@ test('treeview: entries take text, note, status, icon and flags from the editor'
   assert.equal(set('index.ts', 'status', 'bogus'), SRC);
 });
 
-test('treeview: a quoted name holds a colon and brackets; `#` is no note', () => {
-  const root = entries('treeview t {\n  "a: b.txt": note [red]\n  "x [y]"\n  c.ts # d\n}\n');
+test('files: a quoted name holds a colon and brackets; `#` is no note', () => {
+  const root = entries('files t {\n  "a: b.txt": note [red]\n  "x [y]"\n  c.ts # d\n}\n');
   assert.deepEqual(
     root.map((entry) => [entry.text, entry.note, entry.tone]),
     [
@@ -296,7 +296,7 @@ test('treeview: a quoted name holds a colon and brackets; `#` is no note', () =>
   );
 });
 
-test('treeview: entries move, go away and get children', () => {
+test('files: entries move, go away and get children', () => {
   const ed = (edit: Parameters<typeof editPart>[2]) => editPart(SRC, 't', edit);
   const down = ed({ op: 'down', id: 'index.ts' });
   assert.match(down.source, /src\/\n {4}components\/ \[collapsed\]\n {6}Button\.tsx\n {4}index\.ts/);
@@ -310,14 +310,14 @@ test('treeview: entries move, go away and get children', () => {
   assert.equal(child.id, 'new-file');
   const top = ed({ op: 'add' });
   assert.match(top.source, /README\.md \[pink, highlight\]\n {2}new-file\n\}/);
-  const parts = PANELS.get('treeview')!.parts!(entries(SRC));
+  const parts = PANELS.get('files')!.parts!(entries(SRC));
   assert.equal(parts.find((p) => p.id === 'Button.tsx')!.depth, 2);
   assert.deepEqual(parts.find((p) => p.id === 'util.ts')!.values!.status, 'modified');
   assert.ok(parts.find((p) => p.id === 'src')!.actions!.includes('add'));
 });
 
-test('treeview: new children of a tree-drawn folder are indented with spaces', () => {
-  const src = `treeview t {
+test('files: new children of a tree-drawn folder are indented with spaces', () => {
+  const src = `files t {
 ├── src
 │   └── a.ts
 └── b.ts
@@ -327,7 +327,7 @@ test('treeview: new children of a tree-drawn folder are indented with spaces', (
   assert.equal(entries(out)[0].children.length, 2);
 });
 
-test('treeview: width stretches the frame and right-aligns the columns', () => {
+test('files: width stretches the frame and right-aligns the columns', () => {
   const box = (s: string) => render(s).layout.panels[0].box;
   const narrow = box(SRC);
   const wide = box(SRC.replace('"app" {', '"app" {\n  width: 600'));
@@ -337,17 +337,17 @@ test('treeview: width stretches the frame and right-aligns the columns', () => {
   assert.deepEqual(parse(SRC.replace('"app" {', '"app" {\n  width: 600\n  height: 400')).diagnostics, []);
 });
 
-test('mermaid treeView-beta converts to a treeview panel', () => {
+test('mermaid treeView-beta converts to a files panel', () => {
   const r = toSource(
     'treeView-beta\n  src/\n    "my file.ts" ## entry point\n    lib/ :::highlight\n      util.ts icon(file)\n  README.md',
   );
   assert.deepEqual(r.diagnostics, []);
   assert.equal(
     r.source,
-    'treeview tree {\n  src/\n    my file.ts: entry point\n    lib/ [highlight]\n      util.ts [file]\n  README.md\n}\n',
+    'files repo {\n  src/\n    my file.ts: entry point\n    lib/ [highlight]\n      util.ts [file]\n  README.md\n}\n',
   );
   const boxes = toSource('treeView-beta\napp/\n├── src/\n│   └── a.ts :::odd\n└── b.json icon(mdi:npm)');
-  assert.match(boxes.source, /^treeview tree \{\n {2}app\/\n {4}src\/\n {6}a\.ts\n {4}b\.json\n\}/);
+  assert.match(boxes.source, /^files repo \{\n {2}app\/\n {4}src\/\n {6}a\.ts\n {4}b\.json\n\}/);
   assert.deepEqual(
     boxes.diagnostics.map((d) => d.code),
     ['convert', 'convert'],

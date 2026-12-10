@@ -201,7 +201,7 @@
           }
         },
         {
-          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|treeview|packet|treemap|sankey|venn|ishikawa|railroad|wardley|cynefin|timing|journey|orgchart|calendar|canvas)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[|$)",
+          "match": "^\\s*(sequence|timeline|chart|git|mindmap|gantt|kanban|quadrant|files|packet|treemap|sankey|venn|ishikawa|railroad|wardley|cynefin|timing|journey|tree|orgchart|calendar|canvas)\\s+(?=[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}\\p{N}_]+)*|\"|\\{|\\[|$)",
           "captures": {
             "1": {
               "name": "keyword.control.panel.yuhwa"

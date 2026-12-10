@@ -1,7 +1,7 @@
-/** Edits from the visual editor, written back into the treeview body. */
+/** Edits from the visual editor, written back into the files body. */
 import type { PanelOption, PartEdit, PartChange, Props } from '../../plugin.ts';
 import { isSafeCss, serializeProps } from '../../plugin.ts';
-import { clearStatus, entryName, parseTreeview, STATUSES, TREE_ICONS, type TreeEntry, walk } from './parse.ts';
+import { clearStatus, entryName, parseFiles, STATUSES, TREE_ICONS, type TreeEntry, walk } from './parse.ts';
 import { entryParts } from './render.ts';
 
 /** the fields an editor offers for an entry */
@@ -41,7 +41,7 @@ function childLead(n: TreeEntry | undefined, roots: TreeEntry[]): string {
   return ' '.repeat(plain(n.lead).length - bullet.length + 2) + bullet;
 }
 
-export function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[]): PartChange | null {
+export function editFiles(body: string[], edit: PartEdit, roots: TreeEntry[]): PartChange | null {
   const all = walk(roots);
   const ids = entryParts(all);
   const at = edit.id === undefined ? -1 : ids.indexOf(edit.id);
@@ -51,7 +51,7 @@ export function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[])
     if (line === undefined) {
       return { body: out };
     }
-    const list = walk(parsed ?? parseTreeview(out, {}, () => {}));
+    const list = walk(parsed ?? parseFiles(out, {}, () => {}));
     return { body: out, id: entryParts(list)[list.findIndex((e) => e.line === line)] };
   };
   const siblings = (e: TreeEntry) => all.find((p) => p.children.includes(e))?.children ?? roots;
@@ -112,7 +112,7 @@ export function editTreeview(body: string[], edit: PartEdit, roots: TreeEntry[])
         out[n.line] = line.slice(0, from) + (p ? ` [${p}]` : '') + line.slice(to);
       }
       // text that reads back as something else (a note, props, a `match` rule) is refused
-      const back = parseTreeview(out, {}, () => {});
+      const back = parseFiles(out, {}, () => {});
       const now = walk(back)[at];
       if (!now || now.text !== text || now.own.note !== note) {
         return null;

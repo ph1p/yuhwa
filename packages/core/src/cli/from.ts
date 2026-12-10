@@ -1,5 +1,5 @@
 /**
- * `yuhwa from <git|tree|sql|class|data|deps>`: reads the real thing (a
+ * `yuhwa from <git|files|sql|class|data|deps>`: reads the real thing (a
  * repository, a folder, a schema dump, TypeScript sources, a table export,
  * package.json files) and turns it into yuhwa source through the importers in
  * `convert/`.
@@ -22,7 +22,7 @@ import { KNOWN_SETTINGS } from '../core/settings.ts';
 
 export type FromArgs = Record<string, string | boolean | string[]> & { _: string[] };
 
-export const FROM_KINDS: string[] = ['git', 'tree', 'sql', 'class', 'data', 'deps'];
+export const FROM_KINDS: string[] = ['git', 'files', 'sql', 'class', 'data', 'deps'];
 
 /** folders a walk never enters */
 const SKIP = new Set([
@@ -100,7 +100,7 @@ function fromGit(args: FromArgs): ConvertResult {
   return fromGitLog(git(dir, logArgs), { title: str(args.title) ?? basename(resolve(dir)), main: str(args.main) });
 }
 
-function fromTree(args: FromArgs): ConvertResult {
+function fromFolder(args: FromArgs): ConvertResult {
   const dir = args._[2] ?? '.';
   const repo = !args['no-git'] && isRepo(dir);
   const paths = repo
@@ -317,8 +317,8 @@ function convertFrom(args: FromArgs, read: (file: string) => string): ConvertRes
   if (kind === 'git') {
     return fromGit(args);
   }
-  if (kind === 'tree') {
-    return fromTree(args);
+  if (kind === 'files') {
+    return fromFolder(args);
   }
   if (kind === 'sql') {
     return fromSchema(args, read);

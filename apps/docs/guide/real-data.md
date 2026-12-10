@@ -8,7 +8,7 @@ source. Render it as it is, or save it and edit it like any other diagram.
 
 ```sh
 yuhwa from git                     # the history of the repository you are in
-yuhwa from tree src                # the files under src, with their git status
+yuhwa from files src                # the files under src, with their git status
 yuhwa from sql schema.sql          # tables and foreign keys as an ER diagram
 yuhwa from class src/models        # classes, interfaces and enums of TypeScript files
 yuhwa from data sales.csv          # a table as a chart, a board, a plan, an org chart …
@@ -31,7 +31,7 @@ and `--text`, work as they do for `render`.
 | ---------------------------------- | --------------------- | -------------------------------------------- |
 | a git repository                   | `from git`            | [branches and merges](#git-history)          |
 | a git repository                   | `from git --activity` | [commits per day](#activity)                 |
-| a folder                           | `from tree`           | [a file tree with git status](#file-tree)    |
+| a folder                           | `from files`          | [a file tree with git status](#file-tree)    |
 | a SQL dump or migration            | `from sql`            | [an ER diagram](#sql-schema)                 |
 | TypeScript files                   | `from class`          | [a class diagram](#class-diagram)            |
 | a CSV, TSV, JSON or Markdown table | `from data`           | [a chart, board, plan, org chart …](#tables) |
@@ -140,10 +140,10 @@ calendar commits "shop" {
 ## File tree
 
 ```sh
-yuhwa from tree [dir] [--depth 3] [--sizes] [--no-git]
+yuhwa from files [dir] [--depth 3] [--sizes] [--no-git]
 ```
 
-Draws the files under `dir` as a [tree view](../diagrams/treeview).
+Draws the files under `dir` as a [files panel](../diagrams/files).
 
 - **Which files:** in a git repository, the tree holds the files git tracks plus new files that are not ignored.
 - **Git status:** each file is marked `added`, `modified`, `deleted` or `renamed`. Deleted files stay in the tree.
@@ -152,7 +152,7 @@ Draws the files under `dir` as a [tree view](../diagrams/treeview).
 - **`--sizes`:** adds a size column.
 
 ```yuhwa
-treeview files "app" {
+files app "app" {
   sort: folders
 
   docs/
@@ -322,7 +322,7 @@ The header names decide, so `Status` means a status and `Start date` a start:
 | the columns hold                         | drawn as                                                                           |
 | ---------------------------------------- | ---------------------------------------------------------------------------------- |
 | a source, a target and an amount         | a [sankey](../diagrams/sankey)                                                     |
-| names and their manager                  | an [org chart](../diagrams/orgchart)                                               |
+| names and their manager                  | an [org chart](../diagrams/tree#org-charts)                                        |
 | a start date and an end date or duration | a [gantt plan](../diagrams/gantt)                                                  |
 | a status and a title                     | a [kanban board](../diagrams/kanban)                                               |
 | a name and two numbers                   | a [quadrant](../diagrams/quadrant)                                                 |
@@ -445,11 +445,11 @@ Dev,Engineer,Ana
 
 ```yuhwa
 orgchart data "team" {
-  Kim [role: CEO]
-    Ana [role: CTO]
-      Cleo [role: Engineer]
-      Dev [role: Engineer]
-    Ben [role: CFO]
+  Kim [sub: CEO]
+    Ana [sub: CTO]
+      Cleo [sub: Engineer]
+      Dev [sub: Engineer]
+    Ben [sub: CFO]
 }
 ```
 
@@ -657,7 +657,7 @@ terminal:
 git log --format='%h%x09%p%x09%D%x09%s' -40 | pbcopy
 ```
 
-A folder (`from tree`, `from deps` on a workspace) and `--activity` need the
+A folder (`from files`, `from deps` on a workspace) and `--activity` need the
 CLI.
 
 ## From code

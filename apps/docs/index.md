@@ -183,7 +183,7 @@ timeline roadmap {
 </div>
 </div>
 
-Also available: [tree views](/diagrams/treeview),
+Also available: [file trees](/diagrams/files),
 [quadrants](/diagrams/quadrant) and
 [kanban boards](/diagrams/kanban).
 

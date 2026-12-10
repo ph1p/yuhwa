@@ -40,14 +40,14 @@ test('text: edges sharing a node side get their own cells, and go round other no
 
 test('text: panels with a text form draw themselves, others leave a placeholder', () => {
   const t = renderText(
-    'treeview repo {\n  src/\n    index.ts\n  package.json\n}\nsequence s {\n  a -> b: hi\n}\nquadrant q {\n  x: low .. high\n}\n',
+    'files repo {\n  src/\n    index.ts\n  package.json\n}\nsequence s {\n  a -> b: hi\n}\nquadrant q {\n  x: low .. high\n}\n',
   ).text;
   assert.match(t, /^src\/\n└── index\.ts$/m);
   assert.match(t, /^package\.json$/m);
   assert.match(t, /hi/);
   assert.match(t, /▶/);
   assert.match(t, /\[quadrant q: no text form\]/);
-  const a = renderText('treeview repo {\n  src/\n    index.ts\n}\n', { ascii: true }).text;
+  const a = renderText('files repo {\n  src/\n    index.ts\n}\n', { ascii: true }).text;
   assert.match(a, /`-- index\.ts/);
 });
 

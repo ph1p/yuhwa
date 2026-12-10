@@ -82,7 +82,7 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 - State machine: the graph with \`[pill]\` states and edges labelled by events.
 - Calls over time (login flow, API handshake): a \`sequence\` panel.
 - Project plan or schedule: \`gantt\`. Milestones or history: \`timeline\`.
-- Branches and releases: \`git\`. Files and folders: \`treeview\`.
+- Branches and releases: \`git\`. Files and folders: \`files\`.
 - Topic breakdown: \`mindmap\`. Task board: \`kanban\`.
 - Numbers: \`chart\`. Two-axis prioritisation: \`quadrant\`.
 
@@ -287,7 +287,7 @@ gantt plan "Launch" {
   --- Ship ---
   beta "Beta" [milestone]: 0d after ui
 }
-treeview repo "Repo" {
+files repo "Repo" {
   src/
     index.ts
     core/

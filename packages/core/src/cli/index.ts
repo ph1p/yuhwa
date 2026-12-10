@@ -29,7 +29,7 @@ Usage
   yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
   yuhwa convert <file.mmd|file.json|file.sql|-|source> [-e source] [-o out.yu]
   yuhwa from git [dir] [revs...] [--max 40] [--since date] [--all] [--main name] [--activity] [-o out.yu|out.svg]
-  yuhwa from tree [dir] [--depth 3|all] [--sizes] [--no-git] [-o out.yu|out.svg]
+  yuhwa from files [dir] [--depth 3|all] [--sizes] [--no-git] [-o out.yu|out.svg]
   yuhwa from sql <schema.sql|-> [-o out.yu|out.svg]
   yuhwa from class <file.ts|dir...> [--exported] [--no-assoc] [-o out.yu|out.svg]
   yuhwa from data <file.csv|.tsv|.json|.md|-> [--as chart|gantt|kanban|...] [--type bar] [--col role=Column] [-o out.yu|out.svg]
@@ -80,8 +80,8 @@ convert  Turn a Mermaid diagram, a JSON diagram, SQL CREATE TABLE statements or
          \`git log --format=%h%x09%p%x09%D%x09%s\` output into yuhwa source.
 from     Build a diagram from the real thing. git: the history of a repository
          as a git panel, branches rebuilt from the parent links (--max commits,
-         default 40; revs like main feature/x pick the branches). tree: the
-         files git tracks (or every file, --no-git) as a tree view with git
+         default 40; revs like main feature/x pick the branches). files: the
+         files git tracks (or every file, --no-git) as a files panel with git
          status marks; folders deeper than --depth are closed. sql: an ER
          diagram from a schema dump (pg_dump --schema-only, mysqldump -d,
          sqlite3 .schema). class: a class diagram from TypeScript classes,
@@ -482,7 +482,7 @@ function cmdConvert(a: Args) {
   writeOut(str(a.out), r.source);
 }
 
-/** `from git|tree|sql|class|data|deps`: yuhwa source from the real thing, or the picture when -o names one */
+/** `from git|files|sql|class|data|deps`: yuhwa source from the real thing, or the picture when -o names one */
 function cmdFrom(a: Args) {
   const r = runFrom(a, readInput);
   const name = `<from ${a._[1]}>`;

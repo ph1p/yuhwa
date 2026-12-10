@@ -5,7 +5,7 @@
 ((line . (identifier) @context . [(identifier) (string)] @name) @item
   (#any-of? @context
     "group" "theme" "def"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"))
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "files"))
 
 ; export group api { / export theme brand / export def card(title) {
 ((line . (identifier) @context @_export . (identifier) @context @_kw . (identifier) @name) @item
@@ -16,4 +16,4 @@
 ((line . (identifier) @name . "{") @item
   (#any-of? @name
     "layout"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"))
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "files"))

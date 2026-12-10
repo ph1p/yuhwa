@@ -1,5 +1,5 @@
 /**
- * A list of file paths → a yuhwa `treeview` panel.
+ * A list of file paths → a yuhwa `files` panel.
  *
  * The paths are what `git ls-files` or a folder walk prints. `git status
  * --porcelain` output marks changed files, sizes add a column, and `depth`
@@ -74,7 +74,7 @@ export function formatSize(bytes: number): string {
 
 const count = (e: Entry): number => [...e.children.values()].reduce((n, c) => n + (c.folder ? count(c) : 1), 0);
 
-/** a name the treeview reads back as written: no note, prop list or bullet in it */
+/** a name the files panel reads back as written: no note, prop list or bullet in it */
 const safeName = (name: string) =>
   /(?::\s|\s#|\s\[.*\]$|^[-*]\s|^[│├└|`])/.test(name) ? name.replace(/\s+/g, '_') : name;
 
@@ -135,7 +135,7 @@ export function fromFiles(paths: string[], opts: FilesOptions = {}): ConvertResu
     }
   };
   walk(root, 0);
-  const source = [`treeview files ${q(opts.title ?? 'files')} {`, '  sort: folders', '', ...body, '}', ''].join('\n');
+  const source = [`files repo ${q(opts.title ?? 'files')} {`, '  sort: folders', '', ...body, '}', ''].join('\n');
   const warnings = root.children.size ? [] : [{ line: 1, message: 'no files to draw' }];
   return { source, warnings };
 }

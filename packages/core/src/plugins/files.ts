@@ -1,7 +1,9 @@
 /**
  * File trees and other outlines as a panel:
  *
- *   treeview repo "my-app" [icons: color, sort: folders] {
+ *   files repo "my-app" {
+ *     icons: color
+ *     sort: folders
  *     match *.test.ts [icon: test, dim]
  *     src/
  *       index.ts: entry point
@@ -15,7 +17,7 @@
  *
  * Indentation is the tree, and there may be several top-level entries.
  * `- ` / `* ` bullets are optional, and so are the `├──`, `│` and `|--`
- * prefixes `tree` prints, so its output pastes as is. An entry is a folder
+ * prefixes the `tree` command prints, so its output pastes as is. An entry is a folder
  * when it has children, ends in `/` or says `[folder]`. A `...` / `…` entry
  * stands for "more files".
  *
@@ -40,26 +42,26 @@
  * The panel's `edge-color` and `edge-width` draw the guide lines, and
  * `radius` also rounds the highlight.
  */
-import { treeText } from './treeview/text.ts';
+import { filesText } from './files/text.ts';
 import type { YuhwaPlugin, PanelKind } from '../plugin.ts';
-import { isFolder, parseTreeview, readStatus, STATUSES, TREE_ICONS, type TreeEntry, walk } from './treeview/parse.ts';
-import { COUNTS, entryParts, ICONS, LINES, MARKS, measureTreeview, renderTreeview, SORTS } from './treeview/render.ts';
-import { editTreeview, ENTRY_FIELDS } from './treeview/edit.ts';
+import { isFolder, parseFiles, readStatus, STATUSES, TREE_ICONS, type TreeEntry, walk } from './files/parse.ts';
+import { COUNTS, entryParts, ICONS, LINES, MARKS, measureFiles, renderFiles, SORTS } from './files/render.ts';
+import { editFiles, ENTRY_FIELDS } from './files/edit.ts';
 
-export { compileGlob, type Glob } from './treeview/glob.ts';
-export type { TreeEntry } from './treeview/parse.ts';
+export { compileGlob, type Glob } from './files/glob.ts';
+export type { TreeEntry } from './files/parse.ts';
 
-export const treeviewKind: PanelKind<TreeEntry[]> = {
-  name: 'treeview',
-  aliases: { tree: '', filetree: '' },
+export const filesKind: PanelKind<TreeEntry[]> = {
+  name: 'files',
+  aliases: { treeview: '', filetree: '' },
   guide:
-    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of `tree` output are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` adds a note; quote a name that holds `: `. Trailing props: a colour, `icon: ' +
+    'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of the `tree` command are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` adds a note; quote a name that holds `: `. Trailing props: a colour, `icon: ' +
     TREE_ICONS.join('|') +
     '|<emoji>`, `badge: text`, `size: text`, `collapsed`, `highlight`, `dim`, `' +
     STATUSES.join('|') +
     '`. `match <glob> [props]` gives every matching entry those props (`*`, `**`, `?`, `{a,b}`; a trailing `/` matches folders only).',
   syntax:
-    'treeview id "Title" [icons: color] { match *.test.ts [dim]\\n  src/\\n  index.ts: entry\\n  util.ts [modified] }',
+    'files id "Title" { icons: color\\n  match *.test.ts [dim]\\n  src/\\n  index.ts: entry\\n  util.ts [modified] }',
   options: {
     icons: [...ICONS],
     lines: [...LINES],
@@ -107,9 +109,9 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
     'strike-color': 'the line through deleted entries',
     'strike-width': 'how thick the line through deleted entries is',
   },
-  parse: parseTreeview,
-  measure: measureTreeview,
-  render: renderTreeview,
+  parse: parseFiles,
+  measure: measureFiles,
+  render: renderFiles,
   parts(roots) {
     const all = walk(roots);
     return entryParts(all).map((id, i) => {
@@ -139,12 +141,12 @@ export const treeviewKind: PanelKind<TreeEntry[]> = {
       };
     });
   },
-  editPart: editTreeview,
+  editPart: editFiles,
   adds: 'entry',
-  text: treeText,
+  text: filesText,
 };
 
-export const treeview: YuhwaPlugin = {
-  name: 'treeview',
-  panels: [treeviewKind],
+export const files: YuhwaPlugin = {
+  name: 'files',
+  panels: [filesKind],
 };

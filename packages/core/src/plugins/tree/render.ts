@@ -1,5 +1,5 @@
 /**
- * Org chart geometry and drawing. The tree is laid out along two abstract
+ * Tree geometry and drawing. The tree is laid out along two abstract
  * axes, `u` across siblings and `v` down the levels, then mapped to x/y by
  * the direction: `down` keeps them, `right` swaps them.
  */
@@ -7,23 +7,23 @@ import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, tspans } from '../../plugin.ts';
 import { chipColors, ellipsize, maxOf } from '../shared.ts';
 import { type Drop, droppedAt, dropOf } from './drop.ts';
-import { initials, type Org, type Person } from './parse.ts';
+import { initials, type Tree, type TreeItem } from './parse.ts';
 
 /** a card, placed: its centre in u/v */
 export interface Card {
-  p: Person;
+  p: TreeItem;
   u: number;
   v: number;
 }
 
-/** how the reports of one manager are drawn */
+/** how the children of one parent are drawn */
 interface Group {
-  boss: Person;
-  /** reports in the level below, joined by a bus */
-  row: Person[];
-  /** leaf reports stacked under the manager on a side rail */
-  stack: Person[];
-  assistants: Person[];
+  parent: TreeItem;
+  /** children in the level below, joined by a bus */
+  row: TreeItem[];
+  /** leaf children stacked under the parent on a side rail */
+  stack: TreeItem[];
+  asides: TreeItem[];
 }
 
 export interface Geometry {
@@ -35,10 +35,10 @@ export interface Geometry {
   cw: number;
   ch: number;
   name: string[];
-  role: string[];
-  cards: Map<Person, Card>;
+  sub: string[];
+  cards: Map<TreeItem, Card>;
   groups: Group[];
-  /** how far the stack rail sits in from the manager's edge */
+  /** how far the stack rail sits in from the parent's edge */
   inset: number;
   w: number;
   h: number;
@@ -53,21 +53,21 @@ interface Ext {
 
 const MAX_CARD = 20;
 
-export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function geometry(
-  org: Org,
+export const geometry: (tree: Tree, ctx: PanelCtx) => Geometry = perPass(function geometry(
+  tree: Tree,
   ctx: PanelCtx,
 ): Geometry {
   const { measure, theme } = ctx;
   const mono = theme.mono;
   const fs = ctx.fs * 0.85;
   const nfs = fs;
-  const rfs = fs * 0.85;
+  const subFs = fs * 0.85;
   const pad = fs * 0.75;
-  const av = org.avatars ? fs * 2.3 : 0;
-  const avGap = org.avatars ? fs * 0.6 : 0;
+  const av = tree.avatars ? fs * 2.3 : 0;
+  const avGap = tree.avatars ? fs * 0.6 : 0;
   const maxText = fs * MAX_CARD - pad * 2 - av - avGap;
   const nameW = (s: string) => segsW(parseInline(s), nfs, mono, measure, 700);
-  const roleW = (s: string) => segsW(parseInline(s), rfs, mono, measure);
+  const subW = (s: string) => segsW(parseInline(s), subFs, mono, measure);
   /** `s` cut to fit the card, and its width */
   const fit = (s: string, w: (s: string) => number): [string, number] => {
     const full = w(s);
@@ -78,69 +78,69 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
     return [cut, w(cut)];
   };
   const name: string[] = [];
-  const role: string[] = [];
+  const sub: string[] = [];
   let textW = fs * 5;
-  for (const p of org.all) {
+  for (const p of tree.all) {
     const [n, nw] = fit(p.name, nameW);
-    const [r, rw] = p.role ? fit(p.role, roleW) : ['', 0];
+    const [subText, subWidth] = p.sub ? fit(p.sub, subW) : ['', 0];
     name.push(n);
-    role.push(r);
-    textW = Math.max(textW, nw, rw);
+    sub.push(subText);
+    textW = Math.max(textW, nw, subWidth);
   }
   // a little slack, so fonts that render wider than the measure still fit
   const cw = pad * 2 + av + avGap + textW + fs * 0.4;
-  const hasRole = org.all.some((p) => p.role);
-  const ch = Math.max(av, nfs * 1.3 + (hasRole ? rfs * 1.4 : 0)) + pad * 2;
-  const right = org.direction === 'right';
+  const hasSub = tree.all.some((p) => p.sub);
+  const ch = Math.max(av, nfs * 1.3 + (hasSub ? subFs * 1.4 : 0)) + pad * 2;
+  const right = tree.direction === 'right';
   const [bu, bv] = right ? [ch, cw] : [cw, ch];
-  // gaps between siblings, between levels, and from the stem to an assistant
+  // gaps between siblings, between levels, and from the stem to an aside
   const sg = right ? fs * 0.8 : fs * 1.2;
   const lg = fs * 2.6;
   const ag = fs * 1.2;
   const inset = Math.min(bu / 2, fs * 1.4);
   const step = bv + sg * 0.6;
-  /** the depth of a stack of `n` leaf reports, from the band above it */
+  /** the depth of a stack of `n` leaf children, from the band above it */
   const stackH = (n: number) => (n ? lg * 0.6 + n * step - sg * 0.6 : 0);
 
   const groups: Group[] = [];
-  const groupOf = new Map<Person, Group>();
-  for (const p of org.all) {
+  const groupOf = new Map<TreeItem, Group>();
+  for (const p of tree.all) {
     if (!p.children.length) {
       continue;
     }
-    const assistants = p.children.filter((c) => c.assistant);
-    const reports = p.children.filter((c) => !c.assistant);
-    // left to right, reports already run down a column: only a top-down tree stacks them
-    const stacked = !right && reports.length > org.wrap && reports.every((c) => !c.children.length);
+    const asides = p.children.filter((c) => c.aside);
+    const children = p.children.filter((c) => !c.aside);
+    // left to right, children already run down a column: only a top-down tree stacks them
+    const stacked = !right && children.length > tree.wrap && children.every((c) => !c.children.length);
     const g: Group = {
-      boss: p,
-      row: stacked ? [] : reports,
-      stack: stacked ? reports : [],
-      assistants,
+      parent: p,
+      row: stacked ? [] : children,
+      stack: stacked ? children : [],
+      asides,
     };
     groups.push(g);
     groupOf.set(p, g);
   }
-  /** the depth of the assistant band under a manager */
+  /** the depth of the aside band under a parent */
   const band = (g: Group | undefined) => {
-    const rows = Math.ceil((g?.assistants.length ?? 0) / 2);
+    const rows = Math.ceil((g?.asides.length ?? 0) / 2);
     return rows ? lg * 0.5 + rows * bv + (rows - 1) * sg * 0.6 : 0;
   };
 
-  // pass 1: extents of every subtree, children relative to their manager
-  const rel = new Map<Person, number>();
-  const ext = new Map<Person, Ext>();
-  // org.all is in reading order, a manager before its reports: walk it backwards
-  for (const p of [...org.all].reverse()) {
+  // pass 1: extents of every subtree, children relative to their parent
+  const rel = new Map<TreeItem, number>();
+  const ext = new Map<TreeItem, Ext>();
+  // tree.all is in reading order, a parent before its children: walk it backwards
+  for (const p of [...tree.all].reverse()) {
     const g = groupOf.get(p);
     let l = bu / 2;
     let r = bu / 2;
     let h = bv;
     if (g) {
       const b = band(g);
-      if (g.assistants.length) {
+      if (g.asides.length) {
         r = Math.max(r, ag + bu);
-        if (g.assistants.length > 1) {
+        if (g.asides.length > 1) {
           l = Math.max(l, ag + bu);
         }
       }
@@ -176,15 +176,15 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
   }
 
   // pass 2: place the cards
-  const cards = new Map<Person, Card>();
-  const place = (p: Person, u: number, top: number) => {
+  const cards = new Map<TreeItem, Card>();
+  const place = (p: TreeItem, u: number, top: number) => {
     cards.set(p, { p, u, v: top + bv / 2 });
     const g = groupOf.get(p);
     if (!g) {
       return;
     }
     const below = top + bv;
-    g.assistants.forEach((a, k) => {
+    g.asides.forEach((a, k) => {
       const side = k % 2 ? -1 : 1;
       const rowK = Math.floor(k / 2);
       cards.set(a, {
@@ -204,7 +204,7 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
   };
   let at = 0;
   let H0 = 0;
-  org.roots.forEach((root, k) => {
+  tree.roots.forEach((root, k) => {
     const e = ext.get(root)!;
     if (k) {
       at += sg * 2;
@@ -226,7 +226,7 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
     c.v = bv / 2 + (c.v - bv / 2) * sv;
     minU = Math.min(minU, c.u - bu / 2);
   }
-  // an assistant on the left of a lone root can reach past zero
+  // an aside on the left of a lone root can reach past zero
   let W = 0;
   let H = 0;
   for (const c of cards.values()) {
@@ -235,22 +235,22 @@ export const geometry: (org: Org, ctx: PanelCtx) => Geometry = perPass(function 
     H = Math.max(H, c.v + bv / 2);
   }
   const [w, h] = right ? [H, W] : [W, H];
-  return { fs, bu, bv, cw, ch, name, role, cards, groups, inset, w: Math.max(w, cw), h: Math.max(h, ch) };
+  return { fs, bu, bv, cw, ch, name, sub, cards, groups, inset, w: Math.max(w, cw), h: Math.max(h, ch) };
 });
 
-/** a person's card colours: its own colour, else the theme's node colours */
-function colors(p: Person, T: Theme) {
+/** an item's card colours: its own colour, else the theme's node colours */
+function colors(p: TreeItem, T: Theme) {
   const avatar = p.tone
     ? (ramp(p.tone, T.dark ? 600 : 200) ?? inkColor(p.tone, T, T.accent))
     : (ramp('slate', T.dark ? 700 : 200) ?? T.group.fill);
   return { ...chipColors(p.tone, T), avatar };
 }
 
-export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
+export function renderTree(tree: Tree, box: Box, ctx: PanelCtx): string {
   const T = ctx.theme;
-  const G = geometry(org, ctx);
+  const G = geometry(tree, ctx);
   const { fs, bu, bv, cw, ch, cards } = G;
-  const right = org.direction === 'right';
+  const right = tree.direction === 'right';
   /** u/v to x/y inside the panel */
   const xy = (u: number, v: number) => (right ? `${f(v)},${f(u)}` : `${f(u)},${f(v)}`);
   const line = T.edge.stroke;
@@ -259,10 +259,10 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
   // connectors first, under the cards
   const d: string[] = [];
   for (const g of G.groups) {
-    const m = cards.get(g.boss)!;
+    const m = cards.get(g.parent)!;
     const bottom = m.v + bv / 2;
     let stemEnd = bottom;
-    for (const a of g.assistants) {
+    for (const a of g.asides) {
       const c = cards.get(a)!;
       const edge = c.u > m.u ? c.u - bu / 2 : c.u + bu / 2;
       d.push(`M${xy(m.u, c.v)}L${xy(edge, c.v)}`);
@@ -281,7 +281,7 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
       const kids = g.row.map((c) => cards.get(c)!);
       const top = kids[0].v - bv / 2;
       let above = bottom;
-      for (const a of [...g.assistants, ...g.stack]) {
+      for (const a of [...g.asides, ...g.stack]) {
         above = Math.max(above, cards.get(a)!.v + bv / 2);
       }
       const bus = (above + top) / 2;
@@ -299,8 +299,8 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
         d.push(`M${xy(k.u, bus)}L${xy(k.u, top)}`);
       }
     }
-    if (g.assistants.length || g.row.length) {
-      // the stem also runs past a stack's rail when the manager has assistants or a row below
+    if (g.asides.length || g.row.length) {
+      // the stem also runs past a stack's rail when the parent has asides or a row below
       d.push(`M${xy(m.u, bottom)}L${xy(m.u, stemEnd)}`);
     }
   }
@@ -312,19 +312,19 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
 
   const rx = Math.min(T.radius, ch / 3);
   const pad = fs * 0.75;
-  const av = org.avatars ? fs * 2.3 : 0;
-  const avGap = org.avatars ? fs * 0.6 : 0;
-  const rfs = fs * 0.85;
+  const av = tree.avatars ? fs * 2.3 : 0;
+  const avGap = tree.avatars ? fs * 0.6 : 0;
+  const subFs = fs * 0.85;
   // a card being dragged (its offset in ctx.offsets) previews where it lands
-  const drags = new Map<Person, Drop>();
-  for (const p of org.all) {
+  const drags = new Map<TreeItem, Drop>();
+  for (const p of tree.all) {
     const o = ctx.offsets[p.id];
-    const to = o && dropOf(org, G, p, o);
+    const to = o && dropOf(tree, G, p, o);
     if (to) {
       drags.set(p, to);
     }
   }
-  org.all.forEach((p, k) => {
+  tree.all.forEach((p, k) => {
     const c = cards.get(p);
     if (!c) {
       return;
@@ -339,7 +339,7 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
       `<rect x="${f(x)}" y="${f(y)}" width="${f(cw)}" height="${f(ch)}" rx="${f(rx)}" fill="${col.fill}" stroke="${col.stroke}" stroke-width="${f(T.strokeWidth || 1.5)}"${p.dashed ? ' stroke-dasharray="5 3"' : ''}/>`,
     ];
     let tx = x + pad;
-    if (org.avatars) {
+    if (tree.avatars) {
       const r = av / 2;
       parts.push(
         `<circle cx="${f(tx + r)}" cy="${f(cy)}" r="${f(r)}" fill="${col.avatar}"${p.dashed ? ` stroke="${col.stroke}" stroke-dasharray="3 2"` : ''}/>`,
@@ -347,21 +347,21 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
       );
       tx += av + avGap;
     }
-    const role = G.role[k];
-    const ny = role ? cy - rfs * 0.7 : cy;
+    const sub = G.sub[k];
+    const ny = sub ? cy - subFs * 0.7 : cy;
     parts.push(
       `<text x="${f(tx)}" y="${f(ny)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(G.name[k]), ink, T)}</text>`,
     );
-    if (role) {
+    if (sub) {
       parts.push(
-        `<text x="${f(tx)}" y="${f(cy + fs * 0.75)}" dominant-baseline="central" font-size="${f(rfs)}" xml:space="preserve">${tspans(parseInline(role), { ...ink, text: T.node.sub }, T)}</text>`,
+        `<text x="${f(tx)}" y="${f(cy + fs * 0.75)}" dominant-baseline="central" font-size="${f(subFs)}" xml:space="preserve">${tspans(parseInline(sub), { ...ink, text: T.node.sub }, T)}</text>`,
       );
     }
     parts.push('</g>');
     out.push(parts.join(''));
   });
   for (const [p, to] of drags) {
-    out.push(preview(org, G, p, to, ctx.offsets[p.id], T, rx));
+    out.push(preview(tree, G, p, to, ctx.offsets[p.id], T, rx));
   }
   out.push('</g>');
   return out.join('');
@@ -373,20 +373,20 @@ export function renderOrgchart(org: Org, box: Box, ctx: PanelCtx): string {
  * Only a drop that changes something gets one, so an offset left in the
  * layout that lands nowhere draws nothing.
  */
-function preview(org: Org, G: Geometry, p: Person, to: Drop, offset: Point, T: Theme, rx: number): string {
+function preview(tree: Tree, G: Geometry, p: TreeItem, to: Drop, offset: Point, T: Theme, rx: number): string {
   const { bu, bv, cw, ch, fs } = G;
-  const right = org.direction === 'right';
+  const right = tree.direction === 'right';
   const xy = (u: number, v: number) => (right ? [v, u] : [u, v]);
   const accent = T.accent;
   const out: string[] = ['<g data-preview="drop" pointer-events="none">'];
-  const ring = (q: Person, dashed: boolean) => {
+  const ring = (q: TreeItem, dashed: boolean) => {
     const c = G.cards.get(q)!;
     const [cx, cy] = xy(c.u, c.v);
     const pad = fs * 0.25;
     return `<rect x="${f(cx - cw / 2 - pad)}" y="${f(cy - ch / 2 - pad)}" width="${f(cw + pad * 2)}" height="${f(ch + pad * 2)}" rx="${f(rx + pad)}" fill="none" stroke="${accent}" stroke-width="2.5"${dashed ? ' stroke-dasharray="6 4"' : ''}/>`;
   };
-  if (to.type === 'boss') {
-    out.push(ring(to.boss, false));
+  if (to.type === 'parent') {
+    out.push(ring(to.parent, false));
   } else if (to.swap) {
     out.push(ring(to.swap, true));
   } else {
@@ -400,30 +400,30 @@ function preview(org: Org, G: Geometry, p: Person, to: Drop, offset: Point, T: T
       `<path d="M${f(a[0])},${f(a[1])}L${f(b[0])},${f(b[1])}" stroke="${accent}" stroke-width="3" stroke-linecap="round"/>`,
     );
   }
-  const at = droppedAt(org, G, p, offset);
+  const at = droppedAt(tree, G, p, offset);
   const [gx, gy] = xy(at.u, at.v);
   out.push(
     `<rect x="${f(gx - cw / 2)}" y="${f(gy - ch / 2)}" width="${f(cw)}" height="${f(ch)}" rx="${f(rx)}" fill="${accent}" fill-opacity="0.12" stroke="${accent}" stroke-width="1.5" stroke-dasharray="5 3"/>`,
-    `<text x="${f(gx)}" y="${f(gy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" font-weight="700" fill="${accent}">${esc(G.name[org.all.indexOf(p)])}</text>`,
+    `<text x="${f(gx)}" y="${f(gy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" font-weight="700" fill="${accent}">${esc(G.name[tree.all.indexOf(p)])}</text>`,
     '</g>',
   );
   return out.join('');
 }
 
-/** the org chart as an indented outline, for text output */
-export function orgText(org: Org, opts: { ascii: boolean }): string[] {
+/** the tree as an indented outline, for text output */
+export function treeText(tree: Tree, opts: { ascii: boolean }): string[] {
   const [branch, last, pipe] = opts.ascii ? ['|-- ', '`-- ', '|   '] : ['├── ', '└── ', '│   '];
   const rows: string[] = [];
-  const label = (p: Person) =>
-    p.name + (p.role ? ` (${p.role})` : '') + (p.assistant ? ' [assistant]' : '') + (p.dashed ? ' [open]' : '');
-  const walk = (list: Person[], lead: string) => {
+  const label = (p: TreeItem) =>
+    p.name + (p.sub ? ` (${p.sub})` : '') + (p.aside ? ' [aside]' : '') + (p.dashed ? ' [open]' : '');
+  const walk = (list: TreeItem[], lead: string) => {
     list.forEach((p, i) => {
       const end = i === list.length - 1;
       rows.push(lead + (end ? last : branch) + label(p));
       walk(p.children, lead + (end ? '    ' : pipe));
     });
   };
-  for (const root of org.roots) {
+  for (const root of tree.roots) {
     rows.push(label(root));
     walk(root.children, '');
   }

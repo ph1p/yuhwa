@@ -130,7 +130,7 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 box-drawing characters instead: for a terminal, a commit message or a code
 comment. `--ascii` uses plain ASCII only. Nodes, groups, edges, labels and
 arrowheads carry over. The text renderer omits colours, icons and shapes.
-Sequence, tree view, timing, user journey, org chart and canvas panels have
+Sequence, files panel, timing, user journey, org chart and canvas panels have
 text forms. Other panels leave a `[kind id: no text form]` line.
 
 ```sh
@@ -284,7 +284,7 @@ diagram, a SQL schema or a git log into yuhwa source.
 
 ```sh
 yuhwa from git [dir] [revs...] [--max 40] [--since date] [--main name] [--all] [--activity]
-yuhwa from tree [dir] [--depth 3|all] [--sizes] [--no-git]
+yuhwa from files [dir] [--depth 3|all] [--sizes] [--no-git]
 yuhwa from sql <file|->
 yuhwa from class [paths...] [--exported] [--no-assoc]
 yuhwa from data <file|-> [--as kind] [--type t] [--col role=Column]

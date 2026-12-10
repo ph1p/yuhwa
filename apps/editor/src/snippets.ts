@@ -241,7 +241,7 @@ export const SNIPPETS: Snippet[] = [
     label: 'File tree',
     group: 'Panels',
     id: 'files',
-    text: `treeview {id} "my-app" {
+    text: `files {id} "my-app" {
   sort: folders
   chevrons: true
   compact: true
@@ -449,12 +449,26 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'org',
     text: `orgchart {id} "Engineering" {
-  Ada Lovelace [role: CEO]
-    Grace Hopper [role: CTO, #3b82f6]
-      Linus [role: Platform lead]
-      Margaret [role: Apollo lead]
-    Alan [role: Assistant, assistant]
-    Barbara [role: CFO]
+  Ada Lovelace [sub: CEO]
+    Grace Hopper [sub: CTO, #3b82f6]
+      Linus [sub: Platform lead]
+      Margaret [sub: Apollo lead]
+    Alan [sub: Chief of staff, aside]
+    Barbara [sub: CFO]
+}`,
+  },
+  {
+    label: 'Tree',
+    group: 'Panels',
+    id: 'tree',
+    text: `tree {id} "Animals" {
+  Animals
+    Mammals [sub: warm-blooded]
+      Dog
+      Cat
+    Birds [sub: feathers, #f59e0b]
+      Owl
+    Reptiles [dashed]
 }`,
   },
   {

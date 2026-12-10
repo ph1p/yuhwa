@@ -26,5 +26,5 @@ export {
   gantt,
   quadrant,
   kanban,
-  treeview,
+  files,
 } from './plugins/index.ts';

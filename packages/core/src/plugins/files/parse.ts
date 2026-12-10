@@ -1,4 +1,4 @@
-/** The treeview body: entries, their props and `match` rules, read into a tree. */
+/** The files body: entries, their props and `match` rules, read into a tree. */
 import type { Props } from '../../plugin.ts';
 import { isSafeCss, parseProps, quote, unquote } from '../../plugin.ts';
 import { indentTree } from '../shared.ts';
@@ -124,11 +124,11 @@ export const bare = (text: string): string => text.replace(/\/$/, '');
 function checkProps(props: Props, warn: (msg: string) => void) {
   for (const k of Object.keys(props)) {
     if (!FLAGS.includes(k) && !KEYS.includes(k)) {
-      warn(`treeview: unknown prop "${k}" (use a colour, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
+      warn(`files: unknown prop "${k}" (use a colour, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
     }
   }
   if (props.status && !STATUSES.includes(props.status as Status)) {
-    warn(`treeview: unknown status "${props.status}" (use one of: ${STATUSES.join(', ')})`);
+    warn(`files: unknown status "${props.status}" (use one of: ${STATUSES.join(', ')})`);
   }
   if (props.color && !isSafeCss(props.color)) {
     delete props.color;
@@ -137,7 +137,7 @@ function checkProps(props: Props, warn: (msg: string) => void) {
 
 const MAX_DEPTH = 100;
 
-export function parseTreeview(body: string[], _props: unknown, warn: (i: number, msg: string) => void): TreeEntry[] {
+export function parseFiles(body: string[], _props: unknown, warn: (i: number, msg: string) => void): TreeEntry[] {
   const roots: TreeEntry[] = [];
   const tree = indentTree<TreeEntry>();
   const rules: Rule[] = [];
@@ -217,7 +217,7 @@ export function parseTreeview(body: string[], _props: unknown, warn: (i: number,
     // the tree is walked recursively: past MAX_DEPTH an entry stays at the deepest level
     if (tree.depth >= MAX_DEPTH) {
       if (!tooDeep) {
-        warn(i, `treeview: entries nest at most ${MAX_DEPTH} levels deep`);
+        warn(i, `files: entries nest at most ${MAX_DEPTH} levels deep`);
       }
       tooDeep = true;
       parent = tree.cut(MAX_DEPTH - 1);
@@ -269,7 +269,7 @@ export function parseTreeview(body: string[], _props: unknown, warn: (i: number,
   resolve(roots, '');
   for (const r of rules) {
     if (!r.hits) {
-      warn(r.line, `treeview: "match ${r.glob}" matches no entry`);
+      warn(r.line, `files: "match ${r.glob}" matches no entry`);
     }
   }
   return roots;

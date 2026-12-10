@@ -25,7 +25,7 @@ small, and you can add your own pieces the same way.
 | `gantt`    | `gantt { }` panels, see [Gantt](../diagrams/gantt)                                                  |
 | `quadrant` | `quadrant { }` panels, see [Quadrant](../diagrams/quadrant)                                         |
 | `kanban`   | `kanban { }` panels, see [Kanban](../diagrams/kanban)                                               |
-| `treeview` | `treeview { }` panels, see [Treeview](../diagrams/treeview)                                         |
+| `files`    | `files { }` panels, see [Files](../diagrams/files)                                                  |
 
 ## Charts
 

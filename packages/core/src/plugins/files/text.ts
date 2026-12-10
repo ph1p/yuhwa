@@ -1,9 +1,9 @@
-/** A treeview panel as `tree`-style text: `├──` branches, notes and sizes in columns. */
+/** A files panel as `tree`-style text: `├──` branches, notes and sizes in columns. */
 import { type TreeEntry, isFolder } from './parse.ts';
 
 const STATUS_MARK: Record<string, string> = { added: '+', modified: '~', deleted: '-', renamed: '>' };
 
-export function treeText(entries: TreeEntry[], opts: { ascii: boolean }): string[] {
+export function filesText(entries: TreeEntry[], opts: { ascii: boolean }): string[] {
   const [branch, last, pipe] = opts.ascii ? ['|-- ', '`-- ', '|   '] : ['├── ', '└── ', '│   '];
   const rows: { name: string; note: string }[] = [];
   const walk = (list: TreeEntry[], lead: string, top: boolean) => {

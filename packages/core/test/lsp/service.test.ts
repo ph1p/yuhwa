@@ -293,9 +293,9 @@ test('theme definitions: keys, values and custom names', () => {
 
 test('typed panel options complete by type', () => {
   const done = (src: string) => labels(svc().completion(`${src}] {\n}`, { line: 0, character: src.length })).sort();
-  assert.ok(done('treeview t [folder-color: ').includes('teal'));
-  assert.deepEqual(done('treeview t [chevrons: '), ['false', 'true']);
-  assert.deepEqual(done('treeview t [depth: '), []);
+  assert.ok(done('files t [folder-color: ').includes('teal'));
+  assert.deepEqual(done('files t [chevrons: '), ['false', 'true']);
+  assert.deepEqual(done('files t [depth: '), []);
 });
 
 test('completes style span keys and values inside label text', () => {
@@ -466,7 +466,7 @@ test('hover explains panel options and the frame size', () => {
     const position = { line: before.length - 1, character: before.at(-1)!.length };
     return (s.hover(text, position)?.contents as { value: string } | undefined)?.value;
   };
-  const src = 'treeview t {\n  marks: dot\n  width: 400\n  a\n}\n';
+  const src = 'files t {\n  marks: dot\n  width: 400\n  a\n}\n';
   assert.match(at(src, 'marks')!, /git status column/);
   assert.match(at(src, 'marks')!, /letter/);
   assert.match(at(src, 'width')!, /smallest width of the panel's frame/);

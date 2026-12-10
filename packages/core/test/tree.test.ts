@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { orgchart, orgchartKind } from '../src/plugins/orgchart.ts';
-import { initials } from '../src/plugins/orgchart/parse.ts';
-import { geometry } from '../src/plugins/orgchart/render.ts';
+import { tree, orgchartKind } from '../src/plugins/tree.ts';
+import { initials } from '../src/plugins/tree/parse.ts';
+import { geometry } from '../src/plugins/tree/render.ts';
 import { getTheme } from '../src/core/theme.ts';
 import { approxMeasure } from '../src/core/measure.ts';
 
-use(orgchart);
+use(tree);
 
 const data = (src: string) => parse(src).panels[0].data as any;
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
@@ -22,21 +22,21 @@ const bodyOf = (src: string) => {
 const quiet = () => {};
 
 const SRC = `orgchart eng "Engineering" {
-  Ada Lovelace [role: CEO]
-    Grace Hopper [role: CTO, blue]
-      Linus [role: Platform lead]
+  Ada Lovelace [sub: CEO]
+    Grace Hopper [sub: CTO, blue]
+      Linus [sub: Platform lead]
         Ken
         Dennis
-      Margaret [role: Apollo lead]
-    Alan [role: Assistant, assistant]
-    Barbara [role: CFO]
+      Margaret [sub: Apollo lead]
+    Alan [sub: Assistant, aside]
+    Barbara [sub: CFO]
 }
 `;
 
 test('orgchart: reads people, reports, roles, colours and flags', () => {
   const org = data(SRC);
   assert.deepEqual(
-    org.all.map((p: any) => [p.id, p.depth, p.role ?? null]),
+    org.all.map((p: any) => [p.id, p.depth, p.sub ?? null]),
     [
       ['ada-lovelace', 0, 'CEO'],
       ['grace-hopper', 1, 'CTO'],
@@ -51,7 +51,7 @@ test('orgchart: reads people, reports, roles, colours and flags', () => {
   assert.equal(org.roots.length, 1);
   assert.equal(org.roots[0].children.length, 3);
   assert.equal(org.all[1].tone, 'blue');
-  assert.equal(org.all[6].assistant, true);
+  assert.equal(org.all[6].aside, true);
   assert.equal(org.wrap, 4);
   assert.equal(org.direction, 'down');
   assert.equal(org.avatars, true);
@@ -63,14 +63,14 @@ test('orgchart: bullets, quoted names, dashed cards and a forest', () => {
   avatars: hide
   wrap: 2
   direction: right
-  - "Open role [TBD]" [dashed, role: "Head of Sales, EMEA"]
+  - "Open sub [TBD]" [dashed, sub: "Head of Sales, EMEA"]
     - Sam
   Board
 }
 `);
   assert.equal(org.roots.length, 2);
-  assert.equal(org.all[0].name, 'Open role [TBD]');
-  assert.equal(org.all[0].role, 'Head of Sales, EMEA');
+  assert.equal(org.all[0].name, 'Open sub [TBD]');
+  assert.equal(org.all[0].sub, 'Head of Sales, EMEA');
   assert.equal(org.all[0].dashed, true);
   assert.equal(org.all[1].depth, 1);
   assert.equal(org.avatars, false);
@@ -81,18 +81,18 @@ test('orgchart: bullets, quoted names, dashed cards and a forest', () => {
 test('orgchart: warns on inconsistent indentation and odd props', () => {
   const w = warnings(`orgchart o {
   wrap: zero
-  Boss [assistant]
+  Boss [aside]
       Deep
     Middle
   Other [mood: happy]
-    Helper [assistant]
+    Helper [aside]
       Sub
 }
 `);
-  assert.ok(w.some((m) => m.includes('"Boss" is an assistant without a manager')));
+  assert.ok(w.some((m) => m.includes('"Boss" is an aside without a parent')));
   assert.ok(w.some((m) => m.includes('"Middle" is indented inconsistently')));
   assert.ok(w.some((m) => m.includes('unknown prop "mood"')));
-  assert.ok(w.some((m) => m.includes('the assistant "Helper" has reports')));
+  assert.ok(w.some((m) => m.includes('the aside "Helper" has children')));
   assert.ok(w.some((m) => m.includes('wrap takes a whole number')));
   // an inconsistent line still reports to the closest manager above it
   const org = data('orgchart o {\n  A\n      B\n    C\n}\n');
@@ -109,7 +109,7 @@ test('orgchart: initials', () => {
   assert.equal(initials('**Ken**'), 'K');
 });
 
-test('orgchart: assistants sit beside the stem, between the manager and its reports', () => {
+test('orgchart: asides sit beside the stem, between the manager and its reports', () => {
   const org = orgchartKind.parse(bodyOf(SRC), {}, quiet);
   const g = geometry(org, ctxOf());
   const card = (id: string) => g.cards.get(org.all.find((p) => p.id === id)!)!;
@@ -183,25 +183,25 @@ test('orgchart: parts and editPart', () => {
   const org = orgchartKind.parse(body, {}, quiet);
   const parts = orgchartKind.parts!(org);
   assert.equal(parts.length, 8);
-  assert.deepEqual(parts[1].values, { text: 'Grace Hopper', role: 'CTO', assistant: '', dashed: '' });
+  assert.deepEqual(parts[1].values, { text: 'Grace Hopper', sub: 'CTO', aside: '', dashed: '' });
   const edit = (e: any) => orgchartKind.editPart!(body, e, org);
 
-  let r = edit({ op: 'set', id: 'linus', key: 'role', value: 'Kernel, lead' })!;
-  assert.equal(r.body[2], '      Linus [role: "Kernel, lead"]');
+  let r = edit({ op: 'set', id: 'linus', key: 'sub', value: 'Kernel, lead' })!;
+  assert.equal(r.body[2], '      Linus [sub: "Kernel, lead"]');
   r = edit({ op: 'set', id: 'ken', key: 'text', value: 'Ken Thompson' })!;
   assert.equal(r.body[3], '        Ken Thompson');
   assert.equal(r.id, 'ken-thompson');
   r = edit({ op: 'set', id: 'ken', key: 'color', value: 'teal' })!;
   assert.equal(r.body[3], '        Ken [teal]');
   r = edit({ op: 'set', id: 'barbara', key: 'dashed', value: 'true' })!;
-  assert.equal(r.body[7], '    Barbara [role: CFO, dashed]');
+  assert.equal(r.body[7], '    Barbara [sub: CFO, dashed]');
   r = edit({ op: 'set', id: 'grace-hopper', key: 'color', value: null })!;
-  assert.equal(r.body[1], '    Grace Hopper [role: CTO]');
+  assert.equal(r.body[1], '    Grace Hopper [sub: CTO]');
   // refused: an empty name and a flag value here; an unknown key and a line break in core
   assert.equal(edit({ op: 'set', id: 'ken', key: 'text', value: '' }), null);
   assert.equal(edit({ op: 'set', id: 'ken', key: 'dashed', value: 'yes' }), null);
   assert.equal(editPart(SRC, 'eng', { op: 'set', id: 'ken', key: 'mood', value: 'x' }).source, SRC);
-  assert.equal(editPart(SRC, 'eng', { op: 'set', id: 'ken', key: 'role', value: 'a\nb' }).source, SRC);
+  assert.equal(editPart(SRC, 'eng', { op: 'set', id: 'ken', key: 'sub', value: 'a\nb' }).source, SRC);
   // a name with brackets is quoted so it reads back
   r = edit({ op: 'set', id: 'ken', key: 'text', value: 'Ken [ops]' })!;
   assert.equal(r.body[3], '        "Ken [ops]"');
@@ -209,8 +209,8 @@ test('orgchart: parts and editPart', () => {
   // moves carry the whole subtree
   r = edit({ op: 'down', id: 'linus' })!;
   assert.deepEqual(r.body.slice(2, 6), [
-    '      Margaret [role: Apollo lead]',
-    '      Linus [role: Platform lead]',
+    '      Margaret [sub: Apollo lead]',
+    '      Linus [sub: Platform lead]',
     '        Ken',
     '        Dennis',
   ]);
@@ -219,17 +219,17 @@ test('orgchart: parts and editPart', () => {
   r = edit({ op: 'remove', id: 'grace-hopper' })!;
   assert.deepEqual(r.body, [body[0], body[6], body[7]]);
   r = edit({ op: 'add', id: 'margaret' })!;
-  assert.equal(r.body[6], '        New person');
+  assert.equal(r.body[6], '        New item');
   assert.equal(orgchartKind.parse(r.body, {}, quiet).all.find((p) => p.id === r.id)!.depth, 3);
   r = edit({ op: 'add', id: 'linus' })!;
-  assert.equal(r.body[5], '        New person');
+  assert.equal(r.body[5], '        New item');
   r = edit({ op: 'add' })!;
-  assert.equal(r.body.at(-1), '  New person');
+  assert.equal(r.body.at(-1), '  New item');
   assert.equal(orgchartKind.parse(r.body, {}, quiet).roots.length, 2);
   // a second new person gets a fresh name
   const more = orgchartKind.parse(r.body, {}, quiet);
   r = orgchartKind.editPart!(r.body, { op: 'add', id: 'ada-lovelace' }, more)!;
-  assert.ok(r.body.includes('    New person 2'));
+  assert.ok(r.body.includes('    New item 2'));
   // first and last offer no move past the end
   const acts = (id: string) => parts.find((p) => p.id === id)!.actions;
   assert.deepEqual(acts('ada-lovelace'), ['remove', 'add']);
@@ -241,7 +241,7 @@ test('orgchart: a new report keeps tab indentation', () => {
   const body = ['Ada', '\tGrace'];
   const org = orgchartKind.parse(body, {}, quiet);
   const r = orgchartKind.editPart!(body, { op: 'add', id: 'grace' }, org)!;
-  assert.equal(r.body[2], '\t\tNew person');
+  assert.equal(r.body[2], '\t\tNew item');
 });
 
 /** the handle of person `id`, and the offset that drops it on the centre of `on` (or a point) */
@@ -267,21 +267,21 @@ test("orgchart: dropping a card on another makes it that person's report", () =>
   assert.ok(d.h.title?.includes('Linus'));
   // Linus and his reports move under Barbara, re-indented one level in from her
   assert.deepEqual(d.onto('barbara'), [
-    '  Ada Lovelace [role: CEO]',
-    '    Grace Hopper [role: CTO, blue]',
-    '      Margaret [role: Apollo lead]',
-    '    Alan [role: Assistant, assistant]',
-    '    Barbara [role: CFO]',
-    '      Linus [role: Platform lead]',
+    '  Ada Lovelace [sub: CEO]',
+    '    Grace Hopper [sub: CTO, blue]',
+    '      Margaret [sub: Apollo lead]',
+    '    Alan [sub: Assistant, aside]',
+    '    Barbara [sub: CFO]',
+    '      Linus [sub: Platform lead]',
     '        Ken',
     '        Dennis',
   ]);
   // up a level: Ken under Ada, after her last report
   assert.deepEqual(dropOf(SRC, 'ken').onto('ada-lovelace')!.slice(3), [
     '        Dennis',
-    '      Margaret [role: Apollo lead]',
-    '    Alan [role: Assistant, assistant]',
-    '    Barbara [role: CFO]',
+    '      Margaret [sub: Apollo lead]',
+    '    Alan [sub: Assistant, aside]',
+    '    Barbara [sub: CFO]',
     '    Ken',
   ]);
   // no move: onto itself, onto anyone under it, into empty space, or back into its own place
@@ -305,42 +305,42 @@ test("orgchart: dropping a card on another makes it that person's report", () =>
   assert.equal(writePanelDrag(nowhere, parse(nowhere), 'o', c.h), src);
 });
 
-test('orgchart: an assistant dropped on a sibling assistant takes its place', () => {
-  const src = 'orgchart o {\n  Boss\n    A1 [assistant]\n    R\n    A2 [assistant]\n    A3 [assistant]\n  Other\n}\n';
+test('orgchart: an aside dropped on a sibling aside takes its place', () => {
+  const src = 'orgchart o {\n  Boss\n    A1 [aside]\n    R\n    A2 [aside]\n    A3 [aside]\n  Other\n}\n';
   // down the list: A1 goes after A2
   assert.deepEqual(dropOf(src, 'a1').onto('a2'), [
     '  Boss',
     '    R',
-    '    A2 [assistant]',
-    '    A1 [assistant]',
-    '    A3 [assistant]',
+    '    A2 [aside]',
+    '    A1 [aside]',
+    '    A3 [aside]',
     '  Other',
   ]);
   // up the list: A3 goes before A1
   assert.deepEqual(dropOf(src, 'a3').onto('a1'), [
     '  Boss',
-    '    A3 [assistant]',
-    '    A1 [assistant]',
+    '    A3 [aside]',
+    '    A1 [aside]',
     '    R',
-    '    A2 [assistant]',
+    '    A2 [aside]',
     '  Other',
   ]);
-  // onto any other card it becomes that person's assistant, keeping [assistant]
+  // onto any other card it becomes that person's aside, keeping [aside]
   assert.deepEqual(dropOf(src, 'a2').onto('other'), [
     '  Boss',
-    '    A1 [assistant]',
+    '    A1 [aside]',
     '    R',
-    '    A3 [assistant]',
+    '    A3 [aside]',
     '  Other',
-    '    A2 [assistant]',
+    '    A2 [aside]',
   ]);
-  // a regular report dropped on an assistant still becomes its report
+  // a regular report dropped on an aside still becomes its report
   assert.deepEqual(dropOf(src, 'r').onto('a1'), [
     '  Boss',
-    '    A1 [assistant]',
+    '    A1 [aside]',
     '      R',
-    '    A2 [assistant]',
-    '    A3 [assistant]',
+    '    A2 [aside]',
+    '    A3 [aside]',
     '  Other',
   ]);
 });
@@ -359,8 +359,8 @@ test('orgchart: a card being dragged previews where it lands', () => {
   const past = d.centre('b').x + d.g.bu * 0.8;
   const slot = svgWith(`  o a by ${past - d.h.x} 0`);
   assert.match(slot, /data-preview="drop"[^]*stroke-linecap="round"/);
-  // an assistant onto a sibling assistant: a dashed ring on the place it takes
-  const pair = 'orgchart o {\n  Boss\n    X [assistant]\n    Y [assistant]\n}\n';
+  // an aside onto a sibling aside: a dashed ring on the place it takes
+  const pair = 'orgchart o {\n  Boss\n    X [aside]\n    Y [aside]\n}\n';
   const p = dropOf(pair, 'x');
   const y = p.centre('y');
   const swap = render(pair + `layout {\n  o x by ${y.x - p.h.x} ${y.y - p.h.y}\n}\n`).svg;
@@ -412,7 +412,22 @@ test('orgchart: dropping a card between its siblings reorders them', () => {
 });
 
 test('orgchart: recolours people through setPartTone', () => {
-  const src = 'orgchart o {\n  Ada [role: CEO]\n    Grace [red]\n}\n';
-  assert.equal(setPartTone(src, 'o', 'ada', 'amber'), src.replace('[role: CEO]', '[role: CEO, amber]'));
+  const src = 'orgchart o {\n  Ada [sub: CEO]\n    Grace [red]\n}\n';
+  assert.equal(setPartTone(src, 'o', 'ada', 'amber'), src.replace('[sub: CEO]', '[sub: CEO, amber]'));
   assert.equal(setPartTone(src, 'o', 'grace', null), src.replace(' [red]', ''));
+});
+
+test('tree: the same panel as orgchart, with avatars hidden by default', () => {
+  const body = '  Animals\n    Mammals [sub: warm-blooded]\n    Birds\n';
+  assert.equal(data(`tree t "Zoo" {\n${body}}\n`).avatars, false);
+  assert.equal(data(`orgchart t "Zoo" {\n${body}}\n`).avatars, true);
+  assert.equal(data(`tree t "Zoo" {\n  avatars: show\n${body}}\n`).avatars, true);
+  assert.equal(data(`tree t "Zoo" {\n${body}}\n`).all[1].sub, 'warm-blooded');
+});
+
+test('tree: warnings name the panel, and the 1.x words are unknown props', () => {
+  const w = warnings('tree t "Zoo" {\n  Animals\n    Dog [role: pet, assistant]\n}\n');
+  assert.ok(w.some((m) => m.startsWith('tree: unknown prop "role"')));
+  assert.ok(w.some((m) => m.startsWith('tree: unknown prop "assistant"')));
+  assert.ok(!warnings('tree t "Zoo" {\n  Animals\n    Dog [sub: pet]\n    Cat [aside]\n}\n').length);
 });

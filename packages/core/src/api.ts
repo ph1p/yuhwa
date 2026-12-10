@@ -212,7 +212,7 @@ export type { TextOptions };
 /**
  * Parse, lay out and draw a diagram as text: box-drawing characters, or plain
  * ASCII with `ascii: true`. Panels draw themselves when their kind has a text
- * form (sequence, treeview); others get a placeholder line. Never throws.
+ * form (sequence, files); others get a placeholder line. Never throws.
  */
 export function renderText(
   input: string | DiagramJSON,

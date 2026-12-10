@@ -854,7 +854,7 @@ function orgchart(table: Table, columns: Columns, output: Output) {
     drawn.add(person);
     const row = people[person];
     output.lines.push(
-      `${'  '.repeat(depth + 1)}${lineName(row[label])}${props({ role: role !== undefined ? row[role] : undefined })}`,
+      `${'  '.repeat(depth + 1)}${lineName(row[label])}${props({ sub: role !== undefined ? row[role] : undefined })}`,
     );
     reports[person].forEach((report) => emit(report, Math.min(depth + 1, 30)));
   };

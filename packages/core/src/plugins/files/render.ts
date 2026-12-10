@@ -1,4 +1,4 @@
-/** Treeview rows: their geometry and the SVG drawn for them. */
+/** Files panel rows: their geometry and the SVG drawn for them. */
 import type { PanelCtx, Box, Theme } from '../../plugin.ts';
 import {
   isSafeCss,
@@ -259,7 +259,7 @@ const dash = (s: string | undefined) => {
 };
 
 /** the panel's size */
-export function measureTreeview(roots: TreeEntry[], ctx: PanelCtx): { w: number; h: number } {
+export function measureFiles(roots: TreeEntry[], ctx: PanelCtx): { w: number; h: number } {
   if (!roots.length) {
     return { w: 0, h: 0 };
   }
@@ -267,7 +267,7 @@ export function measureTreeview(roots: TreeEntry[], ctx: PanelCtx): { w: number;
   return { w: g.w, h: g.h };
 }
 
-export function renderTreeview(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
+export function renderFiles(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   if (!roots.length) {
     return '';
   }

@@ -579,7 +579,7 @@ export function partsList(panelId: string, parts: PanelPart[], adds?: string): H
     const key = `${panelId}:${part.id}`;
     const item = document.createElement('div');
     item.className = 'part';
-    // tree-shaped parts (treeview entries) are indented by how deep they nest
+    // tree-shaped parts (files entries) are indented by how deep they nest
     if (part.depth) {
       item.style.marginLeft = `${Math.min(part.depth, 8) * 12}px`;
     }

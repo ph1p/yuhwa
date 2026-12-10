@@ -1,14 +1,14 @@
-/** Edits from the visual editor, written back into the org chart body. */
+/** Edits from the visual editor, written back into the tree body. */
 import type { PanelOption, PartChange, PartEdit, Props } from '../../plugin.ts';
 import { isSafeCss, quote, serializeProps } from '../../plugin.ts';
 import { addChild, blockEnd, childLead, freshText, moveBlock, parentOf, removeBlock } from '../mindmap/outline.ts';
-import { type Org, type Person, parseOrgchart } from './parse.ts';
+import { type Tree, type TreeItem, parseTree } from './parse.ts';
 
-/** the fields an editor offers for a person */
-export const PERSON_FIELDS: Record<string, PanelOption> = {
+/** the fields an editor offers for an item */
+export const ITEM_FIELDS: Record<string, PanelOption> = {
   text: 'text',
-  role: 'text',
-  assistant: 'flag',
+  sub: 'text',
+  aside: 'flag',
   dashed: 'flag',
 };
 
@@ -16,18 +16,18 @@ export const PERSON_FIELDS: Record<string, PanelOption> = {
 const writeName = (name: string): string => (/^["'\-*+]|[[\]]|\/\/|^\s|\s$/.test(name) ? quote(name) : name);
 
 /** `p`'s line written out again from its name and props */
-const writePerson = (p: Person, name: string, props: Props): string => {
+const writeItem = (p: TreeItem, name: string, props: Props): string => {
   const s = serializeProps(props);
   return p.lead + writeName(name) + (s ? ` [${s}]` : '');
 };
 
-export const reparse = (body: string[]): Org => parseOrgchart(body, {}, () => {});
+export const reparse = (body: string[]): Tree => parseTree(body, {}, () => {});
 
-/** the people `p` sits among: its manager's reports, else the top level */
-export const siblingsOf = (org: Org, p: Person): Person[] => parentOf(org.all, p)?.children ?? org.roots;
+/** the items `p` sits among: its parent's children, else the top level */
+export const siblingsOf = (tree: Tree, p: TreeItem): TreeItem[] => parentOf(tree.all, p)?.children ?? tree.roots;
 
 /** whether `x` is `p` or anyone under it */
-export function within(p: Person, x: Person): boolean {
+export function within(p: TreeItem, x: TreeItem): boolean {
   return p === x || p.children.some((c) => within(c, x));
 }
 
@@ -36,7 +36,7 @@ export function within(p: Person, x: Person): boolean {
  * before the move), its line starting with `lead`; the lines under it keep
  * their indentation relative to `p`
  */
-function moveTo(body: string[], p: Person, at: number, lead = p.lead): string[] {
+function moveTo(body: string[], p: TreeItem, at: number, lead = p.lead): string[] {
   const end = blockEnd(p);
   const pad = (s: string) => s.slice(0, s.length - (s.match(/[-*+]\s+$/)?.[0].length ?? 0));
   const [from, to] = [pad(p.lead), pad(lead)];
@@ -55,31 +55,31 @@ function moveTo(body: string[], p: Person, at: number, lead = p.lead): string[] 
   return out;
 }
 
-/** `p` made the last report of `boss`; null onto itself or anyone under it */
-export function reparent(body: string[], org: Org, id: string, bossId: string): string[] | null {
-  const p = org.all.find((x) => x.id === id);
-  const boss = org.all.find((x) => x.id === bossId);
-  if (!p || !boss || within(p, boss)) {
+/** `p` made the last child of `parent`; null onto itself or anyone under it */
+export function reparent(body: string[], tree: Tree, id: string, parentId: string): string[] | null {
+  const p = tree.all.find((x) => x.id === id);
+  const parent = tree.all.find((x) => x.id === parentId);
+  if (!p || !parent || within(p, parent)) {
     return null;
   }
-  return moveTo(body, p, blockEnd(boss), childLead(body, boss));
+  return moveTo(body, p, blockEnd(parent), childLead(body, parent));
 }
 
 /** `p` moved to place `k` among its siblings (counted without it) */
-export function reorder(body: string[], org: Org, id: string, k: number): string[] | null {
-  const p = org.all.find((x) => x.id === id);
+export function reorder(body: string[], tree: Tree, id: string, k: number): string[] | null {
+  const p = tree.all.find((x) => x.id === id);
   if (!p) {
     return null;
   }
-  const rest = siblingsOf(org, p).filter((x) => x !== p);
+  const rest = siblingsOf(tree, p).filter((x) => x !== p);
   const at = k < rest.length ? rest[Math.max(0, k)].line : rest.length ? blockEnd(rest[rest.length - 1]) : p.line;
   return moveTo(body, p, at);
 }
 
-export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChange | null {
-  const p = edit.id === undefined ? undefined : org.all.find((x) => x.id === edit.id);
-  /** the new body, and the id of the person now on body line `line` */
-  const done = (out: string[], line?: number, back?: Org): PartChange => {
+export function editTree(body: string[], edit: PartEdit, tree: Tree): PartChange | null {
+  const p = edit.id === undefined ? undefined : tree.all.find((x) => x.id === edit.id);
+  /** the new body, and the id of the item now on body line `line` */
+  const done = (out: string[], line?: number, back?: Tree): PartChange => {
     if (line === undefined) {
       return { body: out };
     }
@@ -96,7 +96,7 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
       if (key === 'color' && value && !isSafeCss(value)) {
         return null;
       }
-      if (PERSON_FIELDS[key] === 'flag' && value && value !== 'true') {
+      if (ITEM_FIELDS[key] === 'flag' && value && value !== 'true') {
         return null;
       }
       let name = p.name;
@@ -112,7 +112,7 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
         delete props[key];
       }
       const out = [...body];
-      out[p.line] = writePerson(p, name, props);
+      out[p.line] = writeItem(p, name, props);
       // a line that reads back as something else (another name, lost props, a new level) is refused
       const back = reparse(out);
       const now = back.all.find((x) => x.line === p.line);
@@ -120,7 +120,7 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
         !now ||
         now.name !== name ||
         now.depth !== p.depth ||
-        (now.role ?? null) !== ((key === 'role' ? value : p.role) ?? null) ||
+        (now.sub ?? null) !== ((key === 'sub' ? value : p.sub) ?? null) ||
         (key === 'color' && (now.tone ?? null) !== value)
       ) {
         return null;
@@ -129,7 +129,7 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
     }
     case 'up':
     case 'down': {
-      const r = p && moveBlock(body, siblingsOf(org, p), p, edit.op === 'up');
+      const r = p && moveBlock(body, siblingsOf(tree, p), p, edit.op === 'up');
       return r ? done(r.body, r.line) : null;
     }
     case 'remove':
@@ -139,17 +139,17 @@ export function editOrgchart(body: string[], edit: PartEdit, org: Org): PartChan
         return null;
       }
       const text = freshText(
-        org.all.map((x) => x.name),
-        'New person',
+        tree.all.map((x) => x.name),
+        'New item',
       );
       if (p) {
         const r = addChild(body, p, text);
         return done(r.body, r.line);
       }
-      const last = org.roots[org.roots.length - 1];
+      const last = tree.roots[tree.roots.length - 1];
       const line = last ? blockEnd(last) : body.length;
       const out = [...body];
-      out.splice(line, 0, (org.roots[0]?.lead ?? '') + text);
+      out.splice(line, 0, (tree.roots[0]?.lead ?? '') + text);
       return done(out, line);
     }
   }
