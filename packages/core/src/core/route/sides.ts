@@ -7,9 +7,9 @@ import { smoothRoute } from './paths.ts';
 
 /** Choose the side of `box` facing `target`. */
 export function autoSide(box: Box, target: Point, other: Box | null, dir: Direction): Side {
-  const c = center(box);
-  const dx = target.x - c.x;
-  const dy = target.y - c.y;
+  const boxCenter = center(box);
+  const dx = target.x - boxCenter.x;
+  const dy = target.y - boxCenter.y;
   let hgap = Math.abs(dx) - (box.w + (other?.w ?? 0)) / 2;
   let vgap = Math.abs(dy) - (box.h + (other?.h ?? 0)) / 2;
   if (dir === 'right' || dir === 'left') {
@@ -26,55 +26,71 @@ export function autoSide(box: Box, target: Point, other: Box | null, dir: Direct
 export const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 
 /** Facing side on the other axis, e.g. right -> top/bottom towards the target. */
-function altSide(box: Box, target: Point, s: Side): Side {
-  const c = center(box);
-  if (s === 'left' || s === 'right') {
-    return target.y >= c.y ? 'bottom' : 'top';
+function altSide(box: Box, target: Point, side: Side): Side {
+  const boxCenter = center(box);
+  if (side === 'left' || side === 'right') {
+    return target.y >= boxCenter.y ? 'bottom' : 'top';
   }
-  return target.x >= c.x ? 'right' : 'left';
+  return target.x >= boxCenter.x ? 'right' : 'left';
 }
 
-/** `s`, the facing side on the other axis, and the far side too: two top ports arc over what sits between */
-function turns(s: Side, box: Box, to: Point): Side[] {
-  const alt = altSide(box, to, s);
-  return [s, alt, OPPOSITE[alt]];
+/** `side`, the facing side on the other axis, and the far side too: two top ports arc over what sits between */
+function turns(side: Side, box: Box, to: Point) {
+  const alt = altSide(box, to, side);
+  return [side, alt, OPPOSITE[alt]];
 }
 
 /** Pick the side combination whose provisional curve crosses the fewest other nodes. */
 export function avoidObstacles(
-  a: EdgeEnd,
-  b: EdgeEnd,
-  s0: Side,
-  s1: Side,
-  free0: boolean,
-  free1: boolean,
+  source: EdgeEnd,
+  target: EdgeEnd,
+  fromSide: Side,
+  toSide: Side,
+  freeFrom: boolean,
+  freeTo: boolean,
   obstacles: Box[],
 ): [Side, Side] {
-  // a curve between a and b stays near their joint box: skip far obstacles
-  const m = 80;
-  const x = Math.min(a.x, b.x) - m;
-  const y = Math.min(a.y, b.y) - m;
-  const near = { x, y, w: Math.max(a.x + a.w, b.x + b.w) + m - x, h: Math.max(a.y + a.h, b.y + b.h) + m - y };
-  const others = obstacles.filter((o) => o !== a && o !== b && hits(o, near));
+  // a curve between source and target stays near their joint box: skip far obstacles
+  const margin = 80;
+  const x = Math.min(source.x, target.x) - margin;
+  const y = Math.min(source.y, target.y) - margin;
+  const near = {
+    x,
+    y,
+    w: Math.max(source.x + source.w, target.x + target.w) + margin - x,
+    h: Math.max(source.y + source.h, target.y + target.h) + margin - y,
+  };
+  const others = obstacles.filter((obstacle) => obstacle !== source && obstacle !== target && hits(obstacle, near));
   if (!others.length) {
-    return [s0, s1];
+    return [fromSide, toSide];
   }
-  const c0 = free0 ? turns(s0, a, center(b)) : [s0];
-  const c1 = free1 ? turns(s1, b, center(a)) : [s1];
+  const fromSides = freeFrom ? turns(fromSide, source, center(target)) : [fromSide];
+  const toSides = freeTo ? turns(toSide, target, center(source)) : [toSide];
   // fewest side changes first: the first pair that crosses nothing wins
-  const pairs = c0.flatMap((x) => c1.map((y): [Side, Side] => [x, y]));
-  const changes = ([x, y]: [Side, Side]) => +(x !== s0) + +(y !== s1);
-  pairs.sort((p, q) => changes(p) - changes(q));
+  const pairs = fromSides.flatMap((fromChoice) => toSides.map((toChoice): [Side, Side] => [fromChoice, toChoice]));
+  const changes = ([fromChoice, toChoice]: [Side, Side]) => +(fromChoice !== fromSide) + +(toChoice !== toSide);
+  pairs.sort((left, right) => changes(left) - changes(right));
   let best = pairs[0];
   let bestHits = Infinity;
   for (const pair of pairs) {
-    const [x, y] = pair;
-    const S = portPoint(a.shape, a, x, 0);
-    const E = portPoint(b.shape, b, y, 0);
-    const pts = sample({ kind: 'cubic', segs: smoothRoute(S, SIDE_NORMAL[x], E, SIDE_NORMAL[y], []) });
+    const [fromChoice, toChoice] = pair;
+    const startPoint = portPoint(source.shape, source, fromChoice, 0);
+    const endPoint = portPoint(target.shape, target, toChoice, 0);
+    const pts = sample({
+      kind: 'cubic',
+      segs: smoothRoute(startPoint, SIDE_NORMAL[fromChoice], endPoint, SIDE_NORMAL[toChoice], []),
+    });
     let hits = 0;
-    for (const o of others) {
-      if (pts.some((p) => p.x > o.x + 2 && p.x < o.x + o.w - 2 && p.y > o.y + 2 && p.y < o.y + o.h - 2)) {
+    for (const obstacle of others) {
+      if (
+        pts.some(
+          (point) =>
+            point.x > obstacle.x + 2 &&
+            point.x < obstacle.x + obstacle.w - 2 &&
+            point.y > obstacle.y + 2 &&
+            point.y < obstacle.y + obstacle.h - 2,
+        )
+      ) {
         hits++;
       }
     }
