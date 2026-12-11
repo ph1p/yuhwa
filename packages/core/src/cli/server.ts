@@ -31,49 +31,49 @@ export const VIEWER: string = 'https://ph1p.github.io/yuhwa/view/';
 
 /** a link to a page that pans and zooms `source`: your `yuhwa serve` at `base`, else the hosted viewer */
 export function viewUrl(source: string, base?: string): string {
-  const enc = encodeSource(source);
-  return base ? `${base.replace(/\/$/, '')}/yuhwa/view/${enc}` : `${VIEWER}#z=${enc}`;
+  const encoded = encodeSource(source);
+  return base ? `${base.replace(/\/$/, '')}/yuhwa/view/${encoded}` : `${VIEWER}#z=${encoded}`;
 }
 
 export function decodeSource(encoded: string, compressed: boolean): string {
-  const buf = Buffer.from(encoded.replace(/\.svg$/, ''), 'base64url');
+  const bytes = Buffer.from(encoded.replace(/\.svg$/, ''), 'base64url');
   if (!compressed) {
-    return buf.toString('utf8');
+    return bytes.toString('utf8');
   }
   // a tiny URL may inflate to gigabytes: stop at the body limit
-  const opts = { maxOutputLength: MAX_BODY };
-  let err: unknown;
+  const limit = { maxOutputLength: MAX_BODY };
+  let lastError: unknown;
   // zlib-wrapped first, then raw deflate
   for (const inflate of [inflateSync, inflateRawSync]) {
     try {
-      return inflate(buf, opts).toString('utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
+      return inflate(bytes, limit).toString('utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
         throw Object.assign(new Error('source too large'), { status: 413 });
       }
-      err = e;
+      lastError = error;
     }
   }
-  throw err;
+  throw lastError;
 }
 
 /** header values must be Latin-1 without controls: keep printable ASCII, write the rest as `\u` escapes */
 export function headerSafe(text: string): string {
-  return text.replace(/[^\x20-\x7e]/g, (c) =>
-    c === '\n' ? ' ' : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  return text.replace(/[^\x20-\x7e]/g, (char) =>
+    char === '\n' ? ' ' : `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 }
 
-const escHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const escHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 export function readBody(req: IncomingMessage, max: number = MAX_BODY): Promise<string> {
   return new Promise((ok, fail) => {
     let size = 0;
     const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => {
-      size += c.length;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
       if (size <= max) {
-        chunks.push(c);
+        chunks.push(chunk);
       }
     });
     // drain the rest before answering: a reply mid-upload makes Node reset the socket
@@ -94,12 +94,12 @@ function unwrap(body: string, type = ''): string {
   }
   if (type.includes('application/json')) {
     try {
-      const j = JSON.parse(body);
-      if (typeof j?.source === 'string') {
-        return j.source;
+      const json = JSON.parse(body);
+      if (typeof json?.source === 'string') {
+        return json.source;
       }
-      if (j?.diagram_source) {
-        return String(j.diagram_source);
+      if (json?.diagram_source) {
+        return String(json.diagram_source);
       } // Kroki POST
     } catch {
       /* fall through: let the parser report it */
@@ -138,19 +138,19 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
   const theme = url.searchParams.get('theme') ?? undefined;
 
   const sendSvg = (source: string, cache: boolean) => {
-    const r = render(source, { theme });
-    const errors = r.diagnostics.filter((d) => d.severity === 'error');
+    const result = render(source, { theme });
+    const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
     res.setHeader('content-type', 'image/svg+xml; charset=utf-8');
     // opened directly, an SVG is a document on this origin: it may style itself, never run script
     res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
     res.setHeader('x-content-type-options', 'nosniff');
-    res.setHeader('x-yuhwa-format', r.format);
+    res.setHeader('x-yuhwa-format', result.format);
     if (errors.length) {
       res.setHeader(
         'x-yuhwa-errors',
         headerSafe(
           errors
-            .map((d) => `${d.line}: ${d.message}`)
+            .map((diagnostic) => `${diagnostic.line}: ${diagnostic.message}`)
             .join(' | ')
             .slice(0, 2000),
         ),
@@ -159,10 +159,10 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     if (cache && !errors.length) {
       res.setHeader('cache-control', 'public, max-age=31536000, immutable');
     }
-    res.end(r.svg);
+    res.end(result.svg);
   };
   const sendView = (source: string) => {
-    const r = render(source, { theme });
+    const result = render(source, { theme });
     const nonce = randomBytes(16).toString('base64');
     res.setHeader('content-type', 'text/html; charset=utf-8');
     // the page's one script carries the nonce; the SVG inside it can run nothing
@@ -171,12 +171,12 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
       `default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-${nonce}'`,
     );
     res.setHeader('x-content-type-options', 'nosniff');
-    res.setHeader('x-yuhwa-format', r.format);
+    res.setHeader('x-yuhwa-format', result.format);
     res.end(
-      viewerPage(r.svg, {
-        title: r.diagram.settings.title ?? 'yuhwa diagram',
+      viewerPage(result.svg, {
+        title: result.diagram.settings.title ?? 'yuhwa diagram',
         nonce,
-        background: r.layout.theme.background,
+        background: result.layout.theme.background,
       }),
     );
   };
@@ -202,25 +202,25 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
         const src = url.searchParams.get('src');
         return src === null ? fail(400, 'missing ?src=') : sendSvg(src, true);
       }
-      let m = path.match(/^\/svg\/([\w-]+(?:\.svg)?)$/);
-      if (m) {
-        return sendSvg(decodeSource(m[1], false), true);
+      let match = path.match(/^\/svg\/([\w-]+(?:\.svg)?)$/);
+      if (match) {
+        return sendSvg(decodeSource(match[1], false), true);
       }
-      m = path.match(/^\/yuhwa\/svg\/([\w-]+)$/);
-      if (m) {
-        return sendSvg(decodeSource(m[1], true), true);
+      match = path.match(/^\/yuhwa\/svg\/([\w-]+)$/);
+      if (match) {
+        return sendSvg(decodeSource(match[1], true), true);
       }
       if (path === '/view') {
         const src = url.searchParams.get('src');
         return src === null ? fail(400, 'missing ?src=') : sendView(src);
       }
-      m = path.match(/^\/view\/([\w-]+)$/);
-      if (m) {
-        return sendView(decodeSource(m[1], false));
+      match = path.match(/^\/view\/([\w-]+)$/);
+      if (match) {
+        return sendView(decodeSource(match[1], false));
       }
-      m = path.match(/^\/yuhwa\/view\/([\w-]+)$/);
-      if (m) {
-        return sendView(decodeSource(m[1], true));
+      match = path.match(/^\/yuhwa\/view\/([\w-]+)$/);
+      if (match) {
+        return sendView(decodeSource(match[1], true));
       }
     }
     if (req.method === 'POST' && ['/svg', '/yuhwa/svg', '/check', '/'].includes(path)) {
@@ -230,18 +230,18 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
           if (path !== '/check') {
             return sendSvg(source, false);
           }
-          const r = render(source, { theme });
+          const result = render(source, { theme });
           sendJson(200, {
-            ok: passes(r.diagnostics),
-            format: r.format,
-            ...stats(r.diagram),
-            diagnostics: r.diagnostics,
+            ok: passes(result.diagnostics),
+            format: result.format,
+            ...stats(result.diagram),
+            diagnostics: result.diagnostics,
           });
         })
         // a throw while rendering must answer the request, not kill the process
-        .catch((e) => {
+        .catch((error) => {
           if (!res.headersSent) {
-            fail(e.status ?? 400, e.message);
+            fail(error.status ?? 400, error.message);
           } else {
             res.end();
           }
@@ -249,16 +249,16 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
       return;
     }
     fail(404, `not found: ${req.method} ${path} (see GET /)`);
-  } catch (e) {
-    fail((e as { status?: number }).status ?? 400, (e as Error).message);
+  } catch (error) {
+    fail((error as { status?: number }).status ?? 400, (error as Error).message);
   }
 }
 
 export function serve(port: number, host: string): Server {
   const server = createServer(handler);
-  server.on('error', (e: NodeJS.ErrnoException) => {
+  server.on('error', (error: NodeJS.ErrnoException) => {
     process.stderr.write(
-      `yuhwa: ${e.code === 'EADDRINUSE' ? `port ${port} is in use, try --port ${port + 1}` : e.message}\n`,
+      `yuhwa: ${error.code === 'EADDRINUSE' ? `port ${port} is in use, try --port ${port + 1}` : error.message}\n`,
     );
     process.exitCode = 1;
   });

@@ -24,8 +24,8 @@ export interface InitializeResult {
 type Handler = (params: any) => void;
 
 interface Pending {
-  resolve: (v: any) => void;
-  reject: (e: Error) => void;
+  resolve: (value: any) => void;
+  reject: (error: Error) => void;
 }
 
 export class LspClient {
@@ -37,31 +37,31 @@ export class LspClient {
 
   constructor(worker: Worker) {
     this.worker = worker;
-    worker.addEventListener('message', (e: MessageEvent) => this.receive(e.data));
+    worker.addEventListener('message', (event) => this.receive(event.data));
   }
 
-  private receive(msg: any): void {
+  private receive(msg: any) {
     if (!msg || typeof msg !== 'object') {
       return;
     }
     if ('id' in msg && !('method' in msg)) {
-      const p = this.pending.get(msg.id);
-      if (!p) {
+      const call = this.pending.get(msg.id);
+      if (!call) {
         return;
       }
       this.pending.delete(msg.id);
       if (msg.error) {
-        p.reject(new Error(msg.error.message));
+        call.reject(new Error(msg.error.message));
       } else {
-        p.resolve(msg.result);
+        call.resolve(msg.result);
       }
     } else if ('method' in msg) {
       if ('id' in msg) {
         // server → client requests (configuration, …): answer with nothing
         this.worker.postMessage({ jsonrpc: '2.0', id: msg.id, result: null });
       }
-      for (const h of this.handlers.get(msg.method) ?? []) {
-        h(msg.params);
+      for (const handler of this.handlers.get(msg.method) ?? []) {
+        handler(msg.params);
       }
     }
   }
@@ -89,9 +89,13 @@ export class LspClient {
   }
 
   async initialize(): Promise<InitializeResult> {
-    const r = await this.request<InitializeResult>('initialize', { processId: null, rootUri: null, capabilities: {} });
+    const result = await this.request<InitializeResult>('initialize', {
+      processId: null,
+      rootUri: null,
+      capabilities: {},
+    });
     this.notify('initialized', {});
-    return r;
+    return result;
   }
 
   open(uri: string, text: string): void {
@@ -117,8 +121,8 @@ export class LspClient {
 
   dispose(): void {
     this.worker.terminate();
-    for (const p of this.pending.values()) {
-      p.reject(new Error('client disposed'));
+    for (const call of this.pending.values()) {
+      call.reject(new Error('client disposed'));
     }
     this.pending.clear();
   }

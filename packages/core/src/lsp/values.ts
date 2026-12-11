@@ -21,22 +21,22 @@ import { unexported } from './analysis.ts';
 export { SIDES } from '../core/lint.ts';
 
 /** the color names: the built-in ones and those the diagram's themes add with `color NAME: VALUE` */
-export function colorNames(d?: Diagram): string[] {
-  return allColorNames(themeColorNames(d?.themes));
+export function colorNames(diagram?: Diagram): string[] {
+  return allColorNames(themeColorNames(diagram?.themes));
 }
 
-export function settingValues(key: string, d?: Diagram): string[] {
+export function settingValues(key: string, diagram?: Diagram): string[] {
   if (key === 'theme') {
-    return themeNames(d?.themes);
+    return themeNames(diagram?.themes);
   }
   if (key === 'accent') {
-    return colorNames(d);
+    return colorNames(diagram);
   }
   if (key === 'shape') {
     return SHAPES;
   }
   // a theme key written as a setting takes the values it takes in a theme
-  return SETTING_VALUES[key] ?? (isSettingThemeKey(key) ? themeValues(key, d) : []);
+  return SETTING_VALUES[key] ?? (isSettingThemeKey(key) ? themeValues(key, diagram) : []);
 }
 
 /** what a `color NAME: VALUE` line of a theme does */
@@ -44,46 +44,48 @@ export const COLOR_LINE_INFO =
   'names a color of the theme: color brand: #f97316 (shades 50 to 950 made around it), color ink: slate (a copy), or eleven colors from 50 to 950. Use it like a built-in one: [brand], fill: brand-100';
 
 /** values for a key line of a `theme name extends base` definition */
-export function themeValues(key: string, d?: Diagram): string[] {
+export function themeValues(key: string, diagram?: Diagram): string[] {
   if (key === 'series') {
     // series colors: color names drawn in turn
-    return colorNames(d);
+    return colorNames(diagram);
   }
-  const k = THEME_KEYS[key];
-  if (!k) {
-    return colorNames(d);
+  const themeKey = THEME_KEYS[key];
+  if (!themeKey) {
+    return colorNames(diagram);
   }
-  return k.kind === 'color' ? [...(k.values ?? []), ...colorNames(d)] : [...(k.values ?? [])];
+  return themeKey.kind === 'color'
+    ? [...(themeKey.values ?? []), ...colorNames(diagram)]
+    : [...(themeKey.values ?? [])];
 }
 
-export function propValues(key: string, panel?: string, d?: Diagram): string[] {
-  const opt = panel ? PANELS.get(panel)?.options?.[key] : undefined;
-  if (opt !== undefined) {
-    const o = optionKind(opt);
-    switch (o.kind) {
+export function propValues(key: string, panel?: string, diagram?: Diagram): string[] {
+  const option = panel ? PANELS.get(panel)?.options?.[key] : undefined;
+  if (option !== undefined) {
+    const kind = optionKind(option);
+    switch (kind.kind) {
       case 'select':
-        return [...o.values];
+        return [...kind.values];
       case 'flag':
         return ['true', 'false'];
       case 'color':
-        return colorNames(d);
+        return colorNames(diagram);
       case 'date':
         return ['now'];
       case 'number':
       case 'text':
         return [];
       default:
-        return o satisfies never;
+        return kind satisfies never;
     }
   }
   if (panel && key === 'frame') {
     return ['true', 'false'];
   }
   if (panel && key === 'theme') {
-    return themeNames(d?.themes);
+    return themeNames(diagram?.themes);
   }
   if (panel && key === 'stroke') {
-    return ['none', ...colorNames(d)];
+    return ['none', ...colorNames(diagram)];
   }
   if (ENUMS[key]) {
     return ENUMS[key];
@@ -92,42 +94,42 @@ export function propValues(key: string, panel?: string, d?: Diagram): string[] {
     return ['true', 'false'];
   }
   if (COLORS.includes(key)) {
-    return colorNames(d);
+    return colorNames(diagram);
   }
   return [];
 }
 
 /** The open span spec (`{size: 18, red`) the cursor is typing, if any. */
 export function openSpan(before: string): string | undefined {
-  const m = before.match(/\{([^{}|"\n]*)$/);
-  return m && /^[\w\s,:#.()%-]*$/.test(m[1]) ? m[1] : undefined;
+  const match = before.match(/\{([^{}|"\n]*)$/);
+  return match && /^[\w\s,:#.()%-]*$/.test(match[1]) ? match[1] : undefined;
 }
 
 /** The span spec (`{…|`) whose keys cover column `ch`, with its offset. */
 export function spanAt(line: string, ch: number): { spec: string; at: number } | undefined {
-  for (const m of line.matchAll(/\{([^{}|\n]+?)[ ]?\|/g)) {
-    const at = m.index! + 1;
-    if (ch >= at && ch <= at + m[1].length && parseSpanStyle(m[1])) {
-      return { spec: m[1], at };
+  for (const match of line.matchAll(/\{([^{}|\n]+?)[ ]?\|/g)) {
+    const at = match.index! + 1;
+    if (ch >= at && ch <= at + match[1].length && parseSpanStyle(match[1])) {
+      return { spec: match[1], at };
     }
   }
 }
 
 /** the values a panel option takes, in words */
-function valuesText(o: ReturnType<typeof optionKind>): string {
-  if (o.kind === 'select') {
-    return `one of: ${o.values.join(', ')}`;
+function valuesText(option: ReturnType<typeof optionKind>) {
+  if (option.kind === 'select') {
+    return `one of: ${option.values.join(', ')}`;
   }
-  if (o.kind === 'flag') {
+  if (option.kind === 'flag') {
     return 'true or false';
   }
-  if (o.kind === 'number') {
+  if (option.kind === 'number') {
     return 'a number';
   }
-  if (o.kind === 'date') {
+  if (option.kind === 'date') {
     return 'a date: YYYY-MM-DD, YYYY-MM, YYYY-Q1 or now';
   }
-  if (o.kind === 'color') {
+  if (option.kind === 'color') {
     return 'a color name or any CSS color (#hex, rgb(), hsl())';
   }
   return 'text';
@@ -135,10 +137,10 @@ function valuesText(o: ReturnType<typeof optionKind>): string {
 
 export function propInfo(key: string, panel?: string): string {
   const kind = panel ? PANELS.get(panel) : undefined;
-  const opt = kind?.options?.[key];
-  if (opt !== undefined) {
+  const option = kind?.options?.[key];
+  if (option !== undefined) {
     const help = kind?.help?.[key];
-    const values = valuesText(optionKind(opt));
+    const values = valuesText(optionKind(option));
     return help ? `${help}; ${values}` : values;
   }
   if (panel && PANEL_PROP_HELP[key]) {
@@ -180,13 +182,13 @@ export function statementKind(toks: Tok[], props: Tok): string {
     return 'panel:' + head.value;
   }
   let arrow = false;
-  for (const t of toks) {
-    if (t === props) {
+  for (const tok of toks) {
+    if (tok === props) {
       break;
     }
-    if (t.kind === 'arrow') {
+    if (tok.kind === 'arrow') {
       arrow = true;
-    } else if (arrow && t.kind === 'punct' && t.value === ':') {
+    } else if (arrow && tok.kind === 'punct' && tok.value === ':') {
       return 'edge';
     }
   }

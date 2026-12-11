@@ -55,14 +55,14 @@ export interface Analysis {
 export const HEAD_KEYWORDS: Set<string> = new Set(STATEMENT_KEYWORDS);
 export const ALL_PROPS: string[] = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
 /** props whose value is the id of the node placed against */
-const PLACEMENT = new Set(PLACEMENT_PROPS.filter((p) => p !== 'rank'));
+const PLACEMENT = new Set(PLACEMENT_PROPS.filter((prop) => prop !== 'rank'));
 const PLACED = new RegExp(
   `(?:^\\[|[,;])\\s*(${[...PLACEMENT].join('|')})\\s*:\\s*([\\p{L}_][\\p{L}\\p{N}_-]*)(?=\\s*(?:[,;\\]]|$))`,
   'gu',
 );
 /** first line that declares a node: `ref` is its last statement, `labelRef` the one that labelled it */
-export const declLine = (n: NodeDecl): number | undefined => {
-  const lines = [n.ref, n.labelRef].filter((r) => r && !r.generated).map((r) => r!.line);
+export const declLine = (node: NodeDecl): number | undefined => {
+  const lines = [node.ref, node.labelRef].filter((ref) => ref && !ref.generated).map((ref) => ref!.line);
   return lines.length ? Math.min(...lines) : undefined;
 };
 export const pos = (line: number, character: number): Position => ({ line, character });
@@ -70,17 +70,17 @@ export const range = (line: number, start: number, end: number): Range => ({
   start: pos(line, start),
   end: pos(line, end),
 });
-const keyOf = (t: Tok): string => (t.kind === 'class' ? '.' + t.value : t.value);
+const keyOf = (tok: Tok) => (tok.kind === 'class' ? '.' + tok.value : tok.value);
 /** a statement's tokens without a leading `export` */
-export const unexported = (t: Tok[]): Tok[] =>
-  t[0]?.value === 'export' && t[0].kind === 'ident' && t.length > 1 ? t.slice(1) : t;
-export const isKeywordHead = (t: Tok[]): boolean =>
-  t[0].kind === 'ident' &&
-  (HEAD_KEYWORDS.has(t[0].value) || (PANELS.has(t[0].value) && t[t.length - 1].value === '{')) &&
-  !!t[1] &&
-  t[1].kind !== 'arrow' &&
-  t[1].value !== ':' &&
-  t[1].value !== ',';
+export const unexported = (toks: Tok[]): Tok[] =>
+  toks[0]?.value === 'export' && toks[0].kind === 'ident' && toks.length > 1 ? toks.slice(1) : toks;
+export const isKeywordHead = (toks: Tok[]): boolean =>
+  toks[0].kind === 'ident' &&
+  (HEAD_KEYWORDS.has(toks[0].value) || (PANELS.has(toks[0].value) && toks[toks.length - 1].value === '{')) &&
+  !!toks[1] &&
+  toks[1].kind !== 'arrow' &&
+  toks[1].value !== ':' &&
+  toks[1].value !== ',';
 
 /** Parse `text` and index every name it mentions. */
 export function analyze(
@@ -92,29 +92,29 @@ export function analyze(
   const diagram = parse(text, { file, resolve, kit });
   const lines = text.split(/\r?\n/);
   const opaque = lines.map(() => false);
-  const body = (r?: [number, number]) => {
-    if (r) {
-      for (let i = r[0] + 1; i < r[1]; i++) {
+  const body = (lineRange?: [number, number]) => {
+    if (lineRange) {
+      for (let i = lineRange[0] + 1; i < lineRange[1]; i++) {
         opaque[i] = true;
       }
     }
   };
   const panelProps = new Map<number, string>();
-  for (const p of diagram.panels) {
-    if (!p.lines) {
+  for (const panel of diagram.panels) {
+    if (!panel.lines) {
       continue;
     }
     // the body is free text only after its prop lines
-    const bodyAt = p.bodyAt ?? p.lines[0] + 1;
-    for (let i = p.lines[0] + 1; i < bodyAt; i++) {
-      panelProps.set(i, p.kind);
+    const bodyAt = panel.bodyAt ?? panel.lines[0] + 1;
+    for (let i = panel.lines[0] + 1; i < bodyAt; i++) {
+      panelProps.set(i, panel.kind);
     }
-    body([bodyAt - 1, p.lines[1]]);
+    body([bodyAt - 1, panel.lines[1]]);
   }
-  for (const n of diagram.nodes.values()) {
-    body(n.bodyLines);
+  for (const node of diagram.nodes.values()) {
+    body(node.bodyLines);
   }
-  const toks = lines.map((l, i) => (opaque[i] ? [] : lex(l).tokens));
+  const toks = lines.map((line, i) => (opaque[i] ? [] : lex(line).tokens));
 
   const depth: number[] = [];
   const open: number[] = [];
@@ -123,8 +123,8 @@ export function analyze(
   for (let i = 0; i < lines.length; i++) {
     depth.push(stack.length);
     open.push(stack.at(-1) ?? -1);
-    for (const b of blockBraces(toks[i])) {
-      if (b === '{') {
+    for (const brace of blockBraces(toks[i])) {
+      if (brace === '{') {
         stack.push(i);
       } else if (stack.length) {
         blocks.push([stack.pop()!, i]);
@@ -139,159 +139,164 @@ export function analyze(
   for (const id of diagram.groups.keys()) {
     kinds.set(id, 'group');
   }
-  for (const p of diagram.panels) {
-    kinds.set(p.id, 'panel');
+  for (const panel of diagram.panels) {
+    kinds.set(panel.id, 'panel');
   }
-  for (const c of Object.keys(diagram.classes)) {
-    kinds.set('.' + c, 'class');
+  for (const cls of Object.keys(diagram.classes)) {
+    kinds.set('.' + cls, 'class');
   }
 
   const occ: Occ[] = [];
-  const add = (line: number, t: Tok) => occ.push({ key: keyOf(t), line, start: t.start, end: t.end });
-  const [ls, le] = diagram.layoutBlock ?? [-1, -1];
+  const add = (line: number, tok: Tok) => occ.push({ key: keyOf(tok), line, start: tok.start, end: tok.end });
+  const [layoutStart, layoutEnd] = diagram.layoutBlock ?? [-1, -1];
   for (let li = 0; li < lines.length; li++) {
-    const t = toks[li];
-    if (!t.length) {
+    const lineToks = toks[li];
+    if (!lineToks.length) {
       continue;
     }
-    const known = (x: Tok | undefined): x is Tok => !!x && x.kind === 'ident' && kinds.has(x.value);
-    if (li > ls && li < le) {
+    const known = (tok: Tok | undefined): tok is Tok => !!tok && tok.kind === 'ident' && kinds.has(tok.value);
+    if (li > layoutStart && li < layoutEnd) {
       // layout lines: `id at x y`, `a->b via …`, `rank a b`, `align left a b`, `panel:part dx`
       if (LIST_LINE.test(lines[li])) {
-        for (const x of t.slice(1)) {
-          if (known(x)) {
-            add(li, x);
+        for (const tok of lineToks.slice(1)) {
+          if (known(tok)) {
+            add(li, tok);
           }
         }
       } else {
-        if (known(t[0])) {
-          add(li, t[0]);
+        if (known(lineToks[0])) {
+          add(li, lineToks[0]);
         }
-        if (t[1]?.kind === 'arrow' && known(t[2])) {
-          add(li, t[2]);
+        if (lineToks[1]?.kind === 'arrow' && known(lineToks[2])) {
+          add(li, lineToks[2]);
         }
       }
       continue;
     }
-    const head = t[0].value;
+    const head = lineToks[0].value;
     // settings, indented props, variables and `def` headers name no nodes
     let ids =
       head !== 'def' &&
-      !(head === 'export' && t[1]?.value === 'def') &&
-      t[1]?.value !== ':' &&
-      !(head === 'export' && t[2]?.value === ':');
+      !(head === 'export' && lineToks[1]?.value === 'def') &&
+      lineToks[1]?.value !== ':' &&
+      !(head === 'export' && lineToks[2]?.value === ':');
     let arrow = false;
-    const skipHead = isKeywordHead(t);
-    for (const [k, x] of t.entries()) {
-      if (x.kind === 'arrow') {
+    const skipHead = isKeywordHead(lineToks);
+    for (const [index, tok] of lineToks.entries()) {
+      if (tok.kind === 'arrow') {
         arrow = true;
       }
       // after the colon of an edge comes its label
-      else if (x.kind === 'punct' && x.value === ':' && arrow) {
+      else if (tok.kind === 'punct' && tok.value === ':' && arrow) {
         ids = false;
       }
-      if (x.kind === 'class') {
-        add(li, x);
-      } else if (ids && known(x) && !(k === 0 && skipHead)) {
-        add(li, x);
-      } else if (x.kind === 'props') {
+      if (tok.kind === 'class') {
+        add(li, tok);
+      } else if (ids && known(tok) && !(index === 0 && skipHead)) {
+        add(li, tok);
+      } else if (tok.kind === 'props') {
         // `[below: a]` names the node it is placed against
         // blank out quoted values first, so `sub: "x, below: a"` names nothing
-        const bare = lines[li].slice(x.start, x.end).replace(/(["'])(?:\\.|(?!\1).)*\1?/g, (q) => ' '.repeat(q.length));
-        for (const m of bare.matchAll(PLACED)) {
-          const start = x.start + m.index + m[0].length - m[2].length;
-          if (kinds.get(m[2]) === 'node') {
-            occ.push({ key: m[2], line: li, start, end: start + m[2].length });
+        const bare = lines[li]
+          .slice(tok.start, tok.end)
+          .replace(/(["'])(?:\\.|(?!\1).)*\1?/g, (quoted) => ' '.repeat(quoted.length));
+        for (const match of bare.matchAll(PLACED)) {
+          const start = tok.start + match.index + match[0].length - match[2].length;
+          if (kinds.get(match[2]) === 'node') {
+            occ.push({ key: match[2], line: li, start, end: start + match[2].length });
           }
         }
       }
     }
     // the indented line form: `  below: a`
-    if (PLACEMENT.has(head) && t[1]?.value === ':' && known(t[2]) && t.length === 3) {
-      add(li, t[2]);
+    if (PLACEMENT.has(head) && lineToks[1]?.value === ':' && known(lineToks[2]) && lineToks.length === 3) {
+      add(li, lineToks[2]);
     }
   }
 
   const decl = new Map<string, Occ>();
   // first occurrence of each key on each line, so declaring stays linear
   const first = new Map<string, Occ>();
-  for (const x of occ) {
-    if (!first.has(`${x.line}\0${x.key}`)) {
-      first.set(`${x.line}\0${x.key}`, x);
+  for (const mention of occ) {
+    if (!first.has(`${mention.line}\0${mention.key}`)) {
+      first.set(`${mention.line}\0${mention.key}`, mention);
     }
   }
   const declare = (key: string, line: number | undefined) => {
-    const o = line === undefined ? undefined : first.get(`${line}\0${key}`);
-    if (o) {
-      decl.set(key, o);
+    const mention = line === undefined ? undefined : first.get(`${line}\0${key}`);
+    if (mention) {
+      decl.set(key, mention);
     }
   };
-  for (const n of diagram.nodes.values()) {
-    declare(n.id, declLine(n));
+  for (const node of diagram.nodes.values()) {
+    declare(node.id, declLine(node));
   }
-  for (const g of diagram.groups.values()) {
-    if (!g.ref?.generated && !g.labelRef?.id) {
-      declare(g.id, g.ref?.line);
+  for (const group of diagram.groups.values()) {
+    if (!group.ref?.generated && !group.labelRef?.id) {
+      declare(group.id, group.ref?.line);
     }
   }
-  for (const p of diagram.panels) {
-    declare(p.id, p.lines?.[0]);
+  for (const panel of diagram.panels) {
+    declare(panel.id, panel.lines?.[0]);
   }
-  for (const [c, line] of Object.entries(diagram.classLines ?? {})) {
-    declare('.' + c, line);
+  for (const [cls, line] of Object.entries(diagram.classLines ?? {})) {
+    declare('.' + cls, line);
   }
 
-  const a: Analysis = { diagram, file, lines, toks, opaque, panelProps, depth, open, blocks, kinds, occ, decl };
-  return a;
+  return { diagram, file, lines, toks, opaque, panelProps, depth, open, blocks, kinds, occ, decl };
 }
 
-export function occAt(a: Analysis, p: Position): Occ | undefined {
-  return a.occ.find((o) => o.line === p.line && o.start <= p.character && p.character <= o.end);
+export function occAt(analysis: Analysis, position: Position): Occ | undefined {
+  return analysis.occ.find(
+    (mention) =>
+      mention.line === position.line && mention.start <= position.character && position.character <= mention.end,
+  );
 }
 
-export function tokAt(a: Analysis, p: Position): Tok | undefined {
-  return a.toks[p.line]?.find((t) => t.start <= p.character && p.character <= t.end);
+export function tokAt(analysis: Analysis, position: Position): Tok | undefined {
+  return analysis.toks[position.line]?.find((tok) => tok.start <= position.character && position.character <= tok.end);
 }
 
 /**
  * true when `line` holds a key of a theme definition: indented under
  * `theme name extends paper`
  */
-export function inThemeBlock(a: Analysis, line: number): boolean {
-  const isTheme = (t: Tok[]) => t[t[0]?.value === 'export' ? 1 : 0]?.value === 'theme' && t[1]?.value !== ':';
-  const decl = a.depth[line] === 0 ? declAbove(a, line) : -1;
-  return decl >= 0 && isTheme(a.toks[decl]);
+export function inThemeBlock(analysis: Analysis, line: number): boolean {
+  const isTheme = (toks: Tok[]) =>
+    toks[toks[0]?.value === 'export' ? 1 : 0]?.value === 'theme' && toks[1]?.value !== ':';
+  const decl = analysis.depth[line] === 0 ? declAbove(analysis, line) : -1;
+  return decl >= 0 && isTheme(analysis.toks[decl]);
 }
 
 /**
  * The declaration that `line` is indented under, whose props its `key: value`
  * lines set (as `parse` does), or -1.
  */
-export function declAbove(a: Analysis, line: number): number {
-  const indent = (l: number) => a.lines[l].match(/^\s*/)![0].length;
-  for (let l = line - 1; l >= 0; l--) {
-    const t = a.toks[l];
+export function declAbove(analysis: Analysis, line: number): number {
+  const indent = (at: number) => analysis.lines[at].match(/^\s*/)![0].length;
+  for (let above = line - 1; above >= 0; above--) {
+    const toks = analysis.toks[above];
     // `key: value` lines, and a theme's `color NAME: VALUE`, belong to the declaration above
-    const keyLine = t[0]?.kind === 'ident' && t[1]?.value === ':';
-    if (!t.length || keyLine || isThemeColorLine(t)) {
+    const keyLine = toks[0]?.kind === 'ident' && toks[1]?.value === ':';
+    if (!toks.length || keyLine || isThemeColorLine(toks)) {
       continue;
     }
     // `}` closes a block and forgets the declaration
-    return t[0].value !== '}' && indent(l) < indent(line) ? l : -1;
+    return toks[0].value !== '}' && indent(above) < indent(line) ? above : -1;
   }
   return -1;
 }
 
 /** Props an indented line under the declaration on `line` can set. */
-export function declProps(a: Analysis, line: number): string[] {
-  const t = unexported(a.toks[line]);
-  if (t[0].kind === 'class') {
+export function declProps(analysis: Analysis, line: number): string[] {
+  const toks = unexported(analysis.toks[line]);
+  if (toks[0].kind === 'class') {
     return ALL_PROPS;
   }
-  if (t[0].value === 'group') {
+  if (toks[0].value === 'group') {
     return GROUP_PROPS;
   }
-  return t.some((x) => x.kind === 'arrow') ? EDGE_PROPS : NODE_PROPS;
+  return toks.some((tok) => tok.kind === 'arrow') ? EDGE_PROPS : NODE_PROPS;
 }
 
 /**
@@ -299,20 +304,20 @@ export function declProps(a: Analysis, line: number): string[] {
  * is not found inside `shape`, and with `props` the one inside `[...]`, so the
  * value in `red [shape: red]` wins over the node id.
  */
-export function findQuoted(code: string, q: string, props: boolean): number {
-  const re = new RegExp(`(?<![\\w-])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g');
+export function findQuoted(code: string, quoted: string, props: boolean): number {
+  const pattern = new RegExp(`(?<![\\w-])${quoted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g');
   let first = -1;
-  for (const m of code.matchAll(re)) {
+  for (const match of code.matchAll(pattern)) {
     const depth = code
-      .slice(0, m.index)
+      .slice(0, match.index)
       .split('')
-      .reduce((n, c) => n + (c === '[' ? 1 : c === ']' ? -1 : 0), 0);
+      .reduce((count, char) => count + (char === '[' ? 1 : char === ']' ? -1 : 0), 0);
     if (props && depth > 0) {
-      return m.index;
+      return match.index;
     }
     if (first < 0) {
-      first = m.index;
+      first = match.index;
     }
   }
-  return first >= 0 ? first : code.indexOf(q);
+  return first >= 0 ? first : code.indexOf(quoted);
 }

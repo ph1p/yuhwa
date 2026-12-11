@@ -5,7 +5,7 @@ import { diskResolve } from '../integrations/node.ts';
 import { processMarkdown, replaceBlockSource } from '../markdown.ts';
 
 /** a kit the editor starts in the diagram's folder or one below it */
-const isNewKit = (name: string): boolean =>
+const isNewKit = (name: string) =>
   name.split('/').pop() === KIT_FILE && name.split('/').every((part) => part !== '' && part !== '..');
 
 export function saveEditorFiles(

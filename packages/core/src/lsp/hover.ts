@@ -7,110 +7,122 @@ import { arrowInfo } from '../core/lex.ts';
 import { type Analysis, ALL_PROPS, declAbove, inThemeBlock, occAt, range, tokAt } from './analysis.ts';
 import { COLOR_LINE_INFO, propInfo, settingValues, spanAt, statementKind } from './values.ts';
 
-export function hover(a: Analysis, p: Position): Hover | null {
-  const d = a.diagram;
-  const md = (value: string, t?: { start: number; end: number }): Hover => ({
+export function hover(analysis: Analysis, position: Position): Hover | null {
+  const diagram = analysis.diagram;
+  const md = (value: string, span?: { start: number; end: number }): Hover => ({
     contents: { kind: 'markdown', value },
-    range: t ? range(p.line, t.start, t.end) : undefined,
+    range: span ? range(position.line, span.start, span.end) : undefined,
   });
-  const props = (x: Record<string, string>) => {
-    const s = serializeProps(x);
-    return s ? `\n\n\`[${s}]\`` : '';
+  const props = (values: Record<string, string>) => {
+    const serialized = serializeProps(values);
+    return serialized ? `\n\n\`[${serialized}]\`` : '';
   };
-  const o = occAt(a, p);
-  if (o) {
-    const name = o.key;
-    const kind = a.kinds.get(name);
+  const occurrence = occAt(analysis, position);
+  if (occurrence) {
+    const name = occurrence.key;
+    const kind = analysis.kinds.get(name);
     if (kind === 'class') {
-      return md(`**class** \`${name}\`${props(d.classes[name.slice(1)])}`, o);
+      return md(`**class** \`${name}\`${props(diagram.classes[name.slice(1)])}`, occurrence);
     }
     if (kind === 'node') {
-      const n = d.nodes.get(name)!;
+      const node = diagram.nodes.get(name)!;
       const extra = [
-        n.group && `in group \`${n.group}\``,
-        n.classes.length && n.classes.map((c) => `\`.${c}\``).join(' '),
+        node.group && `in group \`${node.group}\``,
+        node.classes.length && node.classes.map((cls) => `\`.${cls}\``).join(' '),
       ].filter(Boolean);
-      const lbl = n.label !== n.id ? ` "${n.label.replace(/\n/g, '\\n')}"` : '';
-      return md(`**node** \`${n.id}\`${lbl}${extra.length ? '\n\n' + extra.join(' · ') : ''}${props(n.props)}`, o);
+      const label = node.label !== node.id ? ` "${node.label.replace(/\n/g, '\\n')}"` : '';
+      return md(
+        `**node** \`${node.id}\`${label}${extra.length ? '\n\n' + extra.join(' · ') : ''}${props(node.props)}`,
+        occurrence,
+      );
     }
     if (kind === 'group') {
-      const g = d.groups.get(name)!;
-      const members = [...d.nodes.values()].filter((n) => n.group === g.id).length;
-      return md(`**group** \`${g.id}\` "${g.label}"\n\n${members} node${members === 1 ? '' : 's'}${props(g.props)}`, o);
+      const group = diagram.groups.get(name)!;
+      const members = [...diagram.nodes.values()].filter((node) => node.group === group.id).length;
+      return md(
+        `**group** \`${group.id}\` "${group.label}"\n\n${members} node${members === 1 ? '' : 's'}${props(group.props)}`,
+        occurrence,
+      );
     }
     if (kind === 'panel') {
-      const x = d.panels.find((q) => q.id === name)!;
-      return md(`**${x.kind} panel** \`${x.id}\`${x.label ? ` "${x.label}"` : ''}${props(x.props)}`, o);
+      const panel = diagram.panels.find((candidate) => candidate.id === name)!;
+      return md(
+        `**${panel.kind} panel** \`${panel.id}\`${panel.label ? ` "${panel.label}"` : ''}${props(panel.props)}`,
+        occurrence,
+      );
     }
-    return md(`**class** \`${name}\` is not defined`, o);
+    return md(`**class** \`${name}\` is not defined`, occurrence);
   }
-  const span = spanAt(a.lines[p.line] ?? '', p.character);
+  const span = spanAt(analysis.lines[position.line] ?? '', position.character);
   if (span) {
     const parts = span.spec.split(',').map((part) => part.trim());
     const keys = Object.entries(SPAN_KEYS)
-      .map(([k, { info }]) => `- \`${k}\`: ${info}`)
+      .map(([key, { info }]) => `- \`${key}\`: ${info}`)
       .join('\n');
     return md(`**style span** \`${parts.join(', ')}\`\n\nstyles the text after \`|\`. Keys:\n\n${keys}`, {
       start: span.at,
       end: span.at + span.spec.length,
     });
   }
-  const t = tokAt(a, p);
-  if (!t) {
+  const tok = tokAt(analysis, position);
+  if (!tok) {
     return null;
   }
-  if (t.kind === 'class') {
-    return md(`**class** \`.${t.value}\` is not defined`, t);
+  if (tok.kind === 'class') {
+    return md(`**class** \`.${tok.value}\` is not defined`, tok);
   }
-  if (t.kind === 'arrow') {
-    const { start, end, line } = arrowInfo(t.value);
+  if (tok.kind === 'arrow') {
+    const { start, end, line } = arrowInfo(tok.value);
     const heads =
       start && end ? 'heads at both ends' : end ? 'head at the end' : start ? 'head at the start' : 'no heads';
-    return md(`**edge** \`${t.value}\`: ${line} line, ${heads}`, t);
+    return md(`**edge** \`${tok.value}\`: ${line} line, ${heads}`, tok);
   }
-  const toks = a.toks[p.line];
+  const toks = analysis.toks[position.line];
   if (
-    t === toks[0] &&
-    t.kind === 'ident' &&
+    tok === toks[0] &&
+    tok.kind === 'ident' &&
     toks[1]?.value === ':' &&
-    a.depth[p.line] === 0 &&
-    declAbove(a, p.line) < 0
+    analysis.depth[position.line] === 0 &&
+    declAbove(analysis, position.line) < 0
   ) {
-    const key = t.value.toLowerCase();
+    const key = tok.value.toLowerCase();
     if (!KNOWN_SETTINGS.has(key)) {
       return null;
     }
-    const vs = settingValues(key, a.diagram);
+    const values = settingValues(key, analysis.diagram);
     const help = SETTING_HELP[key] ? `\n\n${SETTING_HELP[key]}` : '';
-    return md(`**setting** \`${key}\` · whole diagram${help}${vs.length ? `\n\none of: ${vs.join(', ')}` : ''}`, t);
+    return md(
+      `**setting** \`${key}\` · whole diagram${help}${values.length ? `\n\none of: ${values.join(', ')}` : ''}`,
+      tok,
+    );
   }
-  if (t.kind === 'ident' && inThemeBlock(a, p.line)) {
+  if (tok.kind === 'ident' && inThemeBlock(analysis, position.line)) {
     // `color NAME: VALUE` and `key: value` in a theme body
-    if (isThemeColorLine(toks) && (t === toks[0] || t === toks[1])) {
-      return md(`**theme color** \`${toks[1].value}\`: ${COLOR_LINE_INFO}`, t);
+    if (isThemeColorLine(toks) && (tok === toks[0] || tok === toks[1])) {
+      return md(`**theme color** \`${toks[1].value}\`: ${COLOR_LINE_INFO}`, tok);
     }
-    const info = t === toks[0] && toks[1]?.value === ':' ? THEME_KEYS[t.value.toLowerCase()]?.info : undefined;
+    const info = tok === toks[0] && toks[1]?.value === ':' ? THEME_KEYS[tok.value.toLowerCase()]?.info : undefined;
     if (info) {
-      return md(`**theme key** \`${t.value}\`: ${info}`, t);
+      return md(`**theme key** \`${tok.value}\`: ${info}`, tok);
     }
   }
-  if (t === toks[0] && t.kind === 'ident' && toks[1]?.value === ':') {
-    const key = t.value.toLowerCase();
-    return md(`**prop** \`${key}\`: ${propInfo(key, a.panelProps.get(p.line))}`, t);
+  if (tok === toks[0] && tok.kind === 'ident' && toks[1]?.value === ':') {
+    const key = tok.value.toLowerCase();
+    return md(`**prop** \`${key}\`: ${propInfo(key, analysis.panelProps.get(position.line))}`, tok);
   }
-  if (t.kind === 'props') {
+  if (tok.kind === 'props') {
     // the `key` of the `key: value` pair under the cursor
-    const inner = a.lines[p.line].slice(t.start + 1, t.end);
+    const inner = analysis.lines[position.line].slice(tok.start + 1, tok.end);
     let from = 0;
     for (const part of inner.split(/[,;]/)) {
-      const at = t.start + 1 + from;
+      const at = tok.start + 1 + from;
       from += part.length + 1;
-      if (p.character < at || p.character > at + part.length) {
+      if (position.character < at || position.character > at + part.length) {
         continue;
       }
       const key = part.split(':')[0].trim().toLowerCase();
       const start = at + part.indexOf(part.trim());
-      const kind = statementKind(toks, t);
+      const kind = statementKind(toks, tok);
       const panel = kind.startsWith('panel:') ? kind.slice(6) : undefined;
       const known = panel
         ? key in (PANELS.get(panel)?.options ?? {}) || PANEL_PROPS.includes(key)

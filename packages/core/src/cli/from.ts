@@ -39,9 +39,9 @@ const SKIP = new Set([
 ]);
 const TS_RE = /\.(?:ts|tsx|mts|cts)$/;
 
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+const str = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
-function git(dir: string, args: string[]): string {
+function git(dir: string, args: string[]) {
   return execFileSync('git', ['-C', dir, ...args], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
@@ -51,7 +51,7 @@ function git(dir: string, args: string[]): string {
 
 const isDirectory = (path: string) => !!statSync(path, { throwIfNoEntry: false })?.isDirectory();
 
-function isRepo(dir: string): boolean {
+function isRepo(dir: string) {
   try {
     return git(dir, ['rev-parse', '--is-inside-work-tree']).trim() === 'true';
   } catch {
@@ -60,7 +60,7 @@ function isRepo(dir: string): boolean {
 }
 
 /** every file under `dir`, relative to it, skipping build output and dependencies */
-function walk(dir: string, keep: (path: string) => boolean = () => true): string[] {
+function walk(dir: string, keep: (path: string) => boolean = () => true) {
   const out: string[] = [];
   const visit = (folder: string) => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -183,7 +183,7 @@ function fromData(args: FromArgs, read: (file: string) => string): ConvertResult
 }
 
 /** the folders a workspace lists, from package.json `workspaces` or pnpm-workspace.yaml */
-function workspaceDirs(dir: string, pkg: Record<string, unknown>): string[] {
+function workspaceDirs(dir: string, pkg: Record<string, unknown>) {
   const workspaces = pkg.workspaces;
   let globs: string[] = Array.isArray(workspaces)
     ? workspaces
@@ -258,6 +258,12 @@ function fromDeps(args: FromArgs): ConvertResult {
   });
 }
 
+/** a `key=value` flag argument, trimmed; undefined without `=` or a key */
+export function keyValue(pair: unknown): [string, string] | undefined {
+  const [key, value] = String(pair).split(/=(.*)/s);
+  return key.trim() && value !== undefined ? [key.trim(), value.trim()] : undefined;
+}
+
 /**
  * `--set key=value` (repeatable) and `--direction x`: options of the diagram
  * the importer drew. A key the panel takes goes into its header `[...]`, any
@@ -265,12 +271,6 @@ function fromDeps(args: FromArgs): ConvertResult {
  * header again: `--set direction=left` turns a git panel, `--set theme=paper`
  * themes the whole page.
  */
-/** a `key=value` flag argument, trimmed; undefined without `=` or a key */
-export function keyValue(pair: unknown): [string, string] | undefined {
-  const [key, value] = String(pair).split(/=(.*)/s);
-  return key.trim() && value !== undefined ? [key.trim(), value.trim()] : undefined;
-}
-
 export function applyOptions(source: string, args: FromArgs): string {
   const pairs: [string, string][] = [];
   if (str(args.direction)) {

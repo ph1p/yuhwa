@@ -54,7 +54,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   const docs = new Map<string, string>(); // path → text of open documents
   const uris = new Map<string, string>(); // path → uri
   const service = new YuhwaService({
-    resolve: (p) => docs.get(p) ?? opts.readFile?.(p),
+    resolve: (path) => docs.get(path) ?? opts.readFile?.(path),
     files: () => [...docs.keys()],
     kit: opts.kit ?? ((file) => nearestKit(file, (path) => docs.has(path))),
   });
@@ -106,10 +106,10 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     validate();
   };
 
-  connection.onInitialize(({ capabilities: c }) => {
-    pull = !!c.textDocument?.diagnostic;
-    refresh = !!c.workspace?.diagnostics?.refreshSupport;
-    watch = !!c.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+  connection.onInitialize(({ capabilities }) => {
+    pull = !!capabilities.textDocument?.diagnostic;
+    refresh = !!capabilities.workspace?.diagnostics?.refreshSupport;
+    watch = !!capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration;
     return {
       capabilities: {
         // JS strings count UTF-16 code units, the protocol's default
@@ -141,17 +141,20 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
         .catch(() => {});
     }
   });
-  connection.onDidOpenTextDocument((p) => changed(p.textDocument.uri, p.textDocument.text));
-  connection.onDidChangeTextDocument((p) => {
-    if (!p.contentChanges.length) {
+  connection.onDidOpenTextDocument((params) => changed(params.textDocument.uri, params.textDocument.text));
+  connection.onDidChangeTextDocument((params) => {
+    if (!params.contentChanges.length) {
       return;
     }
     changed(
-      p.textDocument.uri,
-      p.contentChanges.reduce((t, ch) => applyChange(t, ch), pageText(p.textDocument.uri) ?? text(p.textDocument.uri)),
+      params.textDocument.uri,
+      params.contentChanges.reduce(
+        (current, change) => applyChange(current, change),
+        pageText(params.textDocument.uri) ?? text(params.textDocument.uri),
+      ),
     );
   });
-  connection.onDidCloseTextDocument((p) => changed(p.textDocument.uri, undefined));
+  connection.onDidCloseTextDocument((params) => changed(params.textDocument.uri, undefined));
   // a file on disk changed that some open document may import
   connection.onDidChangeWatchedFiles(() => {
     service.invalidate();
@@ -163,10 +166,10 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   // a Markdown page only gets its yuhwa blocks formatted; every other request answers `none`
   type Req = { textDocument: { uri: string } };
   const yu =
-    <P extends Req, R>(none: R, f: (p: P, src: string, path: string) => R) =>
-    (p: P): R => {
-      const uri = p.textDocument.uri;
-      return isPage(uri) ? none : f(p, text(uri), toPath(uri));
+    <P extends Req, R>(none: R, handle: (params: P, src: string, path: string) => R) =>
+    (params: P): R => {
+      const uri = params.textDocument.uri;
+      return isPage(uri) ? none : handle(params, text(uri), toPath(uri));
     };
 
   connection.languages.diagnostics.on(
@@ -175,59 +178,64 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
       items: service.diagnostics(src, path),
     })),
   );
-  connection.onDocumentFormatting((p) =>
-    isPage(p.textDocument.uri)
-      ? service.formatPage(pageText(p.textDocument.uri) ?? '')
-      : service.format(text(p.textDocument.uri)),
+  connection.onDocumentFormatting((params) =>
+    isPage(params.textDocument.uri)
+      ? service.formatPage(pageText(params.textDocument.uri) ?? '')
+      : service.format(text(params.textDocument.uri)),
   );
-  connection.onRequest('yuhwa/formatMarkdown', (p: { text: string }) => service.formatPage(p.text));
-  connection.onDocumentOnTypeFormatting(yu([], (p, src) => service.onType(src, p.position, p.ch)));
+  connection.onRequest('yuhwa/formatMarkdown', (params: { text: string }) => service.formatPage(params.text));
+  connection.onDocumentOnTypeFormatting(yu([], (params, src) => service.onType(src, params.position, params.ch)));
 
-  connection.onCompletion(yu([], (p, src, path) => service.completion(src, p.position, path)));
-  connection.onHover(yu(null, (p, src, path) => service.hover(src, p.position, path)));
+  connection.onCompletion(yu([], (params, src, path) => service.completion(src, params.position, path)));
+  connection.onHover(yu(null, (params, src, path) => service.hover(src, params.position, path)));
   connection.onDefinition(
-    yu(null, (p, src, path) => {
-      const t = service.definition(src, p.position, path);
-      return t && { uri: t.file ? (uris.get(t.file) ?? toUri(t.file)) : p.textDocument.uri, range: t.range };
+    yu(null, (params, src, path) => {
+      const target = service.definition(src, params.position, path);
+      return (
+        target && {
+          uri: target.file ? (uris.get(target.file) ?? toUri(target.file)) : params.textDocument.uri,
+          range: target.range,
+        }
+      );
     }),
   );
   connection.onReferences(
-    yu([], (p, src, path) =>
+    yu([], (params, src, path) =>
       service
-        .references(src, p.position, path, p.context.includeDeclaration)
-        .map((range) => ({ uri: p.textDocument.uri, range })),
+        .references(src, params.position, path, params.context.includeDeclaration)
+        .map((range) => ({ uri: params.textDocument.uri, range })),
     ),
   );
-  connection.onDocumentHighlight(yu([], (p, src, path) => service.highlights(src, p.position, path)));
+  connection.onDocumentHighlight(yu([], (params, src, path) => service.highlights(src, params.position, path)));
   connection.onDocumentSymbol(yu([], (_, src, path) => service.symbols(src, path)));
   connection.languages.semanticTokens.on(yu({ data: [] }, (_, src, path) => service.semanticTokens(src, path)));
   connection.onFoldingRanges(yu([], (_, src, path) => service.folding(src, path)));
   connection.onPrepareRename(
-    yu(null, (p, src, path) => {
-      const r = service.prepareRename(src, p.position, path);
-      if ('error' in r) {
-        throw new ResponseError(REQUEST_FAILED, r.error);
+    yu(null, (params, src, path) => {
+      const result = service.prepareRename(src, params.position, path);
+      if ('error' in result) {
+        throw new ResponseError(REQUEST_FAILED, result.error);
       }
-      return r;
+      return result;
     }),
   );
   connection.onRenameRequest(
-    yu(null, (p, src, path) => {
-      const r = service.rename(src, p.position, p.newName, path);
-      if ('error' in r) {
-        throw new ResponseError(REQUEST_FAILED, r.error);
+    yu(null, (params, src, path) => {
+      const result = service.rename(src, params.position, params.newName, path);
+      if ('error' in result) {
+        throw new ResponseError(REQUEST_FAILED, result.error);
       }
-      return { changes: { [p.textDocument.uri]: r } };
+      return { changes: { [params.textDocument.uri]: result } };
     }),
   );
   connection.onCodeAction(
-    yu([], (p, src) =>
-      service.fixes(src, p.context.diagnostics as Diagnostic[]).map((f) => ({
-        title: f.title,
+    yu([], (params, src) =>
+      service.fixes(src, params.context.diagnostics as Diagnostic[]).map((fix) => ({
+        title: fix.title,
         kind: 'quickfix' as const,
-        diagnostics: [f.diagnostic],
+        diagnostics: [fix.diagnostic],
         isPreferred: true,
-        edit: { changes: { [p.textDocument.uri]: f.edits } },
+        edit: { changes: { [params.textDocument.uri]: fix.edits } },
       })),
     ),
   );
