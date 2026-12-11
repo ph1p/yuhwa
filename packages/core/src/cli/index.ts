@@ -20,161 +20,81 @@ import { saveEditorFiles } from './save.ts';
 import { fetchImports } from '../browser.ts';
 import { svgToPng } from '../integrations/png.ts';
 import { keyValue, rendersTo, runFrom } from './from.ts';
-
-const HELP = `yuhwa — diagrams that look good and stay where you put them
-
-Usage
-  yuhwa render <file|-|source> [-e source] [-o out.svg|out.html|out.png|out.txt] [--html] [--png] [--text|--ascii] [--scale 2] [--font f] [--no-system-fonts] [--theme name|file.yu] [--scheme light|dark] [--block n]
-  yuhwa check <file|-|source...> [-e source] [--json] [--strict] [--lang yuhwa,yu]
-  yuhwa lint <file...> [--fix] [--json] [--lang yuhwa,yu]
-  yuhwa convert <file.mmd|file.json|file.sql|-|source> [-e source] [-o out.yu]
-  yuhwa from git [dir] [revs...] [--max 40] [--since date] [--all] [--main name] [--activity] [-o out.yu|out.svg]
-  yuhwa from files [dir] [--depth 3|all] [--sizes] [--no-git] [-o out.yu|out.svg]
-  yuhwa from sql <schema.sql|-> [-o out.yu|out.svg]
-  yuhwa from class <file.ts|dir...> [--exported] [--no-assoc] [-o out.yu|out.svg]
-  yuhwa from data <file.csv|.tsv|.json|.md|-> [--as chart|gantt|kanban|...] [--type bar] [--col role=Column] [-o out.yu|out.svg]
-  yuhwa from deps [dir] [--external] [--production] [-o out.yu|out.svg]
-  yuhwa from ... [--set key=value] [--direction right|down|left|up]
-  yuhwa md <file.md...> [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
-  yuhwa edit <file.yu|file.md> [--block n] [--port 4747] [--no-open]
-  yuhwa serve [--port 4749] [--host 127.0.0.1]
-  yuhwa url <file|-|source> [-e source] [--base http://localhost:4749] [--view]
-  yuhwa <file|source>          same as yuhwa render <file|source>
-  yuhwa guide                  language reference for AI tools (alias: llms)
-  yuhwa themes [name]          theme names; with a name, its whole definition
-  yuhwa --version | -v
-  yuhwa --help | -h
-
-Input can be yuhwa, a Mermaid flowchart or JSON; the format is detected.
-Instead of a file, give the source itself: -e/--source "a -> b", or as the
-argument when no such file exists and it reads as source (an arrow or a
-newline), like yuhwa render "a -> b". Imports resolve from the current folder.
-
-render, check, lint and md share the nearest yuhwa.kit.yu (from the file's
-folder up to the repository root): its themes, settings, classes, variables
-and components apply to every diagram. --kit file.yu picks one (repeatable),
---no-kit uses none. --var name=value (repeatable) sets $name for every
-diagram; the file's own definition wins. --theme takes a name or a theme
-file (./brand.yu), or a pair: --theme 'sepia, ocean' draws
-one SVG that follows dark mode; --scheme light|dark draws one side only.
-
-render   Render one diagram to SVG (stdout unless -o is given). From a
-         Markdown file it renders block --block n (from 0, default 0).
-         -o x.html or --html writes a page that pans and zooms instead.
-         -o x.png or --png writes a PNG, --scale times the natural size
-         (default 2). PNG needs the optional @resvg/resvg-js package and
-         uses system fonts; --font adds a font file or folder (repeatable),
-         --no-system-fonts uses only those, the same on every machine.
-         -o x.txt or --text draws the diagram with box-drawing characters,
-         --ascii with plain ASCII only, for terminals, commits and READMEs.
-check    Validate without rendering. --json prints machine-readable diagnostics.
-         --strict fails on warnings too (exit code 1, \`ok: false\`).
-         A .md/.mdx/.markdown file is checked block by block: every
-         \`\`\`yuhwa and \`\`\`yu fence (--lang picks others) and every
-         <!--yuhwa --> comment, with line numbers in the Markdown file.
-lint     Everything check reports, plus unused classes, variables and
-         components, edges drawn twice and unformatted files or Markdown
-         blocks. Fails on any finding, warnings included. --fix formats
-         .yu files and the blocks of Markdown files in place.
-convert  Turn a Mermaid diagram, a JSON diagram, SQL CREATE TABLE statements or
-         \`git log --format=%h%x09%p%x09%D%x09%s\` output into yuhwa source.
-from     Build a diagram from the real thing. git: the history of a repository
-         as a git panel, branches rebuilt from the parent links (--max commits,
-         default 40; revs like main feature/x pick the branches). files: the
-         files git tracks (or every file, --no-git) as a files panel with git
-         status marks; folders deeper than --depth are closed. sql: an ER
-         diagram from a schema dump (pg_dump --schema-only, mysqldump -d,
-         sqlite3 .schema). class: a class diagram from TypeScript classes,
-         interfaces, enums and types. git --activity: commits per day as a
-         calendar heatmap (--since, default 1.year).
-         data: a table (CSV, TSV, JSON, Markdown; Excel and Sheets export
-         CSV) as the panel its columns suggest: chart, gantt, kanban,
-         orgchart, calendar, timeline, treemap, sankey or quadrant. --as picks
-         one, --type the chart type, --col role=Column names a column the
-         headers do not give away (roles: label, value, start, end, status,
-         owner, manager, source, target, x, y, ...).
-         deps: package.json dependencies; in a workspace (npm, yarn, pnpm)
-         which package uses which, --external adds outside packages,
-         --production leaves dev dependencies out.
-         --set key=value (repeatable) sets an option of the panel drawn, or a
-         setting such as theme; --direction is short for --set direction=x.
-         Writes yuhwa source, or renders when -o names .svg/.png/.html/.txt.
-md       Render every yuhwa block in Markdown files, write the SVGs and
-         insert or update the image reference below each block. --view
-         links each image to a page that pans and zooms it (the hosted
-         viewer, or --view=<base> for your own \`serve\`).
-edit     Open the visual editor in your browser. Drag boxes, bend edges,
-         move labels; saving writes the layout back into your file.
-serve    HTTP render service: <img src="http://host/svg?src=..."> anywhere.
-url      Print an embeddable image URL for a diagram (for \`serve\`).
-         --view prints a link to a page that pans and zooms it instead:
-         the hosted viewer, or your \`serve\` with --base.
-guide    Print the language reference (same as llms.txt). AI agents: read
-         this first, then write source and run \`check --json\` until it is clean,
-         and \`render --text\` to look at the layout.
-`;
+import {
+  COMMANDS,
+  REPEATABLE,
+  SHORT_FLAGS,
+  UsageError,
+  VALUE_FLAGS,
+  checkFlags,
+  commandHelp,
+  commandHint,
+  commandNamed,
+  fullHelp,
+  helpJson,
+  overview,
+  usageLine,
+} from './help.ts';
 
 interface Args {
   _: string[];
   [k: string]: string | boolean | string[];
 }
 
-/** flags that take a value; repeatable ones collect every value in a list */
-const VALUE_FLAGS = new Set([
-  'source',
-  'theme',
-  'out',
-  'out-dir',
-  'block',
-  'port',
-  'host',
-  'base',
-  'lang',
-  'scale',
-  'font',
-  'max',
-  'since',
-  'main',
-  'depth',
-  'title',
-  'as',
-  'type',
-  'col',
-  'set',
-  'direction',
-  'kit',
-  'var',
-]);
-const REPEATABLE = new Set(['font', 'col', 'set', 'kit', 'var']);
+interface Parsed {
+  args: Args;
+  /** every flag given, by its long name, to check against the command's options */
+  flags: string[];
+  /** a flag that takes a value but got none, or an unknown `-x` */
+  problem?: string;
+}
 
-function parseArgs(argv: string[]): Args {
+/**
+ * `--name value`, `--name=value`, `-o value` and positionals. Which flags take a value and which repeat is read
+ * from the help (`help.ts`), so a flag documented there parses the same everywhere.
+ */
+function parseArgs(argv: string[]): Parsed {
   const a: Args = { _: [] };
+  const flags: string[] = [];
+  let problem: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const s = argv[i];
-    if (s === '-o') {
-      a.out = argv[++i];
-    } else if (s === '-e') {
-      a.source = argv[++i] ?? '';
-    } else if (s === '-h') {
-      a.help = true;
-    } else if (s === '-v') {
-      a.version = true;
-    } else if (s.startsWith('--')) {
+    if (s === '-' || !s.startsWith('-')) {
+      a._.push(s);
+      continue;
+    }
+    let name: string;
+    let value: string | true | undefined;
+    if (s.startsWith('--')) {
       // split at the first `=` only: `--var=brand=violet` keeps `brand=violet` whole
       const eq = s.indexOf('=');
-      const k = eq < 0 ? s.slice(2) : s.slice(2, eq);
-      const v = eq < 0 ? undefined : s.slice(eq + 1);
-      const value = v ?? (argv[i + 1] && !argv[i + 1].startsWith('-') && VALUE_FLAGS.has(k) ? argv[++i] : true);
-      if (REPEATABLE.has(k) && typeof value === 'string') {
-        a[k] = [...list(a[k]), value];
-      } else {
-        a[k] = value;
-      }
+      name = eq < 0 ? s.slice(2) : s.slice(2, eq);
+      value = eq < 0 ? undefined : s.slice(eq + 1);
     } else {
-      a._.push(s);
+      const long = SHORT_FLAGS.get(s.slice(1));
+      if (!long) {
+        problem ??= `unknown option ${s}`;
+        continue;
+      }
+      name = long;
     }
+    if (value === undefined) {
+      if (!VALUE_FLAGS.has(name)) {
+        value = true;
+      } else if (i + 1 < argv.length && (argv[i + 1] === '-' || !argv[i + 1].startsWith('-'))) {
+        value = argv[++i];
+      } else if (name === 'source') {
+        // `-e` with nothing after it: an empty diagram
+        value = '';
+      } else {
+        problem ??= `--${name} needs a value`;
+        continue;
+      }
+    }
+    flags.push(name);
+    a[name] = REPEATABLE.has(name) && typeof value === 'string' ? [...list(a[name]), value] : value;
   }
-  return a;
+  return { args: a, flags, problem };
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
@@ -189,13 +109,13 @@ function printDiagnostics(file: string, ds: { line: number; message: string; sev
 function cmdRender(a: Args) {
   const file = a._[1];
   if (!file) {
-    throw new Error('render: missing input file');
+    throw new UsageError('missing input file', 'render');
   }
+  const n = wholeNumber(a, 'block', 0, 'render');
   let source = readInput(file);
   let at = 0;
   if (isMarkdown(file)) {
     const blocks = blocksOf(a, file, source);
-    const n = Number(str(a.block) ?? 0);
     const b = blocks[n];
     if (!b) {
       throw new Error(
@@ -312,7 +232,32 @@ const themeOf = (a: Args): string | undefined => {
 let stdinText: string | undefined;
 
 const readInput = (file: string): string =>
-  inline.get(file) ?? (file === '-' ? (stdinText ?? readFileSync(0, 'utf8')) : readFileSync(file, 'utf8'));
+  inline.get(file) ?? (file === '-' ? (stdinText ?? readFileSync(0, 'utf8')) : readFile(file));
+
+/** a file's text, with a plain message for a missing file or a folder */
+function readFile(file: string): string {
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (!stat) {
+    throw new Error(`${file}: no such file`);
+  }
+  if (stat.isDirectory()) {
+    throw new Error(`${file} is a folder, not a file`);
+  }
+  return readFileSync(file, 'utf8');
+}
+
+/** a flag that takes a whole number, such as `--port` or `--block` */
+function wholeNumber(a: Args, name: string, fallback: number, command: string): number {
+  const raw = str(a[name]);
+  if (raw === undefined) {
+    return fallback;
+  }
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(n)) {
+    throw new UsageError(`--${name} takes a whole number, not "${raw}"`, command);
+  }
+  return n;
+}
 
 function writeOut(out: string | undefined, text: string | Uint8Array) {
   if (!out) {
@@ -384,7 +329,7 @@ function checkPage(file: string, a: Args) {
 function perFile(a: Args, cmd: string, one: (file: string) => object) {
   const files = a._.slice(1);
   if (!files.length) {
-    throw new Error(`${cmd}: missing input file`);
+    throw new UsageError('missing input file', cmd);
   }
   const reports = files.map(one);
   if (a.json) {
@@ -472,7 +417,7 @@ function cmdLint(a: Args) {
 function cmdConvert(a: Args) {
   const file = a._[1];
   if (!file) {
-    throw new Error('convert: missing input file');
+    throw new UsageError('missing input file', 'convert');
   }
   const r = toSource(readInput(file));
   printDiagnostics(file, r.diagnostics);
@@ -502,7 +447,7 @@ function cmdFrom(a: Args) {
 function cmdUrl(a: Args) {
   const file = a._[1];
   if (!file) {
-    throw new Error('url: missing input file');
+    throw new UsageError('missing input file', 'url');
   }
   const source = readInput(file);
   if (a.view) {
@@ -515,10 +460,10 @@ function cmdUrl(a: Args) {
 function cmdMd(a: Args) {
   const files = a._.slice(1);
   if (!files.length) {
-    throw new Error('md: missing markdown file');
+    throw new UsageError('missing Markdown file', 'md');
   }
   for (const file of files) {
-    const md = readFileSync(file, 'utf8');
+    const md = readFile(file);
     const res = processMarkdown(md, {
       outDir: str(a['out-dir']),
       baseName: basename(file, extname(file)).toLowerCase(),
@@ -564,24 +509,52 @@ function openBrowser(url: string) {
   spawn(cmd, args, { stdio: 'ignore', detached: true }).unref();
 }
 
-function cmdEdit(a: Args) {
-  const file = a._[1];
-  if (!file) {
-    throw new Error('edit: missing file');
+/** the file `edit` opens: `flow` is `flow.yu` when no file `flow` exists */
+function editTarget(a: Args): string {
+  const given = a._[1];
+  if (!given) {
+    throw new UsageError('missing file to edit', 'edit');
   }
+  if (a._.length > 2) {
+    throw new UsageError(`edit opens one file, not ${a._.length - 1}`, 'edit');
+  }
+  return !existsSync(given) && !extname(given) ? `${given}.yu` : given;
+}
+
+/** how many yuhwa blocks the page has; throws when `--block` names none */
+function checkEditBlock(file: string, blockIdx: number): number {
+  const count = findBlocks(readFile(file)).length;
+  if (!count) {
+    throw new Error(`${file} has no yuhwa blocks: add a \`\`\`yuhwa fence first`);
+  }
+  if (blockIdx >= count) {
+    throw new UsageError(
+      `${file} has no yuhwa block #${blockIdx} (it has ${count}: --block 0${count > 1 ? ` to ${count - 1}` : ''})`,
+      'edit',
+    );
+  }
+  return count;
+}
+
+function cmdEdit(a: Args) {
+  const file = editTarget(a);
   const isMd = isMarkdown(file);
+  const blockIdx = wholeNumber(a, 'block', 0, 'edit');
+  const firstPort = wholeNumber(a, 'port', 4747, 'edit');
   if (!existsSync(file)) {
     if (isMd) {
-      throw new Error(`${file} does not exist`);
+      throw new Error(`${file}: no such file`);
+    }
+    if (!existsSync(dirname(resolve(file)))) {
+      throw new Error(`${dirname(file)}: no such folder`);
     }
     writeFileSync(file, 'direction: right\n\nhello "Hello" -> world "World"\n');
+    process.stderr.write(`created ${file}\n`);
+  } else if (statSync(file).isDirectory()) {
+    throw new Error(`${file} is a folder: give a .yu or Markdown file`);
   }
-  const blockIdx = Number(str(a.block) ?? 0);
-  if (isMd && !findBlocks(readFileSync(file, 'utf8'))[blockIdx]) {
-    throw new Error(`${file} has no yuhwa block #${blockIdx}`);
-  }
+  const blockCount = isMd ? checkEditBlock(file, blockIdx) : 0;
   const dir = editorDir();
-  const port = Number(str(a.port) ?? 4747);
 
   const base = dirname(resolve(file));
   const readSource = () => {
@@ -663,50 +636,104 @@ function cmdEdit(a: Args) {
     );
     res.end(readFileSync(p));
   });
-  server.listen(port, '127.0.0.1', () => {
-    const url = `http://127.0.0.1:${port}/?server=1`;
-    process.stderr.write(`editing ${file}${isMd ? ` (block #${blockIdx})` : ''} — ${url}\nctrl+c to stop\n`);
-    if (!a['no-open']) {
-      openBrowser(url);
-    }
-  });
+  // a taken default port moves on to the next free one; a port asked for with --port does not
+  const portGiven = a.port !== undefined;
+  const listen = (port: number) => {
+    const failed = (e: NodeJS.ErrnoException) => {
+      if (e.code === 'EADDRINUSE' && !portGiven && port < firstPort + 20) {
+        return listen(port + 1);
+      }
+      process.stderr.write(
+        `yuhwa edit: ${e.code === 'EADDRINUSE' ? `port ${port} is in use (pick another with --port)` : e.message}\n`,
+      );
+      process.exitCode = 1;
+    };
+    server.once('error', failed);
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', failed);
+      const url = `http://127.0.0.1:${port}/?server=1`;
+      const which =
+        blockCount > 1 ? ` (block #${blockIdx} of ${blockCount}; --block n edits another)` : isMd ? ' (block #0)' : '';
+      process.stderr.write(
+        `editing ${file}${which}\n  ${url}\n` +
+          `${a['no-open'] ? 'open the URL in your browser; ' : ''}saving writes the file. ctrl+c to stop\n`,
+      );
+      if (!a['no-open']) {
+        openBrowser(url);
+      }
+    });
+  };
+  listen(firstPort);
 }
 
-const COMMANDS = new Set([
-  'render',
-  'md',
-  'edit',
-  'check',
-  'lint',
-  'convert',
-  'from',
-  'url',
-  'serve',
-  'guide',
-  'llms',
-  'themes',
-]);
 /** the commands that take diagram source on the command line */
 const TAKES_INLINE = new Set(['render', 'check', 'convert', 'url']);
 
-function main(argv = process.argv.slice(2)) {
-  const a = parseArgs(argv);
-  // a file or diagram source in place of a command, or `-e` alone, is `render`
+/** `yuhwa help [command|all]` */
+function cmdHelp(topic: string | undefined, json: boolean) {
+  const name = topic && topic !== 'all' ? commandNamed(topic) : undefined;
+  if (topic && topic !== 'all' && !name) {
+    throw new UsageError(`no command "${topic}"${commandHint(topic)}`);
+  }
+  if (json) {
+    return void process.stdout.write(JSON.stringify(helpJson(name), null, 2) + '\n');
+  }
+  if (!topic) {
+    return void process.stdout.write(overview());
+  }
+  if (topic === 'all') {
+    return void process.stdout.write(fullHelp());
+  }
+  process.stdout.write(commandHelp(name!));
+}
+
+/** the command to run: a file or diagram source in place of a command, or `-e` alone, is `render` */
+function commandOf(a: Args): string | undefined {
   const first = a._[0];
-  if (first ? !COMMANDS.has(first) && (existsSync(first) || looksInline(first)) : typeof a.source === 'string') {
+  if (first ? !commandNamed(first) && (existsSync(first) || looksInline(first)) : typeof a.source === 'string') {
     a._.unshift('render');
   }
-  const cmd = a._[0];
+  const given = a._[0];
+  if (given === undefined || given === 'help' || given === 'version') {
+    return given;
+  }
+  const cmd = commandNamed(given);
+  if (!cmd) {
+    // a path is a missing file; a word is a mistyped command
+    throw /[./\\]/.test(given)
+      ? new Error(`${given}: no such file`)
+      : new UsageError(`unknown command "${given}"${commandHint(given)}`);
+  }
+  a._[0] = cmd;
+  return cmd;
+}
+
+function main(argv = process.argv.slice(2)) {
+  const { args: a, flags, problem } = parseArgs(argv);
+  let cmd: string | undefined;
   try {
+    cmd = commandOf(a);
+    if (a.version || cmd === 'version') {
+      return void process.stdout.write(VERSION + '\n');
+    }
+    if (cmd === 'help' || (!cmd && a.help)) {
+      return cmdHelp(a._[1], Boolean(a.json));
+    }
+    if (!cmd) {
+      return void process.stdout.write(overview());
+    }
+    if (a.help) {
+      return void process.stdout.write(a.json ? JSON.stringify(helpJson(cmd), null, 2) + '\n' : commandHelp(cmd));
+    }
+    if (problem) {
+      throw new UsageError(problem, cmd);
+    }
+    checkFlags(cmd, flags);
     takeShared(a);
     if (TAKES_INLINE.has(cmd)) {
       takeInline(a);
     }
-    if (a.version || cmd === 'version') {
-      process.stdout.write(VERSION + '\n');
-    } else if (!cmd || cmd === 'help' || a.help) {
-      process.stdout.write(HELP);
-    } else if (cmd === 'render') {
+    if (cmd === 'render') {
       cmdRender(a);
     } else if (cmd === 'md') {
       cmdMd(a);
@@ -723,8 +750,8 @@ function main(argv = process.argv.slice(2)) {
     } else if (cmd === 'url') {
       cmdUrl(a);
     } else if (cmd === 'serve') {
-      serve(Number(str(a.port) ?? 4749), str(a.host) ?? '127.0.0.1');
-    } else if (cmd === 'guide' || cmd === 'llms') {
+      serve(wholeNumber(a, 'port', 4749, 'serve'), str(a.host) ?? '127.0.0.1');
+    } else if (cmd === 'guide') {
       process.stdout.write(GUIDE);
     } else if (cmd === 'themes') {
       cmdThemes(a);
@@ -732,9 +759,28 @@ function main(argv = process.argv.slice(2)) {
       throw new Error(`unknown command "${cmd}"`);
     }
   } catch (e) {
-    process.stderr.write(`yuhwa: ${(e as Error).message}\n`);
-    process.exitCode = 1;
+    const usage = e instanceof UsageError;
+    if (a.json) {
+      // an agent asked for JSON: the failure is JSON as well, on stdout where it reads the report
+      const command = usage ? (e.command ?? cmd) : cmd;
+      const error = { message: (e as Error).message, kind: usage ? 'usage' : 'error', command };
+      process.stdout.write(JSON.stringify({ ok: false, error }, null, 2) + '\n');
+    }
+    process.stderr.write(errorText(e, cmd));
+    process.exitCode = usage ? 2 : 1;
   }
+}
+
+/** an error as printed: a usage error names the command and how to call it */
+function errorText(e: unknown, cmd: string | undefined): string {
+  const message = (e as Error).message;
+  if (!(e instanceof UsageError)) {
+    return `yuhwa: ${message}\n`;
+  }
+  const command = e.command ?? (cmd && COMMANDS[cmd] ? cmd : undefined);
+  return command
+    ? `yuhwa ${command}: ${message}\n${usageLine(command)}\nrun 'yuhwa help ${command}' for every option\n`
+    : `yuhwa: ${message}\nrun 'yuhwa --help' for the commands\n`;
 }
 
 export interface CliRun {

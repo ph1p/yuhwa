@@ -78,7 +78,7 @@ test('cli: render, check and url take the source itself: -e, --source or a sourc
   assert.equal(run(['url', 'a -> b']).stdout, run(['url', '-'], 'a -> b').stdout);
   assert.match(run(['convert', 'graph TD\nA-->B']).stdout, /A -> B/);
   // a word that is no file stays a missing file, not a diagram
-  assert.match(run(['render', 'nofile.yu']).stderr, /ENOENT/);
+  assert.match(run(['render', 'nofile.yu']).stderr, /nofile.yu: no such file/);
 });
 
 test('cli: check exits 1 on errors, 0 on warnings', () => {
@@ -288,7 +288,7 @@ test('cli: convert turns Mermaid and JSON into yuhwa; a missing file exits 1', (
     assert.match(readFileSync(out, 'utf8'), /X -> Y/);
     const miss = run(['convert', join(dir, 'nope.mmd')]);
     assert.equal(miss.status, 1);
-    assert.match(miss.stderr, /ENOENT/);
+    assert.match(miss.stderr, /nope.mmd: no such file/);
   });
 });
 
@@ -312,4 +312,72 @@ test('cli: themes lists every built-in theme, one per line', () => {
   const names = r.stdout.trim().split('\n');
   assert.ok(names.includes('paper') && names.includes('midnight'));
   assert.equal(new Set(names).size, names.length);
+});
+
+test('cli: help lists the commands, help <command> and <command> --help print one', () => {
+  const overview = run(['--help']);
+  assert.equal(overview.status, 0);
+  assert.match(overview.stdout, /Commands\n {2}render/);
+  assert.match(overview.stdout, /Exit status: 0 success, 1 .*, 2 usage error/);
+  assert.equal(run([]).stdout, overview.stdout);
+  const edit = run(['help', 'edit']).stdout;
+  assert.match(edit, /^yuhwa edit/);
+  assert.match(edit, /--port <n>/);
+  assert.equal(run(['edit', '--help']).stdout, edit);
+  // an alias shows its command
+  assert.match(run(['llms', '--help']).stdout, /^yuhwa guide/);
+  assert.match(run(['help', 'all']).stdout, /yuhwa serve/);
+  const typo = run(['help', 'edt']);
+  assert.equal(typo.status, 2);
+  assert.match(typo.stderr, /no command "edt" \(did you mean "edit"\?\)/);
+});
+
+test('cli: help --json describes every command and option as data', () => {
+  const all = JSON.parse(run(['help', '--json']).stdout);
+  assert.ok(all.exitCodes['2']);
+  const render = all.commands.find((c: { name: string }) => c.name === 'render');
+  assert.ok(render.options.some((o: { flag: string; short?: string }) => o.flag === '--out' && o.short === '-o'));
+  // the shared diagram options are listed with the commands that take them
+  assert.ok(render.options.some((o: { flag: string }) => o.flag === '--kit'));
+  const edit = JSON.parse(run(['edit', '--help', '--json']).stdout);
+  assert.equal(edit.name, 'edit');
+  assert.deepEqual(JSON.parse(run(['help', 'edit', '--json']).stdout), edit);
+});
+
+test('cli: usage errors exit 2 with a hint and the usage line', () => {
+  const command = run(['rendr', 'x']);
+  assert.equal(command.status, 2);
+  assert.match(command.stderr, /unknown command "rendr" \(did you mean "render"\?\)/);
+  const flag = run(['render', '-', '--thme', 'ocean'], 'a -> b\n');
+  assert.equal(flag.status, 2);
+  assert.match(flag.stderr, /unknown option --thme \(did you mean --theme\?\)/);
+  assert.match(flag.stderr, /usage: yuhwa render/);
+  assert.match(run(['check', '-x']).stderr, /unknown option -x/);
+  assert.match(run(['edit', 'x.yu', '--port']).stderr, /--port needs a value/);
+  assert.match(run(['render', 'a -> b', '--block', 'x']).stderr, /--block takes a whole number, not "x"/);
+  assert.match(run(['edit']).stderr, /missing file to edit/);
+  // a missing file is not a usage error
+  assert.equal(run(['check', 'nofile.yu']).status, 1);
+});
+
+test('cli: with --json a failure is a JSON error on stdout', () => {
+  const missing = run(['check', 'nofile.yu', '--json']);
+  assert.equal(missing.status, 1);
+  assert.deepEqual(JSON.parse(missing.stdout), {
+    ok: false,
+    error: { message: 'nofile.yu: no such file', kind: 'error', command: 'check' },
+  });
+  const usage = JSON.parse(run(['check', '--json']).stdout);
+  assert.equal(usage.error.kind, 'usage');
+  assert.equal(usage.error.command, 'check');
+});
+
+test('cli: edit adds .yu to a bare name and checks the block number', () => {
+  withDir((dir) => {
+    const page = join(dir, 'page.md');
+    writeFileSync(page, '```yuhwa\na -> b\n```\n');
+    assert.match(run(['edit', page, '--block', '3']).stderr, /has no yuhwa block #3 \(it has 1: --block 0\)/);
+    assert.equal(run(['edit', page, '--block', '3']).status, 2);
+    assert.match(run(['edit', join(dir, 'a.yu'), join(dir, 'b.yu')]).stderr, /edit opens one file, not 2/);
+  });
 });

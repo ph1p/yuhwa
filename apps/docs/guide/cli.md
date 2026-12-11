@@ -32,12 +32,41 @@ or `pnpm dlx yuhwa` to run a temporary copy.
 | `yuhwa serve`, `yuhwa url <file\|source>`                 | HTTP render service and its URLs |
 | `yuhwa guide` (alias `llms`)                              | language reference for AI agents |
 | `yuhwa themes [name]`                                     | list themes, or print one        |
+| `yuhwa help [command\|all] [--json]`                      | help, or every option as JSON    |
 | `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
 
 `render`, `check` and `convert` detect yuhwa, JSON, SQL schemas, git logs and
 supported Mermaid diagrams from the input. `url` accepts the same input and encodes it for the
 viewer or render service. Pass `-` to read from stdin. See
 [What converts](./mermaid#what-converts) for the supported Mermaid types.
+
+### Help and exit status
+
+`yuhwa --help` lists the commands. `yuhwa help edit` (or `yuhwa edit --help`)
+prints one command with its options and examples, and `yuhwa help all` prints
+every command. A misspelled command or option gets a suggestion:
+
+```sh
+$ yuhwa render diagram.yu --thme ocean
+yuhwa render: unknown option --thme (did you mean --theme?)
+usage: yuhwa render <file|-|source> [options]
+```
+
+| exit status | meaning                                                           |
+| ----------- | ----------------------------------------------------------------- |
+| `0`         | success                                                           |
+| `1`         | the diagram has errors, or the command failed (a missing file)    |
+| `2`         | usage error: an unknown command or option, a missing or bad value |
+
+For scripts and AI agents, `yuhwa help --json` prints every command, option
+and exit status as data, and `yuhwa help <command> --json` prints one. When a
+command run with `--json` fails, it prints the error as JSON on stdout:
+
+```json
+{ "ok": false, "error": { "message": "nofile.yu: no such file", "kind": "error", "command": "check" } }
+```
+
+`kind` is `usage` for exit status 2.
 
 Imports only read `.yu` files.
 
@@ -337,6 +366,11 @@ yuhwa edit README.md --block 1
 
 Opens the [visual editor](./editor) on a local file. Saving writes back into
 the file and into imported `.yu` files you changed. `--block n` picks the n-th diagram (from 0) in a Markdown file.
+
+A `.yu` file that does not exist yet is created with a starter diagram, and a
+name without an extension gets `.yu`: `yuhwa edit architecture` opens
+`architecture.yu`. When port 4747 is taken, the editor tries the next ones,
+unless you set `--port`.
 
 ## serve and url
 

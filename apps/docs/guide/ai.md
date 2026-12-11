@@ -38,8 +38,12 @@ add the [rules snippet](#tell-your-agent) to your rules file. Both run the
    as an edge that renamed a node.
 5. `yuhwa render file.yu --text` draws graphs and supported panels with
    box-drawing characters. Use an SVG or PNG preview to inspect other panels.
-   See [CLI text output](./cli#render).
-6. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
+
+The exit status tells the cases apart: `0` passed, `1` the diagram has errors
+or the command failed, `2` the command was called wrong. With `--json`, a
+failure is a JSON error on stdout too, and `yuhwa help --json` lists every
+command and option as data. See [Help and exit status](./cli#help-and-exit-status).
+See [CLI text output](./cli#render). 6. `yuhwa render file.yu -o file.svg`, or `yuhwa md` for Markdown.
 
 The parser also accepts the forms agents reach for first, so a first draft
 often needs no fix at all: `web: Web App` declares a node like
