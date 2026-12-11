@@ -14,61 +14,71 @@ export interface Spacing {
   group?: string;
 }
 
-const rect = (b: Box) => `M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}Z`;
+const rect = (area: Box) => `M${area.x} ${area.y}h${area.w}v${area.h}h${-area.w}Z`;
 
-/** paths (fill-rule evenodd) covering the spaces `s` controls in `L` */
-export function spacingPaths(L: Layout, s: Spacing, diagramPadding: number): string[] {
-  const horiz = L.direction === 'right' || L.direction === 'left';
+/** paths (fill-rule evenodd) covering the spaces `spacing` controls in `layout` */
+export function spacingPaths(layout: Layout, spacing: Spacing, diagramPadding: number): string[] {
+  const horiz = layout.direction === 'right' || layout.direction === 'left';
   // rank axis: across the ranks; order axis: along one rank
-  const [rp, rl, op, ol] = horiz ? (['x', 'w', 'y', 'h'] as const) : (['y', 'h', 'x', 'w'] as const);
-  const box = (r0: number, r1: number, o0: number, o1: number): Box =>
-    horiz ? { x: r0, y: o0, w: r1 - r0, h: o1 - o0 } : { x: o0, y: r0, w: o1 - o0, h: r1 - r0 };
-  const members: Box[] = [...L.nodes.values()].filter((n) => !s.group || n.decl.group === s.group);
-  const groupBox = s.group ? L.groups.find((g) => g.id === s.group) : undefined;
+  const [rankPos, rankLen, orderPos, orderLen] = horiz
+    ? (['x', 'w', 'y', 'h'] as const)
+    : (['y', 'h', 'x', 'w'] as const);
+  const box = (rankStart: number, rankEnd: number, orderStart: number, orderEnd: number): Box =>
+    horiz
+      ? { x: rankStart, y: orderStart, w: rankEnd - rankStart, h: orderEnd - orderStart }
+      : { x: orderStart, y: rankStart, w: orderEnd - orderStart, h: rankEnd - rankStart };
+  const members: Box[] = [...layout.nodes.values()].filter(
+    (node) => !spacing.group || node.decl.group === spacing.group,
+  );
+  const groupBox = spacing.group ? layout.groups.find((group) => group.id === spacing.group) : undefined;
 
-  if (s.kind === 'padding') {
-    if (!s.group) {
-      const b = L.bounds;
-      const p = diagramPadding;
-      return [rect(b) + rect({ x: b.x + p, y: b.y + p, w: b.w - 2 * p, h: b.h - 2 * p })];
+  if (spacing.kind === 'padding') {
+    if (!spacing.group) {
+      const bounds = layout.bounds;
+      const pad = diagramPadding;
+      return [
+        rect(bounds) + rect({ x: bounds.x + pad, y: bounds.y + pad, w: bounds.w - 2 * pad, h: bounds.h - 2 * pad }),
+      ];
     }
-    const inner = [...members, ...L.groups.filter((g) => g.decl.parent === s.group)];
+    const inner = [...members, ...layout.groups.filter((group) => group.decl.parent === spacing.group)];
     return groupBox && inner.length ? [rect(groupBox) + rect(union(inner))] : [];
   }
 
-  if (s.kind === 'panel-gap') {
-    const graph = [...L.nodes.values(), ...L.groups];
+  if (spacing.kind === 'panel-gap') {
+    const graph = [...layout.nodes.values(), ...layout.groups];
     if (!graph.length) {
       return [];
     }
-    const g = union(graph);
-    return L.panels.flatMap(({ box: p }) => {
+    const graphBox = union(graph);
+    return layout.panels.flatMap(({ box: panelBox }) => {
       const between = (a0: number, a1: number, b0: number, b1: number) => [Math.max(a0, b0), Math.min(a1, b1)];
-      const [y0, y1] = between(g.y, g.y + g.h, p.y, p.y + p.h);
-      const [x0, x1] = between(g.x, g.x + g.w, p.x, p.x + p.w);
-      if (p.x >= g.x + g.w && y1 > y0) {
-        return [rect({ x: g.x + g.w, y: y0, w: p.x - g.x - g.w, h: y1 - y0 })];
+      const [y0, y1] = between(graphBox.y, graphBox.y + graphBox.h, panelBox.y, panelBox.y + panelBox.h);
+      const [x0, x1] = between(graphBox.x, graphBox.x + graphBox.w, panelBox.x, panelBox.x + panelBox.w);
+      if (panelBox.x >= graphBox.x + graphBox.w && y1 > y0) {
+        return [rect({ x: graphBox.x + graphBox.w, y: y0, w: panelBox.x - graphBox.x - graphBox.w, h: y1 - y0 })];
       }
-      if (p.y >= g.y + g.h && x1 > x0) {
-        return [rect({ x: x0, y: g.y + g.h, w: x1 - x0, h: p.y - g.y - g.h })];
+      if (panelBox.y >= graphBox.y + graphBox.h && x1 > x0) {
+        return [rect({ x: x0, y: graphBox.y + graphBox.h, w: x1 - x0, h: panelBox.y - graphBox.y - graphBox.h })];
       }
       return [];
     });
   }
 
-  const overlap = (a: Box, b: Box) => a[rp] < b[rp] + b[rl] && b[rp] < a[rp] + a[rl];
+  const overlap = (a: Box, b: Box) => a[rankPos] < b[rankPos] + b[rankLen] && b[rankPos] < a[rankPos] + a[rankLen];
 
-  if (s.kind === 'gap') {
+  if (spacing.kind === 'gap') {
     // between neighbours in one rank
     const out: string[] = [];
-    const sorted = [...members].sort((x, y) => x[op] - y[op]);
-    for (const [i, a] of sorted.entries()) {
+    const sorted = [...members].sort((a, b) => a[orderPos] - b[orderPos]);
+    for (const [i, member] of sorted.entries()) {
       // the nearest node after this one that shares its rank
-      const next = sorted.slice(i + 1).find((b) => overlap(a, b) && b[op] >= a[op] + a[ol]);
+      const next = sorted
+        .slice(i + 1)
+        .find((other) => overlap(member, other) && other[orderPos] >= member[orderPos] + member[orderLen]);
       if (next) {
-        const r0 = Math.max(a[rp], next[rp]);
-        const r1 = Math.min(a[rp] + a[rl], next[rp] + next[rl]);
-        out.push(rect(box(r0, r1, a[op] + a[ol], next[op])));
+        const rankStart = Math.max(member[rankPos], next[rankPos]);
+        const rankEnd = Math.min(member[rankPos] + member[rankLen], next[rankPos] + next[rankLen]);
+        out.push(rect(box(rankStart, rankEnd, member[orderPos] + member[orderLen], next[orderPos])));
       }
     }
     return out;
@@ -78,25 +88,27 @@ export function spacingPaths(L: Layout, s: Spacing, diagramPadding: number): str
   if (!members.length) {
     return [];
   }
-  const spans = members.map((n) => [n[rp], n[rp] + n[rl]] as const).sort((a, b) => a[0] - b[0]);
+  const spans = members
+    .map((member) => [member[rankPos], member[rankPos] + member[rankLen]] as const)
+    .sort((a, b) => a[0] - b[0]);
   const ranks: [number, number][] = [];
-  for (const [a, b] of spans) {
+  for (const [start, end] of spans) {
     const last = ranks[ranks.length - 1];
-    if (last && a < last[1]) {
-      last[1] = Math.max(last[1], b);
+    if (last && start < last[1]) {
+      last[1] = Math.max(last[1], end);
     } else {
-      ranks.push([a, b]);
+      ranks.push([start, end]);
     }
   }
-  const o0 = Math.min(...members.map((n) => n[op]));
-  const o1 = Math.max(...members.map((n) => n[op] + n[ol]));
-  return ranks.slice(1).map((r, i) => rect(box(ranks[i][1], r[0], o0, o1)));
+  const orderStart = Math.min(...members.map((member) => member[orderPos]));
+  const orderEnd = Math.max(...members.map((member) => member[orderPos] + member[orderLen]));
+  return ranks.slice(1).map((rank, i) => rect(box(ranks[i][1], rank[0], orderStart, orderEnd)));
 }
 
-function union(bs: Box[]): Box {
-  const x = Math.min(...bs.map((b) => b.x));
-  const y = Math.min(...bs.map((b) => b.y));
-  const w = Math.max(...bs.map((b) => b.x + b.w)) - x;
-  const h = Math.max(...bs.map((b) => b.y + b.h)) - y;
+function union(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  const w = Math.max(...boxes.map((box) => box.x + box.w)) - x;
+  const h = Math.max(...boxes.map((box) => box.y + box.h)) - y;
   return { x, y, w, h };
 }

@@ -67,7 +67,7 @@ export function importFiles(files: ImportFile[], as?: TableKind): Imported {
 }
 
 /** a package.json: an object that lists dependencies or workspaces */
-function isPackageJson(text: string): boolean {
+function isPackageJson(text: string) {
   try {
     const json = JSON.parse(text);
     return !!json && typeof json === 'object' && !Array.isArray(json) && PACKAGE_KEYS.some((key) => key in json);
@@ -84,7 +84,7 @@ const isMarkdownTable = (lines: string[]) =>
  * CSV, TSV or semicolons: every line of the first few has the same number of
  * cells, and nothing in them reads like diagram syntax.
  */
-function isDelimited(lines: string[]): boolean {
+function isDelimited(lines: string[]) {
   const sample = lines.slice(0, 6);
   if (sample.length < 2 || sample.some((line) => /->|--|=>|[{}]/.test(line))) {
     return false;

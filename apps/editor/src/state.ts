@@ -37,27 +37,25 @@ export const S: {
   current: MAIN,
   drag: null,
 };
-export const histories: Map<string, { undo: string[]; redo: string[] }> = new Map<
-  string,
-  { undo: string[]; redo: string[] }
->();
+export const histories: Map<string, { undo: string[]; redo: string[] }> = new Map();
 export const serverMode: boolean = new URLSearchParams(location.search).has('server');
-export const selKey = (s: Sel): string => (s ? `${s.kind}:${s.id}${s.k ? `#${s.k}` : ''}` : '');
+export const selKey = (selection: Sel): string =>
+  selection ? `${selection.kind}:${selection.id}${selection.k ? `#${selection.k}` : ''}` : '';
 
 /** the k-th of `list` with the selection's id */
-const nth = <T>(list: T[], id: (x: T) => string, s: { id: string; k?: number }): T | undefined => {
-  let k = s.k ?? 0;
-  for (const x of list) {
-    if (id(x) === s.id && !k--) {
-      return x;
+const nth = <T>(list: T[], id: (item: T) => string, selection: { id: string; k?: number }) => {
+  let skip = selection.k ?? 0;
+  for (const item of list) {
+    if (id(item) === selection.id && !skip--) {
+      return item;
     }
   }
   return undefined;
 };
-export const panelDecl = (s: { id: string; k?: number }): Diagram['panels'][number] | undefined =>
-  nth(S.diagram.panels, (p) => p.id, s);
-export const laidPanel = (s: { id: string; k?: number }): Layout['panels'][number] | undefined =>
-  nth(S.L.panels, (p) => p.decl.id, s);
+export const panelDecl = (selection: { id: string; k?: number }): Diagram['panels'][number] | undefined =>
+  nth(S.diagram.panels, (panel) => panel.id, selection);
+export const laidPanel = (selection: { id: string; k?: number }): Layout['panels'][number] | undefined =>
+  nth(S.L.panels, (panel) => panel.decl.id, selection);
 
 /**
  * What main.ts does for the other modules. It fills these in at start-up, so

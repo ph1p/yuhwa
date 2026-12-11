@@ -48,29 +48,35 @@ const SETTING_HINT =
  * The window chrome around a card: `frame: browser shop.example.com`. A kind
  * picks the chrome, the text after it is the url, title or path it shows.
  */
-function frameFields(value: string, inherited: string | undefined, write: (v: string) => void) {
+function frameFields(value: string, inherited: string | undefined, write: (value: string) => void) {
   const [kind = '', ...rest] = value.trim().split(/\s+/).filter(Boolean);
   const text = rest.join(' ');
   const [inheritedKind] = (inherited ?? '').split(/\s+/);
-  const join = (k: string, t: string) => (k ? [k, t.trim()].filter(Boolean).join(' ') : '');
+  const join = (frameKind: string, label: string) =>
+    frameKind ? [frameKind, label.trim()].filter(Boolean).join(' ') : '';
   const placeholders: Record<string, string> = { browser: 'url', window: 'title', terminal: 'path' };
   return [
     explained(
-      select('frame', ['', ...registry.frames.keys()], kind, (k) => write(join(k, text))),
+      select('frame', ['', ...registry.frames.keys()], kind, (picked) => write(join(picked, text))),
       inheritedKind
         ? `Window chrome around the card. From its class: ${inheritedKind}.`
         : 'Window chrome around the card: a browser, window or terminal.',
     ),
     !!kind &&
-      textField(`${kind} ${placeholders[kind] ?? 'text'}`, text, (t) => write(join(kind, t)), placeholders[kind]),
+      textField(
+        `${kind} ${placeholders[kind] ?? 'text'}`,
+        text,
+        (typed) => write(join(kind, typed)),
+        placeholders[kind],
+      ),
   ];
 }
 
 /** with nothing selected: the diagram's own settings */
 function renderSettings() {
-  const s = S.diagram.settings;
-  const set = (key: string) => (v: string) => app.commit(setSetting(S.source, key, v || null));
-  const vertical = s.direction === 'down' || s.direction === 'up';
+  const settings = S.diagram.settings;
+  const set = (key: string) => (value: string) => app.commit(setSetting(S.source, key, value || null));
+  const vertical = settings.direction === 'down' || settings.direction === 'up';
   const head = document.createElement('div');
   head.className = 'title';
   head.innerHTML = '<small>diagram</small>settings';
@@ -80,56 +86,59 @@ function renderSettings() {
   );
   section(
     'Text',
-    textField('title', s.title ?? '', set('title')),
-    textField('subtitle', s.subtitle ?? '', set('subtitle')),
-    ...fontField(s.font ?? '', set('font')),
-    numberField('font size', s['font-size'] ?? '', set('font-size'), '14'),
+    textField('title', settings.title ?? '', set('title')),
+    textField('subtitle', settings.subtitle ?? '', set('subtitle')),
+    ...fontField(settings.font ?? '', set('font')),
+    numberField('font size', settings['font-size'] ?? '', set('font-size'), '14'),
   );
   section(
     'Style',
-    select('theme', ['', ...themeNames(S.diagram.themes)], s.theme ?? '', set('theme')),
-    colorField('accent', s.accent ?? '', set('accent'), 'theme'),
-    colorField('background', s.background ?? '', set('background'), 'theme'),
-    numberField('radius', s.radius ?? '', set('radius'), 'theme'),
-    numberField('stroke', s['stroke-width'] ?? '', set('stroke-width'), 'theme'),
-    colorField('edge color', s['edge-color'] ?? '', set('edge-color'), 'theme'),
-    numberField('edge width', s['edge-width'] ?? '', set('edge-width'), 'theme'),
-    toggle('shadow', !!s.shadow && s.shadow !== 'false', (on) => set('shadow')(on ? 'true' : '')),
-    select('shape', ['', ...SHAPES], s.shape ?? '', set('shape')),
-    help('look', select('look', ['', ...SETTING_VALUES.look], s.look ?? '', set('look'))),
+    select('theme', ['', ...themeNames(S.diagram.themes)], settings.theme ?? '', set('theme')),
+    colorField('accent', settings.accent ?? '', set('accent'), 'theme'),
+    colorField('background', settings.background ?? '', set('background'), 'theme'),
+    numberField('radius', settings.radius ?? '', set('radius'), 'theme'),
+    numberField('stroke', settings['stroke-width'] ?? '', set('stroke-width'), 'theme'),
+    colorField('edge color', settings['edge-color'] ?? '', set('edge-color'), 'theme'),
+    numberField('edge width', settings['edge-width'] ?? '', set('edge-width'), 'theme'),
+    toggle('shadow', !!settings.shadow && settings.shadow !== 'false', (on) => set('shadow')(on ? 'true' : '')),
+    select('shape', ['', ...SHAPES], settings.shape ?? '', set('shape')),
+    help('look', select('look', ['', ...SETTING_VALUES.look], settings.look ?? '', set('look'))),
   );
   section(
     'Extras',
     explained(
-      textField('footer', s.footer ?? '', set('footer'), 'a | b | c'),
+      textField('footer', settings.footer ?? '', set('footer'), 'a | b | c'),
       'A strip under the diagram. Items split at |.',
     ),
     explained(
-      textField('legend', s.legend ?? '', set('legend'), '.class Label | #hex Label | --> Label'),
+      textField('legend', settings.legend ?? '', set('legend'), '.class Label | #hex Label | --> Label'),
       'A key under the diagram. Items split at |: a class, a color or an arrow, then its label.',
     ),
   );
   section(
     'Layout',
-    select('direction', ['', ...SETTING_VALUES.direction], s.direction ?? '', set('direction')),
-    select('curve', CURVES, s.curve ?? '', set('curve')),
-    select('merge', ['', ...SETTING_VALUES.merge], s.merge ?? '', set('merge')),
-    shades(help('gap', numberField('node gap', s.gap ?? '', set('gap'), '36')), { kind: 'gap' }),
+    select('direction', ['', ...SETTING_VALUES.direction], settings.direction ?? '', set('direction')),
+    select('curve', CURVES, settings.curve ?? '', set('curve')),
+    select('merge', ['', ...SETTING_VALUES.merge], settings.merge ?? '', set('merge')),
+    shades(help('gap', numberField('node gap', settings.gap ?? '', set('gap'), '36')), { kind: 'gap' }),
     // a rank is a column when the flow runs sideways, a row when it runs down or up
     shades(
-      help('rank-gap', numberField(vertical ? 'row gap' : 'column gap', s['rank-gap'] ?? '', set('rank-gap'), 'auto')),
+      help(
+        'rank-gap',
+        numberField(vertical ? 'row gap' : 'column gap', settings['rank-gap'] ?? '', set('rank-gap'), 'auto'),
+      ),
       { kind: 'rank-gap' },
     ),
-    shades(help('padding', numberField('padding', s.padding ?? '', set('padding'), '24')), { kind: 'padding' }),
-    help('wrap', numberField('wrap', s.wrap ?? '', set('wrap'), 'off')),
-    help('panels', select('panels', ['', ...SETTING_VALUES.panels], s.panels ?? '', set('panels'))),
-    shades(help('panel-gap', numberField('panel gap', s['panel-gap'] ?? '', set('panel-gap'), '48')), {
+    shades(help('padding', numberField('padding', settings.padding ?? '', set('padding'), '24')), { kind: 'padding' }),
+    help('wrap', numberField('wrap', settings.wrap ?? '', set('wrap'), 'off')),
+    help('panels', select('panels', ['', ...SETTING_VALUES.panels], settings.panels ?? '', set('panels'))),
+    shades(help('panel-gap', numberField('panel gap', settings['panel-gap'] ?? '', set('panel-gap'), '48')), {
       kind: 'panel-gap',
     }),
-    toggle('grid', !!s.grid && s.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
+    toggle('grid', !!settings.grid && settings.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
     help(
       'lanes',
-      toggle('lanes', !!s.lanes && s.lanes !== 'false', (on) => set('lanes')(on ? 'true' : '')),
+      toggle('lanes', !!settings.lanes && settings.lanes !== 'false', (on) => set('lanes')(on ? 'true' : '')),
     ),
   );
   inspector.append(hint(SETTING_HINT));
@@ -140,15 +149,15 @@ export function renderInspector(): void {
   if (!S.selection) {
     return renderSettings();
   }
-  const sel = S.selection;
+  const selection = S.selection;
   const title = document.createElement('div');
   title.className = 'title';
   const kind = document.createElement('small');
-  kind.textContent = sel.kind;
+  kind.textContent = selection.kind;
   const name = document.createElement('span');
-  name.textContent = sel.id;
+  name.textContent = selection.id;
   const del = button('Delete', app.deleteSelection, 'delete');
-  del.title = `delete this ${sel.kind} (Delete)`;
+  del.title = `delete this ${selection.kind} (Delete)`;
   const clear = button(
     '×',
     () => {
@@ -161,250 +170,267 @@ export function renderInspector(): void {
   title.append(kind, name, del, clear);
   inspector.append(
     title,
-    scope(`Only this ${sel.kind}. Empty fields fall back to its classes, then the diagram settings.`),
+    scope(`Only this ${selection.kind}. Empty fields fall back to its classes, then the diagram settings.`),
   );
-  const target = { kind: sel.kind, id: sel.id };
-  const set = (key: string) => (v: string) => app.commit(setProp(S.source, target, key, v || null));
+  const target = { kind: selection.kind, id: selection.id };
+  const set = (key: string) => (value: string) => app.commit(setProp(S.source, target, key, value || null));
   const flag = (key: string, props: Record<string, string>) =>
     toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
   // the text props every element shares: color, font, size, weight, italic
-  const textStyle = (props: Record<string, string>, size = 'auto', c: Record<string, string> = {}) => [
-    colorField('text', props['text-color'] ?? '', set('text-color'), c['text-color']),
+  const textStyle = (props: Record<string, string>, size = 'auto', fromClass: Record<string, string> = {}) => [
+    colorField('text', props['text-color'] ?? '', set('text-color'), fromClass['text-color']),
     ...fontField(props.font ?? '', set('font'), true),
-    numberField('font size', props['font-size'] ?? '', set('font-size'), c['font-size'] ?? size),
-    numberField('font weight', props['font-weight'] ?? '', set('font-weight'), c['font-weight'] ?? 'auto'),
+    numberField('font size', props['font-size'] ?? '', set('font-size'), fromClass['font-size'] ?? size),
+    numberField('font weight', props['font-weight'] ?? '', set('font-weight'), fromClass['font-weight'] ?? 'auto'),
     flag('italic', props),
   ];
   // how a node or group lines up and joins its edges; class values show as placeholders.
   // `align: [side] [id]` is split into a side and the id to line up with: on a
   // group, a side without an id lines up the group's own members
-  const arrange = (props: Record<string, string>, c: Record<string, string>, group: boolean) => {
+  const arrange = (props: Record<string, string>, fromClass: Record<string, string>, group: boolean) => {
     const words = (props.align ?? '').trim().split(/\s+/).filter(Boolean);
     const side = (ALIGN_SIDES as string[]).includes(words[0]) ? words[0] : '';
     const id = words.slice(side ? 1 : 0).join(' ');
-    const write = (s: string, i: string) => set('align')([s, i.trim()].filter(Boolean).join(' '));
+    const write = (alignSide: string, alignId: string) =>
+      set('align')([alignSide, alignId.trim()].filter(Boolean).join(' '));
     return [
       select('merge', ['', ...ENUMS.merge], props.merge ?? '', set('merge')),
-      select(group && !id ? 'align members' : 'align', ['', ...ALIGN_SIDES], side, (s) => write(s, id)),
-      textField('align with', id, (i) => write(side, i), c.align ?? (group ? 'id, or empty for the members' : 'id')),
+      select(group && !id ? 'align members' : 'align', ['', ...ALIGN_SIDES], side, (picked) => write(picked, id)),
+      textField(
+        'align with',
+        id,
+        (typed) => write(side, typed),
+        fromClass.align ?? (group ? 'id, or empty for the members' : 'id'),
+      ),
     ];
   };
   const label = labelOf(target);
   const labelField =
-    label !== null && textField(sel.kind === 'panel' ? 'title' : 'label', label, (v) => commitLabel(target, v));
-  if (sel.kind === 'panel') {
-    const p = panelDecl(sel)!;
-    const pk = registry.panels.get(p.kind);
-    kind.textContent = p.kind;
-    const opts = pk?.options ?? {};
-    const editable = !!p.ref && !p.ref.generated;
-    section('Text', labelField, ...(editable ? textStyle(p.props, 'theme') : []));
+    label !== null &&
+    textField(selection.kind === 'panel' ? 'title' : 'label', label, (text) => commitLabel(target, text));
+  if (selection.kind === 'panel') {
+    const panel = panelDecl(selection)!;
+    const panelKind = registry.panels.get(panel.kind);
+    kind.textContent = panel.kind;
+    const opts = panelKind?.options ?? {};
+    const editable = !!panel.ref && !panel.ref.generated;
+    section('Text', labelField, ...(editable ? textStyle(panel.props, 'theme') : []));
     if (editable) {
       section(
         'Options',
         ...Object.entries(opts).map(([key, opt]) => {
-          const o = optionKind(opt);
-          const v = p.props[key] ?? '';
+          const option = optionKind(opt);
+          const value = panel.props[key] ?? '';
           const field = (() => {
-            switch (o.kind) {
+            switch (option.kind) {
               case 'select':
-                return select(key, ['', ...o.values], v, set(key));
+                return select(key, ['', ...option.values], value, set(key));
               case 'flag':
-                return flag(key, p.props);
+                return flag(key, panel.props);
               case 'color':
-                return colorField(key, v, set(key), 'default');
+                return colorField(key, value, set(key), 'default');
               case 'number':
-                return numberField(key, v, set(key));
+                return numberField(key, value, set(key));
               case 'text':
-                return textField(key, v, set(key));
+                return textField(key, value, set(key));
               case 'date':
-                return dateField(key, v, set(key), { now: true });
+                return dateField(key, value, set(key), { now: true });
               default:
-                return o satisfies never;
+                return option satisfies never;
             }
           })();
-          return explained(field, pk?.help?.[key]);
+          return explained(field, panelKind?.help?.[key]);
         }),
       );
       section(
         'Size',
-        explained(numberField('width', p.props.width ?? '', set('width'), 'auto'), PANEL_PROP_HELP.width),
-        explained(numberField('height', p.props.height ?? '', set('height'), 'auto'), PANEL_PROP_HELP.height),
+        explained(numberField('width', panel.props.width ?? '', set('width'), 'auto'), PANEL_PROP_HELP.width),
+        explained(numberField('height', panel.props.height ?? '', set('height'), 'auto'), PANEL_PROP_HELP.height),
         hint('Or drag the square at the frame’s corner on the canvas.'),
       );
       // every panel has a frame and can take a color
       section(
         'Style',
-        toneField('color', p.props.color ?? '', set('color')),
-        select('theme', ['', ...themeNames(S.diagram.themes)], p.props.theme ?? '', set('theme')),
-        colorField('background', p.props.background ?? p.props.fill ?? '', set('background'), 'theme'),
-        colorField('border', p.props.stroke ?? '', set('stroke'), 'theme'),
-        select('border style', LINE_STYLES, lineStyle(p.props) ?? '', set('style')),
-        numberField('border width', p.props['stroke-width'] ?? '', set('stroke-width'), '1'),
-        colorField('edge color', p.props['edge-color'] ?? '', set('edge-color'), 'theme'),
-        numberField('edge width', p.props['edge-width'] ?? '', set('edge-width'), 'theme'),
-        numberField('radius', p.props.radius ?? '', set('radius'), '10'),
-        flag('shadow', p.props),
-        toggle('frame', p.props.frame !== 'false', (on) => set('frame')(on ? '' : 'false')),
+        toneField('color', panel.props.color ?? '', set('color')),
+        select('theme', ['', ...themeNames(S.diagram.themes)], panel.props.theme ?? '', set('theme')),
+        colorField('background', panel.props.background ?? panel.props.fill ?? '', set('background'), 'theme'),
+        colorField('border', panel.props.stroke ?? '', set('stroke'), 'theme'),
+        select('border style', LINE_STYLES, lineStyle(panel.props) ?? '', set('style')),
+        numberField('border width', panel.props['stroke-width'] ?? '', set('stroke-width'), '1'),
+        colorField('edge color', panel.props['edge-color'] ?? '', set('edge-color'), 'theme'),
+        numberField('edge width', panel.props['edge-width'] ?? '', set('edge-width'), 'theme'),
+        numberField('radius', panel.props.radius ?? '', set('radius'), '10'),
+        flag('shadow', panel.props),
+        toggle('frame', panel.props.frame !== 'false', (on) => set('frame')(on ? '' : 'false')),
       );
     }
-    const parts = (!p.failed && pk?.parts?.(p.data as never)) || [];
-    const canStyle = editable && !!pk?.editPart && p.bodyAt !== undefined;
+    const parts = (!panel.failed && panelKind?.parts?.(panel.data as never)) || [];
+    const canStyle = editable && !!panelKind?.editPart && panel.bodyAt !== undefined;
     if (parts.length) {
       section(
         'Parts',
         canStyle
-          ? partsList(sel.id, parts, pk?.adds)
+          ? partsList(selection.id, parts, panelKind?.adds)
           : hint('Write the panel body on its own lines to color its parts here.'),
       );
     }
-    const o = S.diagram.layout.panels?.[sel.id];
+    const entry = S.diagram.layout.panels?.[selection.id];
     section(
       'Layout',
-      resetButton('Unpin', o?.at, () => delete o!.at),
-      resetButton('Reset layout', o?.parts, () => delete o!.parts),
+      resetButton('Unpin', entry?.at, () => delete entry!.at),
+      resetButton('Reset layout', entry?.parts, () => delete entry!.parts),
     );
     return;
   }
-  if (sel.kind === 'node') {
-    const n = S.diagram.nodes.get(sel.id)!;
+  if (selection.kind === 'node') {
+    const node = S.diagram.nodes.get(selection.id)!;
     // values from classes show as placeholders
-    const c: Record<string, string> = Object.assign({}, ...n.classes.map((k) => S.diagram.classes[k] ?? {}));
-    const v = (k: string) => n.props[k] ?? '';
+    const fromClass: Record<string, string> = Object.assign(
+      {},
+      ...node.classes.map((name) => S.diagram.classes[name] ?? {}),
+    );
+    const prop = (key: string) => node.props[key] ?? '';
     section(
       'Text',
       labelField,
-      textField('sub', v('sub'), set('sub'), c.sub),
-      colorField('sub color', v('sub-color'), set('sub-color'), c['sub-color'] ?? 'muted'),
-      explained(textField('meta', v('meta'), set('meta'), c.meta), 'Small muted text at the top right of the card.'),
-      ...textStyle(n.props, 'auto', c),
-      flag('bold', n.props),
-      flag('mono', n.props),
-      explained(flag('caps', n.props), 'Small-caps header.'),
-      numberField('body size', v('body-size'), set('body-size'), c['body-size'] ?? 'auto'),
-      numberField('body weight', v('body-weight'), set('body-weight'), c['body-weight'] ?? 'auto'),
-      colorField('body color', v('body-color'), set('body-color'), c['body-color'] ?? 'from text'),
+      textField('sub', prop('sub'), set('sub'), fromClass.sub),
+      colorField('sub color', prop('sub-color'), set('sub-color'), fromClass['sub-color'] ?? 'muted'),
       explained(
-        numberField('line height', v('line-height'), set('line-height'), c['line-height'] ?? '1'),
+        textField('meta', prop('meta'), set('meta'), fromClass.meta),
+        'Small muted text at the top right of the card.',
+      ),
+      ...textStyle(node.props, 'auto', fromClass),
+      flag('bold', node.props),
+      flag('mono', node.props),
+      explained(flag('caps', node.props), 'Small-caps header.'),
+      numberField('body size', prop('body-size'), set('body-size'), fromClass['body-size'] ?? 'auto'),
+      numberField('body weight', prop('body-weight'), set('body-weight'), fromClass['body-weight'] ?? 'auto'),
+      colorField('body color', prop('body-color'), set('body-color'), fromClass['body-color'] ?? 'from text'),
+      explained(
+        numberField('line height', prop('line-height'), set('line-height'), fromClass['line-height'] ?? '1'),
         'Body row height, as a multiple of the default.',
       ),
-      textField('icon', v('icon'), set('icon'), c.icon),
-      textField('link', v('link'), set('link'), c.link),
-      textField('tooltip', v('tooltip'), set('tooltip'), c.tooltip),
+      textField('icon', prop('icon'), set('icon'), fromClass.icon),
+      textField('link', prop('link'), set('link'), fromClass.link),
+      textField('tooltip', prop('tooltip'), set('tooltip'), fromClass.tooltip),
     );
     section(
       'Color',
-      toneField('color', v('color'), set('color'), c.color),
-      colorField('fill', v('fill'), set('fill'), c.fill ?? 'from color'),
-      colorField('stroke', v('stroke'), set('stroke'), c.stroke ?? 'from color'),
+      toneField('color', prop('color'), set('color'), fromClass.color),
+      colorField('fill', prop('fill'), set('fill'), fromClass.fill ?? 'from color'),
+      colorField('stroke', prop('stroke'), set('stroke'), fromClass.stroke ?? 'from color'),
     );
     section(
       'Shape',
-      select('shape', ['', ...SHAPES], v('shape'), set('shape')),
-      select('border', LINE_STYLES, lineStyle(n.props) ?? '', set('style')),
-      numberField('border width', v('stroke-width'), set('stroke-width'), c['stroke-width'] ?? 'theme'),
-      numberField('radius', v('radius'), set('radius'), c.radius ?? 'theme'),
-      numberField('opacity', v('opacity'), set('opacity'), '1'),
-      flag('shadow', n.props),
-      ...frameFields(v('frame'), c.frame, set('frame')),
+      select('shape', ['', ...SHAPES], prop('shape'), set('shape')),
+      select('border', LINE_STYLES, lineStyle(node.props) ?? '', set('style')),
+      numberField('border width', prop('stroke-width'), set('stroke-width'), fromClass['stroke-width'] ?? 'theme'),
+      numberField('radius', prop('radius'), set('radius'), fromClass.radius ?? 'theme'),
+      numberField('opacity', prop('opacity'), set('opacity'), '1'),
+      flag('shadow', node.props),
+      ...frameFields(prop('frame'), fromClass.frame, set('frame')),
     );
-    const others = [...S.diagram.nodes.keys()].filter((k) => k !== sel.id);
+    const others = [...S.diagram.nodes.keys()].filter((id) => id !== selection.id);
     section(
       'Connect',
-      button('+ Connected node', () => app.addNodeAt({ from: sel.id, group: n.group })),
+      button('+ Connected node', () => app.addNodeAt({ from: selection.id, group: node.group })),
       others.length > 0 &&
         select(
           'connect to',
           ['', ...others],
           '',
-          (to) => to && app.commit(addEdge(S.source, { from: sel.id, to }, S.diagram)),
+          (to) => to && app.commit(addEdge(S.source, { from: selection.id, to }, S.diagram)),
         ),
     );
     section(
       'Size',
-      numberField('width', v('width'), set('width'), 'auto'),
-      numberField('height', v('height'), set('height'), 'auto'),
-      numberField('max width', v('max-width'), set('max-width'), 'auto'),
+      numberField('width', prop('width'), set('width'), 'auto'),
+      numberField('height', prop('height'), set('height'), 'auto'),
+      numberField('max width', prop('max-width'), set('max-width'), 'auto'),
     );
     section(
       'Layout',
-      ...arrange(n.props, c, false),
-      resetButton('Unpin', S.diagram.layout.nodes[sel.id], () => delete S.diagram.layout.nodes[sel.id]),
+      ...arrange(node.props, fromClass, false),
+      resetButton('Unpin', S.diagram.layout.nodes[selection.id], () => delete S.diagram.layout.nodes[selection.id]),
     );
-    if (c.shape && !n.props.shape) {
-      title.title = `shape ${c.shape} from class`;
+    if (fromClass.shape && !node.props.shape) {
+      title.title = `shape ${fromClass.shape} from class`;
     }
-  } else if (sel.kind === 'edge') {
-    const e = S.diagram.edges.find((x) => x.key === sel.id)!;
-    const v = (k: string) => e.props[k] ?? '';
+  } else if (selection.kind === 'edge') {
+    const edge = S.diagram.edges.find((candidate) => candidate.key === selection.id)!;
+    const prop = (key: string) => edge.props[key] ?? '';
     const heads = ['', 'arrow', 'open', 'dot', 'diamond', 'bar', 'none'];
     const sides = ['', 'top', 'right', 'bottom', 'left', 'auto'];
     section(
       'Text',
       labelField,
-      explained(textField('caption', v('caption'), set('caption')), 'Small muted text under the label.'),
-      ...textStyle(e.props),
-      colorField('label fill', v('label-fill'), set('label-fill')),
-      explained(flag('rotate', e.props), 'Turn the label to run along a vertical edge.'),
+      explained(textField('caption', prop('caption'), set('caption')), 'Small muted text under the label.'),
+      ...textStyle(edge.props),
+      colorField('label fill', prop('label-fill'), set('label-fill')),
+      explained(flag('rotate', edge.props), 'Turn the label to run along a vertical edge.'),
     );
     section(
       'Line',
-      toneField('color', v('color'), set('color')),
-      colorField('stroke', v('stroke'), set('stroke'), 'from color'),
-      select('style', LINE_STYLES, lineStyle(e.props, 'style') ?? '', set('style')),
-      numberField('width', v('stroke-width'), set('stroke-width'), 'theme'),
-      flag('thick', e.props),
-      numberField('opacity', v('opacity'), set('opacity'), '1'),
-      flag('flow', e.props),
+      toneField('color', prop('color'), set('color')),
+      colorField('stroke', prop('stroke'), set('stroke'), 'from color'),
+      select('style', LINE_STYLES, lineStyle(edge.props, 'style') ?? '', set('style')),
+      numberField('width', prop('stroke-width'), set('stroke-width'), 'theme'),
+      flag('thick', edge.props),
+      numberField('opacity', prop('opacity'), set('opacity'), '1'),
+      flag('flow', edge.props),
     );
     section(
       'Ends',
-      select('head', heads, v('head'), set('head')),
-      select('tail', heads, v('tail'), set('tail')),
-      select('exit', sides, v('exit'), set('exit')),
-      select('enter', sides, v('enter'), set('enter')),
+      select('head', heads, prop('head'), set('head')),
+      select('tail', heads, prop('tail'), set('tail')),
+      select('exit', sides, prop('exit'), set('exit')),
+      select('enter', sides, prop('enter'), set('enter')),
     );
     section(
       'Route',
-      select('curve', CURVES, v('curve'), set('curve')),
-      flag('constraint', e.props),
-      explained(numberField('length', v('length'), set('length'), '1'), 'How many ranks the edge spans, 1 to 12.'),
-      select('merge', ['', ...ENUMS.merge], v('merge'), set('merge')),
-      resetButton('Reset route', S.diagram.layout.edges[sel.id], () => delete S.diagram.layout.edges[sel.id]),
+      select('curve', CURVES, prop('curve'), set('curve')),
+      flag('constraint', edge.props),
+      explained(numberField('length', prop('length'), set('length'), '1'), 'How many ranks the edge spans, 1 to 12.'),
+      select('merge', ['', ...ENUMS.merge], prop('merge'), set('merge')),
+      resetButton(
+        'Reset route',
+        S.diagram.layout.edges[selection.id],
+        () => delete S.diagram.layout.edges[selection.id],
+      ),
     );
-    if (e.ref && S.diagram.edges.filter((x) => x.ref === e.ref).length > 1) {
+    if (edge.ref && S.diagram.edges.filter((other) => other.ref === edge.ref).length > 1) {
       inspector.append(hint('Style applies to every edge on this line.'));
     }
   } else {
-    const g = S.diagram.groups.get(sel.id)!;
-    const v = (k: string) => g.props[k] ?? '';
+    const group = S.diagram.groups.get(selection.id)!;
+    const prop = (key: string) => group.props[key] ?? '';
     section(
       'Text',
       labelField,
-      explained(textField('meta', v('meta'), set('meta')), 'Small muted text at the top right of the frame.'),
-      ...textStyle(g.props),
-      flag('caps', g.props),
+      explained(textField('meta', prop('meta'), set('meta')), 'Small muted text at the top right of the frame.'),
+      ...textStyle(group.props),
+      flag('caps', group.props),
     );
     section(
       'Color',
-      toneField('color', v('color'), set('color')),
-      colorField('fill', v('fill'), set('fill'), 'from color'),
-      colorField('stroke', v('stroke'), set('stroke'), 'from color'),
-      select('border', LINE_STYLES, lineStyle(g.props) ?? '', set('style')),
+      toneField('color', prop('color'), set('color')),
+      colorField('fill', prop('fill'), set('fill'), 'from color'),
+      colorField('stroke', prop('stroke'), set('stroke'), 'from color'),
+      select('border', LINE_STYLES, lineStyle(group.props) ?? '', set('style')),
     );
     section(
       'Content',
-      button('+ Node inside', () => app.addNodeAt({ group: sel.id })),
+      button('+ Node inside', () => app.addNodeAt({ group: selection.id })),
     );
     section(
       'Layout',
-      ...arrange(g.props, {}, true),
+      ...arrange(group.props, {}, true),
       // only a top-level group can be a swimlane
-      !g.parent &&
+      !group.parent &&
         explained(
           toggle(
             'lane',
-            S.diagram.settings.lanes === 'true' ? g.props.lane !== 'false' : g.props.lane === 'true',
+            S.diagram.settings.lanes === 'true' ? group.props.lane !== 'false' : group.props.lane === 'true',
             (on) => set('lane')(on === (S.diagram.settings.lanes === 'true') ? '' : String(on)),
           ),
           'Draw this group as a swimlane: a band across the whole diagram.',
@@ -412,17 +438,17 @@ export function renderInspector(): void {
       // this group only; empty takes the parent group's value, then the diagram's
       shades(
         explained(
-          numberField('gap', v('gap'), set('gap'), inheritedGap(g.parent)),
+          numberField('gap', prop('gap'), set('gap'), inheritedGap(group.parent)),
           "Space between this group's members and between its ranks, px. Only this group. Empty: the parent group's gap, else the diagram's node gap.",
         ),
-        { kind: 'gap', group: sel.id },
+        { kind: 'gap', group: selection.id },
       ),
       shades(
         explained(
-          textField('padding', v('padding'), set('padding'), '18, or y x, or top right bottom left'),
+          textField('padding', prop('padding'), set('padding'), '18, or y x, or top right bottom left'),
           "Space inside this group's border, px, like CSS: all, y x, top x bottom, or top right bottom left. Only this group.",
         ),
-        { kind: 'padding', group: sel.id },
+        { kind: 'padding', group: selection.id },
       ),
     );
   }
