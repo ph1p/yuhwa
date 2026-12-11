@@ -7,94 +7,101 @@ import { edgeKey, nthEdgeKey } from './merge.ts';
 import { MAX_NUMBER, SIDES, inRange } from './lint.ts';
 
 export function parseEdgeStatement(
-  t: Tok[],
-  li: number,
+  tokens: Tok[],
+  lineIndex: number,
   raw: string,
-  d: Diagram,
+  diagram: Diagram,
   touchNode: (id: string) => NodeDecl,
   edgeCount: Map<string, number>,
-  warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
-  relabel: (n: NodeDecl, tok: Tok, line: number, onEdge: boolean) => void,
-  useClass: (c: string, line: number) => void,
+  warn: (line: number, msg: string, severity?: 'error' | 'warning') => void,
+  relabel: (node: NodeDecl, token: Tok, line: number, onEdge: boolean) => void,
+  useClass: (className: string, line: number) => void,
 ): void {
-  let k = 0;
+  let index = 0;
   let inlineLabel = false;
   /** `a`, `a "Label" .cls [props]`, `a, b, c` — inline declarations bind to their node */
-  const readNodes = (target = false): string[] => {
+  const readNodes = (target = false) => {
     const ids: string[] = [];
     let sep = true;
-    while (k < t.length) {
-      if (t[k].kind === 'punct' && t[k].value === ',') {
-        k++;
+    while (index < tokens.length) {
+      if (tokens[index].kind === 'punct' && tokens[index].value === ',') {
+        index++;
         sep = true;
         continue;
       }
-      if (t[k].kind !== 'ident') {
+      if (tokens[index].kind !== 'ident') {
         break;
       }
       // `Web Server -> DB`: two words with no comma are a label, not two nodes
       if (!sep) {
         const prev = ids.pop()!;
         const words = [prev];
-        while (t[k]?.kind === 'ident') {
-          words.push(t[k++].value);
+        while (tokens[index]?.kind === 'ident') {
+          words.push(tokens[index++].value);
         }
-        const lbl = words.join(' ');
+        const labelText = words.join(' ');
         warn(
-          li,
-          `"${lbl}" looks like a label: write ${words.join('_').toLowerCase()} "${lbl}" (or separate nodes with commas)`,
+          lineIndex,
+          `"${labelText}" looks like a label: write ${words.join('_').toLowerCase()} "${labelText}" (or separate nodes with commas)`,
           'error',
         );
         ids.push(prev);
         continue;
       }
       sep = false;
-      const id = t[k++].value;
+      const id = tokens[index++].value;
       ids.push(id);
-      const startK = k;
-      const fresh = !d.nodes.has(id);
-      const n = touchNode(id);
-      if (t[k]?.kind === 'string') {
-        const tok = t[k++];
-        const lbl = tok.value;
+      const startAt = index;
+      const fresh = !diagram.nodes.has(id);
+      const node = touchNode(id);
+      if (tokens[index]?.kind === 'string') {
+        const token = tokens[index++];
+        const labelText = token.value;
         // `a -> b "calls"` ends the line with a lowercase phrase: an edge label in the wrong place
         // (not in `a "build" -> b "deploy"`, where every node is labelled)
-        if (target && fresh && k === t.length && !inlineLabel && /^[a-z][a-z ]*$/.test(lbl)) {
-          warn(li, `"${lbl}" becomes the label of node "${id}". For an edge label write: ... -> ${id}: ${lbl}`);
+        if (target && fresh && index === tokens.length && !inlineLabel && /^[a-z][a-z ]*$/.test(labelText)) {
+          warn(
+            lineIndex,
+            `"${labelText}" becomes the label of node "${id}". For an edge label write: ... -> ${id}: ${labelText}`,
+          );
         }
-        relabel(n, tok, li, true);
+        relabel(node, token, lineIndex, true);
         inlineLabel = true;
       }
-      while (t[k]?.kind === 'class') {
-        const c = t[k++].value;
-        useClass(c, li);
-        if (!n.classes.includes(c)) {
-          n.classes.push(c);
+      while (tokens[index]?.kind === 'class') {
+        const className = tokens[index++].value;
+        useClass(className, lineIndex);
+        if (!node.classes.includes(className)) {
+          node.classes.push(className);
         }
       }
-      const own = !n.ref || n.implicit;
-      if (t[k]?.kind === 'props') {
-        const props = nodeProps(t[k], id, li, warn);
+      const own = !node.ref || node.implicit;
+      if (tokens[index]?.kind === 'props') {
+        const props = nodeProps(tokens[index], id, lineIndex, warn);
         // `a -> b [width: 3]`: the 1.x edge width now sizes node b
         if (target && parseFloat(props.width) < 20) {
           warn(
-            li,
+            lineIndex,
             `[width: ${props.width}] sizes node "${id}". For the edge line write: ... -> ${id}: [stroke-width: ${props.width}]`,
           );
         }
-        addNodeProps(n, props, li);
+        addNodeProps(node, props, lineIndex);
         if (own) {
-          n.ref = { line: li, props: [t[k].start, t[k].end], insertAt: t[k].start };
+          node.ref = {
+            line: lineIndex,
+            props: [tokens[index].start, tokens[index].end],
+            insertAt: tokens[index].start,
+          };
         }
-        k++;
-      } else if (k > startK && own) {
-        n.ref = { line: li, insertAt: t[k - 1].end };
+        index++;
+      } else if (index > startAt && own) {
+        node.ref = { line: lineIndex, insertAt: tokens[index - 1].end };
       }
-      if (k > startK) {
-        n.implicit = false;
+      if (index > startAt) {
+        node.implicit = false;
       }
-      if (k > startK && own && !n.labelRef) {
-        n.labelRef = { line: li, at: t[startK - 1].end };
+      if (index > startAt && own && !node.labelRef) {
+        node.labelRef = { line: lineIndex, at: tokens[startAt - 1].end };
       }
     }
     return ids;
@@ -102,27 +109,27 @@ export function parseEdgeStatement(
   let sources = readNodes();
   if (!sources.length) {
     // `"Web Server" -> db`: a quoted label with no id
-    const s = t[0]?.kind === 'string' ? t[0].value : '';
-    const fix = s.trim() ? `: a label needs an id, write ${toId(s.toLowerCase())} ${quote(s)}` : '';
-    warn(li, `Edge needs a source node${fix}`, 'error');
+    const text = tokens[0]?.kind === 'string' ? tokens[0].value : '';
+    const fix = text.trim() ? `: a label needs an id, write ${toId(text.toLowerCase())} ${quote(text)}` : '';
+    warn(lineIndex, `Edge needs a source node${fix}`, 'error');
     return;
   }
-  const segs: { from: string[]; to: string[]; arrow: string }[] = [];
-  while (k < t.length && t[k].kind === 'arrow') {
-    const arrow = t[k++].value;
+  const segments: { from: string[]; to: string[]; arrow: string }[] = [];
+  while (index < tokens.length && tokens[index].kind === 'arrow') {
+    const arrow = tokens[index++].value;
     const targets = readNodes(true);
     if (!targets.length) {
       // `a ==> b`: the 1.x thick arrow lexes as `==` then `>`
       warn(
-        li,
-        arrow === '==' && t[k]?.value.startsWith('>')
+        lineIndex,
+        arrow === '==' && tokens[index]?.value.startsWith('>')
           ? 'The thick arrow is now "=>": write a => b'
           : `Edge "${arrow}" needs a target node`,
         'error',
       );
       return;
     }
-    segs.push({ from: sources, to: targets, arrow });
+    segments.push({ from: sources, to: targets, arrow });
     sources = targets;
   }
 
@@ -130,54 +137,54 @@ export function parseEdgeStatement(
   let label: string | undefined;
   const classes: string[] = [];
   let props: Props = {};
-  const ref: SourceRef = { line: li, insertAt: t[k - 1].end, prefix: ':' };
-  const labelRef: LabelRef = { line: li, at: t[k - 1].end, colon: false };
-  if (t[k]?.kind === 'punct' && t[k].value === ':') {
-    ref.insertAt = labelRef.at = t[k].end;
+  const ref: SourceRef = { line: lineIndex, insertAt: tokens[index - 1].end, prefix: ':' };
+  const labelRef: LabelRef = { line: lineIndex, at: tokens[index - 1].end, colon: false };
+  if (tokens[index]?.kind === 'punct' && tokens[index].value === ':') {
+    ref.insertAt = labelRef.at = tokens[index].end;
     labelRef.colon = undefined;
     ref.prefix = undefined;
-    k++;
-    const lblStart = k;
-    while (k < t.length && t[k].kind !== 'class' && t[k].kind !== 'props') {
-      k++;
+    index++;
+    const labelStart = index;
+    while (index < tokens.length && tokens[index].kind !== 'class' && tokens[index].kind !== 'props') {
+      index++;
     }
-    if (k > lblStart) {
+    if (index > labelStart) {
       label =
-        k - lblStart === 1 && t[lblStart].kind === 'string'
-          ? t[lblStart].value
-          : raw.slice(t[lblStart].start, t[k - 1].end).trim();
-      ref.insertAt = t[k - 1].end;
-      labelRef.range = [t[lblStart].start, t[k - 1].end];
+        index - labelStart === 1 && tokens[labelStart].kind === 'string'
+          ? tokens[labelStart].value
+          : raw.slice(tokens[labelStart].start, tokens[index - 1].end).trim();
+      ref.insertAt = tokens[index - 1].end;
+      labelRef.range = [tokens[labelStart].start, tokens[index - 1].end];
     }
-    while (t[k]?.kind === 'class') {
-      useClass(t[k].value, li);
-      classes.push(t[k].value);
-      ref.insertAt = t[k++].end;
+    while (tokens[index]?.kind === 'class') {
+      useClass(tokens[index].value, lineIndex);
+      classes.push(tokens[index].value);
+      ref.insertAt = tokens[index++].end;
     }
-    if (t[k]?.kind === 'props') {
-      props = parseProps(t[k].value);
-      ref.props = [t[k].start, t[k].end];
-      k++;
+    if (tokens[index]?.kind === 'props') {
+      props = parseProps(tokens[index].value);
+      ref.props = [tokens[index].start, tokens[index].end];
+      index++;
     }
   }
-  if (k < t.length) {
-    const hint = t[k].kind === 'string' ? ' (edge labels go after a colon: a -> b: "label")' : '';
-    warn(li, `Unexpected "${t[k].value}" in edge${hint}`, 'error');
+  if (index < tokens.length) {
+    const hint = tokens[index].kind === 'string' ? ' (edge labels go after a colon: a -> b: "label")' : '';
+    warn(lineIndex, `Unexpected "${tokens[index].value}" in edge${hint}`, 'error');
   }
 
-  for (const seg of segs) {
+  for (const seg of segments) {
     const info = arrowInfo(seg.arrow);
-    for (const a of seg.from) {
-      for (const b of seg.to) {
-        let from = a;
-        let to = b;
+    for (const sourceId of seg.from) {
+      for (const targetId of seg.to) {
+        let from = sourceId;
+        let to = targetId;
         let startHead = info.start;
         let endHead = info.end;
         if (startHead && !endHead) {
           [from, to] = [to, from];
           [startHead, endHead] = [false, true];
         }
-        const e: EdgeDecl = {
+        const edge: EdgeDecl = {
           key: edgeKey(edgeCount, from, to),
           from,
           to,
@@ -190,33 +197,34 @@ export function parseEdgeStatement(
           ref,
           labelRef,
         };
-        d.edges.push(e);
+        diagram.edges.push(edge);
       }
     }
   }
 }
 
-export const panelOverride = (d: Diagram, id: string): PanelOverride => ((d.layout.panels ??= {})[id] ??= {});
+export const panelOverride = (diagram: Diagram, id: string): PanelOverride =>
+  ((diagram.layout.panels ??= {})[id] ??= {});
 
 /** the words a `layout { }` line is built from: `parseLayoutLine` reads each, the LSP highlights them */
 export const LAYOUT_KEYWORDS: string[] = ['at', 'size', 'via', 'exit', 'enter', 'rank', 'align', 'label', 'edge', 'by'];
 
 export function parseLayoutLine(
   code: string,
-  li: number,
-  d: Diagram,
-  warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
+  lineIndex: number,
+  diagram: Diagram,
+  warn: (line: number, msg: string, severity?: 'error' | 'warning') => void,
 ): void {
   const words = code.replace(/\s*->\s*/g, '->').split(/\s+/);
   const head = words[0];
-  const nums = (from: number, count: number): number[] | null => {
+  const readNumbers = (from: number, count: number) => {
     const out: number[] = [];
     for (let i = 0; i < count; i++) {
-      const v = Number(words[from + i]);
-      if (!inRange(v)) {
+      const value = Number(words[from + i]);
+      if (!inRange(value)) {
         return null;
       }
-      out.push(v);
+      out.push(value);
     }
     return out;
   };
@@ -231,64 +239,64 @@ export function parseLayoutLine(
       .filter(Boolean);
     if (keyword === 'rank') {
       if (side) {
-        return warn(li, 'rank takes no side: rank: a, b, c');
+        return warn(lineIndex, 'rank takes no side: rank: a, b, c');
       }
       if (ids.length < 2) {
-        return warn(li, 'rank needs two or more node ids: rank: a, b, c');
+        return warn(lineIndex, 'rank needs two or more node ids: rank: a, b, c');
       }
-      (d.layout.ranks ??= []).push(ids);
+      (diagram.layout.ranks ??= []).push(ids);
       return;
     }
     const alignTo = ALIGN_SIDES.find((name) => name === (side ?? 'center'));
     if (!alignTo) {
-      return warn(li, `align takes a side: align ${ALIGN_SIDES_HINT}: a, b, c`);
+      return warn(lineIndex, `align takes a side: align ${ALIGN_SIDES_HINT}: a, b, c`);
     }
     if (ids.length < 2) {
-      return warn(li, `align needs two or more ids: align ${ALIGN_SIDES_HINT}: a, b, c`);
+      return warn(lineIndex, `align needs two or more ids: align ${ALIGN_SIDES_HINT}: a, b, c`);
     }
-    (d.layout.aligns ??= []).push({ side: alignTo, ids });
+    (diagram.layout.aligns ??= []).push({ side: alignTo, ids });
     return;
   }
   if (head.includes('->')) {
-    const m = head.match(/^(.+?)->(.+)$/);
-    if (!m) {
-      return warn(li, `Bad edge key "${head}"`);
+    const match = head.match(/^(.+?)->(.+)$/);
+    if (!match) {
+      return warn(lineIndex, `Bad edge key "${head}"`);
     }
     // `edge 2` picks the second edge between the same two nodes; it comes first
     let nth = 1;
     if (words[i] === 'edge') {
       nth = Number(words[i + 1]);
       if (!Number.isInteger(nth) || nth < 1) {
-        return warn(li, 'edge expects a number: a -> b edge 2');
+        return warn(lineIndex, 'edge expects a number: a -> b edge 2');
       }
       i += 2;
     }
-    const o = (d.layout.edges[nthEdgeKey(m[1], m[2], nth)] ??= {});
+    const override = (diagram.layout.edges[nthEdgeKey(match[1], match[2], nth)] ??= {});
     while (i < words.length) {
-      const kw = words[i++];
-      if (kw === 'via') {
-        o.via = [];
-        for (let v = nums(i, 2); v; v = nums(i, 2)) {
-          o.via.push({ x: v[0], y: v[1] });
+      const keyword = words[i++];
+      if (keyword === 'via') {
+        override.via = [];
+        for (let values = readNumbers(i, 2); values; values = readNumbers(i, 2)) {
+          override.via.push({ x: values[0], y: values[1] });
           i += 2;
         }
-      } else if (kw === 'label') {
-        const v = nums(i, 2);
-        if (!v) {
-          return warn(li, `label expects two numbers: dx dy (each within ±${MAX_NUMBER})`);
+      } else if (keyword === 'label') {
+        const values = readNumbers(i, 2);
+        if (!values) {
+          return warn(lineIndex, `label expects two numbers: dx dy (each within ±${MAX_NUMBER})`);
         }
-        o.label = { x: v[0], y: v[1] };
+        override.label = { x: values[0], y: values[1] };
         i += 2;
-      } else if (kw === 'exit' || kw === 'enter') {
+      } else if (keyword === 'exit' || keyword === 'enter') {
         const side = words[i++];
         if (!SIDES.includes(side)) {
-          return warn(li, `${kw} expects a side: ${SIDES.join('|')}`);
+          return warn(lineIndex, `${keyword} expects a side: ${SIDES.join('|')}`);
         }
-        const ports: [Side | 'auto', Side | 'auto'] = o.ports ?? ['auto', 'auto'];
-        ports[kw === 'exit' ? 0 : 1] = side as Side;
-        o.ports = ports;
+        const ports: [Side | 'auto', Side | 'auto'] = override.ports ?? ['auto', 'auto'];
+        ports[keyword === 'exit' ? 0 : 1] = side as Side;
+        override.ports = ports;
       } else {
-        return warn(li, `Unknown layout keyword "${kw}"`);
+        return warn(lineIndex, `Unknown layout keyword "${keyword}"`);
       }
     }
     return;
@@ -297,43 +305,43 @@ export function parseLayoutLine(
   if (words[2] === 'by') {
     const count = words.length - 3;
     // one number for a part that moves along one line, two for a free one
-    const v = count === 1 || count === 2 ? nums(3, count) : null;
-    if (!v) {
-      return warn(li, `Bad panel part "${code.trim()}" (expected panel part by d, or panel part by dx dy)`);
+    const values = count === 1 || count === 2 ? readNumbers(3, count) : null;
+    if (!values) {
+      return warn(lineIndex, `Bad panel part "${code.trim()}" (expected panel part by d, or panel part by dx dy)`);
     }
-    (panelOverride(d, head).parts ??= {})[words[1]] = { x: v[0], y: v[1] ?? 0 };
+    (panelOverride(diagram, head).parts ??= {})[words[1]] = { x: values[0], y: values[1] ?? 0 };
     return;
   }
   // flow at x y: pin a panel; panels take no size, their content decides it
-  if (d.panels.some((p) => p.id === head)) {
-    const v = words[1] === 'at' && words.length === 4 ? nums(2, 2) : null;
-    if (!v) {
-      return warn(li, `panel "${head}" takes only "at x y" in layout (its content sets the size)`);
+  if (diagram.panels.some((panel) => panel.id === head)) {
+    const values = words[1] === 'at' && words.length === 4 ? readNumbers(2, 2) : null;
+    if (!values) {
+      return warn(lineIndex, `panel "${head}" takes only "at x y" in layout (its content sets the size)`);
     }
-    panelOverride(d, head).at = { x: v[0], y: v[1] };
+    panelOverride(diagram, head).at = { x: values[0], y: values[1] };
     return;
   }
-  const o = (d.layout.nodes[head] ??= {});
+  const override = (diagram.layout.nodes[head] ??= {});
   while (i < words.length) {
-    const kw = words[i++];
-    if (kw === 'at') {
-      const v = nums(i, 2);
-      if (!v) {
-        return warn(li, `at expects two numbers: x y (each within ±${MAX_NUMBER})`);
+    const keyword = words[i++];
+    if (keyword === 'at') {
+      const values = readNumbers(i, 2);
+      if (!values) {
+        return warn(lineIndex, `at expects two numbers: x y (each within ±${MAX_NUMBER})`);
       }
-      o.x = v[0];
-      o.y = v[1];
+      override.x = values[0];
+      override.y = values[1];
       i += 2;
-    } else if (kw === 'size') {
-      const v = nums(i, 2);
-      if (!v) {
-        return warn(li, `size expects two numbers: width height (each within ±${MAX_NUMBER})`);
+    } else if (keyword === 'size') {
+      const values = readNumbers(i, 2);
+      if (!values) {
+        return warn(lineIndex, `size expects two numbers: width height (each within ±${MAX_NUMBER})`);
       }
-      o.w = v[0];
-      o.h = v[1];
+      override.w = values[0];
+      override.h = values[1];
       i += 2;
     } else {
-      return warn(li, `Unknown layout keyword "${kw}"`);
+      return warn(lineIndex, `Unknown layout keyword "${keyword}"`);
     }
   }
 }

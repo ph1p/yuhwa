@@ -19,7 +19,7 @@ export interface LexedLine {
   codeEnd: number;
 }
 const TONE_SET = new Set([...TONES, 'violet']);
-const isShape = (k: string) => SHAPE_KINDS.has(k);
+const isShape = (kind: string) => SHAPE_KINDS.has(kind);
 
 const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 /**
@@ -33,95 +33,97 @@ const CLASS_RE = /^\.[\p{L}_][\p{L}\p{N}_-]*/u;
 export const KEYED_TAIL_RE: RegExp = /^(.*?)((?:\s+\.[\p{L}_][\p{L}\p{N}_-]*)*)\s*(\[[^\]]*\])?$/su;
 const NUMBER_RE = /^-?\d+(?:\.\d+)?/;
 
-export function unescape(s: string): string {
-  return s.replace(/\\(n|t|"|'|\\)/g, (_, c: string) => (c === 'n' ? '\n' : c === 't' ? '\t' : c));
+export function unescape(text: string): string {
+  return text.replace(/\\(n|t|"|'|\\)/g, (_, escaped: string) =>
+    escaped === 'n' ? '\n' : escaped === 't' ? '\t' : escaped,
+  );
 }
 
 /** Split one source line into tokens (strings, `[...]` props, ids, classes, arrows, …). */
 export function lex(line: string): LexedLine {
   const tokens: Tok[] = [];
   let i = 0;
-  const n = line.length;
-  while (i < n) {
-    const c = line[i];
+  const length = line.length;
+  while (i < length) {
+    const char = line[i];
     // any whitespace: NBSP and em spaces come with text pasted from web pages
-    if (/\s/.test(c)) {
+    if (/\s/.test(char)) {
       i++;
       continue;
     }
     // `//` starts a comment only at a word boundary: `link: https://x` and `a//b` stay text
-    if (c === '/' && line[i + 1] === '/' && (i === 0 || /\s/.test(line[i - 1]))) {
+    if (char === '/' && line[i + 1] === '/' && (i === 0 || /\s/.test(line[i - 1]))) {
       return { tokens, codeEnd: i };
     }
     const rest = line.slice(i);
-    if (c === '"' || c === "'") {
+    if (char === '"' || char === "'") {
       let j = i + 1;
-      while (j < n && line[j] !== c) {
+      while (j < length && line[j] !== char) {
         j += line[j] === '\\' ? 2 : 1;
       }
-      tokens.push({ kind: 'string', value: unescape(line.slice(i + 1, j)), start: i, end: Math.min(j + 1, n) });
+      tokens.push({ kind: 'string', value: unescape(line.slice(i + 1, j)), start: i, end: Math.min(j + 1, length) });
       i = j + 1;
       continue;
     }
-    if (c === '[') {
+    if (char === '[') {
       let j = i + 1;
-      let q: string | null = null;
-      while (j < n) {
-        const d = line[j];
-        if (q) {
-          if (d === '\\') {
+      let quoteChar: string | null = null;
+      while (j < length) {
+        const bracketChar = line[j];
+        if (quoteChar) {
+          if (bracketChar === '\\') {
             j++;
-          } else if (d === q) {
-            q = null;
+          } else if (bracketChar === quoteChar) {
+            quoteChar = null;
           }
-        } else if (d === '"' || d === "'") {
-          q = d;
-        } else if (d === ']') {
+        } else if (bracketChar === '"' || bracketChar === "'") {
+          quoteChar = bracketChar;
+        } else if (bracketChar === ']') {
           break;
         }
         j++;
       }
-      tokens.push({ kind: 'props', value: line.slice(i + 1, j), start: i, end: Math.min(j + 1, n) });
+      tokens.push({ kind: 'props', value: line.slice(i + 1, j), start: i, end: Math.min(j + 1, length) });
       i = j + 1;
       continue;
     }
-    let m: RegExpMatchArray | null;
+    let match: RegExpMatchArray | null;
     // `$name` only survives into tokens in export/import lists
-    if (c === '$' && (m = rest.match(/^\$[A-Za-z_]\w*/))) {
-      tokens.push({ kind: 'ident', value: m[0], start: i, end: i + m[0].length });
-      i += m[0].length;
+    if (char === '$' && (match = rest.match(/^\$[A-Za-z_]\w*/))) {
+      tokens.push({ kind: 'ident', value: match[0], start: i, end: i + match[0].length });
+      i += match[0].length;
       continue;
     }
-    if ((m = rest.match(CLASS_RE))) {
-      tokens.push({ kind: 'class', value: m[0].slice(1), start: i, end: i + m[0].length });
-      i += m[0].length;
+    if ((match = rest.match(CLASS_RE))) {
+      tokens.push({ kind: 'class', value: match[0].slice(1), start: i, end: i + match[0].length });
+      i += match[0].length;
       continue;
     }
-    if ((m = rest.match(IDENT_RE))) {
-      tokens.push({ kind: 'ident', value: m[0], start: i, end: i + m[0].length });
-      i += m[0].length;
+    if ((match = rest.match(IDENT_RE))) {
+      tokens.push({ kind: 'ident', value: match[0], start: i, end: i + match[0].length });
+      i += match[0].length;
       continue;
     }
-    if ((m = rest.match(NUMBER_RE))) {
-      tokens.push({ kind: 'number', value: m[0], start: i, end: i + m[0].length });
-      i += m[0].length;
+    if ((match = rest.match(NUMBER_RE))) {
+      tokens.push({ kind: 'number', value: match[0], start: i, end: i + match[0].length });
+      i += match[0].length;
       continue;
     }
-    if ((m = rest.match(ARROW_RE))) {
-      tokens.push({ kind: 'arrow', value: m[0], start: i, end: i + m[0].length });
-      i += m[0].length;
+    if ((match = rest.match(ARROW_RE))) {
+      tokens.push({ kind: 'arrow', value: match[0], start: i, end: i + match[0].length });
+      i += match[0].length;
       continue;
     }
-    if ('{},:'.includes(c)) {
-      tokens.push({ kind: 'punct', value: c, start: i, end: i + 1 });
+    if ('{},:'.includes(char)) {
+      tokens.push({ kind: 'punct', value: char, start: i, end: i + 1 });
       i++;
       continue;
     }
-    const w = rest.match(/^\S+/)!;
-    tokens.push({ kind: 'word', value: w[0], start: i, end: i + w[0].length });
-    i += w[0].length;
+    const word = rest.match(/^\S+/)!;
+    tokens.push({ kind: 'word', value: word[0], start: i, end: i + word[0].length });
+    i += word[0].length;
   }
-  return { tokens, codeEnd: n };
+  return { tokens, codeEnd: length };
 }
 
 /**
@@ -131,101 +133,101 @@ export function lex(line: string): LexedLine {
  */
 export function blockBraces(tokens: Tok[]): ('{' | '}')[] {
   const out: ('{' | '}')[] = [];
-  for (const t of tokens) {
-    if (t.kind !== 'punct') {
+  for (const token of tokens) {
+    if (token.kind !== 'punct') {
       continue;
     }
-    if (t.value === ':') {
+    if (token.value === ':') {
       break;
     }
-    if (t.value === '{' || t.value === '}') {
-      out.push(t.value);
+    if (token.value === '{' || token.value === '}') {
+      out.push(token.value);
     }
   }
   return out;
 }
 
 /** Merge `[...]` props into a node, noting the line each one came from. */
-export function addNodeProps(n: NodeDecl, props: Props, li: number): void {
-  Object.assign(n.props, props);
-  for (const k in props) {
-    (n.propAt ??= {})[k] = li;
+export function addNodeProps(node: NodeDecl, props: Props, lineIndex: number): void {
+  Object.assign(node.props, props);
+  for (const key in props) {
+    (node.propAt ??= {})[key] = lineIndex;
   }
 }
 
 /** `[...]` after a node id. `A[Web Server]` is Mermaid for a label, not a prop list. */
-export function nodeProps(tok: Tok, id: string, li: number, warn: (line: number, msg: string) => void): Props {
-  const v = tok.value.trim();
-  if (/\s/.test(v) && !/[:,;]/.test(v)) {
-    warn(li, `[${v}] looks like a Mermaid label. Write: ${id} "${v}" (props are separated by commas)`);
+export function nodeProps(token: Tok, id: string, lineIndex: number, warn: (line: number, msg: string) => void): Props {
+  const inside = token.value.trim();
+  if (/\s/.test(inside) && !/[:,;]/.test(inside)) {
+    warn(lineIndex, `[${inside}] looks like a Mermaid label. Write: ${id} "${inside}" (props are separated by commas)`);
     return {};
   }
-  return parseProps(tok.value);
+  return parseProps(token.value);
 }
 
 /** a prop name as written → its key */
-export const propKey = (k: string): string => k.trim().toLowerCase();
+export const propKey = (name: string): string => name.trim().toLowerCase();
 
 /** Parse the inside of a `[...]` block: `key: value, key: value, flag` */
 export function parseProps(raw = ''): Props {
   const out: Props = {};
   const parts: string[] = [];
-  let cur = '';
-  let q: string | null = null;
+  let current = '';
+  let quoteChar: string | null = null;
   // commas inside `rgb(…)` / `hsl(…)` do not split
   let depth = 0;
   for (let i = 0; i < raw.length; i++) {
-    const c = raw[i];
-    if (q) {
-      cur += c;
-      if (c === '\\') {
-        cur += raw[++i] ?? '';
-      } else if (c === q) {
-        q = null;
+    const char = raw[i];
+    if (quoteChar) {
+      current += char;
+      if (char === '\\') {
+        current += raw[++i] ?? '';
+      } else if (char === quoteChar) {
+        quoteChar = null;
       }
-    } else if (c === '"' || c === "'") {
-      q = c;
-      cur += c;
-    } else if (c === '(') {
+    } else if (char === '"' || char === "'") {
+      quoteChar = char;
+      current += char;
+    } else if (char === '(') {
       depth++;
-      cur += c;
-    } else if (c === ')') {
+      current += char;
+    } else if (char === ')') {
       depth = Math.max(0, depth - 1);
-      cur += c;
-    } else if ((c === ',' || c === ';') && !depth) {
-      parts.push(cur);
-      cur = '';
+      current += char;
+    } else if ((char === ',' || char === ';') && !depth) {
+      parts.push(current);
+      current = '';
     } else {
-      cur += c;
+      current += char;
     }
   }
-  parts.push(cur);
+  parts.push(current);
   for (const part of parts) {
-    const p = part.trim();
-    if (!p) {
+    const entry = part.trim();
+    if (!entry) {
       continue;
     }
     // `shape=cylinder` (the attribute habit) reads as `shape: cylinder`
-    const c = p.indexOf(':');
-    const colon = c >= 0 ? c : /^[\w-]+\s*=/.test(p) ? p.indexOf('=') : -1;
+    const colonAt = entry.indexOf(':');
+    const colon = colonAt >= 0 ? colonAt : /^[\w-]+\s*=/.test(entry) ? entry.indexOf('=') : -1;
     if (colon < 0) {
-      const k = p.toLowerCase();
+      const flag = entry.toLowerCase();
       // a bare value names its key: [blue] == [color: blue], [cylinder] == [shape: cylinder]
-      if (TONE_SET.has(k)) {
-        out.color = k;
-      } else if (isShape(k)) {
-        out.shape = k;
-      } else if (CURVES.has(k)) {
-        out.curve = k;
-      } else if (isColor(p)) {
-        out.color = p;
+      if (TONE_SET.has(flag)) {
+        out.color = flag;
+      } else if (isShape(flag)) {
+        out.shape = flag;
+      } else if (CURVES.has(flag)) {
+        out.curve = flag;
+      } else if (isColor(entry)) {
+        out.color = entry;
       } else {
-        out[k] = 'true';
+        out[flag] = 'true';
       }
       continue;
     }
-    const key = propKey(p.slice(0, colon));
-    let value = p.slice(colon + 1).trim();
+    const key = propKey(entry.slice(0, colon));
+    let value = entry.slice(colon + 1).trim();
     if (/^(["']).*\1$/s.test(value)) {
       value = unescape(value.slice(1, -1));
     }
@@ -235,9 +237,9 @@ export function parseProps(raw = ''): Props {
 }
 
 /** `text // comment` → `text`; a search for one fixed-width mark, so a long whitespace run stays linear */
-export const stripComment = (s: string): string => {
-  const i = s.search(/\s\/\//);
-  return i < 0 ? s : s.slice(0, i).trimEnd();
+export const stripComment = (text: string): string => {
+  const i = text.search(/\s\/\//);
+  return i < 0 ? text : text.slice(0, i).trimEnd();
 };
 
 /** a `[props]` group ending a line */
@@ -248,12 +250,12 @@ const TRAILING_PROPS = /(?<!\[)\[([^[\]]*)\]\s*$/;
  * refuse a bracket (it then stays part of the text), e.g. one whose keys
  * the statement does not know.
  */
-export function splitTrailingProps(text: string, accept?: (p: Props) => boolean): [string, Props] {
+export function splitTrailingProps(text: string, accept?: (props: Props) => boolean): [string, Props] {
   // the blank run before the bracket is trimmed here: a leading `\s*` in the
   // regex retries from every blank of a long run, which is quadratic
-  const m = text.match(TRAILING_PROPS);
-  const p = m ? parseProps(m[1]) : undefined;
-  return p && (!accept || accept(p)) ? [text.slice(0, m!.index).trimEnd(), p] : [text, {}];
+  const match = text.match(TRAILING_PROPS);
+  const props = match ? parseProps(match[1]) : undefined;
+  return props && (!accept || accept(props)) ? [text.slice(0, match!.index).trimEnd(), props] : [text, {}];
 }
 
 /**
@@ -264,7 +266,7 @@ export function setTrailingProp(
   line: string,
   name: string,
   value: string | null,
-  accept?: (p: Props) => boolean,
+  accept?: (parsed: Props) => boolean,
 ): string {
   const key = propKey(name);
   const [rest, props] = splitTrailingProps(line, accept);
@@ -274,14 +276,14 @@ export function setTrailingProp(
     props[key] = value;
   }
   const head = rest.replace(/\s+$/, '');
-  const s = serializeProps(props);
-  return s ? `${head} [${s}]` : head;
+  const serialized = serializeProps(props);
+  return serialized ? `${head} [${serialized}]` : head;
 }
 
 /** accepts a `[props]` group that only sets a color, so `Launch [beta]` stays text */
-export const onlyColor = (p: Props): boolean => {
-  const keys = Object.keys(p);
-  return keys.length === 1 && keys[0] === 'color' && isColor(p.color);
+export const onlyColor = (props: Props): boolean => {
+  const keys = Object.keys(props);
+  return keys.length === 1 && keys[0] === 'color' && isColor(props.color);
 };
 
 /**
@@ -297,16 +299,19 @@ export function setLineProp(
   head: RegExp,
   name: string,
   value: string | null,
-  accept?: (p: Props) => boolean,
+  accept?: (props: Props) => boolean,
 ): string {
   const key = propKey(name);
   const [rest, tail] = splitTrailingProps(line, accept);
   const atEnd = Object.keys(tail).length > 0 && head.test(rest);
-  const out = (atEnd ? rest.trimEnd() : line).replace(head, (_, a: string, p: string | undefined, b: string) => {
-    const { [key]: _old, ...pr } = parseProps(p);
-    const s = serializeProps(atEnd || value === null ? pr : { [key]: value, ...pr });
-    return `${a}${s ? ` [${s}]` : ''}${b}`;
-  });
+  const out = (atEnd ? rest.trimEnd() : line).replace(
+    head,
+    (_, before: string, propText: string | undefined, after: string) => {
+      const { [key]: _old, ...others } = parseProps(propText);
+      const serialized = serializeProps(atEnd || value === null ? others : { [key]: value, ...others });
+      return `${before}${serialized ? ` [${serialized}]` : ''}${after}`;
+    },
+  );
   if (!atEnd) {
     return out;
   }
@@ -315,35 +320,41 @@ export function setLineProp(
   } else {
     tail[key] = value;
   }
-  const s = serializeProps(tail);
-  return s ? `${out} [${s}]` : out;
+  const serialized = serializeProps(tail);
+  return serialized ? `${out} [${serialized}]` : out;
 }
 
 export function serializeProps(props: Props): string {
   return Object.entries(props)
-    .map(([k, v]) => {
-      if (v === 'true' && !TONE_SET.has(k) && !isShape(k) && !CURVES.has(k) && !isColor(k)) {
-        return k;
+    .map(([key, value]) => {
+      if (value === 'true' && !TONE_SET.has(key) && !isShape(key) && !CURVES.has(key) && !isColor(key)) {
+        return key;
       }
       // a color goes bare: [red], [#f80], [rgb(1, 2, 3)]
-      if (k === 'color' && isColor(v) && !isShape(v) && !CURVES.has(v.toLowerCase()) && !/[;[\]]/.test(v)) {
-        return v;
+      if (
+        key === 'color' &&
+        isColor(value) &&
+        !isShape(value) &&
+        !CURVES.has(value.toLowerCase()) &&
+        !/[;[\]]/.test(value)
+      ) {
+        return value;
       }
-      return `${k}: ${serializeValue(v)}`;
+      return `${key}: ${serializeValue(value)}`;
     })
     .join(', ');
 }
 
 /** a prop value as written after `key: `, quoted when it holds what parseProps splits on */
-export function serializeValue(v: string): string {
+export function serializeValue(value: string): string {
   // quotes and parens would change how parseProps splits what follows
-  return /[,;[\]"'()\n\r]|^\s|\s$|^$/.test(v) ? quote(v) : v;
+  return /[,;[\]"'()\n\r]|^\s|\s$|^$/.test(value) ? quote(value) : value;
 }
 
-export function arrowInfo(a: string): { start: boolean; end: boolean; line: LineStyle } {
-  const start = a.startsWith('<');
-  const end = a.endsWith('>');
-  const body = a.replace(/[<>]/g, '');
+export function arrowInfo(arrow: string): { start: boolean; end: boolean; line: LineStyle } {
+  const start = arrow.startsWith('<');
+  const end = arrow.endsWith('>');
+  const body = arrow.replace(/[<>]/g, '');
   let line: LineStyle;
   if (body.startsWith('=')) {
     line = 'thick';
@@ -356,13 +367,13 @@ export function arrowInfo(a: string): { start: boolean; end: boolean; line: Line
   }
   return { start, end, line };
 }
-/** `s` as a double-quoted string the lexer reads back unchanged (the inverse of `unescape`) */
-export const quote = (s: string): string =>
-  `"${s
+/** `text` as a double-quoted string the lexer reads back unchanged (the inverse of `unescape`) */
+export const quote = (text: string): string =>
+  `"${text
     .replace(/[\\"]/g, '\\$&')
     .replace(/\r\n?|\n/g, '\\n')
     .replace(/\t/g, '\\t')}"`;
 
 /** `"a \"b\""` or `'a'` → `a "b"` / `a`, escapes undone; an unquoted value is only trimmed */
-export const unquote = (s: string): string =>
-  /^(["']).*\1$/s.test(s.trim()) ? unescape(s.trim().slice(1, -1)) : s.trim();
+export const unquote = (text: string): string =>
+  /^(["']).*\1$/s.test(text.trim()) ? unescape(text.trim().slice(1, -1)) : text.trim();

@@ -69,8 +69,10 @@ export interface Parser {
   /** exported name to the line that exports it */
   exported: Map<string, number>;
   hasExport: boolean;
-  /** every `.class` written on a node, edge or group, with its line: checked once all classes are known */
-  /** each class a line names, and for `.a extends .b` the class built on it */
+  /**
+   * every `.class` written on a node, edge or group, with its line, and for
+   * `.a extends .b` the class built on it: checked once all classes are known
+   */
   classUses: [string, number, string?][];
   /** the line of the `theme:` setting, checked once every theme is known */
   themeLine?: number;
@@ -98,9 +100,9 @@ export interface Parser {
   exportIndent?: number;
   warn: Warn;
   /** one source line: variables, components, then the statement itself */
-  step: (raw: string, li: number, done?: boolean, scope?: Record<string, Component>) => void;
+  step: (raw: string, lineIndex: number, done?: boolean, scope?: Record<string, Component>) => void;
   /** one line after substitution */
-  statement: (raw: string, li: number) => void;
+  statement: (raw: string, lineIndex: number) => void;
   /** parse another file (an import) */
   parse: (source: string, opts: ParseOptions) => Diagram;
 }
@@ -121,76 +123,85 @@ export const THEME_KEY_NAMES: string[] = Object.keys(THEME_KEYS);
 export const indentOf = (line: string): number => line.match(/^\s*/)![0].length;
 
 /** the indent of a declaration line: an exported one keeps the indent of its `export` */
-export const declIndent = (p: Parser, line: string): number => p.exportIndent ?? indentOf(line);
+export const declIndent = (parser: Parser, line: string): number => parser.exportIndent ?? indentOf(line);
 
-export const useClass = (p: Parser, c: string, li: number): void => void p.classUses.push([c, li]);
+export const useClass = (parser: Parser, className: string, lineIndex: number): void =>
+  void parser.classUses.push([className, lineIndex]);
 
-export function currentGroup(p: Parser): string | undefined {
-  for (let i = p.stack.length - 1; i >= 0; i--) {
-    if (p.stack[i].kind === 'group') {
-      return p.stack[i].id;
+export function currentGroup(parser: Parser): string | undefined {
+  for (let i = parser.stack.length - 1; i >= 0; i--) {
+    if (parser.stack[i].kind === 'group') {
+      return parser.stack[i].id;
     }
   }
   return undefined;
 }
 
-export function touchNode(p: Parser, id: string): NodeDecl {
-  let n = p.d.nodes.get(id);
-  if (!n) {
-    n = { id, label: id, props: {}, classes: [], implicit: true, group: currentGroup(p) };
-    p.d.nodes.set(id, n);
+export function touchNode(parser: Parser, id: string): NodeDecl {
+  let node = parser.d.nodes.get(id);
+  if (!node) {
+    node = { id, label: id, props: {}, classes: [], implicit: true, group: currentGroup(parser) };
+    parser.d.nodes.set(id, node);
   }
-  return n;
+  return node;
 }
 
 /** a second, different label in this file is almost always a misplaced edge label */
-export function relabel(p: Parser, n: NodeDecl, tok: Tok, lineNo: number, onEdge: boolean): void {
-  const label = tok.value;
-  n.labelRef = { line: lineNo, at: tok.start, range: [tok.start, tok.end], generated: p.gen || undefined };
-  const before = p.labelled.get(n.id);
-  if (before !== undefined && n.label !== label) {
-    p.warn(
+export function relabel(parser: Parser, node: NodeDecl, token: Tok, lineNo: number, onEdge: boolean): void {
+  const label = token.value;
+  node.labelRef = {
+    line: lineNo,
+    at: token.start,
+    range: [token.start, token.end],
+    generated: parser.gen || undefined,
+  };
+  const before = parser.labelled.get(node.id);
+  if (before !== undefined && node.label !== label) {
+    parser.warn(
       lineNo,
-      `"${n.id}" already has the label "${n.label}" (line ${before + 1}); this renames it to "${label}"` +
-        (onEdge ? `. For an edge label write: ... -> ${n.id}: ${label}` : ''),
+      `"${node.id}" already has the label "${node.label}" (line ${before + 1}); this renames it to "${label}"` +
+        (onEdge ? `. For an edge label write: ... -> ${node.id}: ${label}` : ''),
     );
   }
-  n.label = label;
-  p.labelled.set(n.id, lineNo);
+  node.label = label;
+  parser.labelled.set(node.id, lineNo);
 }
 
 /** one `key: value` of a theme, checked against the theme keys */
-export function themeProp(p: Parser, props: Props, key: string, value: string, li: number): void {
+export function themeProp(parser: Parser, props: Props, key: string, value: string, lineIndex: number): void {
   if (key === 'light' || key === 'dark') {
-    return p.warn(
-      li,
+    return parser.warn(
+      lineIndex,
       `A theme no longer names its ${key} side: the diagram picks the pair, e.g. theme: brand, ${key === 'dark' ? value : 'brand-night'}`,
     );
   }
   if (key === 'base') {
     // 1.x named the base theme in the body
-    return p.warn(li, `Unknown theme key "base": a theme names its base with extends, theme NAME extends ${value}`);
+    return parser.warn(
+      lineIndex,
+      `Unknown theme key "base": a theme names its base with extends, theme NAME extends ${value}`,
+    );
   }
   if (key === 'mode' && !value.includes('$') && !THEME_KEYS.mode.values!.includes(value)) {
-    p.warn(li, `Unknown mode "${value}" (use light or dark)`);
+    parser.warn(lineIndex, `Unknown mode "${value}" (use light or dark)`);
   }
   if (!(key in THEME_KEYS)) {
-    return p.warn(
-      li,
+    return parser.warn(
+      lineIndex,
       `Unknown theme key "${key}"${didYouMean(key, THEME_KEY_NAMES) || ` (keys: ${THEME_KEY_NAMES.join(', ')})`}`,
     );
   }
   const colorKey = key === 'series' || THEME_KEYS[key].kind === 'color';
   if (colorKey && !value.includes('$') && !['none', 'transparent', ...(THEME_KEYS[key].values ?? [])].includes(value)) {
     // a color name a theme defines may come later in the file: checked in `finish`
-    p.colorChecks.push({ line: li, key, value });
+    parser.colorChecks.push({ line: lineIndex, key, value });
   }
   if (THEME_KEYS[key].kind === 'number' && !value.includes('$') && !(parseFloat(value) >= 0)) {
-    p.warn(li, `${key} takes a number of 0 or more, got "${value}"`);
+    parser.warn(lineIndex, `${key} takes a number of 0 or more, got "${value}"`);
   }
   if (THEME_KEYS[key].kind === 'tone' && !value.includes('$') && !toneSlots(value, toneSlotCount(key))) {
-    p.warn(
-      li,
+    parser.warn(
+      lineIndex,
       toneSlotCount(key) === 1
         ? `${key} takes one shade level such as 500, a level with opacity (400/80) or a color`
         : `${key} takes three shade levels for fill, stroke and text, such as 50 300 900 (950/50 adds 50% opacity)`,
@@ -199,10 +210,10 @@ export function themeProp(p: Parser, props: Props, key: string, value: string, l
   props[key] = value;
 }
 
-export function defineTheme(p: Parser, name: string, props: Props, li: number): void {
-  if (p.themeLines.has(name)) {
-    p.warn(li, `Theme "${name}" is defined twice`);
+export function defineTheme(parser: Parser, name: string, props: Props, lineIndex: number): void {
+  if (parser.themeLines.has(name)) {
+    parser.warn(lineIndex, `Theme "${name}" is defined twice`);
   }
-  (p.d.themes ??= table({}))[name] = props;
-  p.themeLines.set(name, li);
+  (parser.d.themes ??= table({}))[name] = props;
+  parser.themeLines.set(name, lineIndex);
 }
