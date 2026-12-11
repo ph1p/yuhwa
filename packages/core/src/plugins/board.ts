@@ -1,4 +1,4 @@
-import type { Box, Measure, PanelCtx, PanelPart, Props } from '../plugin.ts';
+import type { Box, Measure, PanelCtx, PanelPart, Props, Theme } from '../plugin.ts';
 import {
   esc,
   f,
@@ -124,6 +124,8 @@ interface BoardCardStyle {
   radius: number;
   /** start-anchored text width, sized for a fallback font too */
   textMeasure: Measure;
+  /** the width of a `boardHeading` at `size` */
+  headingW(text: string, size: number): number;
   cardSize(card: Card): { w: number; h: number };
 }
 
@@ -153,7 +155,13 @@ export function boardCardStyle(ctx: PanelCtx): BoardCardStyle {
     return { w: width, h: height };
   };
   const radius = Math.min(theme.radius, fs * 0.6);
-  return { fs, pad, cpad, cardGap, chipFs, chipW, compact, radius, textMeasure, cardSize };
+  const headingW = (text: string, size: number) => segsW(parseInline(text), size, theme.mono, textMeasure, 700);
+  return { fs, pad, cpad, cardGap, chipFs, chipW, compact, radius, textMeasure, headingW, cardSize };
+}
+
+/** a column or lane title: bold, start-anchored at `x` and centred on `y` */
+export function boardHeading(text: string, x: number, y: number, size: number, color: string, theme: Theme): string {
+  return `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(size)}" font-weight="700" xml:space="preserve">${tspans(parseInline(text), { ...nodeInk(theme), text: color }, theme)}</text>`;
 }
 
 export function renderBoardCard(card: Card, box: Box, style: BoardCardStyle, ctx: PanelCtx): string {

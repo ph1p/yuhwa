@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { inflateSync, inflateRawSync, deflateSync } from 'node:zlib';
 import { render } from '../index.ts';
 import { GUIDE } from '../core/guide.ts';
+import { DOCS_URL } from '../files.ts';
 import { viewerPage } from './view.ts';
 import { stats, passes } from './report.ts';
 
@@ -27,7 +28,7 @@ export function encodeSource(source: string): string {
 }
 
 /** the hosted viewer: a static page that decodes the hash, so it needs no server */
-export const VIEWER: string = 'https://ph1p.github.io/yuhwa/view/';
+export const VIEWER: string = `${DOCS_URL}view/`;
 
 /** a link to a page that pans and zooms `source`: your `yuhwa serve` at `base`, else the hosted viewer */
 export function viewUrl(source: string, base?: string): string {

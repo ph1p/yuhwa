@@ -11,9 +11,9 @@
  *   <yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>   // or png; default svg
  *   el.source = 'a -> b'   // re-renders
  */
-import { render as renderCore, hasDarkSide, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
+import { render as renderCore, hasDarkSide, type Options, type Result } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
-import { themeFilePath } from './core/path.ts';
+import { fetchImports as loadImports } from './files.ts';
 import { zoomable, zoomHeight, type ZoomOptions } from './zoom.ts';
 import { svgToCanvas, swapForRaster, loadFonts, svgFamilies, type RasterOptions } from './raster.ts';
 import { unquote } from './core/lex.ts';
@@ -55,11 +55,6 @@ export async function renderCanvas(
   return { ...result, canvas: await svgToCanvas(result.svg, opts) };
 }
 
-// `import "x"` and `import { a, b } from "x"`
-const IMPORT_RE = /^\s*import\s+(?:\{[^}]*\}\s*from\s+)?"([^"]+)"/gm;
-/** `theme: ./brand.yu`: a theme file is read like an import */
-const THEME_FILE_RE = /^\s*(?:export\s+)?theme\s*:\s*"?(\.{0,2}\/[^"\s[]+)"?/gim;
-
 /** kit files by path: every diagram on a page that names one kit fetches it once */
 const KITS = new Map<string, Promise<{ text: string; files: Record<string, string> }>>();
 
@@ -84,32 +79,12 @@ function sharedKit(
  * path such as `/docs/arch.yu`); a file that fails to load is left out and
  * shows up as a diagnostic on its import line.
  */
-export async function fetchImports(
+export function fetchImports(
   source: string,
   file: string,
   load: (path: string) => Promise<string> = fetchText,
 ): Promise<Record<string, string>> {
-  const files: Record<string, string> = {};
-  const queue: [string, string][] = [[source, file]];
-  while (queue.length) {
-    const [text, from] = queue.shift()!;
-    const named = [...text.matchAll(THEME_FILE_RE)].map((match) => themeFilePath(match[1]) ?? match[1]);
-    const paths = [...[...text.matchAll(IMPORT_RE)].map((match) => match[1]), ...named]
-      .map((rel) => joinPath(from, rel))
-      .filter((path) => isYuhwaPath(path) && !(path in files));
-    await Promise.all(
-      paths.map(async (path) => {
-        files[path] = '';
-        try {
-          files[path] = await load(path);
-          queue.push([files[path], path]);
-        } catch {
-          delete files[path];
-        }
-      }),
-    );
-  }
-  return files;
+  return loadImports(source, file, load);
 }
 
 const fetchText = (url: string) =>

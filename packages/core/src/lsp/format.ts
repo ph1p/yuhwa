@@ -11,6 +11,7 @@
 import { parse, lex, blockBraces, isMermaid } from '../index.ts';
 import { pageBlocks, type PageBlock } from '../markdown.ts';
 import { registry } from '../core/plugin.ts';
+import { changedSpan } from '../files.ts';
 import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
 
 const INDENT = '  ';
@@ -240,22 +241,11 @@ export function diffEdits(before: string, after: string): TextEdit[] {
   if (before === after) {
     return [];
   }
-  let prefix = 0;
-  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) {
-    prefix++;
-  }
-  let suffix = 0;
-  while (
-    suffix < before.length - prefix &&
-    suffix < after.length - prefix &&
-    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
-  ) {
-    suffix++;
-  }
+  const span = changedSpan(before, after);
   return [
     {
-      range: { start: positionAt(before, prefix), end: positionAt(before, before.length - suffix) },
-      newText: after.slice(prefix, after.length - suffix),
+      range: { start: positionAt(before, span.start), end: positionAt(before, span.end) },
+      newText: span.text,
     },
   ];
 }

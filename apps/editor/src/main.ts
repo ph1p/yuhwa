@@ -28,7 +28,7 @@ import {
   type Point,
   type Target,
 } from 'yuhwa';
-import { SourceTyping, SaveQueue } from './editing.ts';
+import { SourceTyping } from './editing.ts';
 import { importFiles, importText } from './importers.ts';
 import { TEMPLATES } from './templates.ts';
 import releaseReadiness from '../../docs/public/examples/release-readiness/main.yu?raw';
@@ -39,8 +39,6 @@ import { enterEdit, closeIndent, shiftLines, type KeyEdit } from 'yuhwa/lsp';
 import { Drags, snapToGrid, type Move, type Snap } from './drag.ts';
 import {
   $,
-  b64decode,
-  b64encode,
   curveSel,
   diagBox,
   dirSel,
@@ -56,12 +54,12 @@ import {
   themeSel,
   toSvg,
 } from './dom.ts';
-import { app, histories, laidPanel, MAIN, panelDecl, S, type Sel, selKey, serverMode } from './state.ts';
+import { app, histories, laidPanel, MAIN, panelDecl, S, type Sel, selKey } from './state.ts';
 import { exists, expandDragViewport, setZoom, sizeDragSvg, sizeSvg, startDragViewport } from './zoom.ts';
 import { drawOverlay } from './overlay.ts';
 import { editLabelInline } from './inspector/fields.ts';
 import { renderInspector } from './inspector.ts';
-import { vscodeHost, type HostMessage } from './vscode.ts';
+import { createHost, readHash, type HostMessage, type Project } from './host.ts';
 
 const snapInput = $<HTMLInputElement>('#snap');
 const autoAlign = $<HTMLInputElement>('#auto-align');
@@ -94,8 +92,15 @@ api -> db: SQL
 let undoStack: string[] = [];
 let redoStack: string[] = [];
 
-/** the kit `yuhwa edit` found on disk, relative to the main file; the browser editor looks among its tabs */
+/** the kit the host found on disk, relative to the main file; the browser editor looks among its tabs */
 let diskKit: string | undefined;
+
+const host = createHost({
+  files: () => S.files,
+  current: () => S.current,
+  status,
+  receive,
+});
 /** the theme select's last option */
 const CUSTOMIZE = '\u0000customize';
 
@@ -368,7 +373,7 @@ function themeOptions(): string[] {
 function syncToolbar() {
   const names = themeOptions();
   const options = names.map((name) => new Option(name.replace(', ', ' / '), name));
-  if (!vscodeHost) {
+  if (host.editsKit) {
     // the last option copies the theme into the kit, to change it there
     options.push(new Option('Customize…', CUSTOMIZE));
   }
@@ -475,46 +480,10 @@ function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
   }
 }
 
-let saveTimer = 0;
 function persist() {
   const before = S.files[S.current];
   S.files[S.current] = S.source;
-  if (vscodeHost) {
-    if (before !== S.source) {
-      vscodeHost.postMessage({ type: 'edit', before, source: S.source });
-    }
-  } else if (serverMode) {
-    saves.changed();
-    clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(save, 500);
-  } else {
-    try {
-      localStorage.setItem('yuhwa-files', JSON.stringify({ files: S.files, current: S.current }));
-    } catch {
-      /* private mode */
-    }
-  }
-}
-
-const saves = new SaveQueue(async () => {
-  const response = await fetch('/api/source', { method: 'PUT', body: JSON.stringify({ files: S.files }) });
-  if (!response.ok) {
-    throw new Error('save failed');
-  }
-  const { written = [] } = (await response.json()) as { written?: string[] };
-  return written.length ? `saved ${written.join(', ')}` : 'saved';
-}, status);
-
-function save() {
-  if (vscodeHost) {
-    vscodeHost.postMessage({ type: 'save' });
-    return;
-  }
-  if (!serverMode) {
-    return;
-  }
-  clearTimeout(saveTimer);
-  return saves.save();
+  host.changed(before);
 }
 
 /** the drag maths for the diagram as it is drawn now */
@@ -861,7 +830,7 @@ document.addEventListener('keydown', (event) => {
   const mod = event.metaKey || event.ctrlKey;
   if (mod && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    void save();
+    void host.save();
     return;
   }
   if (inField) {
@@ -948,7 +917,7 @@ const templates = [
   ...TEMPLATES,
 ];
 for (const template of templates) {
-  if (!vscodeHost || !template.files) {
+  if (!host.onDisk || !template.files) {
     templateSel.append(new Option(template.name, template.name));
   }
 }
@@ -960,9 +929,6 @@ templateSel.onchange = () => {
   }
   if (template.files) {
     // replaces every tab, so ask first when there is work to lose
-    if (serverMode) {
-      return status('multi-file templates need the browser editor');
-    }
     S.files[S.current] = S.source;
     const work = Object.values(S.files).some((text) => text.trim() && text !== SAMPLE);
     if (work && !confirm(`Replace all files with "${template.name}"?`)) {
@@ -1050,7 +1016,7 @@ function customizeTheme(name: string) {
 }
 
 const kitButton = $<HTMLButtonElement>('#kit');
-kitButton.hidden = !!vscodeHost;
+kitButton.hidden = !host.editsKit;
 kitButton.onclick = () => void openKit();
 dirSel.onchange = () => {
   // a new direction makes old positions meaningless
@@ -1127,13 +1093,8 @@ exportMenu.addEventListener('keydown', (event) => {
   exportMenu.querySelector('summary')!.focus();
 });
 $('#share').onclick = () => {
-  const many = Object.keys(S.files).length > 1;
-  const base = vscodeHost ? 'https://ph1p.github.io/yuhwa/editor/' : location.origin + location.pathname;
-  const url = `${base}#${many ? `files=${b64encode(JSON.stringify({ files: S.files, current: S.current }))}` : `src=${b64encode(S.source)}`}`;
-  if (!vscodeHost) {
-    history.replaceState(null, '', url);
-  }
-  void copy(url, 'link');
+  S.files[S.current] = S.source;
+  void copy(host.share(S.files, S.current), 'link');
 };
 snapInput.onchange = () => saveCanvasPreference('yuhwa-snap', snapInput.checked);
 autoAlign.onchange = () => saveCanvasPreference('yuhwa-auto-align', autoAlign.checked);
@@ -1156,10 +1117,10 @@ function currentScale(): number {
   const svg = svgEl();
   return svg ? svg.width.baseVal.value / S.L.bounds.w : 1;
 }
-saveBtn.hidden = !serverMode;
-saveBtn.onclick = () => void save();
+saveBtn.hidden = !host.saves;
+saveBtn.onclick = () => void host.save();
 window.addEventListener('beforeunload', (event) => {
-  if (serverMode && saves.dirty) {
+  if (host.dirty()) {
     event.preventDefault();
   }
 });
@@ -1355,12 +1316,12 @@ const lsp = attachLsp({
 
 // ---- files ----------------------------------------------------------------------
 
-function switchTo(name: string): void | false {
+/** shows `name`; false when the host opens it elsewhere */
+function switchTo(name: string): boolean {
   if (name === S.current || !(name in S.files)) {
-    return;
+    return name === S.current;
   }
-  if (vscodeHost) {
-    vscodeHost.postMessage({ type: 'open', file: name });
+  if (!host.open(name)) {
     return false;
   }
   S.files[S.current] = S.source;
@@ -1378,6 +1339,7 @@ function switchTo(name: string): void | false {
   persist();
   renderTabs();
   rebuild(true);
+  return true;
 }
 
 const fileName = (raw: string) => {
@@ -1469,7 +1431,7 @@ function renderTabs() {
     tab.textContent = name;
     tab.onclick = () => switchTo(name);
     // files on disk keep their names: `yuhwa edit` writes them back by path
-    if (!serverMode) {
+    if (!host.onDisk) {
       tab.title = `${name}: double-click to rename`;
       tab.ondblclick = () => renameFile(name);
     }
@@ -1481,13 +1443,13 @@ function renderTabs() {
       event.stopPropagation();
       deleteFile(name);
     };
-    if (!serverMode) {
+    if (!host.onDisk) {
       tab.append(close);
     }
     tabsEl.append(tab);
   }
   tabsEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  addFileBtn.hidden = serverMode;
+  addFileBtn.hidden = host.onDisk;
   fillInsert();
 }
 
@@ -1602,8 +1564,8 @@ function openImport(text = '', name = 'imported.yu', sourceName = '') {
   importSource = sourceName;
   importMsg.textContent = '';
   importMsg.className = '';
-  importNew.checked = !serverMode;
-  importNew.disabled = serverMode;
+  importNew.checked = !host.onDisk;
+  importNew.disabled = host.onDisk;
   importDlg.showModal();
   importArea.focus();
 }
@@ -1686,55 +1648,27 @@ async function boot() {
   } catch {
     // Keep the default when browser storage is unavailable.
   }
-  if (vscodeHost) {
-    document.body.inert = true;
-    window.addEventListener('message', (e: MessageEvent<HostMessage>) => receiveVSCode(e.data));
-    vscodeHost.postMessage({ type: 'ready' });
-    return;
-  }
-  if (serverMode) {
-    const response = await fetch('/api/source');
-    const data = await response.json();
-    S.source = data.source;
-    S.current = String(data.name).split('/').pop() || MAIN;
-    // main file first, then every imported file as its own tab
-    S.files = { [S.current]: S.source, ...data.files };
-    diskKit = data.kit;
-    document.title = `${data.name} — yuhwa`;
-    status(data.name);
-  } else {
-    if (!loadHash()) {
-      let stored: string | null = null;
-      try {
-        stored = localStorage.getItem('yuhwa-files');
-        if (stored) {
-          loadFiles(JSON.parse(stored));
-        }
-        // older versions stored a single source
-        else {
-          loadFiles({ files: { [MAIN]: localStorage.getItem('yuhwa-source') ?? SAMPLE } });
-        }
-      } catch {
-        loadFiles({ files: { [MAIN]: SAMPLE } });
-      }
-    }
-    S.files[S.current] = S.source;
+  start(await host.start());
+}
+
+function start(project: Project | undefined) {
+  loadFiles(project ?? { files: { [MAIN]: SAMPLE } });
+  diskKit = project?.kit;
+  if (project?.label) {
+    document.title = `${project.label} — yuhwa`;
+    status(project.label);
   }
   ta.value = S.source;
   renderTabs();
   rebuild(true);
 }
 
-function receiveVSCode(message: HostMessage) {
+function receive(message: Exclude<HostMessage, { type: 'project' }>) {
   if (message.type === 'status') {
     status(message.text);
     return;
   }
-  if (message.type === 'project') {
-    loadFiles({ current: message.name, files: { [message.name]: message.source, ...message.files } });
-    diskKit = message.kit;
-    document.body.inert = false;
-  } else if (message.type === 'imports') {
+  if (message.type === 'imports') {
     const existing = Object.keys(S.files).filter((file) => file !== S.current);
     if (
       diskKit === message.kit &&
@@ -1749,7 +1683,7 @@ function receiveVSCode(message: HostMessage) {
       renderTabs();
       return;
     }
-  } else if (message.type === 'source' && message.source !== S.source) {
+  } else if (message.source !== S.source) {
     if (S.drag) {
       S.drag = null;
       cancelAnimationFrame(frame);
@@ -1769,29 +1703,10 @@ function receiveVSCode(message: HostMessage) {
     ta.setSelectionRange(selectionStart, selectionEnd);
     ta.scrollTop = scrollTop;
   }
-  if (message.type !== 'source') {
+  if (message.type === 'imports') {
     renderTabs();
   }
   rebuild(true);
-}
-
-/** `#src=` holds one file, `#files=` several; false when the hash has neither */
-function loadHash(): boolean {
-  const one = location.hash.match(/src=([\w-]+)/);
-  const many = location.hash.match(/files=([\w-]+)/);
-  try {
-    if (many) {
-      loadFiles(JSON.parse(b64decode(many[1])));
-    } else if (one) {
-      loadFiles({ files: { [MAIN]: b64decode(one[1]) } });
-    } else {
-      return false;
-    }
-  } catch {
-    status('broken link');
-    return false;
-  }
-  return true;
 }
 
 function loadFiles(state: { files: Record<string, string>; current?: string }) {
@@ -1807,10 +1722,8 @@ void boot();
 
 // a second "Open in editor" link opened in this tab only changes the hash
 addEventListener('hashchange', () => {
-  if (serverMode || !loadHash()) {
-    return;
+  const linked = host.onDisk ? undefined : readHash(status);
+  if (linked) {
+    start(linked);
   }
-  ta.value = S.source;
-  renderTabs();
-  rebuild(true);
 });

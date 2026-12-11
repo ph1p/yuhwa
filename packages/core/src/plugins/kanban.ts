@@ -33,9 +33,10 @@ import type {
   PartEdit,
   Props,
 } from '../plugin.ts';
-import { perPass, esc, f, inkColor, nodeInk, parseInline, tspans } from '../plugin.ts';
+import { perPass, esc, f, inkColor } from '../plugin.ts';
 import {
   boardCardStyle,
+  boardHeading,
   cardFields,
   childIndent,
   moveBlock,
@@ -46,7 +47,7 @@ import {
   splitBoardLine,
 } from './board.ts';
 import type { Block, Card } from './board.ts';
-import { indentOf, slug } from './shared.ts';
+import { indentOf, moveActions, slug } from './shared.ts';
 
 interface Column extends Block {
   id: string;
@@ -211,7 +212,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
 const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const { theme, measure } = ctx;
   const style = boardCardStyle(ctx);
-  const { fs, pad, cpad, cardGap, cardSize, textMeasure } = style;
+  const { fs, pad, cpad, cardGap, cardSize } = style;
   const gap = fs * 0.9;
   const headH = fs * 2.4;
   const counts = ctx.props.counts !== 'hide';
@@ -222,7 +223,7 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
     fs * 11,
     ...cols.map(
       (column) =>
-        textMeasure(column.title, fs, 700, theme.mono) +
+        style.headingW(column.title, fs) +
         (counts ? measure(badge(column), fs * 0.8, 600, theme.mono) + fs * 1.1 : 0) +
         fs * 2.1,
     ),
@@ -252,7 +253,6 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx) {
   const layout = geometry(cols, ctx);
   const { fs } = layout;
   const out: string[] = [];
-  const ink = nodeInk(theme);
   const { radius } = layout;
   const red = inkColor('red', theme, theme.accent);
   cols.forEach((column, i) => {
@@ -266,7 +266,7 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx) {
     const headY = y + layout.headH / 2;
     out.push(
       `<circle cx="${f(x + layout.cpad + fs * 0.35)}" cy="${f(headY)}" r="${f(fs * 0.32)}" fill="${inkColor(column.tone, theme, theme.node.sub)}"/>`,
-      `<text x="${f(x + layout.cpad + fs * 1.05)}" y="${f(headY)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(column.title), { ...ink, text: columnTone?.text ?? theme.node.text }, theme)}</text>`,
+      boardHeading(column.title, x + layout.cpad + fs * 1.05, headY, fs, columnTone?.text ?? theme.node.text, theme),
     );
     if (layout.counts) {
       const badgeText = layout.badge(column);
@@ -312,7 +312,7 @@ export const kanbanKind: PanelKind<Column[]> = {
   render: renderKanban,
   parts(cols) {
     const colIds = cols.map((column) => column.id);
-    return cols.flatMap((column): PanelPart[] => [
+    return cols.flatMap((column, columnIndex): PanelPart[] => [
       {
         id: column.id,
         label: column.title,
@@ -320,10 +320,10 @@ export const kanbanKind: PanelKind<Column[]> = {
         tone: column.tone,
         fields: { text: 'text', limit: 'number' },
         values: { text: column.title, ...(column.limit !== undefined && { limit: String(column.limit) }) },
-        actions: ['up', 'down', 'remove', 'add'],
+        actions: [...moveActions(columnIndex, cols.length), 'remove', 'add'],
         adds: 'card',
       },
-      ...column.cards.map((card): PanelPart => ({
+      ...column.cards.map((card, cardIndex): PanelPart => ({
         id: card.id,
         label: card.text,
         kind: 'card',
@@ -334,7 +334,7 @@ export const kanbanKind: PanelKind<Column[]> = {
           ...cardFields,
         },
         values: { text: card.text, column: column.id, ...card.props },
-        actions: ['up', 'down', 'remove'],
+        actions: [...moveActions(cardIndex, column.cards.length), 'remove'],
       })),
     ]);
   },

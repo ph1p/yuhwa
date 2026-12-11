@@ -9,6 +9,7 @@ export default defineConfig([
     entry: {
       index: 'src/index.ts',
       browser: 'src/browser.ts',
+      files: 'src/files.ts',
       plugin: 'src/plugin.ts',
       slim: 'src/slim.ts',
       plugins: 'src/plugins.ts',
@@ -18,6 +19,7 @@ export default defineConfig([
       ironmark: 'src/integrations/ironmark.ts',
       astro: 'src/integrations/astro.ts',
       vuepress: 'src/integrations/vuepress.ts',
+      slidev: 'src/integrations/slidev.ts',
       vite: 'src/integrations/vite.ts',
       zoom: 'src/integrations/zoom.ts',
       canvas: 'src/integrations/canvas.ts',

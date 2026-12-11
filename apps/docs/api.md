@@ -23,6 +23,7 @@ dependencies.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `yuhwa`               | the core API below                                                                                                                                      |
 | `yuhwa/browser`       | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element                                                                          |
+| `yuhwa/files`         | `fetchImports` with a loader of your own, `nearestKit` and the import path helpers, without the renderer: for an editor host or a server                |
 | `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa`                                                                                                  |
 | `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy, Slidev)                                                                                                        |
 | `yuhwa/remark`        | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX)                                                                                        |
@@ -123,6 +124,10 @@ render(source, { file, resolve: (p) => files[p] });
 
 `resolve` is synchronous. URLs are passed through unchanged, so a resolver can
 also serve prefetched remote files.
+
+`yuhwa/files` has the same `fetchImports` without the renderer. Pass it a
+`load(path)` that reads from wherever the files live, such as a disk or an
+editor's open documents.
 
 Ids inside the SVG get a prefix derived from the source. Several diagrams
 can therefore share a page.

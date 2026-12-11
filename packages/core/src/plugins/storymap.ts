@@ -1,7 +1,8 @@
 import type { Box, PanelCtx, PanelKind, PanelPart, PartChange, PartEdit, YuhwaPlugin } from '../plugin.ts';
-import { f, nodeInk, parseInline, perPass, segsW, tspans } from '../plugin.ts';
+import { f, perPass } from '../plugin.ts';
 import {
   boardCardStyle,
+  boardHeading,
   cardFields,
   childIndent,
   moveBlock,
@@ -12,7 +13,7 @@ import {
   splitBoardLine,
 } from './board.ts';
 import type { Block, Card } from './board.ts';
-import { indentOf } from './shared.ts';
+import { indentOf, moveActions } from './shared.ts';
 
 interface Heading extends Block {
   id: string;
@@ -115,10 +116,10 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
 
 const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const style = boardCardStyle(ctx);
-  const { fs, pad, cpad, cardGap, cardSize, textMeasure } = style;
+  const { fs, pad, cpad, cardGap, cardSize } = style;
   const gap = fs * 0.6;
   const headH = fs * 2.4;
-  const titleW = (title: string) => segsW(parseInline(title), fs, ctx.theme.mono, textMeasure, 700) + 2 * cpad;
+  const titleW = (title: string) => style.headingW(title, fs) + 2 * cpad;
   const columns = map.activities.flatMap((activity) => (activity.steps.length ? activity.steps : [undefined]));
   const row = (label: string, tone?: string) => ({
     label,
@@ -183,13 +184,12 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
   const layout = geometry(map, ctx);
   const { fs, cpad, cardGap, radius } = layout.style;
   const theme = ctx.theme;
-  const ink = nodeInk(theme);
   const out: string[] = [];
   const xAt = (i: number) => box.x + layout.labelW + layout.gap + i * (layout.colW + layout.gap);
   const rect = (x: number, y: number, w: number, h: number, fill: string, stroke: string) =>
     `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(radius)}" fill="${fill}" stroke="${stroke}"/>`;
   const heading = (text: string, x: number, y: number, color: string) =>
-    `<text x="${f(x + cpad)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(text), { ...ink, text: color }, theme)}</text>`;
+    boardHeading(text, x + cpad, y, fs, color, theme);
 
   let i = 0;
   for (const activity of map.activities) {
@@ -230,7 +230,7 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
 
 function storyMapParts(map: StoryMap): PanelPart[] {
   const releases = ['', ...map.releases.map((release) => release.text)];
-  const heading = (part: Heading, kind: string, depth = 0, adds?: string): PanelPart => ({
+  const heading = (part: Heading, kind: string, siblings: Heading[], depth = 0, adds?: string): PanelPart => ({
     id: part.id,
     label: part.text,
     kind,
@@ -238,16 +238,16 @@ function storyMapParts(map: StoryMap): PanelPart[] {
     tone: part.tone,
     fields: { text: 'text' },
     values: { text: part.text },
-    actions: adds ? ['up', 'down', 'remove', 'add'] : ['up', 'down', 'remove'],
+    actions: [...moveActions(siblings.indexOf(part), siblings.length), 'remove', ...(adds ? ['add' as const] : [])],
     adds,
   });
   return [
-    ...map.releases.map((release) => heading(release, 'release')),
+    ...map.releases.map((release) => heading(release, 'release', map.releases)),
     ...map.activities.flatMap((activity) => [
-      heading(activity, 'activity', 0, 'step'),
+      heading(activity, 'activity', map.activities, 0, 'step'),
       ...activity.steps.flatMap((step) => [
-        heading(step, 'step', 1, 'story'),
-        ...step.stories.map((story): PanelPart => ({
+        heading(step, 'step', activity.steps, 1, 'story'),
+        ...step.stories.map((story, index): PanelPart => ({
           id: story.id,
           label: story.text,
           kind: 'story',
@@ -255,7 +255,7 @@ function storyMapParts(map: StoryMap): PanelPart[] {
           tone: story.tone,
           fields: { text: 'text', release: releases, ...cardFields },
           values: { ...story.props, text: story.text },
-          actions: ['up', 'down', 'remove'],
+          actions: [...moveActions(index, step.stories.length), 'remove'],
         })),
       ]),
     ]),

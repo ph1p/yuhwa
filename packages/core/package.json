@@ -60,6 +60,11 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
+    "./files": {
+      "yuhwa-source": "./src/files.ts",
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    },
     "./plugin": {
       "yuhwa-source": "./src/plugin.ts",
       "types": "./dist/plugin.d.ts",
@@ -119,6 +124,11 @@
       "yuhwa-source": "./src/integrations/vuepress.ts",
       "types": "./dist/vuepress.d.ts",
       "default": "./dist/vuepress.js"
+    },
+    "./slidev": {
+      "yuhwa-source": "./src/integrations/slidev.ts",
+      "types": "./dist/slidev.d.ts",
+      "default": "./dist/slidev.js"
     },
     "./vite": {
       "yuhwa-source": "./src/integrations/vite.ts",

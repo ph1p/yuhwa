@@ -17,7 +17,7 @@ import { serve, encodeSource, readBody, viewUrl } from './server.ts';
 import { viewerPage } from './view.ts';
 import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
-import { fetchImports } from '../browser.ts';
+import { fetchImports } from '../files.ts';
 import { svgToPng } from '../integrations/png.ts';
 import { keyValue, rendersTo, runFrom } from './from.ts';
 import {

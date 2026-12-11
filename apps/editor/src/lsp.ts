@@ -23,8 +23,8 @@ export interface LspHost {
   current(): string;
   /** replace the open file's text as one undo step */
   commit(next: string): void;
-  /** switch to another file */
-  open(name: string): void | false;
+  /** switch to another file; false when the host opens it elsewhere */
+  open(name: string): boolean;
   status(message: string): void;
   /** diagnostics for `file` changed */
   onDiagnostics(file: string): void;
@@ -357,7 +357,7 @@ export function attachLsp(host: LspHost): Lsp {
       if (!(name in host.files())) {
         return host.status(`${name} is not open`);
       }
-      if (host.open(name) === false) {
+      if (!host.open(name)) {
         return;
       }
     }
