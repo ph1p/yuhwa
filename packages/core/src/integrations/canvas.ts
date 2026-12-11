@@ -29,12 +29,12 @@ export function installCanvas(): void {
   // draw only what comes near the viewport; hidden images (the other theme) never do
   const near = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) {
           continue;
         }
-        near.unobserve(e.target);
-        swap(e.target as HTMLImageElement).catch(() => {});
+        near.unobserve(entry.target);
+        swap(entry.target as HTMLImageElement).catch(() => {});
       }
     },
     { rootMargin: '200px' },

@@ -34,7 +34,7 @@ export function yuhwaPlugin(opts: YuhwaDocsOptions = {}): VuePressPlugin {
       app.writeTemp(
         'yuhwa/client.js',
         clientImports(opts)
-          .map((m) => `import '${m}';\n`)
+          .map((specifier) => `import '${specifier}';\n`)
           .join('') + 'export default {};\n',
       ),
   };
