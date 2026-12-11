@@ -1,0 +1,21 @@
+title: Release readiness
+subtitle: Staging checks and rollout
+direction: right
+panels: column
+
+import "./workboard.yu"
+
+.step [blue-500, rounded]
+.check [teal-500, rounded]
+
+build "Stage build" .step
+smoke "Smoke test" .check
+rollback "Rollback drill" .check
+approval "Go / no-go" [amber-500, diamond]
+rollout "Roll out" .step
+
+build -> smoke
+build -> rollback
+smoke -> approval
+rollback -> approval
+approval -> rollout: approved

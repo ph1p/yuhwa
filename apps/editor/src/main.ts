@@ -31,6 +31,8 @@ import {
 import { SourceTyping, SaveQueue } from './editing.ts';
 import { importFiles, importText } from './importers.ts';
 import { TEMPLATES } from './templates.ts';
+import releaseReadiness from '../../docs/public/examples/release-readiness/main.yu?raw';
+import releaseWorkboard from '../../docs/public/examples/release-readiness/workboard.yu?raw';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
 import { enterEdit, closeIndent, shiftLines, type KeyEdit } from 'yuhwa/lsp';
@@ -59,6 +61,7 @@ import { exists, expandDragViewport, setZoom, sizeDragSvg, sizeSvg, startDragVie
 import { drawOverlay } from './overlay.ts';
 import { editLabelInline } from './inspector/fields.ts';
 import { renderInspector } from './inspector.ts';
+import { vscodeHost, type HostMessage } from './vscode.ts';
 
 const snapInput = $<HTMLInputElement>('#snap');
 const autoAlign = $<HTMLInputElement>('#auto-align');
@@ -369,12 +372,12 @@ function themeOptions(): string[] {
 
 function syncToolbar() {
   const names = themeOptions();
-  if ([...themeSel.options].map((o) => o.value).join() !== [...names, CUSTOMIZE].join()) {
-    // the last option copies the theme into the kit, to change it there
-    themeSel.replaceChildren(
-      ...names.map((name) => new Option(name.replace(', ', ' / '), name)),
-      new Option('Customize…', CUSTOMIZE),
-    );
+  const options = names.map((name) => new Option(name.replace(', ', ' / '), name));
+  if (!vscodeHost) {
+    options.push(new Option('Customize…', CUSTOMIZE));
+  }
+  if ([...themeSel.options].map((o) => o.value).join() !== options.map((o) => o.value).join()) {
+    themeSel.replaceChildren(...options);
   }
   themeSel.value = shownTheme(names);
   dirSel.value = S.diagram.settings.direction || 'right';
@@ -482,8 +485,13 @@ function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
 
 let saveTimer = 0;
 function persist() {
+  const before = S.files[S.current];
   S.files[S.current] = S.source;
-  if (serverMode) {
+  if (vscodeHost) {
+    if (before !== S.source) {
+      vscodeHost.postMessage({ type: 'edit', before, source: S.source });
+    }
+  } else if (serverMode) {
     saves.changed();
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(save, 500);
@@ -506,6 +514,10 @@ const saves = new SaveQueue(async () => {
 }, status);
 
 function save() {
+  if (vscodeHost) {
+    vscodeHost.postMessage({ type: 'save' });
+    return;
+  }
   if (!serverMode) {
     return;
   }
@@ -943,11 +955,17 @@ for (const [sel, key] of [
 ] as const) {
   sel.replaceChildren(...SETTING_VALUES[key].map((v) => new Option(v, v)));
 }
-for (const t of TEMPLATES) {
-  templateSel.append(new Option(t.name, t.name));
+const templates = [
+  { name: 'Release readiness', source: releaseReadiness, files: { 'workboard.yu': releaseWorkboard } },
+  ...TEMPLATES,
+];
+for (const t of templates) {
+  if (!vscodeHost || !t.files) {
+    templateSel.append(new Option(t.name, t.name));
+  }
 }
 templateSel.onchange = () => {
-  const t = TEMPLATES.find((x) => x.name === templateSel.value);
+  const t = templates.find((x) => x.name === templateSel.value);
   templateSel.value = '';
   if (!t) {
     return;
@@ -1043,7 +1061,9 @@ function customizeTheme(name: string) {
   status(`${name} copied into the kit: change it there`);
 }
 
-$<HTMLButtonElement>('#kit').onclick = () => void openKit();
+const kitButton = $<HTMLButtonElement>('#kit');
+kitButton.hidden = !!vscodeHost;
+kitButton.onclick = () => void openKit();
 dirSel.onchange = () => {
   // a new direction makes old positions meaningless
   S.diagram.layout.nodes = {};
@@ -1120,8 +1140,11 @@ exportMenu.addEventListener('keydown', (e) => {
 });
 $('#share').onclick = () => {
   const many = Object.keys(S.files).length > 1;
-  const url = `${location.origin}${location.pathname}#${many ? `files=${b64encode(JSON.stringify({ files: S.files, current: S.current }))}` : `src=${b64encode(S.source)}`}`;
-  history.replaceState(null, '', url);
+  const base = vscodeHost ? 'https://ph1p.github.io/yuhwa/editor/' : location.origin + location.pathname;
+  const url = `${base}#${many ? `files=${b64encode(JSON.stringify({ files: S.files, current: S.current }))}` : `src=${b64encode(S.source)}`}`;
+  if (!vscodeHost) {
+    history.replaceState(null, '', url);
+  }
   void copy(url, 'link');
 };
 snapInput.onchange = () => saveCanvasPreference('yuhwa-snap', snapInput.checked);
@@ -1152,7 +1175,7 @@ window.addEventListener('beforeunload', (e) => {
     e.preventDefault();
   }
 });
-window.addEventListener('resize', () => S.zoom || rebuild(false));
+window.addEventListener('resize', () => S.diagram && !S.zoom && rebuild(false));
 const releaseSpace = () => {
   spaceDown = false;
   stage.classList.remove('can-pan');
@@ -1238,26 +1261,72 @@ function splitter(cls: string, place: (el: HTMLElement) => void, apply: (e: Poin
       el.classList.remove('dragging');
       el.removeEventListener('pointermove', apply);
       el.removeEventListener('pointerup', up);
-      try {
-        localStorage.setItem('yuhwa-panes', JSON.stringify(panes));
-      } catch {}
-      if (!S.zoom) {
+      el.removeEventListener('pointercancel', up);
+      savePanes();
+      if (!S.zoom && S.diagram) {
         rebuild(false);
       }
     };
     el.addEventListener('pointermove', apply);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
   });
 }
 const mainEl = $('main');
 const leftEl = $('#left');
-let panes: { left?: number; diag?: number } = {};
+type Sidebar = 'source' | 'inspector';
+let panes: { left?: number; diag?: number; folded?: Sidebar[]; compact?: Sidebar } = {};
 try {
   panes = JSON.parse(localStorage.getItem('yuhwa-panes') ?? '{}');
 } catch {}
+
+const compactLayout = matchMedia('(max-width: 820px)');
+const sidebars = [
+  { id: 'source', pane: leftEl, button: $<HTMLButtonElement>('#toggle-source') },
+  { id: 'inspector', pane: $('#inspector'), button: $<HTMLButtonElement>('#toggle-inspector') },
+] as const;
+
+function savePanes() {
+  try {
+    localStorage.setItem('yuhwa-panes', JSON.stringify(panes));
+  } catch {}
+}
+
+function syncSidebars() {
+  for (const { id, pane, button } of sidebars) {
+    const open = compactLayout.matches ? panes.compact === id : !panes.folded?.includes(id);
+    const restoreFocus = !open && pane.contains(document.activeElement);
+    pane.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    if (restoreFocus) {
+      button.focus();
+    }
+  }
+  if (!S.zoom && S.diagram && !S.drag) {
+    rebuild(false);
+  }
+}
+
+for (const { id, button } of sidebars) {
+  button.onclick = () => {
+    if (compactLayout.matches) {
+      panes.compact = panes.compact === id ? undefined : id;
+    } else {
+      const folded = new Set(panes.folded);
+      if (!folded.delete(id)) {
+        folded.add(id);
+      }
+      panes.folded = [...folded];
+    }
+    savePanes();
+    syncSidebars();
+  };
+}
+compactLayout.addEventListener('change', syncSidebars);
+
 const sizePanes = () => {
   if (panes.left) {
-    mainEl.style.gridTemplateColumns = `${panes.left}px 1fr var(--side)`;
+    mainEl.style.setProperty('--source-width', `${panes.left}px`);
   }
   if (panes.diag) {
     Object.assign(diagBox.style, { height: `${panes.diag}px`, maxHeight: 'none' });
@@ -1267,7 +1336,9 @@ splitter(
   'split-x',
   (el) => leftEl.append(el),
   (e) => {
-    panes.left = Math.round(Math.min(Math.max(e.clientX - mainEl.getBoundingClientRect().left, 240), innerWidth - 640));
+    panes.left = Math.round(
+      Math.min(Math.max(e.clientX - mainEl.getBoundingClientRect().left, 220), mainEl.clientWidth / 2),
+    );
     sizePanes();
   },
 );
@@ -1281,6 +1352,7 @@ splitter(
   },
 );
 sizePanes();
+syncSidebars();
 
 // completion, hover, F2 rename, F12 definition and quick fixes from the language server
 const lsp = attachLsp({
@@ -1299,9 +1371,13 @@ const lsp = attachLsp({
 
 // ---- files ----------------------------------------------------------------------
 
-function switchTo(name: string) {
+function switchTo(name: string): void | false {
   if (name === S.current || !(name in S.files)) {
     return;
+  }
+  if (vscodeHost) {
+    vscodeHost.postMessage({ type: 'open', file: name });
+    return false;
   }
   S.files[S.current] = S.source;
   typing.end();
@@ -1631,6 +1707,12 @@ async function boot() {
   } catch {
     // Keep the default when browser storage is unavailable.
   }
+  if (vscodeHost) {
+    document.body.inert = true;
+    window.addEventListener('message', (e: MessageEvent<HostMessage>) => receiveVSCode(e.data));
+    vscodeHost.postMessage({ type: 'ready' });
+    return;
+  }
   if (serverMode) {
     const res = await fetch('/api/source');
     const j = await res.json();
@@ -1661,6 +1743,56 @@ async function boot() {
   }
   ta.value = S.source;
   renderTabs();
+  rebuild(true);
+}
+
+function receiveVSCode(message: HostMessage) {
+  if (message.type === 'status') {
+    status(message.text);
+    return;
+  }
+  if (message.type === 'project') {
+    loadFiles({ current: message.name, files: { [message.name]: message.source, ...message.files } });
+    diskKit = message.kit;
+    document.body.inert = false;
+  } else if (message.type === 'imports') {
+    const existing = Object.keys(S.files).filter((file) => file !== S.current);
+    if (
+      diskKit === message.kit &&
+      existing.length === Object.keys(message.files).length &&
+      existing.every((file) => S.files[file] === message.files[file])
+    ) {
+      return;
+    }
+    S.files = { [S.current]: S.source, ...message.files };
+    diskKit = message.kit;
+    if (S.drag) {
+      renderTabs();
+      return;
+    }
+  } else if (message.type === 'source' && message.source !== S.source) {
+    if (S.drag) {
+      S.drag = null;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      stage.classList.remove('dragging');
+    }
+    typing.end();
+    undoStack = [];
+    redoStack = [];
+    S.files[S.current] = S.source = message.source;
+  } else {
+    return;
+  }
+  if (ta.value !== S.source) {
+    const { selectionStart, selectionEnd, scrollTop } = ta;
+    ta.value = S.source;
+    ta.setSelectionRange(selectionStart, selectionEnd);
+    ta.scrollTop = scrollTop;
+  }
+  if (message.type !== 'source') {
+    renderTabs();
+  }
   rebuild(true);
 }
 

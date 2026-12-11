@@ -14,6 +14,7 @@ import {
   type Range,
   type TextEdit,
 } from 'yuhwa/lsp/client';
+import WebviewWorker from './lsp.worker.ts?worker&inline';
 
 export interface LspHost {
   ta: HTMLTextAreaElement;
@@ -23,7 +24,7 @@ export interface LspHost {
   /** replace the open file's text as one undo step */
   commit(next: string): void;
   /** switch to another file */
-  open(name: string): void;
+  open(name: string): void | false;
   status(msg: string): void;
   /** diagnostics for `file` changed */
   onDiagnostics(file: string): void;
@@ -126,7 +127,11 @@ const KIND: Record<number, string> = { 3: 'ƒ', 6: 'n', 7: 'c', 9: 'p', 10: 'k',
 
 export function attachLsp(host: LspHost): Lsp {
   const { ta } = host;
-  const client = new LspClient(new Worker(new URL('./lsp.worker.ts', import.meta.url), { type: 'module' }));
+  const worker =
+    import.meta.env.MODE === 'vscode'
+      ? new WebviewWorker()
+      : new Worker(new URL('./lsp.worker.ts', import.meta.url), { type: 'module' });
+  const client = new LspClient(worker);
   const ready = client.initialize();
   let started = false;
   let legend: string[] = [];
@@ -353,7 +358,9 @@ export function attachLsp(host: LspHost): Lsp {
       if (!(name in host.files())) {
         return host.status(`${name} is not open`);
       }
-      host.open(name);
+      if (host.open(name) === false) {
+        return;
+      }
     }
     reveal(loc.range);
   }

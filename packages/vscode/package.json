@@ -3,7 +3,7 @@
   "displayName": "yuhwa",
   "version": "2.0.0-beta.1",
   "private": true,
-  "description": "yuhwa diagrams in VS Code: highlighting, diagnostics, completion, hover, rename and formatting.",
+  "description": "Edit yuhwa diagrams visually or as source, with highlighting, diagnostics, completion and formatting.",
   "categories": [
     "Formatters",
     "Linters",
@@ -26,8 +26,8 @@
   "type": "module",
   "main": "./dist/extension.cjs",
   "scripts": {
-    "build": "tsdown",
-    "package": "tsdown && pnpm dlx @vscode/vsce@3.9.2 package --no-dependencies --skip-license -o yuhwa.vsix",
+    "build": "tsdown && pnpm --filter @yuhwa/editor build:vscode",
+    "package": "pnpm build && pnpm dlx @vscode/vsce@3.9.2 package --no-dependencies --skip-license -o yuhwa.vsix",
     "test": "node --conditions=yuhwa-source --test \"test/**/*.test.ts\"",
     "typecheck": "tsc"
   },
@@ -42,6 +42,21 @@
     "yuhwa": "workspace:*"
   },
   "contributes": {
+    "customEditors": [
+      {
+        "viewType": "yuhwa.visualEditor",
+        "displayName": "Yuhwa Visual Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.yu"
+          },
+          {
+            "filenamePattern": "*.yuhwa"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
     "languages": [
       {
         "id": "yuhwa",
@@ -95,10 +110,23 @@
     },
     "commands": [
       {
+        "command": "yuhwa.openVisualEditor",
+        "title": "yuhwa: Open Visual Editor"
+      },
+      {
         "command": "yuhwa.restartServer",
         "title": "yuhwa: Restart language server"
       }
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "yuhwa.openVisualEditor",
+          "when": "editorLangId == yuhwa",
+          "group": "navigation"
+        }
+      ]
+    },
     "keybindings": [
       {
         "key": "tab",

@@ -2,6 +2,7 @@
 import { type Box, type Diagram, type Layout, type Point, type Target } from 'yuhwa';
 import { type BoxDragFeedback, type Move } from './drag.ts';
 import { type Spacing } from './spacing.ts';
+import { vscodeHost } from './vscode.ts';
 
 /** k: which of the declarations sharing the id (0 when unset) */
 export type Sel = (Target & { k?: number }) | null;
@@ -57,7 +58,7 @@ export const histories: Map<string, { undo: string[]; redo: string[] }> = new Ma
   string,
   { undo: string[]; redo: string[] }
 >();
-export const serverMode: boolean = new URLSearchParams(location.search).has('server');
+export const serverMode: boolean = !!vscodeHost || new URLSearchParams(location.search).has('server');
 export const selKey = (s: Sel): string => (s ? `${s.kind}:${s.id}${s.k ? `#${s.k}` : ''}` : '');
 
 /** the k-th of `list` with the selection's id */

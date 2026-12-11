@@ -1,3 +1,7 @@
+<script setup>
+import { withBase } from 'vitepress';
+</script>
+
 # Visual editor
 
 The editor shows the source and the diagram side by side. Changes in either
@@ -9,8 +13,56 @@ one update the other.
 - **Local files:** `yuhwa edit diagram.yu` starts a local server, opens the
   editor and saves back into the file. `yuhwa edit README.md --block 1` edits
   the second diagram in a Markdown file.
+- **VS Code:** With the [Yuhwa extension](./lsp#vs-code) installed, right-click a
+  `.yu` or `.yuhwa` file and choose **Open With… → Yuhwa Visual Editor**. Edits
+  apply to the open VS Code document, so the normal save command writes them to disk.
 
 Every diagram on this site has an **Open in editor** link in its corner.
+
+Use **Source** and **Inspector** above the canvas to fold either sidebar.
+On narrow screens, the canvas opens by itself and you can show one pane at a time.
+
+## Example project
+
+**Release readiness** pairs a diagram of the checks that gate a rollout with
+a workboard that tracks who is running those checks. Open the
+[browser editor](/editor/) and choose **New → Release readiness**. The
+template opens two tabs and prompts before replacing an existing project.
+
+- <a :href="withBase('/examples/release-readiness/main.yu')" download><strong>main.yu</strong></a> defines the
+  release flow and imports the workboard.
+- <a :href="withBase('/examples/release-readiness/workboard.yu')" download><strong>workboard.yu</strong></a>
+  tracks tasks and owners so it can be updated on its own.
+
+```yuhwa no-code
+title: Release readiness
+panels: column
+import "../public/examples/release-readiness/main.yu"
+```
+
+1. **Let auto-layout place the flow.** Start on the **main.yu** tab. Switch on
+   **Auto-align** to put automatically placed boxes on the grid. Settle the
+   flow direction and connections before dragging individual nodes.
+2. **Group related checks.** Click **Smoke test**, then
+   <kbd>Shift</kbd>-click **Rollback drill**. Click **Group** in the
+   inspector and name it **Verification**. Both edges to the go/no-go
+   decision stay connected.
+3. **Make final adjustments.** With **Snap** on, drag one check and use
+   the guides to align it with the other. The dashed outline marks where
+   the drag started. Bring the box back to that outline before releasing
+   if you want to keep its starting position. The canvas grows as you
+   drag beyond its bounds. The first node drag pins the flow in the
+   `layout` block. Use **Reset layout** if you want it laid out again
+   automatically.
+4. **Update the workboard and share.** In **workboard.yu**, select the board
+   and use **Parts** to move **Run staging smoke tests** to **Done**.
+   Return to **main.yu** to see the updated board below the flow.
+   **Share** includes both files in the link.
+
+To work locally, download both files into the same folder and run
+`yuhwa edit main.yu` there. After saving, run `yuhwa check main.yu` to
+validate the project or `yuhwa render main.yu -o release-readiness.svg`
+to export the combined diagram.
 
 ## Files
 
@@ -100,11 +152,13 @@ the warnings.
 
 ## Moving things
 
-- **Drag a box, a group or a panel** to move it. Moves snap to the dot grid
-  on the canvas (12 units). A box snaps by its centre, so boxes on one grid
-  line share it and the edges between them run straight. Hold <kbd>Alt</kbd>
-  to move freely. Arrow keys nudge the selection by 1, with <kbd>Shift</kbd>
-  by one grid step.
+- **Drag a box, a group or a panel** to move it. With **Snap** on, moves
+  snap to the 12-unit grid. Boxes and panels also snap to nearby edges
+  and centres, with guides showing their alignment. Hold <kbd>Alt</kbd>
+  to move freely. Arrow keys nudge a node or panel by one unit, or one
+  grid step with <kbd>Shift</kbd>.
+- **Shift-click nodes** to select several of them, then click **Group**
+  in the inspector to put them in a source group.
 - **Drag the corner handle** of a selected box to resize it. A selected
   panel has one too: it writes the panel's `width` and `height`, the smallest
   frame size. Double-click it to drop both.

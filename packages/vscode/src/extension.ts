@@ -11,6 +11,7 @@ import {
   type ServerOptions,
   type TextEdit,
 } from 'vscode-languageclient/node';
+import { registerVisualEditor } from './visual-editor.ts';
 
 let client: LanguageClient | undefined;
 
@@ -64,6 +65,7 @@ async function restart(context: vscode.ExtensionContext): Promise<void> {
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  registerVisualEditor(context);
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider({ language: 'markdown' }, markdownFormatter),
     vscode.commands.registerCommand('yuhwa.restartServer', () => restart(context)),

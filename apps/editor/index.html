@@ -113,6 +113,10 @@
       <symbol id="i-plus" viewBox="0 0 16 16">
         <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
       </symbol>
+      <symbol id="i-sidebar" viewBox="0 0 16 16">
+        <rect x="2" y="3" width="12" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.4" />
+        <path d="M6 3v10" stroke="currentColor" stroke-width="1.4" />
+      </symbol>
     </svg>
     <header>
       <a class="brand" href="../" title="yuhwa docs">
@@ -126,14 +130,14 @@
       <div class="toolbar" role="toolbar" aria-label="Diagram">
         <label class="field unset" title="Replace the diagram with a template"
           ><span>New</span
-          ><select id="template">
+          ><select id="template" aria-label="New from template">
             <option value="">from template…</option>
           </select></label
         >
         <label class="field unset" title="Insert a snippet at the cursor"
           ><span
             ><svg><use href="#i-plus" /></svg>Add</span
-          ><select id="insert">
+          ><select id="insert" aria-label="Add a snippet">
             <option value="">snippet…</option>
           </select></label
         >
@@ -147,15 +151,15 @@
         <div class="fields" role="group" aria-label="Diagram settings">
           <label class="field" title="Colors and fonts"
             ><span>Theme</span
-            ><select id="theme"></select
+            ><select id="theme" aria-label="Theme"></select
           ></label>
           <label class="field" title="Which way the graph flows"
             ><span>Flow</span
-            ><select id="direction"></select
+            ><select id="direction" aria-label="Flow direction"></select
           ></label>
           <label class="field" title="How edges are drawn"
             ><span>Edges</span
-            ><select id="curve"></select
+            ><select id="curve" aria-label="Edge curve"></select
           ></label>
         </div>
         <button id="kit" title="Kit: themes, classes and variables every diagram here shares (yuhwa.kit.yu)">
@@ -205,7 +209,28 @@
       ></a>
     </header>
     <main>
-      <section id="left">
+      <div class="workspace-bar" role="group" aria-label="Workspace controls">
+        <button id="toggle-source" class="pane-toggle" type="button" aria-controls="left" aria-expanded="true">
+          <svg aria-hidden="true"><use href="#i-sidebar" /></svg>Source
+        </button>
+        <div class="canvas-controls" role="group" aria-label="Canvas controls">
+          <label class="button canvas-toggle" title="Snap to the grid and other boxes (hold Alt to bypass)">
+            <input id="snap" type="checkbox" role="switch" autocomplete="off" checked />Snap
+          </label>
+          <label class="button canvas-toggle" title="Align automatically placed nodes and panels to the grid">
+            <input id="auto-align" type="checkbox" role="switch" autocomplete="off" />Auto-align
+          </label>
+          <div id="zoom" class="group" role="group" aria-label="Zoom">
+            <button id="zoom-out" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
+            <button id="zoom-fit" title="Fit to view">fit</button>
+            <button id="zoom-in" class="icon" title="Zoom in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <button id="toggle-inspector" class="pane-toggle" type="button" aria-controls="inspector" aria-expanded="true">
+          Inspector<svg aria-hidden="true"><use href="#i-sidebar" /></svg>
+        </button>
+      </div>
+      <section id="left" aria-label="Source">
         <div class="pane-head">
           <div id="tabs" role="tablist" aria-label="Files"></div>
           <button
@@ -221,21 +246,8 @@
         <textarea id="source" spellcheck="false" autocomplete="off" aria-label="Diagram source"></textarea>
         <div id="diagnostics"></div>
       </section>
-      <section id="right">
+      <section id="right" aria-label="Canvas">
         <div id="stage"></div>
-        <div class="canvas-controls" role="group" aria-label="Canvas controls">
-          <label class="button canvas-toggle" title="Snap to the grid and other boxes (hold Alt to bypass)">
-            <input id="snap" type="checkbox" role="switch" autocomplete="off" checked />Snap
-          </label>
-          <label class="button canvas-toggle" title="Align automatically placed nodes and panels to the grid">
-            <input id="auto-align" type="checkbox" role="switch" autocomplete="off" />Auto-align
-          </label>
-          <div id="zoom" class="group">
-            <button id="zoom-out" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
-            <button id="zoom-fit" title="Fit to view">fit</button>
-            <button id="zoom-in" class="icon" title="Zoom in" aria-label="Zoom in">+</button>
-          </div>
-        </div>
       </section>
       <aside id="inspector" aria-label="Inspector"></aside>
     </main>
