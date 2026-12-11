@@ -33,37 +33,10 @@ import type {
   PartEdit,
   Props,
 } from '../plugin.ts';
-import {
-  perPass,
-  esc,
-  f,
-  inkColor,
-  nodeInk,
-  parseInline,
-  segsW,
-  startMeasure,
-  tspans,
-  serializeProps,
-  splitTrailingProps,
-} from '../plugin.ts';
+import { perPass, esc, f, inkColor, nodeInk, parseInline, startMeasure, tspans } from '../plugin.ts';
+import { boardCardStyle, cardFields, readCard, renderBoardCard, rewriteBoardLine, splitBoardLine } from './board.ts';
+import type { Block, Card } from './board.ts';
 import { indentOf, slug } from './shared.ts';
-
-/** where a part sits in the body: its first line and one past its last non-blank line */
-interface Block {
-  start: number;
-  end: number;
-}
-
-interface Card extends Block {
-  /** `k1`, `k2`, … in reading order */
-  id: string;
-  text: string;
-  tone?: string;
-  chips: { text: string; tone?: string; mono?: boolean }[];
-  details: string[];
-  /** the card's own props, as written */
-  props: Props;
-}
 
 interface Column extends Block {
   id: string;
@@ -71,14 +44,6 @@ interface Column extends Block {
   tone?: string;
   limit?: number;
   cards: Card[];
-}
-
-const PRIORITY: Record<string, string> = { high: 'red', medium: 'amber', low: 'gray' };
-
-/** `text [props]` → text and props */
-function split(s: string): { text: string; props: Props } {
-  const [text, props] = splitTrailingProps(s);
-  return { text: text.trim(), props };
 }
 
 const skip = (l: string) => !l.trim();
@@ -123,33 +88,14 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
         return warn(i, `kanban: "${line}" is indented like a card but has no column above it`);
       }
       close(card, prev + 1);
-      const { text, props } = split(line);
-      const chips: Card['chips'] = [];
-      for (const [k, v] of Object.entries(props)) {
-        if (k === 'color') {
-          continue;
-        }
-        if (k === 'owner') {
-          chips.push({ text: `@${v}` });
-        } else if (k === 'ticket') {
-          chips.push({ text: v, mono: true, tone: 'blue' });
-        } else if (k === 'priority') {
-          if (!PRIORITY[v]) {
-            warn(i, `kanban: priority "${v}" (use low, medium or high)`);
-          }
-          chips.push({ text: v, tone: PRIORITY[v] ?? 'gray' });
-        } else {
-          chips.push({ text: v === 'true' ? k : `${k}: ${v}` });
-        }
-      }
-      card = { id: `k${++k}`, start: i, end: -1, text, tone: props.color, chips, details: [], props };
+      card = readCard(`k${++k}`, line, i, (message) => warn(i, `kanban: ${message}`));
       cardIndent = ind;
       col.cards.push(card);
       return;
     }
     close(card, prev + 1);
     close(cols[cols.length - 1], prev + 1);
-    const { text, props } = split(line);
+    const { text, props } = splitBoardLine(line);
     const limit = readLimit(props.limit);
     if (props.limit !== undefined && limit === undefined) {
       warn(i, `kanban: limit expects a number of 0 or more, got "${props.limit}"`);
@@ -174,19 +120,6 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
   close(cols[cols.length - 1], last + 1);
   return cols;
 }
-
-/** a line's text and props, rewritten; the color goes first, bare */
-function rewrite(line: string, fn: (text: string, props: Props) => string): string {
-  const lead = line.match(/^\s*/)![0];
-  const [head, p] = splitTrailingProps(line);
-  const text = head.slice(lead.length).trim();
-  const t = fn(text, p);
-  const { color, ...rest } = p;
-  const s = serializeProps(color ? { color, ...rest } : rest);
-  return `${lead}${t}${s ? ` [${s}]` : ''}`;
-}
-
-const CARD_KEYS = ['owner', 'ticket', 'priority'];
 
 /** where the part is afterwards: a column index and, for a card, its index in that column */
 type Spot = [col: number, card?: number];
@@ -241,7 +174,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
         const add = lines(card).map((l) => (l.trim() ? pad + l.slice(Math.min(from, indentOf(l))) : l));
         return done(move(card, to.end, add), [ti, -1]);
       }
-      const ok = key === 'text' || key === 'color' || (card ? CARD_KEYS : ['limit']).includes(key);
+      const ok = key === 'text' || key === 'color' || (card ? Object.hasOwn(cardFields, key) : key === 'limit');
       if (!ok) {
         return null;
       }
@@ -253,7 +186,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       }
       const text = key === 'text' ? value?.trim() : undefined;
       const out = [...body];
-      out[part.start] = rewrite(body[part.start], (t, p) => {
+      out[part.start] = rewriteBoardLine(body[part.start], (t, p) => {
         if (key === 'text') {
           return text || t;
         }
@@ -312,31 +245,12 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
 
 const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const { theme, measure } = ctx;
-  const fs = ctx.fs * 0.88;
-  const pad = fs * 0.7;
-  const cpad = fs * 0.6;
+  const style = boardCardStyle(ctx);
+  const { fs, pad, cpad, cardGap, cardSize } = style;
   const gap = fs * 0.9;
-  const cardGap = fs * 0.55;
   const headH = fs * 2.4;
-  const chipFs = fs * 0.76;
-  const compact = ctx.props.cards === 'compact';
   const counts = ctx.props.counts !== 'hide';
-  const chipW = (c: Card['chips'][number]) => measure(c.text, chipFs, 600, c.mono || theme.mono) + chipFs * 1.1;
-  // card text is start-anchored: size the card for a fallback font too
   const textM = startMeasure(measure);
-  const cardSize = (k: Card) => {
-    if (compact) {
-      return { w: segsW(parseInline(k.text), fs, theme.mono, textM, 500), h: pad * 1.7 + fs * 1.2 };
-    }
-    const chipsW = k.chips.reduce((a, c) => a + chipW(c) + fs * 0.35, 0);
-    const w = Math.max(
-      segsW(parseInline(k.text), fs, theme.mono, textM, 500),
-      chipsW,
-      ...k.details.map((d) => segsW(parseInline(d), fs * 0.88, theme.mono, textM)),
-    );
-    const h = pad * 1.7 + fs * 1.2 + (k.chips.length ? fs * 1.5 : 0) + k.details.length * fs * 1.25;
-    return { w, h };
-  };
   const sizes = cols.map((c) => c.cards.map(cardSize));
   const badge = (c: Column) => (c.limit !== undefined ? `${c.cards.length}/${c.limit}` : `${c.cards.length}`);
   const colW = Math.max(
@@ -359,7 +273,7 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
     x += colW;
   });
   const colH = Math.max(fs * 7, ...sizes.map((s) => headH + s.reduce((a, b) => a + b.h + cardGap, 0) + cpad));
-  return { fs, pad, cpad, gap, cardGap, headH, chipFs, chipW, sizes, badge, colW, at, w: x, h: colH, compact, counts };
+  return { ...style, headH, sizes, badge, colW, at, w: x, h: colH, counts };
 });
 
 function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
@@ -400,39 +314,7 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx): string {
       const s = G.sizes[i][j];
       const cx = x + G.cpad;
       const cw = G.colW - G.cpad * 2;
-      const tc = k.tone ? T.tone(k.tone) : undefined;
-      out.push(
-        `<rect x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(s.h)}" rx="${f(r)}" fill="${T.node.fill}" stroke="${tc?.stroke ?? T.node.stroke}"/>`,
-      );
-      if (k.tone) {
-        out.push(
-          `<rect x="${f(cx)}" y="${f(cy + r / 2)}" width="3.5" height="${f(s.h - r)}" rx="1.75" fill="${inkColor(k.tone, T, T.accent)}"/>`,
-        );
-      }
-      let ty = cy + G.pad + fs * 0.6;
-      out.push(
-        `<text x="${f(cx + G.pad)}" y="${f(ty)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" xml:space="preserve">${tspans(parseInline(k.text), ink, T)}</text>`,
-      );
-      ty += fs * 0.6;
-      for (const d of G.compact ? [] : k.details) {
-        ty += fs * 1.25;
-        out.push(
-          `<text x="${f(cx + G.pad)}" y="${f(ty - fs * 0.6)}" dominant-baseline="central" font-size="${f(fs * 0.88)}" xml:space="preserve">${tspans(parseInline(d), ink, T, true)}</text>`,
-        );
-      }
-      if (k.chips.length && !G.compact) {
-        let chx = cx + G.pad;
-        const chy = ty + fs * 0.85;
-        for (const ch of k.chips) {
-          const w = G.chipW(ch);
-          const ct = ch.tone ? T.tone(ch.tone) : undefined;
-          out.push(
-            `<rect x="${f(chx)}" y="${f(chy - G.chipFs * 0.75)}" width="${f(w)}" height="${f(G.chipFs * 1.5)}" rx="${f(G.chipFs * 0.75)}" fill="${ct?.fill ?? T.group.fill}" stroke="${ct?.stroke ?? T.node.stroke}" stroke-width="0.8"/>`,
-            `<text x="${f(chx + w / 2)}" y="${f(chy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(G.chipFs)}" font-weight="600"${ch.mono ? ' font-family="ui-monospace, SFMono-Regular, Menlo, monospace"' : ''} fill="${ct?.text ?? T.node.sub}">${esc(ch.text)}</text>`,
-          );
-          chx += w + fs * 0.35;
-        }
-      }
+      out.push(renderBoardCard(k, { x: cx, y: cy, w: cw, h: s.h }, G, ctx));
       cy += s.h + G.cardGap;
     });
   });
@@ -481,9 +363,7 @@ export const kanbanKind: PanelKind<Column[]> = {
         fields: {
           text: 'text',
           column: colIds,
-          owner: 'text',
-          ticket: 'text',
-          priority: ['', 'low', 'medium', 'high'],
+          ...cardFields,
         },
         values: { text: k.text, column: c.id, ...k.props },
         actions: ['up', 'down', 'remove'] as PanelPart['actions'],

@@ -36,7 +36,7 @@
 ((line . (identifier) @keyword . [(identifier) (string) (props) "{"])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "files"
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "storymap" "quadrant" "files"
     "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin" "timing" "journey" "tree" "orgchart" "calendar" "canvas"))
 
 ((line . (identifier) @keyword .)

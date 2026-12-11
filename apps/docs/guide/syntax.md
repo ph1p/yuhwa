@@ -1085,6 +1085,21 @@ kanban sprint "Sprint 12" {
 }
 ```
 
+### Story map
+
+`release` rows, then `activity` columns with steps and stories indented below.
+
+```yuhwa
+storymap shop "Online shop" {
+  release MVP [#10b981]
+
+  activity Find a product [#3b82f6]
+    Browse
+      Browse by category [release: MVP, owner: ana]
+      Save favorites
+}
+```
+
 ### Outlines: mindmap, treemap, ishikawa, canvas, cynefin
 
 Indent to nest, `- ` optional.

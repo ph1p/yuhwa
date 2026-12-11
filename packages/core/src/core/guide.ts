@@ -83,7 +83,7 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 - Calls over time (login flow, API handshake): a \`sequence\` panel.
 - Project plan or schedule: \`gantt\`. Milestones or history: \`timeline\`.
 - Branches and releases: \`git\`. Files and folders: \`files\`.
-- Topic breakdown: \`mindmap\`. Task board: \`kanban\`.
+- Topic breakdown: \`mindmap\`. Task board: \`kanban\`. User activities, stories and release slices: \`storymap\`.
 - Numbers: \`chart\`. Two-axis prioritisation: \`quadrant\`.
 
 Graph and panels mix in one file (see Panels).

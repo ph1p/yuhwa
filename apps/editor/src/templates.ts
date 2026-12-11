@@ -217,6 +217,19 @@ kanban sprint "Sprint 12" {
     Ship 1.0
 }
 
+storymap buying "Shopper story map" {
+  release MVP [#10b981]
+  release Next [#3b82f6]
+  activity Find a product [#3b82f6]
+    Browse
+      Browse by category [release: MVP]
+      Save favorites
+  activity Place an order [#8b5cf6]
+    Checkout
+      Pay by card [release: MVP]
+      Pay with a digital wallet [release: Next]
+}
+
 git release_flow "Release flow" {
   commit init [tag: v1.0]
   branch feature/login [#ec4899]

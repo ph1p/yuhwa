@@ -301,6 +301,25 @@ export const SNIPPETS: Snippet[] = [
 }`,
   },
   {
+    label: 'Story map',
+    group: 'Panels',
+    id: 'storymap',
+    text: `storymap {id} "Online shop" {
+  release MVP [#10b981]
+  release Next [#3b82f6]
+  activity Find a product [#3b82f6]
+    Browse
+      Browse by category [release: MVP]
+      Save favorites
+    Compare
+      View product details [release: MVP]
+  activity Place an order [#8b5cf6]
+    Checkout
+      Pay by card [release: MVP]
+      Pay with a digital wallet [release: Next]
+}`,
+  },
+  {
     label: 'Radar chart',
     group: 'Panels',
     id: 'skills',

@@ -19,6 +19,7 @@ import { mindmap } from './mindmap.ts';
 import { gantt } from './gantt.ts';
 import { quadrant } from './quadrant.ts';
 import { kanban } from './kanban.ts';
+import { storymap } from './storymap.ts';
 import { files } from './files.ts';
 import { packet } from './packet.ts';
 import { treemap } from './treemap.ts';
@@ -51,6 +52,7 @@ export {
   gantt,
   quadrant,
   kanban,
+  storymap,
   files,
   packet,
   treemap,
@@ -84,6 +86,7 @@ export const builtins: YuhwaPlugin[] = [
   gantt,
   quadrant,
   kanban,
+  storymap,
   files,
   packet,
   treemap,

@@ -18,6 +18,7 @@ panels in the same file. See [Combining diagrams](../guide/panels).
 | [Gantt](./gantt)          | `gantt`            | plans with dates, dependencies and milestones              |
 | [Quadrant](./quadrant)    | `quadrant`         | priorities, effort against value, a tech radar             |
 | [Kanban](./kanban)        | `kanban`           | boards with columns, cards and WIP limits                  |
+| [Story map](./storymap)   | `storymap`         | user activities, steps and stories grouped by release      |
 | [Packet](./packet)        | `packet`           | protocol headers and bit fields                            |
 | [Treemap](./treemap)      | `treemap`          | nested sizes: disk usage, budgets, bundle size             |
 | [Sankey](./sankey)        | `sankey`           | flows and their volumes: energy, traffic, money            |

@@ -26,5 +26,6 @@ export {
   gantt,
   quadrant,
   kanban,
+  storymap,
   files,
 } from './plugins/index.ts';
