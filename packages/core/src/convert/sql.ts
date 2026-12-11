@@ -78,11 +78,11 @@ const DOLLAR = /\$([\p{L}_][\p{L}\p{N}_]*)?\$/uy;
 // ---------------------------------------------------------------- tokens
 
 /** the tokens of the whole text, comments dropped */
-function tokenize(text: string): Token[] {
+function tokenize(text: string) {
   const out: Token[] = [];
   let line = 1;
   let i = 0;
-  const n = text.length;
+  const length = text.length;
   /** advance to `end`, counting newlines */
   const skipTo = (end: number) => {
     for (; i < end; i++) {
@@ -92,9 +92,9 @@ function tokenize(text: string): Token[] {
     }
   };
   /** the index just past the closing quote, `''`-style doubling escapes it */
-  const closeQuote = (close: string): number => {
+  const closeQuote = (close: string) => {
     let j = i + 1;
-    while (j < n) {
+    while (j < length) {
       if (text[j] === close) {
         if (text[j + 1] === close) {
           j += 2;
@@ -107,39 +107,41 @@ function tokenize(text: string): Token[] {
       }
       j++;
     }
-    return n;
+    return length;
   };
-  while (i < n) {
-    const c = text[i];
-    if (c === '\n' || c === ' ' || c === '\t' || c === '\r') {
+  while (i < length) {
+    const char = text[i];
+    if (char === '\n' || char === ' ' || char === '\t' || char === '\r') {
       skipTo(i + 1);
-    } else if (c === '-' && text[i + 1] === '-') {
+    } else if (char === '-' && text[i + 1] === '-') {
       const end = text.indexOf('\n', i);
-      skipTo(end < 0 ? n : end);
-    } else if (c === '/' && text[i + 1] === '*') {
+      skipTo(end < 0 ? length : end);
+    } else if (char === '/' && text[i + 1] === '*') {
       const end = text.indexOf('*/', i + 2);
-      skipTo(end < 0 ? n : end + 2);
-    } else if (c === "'") {
+      skipTo(end < 0 ? length : end + 2);
+    } else if (char === "'") {
       const start = line;
       const end = closeQuote("'");
-      const v = text.slice(i, end);
+      const value = text.slice(i, end);
       skipTo(end);
-      out.push({ t: 'str', v, line: start });
-    } else if (c === '"' || c === '`' || (c === '[' && !/[\]\d]/.test(text[i + 1] ?? ']'))) {
+      out.push({ t: 'str', v: value, line: start });
+    } else if (char === '"' || char === '`' || (char === '[' && !/[\]\d]/.test(text[i + 1] ?? ']'))) {
       const start = line;
-      const end = closeQuote(c === '[' ? ']' : c);
-      const v = text.slice(i + 1, end - 1).replace(c === '[' ? /]]/g : new RegExp(c + c, 'g'), c === '[' ? ']' : c);
+      const end = closeQuote(char === '[' ? ']' : char);
+      const value = text
+        .slice(i + 1, end - 1)
+        .replace(char === '[' ? /]]/g : new RegExp(char + char, 'g'), char === '[' ? ']' : char);
       skipTo(end);
-      out.push({ t: 'qid', v, line: start });
-    } else if (c === '$' && ((DOLLAR.lastIndex = i), DOLLAR.test(text))) {
+      out.push({ t: 'qid', v: value, line: start });
+    } else if (char === '$' && ((DOLLAR.lastIndex = i), DOLLAR.test(text))) {
       // a dollar-quoted body ($$ … $$ or $tag$ … $tag$), like a function's
       const tag = text.slice(i, DOLLAR.lastIndex);
       const close = text.indexOf(tag, DOLLAR.lastIndex);
-      const end = close < 0 ? n : close + tag.length;
+      const end = close < 0 ? length : close + tag.length;
       const start = line;
-      const v = text.slice(i, end);
+      const value = text.slice(i, end);
       skipTo(end);
-      out.push({ t: 'str', v, line: start });
+      out.push({ t: 'str', v: value, line: start });
     } else if (((WORD.lastIndex = i), WORD.test(text))) {
       out.push({ t: 'id', v: text.slice(i, WORD.lastIndex), line });
       i = WORD.lastIndex;
@@ -147,7 +149,7 @@ function tokenize(text: string): Token[] {
       out.push({ t: 'num', v: text.slice(i, NUMBER.lastIndex), line });
       i = NUMBER.lastIndex;
     } else {
-      out.push({ t: 'p', v: c, line });
+      out.push({ t: 'p', v: char, line });
       i++;
     }
   }
@@ -155,9 +157,9 @@ function tokenize(text: string): Token[] {
 }
 
 /** statements: the tokens between top-level `;` */
-function statements(tokens: Token[]): Token[][] {
+function statements(tokens: Token[]) {
   const out: Token[][] = [];
-  let cur: Token[] = [];
+  let current: Token[] = [];
   let depth = 0;
   for (const tok of tokens) {
     if (tok.t === 'p') {
@@ -166,17 +168,17 @@ function statements(tokens: Token[]): Token[][] {
       } else if (tok.v === ')') {
         depth = Math.max(0, depth - 1);
       } else if (tok.v === ';' && depth === 0) {
-        if (cur.length) {
-          out.push(cur);
+        if (current.length) {
+          out.push(current);
         }
-        cur = [];
+        current = [];
         continue;
       }
     }
-    cur.push(tok);
+    current.push(tok);
   }
-  if (cur.length) {
-    out.push(cur);
+  if (current.length) {
+    out.push(current);
   }
   return out;
 }
@@ -188,28 +190,28 @@ class Reader {
   constructor(toks: Token[]) {
     this.toks = toks;
   }
-  get done(): boolean {
+  get done() {
     return this.i >= this.toks.length;
   }
-  peek(k = 0): Token | undefined {
-    return this.toks[this.i + k];
+  peek(offset = 0): Token | undefined {
+    return this.toks[this.i + offset];
   }
   /** the bare word at the cursor, upper-cased, or '' */
-  word(k = 0): string {
-    const tok = this.peek(k);
+  word(offset = 0) {
+    const tok = this.peek(offset);
     return tok?.t === 'id' ? tok.v.toUpperCase() : '';
   }
   /** consume these bare words in a row, if they are all there */
-  eat(...words: string[]): boolean {
-    if (words.every((w, k) => this.word(k) === w)) {
+  eat(...words: string[]) {
+    if (words.every((word, offset) => this.word(offset) === word)) {
       this.i += words.length;
       return true;
     }
     return false;
   }
-  isP(v: string, k = 0): boolean {
-    const tok = this.peek(k);
-    return tok?.t === 'p' && tok.v === v;
+  isP(value: string, offset = 0) {
+    const tok = this.peek(offset);
+    return tok?.t === 'p' && tok.v === value;
   }
   /** the tokens inside the parentheses at the cursor, which it consumes */
   group(): Token[] | undefined {
@@ -250,7 +252,7 @@ class Reader {
 }
 
 /** split tokens on top-level commas */
-function splitCommas(toks: Token[]): Token[][] {
+function splitCommas(toks: Token[]) {
   const out: Token[][] = [[]];
   let depth = 0;
   for (const tok of toks) {
@@ -268,7 +270,7 @@ function splitCommas(toks: Token[]): Token[][] {
 }
 
 /** the column names in `(a, b)` */
-function columnList(toks: Token[] | undefined): string[] | undefined {
+function columnList(toks: Token[] | undefined) {
   if (!toks) {
     return undefined;
   }
@@ -277,16 +279,16 @@ function columnList(toks: Token[] | undefined): string[] | undefined {
 }
 
 /** a type written back from its tokens: `numeric(10, 2)`, `timestamp with time zone`, `int[]` */
-function typeText(toks: Token[]): string {
+function typeText(toks: Token[]) {
   let out = '';
   for (const tok of toks) {
-    const v = tok.t === 'id' ? tok.v.toLowerCase() : tok.t === 'qid' ? tok.v : tok.v;
-    if (tok.t === 'p' && (v === '(' || v === ')' || v === '[' || v === ']')) {
-      out += v;
-    } else if (tok.t === 'p' && v === ',') {
+    const text = tok.t === 'id' ? tok.v.toLowerCase() : tok.t === 'qid' ? tok.v : tok.v;
+    if (tok.t === 'p' && (text === '(' || text === ')' || text === '[' || text === ']')) {
+      out += text;
+    } else if (tok.t === 'p' && text === ',') {
       out += ', ';
     } else {
-      out += out && !/[([ ]$/.test(out) ? ' ' + v : v;
+      out += out && !/[([ ]$/.test(out) ? ' ' + text : text;
     }
   }
   return out.trim();
@@ -311,12 +313,12 @@ function tableOf(schema: Schema, name: Name, defined = false): Table {
 }
 
 /** `REFERENCES t [(cols)] [ON …]` at the cursor */
-function references(r: Reader): Name | undefined {
-  if (!r.eat('REFERENCES')) {
+function references(reader: Reader): Name | undefined {
+  if (!reader.eat('REFERENCES')) {
     return undefined;
   }
-  const ref = r.name();
-  r.group();
+  const ref = reader.name();
+  reader.group();
   return ref;
 }
 
@@ -324,151 +326,151 @@ function references(r: Reader): Name | undefined {
  * A table-level entry: `[CONSTRAINT n] PRIMARY KEY (…)`, `FOREIGN KEY (…) REFERENCES …`,
  * `UNIQUE (…)`. Returns false when the entry is not a constraint at all (so it is a column).
  */
-function tableConstraint(r: Reader, table: Table, warn: Warn, line: number): boolean {
-  if (r.eat('CONSTRAINT')) {
-    r.name();
-  } else if (!['PRIMARY', 'FOREIGN', 'UNIQUE', ...SKIPPED].includes(r.word())) {
+function tableConstraint(reader: Reader, table: Table, warn: Warn, line: number) {
+  if (reader.eat('CONSTRAINT')) {
+    reader.name();
+  } else if (!['PRIMARY', 'FOREIGN', 'UNIQUE', ...SKIPPED].includes(reader.word())) {
     return false;
-  } else if (r.word() === 'UNIQUE' && r.peek(1)?.t !== 'p' && !['KEY', 'INDEX'].includes(r.word(1))) {
+  } else if (reader.word() === 'UNIQUE' && reader.peek(1)?.t !== 'p' && !['KEY', 'INDEX'].includes(reader.word(1))) {
     // `unique text` is a column named unique, not a constraint
     return false;
   }
-  if (r.eat('PRIMARY', 'KEY')) {
-    const cols = columnList(r.group());
+  if (reader.eat('PRIMARY', 'KEY')) {
+    const cols = columnList(reader.group());
     if (cols) {
       table.pk = cols;
     } else {
       warn(line, `sql: could not read the primary key of table "${table.name.label}"`);
     }
-  } else if (r.eat('FOREIGN', 'KEY')) {
-    if (r.peek()?.t !== 'p') {
-      r.name(); // MySQL: FOREIGN KEY name (cols)
+  } else if (reader.eat('FOREIGN', 'KEY')) {
+    if (reader.peek()?.t !== 'p') {
+      reader.name(); // MySQL: FOREIGN KEY name (cols)
     }
-    const cols = columnList(r.group());
-    const ref = references(r);
+    const cols = columnList(reader.group());
+    const ref = references(reader);
     if (cols && ref) {
       table.fks.push({ cols, ref, line });
     } else {
       warn(line, `sql: could not read a foreign key of table "${table.name.label}"`);
     }
-  } else if (r.eat('UNIQUE')) {
-    if (r.word() === 'KEY' || r.word() === 'INDEX') {
-      r.i++;
+  } else if (reader.eat('UNIQUE')) {
+    if (reader.word() === 'KEY' || reader.word() === 'INDEX') {
+      reader.i++;
     }
-    if (!r.isP('(')) {
-      r.name();
+    if (!reader.isP('(')) {
+      reader.name();
     }
-    const cols = columnList(r.group());
+    const cols = columnList(reader.group());
     if (cols) {
       table.uniques.push(cols);
     } else {
       warn(line, `sql: could not read a unique constraint of table "${table.name.label}"`);
     }
-  } else if (!SKIPPED.has(r.word())) {
+  } else if (!SKIPPED.has(reader.word())) {
     warn(line, `sql: could not read a constraint of table "${table.name.label}"`);
   }
   return true;
 }
 
 /** a column definition: name, type, then inline constraints */
-function column(r: Reader, table: Table, warn: Warn, line: number): void {
-  const nameTok = r.peek();
+function column(reader: Reader, table: Table, warn: Warn, line: number) {
+  const nameTok = reader.peek();
   if (nameTok?.t !== 'id' && nameTok?.t !== 'qid') {
     warn(line, `sql: could not read a column of table "${table.name.label}"`);
     return;
   }
-  r.i++;
+  reader.i++;
   const typeToks: Token[] = [];
-  while (!r.done && !(r.peek()!.t === 'id' && TYPE_STOP.has(r.word()))) {
-    const group = r.isP('(') ? r.group() : undefined;
+  while (!reader.done && !(reader.peek()!.t === 'id' && TYPE_STOP.has(reader.word()))) {
+    const group = reader.isP('(') ? reader.group() : undefined;
     if (group) {
       typeToks.push({ t: 'p', v: '(', line }, ...group, { t: 'p', v: ')', line });
     } else {
-      typeToks.push(r.peek()!);
-      r.i++;
+      typeToks.push(reader.peek()!);
+      reader.i++;
     }
   }
   const col: Column = { name: nameTok.v, type: typeText(typeToks), notNull: false, pk: false, unique: false };
-  while (!r.done) {
-    if (r.eat('NOT', 'NULL')) {
+  while (!reader.done) {
+    if (reader.eat('NOT', 'NULL')) {
       col.notNull = true;
-    } else if (r.eat('PRIMARY', 'KEY')) {
+    } else if (reader.eat('PRIMARY', 'KEY')) {
       col.pk = true;
       col.notNull = true;
-    } else if (r.eat('UNIQUE')) {
+    } else if (reader.eat('UNIQUE')) {
       col.unique = true;
-    } else if (r.word() === 'REFERENCES') {
-      const ref = references(r);
+    } else if (reader.word() === 'REFERENCES') {
+      const ref = references(reader);
       if (ref) {
         table.fks.push({ cols: [col.name], ref, line });
       }
-    } else if (!r.group()) {
-      r.i++;
+    } else if (!reader.group()) {
+      reader.i++;
     }
   }
   table.cols.push(col);
 }
 
-function createTable(r: Reader, schema: Schema, line: number): void {
-  r.eat('GLOBAL') || r.eat('LOCAL');
-  r.eat('TEMP') || r.eat('TEMPORARY') || r.eat('UNLOGGED');
-  if (!r.eat('TABLE')) {
+function createTable(reader: Reader, schema: Schema, line: number) {
+  reader.eat('GLOBAL') || reader.eat('LOCAL');
+  reader.eat('TEMP') || reader.eat('TEMPORARY') || reader.eat('UNLOGGED');
+  if (!reader.eat('TABLE')) {
     return; // a view, index, function, …
   }
-  r.eat('IF', 'NOT', 'EXISTS');
-  const name = r.name();
+  reader.eat('IF', 'NOT', 'EXISTS');
+  const name = reader.name();
   if (!name) {
     schema.warn(line, 'sql: could not read the name of a table');
     return;
   }
   const table = tableOf(schema, name, true);
-  const body = r.group();
+  const body = reader.group();
   if (!body) {
     schema.warn(line, `sql: could not read the columns of table "${name.label}"`);
     return;
   }
   for (const def of splitCommas(body)) {
-    const dr = new Reader(def);
-    if (!tableConstraint(dr, table, schema.warn, def[0].line)) {
-      column(dr, table, schema.warn, def[0].line);
+    const defReader = new Reader(def);
+    if (!tableConstraint(defReader, table, schema.warn, def[0].line)) {
+      column(defReader, table, schema.warn, def[0].line);
     }
   }
 }
 
 /** `ALTER TABLE [ONLY] [IF EXISTS] t ADD [CONSTRAINT n] …`, one or more ADDs */
-function alterTable(r: Reader, schema: Schema): void {
-  if (!r.eat('TABLE')) {
+function alterTable(reader: Reader, schema: Schema) {
+  if (!reader.eat('TABLE')) {
     return;
   }
-  r.eat('IF', 'EXISTS');
-  r.eat('ONLY');
-  const name = r.name();
+  reader.eat('IF', 'EXISTS');
+  reader.eat('ONLY');
+  const name = reader.name();
   if (!name) {
     return;
   }
-  const rest = r.toks.slice(r.i);
+  const rest = reader.toks.slice(reader.i);
   for (const part of splitCommas(rest)) {
-    const pr = new Reader(part);
-    if (!pr.eat('ADD')) {
+    const partReader = new Reader(part);
+    if (!partReader.eat('ADD')) {
       continue;
     }
     const table = tableOf(schema, name);
-    if (pr.word() === 'COLUMN') {
-      pr.i++;
-      column(pr, table, schema.warn, part[0].line);
-    } else if (['CONSTRAINT', 'PRIMARY', 'FOREIGN', 'UNIQUE'].includes(pr.word())) {
-      tableConstraint(pr, table, schema.warn, part[0].line);
+    if (partReader.word() === 'COLUMN') {
+      partReader.i++;
+      column(partReader, table, schema.warn, part[0].line);
+    } else if (['CONSTRAINT', 'PRIMARY', 'FOREIGN', 'UNIQUE'].includes(partReader.word())) {
+      tableConstraint(partReader, table, schema.warn, part[0].line);
     }
   }
 }
 
 // ---------------------------------------------------------------- output
 
-const cell = (s: string) => s.replace(/\|/g, '/');
+const cell = (text: string) => text.replace(/\|/g, '/');
 
-function keysOf(table: Table, col: Column): string {
+function keysOf(table: Table, col: Column) {
   const name = col.name.toLowerCase();
-  const has = (cols: string[]) => cols.some((c) => c.toLowerCase() === name);
+  const has = (cols: string[]) => cols.some((colName) => colName.toLowerCase() === name);
   const keys: string[] = [];
   const pk = col.pk || has(table.pk);
   if (pk) {
@@ -477,19 +479,19 @@ function keysOf(table: Table, col: Column): string {
   if (table.fks.some((fk) => has(fk.cols))) {
     keys.push('FK');
   }
-  if (!pk && (col.unique || table.uniques.some((u) => u.length === 1 && has(u)))) {
+  if (!pk && (col.unique || table.uniques.some((unique) => unique.length === 1 && has(unique)))) {
     keys.push('UK');
   }
   return keys.join(', ');
 }
 
-function cardLines(table: Table, id: string): string[] {
+function cardLines(table: Table, id: string) {
   const head = `${id} ${q(table.name.label)}`;
   if (!table.cols.length) {
     return [head];
   }
   const keys = table.cols.map((col) => keysOf(table, col));
-  const width = Math.max(...keys.map((k) => k.length));
+  const width = Math.max(...keys.map((key) => key.length));
   const rows = table.cols.map(
     (col, i) => `  | ${keys[i].padEnd(width)} | ${cell(col.name)} | ${cell(col.type) || ' '} |`,
   );
@@ -497,19 +499,19 @@ function cardLines(table: Table, id: string): string[] {
 }
 
 /** `0..n to 1`: many rows (or one, when the key is unique) point at one row (or none, when nullable) */
-function cardinality(table: Table, fk: ForeignKey): string {
-  const lower = fk.cols.map((c) => c.toLowerCase());
-  const col = (name: string) => table.cols.find((c) => c.name.toLowerCase() === name);
+function cardinality(table: Table, fk: ForeignKey) {
+  const lower = fk.cols.map((colName) => colName.toLowerCase());
+  const col = (name: string) => table.cols.find((candidate) => candidate.name.toLowerCase() === name);
   const sameSet = (cols: string[]) =>
-    cols.length === lower.length && cols.every((c) => lower.includes(c.toLowerCase()));
-  const pkCols = table.pk.length ? table.pk : table.cols.filter((c) => c.pk).map((c) => c.name);
+    cols.length === lower.length && cols.every((colName) => lower.includes(colName.toLowerCase()));
+  const pkCols = table.pk.length ? table.pk : table.cols.filter((candidate) => candidate.pk).map((pkCol) => pkCol.name);
   const unique =
     sameSet(pkCols) ||
     table.uniques.some(sameSet) ||
     (lower.length === 1 && !!(col(lower[0])?.unique || col(lower[0])?.pk));
   const notNull = lower.every((name) => {
-    const c = col(name);
-    return !!c && (c.notNull || c.pk || pkCols.some((p) => p.toLowerCase() === name));
+    const found = col(name);
+    return !!found && (found.notNull || found.pk || pkCols.some((pkCol) => pkCol.toLowerCase() === name));
   });
   return `${unique ? '0..1' : '0..n'} to ${notNull ? '1' : '0..1'}`;
 }
@@ -524,12 +526,12 @@ export function fromSql(text: string, opts: { title?: string; direction?: string
   const schema: Schema = { tables: new Map(), warn: (line, message) => warnings.push({ line, message }) };
   try {
     for (const toks of statements(tokenize(text))) {
-      const r = new Reader(toks);
-      if (r.eat('CREATE')) {
-        r.eat('OR', 'REPLACE');
-        createTable(r, schema, toks[0].line);
-      } else if (r.eat('ALTER')) {
-        alterTable(r, schema);
+      const reader = new Reader(toks);
+      if (reader.eat('CREATE')) {
+        reader.eat('OR', 'REPLACE');
+        createTable(reader, schema, toks[0].line);
+      } else if (reader.eat('ALTER')) {
+        alterTable(reader, schema);
       }
     }
   } catch (err) {
@@ -551,8 +553,8 @@ export function fromSql(text: string, opts: { title?: string; direction?: string
   for (const table of tables) {
     const base = toId(table.name.label);
     let id = base;
-    for (let n = 2; used.has(id); n++) {
-      id = `${base}_${n}`;
+    for (let suffix = 2; used.has(id); suffix++) {
+      id = `${base}_${suffix}`;
     }
     used.add(id);
     ids.set(table.name.key, id);

@@ -178,7 +178,7 @@ const NAMES: Record<Role, string[]> = {
   color: ['color', 'colour'],
 };
 
-const normalize = (header: string): string =>
+const normalize = (header: string) =>
   header
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -188,7 +188,7 @@ const normalize = (header: string): string =>
 // reading
 
 /** CSV with quotes, embedded line breaks and `""`; the delimiter is a comma, semicolon or tab */
-function splitDelimited(text: string, separator: string): string[][] {
+function splitDelimited(text: string, separator: string) {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -364,7 +364,7 @@ export function parseNumber(raw: string): number | undefined {
 
 const twoDigits = (number: number) => String(number).padStart(2, '0');
 
-function isoDate(year: number, month: number, day: number): string | undefined {
+function isoDate(year: number, month: number, day: number) {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
     ? `${year}-${twoDigits(month)}-${twoDigits(day)}`
@@ -391,20 +391,20 @@ export function parseDate(raw: string): string | undefined {
 }
 
 /** `true` when most of the column's filled cells pass `test` */
-function mostly(rows: string[][], column: number, test: (cell: string) => boolean): boolean {
+function mostly(rows: string[][], column: number, test: (cell: string) => boolean) {
   const filled = rows.map((row) => row[column]).filter((cell) => cell !== '');
   return filled.length > 0 && filled.filter(test).length >= filled.length * 0.8;
 }
 
-const formatNumber = (number: number): string => String(Math.round(number * 100) / 100);
+const formatNumber = (number: number) => String(Math.round(number * 100) / 100);
 
 /** a name for a line `name [props]: …`; quoted when it holds what the line syntax reads */
-const lineName = (text: string): string => {
+const lineName = (text: string) => {
   const collapsed = text.replace(/\s+/g, ' ').trim() || '(blank)';
   return /[[\]:,"#]|^[-*/%]|->|^\d/.test(collapsed) ? quote(collapsed) : collapsed;
 };
 
-const props = (values: Record<string, string | undefined>): string => {
+const props = (values: Record<string, string | undefined>) => {
   const parts = Object.entries(values)
     .filter(([, value]) => value !== undefined && value !== '')
     .map(([key, value]) => (value === 'true' ? key : `${key}: ${serializeValue(value!)}`));
@@ -430,7 +430,7 @@ class Columns {
   }
 
   /** the column given for `role`, else the first header that names it; claims it */
-  find(role: Role, test: (column: number) => boolean = () => true): number | undefined {
+  find(role: Role, test: (column: number) => boolean = () => true) {
     const column = this.peek(role, test);
     if (column !== undefined) {
       this.used.add(column);
@@ -438,7 +438,7 @@ class Columns {
     return column;
   }
 
-  peek(role: Role, test: (column: number) => boolean = () => true): number | undefined {
+  peek(role: Role, test: (column: number) => boolean = () => true) {
     const headers = this.table.columns.map(normalize);
     const given = this.given[role];
     if (given) {
@@ -469,7 +469,7 @@ class Columns {
   }
 
   /** every column given for `role` (comma-separated), or undefined */
-  list(role: Role): number[] | undefined {
+  list(role: Role) {
     const given = this.given[role];
     if (!given) {
       return undefined;
@@ -486,7 +486,7 @@ class Columns {
   }
 
   /** the first unclaimed text column */
-  text(): number | undefined {
+  text() {
     const column = this.table.columns.findIndex((_, index) => !this.used.has(index) && !this.numeric[index]);
     if (column > -1) {
       this.used.add(column);
@@ -563,7 +563,7 @@ function mostRepeated(table: Table, columns: Columns, maxDistinct = Infinity): n
 }
 
 /** the header names of the claimed columns, for the comment line */
-const headersOf = (table: Table, claimed: (number | undefined)[]): string[] =>
+const headersOf = (table: Table, claimed: (number | undefined)[]) =>
   claimed.filter((column) => column !== undefined).map((column) => table.columns[column]);
 
 function chart(table: Table, columns: Columns, output: Output, type?: string): string {
