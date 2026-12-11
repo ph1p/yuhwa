@@ -32,72 +32,82 @@ import {
 const ITEM = { Function: 3, Variable: 6, Class: 7, Module: 9, Property: 10, Value: 12, Keyword: 14, File: 17 } as const;
 
 /** relative import path from one file to another */
-function relPath(from: string | undefined, to: string): string {
-  const a = (from ?? '').split('/').slice(0, -1);
-  const b = to.split('/');
+function relPath(from: string | undefined, to: string) {
+  const fromDirs = (from ?? '').split('/').slice(0, -1);
+  const toParts = to.split('/');
   let i = 0;
-  while (i < a.length && i < b.length - 1 && a[i] === b[i]) {
+  while (i < fromDirs.length && i < toParts.length - 1 && fromDirs[i] === toParts[i]) {
     i++;
   }
-  const up = a.slice(i).map(() => '..');
-  return (up.length ? up.join('/') + '/' : './') + b.slice(i).join('/');
+  const up = fromDirs.slice(i).map(() => '..');
+  return (up.length ? up.join('/') + '/' : './') + toParts.slice(i).join('/');
 }
 
 /** `files` lists the `.yu` files an import may name. */
-export function completion(a: Analysis, p: Position, file?: string, files?: () => string[]): CompletionItem[] {
-  const d = a.diagram;
-  const line = a.lines[p.line] ?? '';
-  const before = line.slice(0, p.character);
+export function completion(
+  analysis: Analysis,
+  position: Position,
+  file?: string,
+  files?: () => string[],
+): CompletionItem[] {
+  const diagram = analysis.diagram;
+  const line = analysis.lines[position.line] ?? '';
+  const before = line.slice(0, position.character);
   const word = before.match(/[\p{L}\p{N}_-]*$/u)![0];
-  const wordStart = p.character - word.length;
-  const edit = (newText: string) => ({ range: range(p.line, wordStart, p.character), newText });
+  const wordStart = position.character - word.length;
+  const edit = (newText: string) => ({ range: range(position.line, wordStart, position.character), newText });
   const item = (label: string, kind: CompletionItemKind, detail?: string, insert = label): CompletionItem => ({
     label,
     kind,
     detail,
     textEdit: edit(insert),
   });
-  const values = (vs: string[]) => vs.map((v) => item(v, ITEM.Value));
-  const themeKeyItems = () => Object.entries(THEME_KEYS).map(([k, { info }]) => item(k, ITEM.Property, info, `${k}: `));
+  const values = (list: string[]) => list.map((value) => item(value, ITEM.Value));
+  const themeKeyItems = () =>
+    Object.entries(THEME_KEYS).map(([key, { info }]) => item(key, ITEM.Property, info, `${key}: `));
   // a theme body line also names a color of its own
   const themeLineItems = () => [...themeKeyItems(), item('color', ITEM.Keyword, COLOR_LINE_INFO, 'color ')];
   const nodes = () =>
-    [...d.nodes.values()].map((n) => item(n.id, ITEM.Variable, n.label !== n.id ? n.label : undefined));
-  const ends = () => [...nodes(), ...d.panels.map((x) => item(x.id, ITEM.Module, x.kind))];
+    [...diagram.nodes.values()].map((node) =>
+      item(node.id, ITEM.Variable, node.label !== node.id ? node.label : undefined),
+    );
+  const ends = () => [...nodes(), ...diagram.panels.map((panel) => item(panel.id, ITEM.Module, panel.kind))];
   // what `align` lines up: a side first, then node and group ids
   const alignIds = () => [
     ...nodes(),
-    ...[...d.groups.values()].map((g) => item(g.id, ITEM.Module, g.label || 'group')),
+    ...[...diagram.groups.values()].map((group) => item(group.id, ITEM.Module, group.label || 'group')),
   ];
   const propItems = (key: string, panel?: string) =>
-    !panel && key === 'align' ? [...values(ALIGN_SIDES), ...alignIds()] : values(propValues(key, panel, d));
+    !panel && key === 'align' ? [...values(ALIGN_SIDES), ...alignIds()] : values(propValues(key, panel, diagram));
 
   const toks = lex(line).tokens;
   const spec = openSpan(before);
   // a style span: in a string, a panel body line, or a card body line
   const brace = before.length - (spec?.length ?? 0) - 1;
-  const inString = toks.some((t) => t.kind === 'string' && t.start < brace && brace < t.end);
-  if (spec !== undefined && (inString || a.opaque[p.line])) {
+  const inString = toks.some((tok) => tok.kind === 'string' && tok.start < brace && brace < tok.end);
+  if (spec !== undefined && (inString || analysis.opaque[position.line])) {
     const seg = spec.split(',').pop()!;
     const colon = seg.indexOf(':');
     if (colon >= 0) {
       const key = seg.slice(0, colon).trim().toLowerCase();
-      const k = spanKey(key);
-      return values(k ? SPAN_KEYS[k].values : []);
+      const spanName = spanKey(key);
+      return values(spanName ? SPAN_KEYS[spanName].values : []);
     }
-    return Object.entries(SPAN_KEYS).map(([k, { info, flag }]) => item(k, ITEM.Property, info, flag ? k : `${k}: `));
+    return Object.entries(SPAN_KEYS).map(([key, { info, flag }]) =>
+      item(key, ITEM.Property, info, flag ? key : `${key}: `),
+    );
   }
-  if (a.opaque[p.line]) {
+  if (analysis.opaque[position.line]) {
     return [];
   }
-  const tok = toks.find((t) => t.start < p.character && p.character < t.end);
+  const tok = toks.find((tok) => tok.start < position.character && position.character < tok.end);
   // an unclosed `[` or `"` swallows the rest of the line
   const open = toks.find(
-    (t) =>
-      (t.kind === 'props' || t.kind === 'string') &&
-      t.start < p.character &&
-      p.character === t.end &&
-      t.end === line.length,
+    (tok) =>
+      (tok.kind === 'props' || tok.kind === 'string') &&
+      tok.start < position.character &&
+      position.character === tok.end &&
+      tok.end === line.length,
   );
   const inside = tok ?? (open && !/["'\]]$/.test(line.slice(open.start + 1)) ? open : undefined);
 
@@ -105,16 +115,16 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     if (toks[0]?.value !== 'import' || !files) {
       return [];
     }
-    const r = range(p.line, inside.start + 1, p.character);
+    const pathRange = range(position.line, inside.start + 1, position.character);
     return files()
-      .filter((f) => f !== file)
-      .map((f) => relPath(file, f))
-      .map((rel) => ({ label: rel, kind: ITEM.File, textEdit: { range: r, newText: rel } }));
+      .filter((other) => other !== file)
+      .map((other) => relPath(file, other))
+      .map((rel) => ({ label: rel, kind: ITEM.File, textEdit: { range: pathRange, newText: rel } }));
   }
 
   if (inside?.kind === 'props') {
     const seg = line
-      .slice(inside.start + 1, p.character)
+      .slice(inside.start + 1, position.character)
       .split(/[,;]/)
       .pop()!;
     const kind = statementKind(toks, inside);
@@ -123,7 +133,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
     if (colon >= 0) {
       const key = seg.slice(0, colon).trim().toLowerCase();
       if (kind === 'theme') {
-        return values(themeValues(key, d));
+        return values(themeValues(key, diagram));
       }
       return propItems(key, panel);
     }
@@ -140,7 +150,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
             : panel
               ? [...Object.keys(PANELS.get(panel)?.options ?? {}), ...PANEL_PROPS]
               : NODE_PROPS;
-    return [...new Set(keys)].map((k) => item(k, ITEM.Property, propInfo(k, panel), `${k}: `));
+    return [...new Set(keys)].map((key) => item(key, ITEM.Property, propInfo(key, panel), `${key}: `));
   }
   if (inside) {
     return [];
@@ -148,39 +158,43 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
 
   // `.cls`
   if (/(^|[\s,:])\.$/.test(before.slice(0, wordStart))) {
-    return Object.entries(d.classes).map(([c, props]) => item(c, ITEM.Class, serializeProps(props) || undefined));
+    return Object.entries(diagram.classes).map(([cls, props]) =>
+      item(cls, ITEM.Class, serializeProps(props) || undefined),
+    );
   }
 
   // `color NAME: |` in a theme body: a color, or a color name to copy
-  if (/^\s*color\s+[\w-]+\s*:\s*[\p{L}\p{N}_-]*$/u.test(before) && inThemeBlock(a, p.line)) {
-    return values(colorNames(d));
+  if (/^\s*color\s+[\w-]+\s*:\s*[\p{L}\p{N}_-]*$/u.test(before) && inThemeBlock(analysis, position.line)) {
+    return values(colorNames(diagram));
   }
   // `key: value` lines: settings at the top, props below a statement
-  const kv = before.match(/^(\s*)(?:export\s+)?([\w-]+)\s*:\s*[\p{L}\p{N}_-]*$/u);
-  if (kv && !toks.some((t) => t.kind === 'arrow')) {
-    const key = kv[2].toLowerCase();
-    if (a.depth[p.line] === 0 && declAbove(a, p.line) < 0) {
-      return values(settingValues(key, d));
+  const keyValue = before.match(/^(\s*)(?:export\s+)?([\w-]+)\s*:\s*[\p{L}\p{N}_-]*$/u);
+  if (keyValue && !toks.some((tok) => tok.kind === 'arrow')) {
+    const key = keyValue[2].toLowerCase();
+    if (analysis.depth[position.line] === 0 && declAbove(analysis, position.line) < 0) {
+      return values(settingValues(key, diagram));
     }
-    if (inThemeBlock(a, p.line)) {
-      return values(themeValues(key, d));
+    if (inThemeBlock(analysis, position.line)) {
+      return values(themeValues(key, diagram));
     }
-    return propItems(key, a.panelProps.get(p.line));
+    return propItems(key, analysis.panelProps.get(position.line));
   }
 
-  const [ls, le] = d.layoutBlock ?? [-1, -1];
+  const [layoutStart, layoutEnd] = diagram.layoutBlock ?? [-1, -1];
   const lineStart = !before.slice(0, wordStart).trim();
-  if (p.line > ls && p.line < le) {
+  if (position.line > layoutStart && position.line < layoutEnd) {
     if (lineStart) {
       return [
         ...ends(),
-        ...[...new Set(d.edges.map((e) => layoutEdgeName(e.key)))].map((k) => item(k, ITEM.Variable, 'edge')),
-        item('rank', ITEM.Keyword, 'keep nodes in one rank: rank: a, b, c'),
-        item('align', ITEM.Keyword, `line up nodes or groups: align ${ALIGN_SIDES_HINT}: a, b, c`),
+        ...[...new Set(diagram.edges.map((edge) => layoutEdgeName(edge.key)))].map((name) =>
+          item(name, ITEM.Variable, 'edge'),
+        ),
+        item('rank', ITEM.Keyword, 'keep nodes in one rank: rank: analysis, b, c'),
+        item('align', ITEM.Keyword, `line up nodes or groups: align ${ALIGN_SIDES_HINT}: analysis, b, c`),
       ];
     }
-    const prev = toks.filter((t) => t.end <= wordStart);
-    const listed = prev.some((t) => t.value === ':');
+    const prev = toks.filter((tok) => tok.end <= wordStart);
+    const listed = prev.some((tok) => tok.value === ':');
     if (prev[0]?.value === 'rank') {
       return listed ? nodes() : [];
     }
@@ -192,15 +206,17 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
       return values(SIDES);
     }
     const edge = prev[1]?.kind === 'arrow';
-    return (edge ? ['via', 'exit', 'enter', 'label', 'edge'] : ['at', 'size', 'by']).map((k) => item(k, ITEM.Keyword));
+    return (edge ? ['via', 'exit', 'enter', 'label', 'edge'] : ['at', 'size', 'by']).map((keyword) =>
+      item(keyword, ITEM.Keyword),
+    );
   }
 
   // `theme brand extends |`: the theme to start from; `theme brand |`: the keyword
-  const head = toks.filter((t) => t.end <= wordStart);
+  const head = toks.filter((tok) => tok.end <= wordStart);
   const themeAt = head[0]?.value === 'export' ? 1 : 0;
   if (head[themeAt]?.value === 'theme' && head[themeAt + 1]?.kind === 'ident') {
     if (head.length === themeAt + 3 && head[themeAt + 2].value === 'extends') {
-      return values(themeNames(d.themes).filter((name) => name !== head[themeAt + 1].value));
+      return values(themeNames(diagram.themes).filter((name) => name !== head[themeAt + 1].value));
     }
     if (head.length === themeAt + 2) {
       return [item('extends', ITEM.Keyword, 'start from another theme: theme brand extends paper')];
@@ -209,7 +225,7 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
   // `.primary extends |`: the classes to build on; `.primary |`: the keyword
   const classAt = themeAt;
   if (head[classAt]?.kind === 'class' && head.length === classAt + 2 && head[classAt + 1].value === 'extends') {
-    return Object.entries(d.classes)
+    return Object.entries(diagram.classes)
       .filter(([name]) => name !== head[classAt].value)
       .map(([name, props]) => item('.' + name, ITEM.Class, serializeProps(props) || undefined));
   }
@@ -220,30 +236,30 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
   ) {
     return [item('extends', ITEM.Keyword, 'build on other classes: .primary extends .svc [bold]')];
   }
-  if (lineStart && inThemeBlock(a, p.line)) {
+  if (lineStart && inThemeBlock(analysis, position.line)) {
     return themeLineItems();
   }
   if (lineStart) {
     const out = ends();
-    const decl = a.depth[p.line] === 0 ? declAbove(a, p.line) : -1;
+    const decl = analysis.depth[position.line] === 0 ? declAbove(analysis, position.line) : -1;
     if (decl >= 0) {
       // indented under a declaration: its props, or another statement
-      for (const k of new Set(declProps(a, decl))) {
-        out.push(item(k, ITEM.Property, propInfo(k), `${k}: `));
+      for (const prop of new Set(declProps(analysis, decl))) {
+        out.push(item(prop, ITEM.Property, propInfo(prop), `${prop}: `));
       }
-    } else if (a.depth[p.line] === 0) {
+    } else if (analysis.depth[position.line] === 0) {
       out.push(
-        ...[...KNOWN_SETTINGS].map((k) =>
-          item(k, ITEM.Property, SETTING_HELP[k] ?? 'setting (whole diagram)', `${k}: `),
+        ...[...KNOWN_SETTINGS].map((setting) =>
+          item(setting, ITEM.Property, SETTING_HELP[setting] ?? 'setting (whole diagram)', `${setting}: `),
         ),
       );
-      for (const k of HEAD_KEYWORDS) {
-        out.push(item(k, ITEM.Keyword));
+      for (const keyword of HEAD_KEYWORDS) {
+        out.push(item(keyword, ITEM.Keyword));
       }
-      for (const [k, kind] of PANELS) {
-        out.push(item(k, ITEM.Module, kind.syntax ?? 'panel'));
+      for (const [name, kind] of PANELS) {
+        out.push(item(name, ITEM.Module, kind.syntax ?? 'panel'));
       }
-      for (const name of Object.keys(d.defs ?? {})) {
+      for (const name of Object.keys(diagram.defs ?? {})) {
         out.push(item(name, ITEM.Function, 'component', `${name}(`));
       }
     } else {
@@ -254,13 +270,13 @@ export function completion(a: Analysis, p: Position, file?: string, files?: () =
 
   // mid-statement: node ids, unless this is the text of an edge label
   let arrow = false;
-  for (const t of toks) {
-    if (t.end > wordStart) {
+  for (const tok of toks) {
+    if (tok.end > wordStart) {
       break;
     }
-    if (t.kind === 'arrow') {
+    if (tok.kind === 'arrow') {
       arrow = true;
-    } else if (t.kind === 'punct' && t.value === ':' && arrow) {
+    } else if (tok.kind === 'punct' && tok.value === ':' && arrow) {
       return [];
     }
   }
