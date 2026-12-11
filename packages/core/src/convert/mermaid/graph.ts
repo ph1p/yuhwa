@@ -49,8 +49,8 @@ export class Graph {
     if (id === undefined) {
       id = toId(raw);
       const taken = new Set(this.ids.values());
-      for (let n = 2; taken.has(id); n++) {
-        id = `${toId(raw)}_${n}`;
+      for (let suffix = 2; taken.has(id); suffix++) {
+        id = `${toId(raw)}_${suffix}`;
       }
       this.ids.set(raw, id);
     }
@@ -93,32 +93,32 @@ export class Graph {
    * `classDef`, `class` and `style` statements, shared by the types that
    * accept them. True when the line was one of them.
    */
-  styling(l: Line, ctx: Ctx): boolean {
-    const warn = (message: string) => ctx.warn(l.line, message);
-    const defs = classDefLines(l.text.replace(/;$/, ''), warn);
+  styling(line: Line, ctx: Ctx): boolean {
+    const warn = (message: string) => ctx.warn(line.line, message);
+    const defs = classDefLines(line.text.replace(/;$/, ''), warn);
     if (defs) {
       this.classDefs.push(...defs);
       return true;
     }
-    const cls = l.text.match(/^class\s+([^\s]+)\s+([\w,-]+);?$/);
-    if (cls) {
-      for (const target of cls[1].split(',')) {
-        const t = this.target(target.trim());
-        if (t) {
-          t.classes.push(...cls[2].split(','));
+    const classMatch = line.text.match(/^class\s+([^\s]+)\s+([\w,-]+);?$/);
+    if (classMatch) {
+      for (const target of classMatch[1].split(',')) {
+        const resolved = this.target(target.trim());
+        if (resolved) {
+          resolved.classes.push(...classMatch[2].split(','));
         } else {
           warn(`class for unknown "${target.trim()}" was skipped`);
         }
       }
       return true;
     }
-    const style = styleOf(l.text.replace(/;$/, ''), warn);
+    const style = styleOf(line.text.replace(/;$/, ''), warn);
     if (style) {
       for (const target of style.target.split(',')) {
-        const t = this.target(target);
-        if (t && style.props) {
-          t.props.push(style.props);
-        } else if (!t) {
+        const resolved = this.target(target);
+        if (resolved && style.props) {
+          resolved.props.push(style.props);
+        } else if (!resolved) {
           warn(`style for unknown "${target}" was skipped`);
         }
       }
@@ -128,7 +128,7 @@ export class Graph {
   }
 
   /** a node or group by its Mermaid name */
-  private target(raw: string): GNode | GGroup | undefined {
+  private target(raw: string) {
     const id = this.ids.get(raw) ?? toId(raw);
     return this.nodes.get(id) ?? this.groups.get(id);
   }
@@ -138,26 +138,26 @@ export class Graph {
    * carries gets its `.name props` line, before the user's classDefs or after them.
    */
   emit(builtins: Record<string, string> = {}, place: 'before' | 'after' = 'after'): string[] {
-    const out: string[] = [...this.settings];
-    const used = new Set([...this.nodes.values(), ...this.groups.values()].flatMap((x) => x.classes));
+    const out = [...this.settings];
+    const used = new Set([...this.nodes.values(), ...this.groups.values()].flatMap((item) => item.classes));
     const own = Object.entries(builtins)
-      .filter(([cls]) => used.has(cls))
-      .map(([cls, props]) => `.${cls} ${props}`);
+      .filter(([name]) => used.has(name))
+      .map(([name, props]) => `.${name} ${props}`);
     const classDefs = place === 'before' ? [...own, ...this.classDefs] : [...this.classDefs, ...own];
     if (classDefs.length) {
       out.push('', ...new Set(classDefs));
     }
     out.push('');
     const write = (group: string | undefined, pad: string) => {
-      for (const n of this.nodes.values()) {
-        if (n.group === group) {
-          out.push(...nodeLines(n, pad));
+      for (const node of this.nodes.values()) {
+        if (node.group === group) {
+          out.push(...nodeLines(node, pad));
         }
       }
-      for (const g of this.groups.values()) {
-        if (g.parent === group) {
-          out.push(pad + ['group', ...head(g.id, g.label, g.classes, g.props), '{'].join(' '));
-          write(g.id, pad + '  ');
+      for (const child of this.groups.values()) {
+        if (child.parent === group) {
+          out.push(pad + ['group', ...head(child.id, child.label, child.classes, child.props), '{'].join(' '));
+          write(child.id, pad + '  ');
           out.push(pad + '}');
         }
       }
@@ -166,41 +166,41 @@ export class Graph {
     if (this.edges.length) {
       out.push('');
     }
-    for (const e of this.edges) {
+    for (const edge of this.edges) {
       // brackets in a bare label read as a Mermaid shape, so quote them
-      const label = e.label ? (/[()[\]{}]/.test(e.label) ? q(e.label) : edgeLabel(e.label)) : '';
-      const props = e.props.length ? `[${e.props.join(', ')}]` : '';
+      const label = edge.label ? (/[()[\]{}]/.test(edge.label) ? q(edge.label) : edgeLabel(edge.label)) : '';
+      const props = edge.props.length ? `[${edge.props.join(', ')}]` : '';
       const tail = [label, props].filter(Boolean).join(' ');
-      out.push(`${e.from} ${e.arrow} ${e.to}${tail ? ': ' + tail : ''}`);
+      out.push(`${edge.from} ${edge.arrow} ${edge.to}${tail ? ': ' + tail : ''}`);
     }
     if (this.layout.length) {
-      out.push('', 'layout {', ...this.layout.map((l) => '  ' + l), '}');
+      out.push('', 'layout {', ...this.layout.map((line) => '  ' + line), '}');
     }
     return out;
   }
 }
 
-function head(id: string, label: string | undefined, classes: string[], props: string[]): string[] {
+function head(id: string, label: string | undefined, classes: string[], props: string[]) {
   const parts = [id];
   if (label !== undefined && label !== id) {
     parts.push(q(label));
   }
-  parts.push(...[...new Set(classes)].map((c) => `.${c}`));
+  parts.push(...[...new Set(classes)].map((className) => `.${className}`));
   if (props.length) {
     parts.push(`[${props.join(', ')}]`);
   }
   return parts;
 }
 
-function nodeLines(n: GNode, pad: string): string[] {
-  const parts = head(n.id, n.label, n.classes, n.props);
-  if (!n.body.length) {
+function nodeLines(node: GNode, pad: string) {
+  const parts = head(node.id, node.label, node.classes, node.props);
+  if (!node.body.length) {
     return [pad + parts.join(' ')];
   }
-  if (n.label === undefined || n.label === n.id) {
-    parts.splice(1, 0, q(n.label ?? n.id));
+  if (node.label === undefined || node.label === node.id) {
+    parts.splice(1, 0, q(node.label ?? node.id));
   }
-  return [`${pad}${parts.join(' ')} {`, ...n.body.map((row) => `${pad}  ${row}`), `${pad}}`];
+  return [`${pad}${parts.join(' ')} {`, ...node.body.map((row) => `${pad}  ${row}`), `${pad}}`];
 }
 
 /**
@@ -209,19 +209,19 @@ function nodeLines(n: GNode, pad: string): string[] {
  */
 export function joinOpen(lines: Line[]): Line[] {
   const out: Line[] = [];
-  for (const l of lines) {
+  for (const line of lines) {
     const last = out.at(-1);
     if (last && open(last.text)) {
       const inString = (last.text.match(/"/g) ?? []).length % 2 === 1;
-      last.text += (inString ? '\n' : ' ') + l.text;
+      last.text += (inString ? '\n' : ' ') + line.text;
     } else {
-      out.push({ ...l });
+      out.push({ ...line });
     }
   }
   return out;
 }
 
-function open(text: string): boolean {
+function open(text: string) {
   if ((text.match(/"/g) ?? []).length % 2 === 1) {
     return true;
   }
@@ -236,28 +236,28 @@ function open(text: string): boolean {
 /** `key: value, key: "value"` (commas or line breaks between) → a map, keys as written */
 export function metaOf(body: string): Map<string, string> {
   const out = new Map<string, string>();
-  let cur = '';
+  let current = '';
   let quote = false;
   let depth = 0;
   const push = () => {
-    const kv = cur.trim().match(/^([\w-]+)\s*:\s*(.*)$/s);
-    if (kv) {
-      out.set(kv[1], cleanLabel(kv[2]));
+    const keyValue = current.trim().match(/^([\w-]+)\s*:\s*(.*)$/s);
+    if (keyValue) {
+      out.set(keyValue[1], cleanLabel(keyValue[2]));
     }
-    cur = '';
+    current = '';
   };
-  for (const c of body) {
-    if (c === '"') {
+  for (const char of body) {
+    if (char === '"') {
       quote = !quote;
-    } else if (!quote && '[{'.includes(c)) {
+    } else if (!quote && '[{'.includes(char)) {
       depth++;
-    } else if (!quote && ']}'.includes(c)) {
+    } else if (!quote && ']}'.includes(char)) {
       depth--;
     }
-    if (!quote && depth === 0 && (c === ',' || c === '\n')) {
+    if (!quote && depth === 0 && (char === ',' || char === '\n')) {
       push();
     } else {
-      cur += c;
+      current += char;
     }
   }
   push();

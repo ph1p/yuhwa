@@ -3,15 +3,13 @@ import { type Converter, type Ctx, type Line, panel, panelId, pv } from '../util
 import { gitText } from '../../../plugins/git/parse.ts';
 import { attrs, readStatements, type TitleState, withOptions } from './common.ts';
 
-// ---------------------------------------------------------------- gitGraph
-
 const COMMIT_RE = /^commit\b(.*)$/;
 const BRANCH_RE = /^branch\s+("[^"]*"|\S+)(.*)$/;
 const CHECKOUT_RE = /^(checkout|switch)\s+(.+)$/;
 const MERGE_RE = /^merge\s+("[^"]*"|\S+)(.*)$/;
 const CHERRY_PICK_RE = /^cherry-pick\b(.*)$/;
-const gitName = (s: string): string =>
-  s
+const gitName = (name: string) =>
+  name
     .trim()
     .replace(/^"(.*)"$/, '$1')
     .replace(/\s+/g, '-')
@@ -19,15 +17,15 @@ const gitName = (s: string): string =>
     .replace(/^[^\p{L}\p{N}_]+/u, '');
 
 /** the id, tag and type options shared by commits and merges */
-function commitOptions(a: Record<string, string>): string[] {
+function commitOptions(attributes: Record<string, string>): string[] {
   const options: string[] = [];
-  if (a.id) {
-    options.push(`id: ${pv(gitName(a.id))}`);
+  if (attributes.id) {
+    options.push(`id: ${pv(gitName(attributes.id))}`);
   }
-  if (a.tag) {
-    options.push(`tag: ${pv(a.tag)}`);
+  if (attributes.tag) {
+    options.push(`tag: ${pv(attributes.tag)}`);
   }
-  const type = a.type?.toUpperCase();
+  const type = attributes.type?.toUpperCase();
   if (type === 'HIGHLIGHT') {
     options.push('highlight');
   } else if (type === 'REVERSE') {
@@ -50,35 +48,37 @@ export const git: Converter = (lines, ctx) => {
   const props = gitDirection(lines, ctx);
   const body: string[] = [];
 
-  const readCherryPick = (l: Line, a: Record<string, string>): void => {
-    if (a.parent) {
-      ctx.warnOnce('parent', l.line, 'cherry-pick "parent" is skipped');
+  const readCherryPick = (statement: Line, attributes: Record<string, string>) => {
+    if (attributes.parent) {
+      ctx.warnOnce('parent', statement.line, 'cherry-pick "parent" is skipped');
     }
-    if (a.tag) {
-      ctx.warnOnce('cptag', l.line, 'cherry-pick "tag" is skipped');
+    if (attributes.tag) {
+      ctx.warnOnce('cptag', statement.line, 'cherry-pick "tag" is skipped');
     }
-    if (!a.id) {
-      ctx.warn(l.line, 'cherry-pick needs an id');
+    if (!attributes.id) {
+      ctx.warn(statement.line, 'cherry-pick needs an id');
     } else {
-      body.push(`cherry-pick ${gitName(a.id)}`);
+      body.push(`cherry-pick ${gitName(attributes.id)}`);
     }
   };
 
-  readStatements(lines, ctx, state, (l) => {
-    const t = l.text;
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(COMMIT_RE))) {
-      const a = attrs(m[1]);
-      body.push(withOptions(a.msg ? `commit ${gitText(a.msg)}` : 'commit', commitOptions(a)));
-    } else if ((m = t.match(BRANCH_RE))) {
-      const order = attrs(m[2]).order;
-      body.push(withOptions(`branch ${gitName(m[1])}`, order ? [`order: ${order}`] : []));
-    } else if ((m = t.match(CHECKOUT_RE))) {
-      body.push(`${m[1]} ${gitName(m[2])}`);
-    } else if ((m = t.match(MERGE_RE))) {
-      body.push(withOptions(`merge ${gitName(m[1])}`, commitOptions(attrs(m[2]))));
-    } else if ((m = t.match(CHERRY_PICK_RE))) {
-      readCherryPick(l, attrs(m[1]));
+  readStatements(lines, ctx, state, (statement) => {
+    const text = statement.text;
+    let match: RegExpMatchArray | null;
+    if ((match = text.match(COMMIT_RE))) {
+      const attributes = attrs(match[1]);
+      body.push(
+        withOptions(attributes.msg ? `commit ${gitText(attributes.msg)}` : 'commit', commitOptions(attributes)),
+      );
+    } else if ((match = text.match(BRANCH_RE))) {
+      const order = attrs(match[2]).order;
+      body.push(withOptions(`branch ${gitName(match[1])}`, order ? [`order: ${order}`] : []));
+    } else if ((match = text.match(CHECKOUT_RE))) {
+      body.push(`${match[1]} ${gitName(match[2])}`);
+    } else if ((match = text.match(MERGE_RE))) {
+      body.push(withOptions(`merge ${gitName(match[1])}`, commitOptions(attrs(match[2]))));
+    } else if ((match = text.match(CHERRY_PICK_RE))) {
+      readCherryPick(statement, attrs(match[1]));
     } else {
       return false;
     }

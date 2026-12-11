@@ -2,8 +2,6 @@
 import { type Converter, type Ctx, type Line, oneLine, panel, panelId, q, toId } from '../util.ts';
 import { readStatements, type TitleState } from './common.ts';
 
-// ---------------------------------------------------------------- sequence
-
 const MSG_RE = /^(.+?)\s*(<<-->>|<<->>|-->>|->>|--x|-x|--\)|-\)|-->|->)\s*([+-]?)\s*(.+?)\s*:\s*(.*)$/;
 const BLOCK_RE = /^(loop|alt|else|opt|par|and|critical|option|break)\b\s*(.*)$/;
 const PARTICIPANT_RE = /^(participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/;
@@ -17,7 +15,7 @@ const SEQUENCE_SKIPPED_RE = /^(activate|deactivate|create|destroy|box|link|links
 function participantIds(body: string[]) {
   const ids = new Map<string, string>();
   const declared = new Set<string>();
-  return (raw: string, label?: string, actor = false): string => {
+  return (raw: string, label?: string, actor = false) => {
     const name = raw.trim();
     let id = ids.get(name);
     const fresh = !id;
@@ -57,72 +55,77 @@ export const sequence: Converter = (lines, ctx) => {
   const participant = participantIds(body);
   let numbered = false;
 
-  const readParticipant = (l: Line): boolean => {
-    const m = l.text.match(PARTICIPANT_RE);
-    if (!m) {
+  const readParticipant = (statement: Line) => {
+    const match = statement.text.match(PARTICIPANT_RE);
+    if (!match) {
       return false;
     }
-    const [, kind, rawName, alias] = m;
+    const [, kind, rawName, alias] = match;
     let name = rawName;
     if (/@\{/.test(name)) {
-      ctx.warnOnce('ptype', l.line, 'participant types (@{ "type": … }) are skipped');
+      ctx.warnOnce('ptype', statement.line, 'participant types (@{ "type": … }) are skipped');
       name = name.replace(/@\{.*$/, '');
     }
     participant(name, alias !== undefined ? oneLine(alias) : name.trim(), kind === 'actor');
     return true;
   };
 
-  const readNote = (l: Line): boolean => {
-    const m = l.text.match(NOTE_RE);
-    if (!m) {
+  const readNote = (statement: Line) => {
+    const match = statement.text.match(NOTE_RE);
+    if (!match) {
       return false;
     }
-    const who = m[1].split(',').map((s) => participant(s));
-    body.push(`note ${who.join(', ')}: ${oneLine(m[2])}`);
+    const who = match[1].split(',').map((name) => participant(name));
+    body.push(`note ${who.join(', ')}: ${oneLine(match[2])}`);
     return true;
   };
 
-  const readBlock = (l: Line): boolean => {
-    const m = l.text.match(BLOCK_RE);
-    if (!m) {
+  const readBlock = (statement: Line) => {
+    const match = statement.text.match(BLOCK_RE);
+    if (!match) {
       return false;
     }
-    ctx.warnOnce('block', l.line, 'loop/alt/opt/par blocks become "--- … ---" dividers');
-    body.push(`--- ${[m[1], oneLine(m[2])].filter(Boolean).join(' ')} ---`);
+    ctx.warnOnce('block', statement.line, 'loop/alt/opt/par blocks become "--- … ---" dividers');
+    body.push(`--- ${[match[1], oneLine(match[2])].filter(Boolean).join(' ')} ---`);
     return true;
   };
 
-  const skipUnsupported = (l: Line): boolean => {
-    if (/^rect\b/.test(l.text)) {
-      ctx.warnOnce('rect', l.line, '"rect" highlight boxes are skipped');
+  const skipUnsupported = (statement: Line) => {
+    if (/^rect\b/.test(statement.text)) {
+      ctx.warnOnce('rect', statement.line, '"rect" highlight boxes are skipped');
       return true;
     }
-    const m = l.text.match(SEQUENCE_SKIPPED_RE);
-    if (!m) {
+    const match = statement.text.match(SEQUENCE_SKIPPED_RE);
+    if (!match) {
       return false;
     }
-    ctx.warnOnce(m[1], l.line, `"${m[1]}" is not supported and was skipped`);
+    ctx.warnOnce(match[1], statement.line, `"${match[1]}" is not supported and was skipped`);
     return true;
   };
 
-  const readMessage = (l: Line): boolean => {
-    const m = l.text.match(MSG_RE);
-    if (!m) {
+  const readMessage = (statement: Line) => {
+    const match = statement.text.match(MSG_RE);
+    if (!match) {
       return false;
     }
-    const [, from, arrow, activation, to, text] = m;
-    const yuhwaArrow = sequenceArrow(arrow, activation, ctx, l.line);
+    const [, from, arrow, activation, to, text] = match;
+    const yuhwaArrow = sequenceArrow(arrow, activation, ctx, statement.line);
     body.push(`${participant(from)} ${yuhwaArrow} ${participant(to)}: ${oneLine(text)}`);
     return true;
   };
 
-  readStatements(lines, ctx, state, (l) => {
-    if (l.text === 'autonumber' || l.text.startsWith('autonumber ')) {
+  readStatements(lines, ctx, state, (statement) => {
+    if (statement.text === 'autonumber' || statement.text.startsWith('autonumber ')) {
       numbered = true;
       return true;
     }
     return (
-      readParticipant(l) || readNote(l) || readBlock(l) || l.text === 'end' || skipUnsupported(l) || readMessage(l)
+      readParticipant(statement) ||
+      readNote(statement) ||
+      readBlock(statement) ||
+      statement.text === 'end' ||
+      skipUnsupported(statement) ||
+      readMessage(statement)
     );
   });
   return panel('sequence', panelId(state.title, 'seq'), state.title, numbered ? ['numbered'] : [], body);

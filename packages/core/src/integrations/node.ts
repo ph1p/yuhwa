@@ -37,8 +37,8 @@ const real = (path: string): string => {
 };
 
 const inside = (root: string, path: string) => {
-  const rel = relative(real(root), real(path));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  const relativePath = relative(real(root), real(path));
+  return relativePath === '' || (!relativePath.startsWith('..') && !isAbsolute(relativePath));
 };
 
 // markdown file -> the diagram files its blocks read, for dev servers without
@@ -55,15 +55,15 @@ export function trackPage(page: string, files: Iterable<string>): void {
     return;
   }
   pageFiles.set(resolvePath(page), set);
-  const added = [...set].filter((f) => !watched.has(f));
+  const added = [...set].filter((file) => !watched.has(file));
   if (!added.length) {
     return;
   }
-  for (const f of added) {
-    watched.add(f);
+  for (const file of added) {
+    watched.add(file);
   }
-  for (const t of trackers) {
-    t(added);
+  for (const tracker of trackers) {
+    tracker(added);
   }
 }
 
@@ -72,8 +72,8 @@ export function pagesUsing(file: string): string[] {
   if (!isYuhwaPath(file)) {
     return [];
   }
-  const abs = resolvePath(file);
-  return [...pageFiles].filter(([, files]) => files.has(abs)).map(([page]) => page);
+  const absolute = resolvePath(file);
+  return [...pageFiles].filter(([, files]) => files.has(absolute)).map(([page]) => page);
 }
 
 /** calls `fn` with every diagram file tracked so far, then with each newly tracked one, so a watcher can add them; returns the unsubscribe */
@@ -102,20 +102,20 @@ export function renderBlock(
   const disk = opts.resolve ?? diskResolve;
   // every diagram file the block asks for, found or not, so hosts can watch them
   const files = new Set<string>();
-  const read = (p: string) => {
-    if (isYuhwaPath(p)) {
-      files.add(resolvePath(p));
+  const read = (target: string) => {
+    if (isYuhwaPath(target)) {
+      files.add(resolvePath(target));
     }
-    return disk(p);
+    return disk(target);
   };
   const root = opts.root === undefined ? undefined : resolvePath(opts.root);
   const outside: string[] = [];
   const resolve = root
-    ? (p: string) => {
-        if (inside(root, resolvePath(p))) {
-          return read(p);
+    ? (target: string) => {
+        if (inside(root, resolvePath(target))) {
+          return read(target);
         }
-        outside.push(p);
+        outside.push(target);
         return undefined;
       }
     : read;
@@ -162,12 +162,12 @@ export function renderBlock(
       block,
     );
     return { ...figure, files: [...files] };
-  } catch (e) {
+  } catch (error) {
     // an import outside the root reads as "not found"; say why
     if (outside.length) {
-      (e as Error).message += `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}`;
+      (error as Error).message += `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}`;
     }
-    throw e;
+    throw error;
   }
 }
 

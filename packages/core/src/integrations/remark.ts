@@ -43,8 +43,8 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
             file: path,
             line: child.position?.start.line,
           });
-          for (const f of figure.files) {
-            files.add(f);
+          for (const diagramFile of figure.files) {
+            files.add(diagramFile);
           }
           rendered = true;
           node.children![i] = { ...mdastElement('yuhwa', figure.hast), position: child.position };

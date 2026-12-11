@@ -58,7 +58,7 @@ export function bodyText(text: string): string {
 
 // ---------------------------------------------------------------- output
 
-function cardLines(decl: Decl, indent: string): string[] {
+function cardLines(decl: Decl, indent: string) {
   const head = [decl.id, q(bodyText(decl.label))];
   if (decl.sub) {
     head.push(`[sub: ${q(decl.sub)}]`);
@@ -91,7 +91,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
   // ids: the first declaration of a name keeps it, later ones get _2, _3
   const used = new Set<string>();
   const byName = new Map<string, Decl>();
-  const uniqueId = (name: string): string => {
+  const uniqueId = (name: string) => {
     const base = toId(name);
     let id = base;
     for (let suffix = 2; used.has(id); suffix++) {
@@ -109,7 +109,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
 
   // extends/implements targets the input does not declare get a bare card
   const undeclared = new Map<string, string>();
-  const targetId = (name: string): string => {
+  const targetId = (name: string) => {
     const decl = byName.get(name);
     if (decl) {
       return decl.id;

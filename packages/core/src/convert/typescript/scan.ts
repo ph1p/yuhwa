@@ -101,7 +101,7 @@ class Lexer {
   }
 
   /** an expression may start here: `/` is a regex, `<` a JSX element */
-  private exprStart(): boolean {
+  private exprStart() {
     const previous = this.prev;
     if (!previous) {
       return true;
@@ -176,7 +176,7 @@ class Lexer {
     return tok;
   }
 
-  private quoted(quote: string): void {
+  private quoted(quote: string) {
     const { source } = this;
     this.pos++;
     while (this.pos < source.length && source[this.pos] !== quote && source[this.pos] !== '\n') {
@@ -185,7 +185,7 @@ class Lexer {
     this.pos++;
   }
 
-  private template(): void {
+  private template() {
     const { source } = this;
     this.pos++;
     while (this.pos < source.length && source[this.pos] !== '`') {
@@ -202,7 +202,7 @@ class Lexer {
   }
 
   /** lexes an embedded expression up to its closing `}` */
-  private untilBrace(): void {
+  private untilBrace() {
     const saved = this.prev;
     this.prev = undefined;
     let depth = 0;
@@ -216,7 +216,7 @@ class Lexer {
     this.prev = saved;
   }
 
-  private regex(): void {
+  private regex() {
     const { source } = this;
     let inClass = false;
     this.pos++;
@@ -240,7 +240,7 @@ class Lexer {
   }
 
   /** a JSX element from its `<`: tag, attributes, children and closing tag */
-  private element(): void {
+  private element() {
     const { source } = this;
     this.pos++;
     // the tag name and attributes
@@ -340,7 +340,7 @@ class Parser {
     this.tokens = new Lexer(file.text, /\.[jt]sx$/i.test(file.path)).all();
   }
 
-  run(): void {
+  run() {
     while (this.pos < this.tokens.length) {
       const start = this.pos;
       this.statement();
@@ -356,16 +356,16 @@ class Parser {
     return this.tokens[this.pos + offset];
   }
 
-  private is(text: string, offset = 0): boolean {
+  private is(text: string, offset = 0) {
     const tok = this.tokens[this.pos + offset];
     return !!tok && tok.text === text && tok.kind !== 'str';
   }
 
-  private fail(text: string, tok = this.tok()): void {
+  private fail(text: string, tok = this.tok()) {
     this.error ??= { pos: tok?.start ?? this.source.length, text };
   }
 
-  private slice(from: number, to: number): string {
+  private slice(from: number, to: number) {
     if (to <= from) {
       return '';
     }
@@ -373,12 +373,12 @@ class Parser {
   }
 
   /** can name a member: an identifier, string, number, `[computed]` or `#private` */
-  private nameStart(tok: Token | undefined): boolean {
+  private nameStart(tok: Token | undefined) {
     return !!tok && (tok.kind !== 'punct' || tok.text === '[' || tok.text === '*');
   }
 
   /** skips `(…)`, `[…]` or `{…}` from its opener */
-  private group(): void {
+  private group() {
     let depth = 0;
     while (this.pos < this.tokens.length) {
       const token = this.tok()!;
@@ -395,7 +395,7 @@ class Parser {
   }
 
   /** skips `<…>` type arguments or parameters */
-  private angles(): void {
+  private angles() {
     let depth = 0;
     while (this.pos < this.tokens.length) {
       const token = this.tok()!;
@@ -411,7 +411,7 @@ class Parser {
     }
   }
 
-  private decorators(): void {
+  private decorators() {
     while (this.is('@')) {
       this.pos++;
       while (this.tok()?.kind === 'id' || this.is('.')) {
@@ -427,7 +427,7 @@ class Parser {
    * A line break before the current token ends what came before. In a type
    * a trailing `>` closes type arguments, in an expression it is an operator.
    */
-  private lineEnds(type: boolean): boolean {
+  private lineEnds(type: boolean) {
     const tok = this.tok();
     const prev = this.tokens[this.pos - 1];
     if (!tok?.newlineBefore || !prev) {
@@ -457,7 +457,7 @@ class Parser {
    * line break that ends the line. Types count `<…>` as brackets, expressions
    * do not.
    */
-  private until(stops: string[], type: boolean): string {
+  private until(stops: string[], type: boolean) {
     const from = this.pos;
     let depth = 0;
     while (this.pos < this.tokens.length) {
@@ -488,7 +488,7 @@ class Parser {
     return this.slice(from, this.pos);
   }
 
-  private type(stops = [';', ',', '=']): string {
+  private type(stops = [';', ',', '=']) {
     const startToken = this.tok();
     const text = this.until(stops, true);
     if (!text) {
@@ -498,7 +498,7 @@ class Parser {
   }
 
   /** an annotation `: T`, or '' */
-  private annotation(stops?: string[]): string {
+  private annotation(stops?: string[]) {
     if (!this.is(':')) {
       return '';
     }
@@ -507,7 +507,7 @@ class Parser {
   }
 
   /** skips `= expression` */
-  private initializer(stops: string[]): string {
+  private initializer(stops: string[]) {
     if (!this.is('=')) {
       return '';
     }
@@ -521,7 +521,7 @@ class Parser {
   }
 
   /** a statement nothing here draws: up to `;`, or a line that starts a new one */
-  private skipStatement(): void {
+  private skipStatement() {
     let depth = 0;
     const from = this.pos;
     while (this.pos < this.tokens.length) {
@@ -551,7 +551,7 @@ class Parser {
 
   // ------------------------------------------------ statements
 
-  private statement(): void {
+  private statement() {
     this.decorators();
     const modifiers = new Set<string>();
     for (;;) {
@@ -634,7 +634,7 @@ class Parser {
   }
 
   /** `Base<T>, Other` after `extends` or `implements`: the names without type arguments */
-  private heritage(list: string[]): void {
+  private heritage(list: string[]) {
     do {
       this.pos++;
       const from = this.pos;
@@ -660,7 +660,7 @@ class Parser {
   }
 
   /** `{`, or a warning */
-  private open(): boolean {
+  private open() {
     if (this.is('{')) {
       this.pos++;
       return true;
@@ -671,7 +671,7 @@ class Parser {
   }
 
   /** runs `member` up to the closing `}` */
-  private body(member: () => void): void {
+  private body(member: () => void) {
     while (this.pos < this.tokens.length && !this.is('}')) {
       const start = this.pos;
       member();
@@ -687,7 +687,7 @@ class Parser {
     }
   }
 
-  private classDecl(name: string, modifiers: Set<string>): void {
+  private classDecl(name: string, modifiers: Set<string>) {
     if (name) {
       this.pos++;
     }
@@ -705,7 +705,7 @@ class Parser {
     }
   }
 
-  private interfaceDecl(name: string, modifiers: Set<string>): void {
+  private interfaceDecl(name: string, modifiers: Set<string>) {
     const decl = this.decl(name, modifiers, '«interface»');
     if (this.is('extends')) {
       this.heritage(decl.extends);
@@ -718,7 +718,7 @@ class Parser {
     this.decls.push(decl);
   }
 
-  private enumDecl(name: string, modifiers: Set<string>): void {
+  private enumDecl(name: string, modifiers: Set<string>) {
     const decl = this.decl(name, modifiers, '«enum»');
     if (!this.open()) {
       return;
@@ -737,7 +737,7 @@ class Parser {
   }
 
   /** `type X = { … }` is a card; any other alias is skipped */
-  private typeDecl(name: string, modifiers: Set<string>): void {
+  private typeDecl(name: string, modifiers: Set<string>) {
     const decl = this.decl(name, modifiers, '«type»');
     if (!this.is('=')) {
       this.fail("'=' expected");
@@ -762,7 +762,7 @@ class Parser {
   }
 
   /** at `{`: a mapped type `{ -readonly [K in T]-?: … }`, no object type */
-  private mapped(): boolean {
+  private mapped() {
     let offset = 1;
     if (this.is('+', offset) || this.is('-', offset)) {
       offset++;
@@ -776,7 +776,7 @@ class Parser {
   // ------------------------------------------------ members
 
   /** a member's name: identifier, string, number, `#private` or `[computed]` */
-  private memberName(): string {
+  private memberName() {
     if (this.is('[')) {
       const from = this.pos;
       this.group();
@@ -792,7 +792,7 @@ class Parser {
   }
 
   /** `?` (optional) or `!` (definite) after a name; true for `?` */
-  private postfix(): boolean {
+  private postfix() {
     if (this.is('?') || this.is('!')) {
       return this.tokens[this.pos++].text === '?';
     }
@@ -800,7 +800,7 @@ class Parser {
   }
 
   /** the end of a member: `;` or `,`, else a line break */
-  private memberEnd(): void {
+  private memberEnd() {
     if (this.is(';') || this.is(',')) {
       this.pos++;
     }
@@ -850,7 +850,7 @@ class Parser {
     return parsed;
   }
 
-  private paramList(params: Param[]): string {
+  private paramList(params: Param[]) {
     const list = params.map(
       (param) =>
         `${param.rest ? '...' : ''}${param.name}${param.optional ? '?' : ''}${param.type ? `: ${short(param.type)}` : ''}`,
@@ -869,7 +869,7 @@ class Parser {
     return { params, returnType };
   }
 
-  private property(decl: Decl, modifiers: string[], name: string, optional: boolean, type: string): void {
+  private property(decl: Decl, modifiers: string[], name: string, optional: boolean, type: string) {
     decl.attrs.push(`${prefix(modifiers, name)}${name}${optional ? '?' : ''}${type ? ': ' + short(type) : ''}`);
     if (type) {
       decl.refs.push({ field: name, type, many: MANY_RE.test(type) });
@@ -882,14 +882,14 @@ class Parser {
     name: string,
     optional: boolean,
     signature: { params: Param[]; returnType: string },
-  ): void {
+  ) {
     const returnType = signature.returnType ? `: ${short(signature.returnType)}` : '';
     decl.methods.push(
       `${prefix(modifiers, name)}${name}${optional ? '?' : ''}${this.paramList(signature.params)}${returnType}`,
     );
   }
 
-  private classMember(decl: Decl, seen: Set<string>): void {
+  private classMember(decl: Decl, seen: Set<string>) {
     if (this.is(';')) {
       this.pos++;
       return;
@@ -957,7 +957,7 @@ class Parser {
   }
 
   /** a member of an interface or object type */
-  private typeMember(decl: Decl, seen: Set<string>): void {
+  private typeMember(decl: Decl, seen: Set<string>) {
     if (this.is(';') || this.is(',')) {
       this.pos++;
       return;
@@ -1010,7 +1010,7 @@ class Parser {
 }
 
 /** `+`, `-` or `#`, then `static ` and `abstract ` */
-function prefix(modifiers: string[], name: string): string {
+function prefix(modifiers: string[], name: string) {
   const visibility =
     modifiers.includes('private') || name.startsWith('#') ? '-' : modifiers.includes('protected') ? '#' : '+';
   return (

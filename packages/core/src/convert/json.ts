@@ -52,82 +52,81 @@ const ARROWS = new Set(['->', '-->', '..>', '=>', '<->', '<-->', '<..>', '<=>', 
 const ID_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*$/u;
 const CLASS_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u;
 const KEY_RE = /^[\p{L}_][\p{L}\p{N}_-]*$/u;
-const q = quote;
 
 // keys and class names go into the source as they are: anything that is not a
 // plain name could end the statement and start another, so it is reported instead
-function props(bag: PropBag, skip: string[], errors: string[]): string {
-  const p: Record<string, string> = {};
-  for (const [k, v] of Object.entries(bag)) {
-    if (skip.includes(k) || v === undefined || v === null) {
+function props(bag: PropBag, skip: string[], errors: string[]) {
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(bag)) {
+    if (skip.includes(key) || value === undefined || value === null) {
       continue;
     }
-    if (!KEY_RE.test(k)) {
-      errors.push(`prop name ${JSON.stringify(k)} must use only letters, digits, "_" and "-"`);
+    if (!KEY_RE.test(key)) {
+      errors.push(`prop name ${JSON.stringify(key)} must use only letters, digits, "_" and "-"`);
       continue;
     }
-    p[k] = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    values[key] = typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
-  const s = serializeProps(p);
-  return s ? ` [${s}]` : '';
+  const serialized = serializeProps(values);
+  return serialized ? ` [${serialized}]` : '';
 }
 
-const isObj = (v: unknown): v is PropBag => !!v && typeof v === 'object' && !Array.isArray(v);
-const classes = (c: unknown, errors: string[]) =>
-  (Array.isArray(c) ? c : c ? [c] : [])
+const isObj = (value: unknown): value is PropBag => !!value && typeof value === 'object' && !Array.isArray(value);
+const classes = (value: unknown, errors: string[]) =>
+  (Array.isArray(value) ? value : value ? [value] : [])
     .filter(
-      (x) =>
-        (typeof x === 'string' && CLASS_RE.test(x)) ||
-        (errors.push(`class name ${JSON.stringify(x)} is not a valid name`), false),
+      (name) =>
+        (typeof name === 'string' && CLASS_RE.test(name)) ||
+        (errors.push(`class name ${JSON.stringify(name)} is not a valid name`), false),
     )
-    .map((x) => ` .${x}`)
+    .map((name) => ` .${name}`)
     .join('');
-const list = (v: string | string[]) => (Array.isArray(v) ? v : [v]);
+const list = (value: string | string[]) => (Array.isArray(value) ? value : [value]);
 
 export function fromJSON(input: DiagramJSON | string): JsonResult {
   const errors: string[] = [];
-  let j: DiagramJSON;
+  let json: DiagramJSON;
   try {
-    j = typeof input === 'string' ? JSON.parse(input) : input;
-  } catch (e) {
-    return { source: '', errors: [`Invalid JSON: ${(e as Error).message}`] };
+    json = typeof input === 'string' ? JSON.parse(input) : input;
+  } catch (error) {
+    return { source: '', errors: [`Invalid JSON: ${(error as Error).message}`] };
   }
-  if (!j || typeof j !== 'object' || Array.isArray(j)) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) {
     return { source: '', errors: ['JSON diagram must be an object'] };
   }
 
-  /** `j[key]` when it is an array of objects; anything else is reported and skipped */
+  /** `json[key]` when it is an array of objects; anything else is reported and skipped */
   const items = <T>(key: 'groups' | 'nodes' | 'edges'): T[] => {
-    const v: unknown = j[key];
-    if (v === undefined || v === null) {
+    const value: unknown = json[key];
+    if (value === undefined || value === null) {
       return [];
     }
-    if (!Array.isArray(v)) {
+    if (!Array.isArray(value)) {
       return (errors.push(`"${key}" must be an array`), []);
     }
-    return v.filter((x, i) => isObj(x) || (errors.push(`${key}[${i}] must be an object`), false));
+    return value.filter((item, i) => isObj(item) || (errors.push(`${key}[${i}] must be an object`), false));
   };
   const bag = (key: 'settings' | 'classes'): PropBag => {
-    const v: unknown = j[key];
-    if (v === undefined || v === null || isObj(v)) {
-      return v ?? {};
+    const value: unknown = json[key];
+    if (value === undefined || value === null || isObj(value)) {
+      return value ?? {};
     }
     errors.push(`"${key}" must be an object`);
     return {};
   };
 
   const out: string[] = [];
-  const settings: Record<string, unknown> = { ...bag('settings') };
-  for (const k of ['title', 'direction', 'theme'] as const) {
-    if (j[k] !== undefined) {
-      settings[k] = j[k];
+  const settings = { ...bag('settings') };
+  for (const key of ['title', 'direction', 'theme'] as const) {
+    if (json[key] !== undefined) {
+      settings[key] = json[key];
     }
   }
-  for (const [k, v] of Object.entries(settings)) {
-    if (!KEY_RE.test(k)) {
-      errors.push(`setting name ${JSON.stringify(k)} must use only letters, digits, "_" and "-"`);
+  for (const [key, value] of Object.entries(settings)) {
+    if (!KEY_RE.test(key)) {
+      errors.push(`setting name ${JSON.stringify(key)} must use only letters, digits, "_" and "-"`);
     } else {
-      out.push(`${k}: ${/[\n\r"'{}]|\s\/\/|^\s|\s$/.test(String(v)) ? q(String(v)) : String(v)}`);
+      out.push(`${key}: ${/[\n\r"'{}]|\s\/\/|^\s|\s$/.test(String(value)) ? quote(String(value)) : String(value)}`);
     }
   }
   if (out.length) {
@@ -135,11 +134,11 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
   }
 
   const classDefs = Object.entries(bag('classes'));
-  for (const [name, p] of classDefs) {
+  for (const [name, classProps] of classDefs) {
     if (!CLASS_RE.test(name)) {
       errors.push(`class name ${JSON.stringify(name)} is not a valid name`);
-    } else if (isObj(p)) {
-      out.push(`.${name}${props(p, [], errors)}`);
+    } else if (isObj(classProps)) {
+      out.push(`.${name}${props(classProps, [], errors)}`);
     } else {
       errors.push(`class "${name}" must be an object of props`);
     }
@@ -156,48 +155,52 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     return false;
   };
 
-  const nodeLine = (n: NonNullable<DiagramJSON['nodes']>[number], pad: string) => {
-    const head = `${n.id}${n.label !== undefined ? ' ' + q(String(n.label)) : ''}${classes(n.class, errors)}${props(n, ['id', 'label', 'group', 'class', 'body'], errors)}`;
-    const body = n.body === undefined ? [] : Array.isArray(n.body) ? n.body.map(String) : String(n.body).split('\n');
-    if (!body.length) {
-      return pad + head;
-    }
-    if (body.some((l) => l.trim() === '}')) {
-      errors.push(`node "${n.id}" body must not contain a line that is only "}"`);
-    }
-    return [`${pad}${head} {`, ...body.filter((l) => l.trim() !== '}').map((l) => `${pad}  ${l}`), `${pad}}`].join(
-      '\n',
-    );
-  };
-
   type Group = NonNullable<DiagramJSON['groups']>[number];
   type Node = NonNullable<DiagramJSON['nodes']>[number];
   type Edge = NonNullable<DiagramJSON['edges']>[number];
-  const groups = items<Group>('groups').filter((g) => checkId(g.id, 'group'));
-  const groupIds = new Set(groups.map((g) => g.id));
-  const nodes = items<Node>('nodes').filter((n) => checkId(n.id, 'node'));
-  for (const n of nodes) {
-    if (n.group && !groupIds.has(n.group) && checkId(n.group, 'group')) {
-      (groups.push({ id: n.group }), groupIds.add(n.group));
+
+  const nodeLine = (node: Node, pad: string) => {
+    const head = `${node.id}${node.label !== undefined ? ' ' + quote(String(node.label)) : ''}${classes(node.class, errors)}${props(node, ['id', 'label', 'group', 'class', 'body'], errors)}`;
+    const body =
+      node.body === undefined ? [] : Array.isArray(node.body) ? node.body.map(String) : String(node.body).split('\n');
+    if (!body.length) {
+      return pad + head;
+    }
+    if (body.some((line) => line.trim() === '}')) {
+      errors.push(`node "${node.id}" body must not contain a line that is only "}"`);
+    }
+    return [
+      `${pad}${head} {`,
+      ...body.filter((line) => line.trim() !== '}').map((line) => `${pad}  ${line}`),
+      `${pad}}`,
+    ].join('\n');
+  };
+
+  const groups = items<Group>('groups').filter((group) => checkId(group.id, 'group'));
+  const groupIds = new Set(groups.map((group) => group.id));
+  const nodes = items<Node>('nodes').filter((node) => checkId(node.id, 'node'));
+  for (const node of nodes) {
+    if (node.group && !groupIds.has(node.group) && checkId(node.group, 'group')) {
+      (groups.push({ id: node.group }), groupIds.add(node.group));
     }
   }
 
-  const emitGroup = (gid: string | undefined, depth: number) => {
+  const emitGroup = (groupId: string | undefined, depth: number) => {
     const pad = '  '.repeat(depth);
-    for (const n of nodes.filter((x) => (x.group || undefined) === gid)) {
-      out.push(nodeLine(n, pad));
+    for (const node of nodes.filter((candidate) => (candidate.group || undefined) === groupId)) {
+      out.push(nodeLine(node, pad));
     }
-    for (const g of groups.filter((x) => (x.parent || undefined) === gid)) {
+    for (const group of groups.filter((candidate) => (candidate.parent || undefined) === groupId)) {
       out.push(
-        `${pad}group ${g.id}${g.label !== undefined ? ' ' + q(String(g.label)) : ''}${classes(g.class, errors)}${props(g, ['id', 'label', 'parent', 'class'], errors)} {`,
+        `${pad}group ${group.id}${group.label !== undefined ? ' ' + quote(String(group.label)) : ''}${classes(group.class, errors)}${props(group, ['id', 'label', 'parent', 'class'], errors)} {`,
       );
-      emitGroup(g.id, depth + 1);
+      emitGroup(group.id, depth + 1);
       out.push(`${pad}}`);
     }
   };
-  for (const g of groups) {
-    if (g.parent && !groupIds.has(g.parent)) {
-      errors.push(`group "${g.id}" has unknown parent "${g.parent}"`);
+  for (const group of groups) {
+    if (group.parent && !groupIds.has(group.parent)) {
+      errors.push(`group "${group.id}" has unknown parent "${group.parent}"`);
     }
   }
   emitGroup(undefined, 0);
@@ -205,21 +208,21 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     out.push('');
   }
 
-  for (const e of items<Edge>('edges')) {
-    if (e.from === undefined || e.to === undefined) {
-      errors.push(`edge ${JSON.stringify(e)} needs "from" and "to"`);
+  for (const edge of items<Edge>('edges')) {
+    if (edge.from === undefined || edge.to === undefined) {
+      errors.push(`edge ${JSON.stringify(edge)} needs "from" and "to"`);
       continue;
     }
-    const from = list(e.from).filter((x) => checkId(x, 'edge.from'));
-    const to = list(e.to).filter((x) => checkId(x, 'edge.to'));
+    const from = list(edge.from).filter((id) => checkId(id, 'edge.from'));
+    const to = list(edge.to).filter((id) => checkId(id, 'edge.to'));
     if (!from.length || !to.length) {
       continue;
     }
-    const arrow = e.arrow ?? '->';
+    const arrow = edge.arrow ?? '->';
     if (!ARROWS.has(arrow)) {
       errors.push(`edge arrow "${arrow}" must be one of ${[...ARROWS].join(' ')}`);
     }
-    const tail = `${e.label !== undefined ? ' ' + q(String(e.label)) : ''}${classes(e.class, errors)}${props(e, ['from', 'to', 'label', 'arrow', 'class'], errors)}`;
+    const tail = `${edge.label !== undefined ? ' ' + quote(String(edge.label)) : ''}${classes(edge.class, errors)}${props(edge, ['from', 'to', 'label', 'arrow', 'class'], errors)}`;
     out.push(`${from.join(', ')} ${ARROWS.has(arrow) ? arrow : '->'} ${to.join(', ')}${tail ? ':' + tail : ''}`);
   }
   return { source: out.join('\n').replace(/\n+$/, '') + '\n', errors };
