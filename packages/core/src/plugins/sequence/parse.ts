@@ -62,16 +62,13 @@ export const LINES: {
 /** any key of LINES, longest first */
 const ARROW = Object.keys(LINES)
   .sort((a, b) => b.length - a.length)
-  .map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .map((arrow) => arrow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   .join('|');
 export const MSG_RE: RegExp = new RegExp(String.raw`^(${ID})\s*(${ARROW})\s*(${ID})\s*(?::\s*(.*))?$`, 'u');
 /** `a -> b [red]: hi`: props before the colon, which messages do not take */
-const MSG_PROPS_RE: RegExp = new RegExp(
-  String.raw`^(${ID}\s*(?:${ARROW})\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`,
-  'u',
-);
+const MSG_PROPS_RE = new RegExp(String.raw`^(${ID}\s*(?:${ARROW})\s*${ID})\s*\[([^\]]*)\]\s*(?::\s*(.*))?$`, 'u');
 /** one entry of `participant a "A" [red], b "B"` */
-const ITEM: string = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
+const ITEM = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
 /** `participant a "A"` declares one; `participant a, b, c` lists several and fixes the order */
 export const PART_RE: RegExp = new RegExp(String.raw`^(participant|actor)\s+(${ITEM}(?:\s*,\s*${ITEM})*)$`, 'u');
 export const ITEM_RE: RegExp = new RegExp(String.raw`(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?`, 'gu');
@@ -83,9 +80,9 @@ export const DIV_RE: RegExp = /^-{3,}\s*(.*?)\s*(?:-{3,})?$/;
  * stroke-width: 2, dotted, head: open]`. A bracket with any other key stays text.
  */
 const TAIL_KEYS = ['color', 'stroke-width', 'style', 'dashed', 'dotted', 'thick', 'head'];
-const isTail = (p: Props): boolean => {
-  const keys = Object.keys(p);
-  return keys.length > 0 && keys.every((k) => TAIL_KEYS.includes(k)) && (!p.color || isColor(p.color));
+const isTail = (props: Props) => {
+  const keys = Object.keys(props);
+  return keys.length > 0 && keys.every((key) => TAIL_KEYS.includes(key)) && (!props.color || isColor(props.color));
 };
 export const splitTail = (text: string): [string, Props] => splitTrailingProps(text, isTail);
 
@@ -94,63 +91,66 @@ export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg:
   const steps: Step[] = [];
   let i = 0;
   const part = (id: string) => {
-    let p = parts.find((x) => x.id === id);
-    if (!p) {
-      parts.push((p = { id, key: id, label: id, actor: false, first: i }));
+    let found = parts.find((existing) => existing.id === id);
+    if (!found) {
+      parts.push((found = { id, key: id, label: id, actor: false, first: i }));
     }
-    return p;
+    return found;
   };
-  let n = 0;
+  let msgCount = 0;
   body.forEach((raw, at) => {
     i = at;
     const line = raw.trim();
     if (!line) {
       return;
     }
-    let m: RegExpMatchArray | null;
-    if ((m = line.match(PART_RE))) {
-      const items = [...m[2].matchAll(ITEM_RE)];
+    let match: RegExpMatchArray | null;
+    if ((match = line.match(PART_RE))) {
+      const items = [...match[2].matchAll(ITEM_RE)];
       for (const [, id, label, props] of items) {
-        const p = part(id);
-        p.actor = m[1] === 'actor';
+        const participant = part(id);
+        participant.actor = match[1] === 'actor';
         if (items.length === 1) {
-          p.decl = i;
+          participant.decl = i;
         } else {
-          p.list ??= i;
+          participant.list ??= i;
         }
         if (label !== undefined) {
-          p.label = label;
+          participant.label = label;
         }
         const color = props && parseProps(props).color;
         if (color) {
-          p.tone = color;
+          participant.tone = color;
         }
       }
-    } else if ((m = line.match(NOTE_RE))) {
-      const over = m[1].split(',').map((s) => s.trim());
+    } else if ((match = line.match(NOTE_RE))) {
+      const over = match[1].split(',').map((id) => id.trim());
       over.forEach(part);
-      const [text, p] = splitTail(m[2]);
-      steps.push({ kind: 'note', over, text, tone: p.color, at: i });
-    } else if ((m = line.match(MSG_RE))) {
-      part(m[1]);
-      part(m[3]);
-      const [text, props] = splitTail(m[4] ?? '');
+      const [text, noteProps] = splitTail(match[2]);
+      steps.push({ kind: 'note', over, text, tone: noteProps.color, at: i });
+    } else if ((match = line.match(MSG_RE))) {
+      part(match[1]);
+      part(match[3]);
+      const [text, props] = splitTail(match[4] ?? '');
       const { color: tone, ...rest } = props;
       steps.push({
         kind: 'msg',
-        from: m[1],
-        to: m[3],
+        from: match[1],
+        to: match[3],
         text: text.trim().replace(/^"(.*)"$/, '$1'),
-        line: LINES[m[2] as keyof typeof LINES],
-        n: ++n,
+        line: LINES[match[2] as keyof typeof LINES],
+        n: ++msgCount,
         tone,
         props: rest,
         at: i,
       });
-    } else if ((m = line.match(DIV_RE))) {
-      steps.push({ kind: 'divider', text: m[1], at: i });
-    } else if ((m = line.match(MSG_PROPS_RE))) {
-      warn(i, `sequence: props go at the end of a message: "${m[1]}${m[3] ? `: ${m[3]}` : ''} [${m[2]}]"`);
+    } else if ((match = line.match(DIV_RE))) {
+      steps.push({ kind: 'divider', text: match[1], at: i });
+    } else if ((match = line.match(MSG_PROPS_RE))) {
+      warn(
+        i,
+        `sequence: props go at the end of a message: "${match[1]}${match[3] ? `: ${match[3]}` : ''} [${match[2]}]"`,
+      );
     } else {
       warn(
         i,
@@ -159,25 +159,25 @@ export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg:
     }
   });
   // participants and rows share the part namespace: a participant named like a row gets a prefix
-  const taken = new Set(parts.map((p) => p.id));
-  for (const p of parts) {
-    if (!ROW_ID.test(p.id)) {
+  const taken = new Set(parts.map((participant) => participant.id));
+  for (const participant of parts) {
+    if (!ROW_ID.test(participant.id)) {
       continue;
     }
-    let key = `p-${p.id}`;
+    let key = `p-${participant.id}`;
     while (taken.has(key)) {
       key = `p-${key}`;
     }
     taken.add(key);
-    p.key = key;
+    participant.key = key;
   }
   return { parts, steps };
 }
 
 /** part names of the rows: `m<n>` for message n, `note<n>`, `d<n>` for dividers */
-export function stepParts(s: Seq): string[] {
+export function stepParts(seq: Seq): string[] {
   const count = { note: 0, divider: 0 };
-  return s.steps.map((st) =>
-    st.kind === 'msg' ? `m${st.n}` : st.kind === 'note' ? `note${++count.note}` : `d${++count.divider}`,
+  return seq.steps.map((step) =>
+    step.kind === 'msg' ? `m${step.n}` : step.kind === 'note' ? `note${++count.note}` : `d${++count.divider}`,
   );
 }
