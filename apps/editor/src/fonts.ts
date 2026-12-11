@@ -24,7 +24,7 @@ export const FONT_SUGGESTIONS: string[] = [
   'Fira Code',
 ];
 
-let ctx: CanvasRenderingContext2D | null | undefined;
+let measureContext: CanvasRenderingContext2D | null | undefined;
 // probes run on every inspector rebuild: keep the answers until a web font loads
 const probed = new Map<string, boolean>();
 globalThis.document?.fonts?.addEventListener('loadingdone', () => probed.clear());
@@ -33,21 +33,21 @@ export function available(family: string): boolean {
   if (isGenericFont(family)) {
     return true;
   }
-  ctx ??= document.createElement('canvas').getContext('2d');
-  if (!ctx) {
+  measureContext ??= document.createElement('canvas').getContext('2d');
+  if (!measureContext) {
     return true;
   }
   const known = probed.get(family);
   if (known !== undefined) {
     return known;
   }
-  const c = ctx;
-  const width = (font: string) => ((c.font = `72px ${font}`), c.measureText('mmmwwwiiilllQ@&10').width);
+  const context = measureContext;
+  const width = (font: string) => ((context.font = `72px ${font}`), context.measureText('mmmwwwiiilllQ@&10').width);
   const quoted = JSON.stringify(family);
   // a missing font falls through to the base, so every width stays the same
-  const has = ['monospace', 'serif', 'sans-serif'].some((base) => width(`${quoted}, ${base}`) !== width(base));
-  probed.set(family, has);
-  return has;
+  const drawable = ['monospace', 'serif', 'sans-serif'].some((base) => width(`${quoted}, ${base}`) !== width(base));
+  probed.set(family, drawable);
+  return drawable;
 }
 
 /** the first family of the stack the browser can draw, and the ones it skipped */
@@ -55,14 +55,13 @@ export function shownFont(
   stack: string,
   has: (family: string) => boolean = available,
 ): { shown: string; missing: string[] } {
-  const list = fontFamilies(stack);
   const missing: string[] = [];
-  for (const f of list) {
-    if (has(f)) {
-      const generic = f === 'system-ui' ? 'the system font' : `the system ${f.replace(/^ui-/, '')} font`;
-      return { shown: isGenericFont(f) ? generic : f, missing };
+  for (const family of fontFamilies(stack)) {
+    if (has(family)) {
+      const generic = family === 'system-ui' ? 'the system font' : `the system ${family.replace(/^ui-/, '')} font`;
+      return { shown: isGenericFont(family) ? generic : family, missing };
     }
-    missing.push(f);
+    missing.push(family);
   }
   return { shown: 'the browser default', missing };
 }

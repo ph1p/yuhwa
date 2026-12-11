@@ -29,7 +29,7 @@ export function yuhwaFence(md: MarkdownRenderer, base: string): void {
     }
 
     const where = `${env.relativePath ?? 'docs'}:${(token.map?.[0] ?? 0) + 1}`;
-    const zoomFlag = flags.find((f) => f === 'zoom' || f.startsWith('zoom='));
+    const zoomFlag = flags.find((flag) => flag === 'zoom' || flag.startsWith('zoom='));
     const zoom = zoomFlag === undefined ? undefined : zoomFlag.slice(5);
     // `includes` makes VitePress watch the imported files and re-render the page when one changes
     return yuhwaFigure(token.content, base, {
@@ -42,8 +42,8 @@ export function yuhwaFence(md: MarkdownRenderer, base: string): void {
   };
 }
 
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
 
 /**
  * Render yuhwa source to the docs figure: light + dark <img>, an "Edit" link
@@ -58,12 +58,12 @@ export function yuhwaFigure(
   // imports resolve against the markdown file at build time
   const io = {
     file: opts.file,
-    resolve: (p: string) => {
-      if (isYuhwaPath(p)) {
-        opts.includes?.push(p);
+    resolve: (path: string) => {
+      if (isYuhwaPath(path)) {
+        opts.includes?.push(path);
       }
       try {
-        return readFileSync(p, 'utf8');
+        return readFileSync(path, 'utf8');
       } catch {
         return undefined;
       }
@@ -71,10 +71,10 @@ export function yuhwaFigure(
   };
   // no theme draws auto: paper here, midnight in the dark image
   const { light, dark } = renderSides(source, io);
-  const errors = light.diagnostics.filter((d) => d.severity === 'error');
+  const errors = light.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
   if (errors.length) {
     throw new Error(
-      `yuhwa block at ${opts.where ?? 'docs'}:\n${errors.map((d) => `  line ${d.line}: ${d.message}`).join('\n')}`,
+      `yuhwa block at ${opts.where ?? 'docs'}:\n${errors.map((diagnostic) => `  line ${diagnostic.line}: ${diagnostic.message}`).join('\n')}`,
     );
   }
   const alt = escapeHtml(light.diagram.settings.title ?? 'yuhwa diagram');

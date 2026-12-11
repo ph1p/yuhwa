@@ -7,8 +7,11 @@ import { drawOverlay } from './overlay.ts';
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 const fitScale = () => {
-  const B = S.L.bounds;
-  return Math.min(1.5, Math.max(0.2, Math.min((stage.clientWidth - 48) / B.w, (stage.clientHeight - 48) / B.h)));
+  const bounds = S.L.bounds;
+  return Math.min(
+    1.5,
+    Math.max(0.2, Math.min((stage.clientWidth - 48) / bounds.w, (stage.clientHeight - 48) / bounds.h)),
+  );
 };
 
 export function startDragViewport(svg: SVGSVGElement): DragViewport {
@@ -70,33 +73,33 @@ export function sizeDragSvg(svg: SVGSVGElement, viewport: DragViewport, scroll: 
 
 /** The SVG's on-screen size when the canvas is idle. */
 export function sizeSvg(svg: SVGSVGElement): void {
-  const B = S.L.bounds;
+  const bounds = S.L.bounds;
   const scale = S.zoom || fitScale();
-  svg.setAttribute('width', String(Math.round(B.w * scale)));
-  svg.setAttribute('height', String(Math.round(B.h * scale)));
+  svg.setAttribute('width', String(Math.round(bounds.w * scale)));
+  svg.setAttribute('height', String(Math.round(bounds.h * scale)));
   zoomFit.textContent = `${Math.round(scale * 100)}%`;
   zoomFit.title = S.zoom ? 'Fit to view (⌘0)' : 'Fitted to view';
 }
 
 /**
- * Zoom to `z` (0 = fit) keeping the diagram point under `at` (a pointer, or the
+ * Zoom to `zoom` (0 = fit) keeping the diagram point under `at` (a pointer, or the
  * stage's centre) where it is. Only resizes the svg: no re-layout per wheel tick.
  */
-export function setZoom(z: number, at?: { clientX: number; clientY: number }): void {
+export function setZoom(zoom: number, at?: { clientX: number; clientY: number }): void {
   const svg = svgEl();
   if (!svg || S.drag) {
     return;
   }
-  const next = z ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) : 0;
+  const next = zoom ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) : 0;
   if (next === S.zoom) {
     return;
   }
-  const sr = stage.getBoundingClientRect();
-  const ax = at?.clientX ?? sr.left + sr.width / 2;
-  const ay = at?.clientY ?? sr.top + sr.height / 2;
-  const r = svg.getBoundingClientRect();
-  const fx = (ax - r.left) / r.width;
-  const fy = (ay - r.top) / r.height;
+  const stageRect = stage.getBoundingClientRect();
+  const anchorX = at?.clientX ?? stageRect.left + stageRect.width / 2;
+  const anchorY = at?.clientY ?? stageRect.top + stageRect.height / 2;
+  const before = svg.getBoundingClientRect();
+  const fractionX = (anchorX - before.left) / before.width;
+  const fractionY = (anchorY - before.top) / before.height;
   S.zoom = next;
   sizeSvg(svg);
   svg.querySelector(':scope > .overlay')?.remove();
@@ -104,20 +107,20 @@ export function setZoom(z: number, at?: { clientX: number; clientY: number }): v
   if (!S.zoom) {
     return;
   }
-  const r2 = svg.getBoundingClientRect();
-  stage.scrollLeft += r2.left + fx * r2.width - ax;
-  stage.scrollTop += r2.top + fy * r2.height - ay;
+  const after = svg.getBoundingClientRect();
+  stage.scrollLeft += after.left + fractionX * after.width - anchorX;
+  stage.scrollTop += after.top + fractionY * after.height - anchorY;
 }
 
-export function exists(s: NonNullable<Sel>): boolean {
-  if (s.kind === 'node') {
-    return S.L.nodes.has(s.id);
+export function exists(selection: NonNullable<Sel>): boolean {
+  if (selection.kind === 'node') {
+    return S.L.nodes.has(selection.id);
   }
-  if (s.kind === 'group') {
-    return S.L.groups.some((g) => g.id === s.id);
+  if (selection.kind === 'group') {
+    return S.L.groups.some((group) => group.id === selection.id);
   }
-  if (s.kind === 'panel') {
-    return !!laidPanel(s);
+  if (selection.kind === 'panel') {
+    return !!laidPanel(selection);
   }
-  return S.L.edges.some((e) => e.key === s.id);
+  return S.L.edges.some((edge) => edge.key === selection.id);
 }

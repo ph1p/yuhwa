@@ -74,18 +74,18 @@ const viewer: Record<string, () => string | Buffer> = {
 };
 // the latest released version, read at build time: the package.json version that the release commits back,
 // or the newest v* tag when that is ahead (a checkout that has the tag but not yet the release commit)
-const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number);
+const semver = (tag: string) => tag.split(/[.-]/).slice(0, 3).map(Number);
 const newer = (a: string, b: string) => {
-  const [x, y] = [semver(a), semver(b)];
-  const i = x.findIndex((n, k) => n !== y[k]);
-  return i >= 0 && x[i] > y[i];
+  const [first, second] = [semver(a), semver(b)];
+  const index = first.findIndex((part, position) => part !== second[position]);
+  return index >= 0 && first[index] > second[index];
 };
 const latestVersion = () => {
   const pkg: string = nodeRequire('yuhwa/package.json').version;
   try {
     const tag = execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' })
       .split('\n')
-      .find((t) => /^v\d+\.\d+\.\d+$/.test(t))
+      .find((name) => /^v\d+\.\d+\.\d+$/.test(name))
       ?.slice(1);
     return tag && newer(tag, pkg) ? tag : pkg;
   } catch {
@@ -180,13 +180,14 @@ export default defineConfig({
     config: (md) => {
       yuhwaFence(md, base);
       // links with a target bypass the router, so they need the base themselves
-      const open = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.renderToken(t, i, o));
-      md.renderer.rules.link_open = (t, i, o, e, self) => {
-        const href = t[i].attrGet('href');
-        if (t[i].attrGet('target') && href?.startsWith('/') && !href.startsWith(base)) {
-          t[i].attrSet('href', base + href.slice(1));
+      const open =
+        md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
+      md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+        const href = tokens[idx].attrGet('href');
+        if (tokens[idx].attrGet('target') && href?.startsWith('/') && !href.startsWith(base)) {
+          tokens[idx].attrSet('href', base + href.slice(1));
         }
-        return open(t, i, o, e, self);
+        return open(tokens, idx, options, env, self);
       };
     },
   },

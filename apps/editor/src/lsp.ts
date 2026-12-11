@@ -25,7 +25,7 @@ export interface LspHost {
   commit(next: string): void;
   /** switch to another file */
   open(name: string): void | false;
-  status(msg: string): void;
+  status(message: string): void;
   /** diagnostics for `file` changed */
   onDiagnostics(file: string): void;
 }
@@ -35,9 +35,9 @@ export interface Lsp {
   sync(): void;
   diagnostics(file: string): Diagnostic[];
   /** apply the first quick fix for a diagnostic of the open file; false when there is none */
-  fix(d: Diagnostic): Promise<boolean>;
+  fix(diagnostic: Diagnostic): Promise<boolean>;
   /** select a range of the open file and scroll it into view */
-  reveal(r: Range): void;
+  reveal(range: Range): void;
   /** shade 0-based lines `[from, to]` (null clears); `scroll` brings them into view */
   mark(lines: [number, number] | null, scroll?: boolean): void;
 }
@@ -45,16 +45,16 @@ export interface Lsp {
 const toUri = (name: string) => 'file:///' + name.split('/').map(encodeURIComponent).join('/');
 const toName = (uri: string) => decodeURIComponent(new URL(uri).pathname).slice(1);
 
-function offsetAt(text: string, p: Position): number {
-  let off = 0;
-  for (let l = 0; l < p.line; l++) {
-    const nl = text.indexOf('\n', off);
-    if (nl < 0) {
+function offsetAt(text: string, position: Position): number {
+  let offset = 0;
+  for (let line = 0; line < position.line; line++) {
+    const newline = text.indexOf('\n', offset);
+    if (newline < 0) {
       return text.length;
     }
-    off = nl + 1;
+    offset = newline + 1;
   }
-  return Math.min(off + p.character, text.length);
+  return Math.min(offset + position.character, text.length);
 }
 
 function positionAt(text: string, offset: number): Position {
@@ -65,19 +65,19 @@ function positionAt(text: string, offset: number): Position {
 
 function applyEdits(text: string, edits: TextEdit[]): string {
   const spans = edits
-    .map((e) => ({ from: offsetAt(text, e.range.start), to: offsetAt(text, e.range.end), text: e.newText }))
+    .map((edit) => ({ from: offsetAt(text, edit.range.start), to: offsetAt(text, edit.range.end), text: edit.newText }))
     .sort((a, b) => b.from - a.from);
-  for (const s of spans) {
-    text = text.slice(0, s.from) + s.text + text.slice(s.to);
+  for (const span of spans) {
+    text = text.slice(0, span.from) + span.text + text.slice(span.to);
   }
   return text;
 }
 
 /** where the caret at `offset` sits, in viewport pixels (a mirror div copies the textarea's layout) */
 function caretRect(ta: HTMLTextAreaElement, offset: number): { left: number; top: number; height: number } {
-  const cs = getComputedStyle(ta);
-  const m = document.createElement('div');
-  for (const k of [
+  const style = getComputedStyle(ta);
+  const mirror = document.createElement('div');
+  for (const key of [
     'font',
     'letterSpacing',
     'lineHeight',
@@ -88,9 +88,9 @@ function caretRect(ta: HTMLTextAreaElement, offset: number): { left: number; top
     'textIndent',
     'wordSpacing',
   ] as const) {
-    m.style[k] = cs[k];
+    mirror.style[key] = style[key];
   }
-  Object.assign(m.style, {
+  Object.assign(mirror.style, {
     position: 'absolute',
     visibility: 'hidden',
     whiteSpace: 'pre-wrap',
@@ -99,25 +99,25 @@ function caretRect(ta: HTMLTextAreaElement, offset: number): { left: number; top
     top: '0',
     left: '-9999px',
   });
-  m.textContent = ta.value.slice(0, offset);
+  mirror.textContent = ta.value.slice(0, offset);
   const mark = document.createElement('span');
   mark.textContent = '​';
-  m.append(mark);
-  document.body.append(m);
-  const r = ta.getBoundingClientRect();
+  mirror.append(mark);
+  document.body.append(mirror);
+  const box = ta.getBoundingClientRect();
   const out = {
-    left: r.left + mark.offsetLeft - ta.scrollLeft,
-    top: r.top + mark.offsetTop - ta.scrollTop,
-    height: parseFloat(cs.lineHeight) || mark.offsetHeight,
+    left: box.left + mark.offsetLeft - ta.scrollLeft,
+    top: box.top + mark.offsetTop - ta.scrollTop,
+    height: parseFloat(style.lineHeight) || mark.offsetHeight,
   };
-  m.remove();
+  mirror.remove();
   return out;
 }
 
-const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+const esc = (text: string) => text.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]!);
 /** the little markdown the server's hovers use: **bold**, `code` and paragraphs */
-const markdown = (s: string) =>
-  esc(s)
+const markdown = (text: string) =>
+  esc(text)
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\n\n/g, '<br>');
@@ -135,17 +135,17 @@ export function attachLsp(host: LspHost): Lsp {
   const ready = client.initialize();
   let started = false;
   let legend: string[] = [];
-  void ready.then((r) => {
-    legend = (r.capabilities.semanticTokensProvider as { legend: { tokenTypes: string[] } }).legend.tokenTypes;
+  void ready.then((result) => {
+    legend = (result.capabilities.semanticTokensProvider as { legend: { tokenTypes: string[] } }).legend.tokenTypes;
     started = true;
     sync();
   });
 
   const sent = new Map<string, string>();
   const diags = new Map<string, Diagnostic[]>();
-  client.on('textDocument/publishDiagnostics', (p: { uri: string; diagnostics: Diagnostic[] }) => {
-    const name = toName(p.uri);
-    diags.set(name, p.diagnostics);
+  client.on('textDocument/publishDiagnostics', (params: { uri: string; diagnostics: Diagnostic[] }) => {
+    const name = toName(params.uri);
+    diags.set(name, params.diagnostics);
     host.onDiagnostics(name);
   });
 
@@ -191,14 +191,14 @@ export function attachLsp(host: LspHost): Lsp {
     return client.request<T>(method, { textDocument: { uri }, position: positionAt(ta.value, offset), ...extra });
   }
 
-  function reveal(r: Range) {
-    const from = offsetAt(ta.value, r.start);
+  function reveal(range: Range) {
+    const from = offsetAt(ta.value, range.start);
     ta.focus();
-    ta.setSelectionRange(from, offsetAt(ta.value, r.end));
-    const c = caretRect(ta, from);
+    ta.setSelectionRange(from, offsetAt(ta.value, range.end));
+    const caret = caretRect(ta, from);
     const box = ta.getBoundingClientRect();
-    if (c.top < box.top || c.top + c.height > box.bottom) {
-      ta.scrollTop += c.top - box.top - ta.clientHeight / 3;
+    if (caret.top < box.top || caret.top + caret.height > box.bottom) {
+      ta.scrollTop += caret.top - box.top - ta.clientHeight / 3;
     }
   }
 
@@ -209,8 +209,6 @@ export function attachLsp(host: LspHost): Lsp {
     ta.setSelectionRange(caret, caret);
   }
 
-  // ---- completion ---------------------------------------------------------------
-
   const popup = document.createElement('div');
   popup.className = 'lsp-complete';
   popup.hidden = true;
@@ -220,9 +218,9 @@ export function attachLsp(host: LspHost): Lsp {
   let active = 0;
   let asked = 0;
 
-  const prefixOf = (it: CompletionItem) => {
-    const r = it.textEdit && 'range' in it.textEdit ? it.textEdit.range : undefined;
-    return r ? ta.value.slice(offsetAt(ta.value, r.start), ta.selectionStart) : '';
+  const prefixOf = (item: CompletionItem) => {
+    const range = item.textEdit && 'range' in item.textEdit ? item.textEdit.range : undefined;
+    return range ? ta.value.slice(offsetAt(ta.value, range.start), ta.selectionStart) : '';
   };
 
   async function complete(force: boolean) {
@@ -234,7 +232,9 @@ export function attachLsp(host: LspHost): Lsp {
     const prefix = items?.length ? prefixOf(items[0]) : '';
     const lower = prefix.toLowerCase();
     // the word already typed out is no suggestion
-    shown = (items ?? []).filter((it) => it.label !== prefix && it.label.toLowerCase().startsWith(lower)).slice(0, 60);
+    shown = (items ?? [])
+      .filter((item) => item.label !== prefix && item.label.toLowerCase().startsWith(lower))
+      .slice(0, 60);
     // nothing typed yet: only open on request or right after a trigger character
     if (!shown.length || (!prefix && !force && !afterTrigger())) {
       return close();
@@ -247,34 +247,34 @@ export function attachLsp(host: LspHost): Lsp {
 
   function render() {
     popup.innerHTML = '';
-    shown.forEach((it, i) => {
+    shown.forEach((item, index) => {
       const row = document.createElement('div');
-      row.className = 'item' + (i === active ? ' active' : '');
+      row.className = 'item' + (index === active ? ' active' : '');
       row.setAttribute('role', 'option');
       const kind = document.createElement('span');
       kind.className = 'kind';
-      kind.textContent = KIND[it.kind ?? 0] ?? '·';
+      kind.textContent = KIND[item.kind ?? 0] ?? '·';
       const label = document.createElement('span');
       label.className = 'label';
-      label.textContent = it.label;
+      label.textContent = item.label;
       row.append(kind, label);
-      if (it.detail) {
-        const d = document.createElement('span');
-        d.className = 'detail';
-        d.textContent = it.detail;
-        row.append(d);
+      if (item.detail) {
+        const detail = document.createElement('span');
+        detail.className = 'detail';
+        detail.textContent = item.detail;
+        row.append(detail);
       }
-      row.onmousedown = (e) => {
-        e.preventDefault();
-        accept(i);
+      row.onmousedown = (event) => {
+        event.preventDefault();
+        accept(index);
       };
       popup.append(row);
     });
-    const c = caretRect(ta, ta.selectionStart);
+    const caret = caretRect(ta, ta.selectionStart);
     popup.hidden = false;
-    const below = c.top + c.height + popup.offsetHeight < innerHeight;
-    popup.style.left = Math.min(c.left, innerWidth - popup.offsetWidth - 8) + 'px';
-    popup.style.top = (below ? c.top + c.height + 2 : c.top - popup.offsetHeight - 2) + 'px';
+    const below = caret.top + caret.height + popup.offsetHeight < innerHeight;
+    popup.style.left = Math.min(caret.left, innerWidth - popup.offsetWidth - 8) + 'px';
+    popup.style.top = (below ? caret.top + caret.height + 2 : caret.top - popup.offsetHeight - 2) + 'px';
     popup.children[active]?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -284,14 +284,14 @@ export function attachLsp(host: LspHost): Lsp {
     popup.hidden = true;
   }
 
-  function accept(i: number) {
-    const it = shown[i];
+  function accept(index: number) {
+    const item = shown[index];
     close();
-    if (!it) {
+    if (!item) {
       return;
     }
-    const edit = it.textEdit && 'range' in it.textEdit ? it.textEdit : undefined;
-    const text = edit?.newText ?? it.label;
+    const edit = item.textEdit && 'range' in item.textEdit ? item.textEdit : undefined;
+    const text = edit?.newText ?? item.label;
     const from = edit ? offsetAt(ta.value, edit.range.start) : ta.selectionStart;
     ta.setRangeText(text, from, ta.selectionStart, 'end');
     ta.dispatchEvent(new Event('input'));
@@ -300,8 +300,6 @@ export function attachLsp(host: LspHost): Lsp {
       void complete(true);
     }
   }
-
-  // ---- hover --------------------------------------------------------------------
 
   const card = document.createElement('div');
   card.className = 'lsp-hover';
@@ -314,46 +312,47 @@ export function attachLsp(host: LspHost): Lsp {
     if (at !== ta.selectionEnd) {
       return;
     }
-    const h = await ask<Hover | null>('textDocument/hover');
-    if (!h || ta.selectionStart !== at || !popup.hidden) {
+    const answer = await ask<Hover | null>('textDocument/hover');
+    if (!answer || ta.selectionStart !== at || !popup.hidden) {
       return;
     }
-    const value = typeof h.contents === 'object' && 'value' in h.contents ? h.contents.value : String(h.contents);
+    const value =
+      typeof answer.contents === 'object' && 'value' in answer.contents
+        ? answer.contents.value
+        : String(answer.contents);
     card.innerHTML = markdown(value);
-    const c = caretRect(ta, h.range ? offsetAt(ta.value, h.range.start) : at);
+    const caret = caretRect(ta, answer.range ? offsetAt(ta.value, answer.range.start) : at);
     card.hidden = false;
-    card.style.left = Math.min(c.left, innerWidth - card.offsetWidth - 8) + 'px';
-    card.style.top = c.top - card.offsetHeight - 4 + 'px';
+    card.style.left = Math.min(caret.left, innerWidth - card.offsetWidth - 8) + 'px';
+    card.style.top = caret.top - card.offsetHeight - 4 + 'px';
   }
   const hideHover = () => {
     clearTimeout(hoverTimer);
     card.hidden = true;
   };
 
-  // ---- rename / definition ----------------------------------------------------------
-
   async function rename() {
     try {
-      const at = await ask<{ range: Range; placeholder: string }>('textDocument/prepareRename');
-      const name = prompt(`Rename ${at.placeholder} to`, at.placeholder)?.trim();
-      if (!name || name === at.placeholder) {
+      const prepared = await ask<{ range: Range; placeholder: string }>('textDocument/prepareRename');
+      const name = prompt(`Rename ${prepared.placeholder} to`, prepared.placeholder)?.trim();
+      if (!name || name === prepared.placeholder) {
         return;
       }
       const edit = await ask<{ changes: Record<string, TextEdit[]> }>('textDocument/rename', { newName: name });
       const edits = edit.changes[toUri(host.current())] ?? [];
       replaceAll(edits);
       host.status(`renamed ${edits.length} place${edits.length === 1 ? '' : 's'}`);
-    } catch (e) {
-      host.status((e as Error).message);
+    } catch (error) {
+      host.status((error as Error).message);
     }
   }
 
   async function definition() {
-    const loc = await ask<Location | null>('textDocument/definition');
-    if (!loc) {
+    const location = await ask<Location | null>('textDocument/definition');
+    if (!location) {
       return host.status('no definition here');
     }
-    const name = toName(loc.uri);
+    const name = toName(location.uri);
     if (name !== host.current()) {
       if (!(name in host.files())) {
         return host.status(`${name} is not open`);
@@ -362,10 +361,9 @@ export function attachLsp(host: LspHost): Lsp {
         return;
       }
     }
-    reveal(loc.range);
+    reveal(location.range);
   }
 
-  // ---- highlighting ------------------------------------------------------------------
   // the textarea's text is transparent; a <pre> behind it draws the same text in color
 
   type Deco = { start: number; end: number; cls: string };
@@ -387,29 +385,29 @@ export function attachLsp(host: LspHost): Lsp {
     paint.style.width = ta.clientWidth + 'px';
     paint.style.height = ta.clientHeight + 'px';
     let html = '';
-    for (const [li, line] of ta.value.split('\n').entries()) {
-      if (li) {
+    for (const [lineIndex, line] of ta.value.split('\n').entries()) {
+      if (lineIndex) {
         html += '\n';
       }
-      const hi = marked && li >= marked[0] && li <= marked[1];
-      if (hi) {
+      const inMark = marked && lineIndex >= marked[0] && lineIndex <= marked[1];
+      if (inMark) {
         html += '<span class="src-mark">';
       }
-      const decos = [...(colors.get(li) ?? []), ...(marks.get(li) ?? [])];
+      const decos = [...(colors.get(lineIndex) ?? []), ...(marks.get(lineIndex) ?? [])];
       if (!decos.length) {
         html += esc(line);
       } else {
-        const cuts = [...new Set([0, line.length, ...decos.flatMap((d) => [d.start, d.end])])]
-          .filter((c) => c <= line.length)
+        const cuts = [...new Set([0, line.length, ...decos.flatMap((deco) => [deco.start, deco.end])])]
+          .filter((cut) => cut <= line.length)
           .sort((a, b) => a - b);
         for (let i = 0; i < cuts.length - 1; i++) {
-          const [a, b] = [cuts[i], cuts[i + 1]];
-          const cls = decos.filter((d) => d.start <= a && d.end >= b).map((d) => d.cls);
-          const text = esc(line.slice(a, b));
+          const [from, to] = [cuts[i], cuts[i + 1]];
+          const cls = decos.filter((deco) => deco.start <= from && deco.end >= to).map((deco) => deco.cls);
+          const text = esc(line.slice(from, to));
           html += cls.length ? `<span class="${cls.join(' ')}">${text}</span>` : text;
         }
       }
-      if (hi) {
+      if (inMark) {
         html += '</span>';
       }
     }
@@ -419,16 +417,16 @@ export function attachLsp(host: LspHost): Lsp {
   }
 
   function byLine(list: (Deco & { line: number })[]) {
-    const m = new Map<number, Deco[]>();
-    for (const d of list) {
-      const row = m.get(d.line);
+    const rows = new Map<number, Deco[]>();
+    for (const deco of list) {
+      const row = rows.get(deco.line);
       if (row) {
-        row.push(d);
+        row.push(deco);
       } else {
-        m.set(d.line, [d]);
+        rows.set(deco.line, [deco]);
       }
     }
-    return m;
+    return rows;
   }
 
   /** ask the server for semantic tokens of the open file and paint them */
@@ -438,18 +436,18 @@ export function attachLsp(host: LspHost): Lsp {
       await ready;
       push();
       const [file, text] = [host.current(), ta.value];
-      const r = await client.request<{ data: number[] }>('textDocument/semanticTokens/full', {
+      const tokens = await client.request<{ data: number[] }>('textDocument/semanticTokens/full', {
         textDocument: { uri: toUri(file) },
       });
       if (host.current() !== file || ta.value !== text) {
         return;
       }
       const list: (Deco & { line: number })[] = [];
-      for (let i = 0, line = 0, start = 0; i < r.data.length; i += 5) {
-        line += r.data[i];
-        start = r.data[i] ? r.data[i + 1] : start + r.data[i + 1];
-        const cls = `t-${legend[r.data[i + 3]]}` + (r.data[i + 4] & 1 ? ' t-decl' : '');
-        list.push({ line, start, end: start + r.data[i + 2], cls });
+      for (let i = 0, line = 0, start = 0; i < tokens.data.length; i += 5) {
+        line += tokens.data[i];
+        start = tokens.data[i] ? tokens.data[i + 1] : start + tokens.data[i + 1];
+        const cls = `t-${legend[tokens.data[i + 3]]}` + (tokens.data[i + 4] & 1 ? ' t-decl' : '');
+        list.push({ line, start, end: start + tokens.data[i + 2], cls });
       }
       colors = byLine(list);
       paintedFor = file;
@@ -463,7 +461,7 @@ export function attachLsp(host: LspHost): Lsp {
     markTimer = window.setTimeout(async () => {
       const at = ta.selectionStart;
       const text = ta.value;
-      const hs =
+      const highlights =
         at === ta.selectionEnd
           ? await ask<{ range: Range; kind?: number }[] | null>('textDocument/documentHighlight')
           : null;
@@ -472,11 +470,11 @@ export function attachLsp(host: LspHost): Lsp {
       }
       const next = byLine(
         // a single mention is no news
-        (hs && hs.length > 1 ? hs : []).map((h) => ({
-          line: h.range.start.line,
-          start: h.range.start.character,
-          end: h.range.end.character,
-          cls: h.kind === 3 ? 'mark mark-decl' : 'mark',
+        (highlights && highlights.length > 1 ? highlights : []).map((highlight) => ({
+          line: highlight.range.start.line,
+          start: highlight.range.start.character,
+          end: highlight.range.end.character,
+          cls: highlight.kind === 3 ? 'mark mark-decl' : 'mark',
         })),
       );
       if (!next.size && !marks.size) {
@@ -495,20 +493,18 @@ export function attachLsp(host: LspHost): Lsp {
     remark();
   });
   ta.addEventListener('scroll', () => (paint.scrollTop = ta.scrollTop));
-  ta.addEventListener('keyup', (e) => {
-    if (/^(Arrow|Page|Home|End)/.test(e.key)) {
+  ta.addEventListener('keyup', (event) => {
+    if (/^(Arrow|Page|Home|End)/.test(event.key)) {
       remark();
     }
   });
   new ResizeObserver(() => draw()).observe(ta);
   draw();
 
-  // ---- events ---------------------------------------------------------------------
-
-  ta.addEventListener('input', (e) => {
+  ta.addEventListener('input', (event) => {
     hideHover();
     // typed text only: pasting, undo and our own edits do not pop the list
-    if (!(e instanceof InputEvent) || e.inputType !== 'insertText') {
+    if (!(event instanceof InputEvent) || event.inputType !== 'insertText') {
       return close();
     }
     void complete(false);
@@ -516,30 +512,33 @@ export function attachLsp(host: LspHost): Lsp {
   // capture, so Tab and Enter reach the popup before the textarea's own handlers
   ta.addEventListener(
     'keydown',
-    (e) => {
+    (event) => {
       hideHover();
       const open = !popup.hidden;
-      if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-        active = (active + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length;
+      if (open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        active = (active + (event.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length;
         render();
-      } else if (open && (e.key === 'Enter' || e.key === 'Tab')) {
+      } else if (open && (event.key === 'Enter' || event.key === 'Tab')) {
         accept(active);
-      } else if (open && e.key === 'Escape') {
+      } else if (open && event.key === 'Escape') {
         close();
-      } else if (e.key === ' ' && e.ctrlKey) {
+      } else if (event.key === ' ' && event.ctrlKey) {
         void complete(true);
-      } else if (e.key === 'F2') {
+      } else if (event.key === 'F2') {
         void rename();
-      } else if (e.key === 'F12') {
+      } else if (event.key === 'F12') {
         void definition();
       } else {
-        if (open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
+        if (
+          open &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End')
+        ) {
           close();
         }
         return;
       }
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      event.preventDefault();
+      event.stopImmediatePropagation();
     },
     true,
   );
@@ -549,11 +548,11 @@ export function attachLsp(host: LspHost): Lsp {
   };
   ta.addEventListener('blur', dismiss);
   ta.addEventListener('scroll', dismiss);
-  ta.addEventListener('click', (e) => {
+  ta.addEventListener('click', (event) => {
     close();
     hideHover();
     remark();
-    if (e.metaKey || e.ctrlKey) {
+    if (event.metaKey || event.ctrlKey) {
       return void definition();
     }
     hoverTimer = window.setTimeout(() => void hover(), 350);
@@ -580,10 +579,10 @@ export function attachLsp(host: LspHost): Lsp {
     mark,
     diagnostics: (file) => diags.get(file) ?? [],
     reveal,
-    async fix(d) {
+    async fix(diagnostic) {
       const actions = await ask<CodeAction[] | null>('textDocument/codeAction', {
-        range: d.range,
-        context: { diagnostics: [d] },
+        range: diagnostic.range,
+        context: { diagnostics: [diagnostic] },
       });
       const edits = actions?.[0]?.edit?.changes?.[toUri(host.current())];
       if (!edits) {

@@ -91,12 +91,8 @@ api -> db: SQL
 // Positions are written to the layout block below.
 `;
 
-// ---- state --------------------------------------------------------------------
-
 let undoStack: string[] = [];
 let redoStack: string[] = [];
-
-// ---- render -------------------------------------------------------------------
 
 /** the kit `yuhwa edit` found on disk, relative to the main file; the browser editor looks among its tabs */
 let diskKit: string | undefined;
@@ -124,7 +120,7 @@ function rebuild(reparse = true) {
     const kit = kitFile();
     S.diagram = parse(S.source, {
       file: S.current,
-      resolve: (p) => (p === S.current ? S.source : S.files[p]),
+      resolve: (path) => (path === S.current ? S.source : S.files[path]),
       kit: kit && importPath(kit),
     });
   }
@@ -204,23 +200,21 @@ function inspectorKey(lines: [number, number] | null): string {
   return [text, JSON.stringify(S.diagram.layout), Object.keys(S.diagram.classes).join()].join('\n\0');
 }
 
-// ---- canvas <-> source ----------------------------------------------------------
-
 /** a panel's place among the drawn panels with its id */
-function panelIndex(el: Element, id: string): number {
+function panelIndex(element: Element, id: string): number {
   const all = svgEl()?.querySelectorAll(`[data-panel="${CSS.escape(id)}"]`) ?? [];
-  return [...all].indexOf(el);
+  return [...all].indexOf(element);
 }
 
 /** the 0-based line of the `}` closing a block opened on `line` (or `line` itself) */
 function blockEnd(line: number): number {
-  const ls = S.source.split('\n');
+  const lines = S.source.split('\n');
   let depth = 0;
-  for (let i = line; i < ls.length; i++) {
-    for (const ch of ls[i].replace(/"[^"]*"/g, '')) {
-      if (ch === '{') {
+  for (let i = line; i < lines.length; i++) {
+    for (const char of lines[i].replace(/"[^"]*"/g, '')) {
+      if (char === '{') {
         depth++;
-      } else if (ch === '}' && --depth === 0) {
+      } else if (char === '}' && --depth === 0) {
         return i;
       }
     }
@@ -232,80 +226,81 @@ function blockEnd(line: number): number {
 }
 
 /** 0-based source lines of an element of the open file, null when it has none (imported) */
-function selLines(s: Sel): [number, number] | null {
-  if (!s) {
+function selLines(selection: Sel): [number, number] | null {
+  if (!selection) {
     return null;
   }
-  if (s.kind === 'node') {
-    const n = S.diagram.nodes.get(s.id);
-    if (!n) {
+  if (selection.kind === 'node') {
+    const node = S.diagram.nodes.get(selection.id);
+    if (!node) {
       return null;
     }
-    if (!n.ref || n.implicit) {
+    if (!node.ref || node.implicit) {
       // declared only by edges: point at the first edge that names it
-      const l = S.diagram.edges.find((e) => (e.from === s.id || e.to === s.id) && e.ref)?.ref!.line;
-      return l === undefined ? null : [l, l];
+      const line = S.diagram.edges.find((edge) => (edge.from === selection.id || edge.to === selection.id) && edge.ref)
+        ?.ref!.line;
+      return line === undefined ? null : [line, line];
     }
-    const end = Math.max(n.ref.line, n.bodyLines?.[1] ?? 0, ...Object.values(n.ref.propLines ?? {}));
-    return [n.ref.line, end];
+    const end = Math.max(node.ref.line, node.bodyLines?.[1] ?? 0, ...Object.values(node.ref.propLines ?? {}));
+    return [node.ref.line, end];
   }
-  if (s.kind === 'edge') {
-    const l = S.diagram.edges.find((e) => e.key === s.id)?.ref?.line;
-    return l === undefined ? null : [l, l];
+  if (selection.kind === 'edge') {
+    const line = S.diagram.edges.find((edge) => edge.key === selection.id)?.ref?.line;
+    return line === undefined ? null : [line, line];
   }
-  if (s.kind === 'group') {
-    const l = S.diagram.groups.get(s.id)?.ref?.line;
-    return l === undefined ? null : [l, blockEnd(l)];
+  if (selection.kind === 'group') {
+    const line = S.diagram.groups.get(selection.id)?.ref?.line;
+    return line === undefined ? null : [line, blockEnd(line)];
   }
-  return panelDecl(s)?.lines ?? null;
+  return panelDecl(selection)?.lines ?? null;
 }
 
 /** the innermost element whose source covers 0-based `line`; nodes win ties */
 function elementAt(line: number): Sel {
   let best: Sel = null;
   let size = Infinity;
-  const consider = (s: NonNullable<Sel>) => {
-    const r = selLines(s);
-    if (r && line >= r[0] && line <= r[1] && r[1] - r[0] < size) {
-      best = s;
-      size = r[1] - r[0];
+  const consider = (candidate: NonNullable<Sel>) => {
+    const lines = selLines(candidate);
+    if (lines && line >= lines[0] && line <= lines[1] && lines[1] - lines[0] < size) {
+      best = candidate;
+      size = lines[1] - lines[0];
     }
   };
-  for (const n of S.diagram.nodes.values()) {
-    if (!n.implicit) {
-      consider({ kind: 'node', id: n.id });
+  for (const node of S.diagram.nodes.values()) {
+    if (!node.implicit) {
+      consider({ kind: 'node', id: node.id });
     }
   }
-  for (const e of S.diagram.edges) {
-    consider({ kind: 'edge', id: e.key });
+  for (const edge of S.diagram.edges) {
+    consider({ kind: 'edge', id: edge.key });
   }
   for (const id of S.diagram.groups.keys()) {
     consider({ kind: 'group', id });
   }
   const seen = new Map<string, number>();
-  for (const p of S.diagram.panels) {
-    const k = seen.get(p.id) ?? 0;
-    seen.set(p.id, k + 1);
-    consider({ kind: 'panel', id: p.id, k });
+  for (const panel of S.diagram.panels) {
+    const index = seen.get(panel.id) ?? 0;
+    seen.set(panel.id, index + 1);
+    consider({ kind: 'panel', id: panel.id, k: index });
   }
   return best && exists(best) ? best : null;
 }
 
 /** scroll the stage so the element is in view */
-function revealOnCanvas(s: NonNullable<Sel>) {
-  const attr = { node: 'data-node', edge: 'data-edge', group: 'data-group', panel: 'data-panel' }[s.kind];
-  const el = svgEl()?.querySelectorAll(`[${attr}="${CSS.escape(s.id)}"]`)[s.k ?? 0];
-  if (!el) {
+function revealOnCanvas(selection: NonNullable<Sel>) {
+  const attr = { node: 'data-node', edge: 'data-edge', group: 'data-group', panel: 'data-panel' }[selection.kind];
+  const element = svgEl()?.querySelectorAll(`[${attr}="${CSS.escape(selection.id)}"]`)[selection.k ?? 0];
+  if (!element) {
     return;
   }
-  const r = el.getBoundingClientRect();
-  const b = stage.getBoundingClientRect();
-  if (r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom) {
+  const rect = element.getBoundingClientRect();
+  const view = stage.getBoundingClientRect();
+  if (rect.left >= view.left && rect.right <= view.right && rect.top >= view.top && rect.bottom <= view.bottom) {
     return;
   }
   stage.scrollBy({
-    left: r.left + r.width / 2 - (b.left + b.width / 2),
-    top: r.top + r.height / 2 - (b.top + b.height / 2),
+    left: rect.left + rect.width / 2 - (view.left + view.width / 2),
+    top: rect.top + rect.height / 2 - (view.top + view.height / 2),
     behavior: 'smooth',
   });
 }
@@ -331,9 +326,9 @@ function showDiagnostics() {
   diagBox.innerHTML = '';
   // the language server's diagnostics: exact ranges, and quick fixes
   const diags = lsp.diagnostics(S.current);
-  const errors = diags.filter((d) => d.severity === 1).length;
+  const errors = diags.filter((diagnostic) => diagnostic.severity === 1).length;
   const warnings = diags.length - errors;
-  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
   summaryEl.textContent = `${plural(S.diagram.nodes.size, 'node')} · ${plural(S.diagram.edges.length, 'edge')}`;
   if (errors || warnings) {
     const bad = document.createElement('span');
@@ -341,21 +336,21 @@ function showDiagnostics() {
     bad.textContent = ` · ${errors ? plural(errors, 'error') : plural(warnings, 'warning')}`;
     summaryEl.append(bad);
   }
-  for (const d of diags) {
+  for (const diagnostic of diags) {
     const div = document.createElement('div');
-    div.className = d.severity === 1 ? 'error' : 'warning';
-    const msg = typeof d.message === 'string' ? d.message : d.message.value;
-    div.textContent = `${d.range.start.line + 1}: ${msg}`;
-    div.onclick = () => lsp.reveal(d.range);
+    div.className = diagnostic.severity === 1 ? 'error' : 'warning';
+    const message = typeof diagnostic.message === 'string' ? diagnostic.message : diagnostic.message.value;
+    div.textContent = `${diagnostic.range.start.line + 1}: ${message}`;
+    div.onclick = () => lsp.reveal(diagnostic.range);
     // the server offers a quick fix for every "did you mean" hint
-    const hint = msg.match(/did you mean "([^"\n]+)"/);
+    const hint = message.match(/did you mean "([^"\n]+)"/);
     if (hint) {
       const fix = document.createElement('button');
       fix.className = 'fix';
       fix.textContent = `use ${hint[1]}`;
-      fix.onclick = (e) => {
-        e.stopPropagation();
-        void lsp.fix(d);
+      fix.onclick = (event) => {
+        event.stopPropagation();
+        void lsp.fix(diagnostic);
       };
       div.append(fix);
     }
@@ -374,9 +369,10 @@ function syncToolbar() {
   const names = themeOptions();
   const options = names.map((name) => new Option(name.replace(', ', ' / '), name));
   if (!vscodeHost) {
+    // the last option copies the theme into the kit, to change it there
     options.push(new Option('Customize…', CUSTOMIZE));
   }
-  if ([...themeSel.options].map((o) => o.value).join() !== options.map((o) => o.value).join()) {
+  if ([...themeSel.options].map((option) => option.value).join() !== options.map((option) => option.value).join()) {
     themeSel.replaceChildren(...options);
   }
   themeSel.value = shownTheme(names);
@@ -390,10 +386,6 @@ function shownTheme(names = themeOptions()): string {
   const written = theme && themePair(theme).join(', ');
   return written && names.includes(written) ? written : 'paper';
 }
-
-// ---- inspector ----------------------------------------------------------------
-
-// ---- source updates -----------------------------------------------------------
 
 function pushUndo(prev: string) {
   if (undoStack[undoStack.length - 1] !== prev) {
@@ -414,9 +406,9 @@ function setSource(next: string, recordUndo = true) {
     pushUndo(S.source);
   }
   S.source = next;
-  const st = ta.scrollTop;
+  const scroll = ta.scrollTop;
   ta.value = next;
-  ta.scrollTop = st;
+  ta.scrollTop = scroll;
   persist();
 }
 
@@ -470,16 +462,16 @@ function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
   S.selection = { kind: 'node', id };
   commit(next);
   if (at && S.L.nodes.has(id)) {
-    const { o, w, h } = drags().pinned(id, true);
-    o.x = Math.round(snap(at.x) - w / 2);
-    o.y = Math.round(snap(at.y) - h / 2);
+    const { o: override, w: width, h: height } = drags().pinned(id, true);
+    override.x = Math.round(snap(at.x) - width / 2);
+    override.y = Math.round(snap(at.y) - height / 2);
     // the same undo step as the insert
     setSource(writeLayout(S.source, S.diagram.layout, S.diagram), false);
     rebuild(true);
   }
-  const el = stage.querySelector(`[data-node="${CSS.escape(id)}"]`);
-  if (el) {
-    editLabelInline({ kind: 'node', id }, el);
+  const element = stage.querySelector(`[data-node="${CSS.escape(id)}"]`);
+  if (element) {
+    editLabelInline({ kind: 'node', id }, element);
   }
 }
 
@@ -505,11 +497,11 @@ function persist() {
 }
 
 const saves = new SaveQueue(async () => {
-  const res = await fetch('/api/source', { method: 'PUT', body: JSON.stringify({ files: S.files }) });
-  if (!res.ok) {
+  const response = await fetch('/api/source', { method: 'PUT', body: JSON.stringify({ files: S.files }) });
+  if (!response.ok) {
     throw new Error('save failed');
   }
-  const { written = [] } = (await res.json()) as { written?: string[] };
+  const { written = [] } = (await response.json()) as { written?: string[] };
   return written.length ? `saved ${written.join(', ')}` : 'saved';
 }, status);
 
@@ -525,12 +517,8 @@ function save() {
   return saves.save();
 }
 
-// ---- dragging -----------------------------------------------------------------
-
 /** the drag maths for the diagram as it is drawn now */
 const drags = () => new Drags(S.diagram, S.L, snap);
-
-// ---- pan and zoom -------------------------------------------------------------
 
 /** a pan in progress: the pointer and scroll it started from */
 let pan: { x: number; y: number; left: number; top: number; moved: boolean; clear: boolean } | null = null;
@@ -539,74 +527,78 @@ let spaceDown = false;
 const touches = new Map<number, { x: number; y: number }>();
 let pinch: { d: number; z: number; mid: { x: number; y: number } } | null = null;
 
-function startPan(e: PointerEvent, clear: boolean) {
-  pan = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false, clear };
-  stage.setPointerCapture(e.pointerId);
+function startPan(event: PointerEvent, clear: boolean) {
+  pan = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false, clear };
+  stage.setPointerCapture(event.pointerId);
   stage.classList.add('panning');
-  e.preventDefault();
+  event.preventDefault();
 }
 
 const touchMid = () => {
-  const [a, b] = [...touches.values()];
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  const [first, second] = [...touches.values()];
+  return {
+    x: (first.x + second.x) / 2,
+    y: (first.y + second.y) / 2,
+    d: Math.hypot(first.x - second.x, first.y - second.y),
+  };
 };
 
 stage.addEventListener(
   'wheel',
-  (e) => {
+  (event) => {
     // ⌘/ctrl + wheel and trackpad pinch zoom; a plain wheel scrolls
-    if (!(e.ctrlKey || e.metaKey) || S.drag || !svgEl()) {
+    if (!(event.ctrlKey || event.metaKey) || S.drag || !svgEl()) {
       return;
     }
-    e.preventDefault();
-    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    setZoom(currentScale() * Math.min(2, Math.max(0.5, Math.exp(-dy * 0.01))), e);
+    event.preventDefault();
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    setZoom(currentScale() * Math.min(2, Math.max(0.5, Math.exp(-delta * 0.01))), event);
   },
   { passive: false },
 );
 
 stage.addEventListener(
   'pointerdown',
-  (e) => {
-    if (e.pointerType !== 'touch') {
+  (event) => {
+    if (event.pointerType !== 'touch') {
       return;
     }
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (touches.size !== 2) {
       return;
     }
     // a second finger: stop whatever the first one started and pinch instead
     stopDrag();
     pan = null;
-    const m = touchMid();
-    pinch = { d: m.d, z: currentScale(), mid: m };
-    e.stopImmediatePropagation();
+    const touch = touchMid();
+    pinch = { d: touch.d, z: currentScale(), mid: touch };
+    event.stopImmediatePropagation();
   },
   { capture: true },
 );
 
 stage.addEventListener(
   'pointermove',
-  (e) => {
-    if (!touches.has(e.pointerId)) {
+  (event) => {
+    if (!touches.has(event.pointerId)) {
       return;
     }
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (!pinch || touches.size !== 2) {
       return;
     }
-    const m = touchMid();
-    setZoom((pinch.z * m.d) / Math.max(1, pinch.d), { clientX: m.x, clientY: m.y });
-    stage.scrollLeft -= m.x - pinch.mid.x;
-    stage.scrollTop -= m.y - pinch.mid.y;
-    pinch.mid = m;
-    e.stopImmediatePropagation();
+    const touch = touchMid();
+    setZoom((pinch.z * touch.d) / Math.max(1, pinch.d), { clientX: touch.x, clientY: touch.y });
+    stage.scrollLeft -= touch.x - pinch.mid.x;
+    stage.scrollTop -= touch.y - pinch.mid.y;
+    pinch.mid = touch;
+    event.stopImmediatePropagation();
   },
   { capture: true },
 );
 
-const dropTouch = (e: PointerEvent) => {
-  touches.delete(e.pointerId);
+const dropTouch = (event: PointerEvent) => {
+  touches.delete(event.pointerId);
   if (touches.size < 2) {
     pinch = null;
   }
@@ -621,25 +613,25 @@ function collapseNodeSelection() {
   }
 }
 
-stage.addEventListener('pointerdown', (e) => {
+stage.addEventListener('pointerdown', (event) => {
   if (!svgEl() || pinch) {
     return;
   }
   // middle button or space + drag pans from anywhere
-  if (e.button === 1 || (e.button === 0 && spaceDown)) {
-    return startPan(e, false);
+  if (event.button === 1 || (event.button === 0 && spaceDown)) {
+    return startPan(event, false);
   }
-  if (e.button !== 0) {
+  if (event.button !== 0) {
     return;
   }
-  const t = e.target as Element;
-  const hit = t.closest('[data-handle],[data-node],[data-edge-label],[data-edge],[data-group],[data-panel]');
+  const clicked = event.target as Element;
+  const hit = clicked.closest('[data-handle],[data-node],[data-edge-label],[data-edge],[data-group],[data-panel]');
   // empty canvas: drag pans, a click clears the selection
   if (!hit) {
-    return startPan(e, true);
+    return startPan(event, true);
   }
   const nodeId = hit.getAttribute('data-node');
-  if (e.shiftKey && nodeId !== null) {
+  if (event.shiftKey && nodeId !== null) {
     if (S.selection?.kind === 'node') {
       S.selectedNodes.add(S.selection.id);
     }
@@ -648,74 +640,74 @@ stage.addEventListener('pointerdown', (e) => {
       S.selectedNodes.add(nodeId);
     }
     rebuild(false);
-    e.preventDefault();
+    event.preventDefault();
     return;
   }
   S.selectedNodes.clear();
-  const start = toSvg(e);
+  const start = toSvg(event);
   const viewport = startDragViewport(svgEl()!);
   const snapDistance = snapInput.checked ? Math.min(GRID / 2, 5 / viewport.scale) : 0;
   let finish = commitLayout;
   let move: Move = () => {};
-  const g = drags();
+  const drag = drags();
 
   if (hit.hasAttribute('data-handle')) {
     const kind = hit.getAttribute('data-handle')!;
-    const i = Number(hit.getAttribute('data-i'));
+    const index = Number(hit.getAttribute('data-i'));
     if (S.selection?.kind === 'panel' && kind === 'part') {
       const id = S.selection.id;
-      const h = laidPanel(S.selection)!.handles[i];
-      finish = () => commit(writePanelDrag(S.source, S.diagram, id, h));
-      move = g.part(id, h);
+      const handle = laidPanel(S.selection)!.handles[index];
+      finish = () => commit(writePanelDrag(S.source, S.diagram, id, handle));
+      move = drag.part(id, handle);
     } else if (S.selection?.kind === 'panel' && kind === 'resize') {
       const target: Target = { kind: 'panel', id: S.selection.id };
       const decl = panelDecl(S.selection)!;
-      move = g.panelSize(decl, laidPanel(S.selection)!.box);
+      move = drag.panelSize(decl, laidPanel(S.selection)!.box);
       finish = () => {
         const { width, height } = decl.props;
         commit(setProp(setProp(S.source, target, 'width', width), target, 'height', height));
       };
     } else if (S.selection?.kind === 'node' && kind === 'resize') {
-      move = g.resize(S.selection.id);
+      move = drag.resize(S.selection.id);
     } else if (S.selection?.kind === 'edge') {
       if (kind === 'via' || kind === 'mid') {
-        move = g.via(S.selection.id, i, kind === 'mid' ? start : null);
+        move = drag.via(S.selection.id, index, kind === 'mid' ? start : null);
       } else if (kind === 'end') {
-        move = g.port(S.selection.id, i === 0 ? 0 : 1);
+        move = drag.port(S.selection.id, index === 0 ? 0 : 1);
       }
     }
   } else if (hit.hasAttribute('data-node')) {
     const id = hit.getAttribute('data-node')!;
     S.selection = { kind: 'node', id };
-    move = g.centre(id, true, snapDistance);
+    move = drag.centre(id, true, snapDistance);
   } else if (hit.hasAttribute('data-edge-label')) {
     const key = hit.getAttribute('data-edge-label')!;
     S.selection = { kind: 'edge', id: key };
-    move = g.label(key);
+    move = drag.label(key);
   } else if (hit.hasAttribute('data-edge')) {
     const key = hit.getAttribute('data-edge')!;
     S.selection = { kind: 'edge', id: key };
-    move = g.bend(key, start);
+    move = drag.bend(key, start);
   } else if (hit.hasAttribute('data-panel')) {
     const id = hit.getAttribute('data-panel')!;
     S.selection = { kind: 'panel', id, k: panelIndex(hit, id) };
-    move = g.centre(id, false, snapDistance);
+    move = drag.centre(id, false, snapDistance);
   } else if (hit.hasAttribute('data-group')) {
     const id = hit.getAttribute('data-group')!;
     S.selection = { kind: 'group', id };
-    move = g.group(id);
+    move = drag.group(id);
   }
 
   S.drag = { move, finish, moved: false, start, viewport };
-  stage.setPointerCapture(e.pointerId);
+  stage.setPointerCapture(event.pointerId);
   rebuild(false);
-  e.preventDefault();
+  event.preventDefault();
 });
 
-stage.addEventListener('pointermove', (e) => {
+stage.addEventListener('pointermove', (event) => {
   if (pan) {
-    const dx = e.clientX - pan.x;
-    const dy = e.clientY - pan.y;
+    const dx = event.clientX - pan.x;
+    const dy = event.clientY - pan.y;
     if (!pan.moved && Math.hypot(dx, dy) < 3) {
       return;
     }
@@ -727,14 +719,14 @@ stage.addEventListener('pointermove', (e) => {
   if (!S.drag) {
     return;
   }
-  const p = toSvg(e);
-  const d = { x: p.x - S.drag.start.x, y: p.y - S.drag.start.y };
-  if (!S.drag.moved && Math.hypot(d.x, d.y) < 3) {
+  const point = toSvg(event);
+  const delta = { x: point.x - S.drag.start.x, y: point.y - S.drag.start.y };
+  if (!S.drag.moved && Math.hypot(delta.x, delta.y) < 3) {
     return;
   }
   S.drag.moved = true;
   stage.classList.add('dragging');
-  S.drag.feedback = S.drag.move(p, d, e) || undefined;
+  S.drag.feedback = S.drag.move(point, delta, event) || undefined;
   // one redraw per frame, however fast the pointer reports
   frame ||= requestAnimationFrame(() => {
     frame = 0;
@@ -778,19 +770,19 @@ stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 
 /** a waypoint handle drops that waypoint, an end handle goes back to auto */
-function resetEdgeHandle(key: string, h: Element): boolean {
-  const o = S.diagram.layout.edges[key];
-  const i = Number(h.getAttribute('data-i'));
-  if (!o) {
+function resetEdgeHandle(key: string, handle: Element): boolean {
+  const override = S.diagram.layout.edges[key];
+  const index = Number(handle.getAttribute('data-i'));
+  if (!override) {
     return false;
   }
-  if (h.getAttribute('data-handle') === 'via' && o.via) {
-    o.via.splice(i, 1);
-    if (!o.via.length) {
-      delete o.via;
+  if (handle.getAttribute('data-handle') === 'via' && override.via) {
+    override.via.splice(index, 1);
+    if (!override.via.length) {
+      delete override.via;
     }
-  } else if (h.getAttribute('data-handle') === 'end' && o.ports) {
-    o.ports[i] = 'auto';
+  } else if (handle.getAttribute('data-handle') === 'end' && override.ports) {
+    override.ports[index] = 'auto';
   } else {
     return false;
   }
@@ -799,115 +791,113 @@ function resetEdgeHandle(key: string, h: Element): boolean {
 }
 
 // right-click: on a handle it resets that handle, on a bent edge it drops every waypoint
-stage.addEventListener('contextmenu', (e) => {
-  const t = e.target as Element;
-  const h = t.closest('[data-handle]');
-  if (S.selection?.kind === 'edge' && h) {
-    if (resetEdgeHandle(S.selection.id, h)) {
-      e.preventDefault();
+stage.addEventListener('contextmenu', (event) => {
+  const clicked = event.target as Element;
+  const handle = clicked.closest('[data-handle]');
+  if (S.selection?.kind === 'edge' && handle) {
+    if (resetEdgeHandle(S.selection.id, handle)) {
+      event.preventDefault();
     }
     return;
   }
-  const key = t.closest('[data-edge]')?.getAttribute('data-edge');
-  const o = key ? S.diagram.layout.edges[key] : undefined;
-  if (!key || !o?.via) {
+  const key = clicked.closest('[data-edge]')?.getAttribute('data-edge');
+  const override = key ? S.diagram.layout.edges[key] : undefined;
+  if (!key || !override?.via) {
     return;
   }
-  e.preventDefault();
-  delete o.via;
+  event.preventDefault();
+  delete override.via;
   S.selectedNodes.clear();
   S.selection = { kind: 'edge', id: key };
   commitLayout();
 });
 
-stage.addEventListener('dblclick', (e) => {
-  if (e.shiftKey) {
+stage.addEventListener('dblclick', (event) => {
+  if (event.shiftKey) {
     return;
   }
-  const t = e.target as Element;
-  const h = t.closest('[data-handle]');
-  const lbl = t.closest('[data-edge-label]');
-  if (S.selection?.kind === 'panel' && h?.getAttribute('data-handle') === 'part') {
+  const clicked = event.target as Element;
+  const handle = clicked.closest('[data-handle]');
+  const label = clicked.closest('[data-edge-label]');
+  if (S.selection?.kind === 'panel' && handle?.getAttribute('data-handle') === 'part') {
     const id = S.selection.id;
-    const part = laidPanel(S.selection)?.handles[Number(h.getAttribute('data-i'))]?.part;
-    const o = S.diagram.layout.panels?.[id];
-    if (!part || !o?.parts?.[part]) {
+    const part = laidPanel(S.selection)?.handles[Number(handle.getAttribute('data-i'))]?.part;
+    const override = S.diagram.layout.panels?.[id];
+    if (!part || !override?.parts?.[part]) {
       return;
     }
-    delete o.parts[part];
-    if (!Object.keys(o.parts).length) {
-      delete o.parts;
+    delete override.parts[part];
+    if (!Object.keys(override.parts).length) {
+      delete override.parts;
     }
     commitLayout();
-  } else if (S.selection?.kind === 'panel' && h?.getAttribute('data-handle') === 'resize') {
+  } else if (S.selection?.kind === 'panel' && handle?.getAttribute('data-handle') === 'resize') {
     const target: Target = { kind: 'panel', id: S.selection.id };
     commit(setProp(setProp(S.source, target, 'width', null), target, 'height', null));
-  } else if (S.selection?.kind === 'edge' && h) {
-    resetEdgeHandle(S.selection.id, h);
-  } else if (!h) {
-    const hit = lbl ?? t.closest('[data-node],[data-edge],[data-group],[data-panel]');
+  } else if (S.selection?.kind === 'edge' && handle) {
+    resetEdgeHandle(S.selection.id, handle);
+  } else if (!handle) {
+    const hit = label ?? clicked.closest('[data-node],[data-edge],[data-group],[data-panel]');
     // double-click the empty canvas: a new node there
     if (!hit) {
-      return addNodeAt({}, toSvg(e));
+      return addNodeAt({}, toSvg(event));
     }
-    const [kind, id] = lbl
-      ? (['edge', lbl.getAttribute('data-edge-label')!] as const)
+    const [kind, id] = label
+      ? (['edge', label.getAttribute('data-edge-label')!] as const)
       : (['node', 'edge', 'group', 'panel'] as const)
-          .map((k) => [k, hit.getAttribute(`data-${k}`)] as const)
-          .find(([, v]) => v !== null)!;
+          .map((candidate) => [candidate, hit.getAttribute(`data-${candidate}`)] as const)
+          .find(([, value]) => value !== null)!;
     // an edge without a label: put the input where the label will go
-    const at = kind === 'edge' && !lbl ? (stage.querySelector(`[data-edge-label="${CSS.escape(id!)}"]`) ?? hit) : hit;
+    const at = kind === 'edge' && !label ? (stage.querySelector(`[data-edge-label="${CSS.escape(id!)}"]`) ?? hit) : hit;
     editLabelInline({ kind, id: id! }, at);
   }
 });
 
-// ---- keyboard -----------------------------------------------------------------
-
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', (event) => {
   const inField =
-    e.target instanceof HTMLTextAreaElement ||
-    e.target instanceof HTMLSelectElement ||
-    e.target instanceof HTMLInputElement;
-  const mod = e.metaKey || e.ctrlKey;
-  if (mod && e.key.toLowerCase() === 's') {
-    e.preventDefault();
+    event.target instanceof HTMLTextAreaElement ||
+    event.target instanceof HTMLSelectElement ||
+    event.target instanceof HTMLInputElement;
+  const mod = event.metaKey || event.ctrlKey;
+  if (mod && event.key.toLowerCase() === 's') {
+    event.preventDefault();
     void save();
     return;
   }
   if (inField) {
     return;
   }
-  if (e.key === ' ' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
+  if (event.key === ' ' && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
     spaceDown = true;
     stage.classList.add('can-pan');
-    e.preventDefault();
+    event.preventDefault();
     return;
   }
   // ⌘+ / ⌘- / ⌘0 fit / ⌘1 100%
-  const zoomKey = mod && { '=': 1.25, '+': 1.25, '-': 0.8, _: 0.8, '0': 0, '1': -1 }[e.key];
+  const zoomKey = mod && { '=': 1.25, '+': 1.25, '-': 0.8, _: 0.8, '0': 0, '1': -1 }[event.key];
   if (zoomKey !== undefined && zoomKey !== false) {
-    e.preventDefault();
+    event.preventDefault();
     setZoom(zoomKey === -1 ? 1 : zoomKey && currentScale() * zoomKey);
     return;
   }
-  if (mod && e.key.toLowerCase() === 'z') {
-    e.preventDefault();
-    e.shiftKey ? doRedo() : doUndo();
+  if (mod && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    event.shiftKey ? doRedo() : doUndo();
     return;
   }
-  if (mod && e.key.toLowerCase() === 'g' && S.selectedNodes.size) {
-    e.preventDefault();
+  if (mod && event.key.toLowerCase() === 'g' && S.selectedNodes.size) {
+    event.preventDefault();
     groupSelection();
     return;
   }
-  if (e.key === 'Escape') {
+  if (event.key === 'Escape') {
     S.selection = null;
     S.selectedNodes.clear();
     rebuild(false);
     return;
   }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selection) {
-    e.preventDefault();
+  if ((event.key === 'Delete' || event.key === 'Backspace') && S.selection) {
+    event.preventDefault();
     deleteSelection();
     return;
   }
@@ -917,12 +907,12 @@ document.addEventListener('keydown', (e) => {
     ArrowUp: { x: 0, y: -1 },
     ArrowDown: { x: 0, y: 1 },
   };
-  if (arrows[e.key] && (S.selection?.kind === 'node' || S.selection?.kind === 'panel')) {
-    e.preventDefault();
-    const step = e.shiftKey ? GRID : 1;
-    const { o } = drags().pinned(S.selection.id, S.selection.kind === 'node');
-    o.x! += arrows[e.key].x * step;
-    o.y! += arrows[e.key].y * step;
+  if (arrows[event.key] && (S.selection?.kind === 'node' || S.selection?.kind === 'panel')) {
+    event.preventDefault();
+    const step = event.shiftKey ? GRID : 1;
+    const { o: override } = drags().pinned(S.selection.id, S.selection.kind === 'node');
+    override.x! += arrows[event.key].x * step;
+    override.y! += arrows[event.key].y * step;
     commitLayout();
   }
 });
@@ -946,41 +936,39 @@ function doRedo() {
   rebuild(true);
 }
 
-// ---- toolbar ------------------------------------------------------------------
-
 // the core's setting values, so a new direction or curve shows up here by itself
-for (const [sel, key] of [
+for (const [select, key] of [
   [dirSel, 'direction'],
   [curveSel, 'curve'],
 ] as const) {
-  sel.replaceChildren(...SETTING_VALUES[key].map((v) => new Option(v, v)));
+  select.replaceChildren(...SETTING_VALUES[key].map((value) => new Option(value, value)));
 }
 const templates = [
   { name: 'Release readiness', source: releaseReadiness, files: { 'workboard.yu': releaseWorkboard } },
   ...TEMPLATES,
 ];
-for (const t of templates) {
-  if (!vscodeHost || !t.files) {
-    templateSel.append(new Option(t.name, t.name));
+for (const template of templates) {
+  if (!vscodeHost || !template.files) {
+    templateSel.append(new Option(template.name, template.name));
   }
 }
 templateSel.onchange = () => {
-  const t = templates.find((x) => x.name === templateSel.value);
+  const template = templates.find((entry) => entry.name === templateSel.value);
   templateSel.value = '';
-  if (!t) {
+  if (!template) {
     return;
   }
-  if (t.files) {
+  if (template.files) {
     // replaces every tab, so ask first when there is work to lose
     if (serverMode) {
       return status('multi-file templates need the browser editor');
     }
     S.files[S.current] = S.source;
-    const work = Object.values(S.files).some((x) => x.trim() && x !== SAMPLE);
-    if (work && !confirm(`Replace all files with "${t.name}"?`)) {
+    const work = Object.values(S.files).some((text) => text.trim() && text !== SAMPLE);
+    if (work && !confirm(`Replace all files with "${template.name}"?`)) {
       return;
     }
-    loadFiles({ files: { [MAIN]: t.source, ...t.files }, current: MAIN });
+    loadFiles({ files: { [MAIN]: template.source, ...template.files }, current: MAIN });
     ta.value = S.source;
     persist();
     renderTabs();
@@ -988,7 +976,7 @@ templateSel.onchange = () => {
     return;
   }
   // undo brings the previous diagram back
-  commit(t.source);
+  commit(template.source);
 };
 // paper is the default, so drop the line, unless an import could supply another theme
 themeSel.onchange = () => {
@@ -1069,8 +1057,8 @@ dirSel.onchange = () => {
   S.diagram.layout.nodes = {};
   S.diagram.layout.edges = {};
   // panel pins go too; part nudges are named by meaning and survive the switch
-  for (const p of Object.values(S.diagram.layout.panels ?? {})) {
-    delete p.at;
+  for (const panel of Object.values(S.diagram.layout.panels ?? {})) {
+    delete panel.at;
   }
   commit(setSetting(writeLayout(S.source, S.diagram.layout, S.diagram), 'direction', dirSel.value));
 };
@@ -1096,11 +1084,11 @@ async function copy(text: string, what: string) {
 $('#copy-svg').onclick = () => copy(exportSvg(), 'SVG');
 $('#copy-md').onclick = () => copy('```yuhwa\n' + S.source.replace(/\s*$/, '') + '\n```\n', 'Markdown');
 function downloadBlob(blob: Blob, ext: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (S.diagram.settings.title || 'diagram').toLowerCase().replace(/[^\w]+/g, '-') + ext;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = (S.diagram.settings.title || 'diagram').toLowerCase().replace(/[^\w]+/g, '-') + ext;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 // a web font that finishes loading changes text widths: lay out again
 document.fonts?.addEventListener('loadingdone', () => {
@@ -1121,18 +1109,18 @@ $('#download-png').onclick = async () => {
 };
 // the export menu shuts after a pick, on a click elsewhere and on Escape
 const exportMenu = $<HTMLDetailsElement>('#export');
-exportMenu.querySelector('.menu-list')!.addEventListener('click', (e) => {
-  if ((e.target as Element).closest('button')) {
+exportMenu.querySelector('.menu-list')!.addEventListener('click', (event) => {
+  if ((event.target as Element).closest('button')) {
     exportMenu.open = false;
   }
 });
-document.addEventListener('pointerdown', (e) => {
-  if (exportMenu.open && !exportMenu.contains(e.target as Node)) {
+document.addEventListener('pointerdown', (event) => {
+  if (exportMenu.open && !exportMenu.contains(event.target as Node)) {
     exportMenu.open = false;
   }
 });
-exportMenu.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') {
+exportMenu.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') {
     return;
   }
   exportMenu.open = false;
@@ -1170,9 +1158,9 @@ function currentScale(): number {
 }
 saveBtn.hidden = !serverMode;
 saveBtn.onclick = () => void save();
-window.addEventListener('beforeunload', (e) => {
+window.addEventListener('beforeunload', (event) => {
   if (serverMode && saves.dirty) {
-    e.preventDefault();
+    event.preventDefault();
   }
 });
 window.addEventListener('resize', () => S.diagram && !S.zoom && rebuild(false));
@@ -1180,14 +1168,12 @@ const releaseSpace = () => {
   spaceDown = false;
   stage.classList.remove('can-pan');
 };
-document.addEventListener('keyup', (e) => {
-  if (e.key === ' ') {
+document.addEventListener('keyup', (event) => {
+  if (event.key === ' ') {
     releaseSpace();
   }
 });
 window.addEventListener('blur', releaseSpace);
-
-// ---- textarea -----------------------------------------------------------------
 
 const typing = new SourceTyping(
   (next, startGroup) => {
@@ -1201,20 +1187,20 @@ const typing = new SourceTyping(
 );
 ta.addEventListener('input', () => typing.input(ta.value));
 ta.addEventListener('click', selectFromCaret);
-ta.addEventListener('keyup', (e) => {
-  if (/^(Arrow|Page|Home|End)/.test(e.key)) {
+ta.addEventListener('keyup', (event) => {
+  if (/^(Arrow|Page|Home|End)/.test(event.key)) {
     selectFromCaret();
   }
 });
-ta.addEventListener('keydown', (e) => {
-  if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
+ta.addEventListener('keydown', (event) => {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
     return;
   }
   const { value, selectionStart: from, selectionEnd: to } = ta;
-  if (e.key === 'Tab') {
+  if (event.key === 'Tab') {
     // Tab moves the whole line (an outline item nests deeper), Shift+Tab lifts it
-    e.preventDefault();
-    const next = shiftLines(value, from, to, e.shiftKey);
+    event.preventDefault();
+    const next = shiftLines(value, from, to, event.shiftKey);
     if (next.text === value) {
       return;
     }
@@ -1227,9 +1213,9 @@ ta.addEventListener('keydown', (e) => {
   }
   const lineStart = value.lastIndexOf('\n', from - 1) + 1;
   let edit: KeyEdit | undefined;
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (event.key === 'Enter' && !event.shiftKey) {
     edit = enterEdit(value, from, to);
-  } else if (e.key === '}' && from === to && !value.slice(lineStart, from).trim())
+  } else if (event.key === '}' && from === to && !value.slice(lineStart, from).trim())
   // a `}` alone on its line lines up with its opener
   {
     edit = { start: lineStart, end: to, insert: closeIndent(value, from) + '}' };
@@ -1237,7 +1223,7 @@ ta.addEventListener('keydown', (e) => {
   if (!edit) {
     return;
   }
-  e.preventDefault();
+  event.preventDefault();
   ta.setRangeText(edit.insert, edit.start, edit.end, 'end');
   if (edit.caret !== undefined) {
     ta.setSelectionRange(edit.caret, edit.caret);
@@ -1245,31 +1231,29 @@ ta.addEventListener('keydown', (e) => {
   ta.dispatchEvent(new Event('input'));
 });
 
-// ---- pane sizes ---------------------------------------------------------------------
-
 /** a drag handle that reports the pointer's position; sizes survive a reload */
-function splitter(cls: string, place: (el: HTMLElement) => void, apply: (e: PointerEvent) => void) {
-  const el = document.createElement('div');
-  el.className = `split ${cls}`;
-  el.setAttribute('role', 'separator');
-  place(el);
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('dragging');
+function splitter(cls: string, place: (handle: HTMLElement) => void, apply: (event: PointerEvent) => void) {
+  const handle = document.createElement('div');
+  handle.className = `split ${cls}`;
+  handle.setAttribute('role', 'separator');
+  place(handle);
+  handle.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add('dragging');
     const up = () => {
-      el.classList.remove('dragging');
-      el.removeEventListener('pointermove', apply);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
+      handle.classList.remove('dragging');
+      handle.removeEventListener('pointermove', apply);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
       savePanes();
       if (!S.zoom && S.diagram) {
         rebuild(false);
       }
     };
-    el.addEventListener('pointermove', apply);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    handle.addEventListener('pointermove', apply);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
   });
 }
 const mainEl = $('main');
@@ -1334,20 +1318,20 @@ const sizePanes = () => {
 };
 splitter(
   'split-x',
-  (el) => leftEl.append(el),
-  (e) => {
+  (handle) => leftEl.append(handle),
+  (event) => {
     panes.left = Math.round(
-      Math.min(Math.max(e.clientX - mainEl.getBoundingClientRect().left, 220), mainEl.clientWidth / 2),
+      Math.min(Math.max(event.clientX - mainEl.getBoundingClientRect().left, 220), mainEl.clientWidth / 2),
     );
     sizePanes();
   },
 );
 splitter(
   'split-y',
-  (el) => diagBox.before(el),
-  (e) => {
+  (handle) => diagBox.before(handle),
+  (event) => {
     const bottom = leftEl.getBoundingClientRect().bottom;
-    panes.diag = Math.round(Math.min(Math.max(bottom - e.clientY, 40), leftEl.clientHeight - 160));
+    panes.diag = Math.round(Math.min(Math.max(bottom - event.clientY, 40), leftEl.clientHeight - 160));
     sizePanes();
   },
 );
@@ -1384,9 +1368,9 @@ function switchTo(name: string): void | false {
   histories.set(S.current, { undo: undoStack, redo: redoStack });
   S.current = name;
   S.source = S.files[name];
-  const h = histories.get(name);
-  undoStack = h?.undo ?? [];
-  redoStack = h?.redo ?? [];
+  const history = histories.get(name);
+  undoStack = history?.undo ?? [];
+  redoStack = history?.redo ?? [];
   S.selection = null;
   S.selectedNodes.clear();
   ta.value = S.source;
@@ -1397,21 +1381,21 @@ function switchTo(name: string): void | false {
 }
 
 const fileName = (raw: string) => {
-  const n = raw
+  const name = raw
     .trim()
     .replace(/^\.?\//, '')
     .replace(/\s+/g, '-');
-  return !n ? '' : /\.\w+$/.test(n) ? n : `${n}.yu`;
+  return !name ? '' : /\.\w+$/.test(name) ? name : `${name}.yu`;
 };
 
 function addFile(name: string, text: string) {
-  let n = name;
-  for (let i = 2; n in S.files; i++) {
-    n = name.replace(/(\.\w+)?$/, `-${i}$1`);
+  let unique = name;
+  for (let i = 2; unique in S.files; i++) {
+    unique = name.replace(/(\.\w+)?$/, `-${i}$1`);
   }
-  S.files[n] = text;
-  switchTo(n);
-  return n;
+  S.files[unique] = text;
+  switchTo(unique);
+  return unique;
 }
 
 /** relative import path from the current file to `target` */
@@ -1440,11 +1424,12 @@ function renameFile(old: string) {
   delete S.files[old];
   S.files[next] = text;
   // keep `import "./old.yu"` lines (and commented-out ones) working
-  const base = (p: string) => p.split('/').pop()!;
-  for (const k of Object.keys(S.files)) {
-    S.files[k] = S.files[k].replace(
+  const base = (filePath: string) => filePath.split('/').pop()!;
+  for (const file of Object.keys(S.files)) {
+    S.files[file] = S.files[file].replace(
       /^(\s*(?:\/\/\s*)?import\s+(?:\{[^}]*\}\s*from\s+)?")([^"]+)(")/gm,
-      (m, a, path: string, b) => (base(path) === base(old) ? a + path.slice(0, -base(old).length) + base(next) + b : m),
+      (match, head, path: string, tail) =>
+        base(path) === base(old) ? head + path.slice(0, -base(old).length) + base(next) + tail : match,
     );
   }
   if (S.current === old) {
@@ -1465,7 +1450,7 @@ function deleteFile(name: string) {
     return;
   }
   if (name === S.current) {
-    switchTo(Object.keys(S.files).find((k) => k !== name)!);
+    switchTo(Object.keys(S.files).find((file) => file !== name)!);
   }
   delete S.files[name];
   histories.delete(name);
@@ -1477,29 +1462,29 @@ function deleteFile(name: string) {
 function renderTabs() {
   tabsEl.innerHTML = '';
   for (const name of Object.keys(S.files)) {
-    const b = document.createElement('button');
-    b.className = 'tab';
-    b.setAttribute('role', 'tab');
-    b.setAttribute('aria-selected', String(name === S.current));
-    b.textContent = name;
-    b.onclick = () => switchTo(name);
+    const tab = document.createElement('button');
+    tab.className = 'tab';
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(name === S.current));
+    tab.textContent = name;
+    tab.onclick = () => switchTo(name);
     // files on disk keep their names: `yuhwa edit` writes them back by path
     if (!serverMode) {
-      b.title = `${name}: double-click to rename`;
-      b.ondblclick = () => renameFile(name);
+      tab.title = `${name}: double-click to rename`;
+      tab.ondblclick = () => renameFile(name);
     }
-    const x = document.createElement('span');
-    x.className = 'x';
-    x.textContent = '×';
-    x.title = `Delete ${name}`;
-    x.onclick = (e) => {
-      e.stopPropagation();
+    const close = document.createElement('span');
+    close.className = 'x';
+    close.textContent = '×';
+    close.title = `Delete ${name}`;
+    close.onclick = (event) => {
+      event.stopPropagation();
       deleteFile(name);
     };
     if (!serverMode) {
-      b.append(x);
+      tab.append(close);
     }
-    tabsEl.append(b);
+    tabsEl.append(tab);
   }
   tabsEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   addFileBtn.hidden = serverMode;
@@ -1512,19 +1497,17 @@ addFileBtn.onclick = () => {
   if (!name) {
     return;
   }
-  const n = addFile(
+  const added = addFile(
     name,
     `// Shared classes and nodes. Use them from ${S.current} with:\n//   import "${importPath(name).replace(/^(\.\.\/)+/, './')}"\n\n.svc [blue]\n`,
   );
-  status(`${n} added`);
+  status(`${added} added`);
 };
-
-// ---- insert menu ------------------------------------------------------------------
 
 function freeId(prefix: string): string {
   const taken = new Set([
     ...S.diagram.nodes.keys(),
-    ...S.diagram.panels.map((p) => p.id),
+    ...S.diagram.panels.map((panel) => panel.id),
     ...S.diagram.groups.keys(),
     ...Object.keys(S.diagram.classes),
     ...Object.keys(S.diagram.vars ?? {}),
@@ -1543,39 +1526,39 @@ function fillInsert() {
   insertSel.replaceChildren(insertSel.options[0]);
   const groups = new Map<string, HTMLOptGroupElement>();
   const opt = (group: string, label: string, value: string) => {
-    let g = groups.get(group);
-    if (!g) {
-      g = document.createElement('optgroup');
-      g.label = group;
-      groups.set(group, g);
-      insertSel.append(g);
+    let optgroup = groups.get(group);
+    if (!optgroup) {
+      optgroup = document.createElement('optgroup');
+      optgroup.label = group;
+      groups.set(group, optgroup);
+      insertSel.append(optgroup);
     }
-    g.append(new Option(label, value));
+    optgroup.append(new Option(label, value));
   };
-  SNIPPETS.forEach((sn, i) => opt(sn.group, sn.label, `s${i}`));
+  SNIPPETS.forEach((snippet, i) => opt(snippet.group, snippet.label, `s${i}`));
   // panel kinds from other plugins
-  for (const k of registry.panels.keys()) {
-    if (!SNIPPETS.some((sn) => sn.text.startsWith(k + ' '))) {
-      opt('Panels', k, `k${k}`);
+  for (const kind of registry.panels.keys()) {
+    if (!SNIPPETS.some((snippet) => snippet.text.startsWith(kind + ' '))) {
+      opt('Panels', kind, `k${kind}`);
     }
   }
-  for (const f of Object.keys(S.files)) {
-    if (f !== S.current) {
-      opt('Import a file', `import "${importPath(f)}"`, `f${f}`);
+  for (const file of Object.keys(S.files)) {
+    if (file !== S.current) {
+      opt('Import a file', `import "${importPath(file)}"`, `f${file}`);
     }
   }
 }
 
 function insertBlock(text: string, top = false) {
   // panels and nodes go before the layout block the editor writes at the end
-  const lay = S.source.search(/^layout\s*\{/m);
-  const at = top ? 0 : lay >= 0 ? lay : S.source.length;
+  const layoutAt = S.source.search(/^layout\s*\{/m);
+  const at = top ? 0 : layoutAt >= 0 ? layoutAt : S.source.length;
   const before = S.source.slice(0, at).replace(/\s*$/, '');
   const after = S.source.slice(at);
-  const sep = before ? (top ? '' : '\n\n') : '';
-  const next = top ? `${text}\n${S.source}` : `${before}${sep}${text}\n${after ? '\n' + after : ''}`;
+  const separator = before ? (top ? '' : '\n\n') : '';
+  const next = top ? `${text}\n${S.source}` : `${before}${separator}${text}\n${after ? '\n' + after : ''}`;
   commit(next);
-  const start = top ? 0 : before.length + sep.length;
+  const start = top ? 0 : before.length + separator.length;
   ta.focus();
   ta.setSelectionRange(start, start + text.length);
   // scroll the selection into view
@@ -1584,26 +1567,24 @@ function insertBlock(text: string, top = false) {
 }
 
 insertSel.onchange = () => {
-  const v = insertSel.value;
+  const value = insertSel.value;
   insertSel.value = '';
-  if (v.startsWith('s')) {
-    const sn = SNIPPETS[Number(v.slice(1))];
-    const id = freeId(sn.id);
-    insertBlock(sn.text.replaceAll('{id}', id));
-    status(`${sn.label.toLowerCase()} added`);
-  } else if (v.startsWith('k')) {
-    const k = registry.panels.get(v.slice(1))!;
-    insertBlock(`${k.name} ${freeId(k.name)} "${k.name}" {\n  // ${k.syntax ?? ''}\n}`);
-  } else if (v.startsWith('f')) {
-    const line = `import "${importPath(v.slice(1))}"`;
+  if (value.startsWith('s')) {
+    const snippet = SNIPPETS[Number(value.slice(1))];
+    const id = freeId(snippet.id);
+    insertBlock(snippet.text.replaceAll('{id}', id));
+    status(`${snippet.label.toLowerCase()} added`);
+  } else if (value.startsWith('k')) {
+    const panelKind = registry.panels.get(value.slice(1))!;
+    insertBlock(`${panelKind.name} ${freeId(panelKind.name)} "${panelKind.name}" {\n  // ${panelKind.syntax ?? ''}\n}`);
+  } else if (value.startsWith('f')) {
+    const line = `import "${importPath(value.slice(1))}"`;
     if (S.source.includes(line)) {
       return status('already imported');
     }
     insertBlock(line, true);
   }
 };
-
-// ---- import -------------------------------------------------------------------------
 
 const importDlg = $<HTMLDialogElement>('#import-dlg');
 const importArea = $<HTMLTextAreaElement>('#import-text');
@@ -1650,8 +1631,8 @@ async function readFiles(fileList: FileList) {
     importMsg.textContent = imported.errors.join('\n');
   }
 }
-$<HTMLInputElement>('#import-file').onchange = async (e) => {
-  const input = e.target as HTMLInputElement;
+$<HTMLInputElement>('#import-file').onchange = async (event) => {
+  const input = event.target as HTMLInputElement;
   if (input.files) {
     await readFiles(input.files);
   }
@@ -1659,10 +1640,10 @@ $<HTMLInputElement>('#import-file').onchange = async (e) => {
 };
 
 // a markdown file: take the first diagram block
-const fromMarkdown = (t: string) => t.match(/```(?:yuhwa|mermaid|json)[^\n]*\n([\s\S]*?)```/)?.[1] ?? t;
+const fromMarkdown = (text: string) => text.match(/```(?:yuhwa|mermaid|json)[^\n]*\n([\s\S]*?)```/)?.[1] ?? text;
 
-$('#import-go').onclick = (e) => {
-  e.preventDefault();
+$('#import-go').onclick = (event) => {
+  event.preventDefault();
   const raw = fromMarkdown(importArea.value);
   if (!raw.trim()) {
     return importDlg.close();
@@ -1684,21 +1665,19 @@ $('#import-go').onclick = (e) => {
 };
 
 // drop a file anywhere to import it
-addEventListener('dragover', (e) => {
-  if (e.dataTransfer?.types.includes('Files')) {
-    e.preventDefault();
+addEventListener('dragover', (event) => {
+  if (event.dataTransfer?.types.includes('Files')) {
+    event.preventDefault();
   }
 });
-addEventListener('drop', (e) => {
-  const files = e.dataTransfer?.files;
+addEventListener('drop', (event) => {
+  const files = event.dataTransfer?.files;
   if (!files?.length) {
     return;
   }
-  e.preventDefault();
+  event.preventDefault();
   void readFiles(files);
 });
-
-// ---- boot ---------------------------------------------------------------------
 
 async function boot() {
   try {
@@ -1714,15 +1693,15 @@ async function boot() {
     return;
   }
   if (serverMode) {
-    const res = await fetch('/api/source');
-    const j = await res.json();
-    S.source = j.source;
-    S.current = String(j.name).split('/').pop() || MAIN;
+    const response = await fetch('/api/source');
+    const data = await response.json();
+    S.source = data.source;
+    S.current = String(data.name).split('/').pop() || MAIN;
     // main file first, then every imported file as its own tab
-    S.files = { [S.current]: S.source, ...j.files };
-    diskKit = j.kit;
-    document.title = `${j.name} — yuhwa`;
-    status(j.name);
+    S.files = { [S.current]: S.source, ...data.files };
+    diskKit = data.kit;
+    document.title = `${data.name} — yuhwa`;
+    status(data.name);
   } else {
     if (!loadHash()) {
       let stored: string | null = null;
