@@ -40,7 +40,7 @@ export const MIN_SCORE = 1;
 export const MAX_SCORE = 5;
 
 /** a score kept inside 1 to 5 */
-export const clampScore = (s: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, s));
+export const clampScore = (score: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, score));
 
 export const SECTION_RE: RegExp = /^-{3,}\s*(.*?)\s*-{3,}$/;
 const LABEL = String.raw`"(?:[^"\\]|\\.)*"|[^:"]+?`;
@@ -59,9 +59,9 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
     if (!line || isComment(line)) {
       return;
     }
-    const sec = line.match(SECTION_RE);
-    if (sec) {
-      const [name, tail] = splitTrailingProps((sec[1] ?? '').trim(), onlyColor);
+    const section = line.match(SECTION_RE);
+    if (section) {
+      const [name, tail] = splitTrailingProps((section[1] ?? '').trim(), onlyColor);
       if (!name) {
         return warn(i, 'journey: a section needs a name, as in `--- Go to work ---`');
       }
@@ -72,33 +72,33 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
       return warn(i, 'journey: write the title in the panel header');
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const m = core.match(TASK_RE);
-    if (!m) {
+    const match = core.match(TASK_RE);
+    if (!match) {
       return warn(i, `journey: cannot read "${line}" (expected "task: score by actor, actor" or "--- Section ---")`);
     }
-    const label = unquote(m[1].trim());
-    let score = m[3] === '' ? NaN : Number(m[3]);
+    const label = unquote(match[1].trim());
+    let score = match[3] === '' ? NaN : Number(match[3]);
     if (!Number.isFinite(score)) {
       return warn(i, `journey: "${label}" needs a score from ${MIN_SCORE} to ${MAX_SCORE}`);
     }
     if (score < MIN_SCORE || score > MAX_SCORE) {
-      warn(i, `journey: score ${m[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
+      warn(i, `journey: score ${match[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
       score = clampScore(score);
     }
-    const who = splitList(m[4] ?? '');
-    for (const a of who) {
-      if (!seen.has(a)) {
-        seen.add(a);
-        actors.push(a);
+    const who = splitList(match[4] ?? '');
+    for (const actor of who) {
+      if (!seen.has(actor)) {
+        seen.add(actor);
+        actors.push(actor);
       }
     }
     tasks.push({
       id: `t${tasks.length + 1}`,
       label,
-      head: m[1].trim(),
+      head: match[1].trim(),
       score,
       actors: who,
-      tone: tail.color ?? (m[2] === undefined ? undefined : colorOf(m[2])),
+      tone: tail.color ?? (match[2] === undefined ? undefined : colorOf(match[2])),
       section: sections.length - 1,
       line: i,
     });

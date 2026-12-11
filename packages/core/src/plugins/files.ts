@@ -115,26 +115,26 @@ export const filesKind: PanelKind<TreeEntry[]> = {
   parts(roots) {
     const all = walk(roots);
     return entryParts(all).map((id, i) => {
-      const n = all[i];
-      const p = n.own.props;
-      const folder = isFolder(n);
+      const entry = all[i];
+      const props = entry.own.props;
+      const folder = isFolder(entry);
       return {
         id,
-        label: n.text,
+        label: entry.text,
         kind: 'entry',
-        depth: n.depth,
-        tone: n.tone,
+        depth: entry.depth,
+        tone: entry.tone,
         fields: ENTRY_FIELDS,
         values: {
-          text: n.text,
-          note: n.own.note ?? '',
-          status: readStatus(p) ?? '',
-          icon: p.icon ?? '',
-          badge: p.badge ?? '',
-          size: p.size ?? '',
-          collapsed: p.collapsed === 'true' ? 'true' : '',
-          highlight: p.highlight === 'true' ? 'true' : '',
-          dim: p.dim === 'true' ? 'true' : '',
+          text: entry.text,
+          note: entry.own.note ?? '',
+          status: readStatus(props) ?? '',
+          icon: props.icon ?? '',
+          badge: props.badge ?? '',
+          size: props.size ?? '',
+          collapsed: props.collapsed === 'true' ? 'true' : '',
+          highlight: props.highlight === 'true' ? 'true' : '',
+          dim: props.dim === 'true' ? 'true' : '',
         },
         actions: folder ? ['up', 'down', 'remove', 'add'] : ['up', 'down', 'remove'],
         ...(folder ? { adds: 'entry' } : {}),

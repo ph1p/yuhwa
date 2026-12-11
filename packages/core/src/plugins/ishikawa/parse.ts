@@ -23,8 +23,8 @@ export function parseIshikawa(body: string[], _props: unknown, warn: (i: number,
       return;
     }
     let indent = indentOf(raw);
-    const [text, p] = splitTrailingProps(line.replace(BULLET, ''), onlyColor);
-    const node: FNode = { text: unquote(text), tone: p.color, line: i, children: [] };
+    const [text, props] = splitTrailingProps(line.replace(BULLET, ''), onlyColor);
+    const node: FNode = { text: unquote(text), tone: props.color, line: i, children: [] };
     if (!node.text) {
       return warn(i, 'ishikawa: a line needs some text');
     }
@@ -46,16 +46,16 @@ export function parseIshikawa(body: string[], _props: unknown, warn: (i: number,
 
 /** part ids: the effect is `effect`, others their slug when unique, else `n<k>` in reading order */
 export function nodeParts(nodes: FNode[]): string[] {
-  const slugs = nodes.map((n) => slug(n.text));
+  const slugs = nodes.map((node) => slug(node.text));
   const counts = new Map<string, number>();
-  for (const s of slugs) {
-    counts.set(s, (counts.get(s) ?? 0) + 1);
+  for (const nodeSlug of slugs) {
+    counts.set(nodeSlug, (counts.get(nodeSlug) ?? 0) + 1);
   }
   return nodes.map((_, i) => {
     if (i === 0) {
       return 'effect';
     }
-    const s = slugs[i];
-    return s && counts.get(s) === 1 && !/^(n\d+|effect)$/.test(s) ? s : `n${i}`;
+    const nodeSlug = slugs[i];
+    return nodeSlug && counts.get(nodeSlug) === 1 && !/^(n\d+|effect)$/.test(nodeSlug) ? nodeSlug : `n${i}`;
   });
 }

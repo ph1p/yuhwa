@@ -45,16 +45,16 @@ export const cynefinKind: PanelKind<Cynefin> = {
     boundary: 'wavy boundaries between the domains, or straight ones',
   },
   parse: parseCynefin,
-  measure(cy, ctx) {
-    const g = geometry(cy, ctx);
-    return { w: g.w, h: g.h };
+  measure(cynefin, ctx) {
+    const size = geometry(cynefin, ctx);
+    return { w: size.w, h: size.h };
   },
   render: renderCynefin,
   parts: cynefinParts,
   editPart: editCynefin,
-  handles(cy, box, ctx) {
-    const g = geometry(cy, ctx);
-    return [{ part: 'size', x: box.x + g.W, y: box.y + g.H, title: 'resize' }];
+  handles(cynefin, box, ctx) {
+    const size = geometry(cynefin, ctx);
+    return [{ part: 'size', x: box.x + size.W, y: box.y + size.H, title: 'resize' }];
   },
 };
 

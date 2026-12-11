@@ -21,7 +21,7 @@ type GlobState =
  */
 export function compileGlob(glob: string): Glob {
   const states: GlobState[] = [];
-  const add = (st: GlobState) => states.push(st) - 1;
+  const add = (state: GlobState) => states.push(state) - 1;
   // fragments are built back to front: each item gets the state after it
   type Item =
     | { t: 'lit'; c: string }
@@ -34,48 +34,48 @@ export function compileGlob(glob: string): Glob {
   const seq = (inBraces: boolean): Item[][] => {
     const alts: Item[][] = [[]];
     while (i < glob.length) {
-      const c = glob[i++];
-      const cur = alts[alts.length - 1];
-      if (c === '*') {
+      const char = glob[i++];
+      const branch = alts[alts.length - 1];
+      if (char === '*') {
         if (glob[i] === '*') {
           i++;
           if (glob[i] === '/') {
             i++;
-            cur.push({ t: '**/' });
+            branch.push({ t: '**/' });
           } else {
-            cur.push({ t: '**' });
+            branch.push({ t: '**' });
           }
         } else {
-          cur.push({ t: '*' });
+          branch.push({ t: '*' });
         }
-      } else if (c === '?') {
-        cur.push({ t: '?' });
-      } else if (c === '{') {
-        cur.push({ t: 'alt', alts: seq(true) });
-      } else if (c === '}' && inBraces) {
+      } else if (char === '?') {
+        branch.push({ t: '?' });
+      } else if (char === '{') {
+        branch.push({ t: 'alt', alts: seq(true) });
+      } else if (char === '}' && inBraces) {
         return alts;
-      } else if (c === ',' && inBraces) {
+      } else if (char === ',' && inBraces) {
         alts.push([]);
       } else {
-        cur.push({ t: 'lit', c: c.toLowerCase() });
+        branch.push({ t: 'lit', c: char.toLowerCase() });
       }
     }
     // an unclosed `{` runs to the end
     return alts;
   };
   const build = (items: Item[], next: number): number => {
-    for (let k = items.length - 1; k >= 0; k--) {
-      const it = items[k];
-      if (it.t === 'lit') {
-        next = add({ k: 'char', c: it.c, next });
-      } else if (it.t === '?') {
+    for (let index = items.length - 1; index >= 0; index--) {
+      const item = items[index];
+      if (item.t === 'lit') {
+        next = add({ k: 'char', c: item.c, next });
+      } else if (item.t === '?') {
         next = add({ k: 'seg', next });
-      } else if (it.t === '*' || it.t === '**') {
+      } else if (item.t === '*' || item.t === '**') {
         const fork = add({ k: 'split', outs: [] });
-        const loop = add({ k: it.t === '*' ? 'seg' : 'any', next: fork });
+        const loop = add({ k: item.t === '*' ? 'seg' : 'any', next: fork });
         (states[fork] as { outs: number[] }).outs.push(loop, next);
         next = fork;
-      } else if (it.t === '**/') {
+      } else if (item.t === '**/') {
         // (.*/)?: skip, or any run that ends in `/`
         const inner = add({ k: 'split', outs: [] });
         const loop = add({ k: 'any', next: inner });
@@ -83,7 +83,7 @@ export function compileGlob(glob: string): Glob {
         (states[inner] as { outs: number[] }).outs.push(loop, slash);
         next = add({ k: 'split', outs: [inner, next] });
       } else {
-        next = add({ k: 'split', outs: it.alts.map((a) => build(a, next)) });
+        next = add({ k: 'split', outs: item.alts.map((alt) => build(alt, next)) });
       }
     }
     return next;
@@ -95,42 +95,42 @@ export function compileGlob(glob: string): Glob {
     const seen = new Set<number>();
     const todo = [...from];
     while (todo.length) {
-      const n = todo.pop()!;
-      if (seen.has(n)) {
+      const stateId = todo.pop()!;
+      if (seen.has(stateId)) {
         continue;
       }
-      seen.add(n);
-      const st = states[n];
-      if (st.k === 'split') {
-        todo.push(...st.outs);
+      seen.add(stateId);
+      const state = states[stateId];
+      if (state.k === 'split') {
+        todo.push(...state.outs);
       }
     }
     return seen;
   };
   const first = close([start]);
   return {
-    test(s: string) {
-      let cur = first;
-      const low = s.toLowerCase();
-      for (let k = 0; k < low.length; k++) {
-        const ch = low[k];
+    test(name) {
+      let current = first;
+      const low = name.toLowerCase();
+      for (let index = 0; index < low.length; index++) {
+        const char = low[index];
         const next: number[] = [];
-        for (const n of cur) {
-          const st = states[n];
-          if (st.k === 'split' || st.k === 'end') {
+        for (const stateId of current) {
+          const state = states[stateId];
+          if (state.k === 'split' || state.k === 'end') {
             continue;
           }
-          if (st.k === 'char' ? st.c === ch : st.k === 'seg' ? ch !== '/' : true) {
-            next.push(st.next);
+          if (state.k === 'char' ? state.c === char : state.k === 'seg' ? char !== '/' : true) {
+            next.push(state.next);
           }
         }
         if (!next.length) {
           return false;
         }
-        cur = close(next);
+        current = close(next);
       }
-      for (const n of cur) {
-        if (states[n].k === 'end') {
+      for (const stateId of current) {
+        if (states[stateId].k === 'end') {
           return true;
         }
       }

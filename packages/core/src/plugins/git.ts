@@ -29,8 +29,8 @@ import { MONO, perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, r
 import { commitParts, parseGit, type Branch, type Graph } from './git/parse.ts';
 import { editGit, gitParts } from './git/edit.ts';
 
-function laneColor(g: Graph, lane: number, ctx: PanelCtx): string {
-  const tone = g.branches[lane]?.tone;
+function laneColor(graph: Graph, lane: number, ctx: PanelCtx): string {
+  const tone = graph.branches[lane]?.tone;
   if (tone) {
     return inkColor(tone, ctx.theme, ctx.theme.accent);
   }
@@ -40,7 +40,7 @@ function laneColor(g: Graph, lane: number, ctx: PanelCtx): string {
 /** everything measured once, shared by measure, render and handles; positions relative to the box */
 const geometry = perPass(computeGeometry);
 
-function computeGeometry(g: Graph, ctx: PanelCtx) {
+function computeGeometry(graph: Graph, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.86;
   const vertical = props.direction === 'down' || props.direction === 'up';
@@ -48,43 +48,45 @@ function computeGeometry(g: Graph, ctx: PanelCtx) {
   const reversed = props.direction === 'left' || props.direction === 'up';
   const timeSign = reversed ? -1 : 1;
   const off = ctx.offsets;
-  const parts = commitParts(g);
+  const parts = commitParts(graph);
   // lanes, commits and bends move along one line each: their offset is one
   // number (`x`), so a nudge keeps working when the direction changes
   const nudge = (key: string) => off[key]?.x ?? 0;
   // a drag along a mirrored time axis moves the other way in the forward layout
   const timeNudge = (key: string) => timeSign * nudge(key);
-  const textW = (t: string) => segsW(parseInline(t), fs, theme.mono, measure);
-  const pillW = (t: string) => measure(t, fs * 0.82, 600, theme.mono) + fs * 1.1;
+  const textW = (text: string) => segsW(parseInline(text), fs, theme.mono, measure);
+  const pillW = (text: string) => measure(text, fs * 0.82, 600, theme.mono) + fs * 1.1;
   const r = fs * 0.5;
   // only lanes that ever get a commit take space; `order` moves a lane
   // on a tie the lane with an explicit `order` goes first
-  const key = (b: Branch) => (b.order ?? b.lane) - (b.order !== undefined ? 0.5 : 0);
-  const busy = new Set(g.commits.map((c) => c.lane));
-  const used = g.branches.filter((b) => busy.has(b.lane)).sort((a, b) => key(a) - key(b));
-  const slot = new Map(used.map((b, i) => [b.lane, i]));
+  const laneRank = (branch: Branch) => (branch.order ?? branch.lane) - (branch.order !== undefined ? 0.5 : 0);
+  const busy = new Set(graph.commits.map((commit) => commit.lane));
+  const used = graph.branches.filter((branch) => busy.has(branch.lane)).sort((a, b) => laneRank(a) - laneRank(b));
+  const slot = new Map(used.map((branch, i) => [branch.lane, i]));
   // lane centres across the time axis; a lane offset adds room before that lane
   const laneStep = vertical ? fs * 1.7 : fs * 4;
   const lanePos: number[] = [];
-  used.forEach((b, s) => {
-    const e = Math.max(s ? r * 3 - laneStep : 0, nudge(b.name));
-    lanePos.push((s ? lanePos[s - 1] + laneStep : 0) + e);
+  used.forEach((branch, slotIndex) => {
+    const extra = Math.max(slotIndex ? r * 3 - laneStep : 0, nudge(branch.name));
+    lanePos.push((slotIndex ? lanePos[slotIndex - 1] + laneStep : 0) + extra);
   });
   const lanes = lanePos[lanePos.length - 1] ?? 0;
   // commit centres along the time axis; a commit offset adds room before it
   const spans = vertical
-    ? g.commits.map(() => fs * 2.1)
-    : g.commits.map((c) => Math.max(fs * 2.6, textW(c.msg) + fs * 2, ...c.tags.map((t) => pillW(t) + fs * 0.6)));
+    ? graph.commits.map(() => fs * 2.1)
+    : graph.commits.map((commit) =>
+        Math.max(fs * 2.6, textW(commit.msg) + fs * 2, ...commit.tags.map((tag) => pillW(tag) + fs * 0.6)),
+      );
   const labelW = vertical
     ? 0
-    : Math.max(0, ...used.map((b) => measure(b.label ?? b.name, fs, 600, theme.mono))) + fs * 1.4;
+    : Math.max(0, ...used.map((branch) => measure(branch.label ?? branch.name, fs, 600, theme.mono))) + fs * 1.4;
   const at: number[] = [];
-  spans.forEach((w, i) => {
+  spans.forEach((span, i) => {
     const before = i ? at[i - 1] + spans[i - 1] / 2 : labelW;
-    const e = Math.max(r * 3 - (i ? spans[i - 1] / 2 : 0) - w / 2, timeNudge(parts[i]));
-    at.push(before + w / 2 + e);
+    const extra = Math.max(r * 3 - (i ? spans[i - 1] / 2 : 0) - span / 2, timeNudge(parts[i]));
+    at.push(before + span / 2 + extra);
   });
-  const end = g.commits.length ? at[at.length - 1] + spans[spans.length - 1] / 2 : 0;
+  const end = graph.commits.length ? at[at.length - 1] + spans[spans.length - 1] / 2 : 0;
   /** the free strip between two neighbouring columns (rows), where lines can bend */
   const gap = (i: number) => (at[i - 1] + spans[i - 1] / 2 + at[i] - spans[i] / 2) / 2;
   /** a position along the time axis, forward layout to drawn, and back (it is its own inverse) */
@@ -112,24 +114,30 @@ function computeGeometry(g: Graph, ctx: PanelCtx) {
     const textX = lanes + laneW + fs * 0.6;
     // branch names show next to the branch's last commit, like `git log --decorate`
     const heads = new Map<number, Branch[]>();
-    for (const b of used) {
-      heads.set(b.head, [...(heads.get(b.head) ?? []), b]);
+    for (const branch of used) {
+      heads.set(branch.head, [...(heads.get(branch.head) ?? []), branch]);
     }
-    const rowW = g.commits.map((c, i) => {
-      const pills = [...(heads.get(i) ?? []).map((b) => b.label ?? b.name), ...c.tags].reduce(
-        (a, t) => a + pillW(t) + fs * 0.4,
+    const rowW = graph.commits.map((commit, i) => {
+      const pills = [...(heads.get(i) ?? []).map((branch) => branch.label ?? branch.name), ...commit.tags].reduce(
+        (sum, text) => sum + pillW(text) + fs * 0.4,
         0,
       );
-      const id = c.id ? measure(c.id, fs, 400, true) + fs * 0.6 : 0;
-      return id + pills + textW(c.msg);
+      const id = commit.id ? measure(commit.id, fs, 400, true) + fs * 0.6 : 0;
+      return id + pills + textW(commit.msg);
     });
-    const pos = g.commits.map((c, i) => ({ x: laneW / 2 + lanePos[slot.get(c.lane) ?? 0], y: flip(at[i]) }));
+    const pos = graph.commits.map((commit, i) => ({
+      x: laneW / 2 + lanePos[slot.get(commit.lane) ?? 0],
+      y: flip(at[i]),
+    }));
     return { ...base, laneW, textX, heads, labelW, top: 0, pos, w: textX + Math.max(0, ...rowW), h: end };
   }
   // tags stack above their commit; the first lane needs room for them
-  const tagRows = Math.max(0, ...g.commits.filter((c) => slot.get(c.lane) === 0).map((c) => c.tags.length));
+  const tagRows = Math.max(
+    0,
+    ...graph.commits.filter((commit) => slot.get(commit.lane) === 0).map((commit) => commit.tags.length),
+  );
   const top = fs * 0.6 + tagRows * fs * 1.5;
-  const pos = g.commits.map((c, i) => ({ x: flip(at[i]), y: top + lanePos[slot.get(c.lane) ?? 0] }));
+  const pos = graph.commits.map((commit, i) => ({ x: flip(at[i]), y: top + lanePos[slot.get(commit.lane) ?? 0] }));
   return {
     ...base,
     laneW: 0,
@@ -145,7 +153,7 @@ function computeGeometry(g: Graph, ctx: PanelCtx) {
 
 type Geo = ReturnType<typeof computeGeometry>;
 
-const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+const clamp = (value: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, value)));
 interface Route {
   /** path in box coordinates */
   d: string;
@@ -159,205 +167,208 @@ interface Route {
  * just after its parent, a merge just before the merge commit, so labels and
  * tags stay clear. A drag on `<commit>^n` slides the bend along the time axis.
  */
-function routes(g: Graph, G: Geo, box: Box) {
-  const { fs, r, parts, vertical, timeSign } = G;
+function routes(graph: Graph, geo: Geo, box: Box) {
+  const { fs, r, parts, vertical, timeSign } = geo;
   // routed in the forward layout (time running right or down), then mirrored for left and up
   const origin = vertical ? box.y : box.x;
-  const drawn = (time: number) => origin + G.flip(time - origin);
+  const drawn = (time: number) => origin + geo.flip(time - origin);
   const point = (x: number, y: number) => (vertical ? `${f(x)},${f(drawn(y))}` : `${f(drawn(x))},${f(y)}`);
   const handleAt = (x: number, y: number) => (vertical ? { x, y: drawn(y) } : { x: drawn(x), y });
-  const pos = G.pos.map((p) =>
-    vertical ? { x: box.x + p.x, y: box.y + G.flip(p.y) } : { x: box.x + G.flip(p.x), y: box.y + p.y },
+  const pos = geo.pos.map((position) =>
+    vertical
+      ? { x: box.x + position.x, y: box.y + geo.flip(position.y) }
+      : { x: box.x + geo.flip(position.x), y: box.y + position.y },
   );
   const bend = fs * 1.6;
-  const pillsW = (j: number) => Math.max(0, ...g.commits[j].tags.map((t) => G.pillW(t)));
+  const pillsW = (j: number) => Math.max(0, ...graph.commits[j].tags.map((tag) => geo.pillW(tag)));
   const lanes: { i: number; k: number; d: string }[] = [];
   const bends: (Route & { i: number; k: number })[] = [];
-  g.commits.forEach((c, i) => {
-    c.parents.forEach((p, k) => {
-      const a = pos[p];
-      const b = pos[i];
-      if (g.commits[p].lane === c.lane) {
-        lanes.push({ i, k, d: `M${point(a.x, a.y)}L${point(b.x, b.y)}` });
+  graph.commits.forEach((commit, i) => {
+    commit.parents.forEach((parent, k) => {
+      const from = pos[parent];
+      const to = pos[i];
+      if (graph.commits[parent].lane === commit.lane) {
+        lanes.push({ i, k, d: `M${point(from.x, from.y)}L${point(to.x, to.y)}` });
         return;
       }
       const part = `${parts[i]}^${k + 1}`;
-      const o = timeSign * (G.off[part]?.x ?? 0);
+      const shift = timeSign * (geo.off[part]?.x ?? 0);
       if (vertical) {
-        const h = Math.min(bend, Math.abs(b.y - a.y)) / 2;
-        const cy = clamp((k ? b.y - h : a.y + h) + o, a.y + h, b.y - h);
+        const curve = Math.min(bend, Math.abs(to.y - from.y)) / 2;
+        const bendY = clamp((k ? to.y - curve : from.y + curve) + shift, from.y + curve, to.y - curve);
         bends.push({
           i,
           k,
           part,
-          handle: handleAt((a.x + b.x) / 2, cy),
-          d: `M${point(a.x, a.y)}L${point(a.x, cy - h)}C${point(a.x, cy)} ${point(b.x, cy)} ${point(b.x, cy + h)}L${point(b.x, b.y)}`,
+          handle: handleAt((from.x + to.x) / 2, bendY),
+          d: `M${point(from.x, from.y)}L${point(from.x, bendY - curve)}C${point(from.x, bendY)} ${point(to.x, bendY)} ${point(to.x, bendY + curve)}L${point(to.x, to.y)}`,
         });
         return;
       }
       // what the vertical part has to clear: labels hang below a commit, tags sit above it
-      const down = b.y > a.y;
-      const half = (j: number, below: boolean) => Math.max(r, (below ? G.textW(g.commits[j].msg) : pillsW(j)) / 2);
-      const h = Math.min(bend, Math.abs(b.x - a.x)) / 2;
-      const cx0 = k ? b.x - half(i, !down) - fs * 0.7 : a.x + half(p, down) + fs * 0.7;
-      const cx = clamp(cx0 + o, a.x + h, b.x - h);
+      const down = to.y > from.y;
+      const half = (j: number, below: boolean) =>
+        Math.max(r, (below ? geo.textW(graph.commits[j].msg) : pillsW(j)) / 2);
+      const curve = Math.min(bend, Math.abs(to.x - from.x)) / 2;
+      const baseX = k ? to.x - half(i, !down) - fs * 0.7 : from.x + half(parent, down) + fs * 0.7;
+      const bendX = clamp(baseX + shift, from.x + curve, to.x - curve);
       bends.push({
         i,
         k,
         part,
-        handle: handleAt(cx, (a.y + b.y) / 2),
-        d: `M${point(a.x, a.y)}L${point(cx - h, a.y)}C${point(cx, a.y)} ${point(cx, b.y)} ${point(cx + h, b.y)}L${point(b.x, b.y)}`,
+        handle: handleAt(bendX, (from.y + to.y) / 2),
+        d: `M${point(from.x, from.y)}L${point(bendX - curve, from.y)}C${point(bendX, from.y)} ${point(bendX, to.y)} ${point(bendX + curve, to.y)}L${point(to.x, to.y)}`,
       });
     });
   });
   // cherry-picks: a dashed curve from the original, through the free strip
   // nearest the middle so it misses the labels; `<commit>^pick` moves it
   const picks: (Route & { i: number })[] = [];
-  g.commits.forEach((c, i) => {
-    if (c.pick === undefined) {
+  graph.commits.forEach((commit, i) => {
+    if (commit.pick === undefined) {
       return;
     }
-    const a = pos[c.pick];
-    const b = pos[i];
+    const from = pos[commit.pick];
+    const to = pos[i];
     const part = `${parts[i]}^pick`;
-    const offset = G.off[part] ?? { x: 0, y: 0 };
+    const offset = geo.off[part] ?? { x: 0, y: 0 };
     if (vertical) {
-      const cx = Math.max(a.x, b.x) + G.laneW + offset.x;
-      const cy = (a.y + b.y) / 2 + timeSign * offset.y;
+      const controlX = Math.max(from.x, to.x) + geo.laneW + offset.x;
+      const controlY = (from.y + to.y) / 2 + timeSign * offset.y;
       picks.push({
         i,
         part,
-        handle: handleAt((a.x + 2 * cx + b.x) / 4, (a.y + 2 * cy + b.y) / 4),
-        d: `M${point(a.x, a.y)}Q${point(cx, cy)} ${point(b.x, b.y)}`,
+        handle: handleAt((from.x + 2 * controlX + to.x) / 4, (from.y + 2 * controlY + to.y) / 4),
+        d: `M${point(from.x, from.y)}Q${point(controlX, controlY)} ${point(to.x, to.y)}`,
       });
       return;
     }
-    const mid = (a.x + b.x) / 2;
-    let cx = mid;
-    for (let j = c.pick + 1; j <= i; j++) {
-      if (Math.abs(box.x + G.gap(j) - mid) < Math.abs(cx - mid) || cx === mid) {
-        cx = box.x + G.gap(j);
+    const mid = (from.x + to.x) / 2;
+    let controlX = mid;
+    for (let j = commit.pick + 1; j <= i; j++) {
+      if (Math.abs(box.x + geo.gap(j) - mid) < Math.abs(controlX - mid) || controlX === mid) {
+        controlX = box.x + geo.gap(j);
       }
     }
-    cx += timeSign * offset.x;
+    controlX += timeSign * offset.x;
     picks.push({
       i,
       part,
-      handle: handleAt((a.x + 6 * cx + b.x) / 8, (a.y + b.y) / 2 + 0.75 * offset.y),
-      d: `M${point(a.x, a.y)}C${point(cx, a.y + offset.y)} ${point(cx, b.y + offset.y)} ${point(b.x, b.y)}`,
+      handle: handleAt((from.x + 6 * controlX + to.x) / 8, (from.y + to.y) / 2 + 0.75 * offset.y),
+      d: `M${point(from.x, from.y)}C${point(controlX, from.y + offset.y)} ${point(controlX, to.y + offset.y)} ${point(to.x, to.y)}`,
     });
   });
   return { lanes, bends, picks };
 }
 
-function renderGit(g: Graph, box: Box, ctx: PanelCtx): string {
-  if (!g.commits.length) {
+function renderGit(graph: Graph, box: Box, ctx: PanelCtx): string {
+  if (!graph.commits.length) {
     return '';
   }
-  const T = ctx.theme;
-  const G = geometry(g, ctx);
-  const { fs, r } = G;
+  const theme = ctx.theme;
+  const geo = geometry(graph, ctx);
+  const { fs, r } = geo;
   // the panel's own fill, so dots and text halos blend in
   const bg =
-    (ctx.props.color && T.groupTone(ctx.props.color)?.fill) ||
-    [T.group.fill, T.background, T.node.fill].find((c) => c && c !== 'none')!;
-  const ink = nodeInk(T);
+    (ctx.props.color && theme.groupTone(ctx.props.color)?.fill) ||
+    [theme.group.fill, theme.background, theme.node.fill].find((color) => color && color !== 'none')!;
+  const ink = nodeInk(theme);
   const out: string[] = [];
-  const pos = G.pos.map((p) => ({ x: box.x + p.x, y: box.y + p.y }));
+  const pos = geo.pos.map((position) => ({ x: box.x + position.x, y: box.y + position.y }));
 
-  const pill = (x: number, y: number, t: string, color: string, filled: boolean, anchor: 'start' | 'middle') => {
-    const w = G.pillW(t);
-    const x0 = anchor === 'middle' ? x - w / 2 : x;
-    const h = fs * 1.3;
+  const pill = (x: number, y: number, text: string, color: string, filled: boolean, anchor: 'start' | 'middle') => {
+    const width = geo.pillW(text);
+    const left = anchor === 'middle' ? x - width / 2 : x;
+    const height = fs * 1.3;
     return (
-      `<rect x="${f(x0)}" y="${f(y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="${filled ? color : bg}" stroke="${color}" stroke-width="1.2"/>` +
-      `<text x="${f(x0 + w / 2)}" y="${f(y)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.82)}" font-weight="600" fill="${filled ? bg : color}">${esc(t)}</text>`
+      `<rect x="${f(left)}" y="${f(y - height / 2)}" width="${f(width)}" height="${f(height)}" rx="${f(height / 2)}" fill="${filled ? color : bg}" stroke="${color}" stroke-width="1.2"/>` +
+      `<text x="${f(left + width / 2)}" y="${f(y)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.82)}" font-weight="600" fill="${filled ? bg : color}">${esc(text)}</text>`
     );
   };
 
   // lane labels (horizontal only), where time starts: on the left, or on the right for `left`
-  if (!G.vertical) {
-    const labelX = G.reversed ? box.x + G.w : box.x;
-    const anchor = G.reversed ? ' text-anchor="end"' : '';
-    for (const b of G.used) {
-      const y = box.y + G.top + G.lanePos[G.slot.get(b.lane)!];
+  if (!geo.vertical) {
+    const labelX = geo.reversed ? box.x + geo.w : box.x;
+    const anchor = geo.reversed ? ' text-anchor="end"' : '';
+    for (const branch of geo.used) {
+      const y = box.y + geo.top + geo.lanePos[geo.slot.get(branch.lane)!];
       out.push(
-        `<text x="${f(labelX)}" y="${f(y)}" dominant-baseline="central"${anchor} font-size="${f(fs)}" font-weight="600" fill="${laneColor(g, b.lane, ctx)}">${esc(b.label ?? b.name)}</text>`,
+        `<text x="${f(labelX)}" y="${f(y)}" dominant-baseline="central"${anchor} font-size="${f(fs)}" font-weight="600" fill="${laneColor(graph, branch.lane, ctx)}">${esc(branch.label ?? branch.name)}</text>`,
       );
     }
   }
 
   // lane changes and cherry-picks first, so the straight lane lines cover where they overlap
-  const sw = Math.max(2, T.edgeWidth * 1.4);
-  const R = routes(g, G, box);
+  const strokeWidth = Math.max(2, theme.edgeWidth * 1.4);
+  const routed = routes(graph, geo, box);
   const stroke = (i: number, k: number) =>
-    laneColor(g, k ? g.commits[g.commits[i].parents[k]].lane : g.commits[i].lane, ctx);
-  for (const p of R.picks) {
+    laneColor(graph, k ? graph.commits[graph.commits[i].parents[k]].lane : graph.commits[i].lane, ctx);
+  for (const pick of routed.picks) {
     out.push(
-      `<path d="${p.d}" fill="none" stroke="${laneColor(g, g.commits[p.i].lane, ctx)}" stroke-width="${f(sw * 0.7)}" stroke-dasharray="${f(sw * 1.6)} ${f(sw * 1.6)}" opacity="0.8"/>`,
+      `<path d="${pick.d}" fill="none" stroke="${laneColor(graph, graph.commits[pick.i].lane, ctx)}" stroke-width="${f(strokeWidth * 0.7)}" stroke-dasharray="${f(strokeWidth * 1.6)} ${f(strokeWidth * 1.6)}" opacity="0.8"/>`,
     );
   }
-  for (const e of [...R.bends, ...R.lanes]) {
+  for (const route of [...routed.bends, ...routed.lanes]) {
     out.push(
-      `<path d="${e.d}" fill="none" stroke="${stroke(e.i, e.k)}" stroke-width="${f(sw)}" stroke-linecap="round"${e.k ? ' opacity="0.85"' : ''}/>`,
+      `<path d="${route.d}" fill="none" stroke="${stroke(route.i, route.k)}" stroke-width="${f(strokeWidth)}" stroke-linecap="round"${route.k ? ' opacity="0.85"' : ''}/>`,
     );
   }
 
-  g.commits.forEach((c, i) => {
+  graph.commits.forEach((commit, i) => {
     const { x, y } = pos[i];
-    const color = inkColor(c.tone, T, laneColor(g, c.lane, ctx));
-    if (c.type === 'highlight') {
-      const s = r * 1.1;
+    const color = inkColor(commit.tone, theme, laneColor(graph, commit.lane, ctx));
+    if (commit.type === 'highlight') {
+      const size = r * 1.1;
       out.push(
-        `<rect x="${f(x - s)}" y="${f(y - s)}" width="${f(s * 2)}" height="${f(s * 2)}" rx="${f(s * 0.25)}" fill="${color}" stroke="${color}" stroke-width="${f(sw)}"/>`,
+        `<rect x="${f(x - size)}" y="${f(y - size)}" width="${f(size * 2)}" height="${f(size * 2)}" rx="${f(size * 0.25)}" fill="${color}" stroke="${color}" stroke-width="${f(strokeWidth)}"/>`,
       );
-    } else if (c.type === 'reverse') {
-      const k = r * 0.55;
+    } else if (commit.type === 'reverse') {
+      const arm = r * 0.55;
       out.push(
-        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(sw)}"/>` +
-          `<path d="M${f(x - k)},${f(y - k)}L${f(x + k)},${f(y + k)}M${f(x + k)},${f(y - k)}L${f(x - k)},${f(y + k)}" stroke="${color}" stroke-width="${f(sw * 0.8)}" stroke-linecap="round"/>`,
+        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(strokeWidth)}"/>` +
+          `<path d="M${f(x - arm)},${f(y - arm)}L${f(x + arm)},${f(y + arm)}M${f(x + arm)},${f(y - arm)}L${f(x - arm)},${f(y + arm)}" stroke="${color}" stroke-width="${f(strokeWidth * 0.8)}" stroke-linecap="round"/>`,
       );
-    } else if (c.merge) {
+    } else if (commit.merge) {
       out.push(
         `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.05)}" fill="${color}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.4)}" fill="${bg}"/>`,
       );
-    } else if (c.pick !== undefined) {
+    } else if (commit.pick !== undefined) {
       out.push(
-        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(sw)}" stroke-dasharray="${f(sw * 1.2)} ${f(sw)}"/>`,
+        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(strokeWidth)}" stroke-dasharray="${f(strokeWidth * 1.2)} ${f(strokeWidth)}"/>`,
       );
     } else {
       out.push(
-        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(sw)}"/>`,
+        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" stroke="${color}" stroke-width="${f(strokeWidth)}"/>`,
       );
     }
 
-    if (G.vertical) {
-      let tx = box.x + G.textX;
-      if (c.id) {
+    if (geo.vertical) {
+      let cursorX = box.x + geo.textX;
+      if (commit.id) {
         out.push(
-          `<text x="${f(tx)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-family="${esc(MONO)}" fill="${T.node.sub}">${esc(c.id)}</text>`,
+          `<text x="${f(cursorX)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-family="${esc(MONO)}" fill="${theme.node.sub}">${esc(commit.id)}</text>`,
         );
-        tx += ctx.measure(c.id, fs, 400, true) + fs * 0.6;
+        cursorX += ctx.measure(commit.id, fs, 400, true) + fs * 0.6;
       }
-      for (const b of G.heads.get(i) ?? []) {
-        const name = b.label ?? b.name;
-        out.push(pill(tx, y, name, laneColor(g, b.lane, ctx), false, 'start'));
-        tx += G.pillW(name) + fs * 0.4;
+      for (const branch of geo.heads.get(i) ?? []) {
+        const name = branch.label ?? branch.name;
+        out.push(pill(cursorX, y, name, laneColor(graph, branch.lane, ctx), false, 'start'));
+        cursorX += geo.pillW(name) + fs * 0.4;
       }
-      for (const t of c.tags) {
-        out.push(pill(tx, y, t, color, true, 'start'));
-        tx += G.pillW(t) + fs * 0.4;
+      for (const tag of commit.tags) {
+        out.push(pill(cursorX, y, tag, color, true, 'start'));
+        cursorX += geo.pillW(tag) + fs * 0.4;
       }
-      if (c.msg) {
+      if (commit.msg) {
         out.push(
-          `<text x="${f(tx)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(c.msg), ink, T, c.merge)}</text>`,
+          `<text x="${f(cursorX)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(commit.msg), ink, theme, commit.merge)}</text>`,
         );
       }
     } else {
-      c.tags.forEach((t, k) => out.push(pill(x, y - fs * 1.45 - k * fs * 1.5, t, color, true, 'middle')));
-      if (c.msg) {
+      commit.tags.forEach((tag, k) => out.push(pill(x, y - fs * 1.45 - k * fs * 1.5, tag, color, true, 'middle')));
+      if (commit.msg) {
         out.push(
-          `<text x="${f(x)}" y="${f(y + fs * 1.45)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" stroke="${bg}" stroke-width="7" stroke-linejoin="round" paint-order="stroke" xml:space="preserve">${tspans(parseInline(c.msg), ink, T, c.merge)}</text>`,
+          `<text x="${f(x)}" y="${f(y + fs * 1.45)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" stroke="${bg}" stroke-width="7" stroke-linejoin="round" paint-order="stroke" xml:space="preserve">${tspans(parseInline(commit.msg), ink, theme, commit.merge)}</text>`,
         );
       }
     }
@@ -384,41 +395,41 @@ export const gitKind: PanelKind<Graph> = {
   parts: gitParts,
   editPart: editGit,
   adds: 'commit',
-  measure(g, ctx) {
-    if (!g.commits.length) {
+  measure(graph, ctx) {
+    if (!graph.commits.length) {
       return { w: 0, h: 0 };
     }
-    const G = geometry(g, ctx);
-    return { w: G.w, h: G.h };
+    const geo = geometry(graph, ctx);
+    return { w: geo.w, h: geo.h };
   },
   render: renderGit,
-  handles(g, box, ctx) {
-    if (!g.commits.length) {
+  handles(graph, box, ctx) {
+    if (!graph.commits.length) {
       return [];
     }
-    const G = geometry(g, ctx);
-    const time = G.vertical ? 'y' : 'x';
-    const across = G.vertical ? 'x' : 'y';
-    const R = routes(g, G, box);
-    const lane = (b: Branch) => G.lanePos[G.slot.get(b.lane)!];
+    const geo = geometry(graph, ctx);
+    const time = geo.vertical ? 'y' : 'x';
+    const across = geo.vertical ? 'x' : 'y';
+    const routed = routes(graph, geo, box);
+    const lane = (branch: Branch) => geo.lanePos[geo.slot.get(branch.lane)!];
     const out: PanelHandle[] = [
-      ...G.used.map((b) => ({
-        part: b.name,
-        ...(G.vertical
-          ? { x: box.x + G.laneW / 2 + lane(b), y: box.y + G.flip(G.h) }
-          : { x: box.x + G.flip(G.labelW - G.fs * 0.6), y: box.y + G.top + lane(b) }),
+      ...geo.used.map((branch) => ({
+        part: branch.name,
+        ...(geo.vertical
+          ? { x: box.x + geo.laneW / 2 + lane(branch), y: box.y + geo.flip(geo.h) }
+          : { x: box.x + geo.flip(geo.labelW - geo.fs * 0.6), y: box.y + geo.top + lane(branch) }),
         axis: across,
-        title: `move lane ${b.name}`,
+        title: `move lane ${branch.name}`,
       })),
-      ...G.pos.map((p, i) => ({
-        part: G.parts[i],
-        x: box.x + p.x,
-        y: box.y + p.y,
+      ...geo.pos.map((position, i) => ({
+        part: geo.parts[i],
+        x: box.x + position.x,
+        y: box.y + position.y,
         axis: time,
-        title: `move commit ${G.parts[i]}`,
+        title: `move commit ${geo.parts[i]}`,
       })),
-      ...R.bends.map((e) => ({ part: e.part, ...e.handle, axis: time, title: 'move bend' })),
-      ...R.picks.map((e) => ({ part: e.part, ...e.handle, title: 'move cherry-pick line' })),
+      ...routed.bends.map((route) => ({ part: route.part, ...route.handle, axis: time, title: 'move bend' })),
+      ...routed.picks.map((route) => ({ part: route.part, ...route.handle, title: 'move cherry-pick line' })),
     ];
     return out;
   },

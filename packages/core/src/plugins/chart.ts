@@ -124,22 +124,22 @@ export interface SeriesChart {
 
 export type ChartData = PlainChart | SeriesChart;
 
-type Warn = (i: number, msg: string) => void;
+type Warn = (line: number, message: string) => void;
 
 /** What one chart type does once parsed: sizes and draws itself. */
 export interface Drawer<C extends ChartData, G> {
   /** default: no items */
-  isEmpty?(c: C): boolean;
-  geometry(c: C, ctx: PanelCtx, fs: number, size: Point): G;
-  render(c: C, box: Box, ctx: PanelCtx, g: G, label: Label): string;
+  isEmpty?(chart: C): boolean;
+  geometry(chart: C, ctx: PanelCtx, fs: number, size: Point): G;
+  render(chart: C, box: Box, ctx: PanelCtx, geometry: G, label: Label): string;
   /** the handles that drag its values, from the chart's top left corner */
-  grips?(c: C, g: G): Grip[];
+  grips?(chart: C, geometry: G): Grip[];
   /**
    * handles that change how it draws rather than its values, from the chart's
    * top left corner; their offsets stay in the layout block, like `size`,
    * unless they write header props (`editProps`)
    */
-  shapers?(c: C, g: G): PanelHandle[];
+  shapers?(chart: C, geometry: G): PanelHandle[];
 }
 
 /** what every chart type's geometry carries */
@@ -197,32 +197,32 @@ export const HEAD_RE: RegExp = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
 export const MAX_VALUE = 1e300;
 
 /** whether a chart reads series lines over an `axes:` line */
-export const isSeries = (c: ChartData): c is SeriesChart => 'axes' in c;
+export const isSeries = (chart: ChartData): chart is SeriesChart => 'axes' in chart;
 
-/** whether chart `c` reads header prop `key` (one of PROP_WHERE's) */
-export function readsProp(c: ChartData, key: string): boolean {
-  return isSeries(c) && !!CHART_TYPES[c.type].props?.includes(key);
+/** whether `chart` reads header prop `key` (one of PROP_WHERE's) */
+export function readsProp(chart: ChartData, key: string): boolean {
+  return isSeries(chart) && !!CHART_TYPES[chart.type].props?.includes(key);
 }
 
 export function parseChart(body: string[], props: Record<string, string>, warn: Warn): ChartData {
-  const t = (props.type ?? 'bar') as ChartData['type'];
-  if (!TYPES.includes(t)) {
+  const requested = (props.type ?? 'bar') as ChartData['type'];
+  if (!TYPES.includes(requested)) {
     warn(-1, `chart: unknown type "${props.type}" (use ${TYPES.join(', ')})`);
   }
-  const type = TYPES.includes(t) ? t : 'bar';
+  const type = TYPES.includes(requested) ? requested : 'bar';
   const { reads } = CHART_TYPES[type];
   return reads === 'series' || (reads === 'xy' && hasSeries(body))
     ? parseSeries(body, type as SeriesType, warn)
     : parsePlain(body, type as PlainType, warn);
 }
 
-/** where header prop `key` applies, when it does nothing on chart `c` */
-function applies(c: ChartData, key: string): string | undefined {
-  return Object.hasOwn(PROP_WHERE, key) && !readsProp(c, key) ? PROP_WHERE[key] : undefined;
+/** where header prop `key` applies, when it does nothing on `chart` */
+function applies(chart: ChartData, key: string) {
+  return Object.hasOwn(PROP_WHERE, key) && !readsProp(chart, key) ? PROP_WHERE[key] : undefined;
 }
 
 /** whether a bar, column, line or area body holds series: an `axes:` line or a comma list of values */
-function hasSeries(body: string[]): boolean {
+function hasSeries(body: string[]) {
   return body.some((raw) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
@@ -231,8 +231,8 @@ function hasSeries(body: string[]): boolean {
     if (AXES_RE.test(line)) {
       return true;
     }
-    const m = splitTrailingProps(line, onlyColor)[0].match(SERIES_RE);
-    return !!m && m[3].includes(',');
+    const match = splitTrailingProps(line, onlyColor)[0].match(SERIES_RE);
+    return !!match && match[3].includes(',');
   });
 }
 
@@ -245,20 +245,20 @@ function parsePlain(body: string[], type: PlainType, warn: Warn): PlainChart {
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const m = core.match(ITEM_RE);
-    const total = m?.[3] === '=';
-    const value = total ? run : m ? Number(m[3]) : NaN;
+    const match = core.match(ITEM_RE);
+    const total = match?.[3] === '=';
+    const value = total ? run : match ? Number(match[3]) : NaN;
     if (total && !CHART_TYPES[type].totals) {
       warn(i, `chart: "${line}" — "=" (the running total) only works in a waterfall chart`);
-    } else if (m && !(Math.abs(value) <= MAX_VALUE)) {
-      warn(i, `chart: "${m[3].slice(0, 24)}…" is too large a number`);
-    } else if (m) {
+    } else if (match && !(Math.abs(value) <= MAX_VALUE)) {
+      warn(i, `chart: "${match[3].slice(0, 24)}…" is too large a number`);
+    } else if (match) {
       if (!total) {
         run += value;
       }
       items.push({
-        label: unquote(m[1]),
-        tone: tail.color ?? parseProps(m[2]).color,
+        label: unquote(match[1]),
+        tone: tail.color ?? parseProps(match[2]).color,
         value,
         line: i,
         ...(total ? { total } : {}),
@@ -274,35 +274,35 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
   const items: Series[] = [];
   let axes: string[] | undefined;
   const info = CHART_TYPES[type];
-  const vals = info.values;
-  const example = vals ? `${info.part}: ${[3, 4].slice(0, vals.min).join(', ')}` : 'series: 1, 2, 3';
+  const valueSpec = info.values;
+  const example = valueSpec ? `${info.part}: ${[3, 4].slice(0, valueSpec.min).join(', ')}` : 'series: 1, 2, 3';
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
     }
-    const ax = line.match(AXES_RE);
-    if (ax) {
-      axes = splitList(ax[1]);
+    const axesMatch = line.match(AXES_RE);
+    if (axesMatch) {
+      axes = splitList(axesMatch[1]);
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const m = core.match(SERIES_RE);
-    const values = m ? m[3].split(',').map(Number) : [];
-    if (!m) {
+    const match = core.match(SERIES_RE);
+    const values = match ? match[3].split(',').map(Number) : [];
+    if (!match) {
       warn(i, `chart: cannot read "${line}" (expected "axes: a, b, c" or "${example}")`);
-    } else if (values.some((v) => !(Math.abs(v) <= MAX_VALUE))) {
+    } else if (values.some((value) => !(Math.abs(value) <= MAX_VALUE))) {
       warn(i, `chart: "${line.slice(0, 24)}…" has too large a number`);
-    } else if (vals && values.length < vals.min) {
-      warn(i, `chart: "${line}" needs ${vals.keys.slice(0, vals.min).join(' and ')} ("${example}")`);
+    } else if (valueSpec && values.length < valueSpec.min) {
+      warn(i, `chart: "${line}" needs ${valueSpec.keys.slice(0, valueSpec.min).join(' and ')} ("${example}")`);
     } else {
-      if (vals && values.length > vals.keys.length) {
-        warn(i, `chart: "${line}" has ${values.length} values; a ${info.part} takes ${vals.keys.join(', ')}`);
-        values.length = vals.keys.length;
+      if (valueSpec && values.length > valueSpec.keys.length) {
+        warn(i, `chart: "${line}" has ${values.length} values; a ${info.part} takes ${valueSpec.keys.join(', ')}`);
+        values.length = valueSpec.keys.length;
       }
       items.push({
-        label: unquote(m[1]),
-        tone: tail.color ?? parseProps(m[2]).color,
+        label: unquote(match[1]),
+        tone: tail.color ?? parseProps(match[2]).color,
         values,
         line: i,
       });
@@ -317,17 +317,17 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
   }
   if (role === 'title') {
     // the axes title the values a line needs, or a list of samples' one axis: all of them, or none
-    const want = vals?.min ?? 1;
+    const want = valueSpec?.min ?? 1;
     if (axes?.length && axes.length !== want) {
-      const what = vals ? vals.keys.slice(0, want).join(' and ') : 'its value axis';
+      const what = valueSpec ? valueSpec.keys.slice(0, want).join(' and ') : 'its value axis';
       warn(-1, `chart: a ${type} chart's axes line titles ${what}, got ${axes.length}`);
     }
     return { type, items, axes: axes?.slice(0, want) ?? [] };
   }
-  const n =
+  const count =
     axes?.length ??
     maxOf(
-      items.map((it) => it.values.length),
+      items.map((item) => item.values.length),
       0,
     );
   const what = info.axes;
@@ -337,46 +337,46 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
   } else if (axes && axes.length < least) {
     warn(-1, `chart: a ${type} chart needs at least ${least} ${what}, got ${axes.length}`);
   }
-  for (const it of items) {
-    if (axes && it.values.length !== n) {
-      warn(it.line, `chart: "${it.label}" has ${it.values.length} values for ${n} ${what}`);
+  for (const item of items) {
+    if (axes && item.values.length !== count) {
+      warn(item.line, `chart: "${item.label}" has ${item.values.length} values for ${count} ${what}`);
     }
-    it.values = Array.from({ length: n }, (_, j) => it.values[j] ?? 0);
+    item.values = Array.from({ length: count }, (_, j) => item.values[j] ?? 0);
   }
-  return { type, items, axes: axes ?? Array.from({ length: n }, (_, j) => String(j + 1)) };
+  return { type, items, axes: axes ?? Array.from({ length: count }, (_, j) => String(j + 1)) };
 }
 
 /** radar layout: centre, radius, scale and the legend's place */
-function radarGeometry(c: SeriesChart, ctx: PanelCtx, fs: number, size: Point) {
+function radarGeometry(chart: SeriesChart, ctx: PanelCtx, fs: number, size: Point) {
   const { props } = ctx;
-  const axes = c.axes;
-  const r = Math.max(ctx.fs * 3, ctx.fs * 8 + Math.min(size.x, size.y) / 2);
-  const aw = widest(ctx, axes, fs, 600);
-  const padX = aw + fs * 0.9;
+  const axes = chart.axes;
+  const radius = Math.max(ctx.fs * 3, ctx.fs * 8 + Math.min(size.x, size.y) / 2);
+  const axisWidth = widest(ctx, axes, fs, 600);
+  const padX = axisWidth + fs * 0.9;
   const padY = fs * 1.7;
-  const plotW = (r + padX) * 2;
-  const plotH = (r + padY) * 2;
+  const plotW = (radius + padX) * 2;
+  const plotH = (radius + padY) * 2;
   const [lo, hi] = valueRange(
-    c.items.flatMap((it) => it.values),
+    chart.items.flatMap((item) => item.values),
     props,
     { zero: true, nice: 'span' },
   );
   const ticks = Math.min(20, Math.max(1, Math.round(num(props.ticks) ?? 5) || 5));
-  const lg = legendLayout(
-    c.items.map((it) => it.label),
+  const legendBox = legendLayout(
+    chart.items.map((item) => item.label),
     ctx,
     fs,
     plotW,
     plotH,
     pick(props.legend, LEGENDS, 'right'),
   );
-  const right = lg.legend === 'right';
+  const right = legendBox.legend === 'right';
   return {
-    ...lg,
+    ...legendBox,
     unit: props.unit ?? '',
-    r,
-    cx: padX + r,
-    cy: padY + r + (right ? Math.max(0, (lg.legendH - plotH) / 2) : 0),
+    r: radius,
+    cx: padX + radius,
+    cy: padY + radius + (right ? Math.max(0, (legendBox.legendH - plotH) / 2) : 0),
     lo,
     hi,
     ticks,
@@ -393,12 +393,12 @@ interface PieGeometry extends Geometry {
   r: number;
 }
 
-function pieGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): PieGeometry {
+function pieGeometry(chart: PlainChart, ctx: PanelCtx, fs: number, size: Point): PieGeometry {
   const { theme, measure, props } = ctx;
   const unit = props.unit ?? '';
-  const { lw, vw } = itemWidths(ctx, c.items, fs, unit);
-  const total = c.items.reduce((a, it) => a + Math.max(0, it.value), 0);
-  const r = Math.max(ctx.fs * 2, ctx.fs * 5.2 + (size.x + size.y) / 4);
+  const { lw, vw } = itemWidths(ctx, chart.items, fs, unit);
+  const total = chart.items.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+  const radius = Math.max(ctx.fs * 2, ctx.fs * 5.2 + (size.x + size.y) / 4);
   // a % unit already is the share, so skip the extra percent column
   const pctW = unit === '%' ? -10 : measure('100%', fs, 400, theme.mono);
   return {
@@ -407,60 +407,80 @@ function pieGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): Pie
     lw,
     vw,
     total,
-    r,
-    w: r * 2 + 28 + fs * 1.6 + lw + 14 + vw + 10 + pctW,
-    h: Math.max(r * 2, c.items.length * fs * 1.75),
+    r: radius,
+    w: radius * 2 + 28 + fs * 1.6 + lw + 14 + vw + 10 + pctW,
+    h: Math.max(radius * 2, chart.items.length * fs * 1.75),
   };
 }
 
-function arc(cx: number, cy: number, r: number, a0: number, a1: number, ir: number): string {
-  const p = (r: number, a: number) => `${f(cx + r * Math.sin(a))},${f(cy - r * Math.cos(a))}`;
-  const large = a1 - a0 > Math.PI ? 1 : 0;
-  if (a1 - a0 >= Math.PI * 2 - 1e-6) {
+function arc(cx: number, cy: number, radius: number, start: number, end: number, innerRadius: number): string {
+  const at = (distance: number, angle: number) =>
+    `${f(cx + distance * Math.sin(angle))},${f(cy - distance * Math.cos(angle))}`;
+  const large = end - start > Math.PI ? 1 : 0;
+  if (end - start >= Math.PI * 2 - 1e-6) {
     // full circle: two halves
-    const mid = a0 + Math.PI;
-    return arc(cx, cy, r, a0, mid, ir) + arc(cx, cy, r, mid, a1, ir);
+    const mid = start + Math.PI;
+    return arc(cx, cy, radius, start, mid, innerRadius) + arc(cx, cy, radius, mid, end, innerRadius);
   }
-  return ir
-    ? `M${p(r, a0)}A${f(r)},${f(r)} 0 ${large} 1 ${p(r, a1)}L${p(ir, a1)}A${f(ir)},${f(ir)} 0 ${large} 0 ${p(ir, a0)}Z`
-    : `M${f(cx)},${f(cy)}L${p(r, a0)}A${f(r)},${f(r)} 0 ${large} 1 ${p(r, a1)}Z`;
+  return innerRadius
+    ? `M${at(radius, start)}A${f(radius)},${f(radius)} 0 ${large} 1 ${at(radius, end)}L${at(innerRadius, end)}A${f(innerRadius)},${f(innerRadius)} 0 ${large} 0 ${at(innerRadius, start)}Z`
+    : `M${f(cx)},${f(cy)}L${at(radius, start)}A${f(radius)},${f(radius)} 0 ${large} 1 ${at(radius, end)}Z`;
 }
 
-function renderPie(c: PlainChart, box: Box, ctx: PanelCtx, g: PieGeometry, label: Label): string {
-  const T = ctx.theme;
-  const { fs, unit } = g;
+function renderPie(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: PieGeometry, label: Label) {
+  const theme = ctx.theme;
+  const { fs, unit } = geometry;
   const out: string[] = [];
-  const cx = box.x + g.r;
-  const cy = box.y + g.h / 2;
-  const ir = c.type === 'donut' ? g.r * 0.6 : 0;
-  const bg = paper(T);
-  let a = 0;
-  c.items.forEach((it, i) => {
-    const v = Math.max(0, it.value);
-    if (!v || !g.total) {
+  const cx = box.x + geometry.r;
+  const cy = box.y + geometry.h / 2;
+  const innerRadius = chart.type === 'donut' ? geometry.r * 0.6 : 0;
+  const background = paper(theme);
+  let angle = 0;
+  chart.items.forEach((item, i) => {
+    const value = Math.max(0, item.value);
+    if (!value || !geometry.total) {
       return;
     }
-    const a1 = a + (v / g.total) * Math.PI * 2;
+    const next = angle + (value / geometry.total) * Math.PI * 2;
     out.push(
-      `<path d="${arc(cx, cy, g.r, a, a1, ir)}" fill="${colorOf(it, i, ctx, true)}" stroke="${bg}" stroke-width="2" stroke-linejoin="round"/>`,
+      `<path d="${arc(cx, cy, geometry.r, angle, next, innerRadius)}" fill="${colorOf(item, i, ctx, true)}" stroke="${background}" stroke-width="2" stroke-linejoin="round"/>`,
     );
-    a = a1;
+    angle = next;
   });
-  if (ir) {
-    out.push(label(cx, cy - fs * 0.45, formatNumber(g.total, { unit }), 'middle', T.node.text, 700, fs * 1.35));
-    out.push(label(cx, cy + fs * 0.85, 'total', 'middle', T.node.sub, 400, fs * 0.85));
-  }
-  const lx = box.x + g.r * 2 + 28;
-  const rows = c.items.length * fs * 1.75;
-  let y = box.y + (g.h - rows) / 2 + fs * 0.875;
-  c.items.forEach((it, i) => {
+  if (innerRadius) {
     out.push(
-      `<rect x="${f(lx)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(it, i, ctx, true)}"/>`,
+      label(cx, cy - fs * 0.45, formatNumber(geometry.total, { unit }), 'middle', theme.node.text, 700, fs * 1.35),
     );
-    out.push(label(lx + fs * 1.6, y, it.label));
-    out.push(label(lx + fs * 1.6 + g.lw + 14 + g.vw, y, formatNumber(it.value, { unit }), 'end', T.node.text, 600));
-    if (g.total && unit !== '%') {
-      out.push(label(box.x + box.w, y, `${Math.round((Math.max(0, it.value) / g.total) * 100)}%`, 'end', T.node.sub));
+    out.push(label(cx, cy + fs * 0.85, 'total', 'middle', theme.node.sub, 400, fs * 0.85));
+  }
+  const legendX = box.x + geometry.r * 2 + 28;
+  const rowsHeight = chart.items.length * fs * 1.75;
+  let y = box.y + (geometry.h - rowsHeight) / 2 + fs * 0.875;
+  chart.items.forEach((item, i) => {
+    out.push(
+      `<rect x="${f(legendX)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(item, i, ctx, true)}"/>`,
+    );
+    out.push(label(legendX + fs * 1.6, y, item.label));
+    out.push(
+      label(
+        legendX + fs * 1.6 + geometry.lw + 14 + geometry.vw,
+        y,
+        formatNumber(item.value, { unit }),
+        'end',
+        theme.node.text,
+        600,
+      ),
+    );
+    if (geometry.total && unit !== '%') {
+      out.push(
+        label(
+          box.x + box.w,
+          y,
+          `${Math.round((Math.max(0, item.value) / geometry.total) * 100)}%`,
+          'end',
+          theme.node.sub,
+        ),
+      );
     }
     y += fs * 1.75;
   });
@@ -468,9 +488,9 @@ function renderPie(c: PlainChart, box: Box, ctx: PanelCtx, g: PieGeometry, label
 }
 
 /** the largest value a plain bar or column chart scales to: the data's, at least above zero */
-const plainMax = (c: PlainChart) =>
+const plainMax = (chart: PlainChart) =>
   maxOf(
-    c.items.map((it) => it.value),
+    chart.items.map((item) => item.value),
     0,
   ) || 1;
 
@@ -482,55 +502,65 @@ interface BarGeometry extends Geometry {
   pitch: number;
 }
 
-function barGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): BarGeometry {
+function barGeometry(chart: PlainChart, ctx: PanelCtx, fs: number, size: Point): BarGeometry {
   const unit = ctx.props.unit ?? '';
-  const { lw, vw } = itemWidths(ctx, c.items, fs, unit);
+  const { lw, vw } = itemWidths(ctx, chart.items, fs, unit);
   const barMax = Math.max(ctx.fs * 3, ctx.fs * 14 + size.x);
-  const pitch = Math.max(fs * 1.4, fs * 2 + size.y / Math.max(1, c.items.length));
+  const pitch = Math.max(fs * 1.4, fs * 2 + size.y / Math.max(1, chart.items.length));
   return {
     fs,
     unit,
     lw,
-    max: plainMax(c),
+    max: plainMax(chart),
     barMax,
     pitch,
     w: lw + 12 + barMax + 10 + vw,
     // the last bar's centre sits at (n-1)*pitch + 0.7fs; keep 0.7fs below it too
-    h: (c.items.length - 1) * pitch + fs * 1.4,
+    h: (chart.items.length - 1) * pitch + fs * 1.4,
   };
 }
 
 /** a bar's length: its share of the largest value, never quite nothing */
-const barLen = (v: number, g: BarGeometry) => Math.max(2, (Math.max(0, v) / g.max) * g.barMax);
+const barLen = (value: number, geometry: BarGeometry) =>
+  Math.max(2, (Math.max(0, value) / geometry.max) * geometry.barMax);
 
-function renderBar(c: PlainChart, box: Box, ctx: PanelCtx, g: BarGeometry, label: Label): string {
-  const T = ctx.theme;
-  const { fs } = g;
+function renderBar(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: BarGeometry, label: Label) {
+  const theme = ctx.theme;
+  const { fs } = geometry;
   const out: string[] = [];
-  const bx = box.x + g.lw + 12;
-  c.items.forEach((it, i) => {
-    const cy = box.y + i * g.pitch + fs * 0.7;
-    out.push(label(bx - 12, cy, it.label, 'end', T.node.sub));
+  const barX = box.x + geometry.lw + 12;
+  chart.items.forEach((item, i) => {
+    const cy = box.y + i * geometry.pitch + fs * 0.7;
+    out.push(label(barX - 12, cy, item.label, 'end', theme.node.sub));
     out.push(
-      `<rect x="${f(bx)}" y="${f(cy - fs * 0.55)}" width="${f(g.barMax)}" height="${f(fs * 1.1)}" rx="3" fill="${T.group.fill}"/>`,
+      `<rect x="${f(barX)}" y="${f(cy - fs * 0.55)}" width="${f(geometry.barMax)}" height="${f(fs * 1.1)}" rx="3" fill="${theme.group.fill}"/>`,
     );
     out.push(
-      `<rect x="${f(bx)}" y="${f(cy - fs * 0.55)}" width="${f(barLen(it.value, g))}" height="${f(fs * 1.1)}" rx="3" fill="${colorOf(it, i, ctx, false)}"/>`,
+      `<rect x="${f(barX)}" y="${f(cy - fs * 0.55)}" width="${f(barLen(item.value, geometry))}" height="${f(fs * 1.1)}" rx="3" fill="${colorOf(item, i, ctx, false)}"/>`,
     );
-    out.push(label(bx + g.barMax + 10, cy, formatNumber(it.value, { unit: g.unit }), 'start', T.node.text, 600));
+    out.push(
+      label(
+        barX + geometry.barMax + 10,
+        cy,
+        formatNumber(item.value, { unit: geometry.unit }),
+        'start',
+        theme.node.text,
+        600,
+      ),
+    );
   });
   return out.join('');
 }
 
 /** each bar's end drags its value along */
-const barGrips = (c: PlainChart, g: BarGeometry): Grip[] =>
-  c.items.map((it, k) => ({
-    part: gripId(k),
-    k,
-    x: g.lw + 12 + barLen(it.value, g),
-    y: k * g.pitch + g.fs * 0.7,
+const barGrips = (chart: PlainChart, geometry: BarGeometry): Grip[] =>
+  chart.items.map((item, index) => ({
+    part: gripId(index),
+    k: index,
+    x: geometry.lw + 12 + barLen(item.value, geometry),
+    y: index * geometry.pitch + geometry.fs * 0.7,
     axis: 'x',
-    moves: [{ j: 0, ax: g.max / g.barMax, ay: 0, min: 0 }],
+    moves: [{ j: 0, ax: geometry.max / geometry.barMax, ay: 0, min: 0 }],
   }));
 
 interface ColumnGeometry extends Geometry {
@@ -540,173 +570,173 @@ interface ColumnGeometry extends Geometry {
   plotH: number;
 }
 
-function columnGeometry(c: PlainChart, ctx: PanelCtx, fs: number, size: Point): ColumnGeometry {
+function columnGeometry(chart: PlainChart, ctx: PanelCtx, fs: number, size: Point): ColumnGeometry {
   const unit = ctx.props.unit ?? '';
-  const { lw, vw } = itemWidths(ctx, c.items, fs, unit);
-  const { colW, plotH } = columnFrame(ctx, fs, size, c.items.length, lw, vw);
-  return { fs, unit, max: plainMax(c), colW, plotH, w: colW * c.items.length, h: plotH + fs * 3.2 };
+  const { lw, vw } = itemWidths(ctx, chart.items, fs, unit);
+  const { colW, plotH } = columnFrame(ctx, fs, size, chart.items.length, lw, vw);
+  return { fs, unit, max: plainMax(chart), colW, plotH, w: colW * chart.items.length, h: plotH + fs * 3.2 };
 }
 
-/** where a column chart puts item `i` with value `v`, from the chart's top left corner */
-const columnAt = (g: ColumnGeometry, i: number, v: number): Point => ({
-  x: g.colW * (i + 0.5),
-  y: g.fs * 1.6 + g.plotH * (1 - Math.max(0, v) / g.max),
+/** where a column chart puts item `i` with value `value`, from the chart's top left corner */
+const columnAt = (geometry: ColumnGeometry, i: number, value: number): Point => ({
+  x: geometry.colW * (i + 0.5),
+  y: geometry.fs * 1.6 + geometry.plotH * (1 - Math.max(0, value) / geometry.max),
 });
 
 /** column, line and area charts of one value per item, over a shared x axis */
-function renderColumns(c: PlainChart, box: Box, ctx: PanelCtx, g: ColumnGeometry, label: Label): string {
-  const T = ctx.theme;
-  const { fs, unit } = g;
+function renderColumns(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: ColumnGeometry, label: Label) {
+  const theme = ctx.theme;
+  const { fs, unit } = geometry;
   const out: string[] = [];
-  const base = box.y + fs * 1.6 + g.plotH;
-  const at = (i: number, v: number) => {
-    const p = columnAt(g, i, v);
-    return { x: box.x + p.x, y: box.y + p.y };
+  const base = box.y + fs * 1.6 + geometry.plotH;
+  const at = (i: number, value: number) => {
+    const point = columnAt(geometry, i, value);
+    return { x: box.x + point.x, y: box.y + point.y };
   };
-  for (let k = 1; k <= 3; k++) {
-    const y = base - (g.plotH * k) / 4;
-    out.push(gridLine(T, box.x, y, box.x + box.w, y));
+  for (let quarter = 1; quarter <= 3; quarter++) {
+    const y = base - (geometry.plotH * quarter) / 4;
+    out.push(gridLine(theme, box.x, y, box.x + box.w, y));
   }
-  if (c.type === 'column') {
-    const bw = Math.min(g.colW * 0.62, fs * 3.2);
-    c.items.forEach((it, i) => {
-      const { x, y } = at(i, it.value);
+  if (chart.type === 'column') {
+    const barWidth = Math.min(geometry.colW * 0.62, fs * 3.2);
+    chart.items.forEach((item, i) => {
+      const { x, y } = at(i, item.value);
       out.push(
-        `<rect x="${f(x - bw / 2)}" y="${f(y)}" width="${f(bw)}" height="${f(Math.max(2, base - y))}" rx="3" fill="${colorOf(it, i, ctx, false)}"/>`,
+        `<rect x="${f(x - barWidth / 2)}" y="${f(y)}" width="${f(barWidth)}" height="${f(Math.max(2, base - y))}" rx="3" fill="${colorOf(item, i, ctx, false)}"/>`,
       );
-      out.push(label(x, y - fs * 0.8, formatNumber(it.value, { unit }), 'middle', T.node.text, 600));
+      out.push(label(x, y - fs * 0.8, formatNumber(item.value, { unit }), 'middle', theme.node.text, 600));
     });
   } else {
-    const pts = c.items.map((it, i) => at(i, it.value));
-    const path = pts.map((p) => `${f(p.x)},${f(p.y)}`).join('L');
+    const points = chart.items.map((item, i) => at(i, item.value));
+    const path = points.map((point) => `${f(point.x)},${f(point.y)}`).join('L');
     out.push(
-      `<path d="M${f(pts[0].x)},${f(base)}L${path}L${f(pts.at(-1)!.x)},${f(base)}Z" fill="${T.accent}" opacity="${c.type === 'area' ? 0.3 : 0.12}"/>`,
+      `<path d="M${f(points[0].x)},${f(base)}L${path}L${f(points.at(-1)!.x)},${f(base)}Z" fill="${theme.accent}" opacity="${chart.type === 'area' ? 0.3 : 0.12}"/>`,
     );
     out.push(
-      `<path d="M${path}" fill="none" stroke="${T.accent}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`,
+      `<path d="M${path}" fill="none" stroke="${theme.accent}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`,
     );
-    const bg = paper(T);
-    c.items.forEach((it, i) => {
-      const { x, y } = pts[i];
+    const background = paper(theme);
+    chart.items.forEach((item, i) => {
+      const { x, y } = points[i];
       out.push(
-        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.32)}" fill="${bg}" stroke="${colorOf(it, i, ctx, false)}" stroke-width="2"/>`,
+        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.32)}" fill="${background}" stroke="${colorOf(item, i, ctx, false)}" stroke-width="2"/>`,
       );
-      out.push(label(x, y - fs * 0.95, formatNumber(it.value, { unit }), 'middle', T.node.text, 600));
+      out.push(label(x, y - fs * 0.95, formatNumber(item.value, { unit }), 'middle', theme.node.text, 600));
     });
   }
-  out.push(`<path d="M${f(box.x)},${f(base)}H${f(box.x + box.w)}" stroke="${T.node.stroke}" stroke-width="1"/>`);
-  c.items.forEach((it, i) => out.push(label(at(i, 0).x, base + fs * 1.1, it.label, 'middle', T.node.sub)));
+  out.push(`<path d="M${f(box.x)},${f(base)}H${f(box.x + box.w)}" stroke="${theme.node.stroke}" stroke-width="1"/>`);
+  chart.items.forEach((item, i) => out.push(label(at(i, 0).x, base + fs * 1.1, item.label, 'middle', theme.node.sub)));
   return out.join('');
 }
 
 /** each column's top, or each point of a line or area, drags its value up and down */
-const columnGrips = (c: PlainChart, g: ColumnGeometry): Grip[] =>
-  c.items.map((it, k) => ({
-    part: gripId(k),
-    k,
-    ...columnAt(g, k, it.value),
+const columnGrips = (chart: PlainChart, geometry: ColumnGeometry): Grip[] =>
+  chart.items.map((item, index) => ({
+    part: gripId(index),
+    k: index,
+    ...columnAt(geometry, index, item.value),
     axis: 'y',
-    moves: [{ j: 0, ax: 0, ay: -g.max / g.plotH, min: 0 }],
+    moves: [{ j: 0, ax: 0, ay: -geometry.max / geometry.plotH, min: 0 }],
   }));
 
-/** the angle of radar spoke `j` of `n`, clockwise from the top */
-const spoke = (n: number, j: number) => -Math.PI / 2 + (Math.PI * 2 * j) / Math.max(1, n);
+/** the angle of radar spoke `j` of `count`, clockwise from the top */
+const spoke = (count: number, j: number) => -Math.PI / 2 + (Math.PI * 2 * j) / Math.max(1, count);
 
 type RadarGeometry = ReturnType<typeof radarGeometry>;
 
-/** how far from the centre value `v` sits, held inside the web */
-const reach = (g: RadarGeometry, v: number) => Math.min(1, Math.max(0, (v - g.lo) / (g.hi - g.lo))) * g.r;
+/** how far from the centre `value` sits, held inside the web */
+const reach = (geometry: RadarGeometry, value: number) =>
+  Math.min(1, Math.max(0, (value - geometry.lo) / (geometry.hi - geometry.lo))) * geometry.r;
 
 /** each series' dot on each spoke drags its value in and out along the spoke */
-function radarGrips(c: SeriesChart, g: RadarGeometry): Grip[] {
-  const n = c.axes.length;
-  const per = (g.hi - g.lo) / g.r;
-  return c.items.flatMap((it, k) =>
-    it.values.map((v, j): Grip => {
-      const cos = Math.cos(spoke(n, j));
-      const sin = Math.sin(spoke(n, j));
+function radarGrips(chart: SeriesChart, geometry: RadarGeometry) {
+  const count = chart.axes.length;
+  const perPixel = (geometry.hi - geometry.lo) / geometry.r;
+  return chart.items.flatMap((item, index) =>
+    item.values.map((value, j): Grip => {
+      const cos = Math.cos(spoke(count, j));
+      const sin = Math.sin(spoke(count, j));
       return {
-        part: gripId(k, j),
-        k,
-        x: g.cx + reach(g, v) * cos,
-        y: g.cy + reach(g, v) * sin,
+        part: gripId(index, j),
+        k: index,
+        x: geometry.cx + reach(geometry, value) * cos,
+        y: geometry.cy + reach(geometry, value) * sin,
         axis: 'xy',
-        moves: [{ j, ax: cos * per, ay: sin * per, min: g.lo }],
+        moves: [{ j, ax: cos * perPixel, ay: sin * perPixel, min: geometry.lo }],
       };
     }),
   );
 }
 
-function renderRadar(
-  c: SeriesChart,
-  box: Box,
-  ctx: PanelCtx,
-  g: ReturnType<typeof radarGeometry>,
-  label: Label,
-): string {
-  const T = ctx.theme;
-  const { fs, r } = g;
-  const axes = c.axes;
-  const n = axes.length;
-  const cx = box.x + g.cx;
-  const cy = box.y + g.cy;
+function renderRadar(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: RadarGeometry, label: Label) {
+  const theme = ctx.theme;
+  const { fs, r: radius } = geometry;
+  const axes = chart.axes;
+  const count = axes.length;
+  const cx = box.x + geometry.cx;
+  const cy = box.y + geometry.cy;
   const out: string[] = [];
-  const angle = (j: number) => spoke(n, j);
-  const at = (j: number, d: number): [number, number] => [cx + d * Math.cos(angle(j)), cy + d * Math.sin(angle(j))];
-  const scale = (v: number) => reach(g, v);
-  const ring = (d: number) =>
-    g.grid === 'polygon' && n >= 3
-      ? `<path d="M${axes.map((_, j) => at(j, d).map(f).join(',')).join('L')}Z"`
-      : `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(d)}"`;
-  const bg = paper(T);
+  const angle = (j: number) => spoke(count, j);
+  const at = (j: number, distance: number): [number, number] => [
+    cx + distance * Math.cos(angle(j)),
+    cy + distance * Math.sin(angle(j)),
+  ];
+  const scale = (value: number) => reach(geometry, value);
+  const ring = (distance: number) =>
+    geometry.grid === 'polygon' && count >= 3
+      ? `<path d="M${axes.map((_, j) => at(j, distance).map(f).join(',')).join('L')}Z"`
+      : `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(distance)}"`;
+  const background = paper(theme);
   // grid lines in the muted text color, faint, so they show on light and dark themes alike
-  const grid = T.node.sub;
-  out.push(`${ring(r)} fill="${T.group.fill}" stroke="${grid}" stroke-width="1.2" stroke-opacity="0.45"/>`);
-  for (let k = 1; k < g.ticks; k++) {
-    out.push(`${ring((r * k) / g.ticks)} fill="none" stroke="${grid}" stroke-width="1" stroke-opacity="0.25"/>`);
+  const grid = theme.node.sub;
+  out.push(`${ring(radius)} fill="${theme.group.fill}" stroke="${grid}" stroke-width="1.2" stroke-opacity="0.45"/>`);
+  for (let tick = 1; tick < geometry.ticks; tick++) {
+    out.push(
+      `${ring((radius * tick) / geometry.ticks)} fill="none" stroke="${grid}" stroke-width="1" stroke-opacity="0.25"/>`,
+    );
   }
   out.push(
-    `<path d="${axes.map((_, j) => `M${f(cx)},${f(cy)}L${at(j, r).map(f).join(',')}`).join('')}" stroke="${grid}" stroke-width="1" stroke-opacity="0.3"/>`,
+    `<path d="${axes.map((_, j) => `M${f(cx)},${f(cy)}L${at(j, radius).map(f).join(',')}`).join('')}" stroke="${grid}" stroke-width="1" stroke-opacity="0.3"/>`,
   );
-  axes.forEach((a, j) => {
-    const [x, y] = at(j, r + fs * 0.7);
+  axes.forEach((axis, j) => {
+    const [x, y] = at(j, radius + fs * 0.7);
     const cos = Math.cos(angle(j));
     const sin = Math.sin(angle(j));
     const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end';
-    out.push(label(x, y + sin * fs * 0.35, a, anchor, T.node.text, 600));
+    out.push(label(x, y + sin * fs * 0.35, axis, anchor, theme.node.text, 600));
   });
-  c.items.forEach((it, i) => {
-    const color = colorOf(it, i, ctx, true);
-    const pts = it.values.map((v, j) => at(j, scale(v)));
-    if (!pts.length) {
+  chart.items.forEach((item, i) => {
+    const color = colorOf(item, i, ctx, true);
+    const points = item.values.map((value, j) => at(j, scale(value)));
+    if (!points.length) {
       return;
     }
     out.push(
-      `<path d="M${pts.map((p) => p.map(f).join(',')).join('L')}Z" fill="${color}" fill-opacity="0.16" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`,
+      `<path d="M${points.map((point) => point.map(f).join(',')).join('L')}Z" fill="${color}" fill-opacity="0.16" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`,
     );
-    for (const [x, y] of pts) {
+    for (const [x, y] of points) {
       out.push(
-        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.24)}" fill="${color}" stroke="${bg}" stroke-width="1"/>`,
+        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.24)}" fill="${color}" stroke="${background}" stroke-width="1"/>`,
       );
     }
   });
   // tick values along the first spoke, over the series with a halo so dots do not hide them
-  for (let k = 1; k <= g.ticks; k++) {
-    const v = g.lo + ((g.hi - g.lo) * k) / g.ticks;
+  for (let tick = 1; tick <= geometry.ticks; tick++) {
+    const value = geometry.lo + ((geometry.hi - geometry.lo) * tick) / geometry.ticks;
     out.push(
       label(
         cx + fs * 0.3,
-        cy - (r * k) / g.ticks,
-        formatNumber(v, { unit: g.unit }),
+        cy - (radius * tick) / geometry.ticks,
+        formatNumber(value, { unit: geometry.unit }),
         'start',
-        T.node.sub,
+        theme.node.sub,
         400,
         fs * 0.75,
-        `paint-order="stroke" stroke="${T.group.fill}" stroke-width="3" stroke-linejoin="round"`,
+        `paint-order="stroke" stroke="${theme.group.fill}" stroke-width="3" stroke-linejoin="round"`,
       ),
     );
   }
-  out.push(drawLegend(c.items, box, ctx, g, label));
+  out.push(drawLegend(chart.items, box, ctx, geometry, label));
   return out.join('');
 }
 
@@ -720,23 +750,23 @@ const COLUMN: Drawer<PlainChart, ColumnGeometry> = {
   grips: columnGrips,
 };
 
-const RADAR: Drawer<SeriesChart, ReturnType<typeof radarGeometry>> = {
+const RADAR: Drawer<SeriesChart, RadarGeometry> = {
   // axes alone still draw the empty web
-  isEmpty: (c) => !c.items.length && !c.axes.length,
+  isEmpty: (chart) => !chart.items.length && !chart.axes.length,
   geometry: radarGeometry,
   render: renderRadar,
   grips: radarGrips,
 };
 
 const XY: Drawer<SeriesChart, ReturnType<typeof xyGeometry>> = {
-  isEmpty: (c) => !c.items.length || !c.axes.length,
+  isEmpty: (chart) => !chart.items.length || !chart.axes.length,
   geometry: xyGeometry,
   render: renderXy,
   grips: xyGrips,
 };
 
 const HEATMAP: Drawer<SeriesChart, ReturnType<typeof heatmapGeometry>> = {
-  isEmpty: (c) => !c.items.length || !c.axes.length,
+  isEmpty: (chart) => !chart.items.length || !chart.axes.length,
   geometry: heatmapGeometry,
   render: renderHeatmap,
 };
@@ -795,132 +825,136 @@ export const CHART_TYPES: Record<PlainType | SeriesType, ChartType> = {
 const TYPES = Object.keys(CHART_TYPES) as (PlainType | SeriesType)[];
 
 /** a chart type as messages name it */
-const typeName = (t: string) => (t === 'boxplot' ? 'box plot' : t);
+const typeName = (type: string) => (type === 'boxplot' ? 'box plot' : type);
 
 /** `a`, `a and b`, `a, b and c` */
-const andList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : (xs[0] ?? ''));
+const andList = (words: string[]) =>
+  words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
 
 /**
  * the chart types that read header prop `key`, but those in `skip`, as
  * messages name them: `type: radar` for one, else `radar, histogram and
  * multi-series charts`
  */
-function readers(key: string, skip: string[] = []): string {
-  const types = TYPES.filter((t) => CHART_TYPES[t].props?.includes(key) && !skip.includes(t));
-  const own = types.filter((t) => CHART_TYPES[t].reads === 'series').map(typeName);
-  const xy = types.filter((t) => CHART_TYPES[t].reads === 'xy');
+function readers(key: string, skip: string[] = []) {
+  const types = TYPES.filter((type) => CHART_TYPES[type].props?.includes(key) && !skip.includes(type));
+  const own = types.filter((type) => CHART_TYPES[type].reads === 'series').map(typeName);
+  const xy = types.filter((type) => CHART_TYPES[type].reads === 'xy');
   if (!xy.length) {
     return own.length === 1 ? `type: ${own[0]}` : andList(own);
   }
   // bar, column, line and area charts read these only once they hold series
-  const every = xy.length === TYPES.filter((t) => CHART_TYPES[t].reads === 'xy').length;
+  const every = xy.length === TYPES.filter((type) => CHART_TYPES[type].reads === 'xy').length;
   return andList([...own, `multi-series ${every ? '' : `${andList(xy)} `}charts`]);
 }
 
 /** where each header prop that only some types read applies, for messages */
 const PROP_WHERE: Record<string, string> = Object.fromEntries(
-  [...new Set(TYPES.flatMap((t) => CHART_TYPES[t].props ?? []))].map((k) => [k, readers(k)]),
+  [...new Set(TYPES.flatMap((type) => CHART_TYPES[type].props ?? []))].map((key) => [key, readers(key)]),
 );
 
 /** the types that read header prop `key`, as its help starts */
 const helpWhere = (key: string, skip?: string[]) => readers(key, skip).replace(/^type: /, '');
 
-function kindOf(c: ChartData): Drawer<ChartData, Geometry> {
-  const info = CHART_TYPES[c.type];
-  return info.draw ?? (isSeries(c) ? XY : info.plain!);
+function kindOf(chart: ChartData): Drawer<ChartData, Geometry> {
+  const info = CHART_TYPES[chart.type];
+  return info.draw ?? (isSeries(chart) ? XY : info.plain!);
 }
 
-/** whether chart `c` has nothing to draw */
-const isEmpty = (c: ChartData): boolean => kindOf(c).isEmpty?.(c) ?? !c.items.length;
+/** whether `chart` has nothing to draw */
+const isEmpty = (chart: ChartData) => kindOf(chart).isEmpty?.(chart) ?? !chart.items.length;
 
-const sized = (c: ChartData, ctx: PanelCtx): Geometry =>
-  kindOf(c).geometry(c, ctx, ctx.fs * 0.88, ctx.offsets.size ?? { x: 0, y: 0 });
+const sized = (chart: ChartData, ctx: PanelCtx) =>
+  kindOf(chart).geometry(chart, ctx, ctx.fs * 0.88, ctx.offsets.size ?? { x: 0, y: 0 });
 
 /** the chart's geometry with the values as written, which the value handles start from */
 const written = perPass(sized);
 
 /** the chart's value handles */
-const gripsOf = (c: ChartData, ctx: PanelCtx): Grip[] => kindOf(c).grips?.(c, written(c, ctx)) ?? [];
+const gripsOf = (chart: ChartData, ctx: PanelCtx) => kindOf(chart).grips?.(chart, written(chart, ctx)) ?? [];
 
 /** a one-axis handle's offset, a distance along its axis, as a point */
-const screen = (axis: Grip['axis'], o: Point): Point =>
-  axis === 'xy' ? o : axis === 'x' ? { x: o.x, y: 0 } : { x: 0, y: o.x };
+const screen = (axis: Grip['axis'], offset: Point): Point =>
+  axis === 'xy' ? offset : axis === 'x' ? { x: offset.x, y: 0 } : { x: 0, y: offset.x };
 
-/** `v` rounded to about the size of `per`, the value one pixel is worth */
-function snapTo(v: number, per: number): number {
-  const d = Math.min(4, Math.max(0, Math.floor(-Math.log10(per || 1))));
-  return Number(v.toFixed(d));
+/** `value` rounded to about the size of `per`, the value one pixel is worth */
+function snapTo(value: number, per: number) {
+  const decimals = Math.min(4, Math.max(0, Math.floor(-Math.log10(per || 1))));
+  return Number(value.toFixed(decimals));
 }
 
-/** how many decimals `v` is written with */
-const places = (v: number) => Math.min(10, String(v).split('.')[1]?.length ?? 0);
+/** how many decimals `value` is written with */
+const places = (value: number) => Math.min(10, String(value).split('.')[1]?.length ?? 0);
 
-/** `v` moved by `step`, written with as many decimals as either */
-const shifted = (v: number, step: number) => Number((v + step).toFixed(Math.max(places(v), places(step))));
+/** `value` moved by `step`, written with as many decimals as either */
+const shifted = (value: number, step: number) => Number((value + step).toFixed(Math.max(places(value), places(step))));
 
-/** an item's values after its handle `grip` moved by `o`; only the values the move changes differ */
-function dragValues(values: number[], grip: Grip, o: Point): number[] {
-  const p = screen(grip.axis, o);
+/** an item's values after its handle `grip` moved by `offset`; only the values the move changes differ */
+function dragValues(values: number[], grip: Grip, offset: Point) {
+  const point = screen(grip.axis, offset);
   const out = [...values];
-  for (const m of grip.moves) {
-    const d = p.x * m.ax + p.y * m.ay;
-    if (d && out[m.j] !== undefined) {
-      const per = Math.hypot(m.ax, m.ay);
-      out[m.j] = grip.shift
-        ? shifted(out[m.j], snapTo(d, per))
-        : snapTo(Math.max(m.min ?? -Infinity, out[m.j] + d), per);
+  for (const move of grip.moves) {
+    const delta = point.x * move.ax + point.y * move.ay;
+    if (delta && out[move.j] !== undefined) {
+      const per = Math.hypot(move.ax, move.ay);
+      out[move.j] = grip.shift
+        ? shifted(out[move.j], snapTo(delta, per))
+        : snapTo(Math.max(move.min ?? -Infinity, out[move.j] + delta), per);
     }
   }
   return out;
 }
 
 /** an item's values: a series' list, or a plain item's one */
-const valuesOf = (it: ChartData['items'][number]): number[] => ('values' in it ? it.values : [it.value]);
+const valuesOf = (item: ChartData['items'][number]) => ('values' in item ? item.values : [item.value]);
 
 /** the chart as the editor previews it: each dragged handle's values moved */
-const shown = perPass((c: ChartData, ctx: PanelCtx): ChartData => {
-  const moved = gripsOf(c, ctx).filter((g) => ctx.offsets[g.part]);
+const shown = perPass((chart: ChartData, ctx: PanelCtx) => {
+  const moved = gripsOf(chart, ctx).filter((grip) => ctx.offsets[grip.part]);
   if (!moved.length) {
-    return c;
+    return chart;
   }
-  const items: ChartData['items'][number][] = c.items.map((it) => ({ ...it }));
-  for (const g of moved) {
-    const it = items[g.k];
-    const vals = dragValues(valuesOf(it), g, ctx.offsets[g.part]);
-    Object.assign(it, 'values' in it ? { values: vals } : { value: vals[0] });
+  const items: ChartData['items'][number][] = chart.items.map((item) => ({ ...item }));
+  for (const grip of moved) {
+    const item = items[grip.k];
+    const values = dragValues(valuesOf(item), grip, ctx.offsets[grip.part]);
+    Object.assign(item, 'values' in item ? { values } : { value: values[0] });
   }
-  return { ...c, items } as ChartData;
+  return { ...chart, items } as ChartData;
 });
 
 /** the geometry of the chart as shown */
 const drawn = perPass(sized);
-const geometry = (c: ChartData, ctx: PanelCtx): Geometry => {
-  const s = shown(c, ctx);
-  return s === c ? written(c, ctx) : drawn(s, ctx);
+const geometryOf = (chart: ChartData, ctx: PanelCtx) => {
+  const preview = shown(chart, ctx);
+  return preview === chart ? written(chart, ctx) : drawn(preview, ctx);
 };
 
-function renderChart(c: ChartData, box: Box, ctx: PanelCtx): string {
-  if (isEmpty(c)) {
+function renderChart(chart: ChartData, box: Box, ctx: PanelCtx) {
+  if (isEmpty(chart)) {
     return '';
   }
-  const g = geometry(c, ctx);
-  return kindOf(c).render(shown(c, ctx), box, ctx, g, labeler(ctx.theme, g.fs));
+  const geometry = geometryOf(chart, ctx);
+  return kindOf(chart).render(shown(chart, ctx), box, ctx, geometry, labeler(ctx.theme, geometry.fs));
 }
 
 /** the handle of one value grip: where its value is now, and the line it writes when dropped */
-function gripHandle(c: ChartData, box: Box, ctx: PanelCtx, g: Grip): PanelHandle {
-  const it = c.items[g.k];
-  const at = screen(g.axis, ctx.offsets[g.part] ?? { x: 0, y: 0 });
-  const j = g.moves.length === 1 && !g.shift ? g.moves[0].j : -1;
-  const name = isSeries(c) && j >= 0 ? c.axes[j] || (j > 0 && CHART_TYPES[c.type].values?.keys[j]) : '';
-  const what = name ? `${it.label}, ${name}` : it.label;
+function gripHandle(chart: ChartData, box: Box, ctx: PanelCtx, grip: Grip): PanelHandle {
+  const item = chart.items[grip.k];
+  const offset = screen(grip.axis, ctx.offsets[grip.part] ?? { x: 0, y: 0 });
+  const valueIndex = grip.moves.length === 1 && !grip.shift ? grip.moves[0].j : -1;
+  const name =
+    isSeries(chart) && valueIndex >= 0
+      ? chart.axes[valueIndex] || (valueIndex > 0 && CHART_TYPES[chart.type].values?.keys[valueIndex])
+      : '';
+  const what = name ? `${item.label}, ${name}` : item.label;
   return {
-    part: g.part,
-    x: box.x + g.x + at.x,
-    y: box.y + g.y + at.y,
-    ...(g.axis === 'xy' ? {} : { axis: g.axis }),
-    title: `${g.axis === 'xy' || g.shift ? 'move' : 'set'} ${what}`,
-    editPosition: (body, o) => setValues(body, c, g.k, dragValues(valuesOf(it), g, o)),
+    part: grip.part,
+    x: box.x + grip.x + offset.x,
+    y: box.y + grip.y + offset.y,
+    ...(grip.axis === 'xy' ? {} : { axis: grip.axis }),
+    title: `${grip.axis === 'xy' || grip.shift ? 'move' : 'set'} ${what}`,
+    editPosition: (body, dragged) => setValues(body, chart, grip.k, dragValues(valuesOf(item), grip, dragged)),
   };
 }
 
@@ -933,12 +967,12 @@ export const chartKind: PanelKind<ChartData> = {
     "`size DX DY` grows the plot; `i2 D` (one axis) or `i2 DX DY` (a scatter point) and `i2v3 D` (a series value) drag a value, written into its line when dropped (a box plot's `i2` moves all its samples); `bins D` widens a histogram's bins",
   syntax: `chart id "Title" { type: ${TYPES.join('|')}; unit: %; label: 42 }`,
   parse: parseChart,
-  measure(c, ctx) {
-    if (isEmpty(c)) {
+  measure(chart, ctx) {
+    if (isEmpty(chart)) {
       return { w: 0, h: 0 };
     }
-    const g = geometry(c, ctx);
-    return { w: g.w, h: g.h };
+    const geometry = geometryOf(chart, ctx);
+    return { w: geometry.w, h: geometry.h };
   },
   render: renderChart,
   applies,
@@ -967,16 +1001,16 @@ export const chartKind: PanelKind<ChartData> = {
   parts: chartParts,
   editPart: editChart,
   adds: 'item',
-  handles(c, box, ctx) {
-    if (isEmpty(c)) {
+  handles(chart, box, ctx) {
+    if (isEmpty(chart)) {
       return [];
     }
-    const g = geometry(c, ctx);
-    const shapers = kindOf(c).shapers?.(c, g) ?? [];
+    const geometry = geometryOf(chart, ctx);
+    const shapers = kindOf(chart).shapers?.(chart, geometry) ?? [];
     return [
-      ...gripsOf(c, ctx).map((grip) => gripHandle(c, box, ctx, grip)),
-      ...shapers.map((h) => ({ ...h, x: box.x + h.x, y: box.y + h.y })),
-      { part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'resize chart' },
+      ...gripsOf(chart, ctx).map((grip) => gripHandle(chart, box, ctx, grip)),
+      ...shapers.map((handle) => ({ ...handle, x: box.x + handle.x, y: box.y + handle.y })),
+      { part: 'size', x: box.x + geometry.w, y: box.y + geometry.h, title: 'resize chart' },
     ];
   },
 };

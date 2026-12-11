@@ -79,8 +79,8 @@ export const calendarKind: PanelKind<Calendar> = {
   },
   parse: parseCalendar,
   measure(cal, ctx) {
-    const g = geometry(cal, ctx);
-    return { w: g.W, h: g.H };
+    const geo = geometry(cal, ctx);
+    return { w: geo.W, h: geo.H };
   },
   render: renderCalendar,
   parts: calendarParts,
