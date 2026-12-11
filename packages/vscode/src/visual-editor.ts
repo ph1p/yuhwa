@@ -100,6 +100,7 @@ async function applySource(document: vscode.TextDocument, source: string): Promi
 
 class VisualEditor implements vscode.CustomTextEditorProvider {
   private readonly directory: vscode.Uri;
+  private html: Thenable<string> | undefined;
 
   constructor(directory: vscode.Uri) {
     this.directory = directory;
@@ -111,13 +112,17 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
     token: vscode.CancellationToken,
   ): Promise<void> {
     const webview = panel.webview;
-    const html = decoder.decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.directory, 'index.html')));
+    this.html ??= vscode.workspace.fs
+      .readFile(vscode.Uri.joinPath(this.directory, 'index.html'))
+      .then((bytes) => decoder.decode(bytes));
+    const html = await this.html;
     if (token.isCancellationRequested) {
       return;
     }
     webview.options = { enableScripts: true, localResourceRoots: [this.directory] };
     const name = posix.basename(document.uri.path);
     let imports = new Map<string, vscode.Uri>();
+    let importUris = new Set<string>();
     let initialized = false;
     let disposed = false;
     let applying: string | undefined;
@@ -138,6 +143,7 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
         return;
       }
       imports = project.imports;
+      importUris = new Set([...imports.values()].map((uri) => uri.toString()));
       if (initialized) {
         post({ type: 'imports', files: project.files, kit: project.kit });
       } else {
@@ -162,7 +168,7 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
           post({ type: 'source', source });
         }
         scheduleRefresh();
-      } else if ([...imports.values()].some((uri) => uri.toString() === changed.uri.toString())) {
+      } else if (importUris.has(changed.uri.toString())) {
         scheduleRefresh();
       }
     });

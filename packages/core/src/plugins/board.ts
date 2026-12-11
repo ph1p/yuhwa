@@ -1,4 +1,4 @@
-import type { Box, PanelCtx, PanelPart, Props } from '../plugin.ts';
+import type { Box, Measure, PanelCtx, PanelPart, Props } from '../plugin.ts';
 import {
   esc,
   f,
@@ -11,6 +11,7 @@ import {
   startMeasure,
   tspans,
 } from '../plugin.ts';
+import { indentOf } from './shared.ts';
 
 /** where a part sits in the body: its first line and one past its last non-blank line */
 export interface Block {
@@ -63,7 +64,7 @@ export function readCard(
       chips.push({ text: value === 'true' ? key : `${key}: ${value}` });
     }
   }
-  return { id, start, end: -1, text, tone: props.color, chips, details: [], props };
+  return { id, start, end: start + 1, text, tone: props.color, chips, details: [], props };
 }
 
 /** a line's text and props, rewritten; the color goes first, bare */
@@ -76,6 +77,42 @@ export function rewriteBoardLine(line: string, change: (text: string, props: Pro
   return `${lead}${newText}${serialized ? ` [${serialized}]` : ''}`;
 }
 
+/** a line with prop `key` set to `value`, or removed when `value` is empty */
+export function setBoardProp(line: string, key: string, value: string | null | undefined): string {
+  return rewriteBoardLine(line, (text, props) => {
+    if (value) {
+      props[key] = value;
+    } else {
+      delete props[key];
+    }
+    return text;
+  });
+}
+
+/** the indent for a new child line under `parent`: its first child's, else the parent's plus 2 */
+export function childIndent(body: string[], parent: Block, firstChild?: Block): string {
+  return ' '.repeat(firstChild ? indentOf(body[firstChild.start]) : indentOf(body[parent.start]) + 2);
+}
+
+/** body with `block` cut out and `add` put in at `at` (an index into the body before the cut), and where it now starts */
+export function moveBlock(
+  body: string[],
+  block: Block,
+  at: number,
+  add: string[] = body.slice(block.start, block.end),
+): { body: string[]; start: number } {
+  const out = [...body];
+  const length = block.end - block.start;
+  if (at >= block.end) {
+    out.splice(at, 0, ...add);
+    out.splice(block.start, length);
+    return { body: out, start: at - length };
+  }
+  out.splice(block.start, length);
+  out.splice(at, 0, ...add);
+  return { body: out, start: at };
+}
+
 interface BoardCardStyle {
   fs: number;
   pad: number;
@@ -84,6 +121,9 @@ interface BoardCardStyle {
   chipFs: number;
   chipW(chip: Card['chips'][number]): number;
   compact: boolean;
+  radius: number;
+  /** start-anchored text width, sized for a fallback font too */
+  textMeasure: Measure;
   cardSize(card: Card): { w: number; h: number };
 }
 
@@ -112,14 +152,14 @@ export function boardCardStyle(ctx: PanelCtx): BoardCardStyle {
     const height = pad * 1.7 + fs * 1.2 + (card.chips.length ? fs * 1.5 : 0) + card.details.length * fs * 1.25;
     return { w: width, h: height };
   };
-  return { fs, pad, cpad, cardGap, chipFs, chipW, compact, cardSize };
+  const radius = Math.min(theme.radius, fs * 0.6);
+  return { fs, pad, cpad, cardGap, chipFs, chipW, compact, radius, textMeasure, cardSize };
 }
 
 export function renderBoardCard(card: Card, box: Box, style: BoardCardStyle, ctx: PanelCtx): string {
   const theme = ctx.theme;
-  const { fs } = style;
+  const { fs, radius } = style;
   const ink = nodeInk(theme);
-  const radius = Math.min(theme.radius, fs * 0.6);
   const out: string[] = [];
   const cardTone = card.tone ? theme.tone(card.tone) : undefined;
   out.push(

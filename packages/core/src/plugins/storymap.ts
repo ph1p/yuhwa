@@ -1,6 +1,16 @@
 import type { Box, PanelCtx, PanelKind, PanelPart, PartChange, PartEdit, YuhwaPlugin } from '../plugin.ts';
-import { f, nodeInk, parseInline, perPass, segsW, startMeasure, tspans } from '../plugin.ts';
-import { boardCardStyle, cardFields, readCard, renderBoardCard, rewriteBoardLine, splitBoardLine } from './board.ts';
+import { f, nodeInk, parseInline, perPass, segsW, tspans } from '../plugin.ts';
+import {
+  boardCardStyle,
+  cardFields,
+  childIndent,
+  moveBlock,
+  readCard,
+  renderBoardCard,
+  rewriteBoardLine,
+  setBoardProp,
+  splitBoardLine,
+} from './board.ts';
 import type { Block, Card } from './board.ts';
 import { indentOf } from './shared.ts';
 
@@ -23,6 +33,9 @@ interface StoryMap {
   releases: Heading[];
   activities: Activity[];
 }
+
+const allStories = (map: StoryMap) =>
+  map.activities.flatMap((activity) => activity.steps.flatMap((step) => step.stories));
 
 function parseStoryMap(body: string[], warn: (i: number, message: string) => void): StoryMap {
   const releases: Heading[] = [];
@@ -86,31 +99,26 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
       return;
     }
     story = readCard(`k${++storyCount}`, line, i, (message) => warn(i, `storymap: ${message}`), 'release');
-    story.end = i + 1;
     storyIndent = indent;
     step.stories.push(story);
   });
 
-  for (const activity of activities) {
-    for (const step of activity.steps) {
-      for (const story of step.stories) {
-        const name = story.props.release;
-        if (name && !releaseNames.has(name)) {
-          warn(story.start, `storymap: unknown release “${name}”`);
-        }
-      }
+  const map = { releases, activities };
+  for (const story of allStories(map)) {
+    const name = story.props.release;
+    if (name && !releaseNames.has(name)) {
+      warn(story.start, `storymap: unknown release “${name}”`);
     }
   }
-  return { releases, activities };
+  return map;
 }
 
 const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const style = boardCardStyle(ctx);
-  const { fs, pad, cpad, cardGap, cardSize } = style;
+  const { fs, pad, cpad, cardGap, cardSize, textMeasure } = style;
   const gap = fs * 0.6;
   const headH = fs * 2.4;
-  const measure = startMeasure(ctx.measure);
-  const titleW = (title: string) => segsW(parseInline(title), fs, ctx.theme.mono, measure, 700) + 2 * cpad;
+  const titleW = (title: string) => segsW(parseInline(title), fs, ctx.theme.mono, textMeasure, 700) + 2 * cpad;
   const columns = map.activities.flatMap((activity) => (activity.steps.length ? activity.steps : [undefined]));
   const row = (label: string, tone?: string) => ({
     label,
@@ -173,10 +181,9 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
     return '';
   }
   const layout = geometry(map, ctx);
-  const { fs, cpad, cardGap } = layout.style;
+  const { fs, cpad, cardGap, radius } = layout.style;
   const theme = ctx.theme;
   const ink = nodeInk(theme);
-  const radius = Math.min(theme.radius, fs * 0.6);
   const out: string[] = [];
   const xAt = (i: number) => box.x + layout.labelW + layout.gap + i * (layout.colW + layout.gap);
   const rect = (x: number, y: number, w: number, h: number, fill: string, stroke: string) =>
@@ -257,7 +264,6 @@ function storyMapParts(map: StoryMap): PanelPart[] {
 
 function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange | null {
   const steps = map.activities.flatMap((activity) => activity.steps);
-  const stories = steps.flatMap((step) => step.stories);
   const groups = [
     map.releases,
     map.activities,
@@ -268,12 +274,14 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   const index = siblings?.findIndex((sibling) => sibling.id === edit.id) ?? -1;
   const part = siblings?.[index];
   const out = [...body];
-  const done = (start: number) => {
-    const next = parseStoryMap(out, () => {});
+  /** the part starting at `start` once `lines` is parsed again (ids follow position) */
+  const done = (start: number, lines = out) => {
+    const next = parseStoryMap(lines, () => {});
     const all = [
       ...next.releases,
       ...next.activities,
-      ...next.activities.flatMap((activity) => activity.steps.flatMap((step) => [step, ...step.stories])),
+      ...next.activities.flatMap((activity) => activity.steps),
+      ...allStories(next),
     ];
     return all.find((found) => found.start === start);
   };
@@ -285,10 +293,9 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
     if (edit.id !== undefined && !parent) {
       return null;
     }
-    const first = activity?.steps[0] ?? step?.stories[0];
-    const indent = first ? indentOf(body[first.start]) : parent ? indentOf(body[parent.start]) + 2 : 0;
+    const indent = parent ? childIndent(body, parent, activity?.steps[0] ?? step?.stories[0]) : '';
     const at = parent?.end ?? body.length;
-    out.splice(at, 0, ' '.repeat(indent) + (activity ? 'New step' : step ? 'New story' : 'activity New activity'));
+    out.splice(at, 0, indent + (activity ? 'New step' : step ? 'New story' : 'activity New activity'));
     return { body: out, id: done(at)?.id };
   }
   if (!part || !siblings) {
@@ -296,16 +303,9 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   }
   const release = map.releases.find((candidate) => candidate.id === part.id);
   const updateRelease = (name: string | null) => {
-    for (const story of stories) {
+    for (const story of allStories(map)) {
       if (story.props.release === release?.text) {
-        out[story.start] = rewriteBoardLine(body[story.start], (text, props) => {
-          if (name === null) {
-            delete props.release;
-          } else {
-            props.release = name;
-          }
-          return text;
-        });
+        out[story.start] = setBoardProp(body[story.start], 'release', name);
       }
     }
   };
@@ -324,10 +324,8 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
       if (!other) {
         return null;
       }
-      const lines = out.splice(part.start, part.end - part.start);
-      const at = up ? other.start : other.end - lines.length;
-      out.splice(at, 0, ...lines);
-      return { body: out, id: done(at)?.id };
+      const moved = moveBlock(body, part, up ? other.start : other.end);
+      return { body: moved.body, id: done(moved.start, moved.body)?.id };
     }
     case 'set': {
       const { key, value } = edit;
@@ -342,17 +340,10 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
         return null;
       }
       const prefix = release ? 'release ' : siblings === map.activities ? 'activity ' : '';
-      out[part.start] = rewriteBoardLine(body[part.start], (label, props) => {
-        if (key === 'text') {
-          return prefix + text;
-        }
-        if (value) {
-          props[key] = value;
-        } else {
-          delete props[key];
-        }
-        return label;
-      });
+      out[part.start] =
+        key === 'text'
+          ? rewriteBoardLine(body[part.start], () => prefix + text)
+          : setBoardProp(body[part.start], key, value);
       const next = done(part.start);
       if (!next || (key === 'text' && next.text !== text)) {
         return null;

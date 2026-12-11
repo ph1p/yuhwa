@@ -33,8 +33,18 @@ import type {
   PartEdit,
   Props,
 } from '../plugin.ts';
-import { perPass, esc, f, inkColor, nodeInk, parseInline, startMeasure, tspans } from '../plugin.ts';
-import { boardCardStyle, cardFields, readCard, renderBoardCard, rewriteBoardLine, splitBoardLine } from './board.ts';
+import { perPass, esc, f, inkColor, nodeInk, parseInline, tspans } from '../plugin.ts';
+import {
+  boardCardStyle,
+  cardFields,
+  childIndent,
+  moveBlock,
+  readCard,
+  renderBoardCard,
+  rewriteBoardLine,
+  setBoardProp,
+  splitBoardLine,
+} from './board.ts';
 import type { Block, Card } from './board.ts';
 import { indentOf, slug } from './shared.ts';
 
@@ -45,8 +55,6 @@ interface Column extends Block {
   limit?: number;
   cards: Card[];
 }
-
-const skip = (line: string) => !line.trim();
 
 /** a WIP limit, or undefined when blank or not a number of 0 or more */
 function readLimit(value: string | undefined) {
@@ -59,42 +67,33 @@ function readLimit(value: string | undefined) {
 
 function parseKanban(body: string[], _props: Props, warn: (i: number, msg: string) => void) {
   const cols: Column[] = [];
-  const base = Math.min(...body.filter((line) => !skip(line)).map(indentOf));
+  const base = Math.min(...body.filter((line) => line.trim()).map(indentOf));
   let card: Card | undefined;
   let cardIndent = 0;
   let cardCount = 0;
-  let last = -1;
   const seen = new Set<string>();
-  const close = (block: Block | undefined, end: number) => {
-    if (block && block.end < 0) {
-      block.end = end;
-    }
-  };
   body.forEach((raw, i) => {
-    if (skip(raw)) {
+    const line = raw.trim();
+    if (!line) {
       return;
     }
-    const line = raw.trim();
     const indent = indentOf(raw);
-    const prev = last;
-    last = i;
+    const col = cols[cols.length - 1];
     if (indent > base && card && indent > cardIndent) {
       card.details.push(line);
+      card.end = col.end = i + 1;
       return;
     }
     if (indent > base) {
-      const col = cols[cols.length - 1];
       if (!col) {
         return warn(i, `kanban: "${line}" is indented like a card but has no column above it`);
       }
-      close(card, prev + 1);
       card = readCard(`k${++cardCount}`, line, i, (message) => warn(i, `kanban: ${message}`));
       cardIndent = indent;
       col.cards.push(card);
+      col.end = i + 1;
       return;
     }
-    close(card, prev + 1);
-    close(cols[cols.length - 1], prev + 1);
     const { text, props } = splitBoardLine(line);
     const limit = readLimit(props.limit);
     if (props.limit !== undefined && limit === undefined) {
@@ -108,7 +107,7 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
     cols.push({
       id,
       start: i,
-      end: -1,
+      end: i + 1,
       title: text,
       tone: props.color,
       limit,
@@ -116,68 +115,42 @@ function parseKanban(body: string[], _props: Props, warn: (i: number, msg: strin
     });
     card = undefined;
   });
-  close(card, last + 1);
-  close(cols[cols.length - 1], last + 1);
   return cols;
 }
 
-/** where the part is afterwards: a column index and, for a card, its index in that column */
-type Spot = [col: number, card?: number];
-
 function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange | null {
-  const columnIndex = cols.findIndex((column) => column.id === edit.id);
-  const col = cols[columnIndex];
-  const ownerIndex = col ? -1 : cols.findIndex((column) => column.cards.some((entry) => entry.id === edit.id));
-  const owner = cols[ownerIndex];
-  const cardIndex = owner ? owner.cards.findIndex((entry) => entry.id === edit.id) : -1;
-  const card = owner?.cards[cardIndex];
-  const part = col ?? card;
-  const lines = (block: Block) => body.slice(block.start, block.end);
-  /** where a new card line in `column` goes, indented like its cards */
-  const cardPad = (column: Column) =>
-    ' '.repeat(column.cards[0] ? indentOf(body[column.cards[0].start]) : indentOf(body[column.start]) + 2);
-  /** body with `block` cut out and `add` put in at `at` (an index into the body before the cut) */
-  const move = (block: Block, at: number, add = lines(block)) => {
-    const out = [...body];
-    if (at >= block.end) {
-      out.splice(at, 0, ...add);
-      out.splice(block.start, block.end - block.start);
-    } else {
-      out.splice(block.start, block.end - block.start);
-      out.splice(at, 0, ...add);
-    }
-    return out;
+  const groups: (Column | Card)[][] = [cols, ...cols.map((column) => column.cards)];
+  const siblings = groups.find((group) => group.some((sibling) => sibling.id === edit.id));
+  const index = siblings?.findIndex((sibling) => sibling.id === edit.id) ?? -1;
+  const part = siblings?.[index];
+  const col = siblings === cols ? (part as Column) : undefined;
+  const owner = col ? undefined : cols.find((column) => column.cards.some((entry) => entry.id === edit.id));
+  /** the part starting at `start` once `out` is parsed again (ids follow position) */
+  const find = (out: string[], start: number) => {
+    const next = parseKanban(out, {}, () => {});
+    return [...next, ...next.flatMap((column) => column.cards)].find((found) => found.start === start);
   };
-  /** the new body, with the id of the part now at `spot` (ids follow position) */
-  const done = (out: string[], spot?: Spot): PartChange => {
-    if (!spot) {
-      return { body: out };
-    }
-    const column = parseKanban(out, {}, () => {})[spot[0]];
-    return {
-      body: out,
-      id: spot[1] === undefined ? column?.id : column?.cards[spot[1] < 0 ? column.cards.length - 1 : spot[1]]?.id,
-    };
-  };
-  const here: Spot = col ? [columnIndex] : [ownerIndex, cardIndex];
+  const done = (out: string[], start: number): PartChange => ({ body: out, id: find(out, start)?.id });
   switch (edit.op) {
     case 'set': {
       if (!part) {
         return null;
       }
       const { key, value } = edit;
-      if (card && key === 'column') {
-        const targetIndex = cols.findIndex((column) => column.id === value);
-        const to = cols[targetIndex];
+      if (owner && key === 'column') {
+        const to = cols.find((column) => column.id === value);
         if (!to || to === owner) {
           return null;
         }
-        const pad = cardPad(to);
-        const from = indentOf(body[card.start]);
-        const add = lines(card).map((line) => (line.trim() ? pad + line.slice(Math.min(from, indentOf(line))) : line));
-        return done(move(card, to.end, add), [targetIndex, -1]);
+        const pad = childIndent(body, to, to.cards[0]);
+        const from = indentOf(body[part.start]);
+        const add = body
+          .slice(part.start, part.end)
+          .map((line) => (line.trim() ? pad + line.slice(Math.min(from, indentOf(line))) : line));
+        const moved = moveBlock(body, part, to.end, add);
+        return done(moved.body, moved.start);
       }
-      const ok = key === 'text' || key === 'color' || (card ? Object.hasOwn(cardFields, key) : key === 'limit');
+      const ok = key === 'text' || key === 'color' || (owner ? Object.hasOwn(cardFields, key) : key === 'limit');
       if (!ok) {
         return null;
       }
@@ -189,38 +162,26 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       }
       const text = key === 'text' ? value?.trim() : undefined;
       const out = [...body];
-      out[part.start] = rewriteBoardLine(body[part.start], (current, props) => {
-        if (key === 'text') {
-          return text || current;
-        }
-        if (value === null || value === '') {
-          delete props[key];
-        } else {
-          props[key] = value;
-        }
-        return current;
-      });
-      const change = done(out, here);
+      out[part.start] =
+        key === 'text'
+          ? rewriteBoardLine(body[part.start], (current) => text || current)
+          : setBoardProp(body[part.start], key, value);
+      const next = find(out, part.start);
       // text that would read back as something else (`b [red]` turns into a color)
       // is refused rather than written
-      if (text) {
-        const column = parseKanban(out, {}, () => {})[here[0]];
-        const now = here[1] === undefined ? column?.title : column?.cards[here[1]]?.text;
-        if (now !== text) {
-          return null;
-        }
+      if (text && (next && 'title' in next ? next.title : next?.text) !== text) {
+        return null;
       }
-      return change;
+      return { body: out, id: next?.id };
     }
     case 'up':
     case 'down': {
-      const list: Block[] = col ? cols : (owner?.cards ?? []);
-      const i = col ? columnIndex : cardIndex;
-      const j = edit.op === 'up' ? i - 1 : i + 1;
-      if (!part || !list[j]) {
+      const other = siblings?.[edit.op === 'up' ? index - 1 : index + 1];
+      if (!part || !other) {
         return null;
       }
-      return done(move(part, edit.op === 'up' ? list[j].start : list[j].end), col ? [j] : [ownerIndex, j]);
+      const moved = moveBlock(body, part, edit.op === 'up' ? other.start : other.end);
+      return done(moved.body, moved.start);
     }
     case 'remove': {
       if (!part) {
@@ -228,20 +189,21 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
       }
       const out = [...body];
       out.splice(part.start, part.end - part.start);
-      return done(out);
+      return { body: out };
     }
     case 'add': {
       const out = [...body];
       if (edit.id === undefined) {
         const pad = cols[0] ? indentOf(body[cols[0].start]) : 0;
-        out.splice(cols.length ? cols[cols.length - 1].end : body.length, 0, ' '.repeat(pad) + 'New column');
-        return done(out, [cols.length]);
+        const at = cols.length ? cols[cols.length - 1].end : body.length;
+        out.splice(at, 0, ' '.repeat(pad) + 'New column');
+        return done(out, at);
       }
       if (!col) {
         return null;
       }
-      out.splice(col.end, 0, cardPad(col) + 'New card');
-      return done(out, [columnIndex, -1]);
+      out.splice(col.end, 0, childIndent(body, col, col.cards[0]) + 'New card');
+      return done(out, col.end);
     }
   }
 }
@@ -249,11 +211,10 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
 const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
   const { theme, measure } = ctx;
   const style = boardCardStyle(ctx);
-  const { fs, pad, cpad, cardGap, cardSize } = style;
+  const { fs, pad, cpad, cardGap, cardSize, textMeasure } = style;
   const gap = fs * 0.9;
   const headH = fs * 2.4;
   const counts = ctx.props.counts !== 'hide';
-  const textMeasure = startMeasure(measure);
   const sizes = cols.map((column) => column.cards.map(cardSize));
   const badge = (column: Column) =>
     column.limit !== undefined ? `${column.cards.length}/${column.limit}` : `${column.cards.length}`;
@@ -292,7 +253,7 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx) {
   const { fs } = layout;
   const out: string[] = [];
   const ink = nodeInk(theme);
-  const radius = Math.min(theme.radius, fs * 0.6);
+  const { radius } = layout;
   const red = inkColor('red', theme, theme.accent);
   cols.forEach((column, i) => {
     const x = box.x + layout.at[i];
@@ -373,7 +334,7 @@ export const kanbanKind: PanelKind<Column[]> = {
           ...cardFields,
         },
         values: { text: card.text, column: column.id, ...card.props },
-        actions: ['up', 'down', 'remove'] as PanelPart['actions'],
+        actions: ['up', 'down', 'remove'],
       })),
     ]);
   },
