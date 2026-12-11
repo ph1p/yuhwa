@@ -8,6 +8,7 @@ a broken diagram fails the build instead of shipping.
 | -------------------------------------------------------------------- | ---------------------------------------- |
 | [VitePress](#vitepress)                                              | `yuhwa/markdown-it`                      |
 | [VuePress 2](#vuepress)                                              | `yuhwa/vuepress`                         |
+| [Slidev](#slidev) (slide decks)                                      | `yuhwa/slidev`                           |
 | [Astro](#astro-and-starlight), [Starlight](#astro-and-starlight)     | `yuhwa/astro`                            |
 | [Docusaurus](#docusaurus)                                            | `yuhwa/remark`                           |
 | [Vocs](#vocs)                                                        | `yuhwa/remark`                           |
@@ -154,6 +155,8 @@ In dev, a page re-renders when a `file=` target or an imported `.yu` file
 changes:
 
 - **VitePress and VuePress**: the plugin hands the files to the dev server.
+- **Slidev**: the transformer adds the files to Slidev's watch list, and only
+  the slides that read them update.
 - **Astro**: pages and `.mdx` files re-render. A content collection caches
   `.md` entries by their text, so set `deferRender: true` on its loader:
   `glob({ pattern: '**/*.md', base: './src/content/docs', deferRender: true })`.
@@ -271,6 +274,41 @@ export default defineUserConfig({
 ```
 
 The plugin also loads `style.css`.
+
+## Slidev
+
+[Slidev](https://sli.dev) decks render ` ```yuhwa ` blocks with a codeblock
+transformer. Add it in `setup/transformers.ts` and the
+stylesheet in `styles/index.ts`:
+
+```ts
+// setup/transformers.ts
+import { defineTransformersSetup } from '@slidev/types';
+import { yuhwaCodeblock } from 'yuhwa/slidev';
+
+export default defineTransformersSetup(() => ({
+  codeblocks: [yuhwaCodeblock({ theme: 'sepia, ocean' })],
+}));
+```
+
+```ts
+// styles/index.ts
+import 'yuhwa/style.css';
+```
+
+Without options or other transformers, one line does it:
+
+```ts
+// setup/transformers.ts
+export { default } from 'yuhwa/slidev';
+```
+
+The diagram follows Slidev's dark mode toggle. Imports and `file="..."`
+resolve against the slide's Markdown file. In `slidev dev`, editing a
+`file=` target or an imported `.yu` file updates the slides that read it,
+without a page reload (see [Live reload](#live-reload)). Keep the default `img` output:
+inline SVG does not survive Vue templates. For `zoom` or `output=canvas`,
+also import `yuhwa/zoom` or `yuhwa/canvas` in `styles/index.ts`.
 
 ## Astro and Starlight
 
@@ -396,8 +434,8 @@ export default function (config) {
 ```
 
 `darkMode: 'media'` follows the reader's OS setting and needs no stylesheet.
-The same `md.use(yuhwa)` line works in any markdown-it setup: Slidev, Marp,
-markdown-it in Node scripts.
+The same `md.use(yuhwa)` line works in any markdown-it setup: Marp,
+markdown-it in Node scripts. For Slidev, use [`yuhwa/slidev`](#slidev).
 
 ## ironmark
 

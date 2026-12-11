@@ -25,11 +25,12 @@ dependencies.
 | `yuhwa/browser`       | the core API, plus a browser `render`, `run` and the `<yuhwa-diagram>` element                                                                          |
 | `yuhwa/files`         | `fetchImports` with a loader of your own, `nearestKit` and the import path helpers, without the renderer: for an editor host or a server                |
 | `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa`                                                                                                  |
-| `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy, Slidev)                                                                                                        |
+| `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy)                                                                                                                |
 | `yuhwa/remark`        | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX)                                                                                        |
 | `yuhwa/astro`         | Astro and Starlight integration                                                                                                                         |
 | `yuhwa/satteri`       | Sätteri plugin (the Astro 7 Markdown processor), for a hand-built pipeline                                                                              |
 | `yuhwa/vuepress`      | VuePress 2 plugin                                                                                                                                       |
+| `yuhwa/slidev`        | Slidev codeblock transformer                                                                                                                            |
 | `yuhwa/ironmark`      | ironmark plugin: renders fences in `.md` and `.mdx` at build time or run time                                                                           |
 | `yuhwa/vite`          | Vite plugin: `import svg from './x.yu'`                                                                                                                 |
 | `yuhwa/plugin`        | helpers and types for writing a plugin, see [Writing a plugin](./guide/plugins#writing-a-plugin)                                                        |

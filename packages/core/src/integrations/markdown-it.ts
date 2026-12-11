@@ -9,7 +9,7 @@
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
-import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { fenceInfo, toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
 import { MD_LANGUAGES } from '../markdown.ts';
 import { renderBlock } from './node.ts';
 
@@ -53,8 +53,7 @@ export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions =
   const languages = opts.languages ?? MD_LANGUAGES;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token: Token = tokens[idx];
-    const [lang, ...flags] = token.info.trim().split(/\s+/);
-    const meta = flags.join(' ');
+    const { lang, meta } = fenceInfo(token.info);
     if (!wantsRender(lang, meta, languages)) {
       // drop the flags, and name the block `yuhwa` for the highlighter
       if (lang && languages.includes(lang)) {

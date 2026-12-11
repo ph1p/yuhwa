@@ -301,6 +301,12 @@ export function toHtml(node: HastElement | HastText, raw = false, parent = ''): 
   return `<${node.tagName}${attrs}>${inner}</${node.tagName}>`;
 }
 
+/** a fence's info string split into its language and the meta after it */
+export function fenceInfo(info: string): { lang: string; meta: string } {
+  const [lang, ...flags] = info.trim().split(/\s+/);
+  return { lang, meta: flags.join(' ') };
+}
+
 /** `yuhwa no-render` (or any flag list) on a fence: leave it as a code block */
 export function wantsRender(
   lang: string | null | undefined,

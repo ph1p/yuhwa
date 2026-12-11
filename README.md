@@ -197,7 +197,7 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
 - **Combine diagram types.** Put a flowchart or swimlane alongside sequence
   diagrams, timelines, charts and other panels in one file.
   [Browse the 24 diagram types](https://ph1p.github.io/yuhwa/diagrams/).
-- **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, MDX
+- **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, Slidev, MDX
   and more. Light and dark variants, and a broken diagram fails the build.
 - **Speaks Mermaid.** Render supported Mermaid diagrams directly or convert
   them to yuhwa source. [See which types convert](https://ph1p.github.io/yuhwa/guide/mermaid#what-converts).
@@ -242,6 +242,7 @@ figures at build time.
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | [VitePress](https://ph1p.github.io/yuhwa/guide/integrations#vitepress), [Eleventy](https://ph1p.github.io/yuhwa/guide/integrations#eleventy), any markdown-it                                                                                                                                                                                               | `yuhwa/markdown-it` |
 | [VuePress 2](https://ph1p.github.io/yuhwa/guide/integrations#vuepress)                                                                                                                                                                                                                                                                                      | `yuhwa/vuepress`    |
+| [Slidev](https://ph1p.github.io/yuhwa/guide/integrations#slidev)                                                                                                                                                                                                                                                                                            | `yuhwa/slidev`      |
 | [Astro, Starlight](https://ph1p.github.io/yuhwa/guide/integrations#astro-and-starlight)                                                                                                                                                                                                                                                                     | `yuhwa/astro`       |
 | [Docusaurus](https://ph1p.github.io/yuhwa/guide/integrations#docusaurus), [Vocs](https://ph1p.github.io/yuhwa/guide/integrations#vocs), [Nextra](https://ph1p.github.io/yuhwa/guide/integrations#nextra), [Fumadocs](https://ph1p.github.io/yuhwa/guide/integrations#fumadocs), [Rspress](https://ph1p.github.io/yuhwa/guide/integrations#rspress), any MDX | `yuhwa/remark`      |
 | [ironmark](https://ph1p.github.io/yuhwa/guide/integrations#ironmark)                                                                                                                                                                                                                                                                                        | `yuhwa/ironmark`    |

@@ -579,3 +579,36 @@ test('astro: Sätteri, the Astro 7 default, gets a native plugin instead of rema
   const { pagesUsing } = await import('../src/integrations/node.ts');
   assert.deepEqual(pagesUsing(join(dir, 'a.yu')), [page]);
 });
+
+test('slidev: renders yuhwa fences, leaves other blocks to Slidev', async () => {
+  const { yuhwaCodeblock, default: setup } = await import('../src/integrations/slidev.ts');
+  const transform = yuhwaCodeblock();
+  assert.match(transform({ info: 'yuhwa', code: 'a -> b' })!, /<figure class="yuhwa" data-yuhwa>/);
+  assert.match(transform({ info: 'yu {1}', code: 'a -> b' })!, /yuhwa-light/);
+  assert.equal(transform({ info: 'yuhwa no-render', code: 'broken ->' }), undefined);
+  assert.equal(transform({ info: 'ts', code: 'const a = 1' }), undefined);
+  assert.equal(setup().codeblocks.length, 1);
+});
+
+test('slidev: file= and imports resolve against the slide file and join its watch list', async () => {
+  const { yuhwaCodeblock } = await import('../src/integrations/slidev.ts');
+  const { dir, page } = site();
+  const watchFiles: Record<string, Set<number>> = {};
+  const transform = yuhwaCodeblock();
+  const html = transform({
+    info: 'yuhwa file="../diagrams/arch.yu"',
+    code: '',
+    slide: { index: 3, source: { filepath: page } },
+    options: { data: { watchFiles } },
+  })!;
+  assert.match(html, /alt="Arch"/);
+  assert.match(text(html), /Shared DB/);
+  transform({
+    info: 'yuhwa',
+    code: 'import "../diagrams/shared.yu"',
+    slide: { index: 5, source: { filepath: page } },
+    options: { data: { watchFiles } },
+  });
+  assert.deepEqual([...watchFiles[join(dir, 'diagrams/arch.yu')]], [3]);
+  assert.deepEqual([...watchFiles[join(dir, 'diagrams/shared.yu')]].sort(), [3, 5]);
+});
