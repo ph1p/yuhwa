@@ -62,7 +62,7 @@ export default function satteriYuhwa(opts: YuhwaDocsOptions = {}): (ctx: Factory
         if (path) {
           trackPage(path, files);
         }
-        if (rendered && opts.zoom === 'inline') {
+        if (rendered && opts.inlineScript) {
           ctx.appendChild(root, mdastElement('yuhwaZoom', zoomTag()));
         }
       },

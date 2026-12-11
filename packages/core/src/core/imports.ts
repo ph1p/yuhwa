@@ -181,7 +181,7 @@ function tryResolve(resolve: Resolve, path: string): unknown {
  */
 export function loadGlobals(parser: Parser): Diagram | undefined {
   const { kit, vars, settings, classes, themes, resolve, file } = parser.opts;
-  const kits = (typeof kit === 'string' ? [kit] : (kit ?? [])).filter(Boolean);
+  const kits = (typeof kit === 'string' ? [kit] : kit || []).filter(Boolean);
   if (!kits.length && !vars && !settings && !classes && !themes) {
     return undefined;
   }

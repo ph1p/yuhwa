@@ -13,7 +13,7 @@
  * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
  */
-import { renderSides, type Options } from './api.ts';
+import { renderSides, type DiagramOptions, type ViewOptions } from './api.ts';
 
 export interface MdBlock {
   index: number;
@@ -27,33 +27,22 @@ export interface MdBlock {
   image?: [number, number];
 }
 
-export interface MdOptions {
+/** the diagram options every block shares, plus what the Markdown output needs */
+export interface MdOptions extends DiagramOptions, Pick<ViewOptions, 'darkTheme'> {
   /** directory for SVGs, relative to the markdown file (default "diagrams") */
   outDir?: string;
   /** used to name unnamed blocks: <baseName>-<n> */
   baseName?: string;
   /**
-   * Blocks with a theme pair (`theme: sepia, ocean`) always get a dark
-   * variant and a `<picture>`. This also gives one to blocks without a
-   * theme, drawn as paper and midnight.
+   * A dark image and a `<picture>` for every block (default true): a theme
+   * pair (`theme: sepia, ocean`) draws its dark side, a block without a theme
+   * draws midnight. `false` writes one image per block.
    */
-  dark?: boolean;
+  darkTheme?: boolean;
   /** keep ```yuhwa and ```yu fences instead of converting them to comments */
   keepFences?: boolean;
-  /** reads `import "..."` targets, see Options.resolve */
-  resolve?: (path: string) => string | undefined;
   /** path of the markdown file; imports in blocks resolve against its folder */
   file?: string;
-  /** kit files every block shares, see Options.kit */
-  kit?: Options['kit'];
-  /** variables every block sees, see Options.vars */
-  vars?: Options['vars'];
-  /** settings every block starts with, see Options.settings */
-  settings?: Options['settings'];
-  /** classes every block can use, see Options.classes */
-  classes?: Options['classes'];
-  /** themes every block can pick, see Options.themes */
-  themes?: Options['themes'];
   /**
    * Link each image to this URL, such as a page that pans and zooms the
    * diagram (`yuhwa md --view`). Gets the block's source.
@@ -200,28 +189,15 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
 const inDir = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') + '/' + file : file);
 
 export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
-  const outDir = opts.outDir ?? 'diagrams';
-  const blocks = findBlocks(md, opts.baseName, outDir);
+  const { outDir = 'diagrams', baseName, darkTheme, keepFences, view, ...diagramOpts } = opts;
+  const blocks = findBlocks(md, baseName, outDir);
   const lines = md.split('\n');
   const files: MdResult['files'] = [];
   const diagnostics: MdResult['diagnostics'] = [];
   // edit bottom-up so line numbers stay valid
   for (const block of [...blocks].reverse()) {
-    const io = {
-      resolve: opts.resolve,
-      file: opts.file,
-      kit: opts.kit,
-      vars: opts.vars,
-      settings: opts.settings,
-      classes: opts.classes,
-      themes: opts.themes,
-    };
-    // each image draws one side: a block without a theme draws paper
-    const sides = renderSides(block.source, io);
-    const { light } = sides;
-    const { settings } = light.diagram;
-    // a pair (`theme: a, b`) gets a dark image; no theme only when asked (`dark: true`)
-    const dark = settings.theme !== undefined || opts.dark ? sides.dark : undefined;
+    // each image draws one side: a block without a theme draws paper and midnight
+    const { light, dark } = renderSides(block.source, { ...diagramOpts, darkTheme });
     for (const diagnostic of light.diagnostics) {
       diagnostics.push({
         block: block.name,
@@ -233,7 +209,7 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
     const lightPath = inDir(outDir, `${block.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
     // the viewer gets the text only, so a block with imports keeps a plain image
-    const href = light.diagram.imports?.length ? undefined : opts.view?.(block.source);
+    const href = light.diagram.imports?.length ? undefined : view?.(block.source);
     let ref = imageRef(block.name, lightPath, undefined, href);
     if (dark) {
       const darkPath = inDir(outDir, `${block.name}.dark.svg`);
@@ -241,7 +217,7 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
       ref = imageRef(block.name, lightPath, darkPath, href);
     }
     const replacement: string[] = [];
-    if (block.kind === 'fence' && !opts.keepFences) {
+    if (block.kind === 'fence' && !keepFences) {
       replacement.push(`<!--yuhwa ${block.name}`, ...block.source.split('\n'), '-->');
     } else {
       replacement.push(...lines.slice(block.start, block.end + 1));

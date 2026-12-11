@@ -204,7 +204,7 @@ it when -o names a .svg, .png, .html or .txt file.
 inserts or updates the image reference below each block.`,
     options: [
       { name: 'out-dir', value: 'dir', text: 'the folder for the SVGs, relative to the file (default diagrams)' },
-      { name: 'dark', text: 'a dark image for blocks without a theme too (paper and midnight)' },
+      { name: 'no-dark', text: 'one image per block, no dark image and no <picture>' },
       { name: 'keep-fences', text: 'keep the ```yuhwa fences instead of turning them into comments' },
       {
         name: 'view',

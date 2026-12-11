@@ -299,10 +299,14 @@ test('cli: md writes the SVGs, keeps the source in a comment and is stable on a 
     assert.equal(run(['md', page, '--out-dir', 'diagrams']).status, 0);
     const once = readFileSync(page, 'utf8');
     assert.match(once, /<!--yuhwa p-1\na -> b\n-->/);
-    assert.match(once, /!\[p-1\]\(diagrams\/p-1\.svg\)/);
+    assert.match(once, /<picture>[^]*srcset="diagrams\/p-1\.dark\.svg"[^]*src="diagrams\/p-1\.svg"/);
     assert.match(readFileSync(join(dir, 'diagrams/p-1.svg'), 'utf8'), /^<svg/);
+    assert.match(readFileSync(join(dir, 'diagrams/p-1.dark.svg'), 'utf8'), /^<svg/);
     assert.equal(run(['md', page, '--out-dir', 'diagrams']).status, 0);
     assert.equal(readFileSync(page, 'utf8'), once);
+    // --no-dark: one plain image per block
+    assert.equal(run(['md', page, '--out-dir', 'diagrams', '--no-dark']).status, 0);
+    assert.match(readFileSync(page, 'utf8'), /\n!\[p-1\]\(diagrams\/p-1\.svg\)\n/);
   });
 });
 

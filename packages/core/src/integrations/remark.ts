@@ -58,7 +58,7 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
     if (path) {
       trackPage(path, files);
     }
-    if (rendered && opts.zoom === 'inline') {
+    if (rendered && opts.inlineScript) {
       tree.children?.push(mdastElement('yuhwaZoom', zoomTag()));
     }
   };

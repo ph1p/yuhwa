@@ -86,6 +86,50 @@ export function onTrack(fn: (files: string[]) => void): () => void {
 }
 
 /**
+ * Reads the diagrams one render asks for: from disk, or through
+ * `opts.resolve`. `files` collects every diagram file asked for, found or
+ * not, so hosts can watch them. With `root` set, a path outside it reads as
+ * missing and lands in `outside`.
+ */
+export function diagramReader(opts: Pick<YuhwaDocsOptions, 'resolve' | 'root'>): {
+  resolve: (target: string) => string | undefined;
+  files: Set<string>;
+  outside: string[];
+  root: string | undefined;
+} {
+  const disk = opts.resolve ?? diskResolve;
+  const files = new Set<string>();
+  // a file imported twice in one render is read once
+  const reads = new Map<string, string | undefined>();
+  const read = (target: string) => {
+    if (isYuhwaPath(target)) {
+      files.add(resolvePath(target));
+    }
+    if (!reads.has(target)) {
+      reads.set(target, disk(target));
+    }
+    return reads.get(target);
+  };
+  const root = opts.root === undefined ? undefined : resolvePath(opts.root);
+  const outside: string[] = [];
+  const resolve = root
+    ? (target: string) => {
+        if (inside(root, resolvePath(target))) {
+          return read(target);
+        }
+        outside.push(target);
+        return undefined;
+      }
+    : read;
+  return { resolve, files, outside, root };
+}
+
+/** The note an error gets when imports were refused for leaving `root`. */
+export function outsideNote(outside: string[], root: string | undefined): string {
+  return outside.length ? `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}` : '';
+}
+
+/**
  * Renders one fenced block for the markdown integrations. With
  * `file="path"` in `meta` the diagram comes from that file: the path resolves
  * against the markdown file (or `root` when it starts with `/` or the
@@ -99,26 +143,7 @@ export function renderBlock(
   opts: YuhwaDocsOptions,
   at: BlockInfo,
 ): Figure & { files: string[] } {
-  const disk = opts.resolve ?? diskResolve;
-  // every diagram file the block asks for, found or not, so hosts can watch them
-  const files = new Set<string>();
-  const read = (target: string) => {
-    if (isYuhwaPath(target)) {
-      files.add(resolvePath(target));
-    }
-    return disk(target);
-  };
-  const root = opts.root === undefined ? undefined : resolvePath(opts.root);
-  const outside: string[] = [];
-  const resolve = root
-    ? (target: string) => {
-        if (inside(root, resolvePath(target))) {
-          return read(target);
-        }
-        outside.push(target);
-        return undefined;
-      }
-    : read;
+  const { resolve, files, outside, root } = diagramReader(opts);
   const fail = (message: string): Figure & { files: string[] } => ({
     ...errorFigure(blockMessage(message, at), opts),
     files: [...files],
@@ -139,7 +164,7 @@ export function renderBlock(
     }
     let text: string | undefined;
     try {
-      text = read(path);
+      text = resolve(path);
     } catch {
       text = undefined;
     }
@@ -154,19 +179,16 @@ export function renderBlock(
   }
 
   try {
-    // like the CLI: the kit nearest to the page, unless one is given or kit is false
-    const kit = opts.kit === false ? false : (opts.kit ?? findKit(block.diagram ?? block.file));
+    const kit = kitFor(opts.kit, block.diagram ?? block.file);
     const figure = renderFigure(
       source,
-      { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve, kit },
+      { ...opts, zoom: fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve, kit },
       block,
     );
     return { ...figure, files: [...files] };
   } catch (error) {
     // an import outside the root reads as "not found"; say why
-    if (outside.length) {
-      (error as Error).message += `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}`;
-    }
+    (error as Error).message += outsideNote(outside, root);
     throw error;
   }
 }
@@ -175,6 +197,14 @@ export function renderBlock(
  * The `yuhwa.kit.yu` nearest to a file (or to the current folder), looking up
  * to the repository root. The kit itself has none.
  */
+/** The kit a diagram gets, like the CLI: the one given, none with `false`, else the nearest to `file`. */
+export function kitFor(
+  kit: string | string[] | false | undefined,
+  file: string | undefined,
+): string | string[] | false | undefined {
+  return kit === false ? false : (kit ?? findKit(file));
+}
+
 export function findKit(file: string | undefined): string | undefined {
   // the walk uses `/`, which Node's file functions take on every platform
   const from = (file ? resolvePath(file) : process.cwd() + sep).split(sep).join('/');

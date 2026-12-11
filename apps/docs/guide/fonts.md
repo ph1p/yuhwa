@@ -82,7 +82,7 @@ font instead.
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | inline in a page: `<yuhwa-diagram>`, the script tag, docs `output: 'svg'`, `innerHTML`                               | the page's web fonts and system fonts                              |
 | as an image: `<img src="x.svg">`, docs plugins (default), `yuhwa md` output, GitHub, image URLs                      | system fonts only                                                  |
-| a browser canvas or PNG: `renderCanvas`, `svgToCanvas`, the editor's PNG, `render="canvas"`, docs `output: 'canvas'` | system fonts, plus the page's web fonts, which yuhwa embeds        |
+| a browser canvas or PNG: `renderCanvas`, `svgToCanvas`, the editor's PNG, `output="canvas"`, docs `output: 'canvas'` | system fonts, plus the page's web fonts, which yuhwa embeds        |
 | a CLI PNG: `yuhwa render -o x.png`, docs plugins with `output: 'png'`                                                | system fonts, plus the files you pass with `--font` or `png.fonts` |
 | an SVG file opened in an app (Figma, Inkscape, a browser tab)                                                        | fonts installed on the computer that opens it                      |
 

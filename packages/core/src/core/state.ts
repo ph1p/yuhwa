@@ -25,9 +25,9 @@ export interface ParseOptions {
   /**
    * Kit files (`.yu`, resolved like imports) whose themes, classes,
    * variables, components and settings every diagram shares. The diagram's
-   * own definitions and settings win.
+   * own definitions and settings win. `false` uses none.
    */
-  kit?: string | string[];
+  kit?: string | string[] | false;
   /** variables every diagram sees, as if defined at the top: `{ brand: 'violet' }` for `$brand` */
   vars?: Record<string, OptionValue>;
   /**

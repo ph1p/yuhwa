@@ -358,20 +358,20 @@ test('zoom: true wraps the images in a view, adds no script', () => {
   assert.match(broken, /<\/div><pre/);
 });
 
-test('zoom: fence flags and zoomHeight set the viewer height', () => {
+test('zoom: fence flags and a zoom height set the viewer height', () => {
   const block = (info: string, opts = {}) =>
     new MarkdownIt().use(yuhwaMarkdownIt, opts).render(`\`\`\`yuhwa ${info}\na -> b\n\`\`\`\n`);
   assert.match(block('zoom'), /data-zoom>/);
   assert.match(block('zoom=480'), /data-zoom="480px"/);
   assert.match(block('zoom="60vh"'), /data-zoom="60vh"/);
-  assert.match(block('', { zoom: true, zoomHeight: 320 }), /data-zoom="320px"/);
-  assert.match(block('zoom=200', { zoom: true, zoomHeight: 320 }), /data-zoom="200px"/);
+  assert.match(block('', { zoom: 320 }), /data-zoom="320px"/);
+  assert.match(block('zoom=200', { zoom: 320 }), /data-zoom="200px"/);
   assert.doesNotMatch(block('no-zoom', { zoom: true }), /data-zoom|yuhwa-view/);
 });
 
-test("zoom: 'inline' adds the script once per page", async () => {
+test('zoom: inlineScript adds the script once per page', async () => {
   const two = '```yuhwa\na -> b\n```\n\n```yuhwa\nc -> d\n```\n';
-  const md = new MarkdownIt().use(yuhwaMarkdownIt, { zoom: 'inline' });
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { zoom: true, inlineScript: true });
   assert.equal(md.render(two).match(/<script>\(function installZoom/g)?.length, 1);
   assert.equal(md.render(two).match(/<script>/g)?.length, 1, 'again on the next page');
   assert.doesNotMatch(md.render('no diagrams'), /<script/);
@@ -379,7 +379,7 @@ test("zoom: 'inline' adds the script once per page", async () => {
   const out = String(
     await unified()
       .use(remarkParse)
-      .use(remarkYuhwa, { zoom: 'inline' })
+      .use(remarkYuhwa, { zoom: true, inlineScript: true })
       .use(remarkRehype)
       .use(rehypeStringify)
       .process(two),
@@ -388,11 +388,11 @@ test("zoom: 'inline' adds the script once per page", async () => {
   assert.match(out, /<figure class="yuhwa" data-yuhwa="" data-zoom="">/);
 
   const { renderFences } = await import('../src/integrations/ironmark.ts');
-  const page = renderFences(two, { zoom: 'inline' }, 'p.md');
+  const page = renderFences(two, { zoom: true, inlineScript: true }, 'p.md');
   assert.equal(page.match(/<script>/g)?.length, 1);
   assert.doesNotMatch(page, /\n\s*\n<\/script>|<script>[^]*\n\n[^]*<\/script>/);
   // MDX cannot take the script: figures get JSX names, the site imports yuhwa/zoom
-  const mdx = renderFences(two, { zoom: 'inline' }, 'p.mdx');
+  const mdx = renderFences(two, { zoom: true, inlineScript: true }, 'p.mdx');
   assert.doesNotMatch(mdx, /<script|tabIndex/);
   assert.match(mdx, /<figure className="yuhwa" data-yuhwa data-zoom><div className="yuhwa-view">/);
 });
@@ -418,7 +418,7 @@ test('zoom: Astro and VuePress load the client script', async () => {
   const { default: astro } = await import('../src/integrations/astro.ts');
   const scripts: string[] = [];
   let plugins: unknown[] = [];
-  astro({ zoom: 'inline' }).hooks['astro:config:setup']({
+  astro({ zoom: true, inlineScript: true }).hooks['astro:config:setup']({
     updateConfig: (c) => (plugins = c.markdown!.remarkPlugins),
     injectScript: (stage, s) => scripts.push(`${stage}: ${s}`),
   });
@@ -433,6 +433,35 @@ test('zoom: Astro and VuePress load the client script', async () => {
   const writeTemp = async (_: string, s: string) => s;
   assert.match(await yuhwaPlugin({ zoom: true }).clientConfigFile({ writeTemp }), /import 'yuhwa\/zoom';/);
   assert.doesNotMatch(await yuhwaPlugin().clientConfigFile({ writeTemp }), /zoom/);
+});
+
+test('vite: takes the docs options: nearest kit, root, strict', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-'));
+  mkdirSync(join(dir, '.git'));
+  mkdirSync(join(dir, 'app'));
+  const kit = join(dir, 'yuhwa.kit.yu');
+  writeFileSync(kit, '.service [#ef4444]\n');
+  const file = join(dir, 'app', 'a.yu');
+  writeFileSync(file, 'theme: paper\na .service\na -> b\n');
+  const watched: string[] = [];
+  const ctx = {
+    addWatchFile: (watchedFile: string) => watched.push(watchedFile),
+    error: (message: string): never => {
+      throw new Error(message);
+    },
+  };
+  // the kit's class is known, and the kit is watched
+  const code = yuhwaVite().load.call(ctx, file)!;
+  assert.ok(watched.includes(kit));
+  assert.notEqual(code, yuhwaVite({ kit: false }).load.call(ctx, file));
+
+  // an import outside root reads as missing; strict: false warns instead of failing
+  writeFileSync(join(dir, 'shared.yu'), 'export x\n');
+  writeFileSync(file, 'import "../shared.yu"\na -> b\n');
+  assert.throws(() => yuhwaVite({ root: join(dir, 'app') }).load.call(ctx, file), /outside the root folder/);
+  const warn = t.mock.method(console, 'warn', () => {});
+  assert.match(yuhwaVite({ root: join(dir, 'app'), strict: false }).load.call(ctx, file)!, /^export default "<svg/);
+  assert.ok(warn.mock.callCount() >= 1);
 });
 
 test('vite: a diagram with its own theme exports the same dark svg', () => {
@@ -518,16 +547,16 @@ test('output: png draws PNGs at build time, at the diagram size, light and dark'
 
 test('output: canvas marks the figure and keeps the SVG image as the fallback', async () => {
   const html = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'canvas' }).render('```yuhwa\na -> b\n```');
-  assert.match(html, /<figure class="yuhwa" data-yuhwa data-render="canvas">/);
+  assert.match(html, /<figure class="yuhwa" data-yuhwa data-output="canvas">/);
   assert.match(html, /<img src="data:image\/svg\+xml,/);
   const js = String(await compile(doc, { remarkPlugins: [[remarkYuhwa, { output: 'canvas' }]] }));
-  assert.match(js, /"data-render": "canvas"/);
+  assert.match(js, /"data-output": "canvas"/);
 });
 
 test('output: a fence flag picks img, png or canvas, but not svg', () => {
   const md = new MarkdownIt().use(yuhwaMarkdownIt, { darkTheme: false });
   assert.match(md.render('```yuhwa output=png\na\n```'), /data:image\/png;base64,/);
-  assert.match(md.render('```yuhwa output=canvas\na\n```'), /data-render="canvas"/);
+  assert.match(md.render('```yuhwa output=canvas\na\n```'), /data-output="canvas"/);
   const inline = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'svg' });
   assert.match(inline.render('```yuhwa output=img\na\n```'), /<img src="data:image\/svg/);
   assert.match(md.render('```yuhwa output=svg\na\n```'), /<img src="data:image\/svg/);

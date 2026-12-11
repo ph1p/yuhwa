@@ -65,7 +65,7 @@ export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions =
     const { html, files } = renderBlock(token.content, meta, opts, { file, line: (token.map?.[0] ?? 0) + 1 });
     watchFiles(env, files);
     // the zoom script goes in once per page, after the first figure
-    if (opts.zoom !== 'inline' || !env || env.yuhwaZoom) {
+    if (!opts.inlineScript || !env || env.yuhwaZoom) {
       return html;
     }
     env.yuhwaZoom = true;

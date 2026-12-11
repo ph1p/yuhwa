@@ -62,7 +62,7 @@ JSON object. `render` reports invalid input through `diagnostics`.
 type OptionValue = string | number | boolean; // numbers and booleans become text
 
 interface Options {
-  theme?: string; // overrides the theme: setting; a theme name or a .yu theme file (read with resolve)
+  theme?: string; // overrides the theme: setting (settings: { theme } is a default instead); a theme name or a .yu theme file (read with resolve)
   measure?: Measure; // text width function, see below
   measureFor?: (theme: Theme) => Measure; // builds a measure from the resolved theme
   idPrefix?: string; // prefix for ids inside the SVG
@@ -72,7 +72,7 @@ interface Options {
   snapGrid?: number; // draw a grid dot every n units
   resolve?: (path: string) => string | undefined; // reads import "..." targets
   file?: string; // path of this source; imports resolve against it
-  kit?: string | string[]; // kit files (read with resolve) whose themes, settings, classes, variables and components every diagram shares
+  kit?: string | string[] | false; // kit files (read with resolve) whose themes, settings, classes, variables and components every diagram shares
   vars?: Record<string, OptionValue>; // global variables: { env: 'prod' } for $env; the file's own definitions win
   settings?: Record<string, OptionValue>; // settings every diagram starts with, as in a kit: { direction: 'right' }; the file's own win
   classes?: Record<string, Record<string, OptionValue>>; // classes by name: { service: { fill: 'blue' } } for .service
@@ -179,10 +179,14 @@ diagram is drawn in one side: `paper` or `midnight` with no theme.
 `mount(el, source, opts?)` renders into an element and keeps it there, for
 live previews and editors. It returns `{ result, update, destroy }`:
 `update(source, opts?)` re-renders in place (options merge over the earlier
-ones), and `destroy()` empties the element. Besides the `render` options it
-takes `render: 'svg' | 'png' | 'canvas'` and `zoom` (`true` or a height).
-With no theme set, or a pair, the diagram follows the reader's light or dark
-mode as it changes; an update to a fixed theme stops that. Web fonts are
+ones), and `destroy()` empties the element.
+
+`run` and `mount` take the [options of the docs integrations](./guide/integrations#options)
+that apply to a page: the `render` options plus `output: 'svg' | 'img' | 'png' | 'canvas'`,
+`zoom` (`true`, a height, or the [viewer's options](./guide/embedding#zoom-and-pan))
+and `darkTheme`. With no theme set, or a pair, the diagram follows the
+reader's light or dark mode as it changes; an update to a fixed theme stops
+that, and so does `darkTheme: false`, which draws one SVG that follows it by itself. Web fonts are
 looked for again only when an update changes the theme's font.
 
 ```ts
@@ -319,7 +323,6 @@ files to write:
 
 ```ts
 const { markdown, files, diagnostics } = processMarkdown(text, {
-  dark: true,
   file: mdPath,
   resolve,
   settings: {
@@ -329,6 +332,11 @@ const { markdown, files, diagnostics } = processMarkdown(text, {
 // f.path is relative to the Markdown file
 for (const f of files) writeFileSync(join(dirname(mdPath), f.path), f.svg);
 ```
+
+It takes the diagram options of [`render`](#render) (`theme`, `themes`, `vars`,
+`settings`, `classes`, `kit`, `resolve`) for every block. Each block gets a
+dark image and a `<picture>` that follows `prefers-color-scheme`;
+`darkTheme: false` writes one image per block instead.
 
 `findBlocks(markdown)` lists the blocks with their line ranges, and
 `replaceBlockSource(markdown, index, source)` swaps the source of the block at `index`.

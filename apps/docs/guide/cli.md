@@ -348,7 +348,7 @@ browser cannot run git or read a repository.
 ## md
 
 ```sh
-yuhwa md README.md docs/*.md [--out-dir diagrams] [--dark] [--keep-fences] [--view[=base]]
+yuhwa md README.md docs/*.md [--out-dir diagrams] [--no-dark] [--keep-fences] [--view[=base]]
 ```
 
 `--view` links each image to a pan and zoom viewer of the diagram. See

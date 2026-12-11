@@ -255,7 +255,7 @@ describe('kit and global variables', () => {
   });
 
   test('Markdown and site figures draw each side of a pair', () => {
-    const md = processMarkdown('```yuhwa\ntheme: ./pair.yu\na\n```\n', { ...opts, dark: true });
+    const md = processMarkdown('```yuhwa\ntheme: ./pair.yu\na\n```\n', opts);
     assert.equal(md.files.length, 2);
     assert.ok(md.files.every((f) => !f.svg.includes(DARK_QUERY)));
     assert.notEqual(md.files[0].svg, md.files[1].svg);

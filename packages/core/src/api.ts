@@ -14,33 +14,69 @@ import { fromMermaid, isMermaid, isOtherMermaid } from './convert/mermaid.ts';
 import { fromGitLog, isGitLog } from './convert/gitlog.ts';
 import { fromSql, isSql } from './convert/sql.ts';
 
-export interface Options extends LayoutOptions, RenderOptions {
+/**
+ * What a diagram is drawn with, the same in every entry point: `render`,
+ * `mount`, `<yuhwa-diagram>`, the docs integrations, the Vite plugin and
+ * `processMarkdown`. The diagram's own definitions and settings win over
+ * these, and these win over a kit.
+ */
+export interface DiagramOptions {
   /**
-   * Reads files named by `import "..."`: gets the resolved path, returns the
-   * source or undefined. In Node: `(p) => readFileSync(p, 'utf8')`.
+   * Theme to draw with, over the diagram's own `theme:`: a name, a pair
+   * (`'sepia, ocean'`, a light and a dark side) or a `.yu` theme file. For a
+   * default the diagram can change, use `settings: { theme: '...' }`.
    */
-  resolve?: ParseOptions['resolve'];
-  /** path of the source being rendered; relative imports resolve against it */
-  file?: string;
-  /**
-   * Kit files (`.yu`, read through `resolve`) whose themes, classes,
-   * variables, components and settings this diagram shares, as if imported
-   * with everything exported. The diagram's own definitions and settings win.
-   * The CLI finds `yuhwa.kit.yu` by itself.
-   */
-  kit?: ParseOptions['kit'];
-  /** variables the diagram sees as if defined at its top: `{ brand: 'violet' }` for `$brand` */
-  vars?: ParseOptions['vars'];
-  /** settings the diagram starts with, as if set in a kit: `{ direction: 'right' }`; its own settings win */
-  settings?: ParseOptions['settings'];
-  /** classes the diagram can use, as if defined in a kit: `{ service: { fill: 'blue' } }` for `.service` */
-  classes?: ParseOptions['classes'];
+  theme?: string;
   /**
    * Themes the diagram can pick with `theme:`, as if defined in a kit: theme
    * keys by name, `base` for the theme it extends.
    * `{ brand: { base: 'midnight', accent: '#f97316' } }`
    */
   themes?: ParseOptions['themes'];
+  /** variables the diagram sees as if defined at its top: `{ brand: 'violet' }` for `$brand` */
+  vars?: ParseOptions['vars'];
+  /** settings the diagram starts with, as if set in a kit: `{ direction: 'right' }` */
+  settings?: ParseOptions['settings'];
+  /** classes the diagram can use, as if defined in a kit: `{ service: { fill: 'blue' } }` for `.service` */
+  classes?: ParseOptions['classes'];
+  /**
+   * Kit files (`.yu`, read through `resolve`) whose themes, classes,
+   * variables, components and settings the diagram shares, as if imported
+   * with everything exported. `false` uses none. The CLI and the Node
+   * integrations find the nearest `yuhwa.kit.yu` by themselves.
+   */
+  kit?: ParseOptions['kit'];
+  /**
+   * Reads files named by `import "..."`: gets the resolved path, returns the
+   * source or undefined. In Node: `(p) => readFileSync(p, 'utf8')`. The Node
+   * integrations read from disk by themselves.
+   */
+  resolve?: ParseOptions['resolve'];
+}
+
+/** `img`: an `<img>`; `svg`: the SVG inline; `png`: a PNG `<img>`; `canvas`: a `<canvas>` */
+export type Output = 'img' | 'svg' | 'png' | 'canvas';
+
+/**
+ * How a diagram shows on a page, the same in every entry point that puts one
+ * there: `mount`, `<yuhwa-diagram>`, `run` and the docs integrations.
+ */
+export interface ViewOptions {
+  /** what the page gets (default `img` in the docs integrations, `svg` in the browser) */
+  output?: Output;
+  /**
+   * `true` (default): a theme with a dark side, or no theme (paper and
+   * midnight), draws the side matching the reader's color scheme.
+   * `false`: one SVG that follows the color scheme by itself.
+   */
+  darkTheme?: boolean;
+  /** pan and zoom in a small viewer; a number (pixels) or CSS length sets its height */
+  zoom?: boolean | number | string;
+}
+
+export interface Options extends DiagramOptions, Omit<LayoutOptions, 'theme'>, RenderOptions {
+  /** path of the source being rendered; relative imports resolve against it */
+  file?: string;
   /**
    * The reader's color scheme. Set, a pair (`theme: sepia, ocean`) draws
    * only that side instead of one SVG that follows `prefers-color-scheme`, and
@@ -279,7 +315,14 @@ export interface Sides {
  * light layout. `dark` is left out for a theme of one side, which looks the
  * same in both. Never throws on bad input.
  */
-export function renderSides(input: string | DiagramJSON, opts: Omit<Options, 'scheme'> = {}): Sides {
+export function renderSides(
+  input: string | DiagramJSON,
+  { darkTheme, ...opts }: Omit<Options, 'scheme'> & Pick<ViewOptions, 'darkTheme'> = {},
+): Sides {
+  // one image that follows dark mode by itself
+  if (darkTheme === false) {
+    return { light: render(input, opts) };
+  }
   const { source, format, diagram, name: given } = prepare(input, opts);
   const name = given ?? DEFAULT_PAIR;
   const lightOpts: Options = { idPrefix: `yuhwa-${hash(source + name)}`, ...opts, theme: name, scheme: 'light' };

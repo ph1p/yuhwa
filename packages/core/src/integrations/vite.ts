@@ -7,14 +7,16 @@
  *
  *   import svg, { source, darkSvg } from './arch.yu';
  *
- * Errors fail the build; imported .yu files are watched. `darkSvg` draws the
+ * It takes the options of the docs integrations: theme, kit (the nearest
+ * `yuhwa.kit.yu` by default), root, strict ... Errors fail the build unless
+ * `strict: false`; imported .yu files and the kit are watched. `darkSvg` draws the
  * theme's dark side (no theme: midnight); a theme without a dark
  * side gives the same SVG twice.
  */
 import { readFileSync } from 'node:fs';
-import { diskResolve } from './node.ts';
-import { isYuhwaPath, render, renderSides } from '../index.ts';
-import { errorMessage, type YuhwaDocsOptions } from './figure.ts';
+import { diagramReader, kitFor, outsideNote } from './node.ts';
+import { isYuhwaPath, renderSides } from '../index.ts';
+import { errorMessage, renderOptions, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -29,9 +31,13 @@ export interface VitePlugin {
   load: (this: PluginContext, id: string) => string | null;
 }
 
-export default function yuhwaVite(
-  opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTheme' | 'measure' | 'vars' | 'settings' | 'classes' | 'themes'> = {},
-): VitePlugin {
+/**
+ * Takes the options every integration takes. Those that shape a page figure
+ * (`output`, `darkMode`, `zoom`, `inlineScript`, `png`, `languages`) do not
+ * apply to an SVG string and are ignored.
+ */
+export default function yuhwaVite(opts: YuhwaDocsOptions = {}): VitePlugin {
+  const strict = opts.strict ?? true;
   return {
     name: 'yuhwa',
     enforce: 'pre',
@@ -41,40 +47,28 @@ export default function yuhwaVite(
         return null;
       }
       const source = readFileSync(path, 'utf8');
-      // each import is read once, and watched
-      const cache = new Map<string, string | undefined>();
-      const resolve = (importPath: string) => {
-        if (!cache.has(importPath)) {
-          cache.set(importPath, diskResolve(importPath));
-          if (cache.get(importPath) !== undefined) {
-            this.addWatchFile(importPath);
-          }
-        }
-        return cache.get(importPath);
-      };
-      const renderOptions = {
-        theme: opts.theme,
-        vars: opts.vars,
-        settings: opts.settings,
-        classes: opts.classes,
-        themes: opts.themes,
-        measure: opts.measure,
-        file: path,
-        resolve,
-      };
+      const { resolve, files, outside, root } = diagramReader(opts);
+      const options = { ...renderOptions({ ...opts, kit: kitFor(opts.kit, path) }, path), resolve };
       // like the docs integrations: a theme without a dark side looks the same in both schemes
-      const { light, dark: darkResult } =
-        opts.darkTheme === false
-          ? { light: render(source, renderOptions), dark: undefined }
-          : renderSides(source, renderOptions);
-      const errors = light.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
-      if (errors.length) {
-        this.error(errorMessage(errors, { file: path }));
+      const { light, dark: darkResult } = renderSides(source, { ...options, darkTheme: opts.darkTheme });
+      // imports and the kit, found or not: creating or editing one renders again
+      for (const file of files) {
+        this.addWatchFile(file);
       }
-      const darkErrors = darkResult?.diagnostics.filter((diagnostic) => diagnostic.severity === 'error') ?? [];
-      if (darkErrors.length) {
-        this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
-      }
+      const report = (result: typeof light | undefined, file: string) => {
+        const errors = result?.diagnostics.filter((diagnostic) => diagnostic.severity === 'error') ?? [];
+        if (!errors.length) {
+          return;
+        }
+        const message = errorMessage(errors, { file }) + outsideNote(outside, root);
+        if (strict) {
+          this.error(message);
+        } else {
+          console.warn(message);
+        }
+      };
+      report(light, path);
+      report(darkResult, `${path} (dark)`);
       const dark = darkResult?.svg ?? light.svg;
       return [
         `export default ${JSON.stringify(light.svg)};`,

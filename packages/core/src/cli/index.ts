@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, realpathSync } from 'node:fs';
-import { diskResolve, findKit } from '../integrations/node.ts';
+import { diskResolve, findKit, kitFor } from '../integrations/node.ts';
 import { themeFilePath } from '../core/path.ts';
 import { createServer } from 'node:http';
 import { dirname, join, relative, resolve, basename, extname, sep } from 'node:path';
@@ -208,7 +208,7 @@ const fileOpts = (file: string) => {
   return {
     resolve: diskResolve,
     file: path,
-    kit: shared.kit === false ? undefined : (shared.kit ?? findKit(path)),
+    kit: kitFor(shared.kit, path),
     vars: shared.vars,
   };
 };
@@ -482,7 +482,7 @@ function cmdMd(args: Args) {
     const result = processMarkdown(md, {
       outDir: str(args['out-dir']),
       baseName: basename(file, extname(file)).toLowerCase(),
-      dark: !!args.dark,
+      darkTheme: !args['no-dark'],
       keepFences: !!args['keep-fences'],
       view: args.view ? (source: string) => viewUrl(source, str(args.view)) : undefined,
       ...fileOpts(file),

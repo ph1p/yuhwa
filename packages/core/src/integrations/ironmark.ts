@@ -16,7 +16,7 @@
  * MDX takes it as JSX. `.mdx` files always get images (`output: 'img'`).
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
- * `zoom: 'inline'` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
+ * `inlineScript` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
  */
 import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
 import { renderBlock } from './node.ts';
@@ -34,7 +34,7 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
   const lines = md.split('\n');
   const out: string[] = [];
   const jsx = /\.mdx$/i.test(file ?? '');
-  let script = opts.zoom === 'inline' && !jsx;
+  let script = !!opts.inlineScript && !jsx;
   for (let i = 0; i < lines.length; i++) {
     const match = lines[i].match(FENCE);
     if (!match) {

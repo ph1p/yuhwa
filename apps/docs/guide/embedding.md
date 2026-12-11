@@ -44,22 +44,23 @@ The same script defines `<yuhwa-diagram>`:
   re-renders the diagram.
 - `kit="yuhwa.kit.yu"` fetches a [kit](./themes#one-kit-for-every-diagram),
   with its imports, and renders the diagram with it.
-- The `options` property takes `vars`, `settings`, `classes` and `themes`
-  from JavaScript, as the [docs integrations](./integrations#options) do.
-  Setting it re-renders the diagram.
+- The `options` property takes the options of `mount` from JavaScript, as the
+  [docs integrations](./integrations#options) do: `theme`, `themes`, `vars`,
+  `settings`, `classes`, `output`, `zoom` and `darkTheme`. Attributes win over
+  them. Setting it re-renders the diagram.
 - Each render fires a `yuhwa:render` event. Its `detail` holds the
   diagnostics and the detected format.
 - The diagram renders into light DOM, so page CSS can size it.
 - The element gets `role="img"` and an `aria-label` from the `title:` setting.
 - `zoom` makes it a pan and zoom viewer, see [Zoom and pan](#zoom-and-pan).
-- `render="png"` or `render="canvas"` shows the diagram as a PNG image or a
-  canvas instead of an inline SVG. The SVG shows first. Then the drawing,
-  with the page's web fonts embedded, replaces it. Script-tag blocks take
-  `data-render` in the same way.
+- `output="img"` shows the diagram as an SVG image instead of an inline SVG.
+  `output="png"` or `output="canvas"` shows it as a PNG image or a canvas. The
+  SVG shows first. Then the drawing, with the page's web fonts embedded,
+  replaces it. Script-tag blocks take `data-output` in the same way.
 
 ```html
-<yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>
-<pre class="yuhwa" data-render="png">a -> b</pre>
+<yuhwa-diagram output="canvas">a -> b</yuhwa-diagram>
+<pre class="yuhwa" data-output="png">a -> b</pre>
 ```
 
 ```js
@@ -170,7 +171,7 @@ viewer.destroy(); // back to the plain diagram
 ### Docs sites
 
 The docs integrations take a `zoom` flag on a fence, ` ```yuhwa zoom=480 `, and
-`zoom` and `zoomHeight` options. See
+a `zoom` option: `true` or a height. See
 [Zoom and pan](./integrations#zoom-and-pan) there.
 
 ### On GitHub

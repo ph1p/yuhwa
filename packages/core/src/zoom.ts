@@ -353,8 +353,8 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
  * The `height` of a `zoom` flag or attribute: empty means the diagram's own
  * height, a bare number means pixels, anything else is a CSS length.
  */
-export function zoomHeight(value: string | null | undefined): string | undefined {
-  const height = value?.trim();
+export function zoomHeight(value: string | number | boolean | null | undefined): string | undefined {
+  const height = typeof value === 'boolean' ? undefined : String(value ?? '').trim();
   if (!height || height === 'true') {
     return undefined;
   }

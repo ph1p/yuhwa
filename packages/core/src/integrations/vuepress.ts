@@ -29,7 +29,7 @@ export function yuhwaPlugin(opts: YuhwaDocsOptions = {}): VuePressPlugin {
   return {
     name: 'yuhwa',
     // an inline <script> would land in a Vue template: load the client script instead
-    extendsMarkdown: (md) => yuhwaMarkdownIt(md, opts.zoom ? { ...opts, zoom: true } : opts),
+    extendsMarkdown: (md) => yuhwaMarkdownIt(md, { ...opts, inlineScript: false }),
     clientConfigFile: (app: App): Promise<string> =>
       app.writeTemp(
         'yuhwa/client.js',

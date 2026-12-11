@@ -7,7 +7,7 @@
  * sites strip the SVG's `<style>`, MDX cannot take raw HTML, and diagram text
  * stays out of the site search index.
  */
-import { render, renderSides, type Options, type Result } from '../index.ts';
+import { render, renderSides, type Options, type Output, type Result, type ViewOptions } from '../index.ts';
 import type { Diagnostic } from '../core/types.ts';
 import { zoomScript } from './zoom-script.ts';
 import { zoomHeight } from '../zoom.ts';
@@ -17,33 +17,16 @@ import { svgDataUri } from '../svg-uri.ts';
 import { svgToPng, type PngOptions } from './png.ts';
 import { MD_LANGUAGES } from '../markdown.ts';
 
-export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file' | 'kit'> {
+export interface YuhwaDocsOptions extends Omit<Options, 'file'>, ViewOptions {
   /**
    * Kit files every block shares (themes, classes, variables, settings).
    * By default the `yuhwa.kit.yu` nearest to the page, as the CLI finds it;
    * `false` uses none.
    */
-  kit?: Options['kit'] | false;
+  kit?: Options['kit'];
   /**
-   * Theme for every block that names none (default: paper, and
-   * midnight in dark mode). A pair (`sepia, ocean`) gets a dark image too; a block's own theme wins.
-   */
-  theme?: string;
-  /**
-   * `false` draws one image that follows dark mode by itself instead of two.
-   */
-  darkTheme?: boolean;
-  /**
-   * How the dark image is picked:
-   * - `class` (default): two images; `yuhwa/style.css` shows the one
-   *   matching the site's color toggle (`.dark`, `[data-theme="dark"]` ...)
-   * - `media`: a `<picture>` that follows the OS setting; needs no CSS.
-   *   Only with `output: 'img'`: inline SVGs fall back to `class`
-   */
-  darkMode?: 'class' | 'media';
-  /**
-   * What the page gets:
-   * - `img` (default): the SVG as an `<img>`
+   * What the page gets (default `img`):
+   * - `img`: the SVG as an `<img>`
    * - `svg`: the SVG inline (markdown-it only; keeps diagram text selectable
    *   and links clickable). Not for Vue-based sites
    * - `png`: a PNG drawn at build time, as an `<img>`. Needs the optional
@@ -52,7 +35,35 @@ export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file' | 'kit'
    *   The page gets the SVG `<img>`, and `yuhwa/canvas` swaps it for the
    *   canvas (Astro and VuePress load it for you)
    */
-  output?: 'img' | 'svg' | 'png' | 'canvas';
+  output?: Output;
+  /**
+   * `true` (default): two images, one per color scheme, for a theme with a
+   * dark side or no theme (paper and midnight). `false`: one image that
+   * follows dark mode by itself.
+   */
+  darkTheme?: boolean;
+  /**
+   * How the dark image is picked:
+   * - `class` (default): `yuhwa/style.css` shows the one matching the
+   *   site's color toggle (`.dark`, `[data-theme="dark"]` ...)
+   * - `media`: a `<picture>` that follows the OS setting; needs no CSS.
+   *   Only with `output: 'img'` or `'png'`: inline SVGs fall back to `class`
+   */
+  darkMode?: 'class' | 'media';
+  /**
+   * Pan and zoom every diagram in a small viewer: drag, Ctrl/⌘ + wheel,
+   * pinch, buttons and full screen (default `false`). A number (pixels) or
+   * CSS length sets the viewer's height; by default the diagram's own. A
+   * fence turns it on or off for one block with `zoom`, `zoom=480` or
+   * `no-zoom`. Load `yuhwa/zoom` once in the site's client code (Astro and
+   * VuePress do that for you), or set `inlineScript`.
+   */
+  zoom?: boolean | number | string;
+  /**
+   * Adds the client script (pan and zoom) inline, once per page, instead of
+   * loading `yuhwa/zoom`. For plain HTML output, not for MDX or Vue-based sites.
+   */
+  inlineScript?: boolean;
   /** scale and fonts for `output: 'png'` (default scale 2, system fonts) */
   png?: PngOptions;
   /** throw on errors and fail the build (default `true`); `false` shows them under the diagram */
@@ -64,24 +75,9 @@ export interface YuhwaDocsOptions extends Omit<Options, 'theme' | 'file' | 'kit'
    * path that starts with `/` resolves against it. Unset: any `.yu` file.
    */
   root?: string;
-  /**
-   * Pan and zoom every diagram in a small viewer: drag, Ctrl/⌘ + wheel,
-   * pinch, buttons and full screen (default `false`). A fence turns it on or
-   * off for one block with `zoom`, `zoom=480` or `no-zoom`.
-   * - `true`: marks the figures; load `yuhwa/zoom` once in the site's client
-   *   code (Astro and VuePress do that for you)
-   * - `'inline'`: also adds the script inline, once per page; for plain HTML
-   *   output, not for MDX or Vue-based sites
-   */
-  zoom?: boolean | 'inline';
-  /**
-   * Height of the zoom viewer, a CSS length or a number of pixels. Unset: the
-   * diagram's own height. `zoom=480` on a fence sets it for one block.
-   */
-  zoomHeight?: string | number;
 }
 
-export interface HastText {
+interface HastText {
   type: 'text';
   value: string;
 }
@@ -149,30 +145,24 @@ export function fenceFile(meta: string | null | undefined): string | undefined {
   return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
-/**
- * `zoom`, `zoom=<height>` and `no-zoom` in a fence's meta, over the options.
- * A `zoom` flag keeps `zoom: 'inline'` when that is set.
- */
-export function fenceZoom(
-  meta: string | null | undefined,
-  opts: YuhwaDocsOptions = {},
-): Pick<YuhwaDocsOptions, 'zoom' | 'zoomHeight'> {
+/** `zoom`, `zoom=<height>` and `no-zoom` in a fence's meta, over the options */
+export function fenceZoom(meta: string | null | undefined, opts: YuhwaDocsOptions = {}): YuhwaDocsOptions['zoom'] {
   const match = /(?:^|\s)(no-zoom|zoom(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?)(?=\s|$)/.exec(meta ?? '');
   if (!match) {
-    return { zoom: opts.zoom, zoomHeight: opts.zoomHeight };
+    return opts.zoom;
   }
   if (match[1] === 'no-zoom') {
-    return { zoom: false };
+    return false;
   }
-  return { zoom: opts.zoom || true, zoomHeight: match[2] ?? match[3] ?? match[4] ?? opts.zoomHeight };
+  return match[2] ?? match[3] ?? match[4] ?? (opts.zoom || true);
 }
 
 /**
  * `output=img`, `output=png` or `output=canvas` in a fence's meta, over the
  * options. A fence cannot pick `svg`: MDX and Vue-based sites cannot take it.
  */
-export function fenceOutput(meta: string | null | undefined, opts: YuhwaDocsOptions = {}): YuhwaDocsOptions['output'] {
-  return (/(?:^|\s)output=(img|png|canvas)(?=\s|$)/.exec(meta ?? '')?.[1] as YuhwaDocsOptions['output']) ?? opts.output;
+export function fenceOutput(meta: string | null | undefined, opts: YuhwaDocsOptions = {}): Output | undefined {
+  return (/(?:^|\s)output=(img|png|canvas)(?=\s|$)/.exec(meta ?? '')?.[1] as Output | undefined) ?? opts.output;
 }
 
 /** an mdast node that mdast-util-to-hast (and Sätteri) turns into `el` */
@@ -200,26 +190,33 @@ export function clientImports(opts: YuhwaDocsOptions = {}): string[] {
   return ['yuhwa/style.css', ...(opts.zoom ? ['yuhwa/zoom'] : []), 'yuhwa/canvas'];
 }
 
+/** the integration options that shape the page or the build, not the diagram */
+const PAGE_KEYS = [
+  'darkTheme',
+  'darkMode',
+  'output',
+  'png',
+  'strict',
+  'languages',
+  'root',
+  'zoom',
+  'inlineScript',
+] as const satisfies readonly (keyof YuhwaDocsOptions)[];
+
+/** The options `render` takes from integration options: those that only shape the page are left out. */
+export function renderOptions(opts: YuhwaDocsOptions, file: string | undefined): Options {
+  const rest: Record<string, unknown> = { ...opts };
+  for (const key of PAGE_KEYS) {
+    delete rest[key];
+  }
+  return { ...(rest as Options), file };
+}
+
 export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: BlockInfo = {}): Figure {
-  const {
-    theme,
-    darkTheme,
-    darkMode = 'class',
-    output = 'img',
-    png,
-    strict = true,
-    languages: _,
-    root: __,
-    zoom,
-    zoomHeight: zoomHeightOpt,
-    ...rest
-  } = opts;
-  const base: Options = { ...rest, kit: rest.kit === false ? undefined : rest.kit, file: at.diagram ?? at.file };
+  const { darkTheme, darkMode = 'class', output = 'img', png, strict = true, zoom } = opts;
+  const base = renderOptions(opts, at.diagram ?? at.file);
   // two images, each drawing one side of a theme with a dark side; no theme draws paper and midnight
-  const { light, dark } =
-    darkTheme === false
-      ? { light: render(source, { ...base, theme }), dark: undefined }
-      : renderSides(source, { ...base, theme });
+  const { light, dark } = renderSides(source, { ...base, darkTheme });
   const errors = light.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
   if (errors.length && strict) {
     throw new Error(errorMessage(errors, at));
@@ -262,10 +259,10 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     children.push(el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: errorMessage(errors, at) }]));
   }
 
-  const height = zoom ? (zoomHeight(String(zoomHeightOpt ?? '')) ?? '') : undefined;
+  const height = zoom ? (zoomHeight(zoom) ?? '') : undefined;
   const hast = el(
     'figure',
-    { className: ['yuhwa'], dataYuhwa: '', dataZoom: height, dataRender: output === 'canvas' ? 'canvas' : undefined },
+    { className: ['yuhwa'], dataYuhwa: '', dataZoom: height, dataOutput: output === 'canvas' ? 'canvas' : undefined },
     children,
   );
   return { hast, html: toHtml(hast, output === 'svg'), result: light };
@@ -276,7 +273,7 @@ const ATTR: Record<string, string> = table({
   srcSet: 'srcset',
   dataYuhwa: 'data-yuhwa',
   dataZoom: 'data-zoom',
-  dataRender: 'data-render',
+  dataOutput: 'data-output',
 });
 const escape = (text: string) =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);

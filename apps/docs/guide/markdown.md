@@ -31,27 +31,30 @@ pnpm dlx yuhwa md README.md docs/*.md
 :::
 
 The block becomes an HTML comment, which is invisible on GitHub and in most
-renderers. An image reference follows it:
+renderers. A picture of the light and the dark image follows it, so the
+diagram matches the reader's color scheme:
 
 ```md
 <!--yuhwa readme-1
 a "Client" -> b "Server": HTTPS
 -->
 
-![readme-1](diagrams/readme-1.svg)
+<picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/readme-1.dark.svg"><img alt="readme-1" src="diagrams/readme-1.svg"></picture>
 ```
+
+With `--no-dark` it is a plain image reference, `![readme-1](diagrams/readme-1.svg)`.
 
 To change the diagram, edit the source inside the comment and run `yuhwa md`
 again. Only the SVG and the image line change.
 
 ## Options
 
-| option          | effect                                                                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--dark`        | for a [theme pair](./themes#dark-mode) (no theme means `paper, midnight`), also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
-| `--keep-fences` | keeps the fenced block visible and adds the image below it                                                                                                         |
-| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                                                                                              |
-| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram                                                                                  |
+| option          | effect                                                                                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--no-dark`     | writes one image per block; by default each block also gets `name.dark.svg` (a [theme pair](./themes#dark-mode)'s dark side, or `midnight` with no theme) and a `<picture>` that follows `prefers-color-scheme` |
+| `--keep-fences` | keeps the fenced block visible and adds the image below it                                                                                                                                                      |
+| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                                                                                                                                           |
+| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram                                                                                                                               |
 
 Name a block with `<!--yuhwa my-name` to get a stable file name. `<!--yu my-name`
 works too.

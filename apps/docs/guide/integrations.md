@@ -60,26 +60,30 @@ Each ` ```yuhwa ` block becomes:
 
 ### Options
 
-All integrations take the same options:
+All integrations take the same options. They are the options of
+[`render`](../api#render) plus the ones for the page, so the
+[Vite plugin](#vite), [`processMarkdown`](../api#markdown) and the browser's
+[`mount`](../api#browser) take them too:
 
-| option                | default           | effect                                                                                                                   |
-| --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `theme`               | `paper, midnight` | the theme; a [pair](./themes#dark-mode) draws a second image for dark mode                                               |
-| `darkTheme`           |                   | `false` draws one image, which follows dark mode by itself                                                               |
-| `themes`              |                   | [custom themes](./themes#from-javascript) by name: `{ brand: { base: 'midnight', accent: '#f97316' } }`                  |
-| `vars`                |                   | [variables](./syntax#variables) every diagram sees: `{ brand: 'violet' }` for `$brand`                                   |
-| `settings`            |                   | [settings](./syntax#settings) every diagram starts with: `{ direction: 'right' }`; a diagram's own settings win          |
-| `classes`             |                   | [classes](./syntax#classes) by name: `{ service: { fill: 'blue' } }` for `.service`                                      |
-| `kit`                 | nearest kit       | a [kit](./themes#one-kit-for-every-diagram) file; by default the nearest `yuhwa.kit.yu` above the page, `false` for none |
-| `darkMode`            | `'class'`         | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS    |
-| `output`              | `'img'`           | what the page gets: `'img'`, `'svg'`, `'png'` or `'canvas'`, see [Output](#output)                                       |
-| `png`                 |                   | `{ scale, fonts, systemFonts }` for `output: 'png'`; scale 2 and system fonts by default                                 |
-| `strict`              | `true`            | `false` shows errors under the diagram instead of failing the build                                                      |
-| `languages`           | `['yuhwa', 'yu']` | fence languages to render                                                                                                |
-| `root`                |                   | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                                |
-| `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                            |
-| `zoomHeight`          |                   | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                     |
-| `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                      |
+| option                | default           | effect                                                                                                                                                                |
+| --------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme`               | `paper, midnight` | the theme of every diagram, over its own `theme:`; a [pair](./themes#dark-mode) draws a second image for dark mode                                                    |
+| `darkTheme`           | `true`            | `false` draws one image, which follows dark mode by itself                                                                                                            |
+| `themes`              |                   | [custom themes](./themes#from-javascript) by name: `{ brand: { base: 'midnight', accent: '#f97316' } }`                                                               |
+| `vars`                |                   | [variables](./syntax#variables) every diagram sees: `{ brand: 'violet' }` for `$brand`                                                                                |
+| `settings`            |                   | [settings](./syntax#settings) every diagram starts with: `{ direction: 'right' }`; a diagram's own settings win. `{ theme: 'ocean' }` is a theme a diagram can change |
+| `classes`             |                   | [classes](./syntax#classes) by name: `{ service: { fill: 'blue' } }` for `.service`                                                                                   |
+| `kit`                 | nearest kit       | a [kit](./themes#one-kit-for-every-diagram) file; by default the nearest `yuhwa.kit.yu` above the page, `false` for none                                              |
+| `darkMode`            | `'class'`         | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS                                                 |
+| `output`              | `'img'`           | what the page gets: `'img'`, `'svg'`, `'png'` or `'canvas'`, see [Output](#output)                                                                                    |
+| `png`                 |                   | `{ scale, fonts, systemFonts }` for `output: 'png'`; scale 2 and system fonts by default                                                                              |
+| `strict`              | `true`            | `false` shows errors under the diagram instead of failing the build                                                                                                   |
+| `languages`           | `['yuhwa', 'yu']` | fence languages to render                                                                                                                                             |
+| `root`                |                   | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                                                                             |
+| `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; a number (pixels) or CSS length also sets its height                                                                 |
+| `inlineScript`        | `false`           | with `zoom`, adds the viewer script to each page, for plain HTML output                                                                                               |
+| `resolve`             | the disk          | reads `file=` and `import` targets: `(path) => string \| undefined`                                                                                                   |
+| `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                                                                   |
 
 `themes`, `vars`, `settings` and `classes` are a kit written in JavaScript.
 They need no `.yu` file and no global lines in the diagrams:
@@ -231,8 +235,8 @@ web -> api -> db
 `zoom` alone keeps the diagram's own height. `zoom=480` makes the viewer 480
 pixels high and fits the diagram inside, `zoom="60vh"` takes any CSS length.
 
-Set the `zoom` option to make every block a viewer, and `zoomHeight` for their
-height. A `no-zoom` flag then leaves one block out.
+Set the `zoom` option to make every block a viewer: `true`, or their height
+(`zoom: 480`, `zoom: '60vh'`). A `no-zoom` flag then leaves one block out.
 
 ```yuhwa zoom=360 no-code
 title: **Shopfront**
@@ -279,8 +283,8 @@ export default defineConfig({
 });
 ```
 
-For plain HTML output, set `zoom: 'inline'`. Each page with a diagram then
-carries the script itself. Do not use `'inline'` with MDX or Vue sites.
+For plain HTML output, set `inlineScript: true`. Each page with a zoomed
+diagram then carries the script itself. Do not use it with MDX or Vue sites.
 
 The viewer uses the light or dark colors of the page. Set `--yuhwa-zoom-bg`
 to change its background in full screen.
@@ -641,8 +645,11 @@ For TypeScript, add the module types once, in any `.d.ts` file or as
 /// <reference types="yuhwa/client" />
 ```
 
-The plugin takes `theme`, `darkTheme`, `themes`, `vars`, `settings` and
-`classes`, as described in [Options](#options):
+The plugin takes the [options](#options) every integration takes. `kit` is
+the nearest `yuhwa.kit.yu` above the `.yu` file by default, and `root` keeps
+its imports inside one folder. The options that shape a page figure
+(`output`, `darkMode`, `png`, `zoom`, `inlineScript`, `languages`) do not apply
+to an SVG string and are ignored:
 
 ```ts
 yuhwa({
@@ -659,7 +666,8 @@ yuhwa({
 });
 ```
 
-Errors fail the build, and imported files are watched in dev.
+Errors fail the build unless `strict: false`, which warns instead. Imported
+files and the kit are watched in dev.
 
 ## Docsify
 

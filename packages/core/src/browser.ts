@@ -8,15 +8,16 @@
  *   <yuhwa-diagram theme="midnight">a -> b -> c</yuhwa-diagram>
  *   <yuhwa-diagram src="docs/arch.yu"></yuhwa-diagram>
  *   <yuhwa-diagram src="big.yu" zoom="480px"></yuhwa-diagram>   // pan and zoom
- *   <yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>   // or png; default svg
+ *   <yuhwa-diagram output="canvas">a -> b</yuhwa-diagram>   // or img, png; default svg
  *   el.source = 'a -> b'   // re-renders
  */
-import { render as renderCore, hasDarkSide, type Options, type Result } from './index.ts';
+import { render as renderCore, hasDarkSide, type Options, type Result, type ViewOptions } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
 import { fetchImports as loadImports } from './files.ts';
 import { zoomable, zoomHeight, type ZoomOptions } from './zoom.ts';
 import { svgToCanvas, swapForRaster, loadFonts, svgFamilies, type RasterOptions } from './raster.ts';
 import { unquote } from './core/lex.ts';
+import { svgDataUri } from './svg-uri.ts';
 import { MD_LANGUAGES } from './markdown.ts';
 
 // everything from the core API; `render` below adds browser defaults (canvas text
@@ -34,11 +35,17 @@ function prefersDark() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-export function render(source: string, opts: Options = {}): Result {
+/**
+ * `render` with the browser's text measuring. The reader's color scheme picks
+ * the side of a theme with a dark side, unless `darkTheme` is `false`: then
+ * the SVG follows it by itself.
+ */
+export function render(source: string, opts: Options & Pick<ViewOptions, 'darkTheme'> = {}): Result {
+  const { darkTheme, ...rest } = opts;
   return renderCore(source, {
     measureFor: (text) => canvasMeasure(text.font),
-    scheme: prefersDark() ? 'dark' : 'light',
-    ...opts,
+    scheme: darkTheme === false ? undefined : prefersDark() ? 'dark' : 'light',
+    ...rest,
   });
 }
 
@@ -135,41 +142,49 @@ function redrawOnFonts(node: Element, families: Set<string>, redraw: () => void)
 }
 
 /**
- * Puts the SVG into `host`. `render="png"` or `"canvas"` then draws it and
- * swaps the drawing in for the SVG, unless `current()` says a newer draw came.
+ * Puts the SVG into `host`. `output="img"` shows it as an `<img>`; `"png"` or
+ * `"canvas"` draws it and swaps the drawing in for the SVG, unless `current()`
+ * says a newer draw came.
  * Without `families` it skips looking for web fonts: the draw before named the same.
  */
 function show(
   host: HTMLElement,
   svg: string,
-  mode: string | undefined,
+  output: string | undefined,
   label: string,
   current: () => boolean,
   families?: Set<string>,
 ) {
   // the PNG of the draw before
   host.querySelectorAll<HTMLImageElement>('img[src^="blob:"]').forEach((img) => URL.revokeObjectURL(img.src));
+  // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
+  const fonts = families ? loadFonts(svg, families) : Promise.resolve(false);
+  if (output === 'img') {
+    const img = new Image();
+    img.src = svgDataUri(svg);
+    img.alt = label;
+    host.replaceChildren(img);
+    return fit(img);
+  }
   host.innerHTML = svg;
   const node = host.querySelector('svg');
   fit(node);
-  // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
-  const fonts = families ? loadFonts(svg, families) : Promise.resolve(false);
-  if (!node || (mode !== 'png' && mode !== 'canvas')) {
+  if (!node || (output !== 'png' && output !== 'canvas')) {
     return;
   }
   // fonts still loading: the redraw draws then
   void fonts
-    .then((changed) => (changed ? undefined : swapForRaster(node, svg, mode, label, current)))
+    .then((changed) => (changed ? undefined : swapForRaster(node, svg, output, label, current)))
     // the SVG stays
-    .then(fit, (error: Error) => console.warn(`yuhwa: ${mode} drawing failed: ${error.message}`));
+    .then(fit, (error: Error) => console.warn(`yuhwa: ${output} drawing failed: ${error.message}`));
 }
 
 /** per element, the number of its latest draw: an older draw's PNG swap is dropped */
 const draws = new WeakMap<Element, number>();
 
 interface Paint {
-  /** `svg` (default), `png` or `canvas` */
-  mode?: string;
+  /** `svg` (default), `img`, `png` or `canvas` */
+  output?: string;
   /** accessible name of a PNG or canvas drawing; default the `title:` setting */
   label?: string;
   /** pan and zoom with these options */
@@ -189,7 +204,7 @@ function paintInto(el: HTMLElement, result: Result, paint: Paint) {
   draws.set(el, draw);
   const families = paint.fonts === false ? undefined : (paint.fonts ?? svgFamilies(result.svg));
   const current = () => draws.get(el) === draw && (paint.live?.() ?? true);
-  show(el, result.svg, paint.mode, paint.label ?? result.diagram.settings.title ?? 'diagram', current, families);
+  show(el, result.svg, paint.output, paint.label ?? result.diagram.settings.title ?? 'diagram', current, families);
   if (paint.zoom) {
     zoomable(el, paint.zoom);
   }
@@ -198,7 +213,11 @@ function paintInto(el: HTMLElement, result: Result, paint: Paint) {
   }
 }
 
-export function run(root: ParentNode = document, opts: Options = {}): void {
+/**
+ * Renders every yuhwa block in `root`: `opts` for all of them, and per block
+ * `data-theme`, `data-output` and `data-zoom` (optionally a height) over them.
+ */
+export function run(root: ParentNode = document, opts: MountOptions = {}): void {
   root.querySelectorAll<HTMLElement>(SELECTOR).forEach((el) => {
     const host = el.tagName === 'CODE' ? (el.parentElement as HTMLElement) : el;
     const source = el.textContent ?? '';
@@ -206,12 +225,12 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
     out.className = 'yuhwa';
     out.dataset.rendered = 'true';
     out.dataset.source = source;
+    const { output, zoom, ...renderOpts } = opts;
     const paint = () => {
-      const result = render(source, { theme: host.dataset.theme, ...opts });
+      const result = render(source, { ...renderOpts, theme: host.dataset.theme ?? renderOpts.theme });
       paintInto(out, result, {
-        mode: host.dataset.render,
-        // `data-zoom` (optionally a height) on the block: pan and zoom
-        zoom: host.dataset.zoom === undefined ? undefined : { height: zoomHeight(host.dataset.zoom) },
+        output: host.dataset.output ?? output,
+        zoom: zoomOptions(host.dataset.zoom ?? zoom),
         redraw: paint,
       });
       return result;
@@ -229,11 +248,18 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
   });
 }
 
-export interface MountOptions extends Options {
-  /** `svg` (default), `png` or `canvas`, as the `render` attribute of `<yuhwa-diagram>` */
-  render?: 'svg' | 'png' | 'canvas';
-  /** pan and zoom; a number or CSS length sets the height */
-  zoom?: boolean | number | string;
+/** the viewer for a `zoom` option: on, a height, or the viewer's own options */
+function zoomOptions(zoom: MountOptions['zoom']): ZoomOptions | undefined {
+  if (zoom === undefined || zoom === false) {
+    return undefined;
+  }
+  return typeof zoom === 'object' ? zoom : { height: zoomHeight(zoom) };
+}
+
+/** what `mount`, `run` and `<yuhwa-diagram>` take: the diagram options and the view options */
+export interface MountOptions extends Options, Omit<ViewOptions, 'zoom'> {
+  /** pan and zoom; a number (pixels) or CSS length sets the height, an object sets the viewer's options */
+  zoom?: ViewOptions['zoom'] | ZoomOptions;
 }
 
 export interface Mounted {
@@ -272,21 +298,23 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
     if (!alive) {
       return result;
     }
-    const { render: mode, zoom, ...renderOpts } = options;
+    const { output, zoom, ...renderOpts } = options;
     result = render(src, renderOpts);
     const families = svgFamilies(result.svg);
     const key = [...families].sort().join('|');
     const scan = key !== fonts;
     fonts = key;
     paintInto(el, result, {
-      mode,
-      zoom:
-        zoom === undefined || zoom === false ? undefined : { height: zoomHeight(zoom === true ? '' : String(zoom)) },
+      output,
+      zoom: zoomOptions(zoom),
       redraw: paint,
       fonts: scan && families,
       live: () => alive,
     });
-    follow(hasDarkSide(renderOpts.theme, result.diagram.themes, result.diagram.settings));
+    // with `darkTheme: false` the SVG follows the scheme by itself
+    follow(
+      renderOpts.darkTheme !== false && hasDarkSide(renderOpts.theme, result.diagram.themes, result.diagram.settings),
+    );
     return result;
   };
   paint();
@@ -312,32 +340,35 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
   };
 }
 
-/** what `<yuhwa-diagram>` takes from JavaScript through its `options` property */
-export type DiagramOptions = Pick<Options, 'vars' | 'settings' | 'classes' | 'themes'>;
+/**
+ * what `<yuhwa-diagram>` takes from JavaScript through its `options` property;
+ * the element's attributes win, and `src` and `kit` fetch the files
+ */
+export type ElementOptions = Omit<MountOptions, 'resolve' | 'file' | 'kit'>;
 
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
 /**
- * <yuhwa-diagram [theme] [src] [zoom[=height]] [wheel]>source</yuhwa-diagram>;
+ * <yuhwa-diagram [theme] [src] [kit] [output] [zoom[=height]] [wheel]>source</yuhwa-diagram>;
  * fires `yuhwa:render` with the diagnostics. `zoom` makes it a pan and zoom
  * viewer, `wheel` lets the plain mouse wheel zoom it. The `options`
- * property takes variables, settings, classes and themes from JavaScript.
+ * property takes the options of `mount` from JavaScript; attributes win.
  */
 export class YuhwaDiagram extends Base {
-  static observedAttributes: string[] = ['theme', 'src', 'kit', 'zoom', 'wheel', 'render'];
+  static observedAttributes: string[] = ['theme', 'src', 'kit', 'output', 'zoom', 'wheel'];
   #source: string | null = null;
   #fetched: string | null = null;
   #request = 0;
   #file: string | undefined;
   #files: Record<string, string> = {};
   #kit: string | undefined;
-  #options: DiagramOptions = {};
+  #options: ElementOptions = {};
 
-  /** variables, settings, classes and themes, as if from a kit */
-  get options(): DiagramOptions {
+  /** the options of `mount`: theme, variables, settings, classes, themes, output, zoom ... */
+  get options(): ElementOptions {
     return this.#options;
   }
-  set options(value: DiagramOptions) {
+  set options(value: ElementOptions) {
     this.#options = value;
     this.#draw();
   }
@@ -423,22 +454,23 @@ export class YuhwaDiagram extends Base {
     }
     try {
       const files = this.#files;
+      const { output, zoom: zoomOption, ...renderOpts } = this.#options;
       const result = render(this.#source, {
-        ...this.#options,
-        theme: this.getAttribute('theme') ?? undefined,
+        ...renderOpts,
+        theme: this.getAttribute('theme') ?? renderOpts.theme,
         file: this.#file,
         kit: this.#kit,
         resolve: (path) => files[path],
       });
-      const zoom = this.getAttribute('zoom');
+      const zoom = zoomOptions(this.getAttribute('zoom') ?? zoomOption);
       paintInto(this, result, {
-        mode: this.getAttribute('render') ?? undefined,
+        output: this.getAttribute('output') ?? output,
         label: this.getAttribute('aria-label') ?? undefined,
-        zoom: zoom === null ? undefined : { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') },
+        zoom: zoom && this.hasAttribute('wheel') ? { ...zoom, wheel: true } : zoom,
         redraw: () => this.#draw(),
       });
       // the viewer's buttons cannot live inside role=img
-      this.setAttribute('role', zoom === null ? 'img' : 'group');
+      this.setAttribute('role', zoom ? 'group' : 'img');
       // label from `title:` unless the page set its own
       if (!this.hasAttribute('aria-label') || this.dataset.autoLabel) {
         const title = result.diagram.settings.title;
