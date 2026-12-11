@@ -134,32 +134,34 @@ export const LINK_RE: RegExp =
   /^("[^"]*"|.+?)\s*(->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)(\s*\[\s*dashed\s*\])?\s*(?::\s*(.*))?$/d;
 
 /** the props a component's trailing `[ ]` takes: decorators, a color and the label offset */
-export const nodeProps = (p: Props): boolean =>
-  Object.keys(p).every((k) => k === 'color' || k === 'label' || (DECORATORS as readonly string[]).includes(k));
+export const nodeProps = (props: Props): boolean =>
+  Object.keys(props).every(
+    (key) => key === 'color' || key === 'label' || (DECORATORS as readonly string[]).includes(key),
+  );
 
 /** a coordinate from 0 to 1; outside that it is clamped with a warning */
-function unit(v: number, what: string, i: number, warn: (i: number, msg: string) => void): number {
-  if (!(v >= 0 && v <= 1)) {
-    warn(i, `wardley: ${what} ${v} is outside 0 to 1`);
-    return Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+function unit(value: number, what: string, i: number, warn: (i: number, msg: string) => void): number {
+  if (!(value >= 0 && value <= 1)) {
+    warn(i, `wardley: ${what} ${value} is outside 0 to 1`);
+    return Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
   }
-  return v;
+  return value;
 }
 
 /** `Genesis -> Custom@0.4 -> Product -> Commodity` */
 export function readStages(
-  s: string,
+  text: string,
   i: number,
   warn: (i: number, msg: string) => void,
 ): Wardley['stages'] | undefined {
-  const parts = s.split(/\s*->\s*/).map((p) => p.trim());
+  const parts = text.split(/\s*->\s*/).map((part) => part.trim());
   if (parts.length < 2) {
     warn(i, 'wardley: evolution needs at least two stages, e.g. "evolution Genesis -> Custom -> Product -> Commodity"');
     return undefined;
   }
-  const out = parts.map((p) => {
-    const m = p.match(/^(.*?)\s*@\s*(-?\d*\.?\d+)$/);
-    return { label: unquote(m ? m[1] : p), end: m ? Number(m[2]) : NaN };
+  const out = parts.map((part) => {
+    const match = part.match(/^(.*?)\s*@\s*(-?\d*\.?\d+)$/);
+    return { label: unquote(match ? match[1] : part), end: match ? Number(match[2]) : NaN };
   });
   // stages without a width share what is left evenly
   out[out.length - 1].end = Number.isFinite(out[out.length - 1].end) ? out[out.length - 1].end : 1;
@@ -184,7 +186,8 @@ export function readStages(
 
 /** the header props an editor offers, read into the map's style */
 function readStyle(props: Props): WStyle {
-  const label = (v: string | undefined, dflt: string) => (v === undefined ? dflt : v === 'none' ? '' : v);
+  const label = (value: string | undefined, fallback: string) =>
+    value === undefined ? fallback : value === 'none' ? '' : value;
   return {
     grid: props.grid !== 'hide',
     xLabel: label(props['x-label'], 'Evolution'),
@@ -194,7 +197,7 @@ function readStyle(props: Props): WStyle {
 }
 
 export function parseWardley(body: string[], warn: (i: number, msg: string) => void, props: Props = {}): Wardley {
-  const w: Wardley = {
+  const map: Wardley = {
     nodes: [],
     links: [],
     evolves: [],
@@ -208,12 +211,12 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
   const ids = new Set<string>(['size']);
   let pipe: { parent: string; indent: number } | undefined;
 
-  const addNode = (n: Omit<WNode, 'id'>) => {
-    if (w.nodes.some((o) => o.name === n.name)) {
-      warn(n.line, `wardley: "${n.name}" is already on the map`);
+  const addNode = (node: Omit<WNode, 'id'>) => {
+    if (map.nodes.some((other) => other.name === node.name)) {
+      warn(node.line, `wardley: "${node.name}" is already on the map`);
       return;
     }
-    w.nodes.push({ ...n, id: partId(n.name, ids, `c${w.nodes.length + 1}`, /^c\d+$/) });
+    map.nodes.push({ ...node, id: partId(node.name, ids, `c${map.nodes.length + 1}`, /^c\d+$/) });
   };
 
   /** the trailing `[build, #f59e0b, label: 10 -5]` after the place */
@@ -226,15 +229,15 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     let label: { x: number; y: number } | undefined;
     let tone: string | undefined;
     for (const [key, value] of Object.entries(props)) {
-      const d = key.toLowerCase() as Decorator;
-      if (DECORATORS.includes(d)) {
-        decorators.push(d);
+      const decorator = key.toLowerCase() as Decorator;
+      if (DECORATORS.includes(decorator)) {
+        decorators.push(decorator);
       } else if (key === 'color') {
         tone = value;
       } else if (key === 'label') {
-        const m = value.match(OFFSET_RE);
-        if (m) {
-          label = { x: Number(m[1]), y: Number(m[2]) };
+        const offset = value.match(OFFSET_RE);
+        if (offset) {
+          label = { x: Number(offset[1]), y: Number(offset[2]) };
         } else {
           warn(i, `wardley: label takes an offset in px, e.g. [label: 10 -5], not "${value}"`);
         }
@@ -254,108 +257,111 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     if (pipe && indent <= pipe.indent) {
       pipe = undefined;
     }
-    let m: RegExpMatchArray | null;
-    if (pipe && (m = line.match(CHILD_RE))) {
-      const parent = w.nodes.find((n) => n.name === pipe!.parent);
+    let match: RegExpMatchArray | null;
+    if (pipe && (match = line.match(CHILD_RE))) {
+      const parent = map.nodes.find((node) => node.name === pipe!.parent);
       addNode({
-        name: unquote(m[1]),
+        name: unquote(match[1]),
         kind: 'component',
         vis: parent?.vis ?? 0.5,
-        evo: unit(Number(m[2]), 'evolution', i, warn),
+        evo: unit(Number(match[2]), 'evolution', i, warn),
         line: i,
         pipeline: pipe.parent,
-        ...tail(m[3], i),
+        ...tail(match[3], i),
       });
       return;
     }
-    if ((m = line.match(NODE_RE))) {
-      const kind = m[1].toLowerCase();
-      const t = tail(m[5], i);
-      if (kind === 'market' && !t.decorators.includes('market')) {
-        t.decorators.unshift('market');
+    if ((match = line.match(NODE_RE))) {
+      const kind = match[1].toLowerCase();
+      const extras = tail(match[5], i);
+      if (kind === 'market' && !extras.decorators.includes('market')) {
+        extras.decorators.unshift('market');
       }
       addNode({
-        name: unquote(m[2]),
+        name: unquote(match[2]),
         kind: kind === 'anchor' ? 'anchor' : 'component',
-        vis: unit(Number(m[3]), 'visibility', i, warn),
-        evo: unit(Number(m[4]), 'evolution', i, warn),
+        vis: unit(Number(match[3]), 'visibility', i, warn),
+        evo: unit(Number(match[4]), 'evolution', i, warn),
         line: i,
-        ...t,
+        ...extras,
       });
       return;
     }
-    if ((m = line.match(PIPELINE_RE))) {
-      const parent = unquote(m[1]);
-      w.pipelines.push({
+    if ((match = line.match(PIPELINE_RE))) {
+      const parent = unquote(match[1]);
+      map.pipelines.push({
         parent,
         span:
-          m[2] !== undefined
-            ? [unit(Number(m[2]), 'evolution', i, warn), unit(Number(m[3]), 'evolution', i, warn)]
+          match[2] !== undefined
+            ? [unit(Number(match[2]), 'evolution', i, warn), unit(Number(match[3]), 'evolution', i, warn)]
             : undefined,
         line: i,
       });
-      pipe = m[2] === undefined ? { parent, indent } : undefined;
+      pipe = match[2] === undefined ? { parent, indent } : undefined;
       return;
     }
-    if ((m = line.match(EVOLVE_RE))) {
-      w.evolves.push({ id: '', name: unquote(m[1]), evo: unit(Number(m[2]), 'evolution', i, warn), line: i });
+    if ((match = line.match(EVOLVE_RE))) {
+      map.evolves.push({ id: '', name: unquote(match[1]), evo: unit(Number(match[2]), 'evolution', i, warn), line: i });
       return;
     }
-    if ((m = line.match(NOTE_RE))) {
-      w.notes.push({
+    if ((match = line.match(NOTE_RE))) {
+      map.notes.push({
         id: '',
-        text: unquote(m[1]),
-        vis: unit(Number(m[2]), 'visibility', i, warn),
-        evo: unit(Number(m[3]), 'evolution', i, warn),
+        text: unquote(match[1]),
+        vis: unit(Number(match[2]), 'visibility', i, warn),
+        evo: unit(Number(match[3]), 'evolution', i, warn),
         line: i,
       });
       return;
     }
-    if ((m = line.match(ANNOTATIONS_RE))) {
-      w.annotationsAt = [unit(Number(m[1]), 'visibility', i, warn), unit(Number(m[2]), 'evolution', i, warn)];
+    if ((match = line.match(ANNOTATIONS_RE))) {
+      map.annotationsAt = [unit(Number(match[1]), 'visibility', i, warn), unit(Number(match[2]), 'evolution', i, warn)];
       return;
     }
-    if ((m = line.match(ANNOTATION_RE))) {
-      const at = [...m[2].matchAll(PAIR_ALL_RE)].map(
-        (c) =>
-          [unit(Number(c[1]), 'visibility', i, warn), unit(Number(c[2]), 'evolution', i, warn)] as [number, number],
+    if ((match = line.match(ANNOTATION_RE))) {
+      const at = [...match[2].matchAll(PAIR_ALL_RE)].map(
+        (pair) =>
+          [unit(Number(pair[1]), 'visibility', i, warn), unit(Number(pair[2]), 'evolution', i, warn)] as [
+            number,
+            number,
+          ],
       );
       if (!at.length) {
-        warn(i, `wardley: annotation ${m[1]} needs a place, e.g. "annotation ${m[1]} at 0.5 0.5: text"`);
+        warn(i, `wardley: annotation ${match[1]} needs a place, e.g. "annotation ${match[1]} at 0.5 0.5: text"`);
         return;
       }
-      w.annotations.push({ n: m[1], at, text: unquote(m[3]), line: i });
+      map.annotations.push({ n: match[1], at, text: unquote(match[3]), line: i });
       return;
     }
-    if ((m = line.match(FORCE_RE))) {
-      w.forces.push({
+    if ((match = line.match(FORCE_RE))) {
+      map.forces.push({
         id: '',
-        kind: m[1].toLowerCase() as 'accelerator' | 'deaccelerator',
-        text: unquote(m[2]),
-        vis: unit(Number(m[3]), 'visibility', i, warn),
-        evo: unit(Number(m[4]), 'evolution', i, warn),
+        kind: match[1].toLowerCase() as 'accelerator' | 'deaccelerator',
+        text: unquote(match[2]),
+        vis: unit(Number(match[3]), 'visibility', i, warn),
+        evo: unit(Number(match[4]), 'evolution', i, warn),
         line: i,
       });
       return;
     }
-    if ((m = line.match(EVOLUTION_RE))) {
-      w.stages = readStages(m[1], i, warn) ?? w.stages;
-      w.stagesLine = i;
-      w.stagesText = m[1].trim();
+    if ((match = line.match(EVOLUTION_RE))) {
+      map.stages = readStages(match[1], i, warn) ?? map.stages;
+      map.stagesLine = i;
+      map.stagesText = match[1].trim();
       return;
     }
     if (/^(title|size|style)\b/i.test(line)) {
       warn(i, `wardley: "${line.split(/\s/)[0]}" is not part of the body (use the panel title and the size handle)`);
       return;
     }
-    if ((m = line.match(LINK_RE))) {
-      const op = m[2];
-      w.links.push({
-        from: unquote(m[1]),
-        to: unquote(m[4]),
-        dashed: m[5] !== undefined,
+    if ((match = line.match(LINK_RE))) {
+      const op = match[2];
+      map.links.push({
+        from: unquote(match[1]),
+        to: unquote(match[4]),
+        dashed: match[5] !== undefined,
         arrow: op === '+<>' ? 'both' : op === '+<' ? 'from' : op.startsWith('+') ? 'to' : 'none',
-        label: m[3] ?? (m[6] ? unquote(m[6]) : undefined),
+        label: match[3] ?? (match[6] ? unquote(match[6]) : undefined),
         line: i,
       });
       return;
@@ -366,25 +372,25 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     );
   });
 
-  const known = new Set(w.nodes.map((n) => n.name));
-  w.links = w.links.filter((l) => {
-    const missing = [l.from, l.to].find((n) => !known.has(n));
+  const known = new Set(map.nodes.map((node) => node.name));
+  map.links = map.links.filter((link) => {
+    const missing = [link.from, link.to].find((name) => !known.has(name));
     if (missing) {
-      warn(l.line, `wardley: link to unknown component "${missing}"`);
+      warn(link.line, `wardley: link to unknown component "${missing}"`);
     }
     return !missing;
   });
-  w.evolves = w.evolves.filter((e) => {
-    if (!known.has(e.name)) {
-      warn(e.line, `wardley: cannot evolve unknown component "${e.name}"`);
+  map.evolves = map.evolves.filter((evolve) => {
+    if (!known.has(evolve.name)) {
+      warn(evolve.line, `wardley: cannot evolve unknown component "${evolve.name}"`);
     }
-    return known.has(e.name);
+    return known.has(evolve.name);
   });
-  w.pipelines = w.pipelines.filter((p) => {
-    if (!known.has(p.parent)) {
-      warn(p.line, `wardley: pipeline for unknown component "${p.parent}"`);
+  map.pipelines = map.pipelines.filter((pipeline) => {
+    if (!known.has(pipeline.parent)) {
+      warn(pipeline.line, `wardley: pipeline for unknown component "${pipeline.parent}"`);
     }
-    return known.has(p.parent);
+    return known.has(pipeline.parent);
   });
   // ids for the other draggable things, after the components so a name keeps its id
   const fresh = (base: string) => {
@@ -395,11 +401,11 @@ export function parseWardley(body: string[], warn: (i: number, msg: string) => v
     ids.add(id);
     return id;
   };
-  for (const e of w.evolves) {
-    e.id = fresh(`evolve-${w.nodes.find((n) => n.name === e.name)!.id}`);
+  for (const evolve of map.evolves) {
+    evolve.id = fresh(`evolve-${map.nodes.find((node) => node.name === evolve.name)!.id}`);
   }
-  w.notes.forEach((n, k) => (n.id = fresh(`note${k + 1}`)));
+  map.notes.forEach((note, k) => (note.id = fresh(`note${k + 1}`)));
   // not named after the direction, so flipping it keeps the id and its layout offset
-  w.forces.forEach((f, k) => (f.id = fresh(`force${k + 1}`)));
-  return w;
+  map.forces.forEach((force, k) => (force.id = fresh(`force${k + 1}`)));
+  return map;
 }
