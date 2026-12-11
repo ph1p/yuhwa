@@ -9,8 +9,8 @@ const ext = (base: string) => {
 
 const BY_EXT: Record<string, [string, string]> = {};
 const byExt = (tone: string, icon: string, exts: string) => {
-  for (const e of exts.split(' ')) {
-    BY_EXT[e] = [icon, tone];
+  for (const extension of exts.split(' ')) {
+    BY_EXT[extension] = [icon, tone];
   }
 };
 byExt('blue', 'code', 'ts tsx mts cts py c cpp');
@@ -75,7 +75,7 @@ export function fileIcon(name: string): [string, string | undefined] {
 const PAGE = 'M3.5 1.5h6l3.5 3.5v9.5h-9.5z';
 const FOLD = 'M9.5 1.5v3.5h3.5';
 export function glyph(name: string, fill: string, ink: string): string {
-  const line = (d: string) => `<path d="${d}" fill="none" stroke="${ink}"/>`;
+  const line = (path: string) => `<path d="${path}" fill="none" stroke="${ink}"/>`;
   const page = `<path d="${PAGE}" fill="${fill}" stroke="${ink}"/>${line(FOLD)}`;
   switch (name) {
     case 'folder':
