@@ -7,4 +7,4 @@ export const PANELS: Map<string, PanelKind> = new Map();
 /** plugin statements by keyword */
 export const STATEMENTS: Map<string, StatementKind> = new Map();
 /** diagram transforms, run in order at the end of `parse` */
-export const TRANSFORMS: ((d: Diagram) => void)[] = [];
+export const TRANSFORMS: ((diagram: Diagram) => void)[] = [];

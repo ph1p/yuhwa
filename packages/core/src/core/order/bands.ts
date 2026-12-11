@@ -4,21 +4,21 @@ import type { GroupLayout, VNode } from '../order.ts';
 /** a sort key in tiers: groups with a pinned order (tier 0) ahead of the rest (tier 1) */
 export type SortKey = readonly [tier: number, value: number];
 export const byKey = (a: SortKey, b: SortKey): number => a[0] - b[0] || a[1] - b[1];
-/** the pinned key when `g` has a fixed order, else `value` in the second tier */
-export const keyOf = (g: string, value: number, pinned?: Map<string, number>): SortKey => {
-  const p = pinned?.get(g);
-  return p !== undefined ? [0, p] : [1, value];
+/** the pinned key when `group` has a fixed order, else `value` in the second tier */
+export const keyOf = (group: string, value: number, pinned?: Map<string, number>): SortKey => {
+  const pinnedPlace = pinned?.get(group);
+  return pinnedPlace !== undefined ? [0, pinnedPlace] : [1, value];
 };
 
 /** the groups with a fixed place among their siblings, and that place */
 export function pinnedOrder(own: Map<string, GroupLayout>): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const [g, o] of own) {
-    if (o.fixedOrder !== undefined) {
-      out.set(g, o.fixedOrder);
+  const result = new Map<string, number>();
+  for (const [group, layout] of own) {
+    if (layout.fixedOrder !== undefined) {
+      result.set(group, layout.fixedOrder);
     }
   }
-  return out;
+  return result;
 }
 
 /**
@@ -31,41 +31,41 @@ export function groupRanks(layers: VNode[][], pinned?: Map<string, number>): Map
   const sum = new Map<string, [number, number]>();
   // votes.get(a).get(b): layers where sibling a comes before sibling b
   const votes = new Map<string, Map<string, number>>();
-  for (const l of layers) {
+  for (const layer of layers) {
     const seen = new Set<string>();
     const siblings = new Map<string, string[]>();
-    l.forEach((v, i) => {
-      v.path.forEach((g, d) => {
-        const s = sum.get(g) ?? [0, 0];
-        s[0] += (i + 0.5) / l.length;
-        s[1]++;
-        sum.set(g, s);
-        if (!seen.has(g)) {
-          seen.add(g);
-          const parent = d ? v.path[d - 1] : '';
-          siblings.set(parent, [...(siblings.get(parent) ?? []), g]);
+    layer.forEach((vnode, i) => {
+      vnode.path.forEach((group, depth) => {
+        const totals = sum.get(group) ?? [0, 0];
+        totals[0] += (i + 0.5) / layer.length;
+        totals[1]++;
+        sum.set(group, totals);
+        if (!seen.has(group)) {
+          seen.add(group);
+          const parent = depth ? vnode.path[depth - 1] : '';
+          siblings.set(parent, [...(siblings.get(parent) ?? []), group]);
         }
       });
     });
     for (const list of siblings.values()) {
-      list.forEach((a, i) => {
-        const va = votes.get(a) ?? new Map<string, number>();
-        votes.set(a, va);
-        for (const b of list.slice(i + 1)) {
-          va.set(b, (va.get(b) ?? 0) + 1);
+      list.forEach((earlier, i) => {
+        const earlierVotes = votes.get(earlier) ?? new Map<string, number>();
+        votes.set(earlier, earlierVotes);
+        for (const later of list.slice(i + 1)) {
+          earlierVotes.set(later, (earlierVotes.get(later) ?? 0) + 1);
         }
       });
     }
   }
-  const mean = new Map([...sum].map(([g, [s, n]]) => [g, s / n]));
+  const mean = new Map([...sum].map(([group, [total, count]]) => [group, total / count]));
   // a before b when more shared layers say so (Kahn's order); the mean breaks ties and cycles
   const after = new Map<string, string[]>();
-  const indeg = new Map([...mean.keys()].map((g) => [g, 0]));
-  for (const [a, va] of votes) {
-    for (const [b, n] of va) {
-      if (n > (votes.get(b)?.get(a) ?? 0)) {
-        after.set(a, [...(after.get(a) ?? []), b]);
-        indeg.set(b, indeg.get(b)! + 1);
+  const indeg = new Map([...mean.keys()].map((group) => [group, 0]));
+  for (const [earlier, earlierVotes] of votes) {
+    for (const [later, count] of earlierVotes) {
+      if (count > (votes.get(later)?.get(earlier) ?? 0)) {
+        after.set(earlier, [...(after.get(earlier) ?? []), later]);
+        indeg.set(later, indeg.get(later)! + 1);
       }
     }
   }
@@ -74,16 +74,16 @@ export function groupRanks(layers: VNode[][], pinned?: Map<string, number>): Map
   while (left.length) {
     const i = Math.max(
       0,
-      left.findIndex((g) => indeg.get(g) === 0),
+      left.findIndex((group) => indeg.get(group) === 0),
     );
-    const g = left.splice(i, 1)[0];
-    voted.push(g);
-    for (const b of after.get(g) ?? []) {
-      indeg.set(b, indeg.get(b)! - 1);
+    const next = left.splice(i, 1)[0];
+    voted.push(next);
+    for (const follower of after.get(next) ?? []) {
+      indeg.set(follower, indeg.get(follower)! - 1);
     }
   }
   // pinned groups come first, in their pinned order; the rest follow the votes
-  const keyed = voted.map((g, i) => ({ g, key: keyOf(g, i, pinned) }));
+  const keyed = voted.map((group, i) => ({ g: group, key: keyOf(group, i, pinned) }));
   keyed.sort((a, b) => byKey(a.key, b.key));
   return new Map(keyed.map(({ g }, i) => [g, i]));
 }
@@ -92,31 +92,31 @@ export function groupRanks(layers: VNode[][], pinned?: Map<string, number>): Map
  * A group's box spans every rank between its first and last member, so on the
  * order axis it is a band: non-members in those ranks stay outside it, and
  * sibling groups that share a rank stay apart. Each rule is a constraint
- * `x + w <= y` over node positions and two band edges per group (L, R). One
+ * `x + w <= y` over node positions and two band edges per group (`bandLow`, `bandHigh`). One
  * longest-path pass over that graph only moves things forward, so it settles
  * in one go; pushing nodes layer by layer instead can make two bands shove
  * each other apart forever.
  */
 export function enforceGroupBands(
   layers: VNode[][],
-  inset: { low: (g: string) => number; high: (g: string) => number },
+  inset: { low: (group: string) => number; high: (group: string) => number },
   gap: number,
-  sep: (a: VNode, b: VNode) => number,
+  sep: (before: VNode, after: VNode) => number,
   own: Map<string, GroupLayout> = new Map(),
 ): Map<string, [number, number]> {
-  const spans = (g: string) => own.get(g)?.spansAllRanks === true;
+  const spans = (group: string) => own.get(group)?.spansAllRanks === true;
   const all = layers.flat();
   // one pass: each group's members, path from the root, rank span and parent
   const info = new Map<string, { members: VNode[]; gPath: string[]; r0: number; r1: number }>();
-  for (const v of all) {
-    v.path.forEach((g, i) => {
-      let x = info.get(g);
-      if (!x) {
-        info.set(g, (x = { members: [], gPath: v.path.slice(0, i + 1), r0: v.rank, r1: v.rank }));
+  for (const vnode of all) {
+    vnode.path.forEach((group, i) => {
+      let entry = info.get(group);
+      if (!entry) {
+        info.set(group, (entry = { members: [], gPath: vnode.path.slice(0, i + 1), r0: vnode.rank, r1: vnode.rank }));
       }
-      x.members.push(v);
-      x.r0 = Math.min(x.r0, v.rank);
-      x.r1 = Math.max(x.r1, v.rank);
+      entry.members.push(vnode);
+      entry.r0 = Math.min(entry.r0, vnode.rank);
+      entry.r1 = Math.max(entry.r1, vnode.rank);
     });
   }
   const groups = [...info.keys()];
@@ -124,176 +124,176 @@ export function enforceGroupBands(
     return new Map();
   }
   // a band across the whole diagram: every rank, members or not
-  for (const [g, x] of info) {
-    if (spans(g)) {
-      x.r0 = 0;
-      x.r1 = layers.length - 1;
+  for (const [group, entry] of info) {
+    if (spans(group)) {
+      entry.r0 = 0;
+      entry.r1 = layers.length - 1;
     }
   }
   // first and last index of each group in each layer
-  const extent = layers.map((l) => {
-    const m = new Map<string, [number, number]>();
-    l.forEach((v, i) => {
-      for (const g of v.path) {
-        const e = m.get(g);
-        if (e) {
-          e[1] = i;
+  const extent = layers.map((layer) => {
+    const firstLast = new Map<string, [number, number]>();
+    layer.forEach((vnode, i) => {
+      for (const group of vnode.path) {
+        const range = firstLast.get(group);
+        if (range) {
+          range[1] = i;
         } else {
-          m.set(g, [i, i]);
+          firstLast.set(group, [i, i]);
         }
       }
     });
-    return m;
+    return firstLast;
   });
   const margin = gap * 0.5 + 6;
   const fixed = pinnedOrder(own);
   const rank = groupRanks(layers, fixed);
-  const L = (g: string) => `\0L${g}`;
-  const R = (g: string) => `\0R${g}`;
+  const bandLow = (g: string) => `\0L${g}`;
+  const bandHigh = (g: string) => `\0R${g}`;
 
-  const pos = new Map<string, number>(all.map((v) => [v.id, v.pos]));
-  for (const g of groups) {
-    pos.set(L(g), -Infinity).set(R(g), -Infinity);
+  const pos = new Map<string, number>(all.map((vnode) => [vnode.id, vnode.pos]));
+  for (const group of groups) {
+    pos.set(bandLow(group), -Infinity).set(bandHigh(group), -Infinity);
   }
-  const out = new Map<string, [string, number][]>([...pos.keys()].map((k) => [k, []]));
-  const indeg = new Map<string, number>([...pos.keys()].map((k) => [k, 0]));
-  const add = (a: string, b: string, w: number) => {
-    out.get(a)!.push([b, w]);
-    indeg.set(b, indeg.get(b)! + 1);
+  const successors = new Map<string, [string, number][]>([...pos.keys()].map((id) => [id, []]));
+  const indeg = new Map<string, number>([...pos.keys()].map((id) => [id, 0]));
+  const add = (from: string, to: string, weight: number) => {
+    successors.get(from)!.push([to, weight]);
+    indeg.set(to, indeg.get(to)! + 1);
   };
 
-  for (const l of layers) {
-    for (let i = 1; i < l.length; i++) {
-      add(l[i - 1].id, l[i].id, sep(l[i - 1], l[i]));
+  for (const layer of layers) {
+    for (let i = 1; i < layer.length; i++) {
+      add(layer[i - 1].id, layer[i].id, sep(layer[i - 1], layer[i]));
     }
   }
 
-  for (const [g, { members, gPath, r0, r1 }] of info) {
+  for (const [group, { members, gPath, r0, r1 }] of info) {
     let lo = Infinity;
     let hi = -Infinity;
-    for (const u of members) {
-      // g's frame and the frames of the groups between g and u
-      const within = u.path.slice(u.path.indexOf(g));
-      const left = u.oExt / 2 + within.reduce((t, h) => t + inset.low(h), 0);
-      const right = u.oExt / 2 + within.reduce((t, h) => t + inset.high(h), 0);
-      add(L(g), u.id, left);
-      add(u.id, R(g), right);
-      lo = Math.min(lo, u.pos - left);
-      hi = Math.max(hi, u.pos + right);
+    for (const member of members) {
+      // the group's frame and the frames of the groups between it and the member
+      const within = member.path.slice(member.path.indexOf(group));
+      const left = member.oExt / 2 + within.reduce((total, inner) => total + inset.low(inner), 0);
+      const right = member.oExt / 2 + within.reduce((total, inner) => total + inset.high(inner), 0);
+      add(bandLow(group), member.id, left);
+      add(member.id, bandHigh(group), right);
+      lo = Math.min(lo, member.pos - left);
+      hi = Math.max(hi, member.pos + right);
     }
-    if (spans(g) && Number.isFinite(lo)) {
+    if (spans(group) && Number.isFinite(lo)) {
       // a spanning band starts at its members, so its minimum thickness has a base to grow from
-      pos.set(L(g), lo);
+      pos.set(bandLow(group), lo);
     }
     const mid = (lo + hi) / 2;
-    // which side of g a non-member's block belongs on, when the order is fixed
-    const fixedSide = (v: VNode): boolean | undefined => {
-      const k = gPath.findIndex((p, i) => v.path[i] !== p);
-      const other = v.path[k];
+    // which side of the group a non-member's block belongs on, when the order is fixed
+    const fixedSide = (vnode: VNode): boolean | undefined => {
+      const depth = gPath.findIndex((ancestor, i) => vnode.path[i] !== ancestor);
+      const other = vnode.path[depth];
       if (other === undefined) {
         // a node outside every group sits after the groups with a fixed place
-        return k === 0 && fixed.has(gPath[0]) ? false : undefined;
+        return depth === 0 && fixed.has(gPath[0]) ? false : undefined;
       }
-      return rank.get(other)! < rank.get(gPath[k])!;
+      return rank.get(other)! < rank.get(gPath[depth])!;
     };
     for (let r = r0; r <= r1; r++) {
-      const l = layers[r];
-      const here = extent[r].get(g);
+      const layer = layers[r];
+      const here = extent[r].get(group);
       let split: [number, number];
       if (here) {
         split = [here[0] - 1, here[1] + 1];
       } else {
         // no member here: split the layer between "before" and "after"
         let lowS = 0;
-        let highS = l.length;
-        l.forEach((v, i) => {
-          const s = fixedSide(v);
-          if (s === true) {
+        let highS = layer.length;
+        layer.forEach((vnode, i) => {
+          const side = fixedSide(vnode);
+          if (side === true) {
             lowS = Math.max(lowS, i + 1);
           }
-          if (s === false) {
+          if (side === false) {
             highS = Math.min(highS, i);
           }
         });
-        let s = lowS;
-        while (s < highS && l[s].pos < mid) {
-          s++;
+        let slot = lowS;
+        while (slot < highS && layer[slot].pos < mid) {
+          slot++;
         }
-        split = [s - 1, s];
+        split = [slot - 1, slot];
       }
-      const [b, a] = split;
-      if (b >= 0) {
-        add(l[b].id, L(g), l[b].oExt / 2 + margin);
+      const [before, after] = split;
+      if (before >= 0) {
+        add(layer[before].id, bandLow(group), layer[before].oExt / 2 + margin);
       }
-      if (a < l.length) {
-        add(R(g), l[a].id, l[a].oExt / 2 + margin);
+      if (after < layer.length) {
+        add(bandHigh(group), layer[after].id, layer[after].oExt / 2 + margin);
       }
     }
   }
 
   // a least thickness, such as a lane's header label needs
-  for (const [g, o] of own) {
-    if (o.minThickness !== undefined && info.has(g)) {
-      add(L(g), R(g), o.minThickness);
+  for (const [group, layout] of own) {
+    if (layout.minThickness !== undefined && info.has(group)) {
+      add(bandLow(group), bandHigh(group), layout.minThickness);
     }
   }
 
   // sibling groups whose rank spans overlap keep a margin between their boxes
   const siblings = new Map<string, string[]>();
-  for (const [g, x] of info) {
-    const p = x.gPath.slice(0, -1).join('\0');
-    siblings.set(p, [...(siblings.get(p) ?? []), g]);
+  for (const [group, entry] of info) {
+    const parentKey = entry.gPath.slice(0, -1).join('\0');
+    siblings.set(parentKey, [...(siblings.get(parentKey) ?? []), group]);
   }
-  for (const sib of siblings.values()) {
-    for (const g of sib) {
-      for (const h of sib) {
-        const [a, b] = [info.get(g)!, info.get(h)!];
-        if (rank.get(g)! >= rank.get(h)! || a.r1 < b.r0 || b.r1 < a.r0) {
+  for (const siblingGroups of siblings.values()) {
+    for (const group of siblingGroups) {
+      for (const other of siblingGroups) {
+        const [groupInfo, otherInfo] = [info.get(group)!, info.get(other)!];
+        if (rank.get(group)! >= rank.get(other)! || groupInfo.r1 < otherInfo.r0 || otherInfo.r1 < groupInfo.r0) {
           continue;
         }
-        add(R(g), L(h), margin);
+        add(bandHigh(group), bandLow(other), margin);
       }
     }
   }
 
   // longest path in topological order; on a cycle, release the least-blocked node
-  const queue = [...indeg].filter(([, d]) => d === 0).map(([k]) => k);
+  const queue = [...indeg].filter(([, count]) => count === 0).map(([id]) => id);
   const done = new Set<string>();
   while (done.size < pos.size) {
     if (!queue.length) {
       let pick = '';
       let best = Infinity;
-      for (const [k, d] of indeg) {
-        if (!done.has(k) && d < best) {
-          [pick, best] = [k, d];
+      for (const [id, count] of indeg) {
+        if (!done.has(id) && count < best) {
+          [pick, best] = [id, count];
         }
       }
       queue.push(pick);
     }
-    const k = queue.pop()!;
-    if (done.has(k)) {
+    const id = queue.pop()!;
+    if (done.has(id)) {
       continue;
     }
-    done.add(k);
-    for (const [to, w] of out.get(k)!) {
+    done.add(id);
+    for (const [to, weight] of successors.get(id)!) {
       if (done.has(to)) {
         continue;
       }
-      pos.set(to, Math.max(pos.get(to)!, pos.get(k)! + w));
+      pos.set(to, Math.max(pos.get(to)!, pos.get(id)! + weight));
       indeg.set(to, indeg.get(to)! - 1);
       if (indeg.get(to) === 0) {
         queue.push(to);
       }
     }
   }
-  for (const v of all) {
-    v.pos = pos.get(v.id)!;
+  for (const vnode of all) {
+    vnode.pos = pos.get(vnode.id)!;
   }
   // each spanning band's edges; a band nothing pushes from below has none there
   const bands = new Map<string, [number, number]>();
-  for (const g of own.keys()) {
-    if (spans(g) && info.has(g)) {
-      bands.set(g, [pos.get(L(g))!, pos.get(R(g))!]);
+  for (const group of own.keys()) {
+    if (spans(group) && info.has(group)) {
+      bands.set(group, [pos.get(bandLow(group))!, pos.get(bandHigh(group))!]);
     }
   }
   return bands;

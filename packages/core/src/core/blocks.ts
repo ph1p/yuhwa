@@ -24,36 +24,36 @@ import { SHAPE_KINDS } from './extend.ts';
 import { CURVES } from './settings.ts';
 
 /** a line inside an open body, panel or layout block; false when the top block is none of them */
-export function blockLine(p: Parser, top: Ctx | undefined, raw: string, li: number): boolean {
+export function blockLine(parser: Parser, top: Ctx | undefined, raw: string, lineIndex: number): boolean {
   switch (top?.kind) {
     case 'body':
-      return (bodyLine(p, top, raw, li), true);
+      return (bodyLine(parser, top, raw, lineIndex), true);
     case 'panel':
-      return (panelLine(p, top, raw, li), true);
+      return (panelLine(parser, top, raw, lineIndex), true);
     case 'layout':
-      return (layoutLine(p, raw, li), true);
+      return (layoutLine(parser, raw, lineIndex), true);
     default:
       return false;
   }
 }
 
 /** node body: verbatim lines until a line that is only "}" */
-function bodyLine(p: Parser, top: Ctx, raw: string, li: number): void {
+function bodyLine(parser: Parser, top: Ctx, raw: string, lineIndex: number) {
   if (raw.trim() === '}') {
-    p.stack.pop();
-    const n = p.d.nodes.get(top.id!)!;
-    n.body = dedent(top.lines!);
-    n.bodyLines = [top.start!, li];
+    parser.stack.pop();
+    const node = parser.d.nodes.get(top.id!)!;
+    node.body = dedent(top.lines!);
+    node.bodyLines = [top.start!, lineIndex];
   } else {
     top.lines!.push(raw);
   }
 }
 
 /** panel body: verbatim too, handed to the panel plugin on close */
-function panelLine(p: Parser, top: Ctx, raw: string, li: number): void {
+function panelLine(parser: Parser, top: Ctx, raw: string, lineIndex: number) {
   if (raw.trim() === '}') {
-    p.stack.pop();
-    closePanel(p, top, li);
+    parser.stack.pop();
+    closePanel(parser, top, lineIndex);
   } else {
     // plugins never see comments
     top.lines!.push(raw.slice(0, lex(raw).codeEnd).trimEnd());
@@ -61,19 +61,21 @@ function panelLine(p: Parser, top: Ctx, raw: string, li: number): void {
 }
 
 /** hand a panel's body to its plugin; `end` is the line of its "}" (or the last line when it is missing) */
-function closePanel(p: Parser, top: Ctx, end: number): void {
+function closePanel(parser: Parser, top: Ctx, end: number) {
   const panel = top.panel!;
-  const lead = top.lines!.findIndex((l) => l.trim());
+  const lead = top.lines!.findIndex((line) => line.trim());
   panel.body = dedent(top.lines!);
   panel.lines = [top.start!, end];
   // comment lines never reach the body: find where it sits in the source, so
   // warnings point at the right line and editors can write it back in place
-  const code = p.gen ? [] : p.lines.slice(top.start! + 1, end).map((l) => l.slice(0, lex(l).codeEnd).trimEnd());
+  const code = parser.gen
+    ? []
+    : parser.lines.slice(top.start! + 1, end).map((line) => line.slice(0, lex(line).codeEnd).trimEnd());
   const first = Math.max(
     0,
-    code.findIndex((l) => l.trim()),
+    code.findIndex((line) => line.trim()),
   );
-  if (!p.gen && dedent([...code]).join('\n') === panel.body.join('\n')) {
+  if (!parser.gen && dedent([...code]).join('\n') === panel.body.join('\n')) {
     panel.bodyAt = top.start! + 1 + first;
   }
   const skipped = takePropLines(panel, panel.bodyAt);
@@ -84,13 +86,13 @@ function closePanel(p: Parser, top: Ctx, end: number): void {
   }
   try {
     panel.data = PANELS.get(panel.kind)!.parse(panel.body, panel.props, (i, msg) =>
-      p.warn(i < 0 ? top.start! : at + i, msg),
+      parser.warn(i < 0 ? top.start! : at + i, msg),
     );
-  } catch (e) {
-    const who = ownerOf('panel', panel.kind);
-    p.warn(
+  } catch (error) {
+    const owner = ownerOf('panel', panel.kind);
+    parser.warn(
       top.start!,
-      `${who ? `plugin "${who}": ` : ''}${panel.kind} panel failed to parse: ${errorText(e)}`,
+      `${owner ? `plugin "${owner}": ` : ''}${panel.kind} panel failed to parse: ${errorText(error)}`,
       'error',
     );
     panel.failed = true;
@@ -103,21 +105,21 @@ function closePanel(p: Parser, top: Ctx, end: number): void {
  * props and leave the body with the blank lines after them; the first other
  * line starts the items. Returns how many lines were taken.
  */
-function takePropLines(panel: PanelDecl, bodyAt: number | undefined): number {
+function takePropLines(panel: PanelDecl, bodyAt: number | undefined) {
   const kind = PANELS.get(panel.kind);
   const keys = new Set([...PANEL_PROPS, ...Object.keys(kind?.options ?? {})]);
   const fromBody: Props = {};
   let taken = 0;
   for (const line of panel.body) {
-    const m = line.match(/^([a-z][\w-]*)\s*:\s*(.*)$/);
-    if (line.trim() && !(m && keys.has(m[1]))) {
+    const match = line.match(/^([a-z][\w-]*)\s*:\s*(.*)$/);
+    if (line.trim() && !(match && keys.has(match[1]))) {
       break;
     }
-    if (m) {
-      fromBody[m[1]] = unquote(m[2].trim());
+    if (match) {
+      fromBody[match[1]] = unquote(match[2].trim());
       // where it sits, so an editor changes the line instead of the header
       if (bodyAt !== undefined && panel.ref) {
-        (panel.ref.propLines ??= {})[m[1]] = bodyAt + taken;
+        (panel.ref.propLines ??= {})[match[1]] = bodyAt + taken;
       }
     }
     taken++;
@@ -129,34 +131,34 @@ function takePropLines(panel: PanelDecl, bodyAt: number | undefined): number {
   return taken;
 }
 
-function layoutLine(p: Parser, raw: string, li: number): void {
+function layoutLine(parser: Parser, raw: string, lineIndex: number) {
   const code = raw.slice(0, lex(raw).codeEnd).trim();
   if (!code) {
     return;
   }
   if (code.startsWith('}')) {
-    p.stack.pop();
-    p.d.layoutBlock![1] = li;
+    parser.stack.pop();
+    parser.d.layoutBlock![1] = lineIndex;
     return;
   }
-  p.layoutLines.set(code.split(/\s+/)[0], li);
-  parseLayoutLine(code, li, p.d, p.warn);
+  parser.layoutLines.set(code.split(/\s+/)[0], lineIndex);
+  parseLayoutLine(code, lineIndex, parser.d, parser.warn);
 }
 
 /** a line that is only "}" outside a verbatim block */
-export function closeBlock(p: Parser, li: number): void {
-  if (!p.stack.length) {
-    if (!p.lastDecl?.braced) {
-      p.warn(li, 'Unmatched "}"', 'error');
+export function closeBlock(parser: Parser, lineIndex: number): void {
+  if (!parser.stack.length) {
+    if (!parser.lastDecl?.braced) {
+      parser.warn(lineIndex, 'Unmatched "}"', 'error');
     }
   } else {
-    const top = p.stack.pop()!;
-    const g = top.kind === 'group' ? p.d.groups.get(top.id!) : undefined;
-    if (g?.ref) {
-      g.ref.end = li;
+    const top = parser.stack.pop()!;
+    const group = top.kind === 'group' ? parser.d.groups.get(top.id!) : undefined;
+    if (group?.ref) {
+      group.ref.end = lineIndex;
     }
   }
-  p.lastDecl = null;
+  parser.lastDecl = null;
 }
 
 /**
@@ -164,27 +166,27 @@ export function closeBlock(p: Parser, li: number): void {
  * `fill: brand-200` and the theme's own keys. The value is one color (its
  * shade 500), a color name to copy, or eleven colors from 50 to 950.
  */
-export function themeColorStmt(p: Parser, t: Tok[], raw: string, li: number, codeEnd: number): void {
-  const name = t[1]?.kind === 'ident' ? t[1].value : '';
-  const value = raw.slice(t[2].end, codeEnd).trim();
-  const props = p.lastDecl!.targets[0].props;
+export function themeColorStmt(parser: Parser, tokens: Tok[], raw: string, lineIndex: number, codeEnd: number): void {
+  const name = tokens[1]?.kind === 'ident' ? tokens[1].value : '';
+  const value = raw.slice(tokens[2].end, codeEnd).trim();
+  const props = parser.lastDecl!.targets[0].props;
   const variable = value.includes('$');
   const shadeKey = colorShadeKey(`color ${name}`);
   if (shadeKey) {
     // `color brand-700: #9a3412` sets one shade of a color the theme names or a built-in one
-    const names = themeColorNames(p.d.themes);
+    const names = themeColorNames(parser.d.themes);
     if (!isTone(shadeKey.name) && !names.has(shadeKey.name) && !(`color ${shadeKey.name}` in props)) {
-      p.warn(li, `Unknown color "${shadeKey.name}": define it first with color ${shadeKey.name}: …`);
+      parser.warn(lineIndex, `Unknown color "${shadeKey.name}": define it first with color ${shadeKey.name}: …`);
     } else if (!variable && !isColor(value) && !isNamedColor(value, names)) {
-      p.warn(li, `color ${name} takes one color: #9a3412, orange-700`);
+      parser.warn(lineIndex, `color ${name} takes one color: #9a3412, orange-700`);
     }
     props[`color ${name}`] = value;
     return;
   }
   if (!COLOR_NAME_RE.test(name)) {
     const level = name.match(/-(\d+)$/)?.[1];
-    return p.warn(
-      li,
+    return parser.warn(
+      lineIndex,
       level
         ? `${level} is no shade level: the levels are 50, 100 … 900, 950`
         : `color takes a lowercase name, e.g. color brand: #f97316`,
@@ -192,14 +194,14 @@ export function themeColorStmt(p: Parser, t: Tok[], raw: string, li: number, cod
     );
   }
   if (SHAPE_KINDS.has(name) || CURVES.has(name)) {
-    return p.warn(
-      li,
+    return parser.warn(
+      lineIndex,
       `"${name}" is a ${SHAPE_KINDS.has(name) ? 'shape' : 'curve'}: [${name}] would not read as a color, pick another name`,
     );
   }
-  if (!value || (!variable && !paletteShades(value) && !isNamedColor(value, themeColorNames(p.d.themes)))) {
-    p.warn(
-      li,
+  if (!value || (!variable && !paletteShades(value) && !isNamedColor(value, themeColorNames(parser.d.themes)))) {
+    parser.warn(
+      lineIndex,
       `color ${name} takes one color (#f97316, orange-600), a color name to copy (orange) or eleven colors from 50 to 950`,
     );
   }
@@ -210,69 +212,73 @@ export function themeColorStmt(p: Parser, t: Tok[], raw: string, li: number, cod
  * `theme brand extends midnight [accent: #f97316]`, with more keys on the
  * indented lines below it; braces are an error
  */
-export function themeStmt(p: Parser, t: Tok[], raw: string, li: number): void {
-  if (p.stack.length) {
-    p.warn(li, 'theme must be at the top level', 'error');
+export function themeStmt(parser: Parser, tokens: Tok[], raw: string, lineIndex: number): void {
+  if (parser.stack.length) {
+    parser.warn(lineIndex, 'theme must be at the top level', 'error');
   }
   const props: Props = {};
-  let k = 2;
-  if (t[k]?.value === 'extends') {
-    if (t[k + 1]?.kind !== 'ident') {
-      return p.warn(li, `extends needs the theme to start from, e.g. theme ${t[1].value} extends paper`, 'error');
+  let index = 2;
+  if (tokens[index]?.value === 'extends') {
+    if (tokens[index + 1]?.kind !== 'ident') {
+      return parser.warn(
+        lineIndex,
+        `extends needs the theme to start from, e.g. theme ${tokens[1].value} extends paper`,
+        'error',
+      );
     }
-    props.base = t[k + 1].value;
-    k += 2;
+    props.base = tokens[index + 1].value;
+    index += 2;
   }
-  if (t[k]?.kind === 'props') {
-    for (const [key, v] of Object.entries(parseProps(t[k].value))) {
-      themeProp(p, props, key, v, li);
+  if (tokens[index]?.kind === 'props') {
+    for (const [key, value] of Object.entries(parseProps(tokens[index].value))) {
+      themeProp(parser, props, key, value, lineIndex);
     }
-    k++;
+    index++;
   }
   // braces are an error, but the theme is still read and its closing `}` swallowed
-  const braced = t[k]?.value === '{';
+  const braced = tokens[index]?.value === '{';
   if (braced) {
-    p.warn(
-      li,
-      `A theme takes no braces: theme ${t[1].value}${props.base ? ` extends ${props.base}` : ''}, then one key: value per indented line`,
+    parser.warn(
+      lineIndex,
+      `A theme takes no braces: theme ${tokens[1].value}${props.base ? ` extends ${props.base}` : ''}, then one key: value per indented line`,
       'error',
     );
-    k++;
+    index++;
   }
-  if (k < t.length) {
-    p.warn(li, `Unexpected "${t[k].value}" in theme ${t[1].value}`, 'error');
+  if (index < tokens.length) {
+    parser.warn(lineIndex, `Unexpected "${tokens[index].value}" in theme ${tokens[1].value}`, 'error');
   }
-  defineTheme(p, t[1].value, props, li);
+  defineTheme(parser, tokens[1].value, props, lineIndex);
   // indented `key: value` lines below add to it: defineTheme keeps this object
-  p.lastDecl = { indent: declIndent(p, raw), targets: [{ props }], theme: t[1].value, braced };
+  parser.lastDecl = { indent: declIndent(parser, raw), targets: [{ props }], theme: tokens[1].value, braced };
 }
 
 /** sequence id "Title" {  — a panel drawn by a plugin; its props are the first lines of the body */
-export function panelStmt(p: Parser, t: Tok[], li: number): void {
-  const kind = t[0].value;
-  let k = 1;
-  const id = t[k]?.kind === 'ident' ? t[k++].value : `${kind}${p.d.panels.length + 1}`;
-  const labelRef: LabelRef | undefined = p.gen
+export function panelStmt(parser: Parser, tokens: Tok[], lineIndex: number): void {
+  const kind = tokens[0].value;
+  let index = 1;
+  const id = tokens[index]?.kind === 'ident' ? tokens[index++].value : `${kind}${parser.d.panels.length + 1}`;
+  const labelRef: LabelRef | undefined = parser.gen
     ? undefined
-    : t[k]?.kind === 'string'
-      ? { line: li, at: t[k].start, range: [t[k].start, t[k].end] }
-      : { line: li, at: t[k - 1].end };
-  const label = t[k]?.kind === 'string' ? t[k++].value : undefined;
-  const ref: SourceRef = { line: li, insertAt: t[k - 1].end };
-  if (t[k]?.kind === 'props') {
+    : tokens[index]?.kind === 'string'
+      ? { line: lineIndex, at: tokens[index].start, range: [tokens[index].start, tokens[index].end] }
+      : { line: lineIndex, at: tokens[index - 1].end };
+  const label = tokens[index]?.kind === 'string' ? tokens[index++].value : undefined;
+  const ref: SourceRef = { line: lineIndex, insertAt: tokens[index - 1].end };
+  if (tokens[index]?.kind === 'props') {
     // the body is still read, so its lines do not spill into the diagram
-    const first = Object.entries(parseProps(t[k++].value))[0];
-    p.warn(
-      li,
+    const first = Object.entries(parseProps(tokens[index++].value))[0];
+    parser.warn(
+      lineIndex,
       `A panel takes its props as the first lines of its body: ${kind} ${id} {, then ${first ? `${first[0]}: ${first[1]}` : 'key: value'}`,
       'error',
     );
   }
-  if (k !== t.length - 1) {
-    p.warn(li, `Unexpected "${t[k].value}" in ${kind} header`, 'error');
+  if (index !== tokens.length - 1) {
+    parser.warn(lineIndex, `Unexpected "${tokens[index].value}" in ${kind} header`, 'error');
   }
-  if (p.stack.length) {
-    p.warn(li, `${kind} must be at the top level`, 'error');
+  if (parser.stack.length) {
+    parser.warn(lineIndex, `${kind} must be at the top level`, 'error');
   }
   const panel: PanelDecl = {
     kind,
@@ -281,41 +287,41 @@ export function panelStmt(p: Parser, t: Tok[], li: number): void {
     props: {},
     body: [],
     data: undefined,
-    ref: p.gen ? undefined : ref,
+    ref: parser.gen ? undefined : ref,
     labelRef,
   };
-  p.d.panels.push(panel);
-  p.stack.push({ kind: 'panel', id, start: li, lines: [], panel });
+  parser.d.panels.push(panel);
+  parser.stack.push({ kind: 'panel', id, start: lineIndex, lines: [], panel });
 }
 
 /** layout { ... } */
-export function layoutStmt(p: Parser, t: Tok[], li: number): void {
-  if (p.stack.length) {
-    p.warn(li, 'layout block must be at top level', 'error');
+export function layoutStmt(parser: Parser, tokens: Tok[], lineIndex: number): void {
+  if (parser.stack.length) {
+    parser.warn(lineIndex, 'layout block must be at top level', 'error');
   }
-  p.d.layoutBlock = [li, li];
-  if (t[2]?.value === '}') {
+  parser.d.layoutBlock = [lineIndex, lineIndex];
+  if (tokens[2]?.value === '}') {
     return;
   }
-  p.stack.push({ kind: 'layout' });
+  parser.stack.push({ kind: 'layout' });
 }
 
 /** blocks still open at the end of the file */
-export function closeUnclosed(p: Parser): void {
-  const last = p.lines.length - 1;
-  for (const ctx of p.stack) {
+export function closeUnclosed(parser: Parser): void {
+  const last = parser.lines.length - 1;
+  for (const ctx of parser.stack) {
     if (ctx.kind === 'group') {
-      p.warn(last, `Group "${ctx.id}" is missing "}"`, 'error');
+      parser.warn(last, `Group "${ctx.id}" is missing "}"`, 'error');
     } else if (ctx.kind === 'body') {
-      p.warn(ctx.start!, `Body of "${ctx.id}" is missing a closing "}" line`, 'error');
+      parser.warn(ctx.start!, `Body of "${ctx.id}" is missing a closing "}" line`, 'error');
     } else if (ctx.kind === 'panel') {
-      p.warn(ctx.start!, `${ctx.panel!.kind} "${ctx.id}" is missing a closing "}" line`, 'error');
+      parser.warn(ctx.start!, `${ctx.panel!.kind} "${ctx.id}" is missing a closing "}" line`, 'error');
       // still parse what is there: layout and render expect every panel to have its data
-      closePanel(p, ctx, last);
+      closePanel(parser, ctx, last);
     } else if (ctx.kind === 'def') {
-      p.warn(ctx.start!, `def ${ctx.id}() is missing "}"`, 'error');
+      parser.warn(ctx.start!, `def ${ctx.id}() is missing "}"`, 'error');
     } else {
-      p.warn(last, 'layout block is missing "}"', 'error');
+      parser.warn(last, 'layout block is missing "}"', 'error');
     }
   }
 }

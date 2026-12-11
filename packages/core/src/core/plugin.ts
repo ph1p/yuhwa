@@ -70,7 +70,12 @@ export interface Decoration {
   /** the setting that turns it on */
   setting: string;
   /** space to reserve; `null` when the setting is off */
-  measure(value: string, theme: Theme, m: Measure, d: Diagram): { top?: number; bottom?: number; w?: number } | null;
+  measure(
+    value: string,
+    theme: Theme,
+    measure: Measure,
+    diagram: Diagram,
+  ): { top?: number; bottom?: number; w?: number } | null;
   /** `bounds` is the full canvas; `area` the strip reserved by measure */
   render(value: string, area: Box, theme: Theme, ctx: { pad: number; bounds: Box; d: Diagram }): string;
 }
@@ -98,8 +103,8 @@ export interface PanelCtx {
    * id>`, gradients) with it, so two diagrams on one page do not clash
    */
   idPrefix?: string;
-  /** the color of series `k` (a color name): its own `tone`, else the theme's `series:` in turn */
-  series(k: number, tone?: string): string;
+  /** the color of series `index` (a color name): its own `tone`, else the theme's `series:` in turn */
+  series(index: number, tone?: string): string;
 }
 
 /** a header prop's values, or the kind of field that edits it */
@@ -107,9 +112,9 @@ export type PanelOption = readonly string[] | 'color' | 'number' | 'flag' | 'tex
 
 /** what `options[key]` asks for: a select of values, or one kind of field */
 export function optionKind(
-  o: PanelOption,
+  option: PanelOption,
 ): { kind: 'select'; values: readonly string[] } | { kind: Exclude<PanelOption, readonly string[]> } {
-  return typeof o === 'string' ? { kind: o } : { kind: 'select', values: o };
+  return typeof option === 'string' ? { kind: option } : { kind: 'select', values: option };
 }
 
 /**
@@ -117,8 +122,8 @@ export function optionKind(
  *
  *   sequence login "Login" { user -> api: POST /login }
  *
- * `parse` gets the dedented body lines and reports problems with `warn(i, msg)`,
- * `i` being the 0-based body line (-1 for the header line). `measure` returns the content size, `render`
+ * `parse` gets the dedented body lines and reports problems with `warn(line, msg)`,
+ * `line` being the 0-based body line (-1 for the header line). `measure` returns the content size, `render`
  * draws into `box` (the content area, frame and title are drawn by the core).
  */
 export interface PanelKind<P = any> {
@@ -135,7 +140,7 @@ export interface PanelKind<P = any> {
   guide?: string;
   /** how `layout { id part by D }` names and moves this kind's parts, for the AI guide */
   layoutParts?: string;
-  parse(body: string[], props: Props, warn: (i: number, msg: string) => void): P;
+  parse(body: string[], props: Props, warn: (line: number, msg: string) => void): P;
   measure(data: P, ctx: PanelCtx): { w: number; h: number };
   render(data: P, box: Box, ctx: PanelCtx): string;
   /**
@@ -184,7 +189,7 @@ export interface PanelKind<P = any> {
 /**
  * A top-level statement starting with a keyword: `legend .svc Service`.
  * `parse` gets the rest of the line and may change the diagram; keep your own
- * data under `d.data[pluginName]`. A keyword followed by `->`, `:` or `,` is
+ * data under `diagram.data[pluginName]`. A keyword followed by `->`, `:` or `,` is
  * still read as a node, so a node can be called like a statement.
  */
 export interface StatementKind {
@@ -193,7 +198,7 @@ export interface StatementKind {
   syntax?: string;
   parse(
     args: string,
-    d: Diagram,
+    diagram: Diagram,
     ctx: { line: number; warn: (msg: string, severity?: 'error' | 'warning') => void },
   ): void;
 }
@@ -211,11 +216,11 @@ export interface YuhwaPlugin {
   /** edge end markers, usable as `[head: name]` / `[tail: name]` */
   markers?: MarkerKind[];
   /** change the parsed diagram (add nodes, derive classes, …); runs once per `parse`, after imports are merged */
-  transform?(d: Diagram): void;
+  transform?(diagram: Diagram): void;
   /** move or annotate laid out nodes and edges; runs at the end of `layout` */
-  afterLayout?(L: Layout, d: Diagram): void;
+  afterLayout?(layout: Layout, diagram: Diagram): void;
   /** rewrite the finished SVG string */
-  postRender?(svg: string, d: Diagram, L: Layout): string;
+  postRender?(svg: string, diagram: Diagram, layout: Layout): string;
   /** extra diagram settings accepted without a warning */
   settings?: string[];
   /** extra props accepted on nodes, edges and groups */
@@ -241,15 +246,15 @@ export interface Registry {
  * out (and its text measured) once instead of three times.
  */
 export function perPass<D, G>(fn: (data: D, ctx: PanelCtx) => G): (data: D, ctx: PanelCtx) => G {
-  const cache = new WeakMap<PanelCtx, { data: D; g: G }>();
+  const cache = new WeakMap<PanelCtx, { data: D; geometry: G }>();
   return (data, ctx) => {
     const hit = cache.get(ctx);
     if (hit && hit.data === data) {
-      return hit.g;
+      return hit.geometry;
     }
-    const g = fn(data, ctx);
-    cache.set(ctx, { data, g });
-    return g;
+    const geometry = fn(data, ctx);
+    cache.set(ctx, { data, geometry });
+    return geometry;
   };
 }
 
@@ -273,25 +278,25 @@ export function recolor<P>(
 export const registry: Registry = { plugins: [], rows: [], frames: new Map(), decorations: [], panels: PANELS };
 
 const addAll = (list: string[], items: string[] | undefined) => {
-  for (const i of items ?? []) {
-    if (!list.includes(i)) {
-      list.push(i);
+  for (const item of items ?? []) {
+    if (!list.includes(item)) {
+      list.push(item);
     }
   }
 };
 
 /** marker names go in front of `none`, so the choices list the drawn ones first */
 const addMarkers = (list: string[], markers: MarkerKind[] | undefined) => {
-  for (const m of markers ?? []) {
-    if (list.includes(m.name)) {
+  for (const marker of markers ?? []) {
+    if (list.includes(marker.name)) {
       continue;
     }
     const none = list.indexOf('none');
-    list.splice(none < 0 ? list.length : none, 0, m.name);
+    list.splice(none < 0 ? list.length : none, 0, marker.name);
   }
 };
 
-type Fallbacks = Record<string, (...a: any[]) => unknown>;
+type Fallbacks = Record<string, (...args: any[]) => unknown>;
 
 const none = () => {};
 const empty = () => '';
@@ -303,50 +308,59 @@ const FALLBACK = {
   frame: { inset: () => ({ top: 0 }), render: empty },
   decoration: { measure: () => null, render: empty },
   shape: {
-    path: (b: Box) => rectPath(b.x, b.y, b.w, b.h, 0),
+    path: (box: Box) => rectPath(box.x, box.y, box.w, box.h, 0),
     size: (w: number, h: number) => ({ w, h }),
     detail: () => null,
-    port: (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }),
+    port: (box: Box) => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 }),
   },
   marker: { render: empty, inset: () => 0 },
   panel: { measure: zero, render: empty, handles: () => [], parts: () => [], editPart: () => null },
   hook: { transform: none, afterLayout: none, postRender: (svg: string) => svg },
 } satisfies Record<string, Fallbacks>;
 
-/** `k` with each function named in `fb` wrapped by `guard` */
-function wrap<K extends object>(plugin: string, what: (method: string) => string, k: K, fb: Fallbacks): K {
-  const out = { ...k } as Record<string, unknown>;
-  for (const [m, f] of Object.entries(fb)) {
-    const fn = out[m];
+/** `kind` with each function named in `fallbacks` wrapped by `guard` */
+function wrap<K extends object>(plugin: string, what: (method: string) => string, kind: K, fallbacks: Fallbacks): K {
+  const out = { ...kind } as Record<string, unknown>;
+  for (const [method, fallback] of Object.entries(fallbacks)) {
+    const fn = out[method];
     if (typeof fn === 'function') {
-      out[m] = guard(plugin, what(m), fn.bind(k), f);
+      out[method] = guard(plugin, what(method), fn.bind(kind), fallback);
     }
   }
   return out as K;
 }
 
 /** copies of a plugin's parts whose every function reports a throw instead of passing it on */
-function guarded(p: YuhwaPlugin) {
-  const n = p.name;
-  const kinds = <K extends object>(list: K[] | undefined, what: (k: K, method: string) => string, fb: Fallbacks) =>
-    (list ?? []).map((k) => wrap(n, (m) => what(k, m), k, fb));
+function guarded(plugin: YuhwaPlugin) {
+  const name = plugin.name;
+  const kinds = <K extends object>(
+    list: K[] | undefined,
+    what: (kind: K, method: string) => string,
+    fallbacks: Fallbacks,
+  ) => (list ?? []).map((kind) => wrap(name, (method) => what(kind, method), kind, fallbacks));
   return {
-    rows: kinds(p.rows, (r) => `row "${r.kind}"`, FALLBACK.row),
-    frames: kinds(p.frames, (f) => `frame "${f.name}"`, FALLBACK.frame),
-    decorations: kinds(p.decorations, (d) => `decoration "${d.name}"`, FALLBACK.decoration),
-    shapes: kinds(p.shapes, (s) => `shape "${s.name}"`, FALLBACK.shape),
-    markers: kinds(p.markers, (k) => `marker "${k.name}"`, FALLBACK.marker),
+    rows: kinds(plugin.rows, (row) => `row "${row.kind}"`, FALLBACK.row),
+    frames: kinds(plugin.frames, (frame) => `frame "${frame.name}"`, FALLBACK.frame),
+    decorations: kinds(plugin.decorations, (decoration) => `decoration "${decoration.name}"`, FALLBACK.decoration),
+    shapes: kinds(plugin.shapes, (shape) => `shape "${shape.name}"`, FALLBACK.shape),
+    markers: kinds(plugin.markers, (marker) => `marker "${marker.name}"`, FALLBACK.marker),
     // `parse` stays unwrapped: parse.ts reports a throw there and marks the panel failed
-    panels: kinds(p.panels, (pk, m) => `${pk.name} panel ${m === 'editPart' ? 'edit' : m}`, FALLBACK.panel),
+    panels: kinds(
+      plugin.panels,
+      (panel, method) => `${panel.name} panel ${method === 'editPart' ? 'edit' : method}`,
+      FALLBACK.panel,
+    ),
     // reported on the statement's line, as the statement's own warnings are
-    statements: (p.statements ?? []).map((st): StatementKind => ({
-      ...st,
-      parse: guard(n, st.keyword, st.parse.bind(st), none, (msg, [, , ctx]) => ctx.warn(msg, 'error')),
+    statements: (plugin.statements ?? []).map((statement): StatementKind => ({
+      ...statement,
+      parse: guard(name, statement.keyword, statement.parse.bind(statement), none, (msg, [, , ctx]) =>
+        ctx.warn(msg, 'error'),
+      ),
     })),
     hooks: wrap(
-      n,
+      name,
       (m) => m,
-      { transform: p.transform, afterLayout: p.afterLayout, postRender: p.postRender },
+      { transform: plugin.transform, afterLayout: plugin.afterLayout, postRender: plugin.postRender },
       FALLBACK.hook,
     ),
   };
@@ -355,10 +369,10 @@ function guarded(p: YuhwaPlugin) {
 /** the tables as they were before the first plugin, so `unuse` can rebuild them */
 let baseline: (() => void) | undefined;
 
-function snapshot(): () => void {
-  const sets = [KNOWN_SETTINGS].map((s) => [s, [...s]] as const);
+function snapshot() {
+  const sets = [KNOWN_SETTINGS].map((set) => [set, [...set]] as const);
   const maps = [PANELS, PANEL_ALIASES, STATEMENTS, SHAPE_KINDS, MARKER_KINDS, registry.frames].map(
-    (m) => [m, [...m]] as const,
+    (map) => [map, [...map]] as const,
   );
   const lists = [
     TRANSFORMS,
@@ -373,40 +387,40 @@ function snapshot(): () => void {
     SHAPES,
     registry.rows,
     registry.decorations,
-  ].map((l) => [l as unknown[], [...l]] as const);
+  ].map((list) => [list as unknown[], [...list]] as const);
   // ENUMS.head and ENUMS.tail may be one array: keep that
-  const enums = Object.entries(ENUMS).map(([k, v]) => [k, v, [...v]] as const);
+  const enums = Object.entries(ENUMS).map(([key, values]) => [key, values, [...values]] as const);
   const themes = { ...THEMES };
   const aliases = { ...SHAPE_ALIASES };
   return () => {
-    for (const [s, v] of sets) {
-      s.clear();
-      for (const x of v) {
-        s.add(x);
+    for (const [set, values] of sets) {
+      set.clear();
+      for (const value of values) {
+        set.add(value);
       }
     }
-    for (const [m, v] of maps) {
-      m.clear();
-      for (const [k, x] of v) {
-        (m as Map<string, unknown>).set(k, x);
+    for (const [map, entries] of maps) {
+      map.clear();
+      for (const [key, value] of entries) {
+        (map as Map<string, unknown>).set(key, value);
       }
     }
-    for (const [l, v] of lists) {
-      l.splice(0, l.length, ...v);
+    for (const [list, values] of lists) {
+      list.splice(0, list.length, ...values);
     }
-    for (const k of Object.keys(ENUMS)) {
-      delete ENUMS[k];
+    for (const key of Object.keys(ENUMS)) {
+      delete ENUMS[key];
     }
-    for (const [k, arr, v] of enums) {
-      arr.splice(0, arr.length, ...v);
-      ENUMS[k] = arr;
+    for (const [key, array, values] of enums) {
+      array.splice(0, array.length, ...values);
+      ENUMS[key] = array;
     }
-    for (const k of Object.keys(THEMES)) {
-      delete THEMES[k];
+    for (const key of Object.keys(THEMES)) {
+      delete THEMES[key];
     }
     Object.assign(THEMES, themes);
-    for (const k of Object.keys(SHAPE_ALIASES)) {
-      delete SHAPE_ALIASES[k];
+    for (const key of Object.keys(SHAPE_ALIASES)) {
+      delete SHAPE_ALIASES[key];
     }
     Object.assign(SHAPE_ALIASES, aliases);
     clearOwners();
@@ -414,7 +428,7 @@ function snapshot(): () => void {
 }
 
 /** `item` replaces the entry with the same name where it was (order matters for rows), or goes last */
-function place<T>(list: T[], item: T, same: (x: T) => boolean): void {
+function place<T>(list: T[], item: T, same: (entry: T) => boolean) {
   const at = list.findIndex(same);
   if (at >= 0) {
     list[at] = item;
@@ -426,80 +440,82 @@ function place<T>(list: T[], item: T, same: (x: T) => boolean): void {
 /** Register plugins. Registering the same plugin name twice is a no-op. */
 export function use(...plugins: YuhwaPlugin[]): void {
   baseline ??= snapshot();
-  for (const p of plugins) {
-    if (registry.plugins.some((q) => q.name === p.name)) {
+  for (const plugin of plugins) {
+    if (registry.plugins.some((other) => other.name === plugin.name)) {
       continue;
     }
-    registry.plugins.push(p);
-    const w = guarded(p);
+    registry.plugins.push(plugin);
+    const wrapped = guarded(plugin);
     /** each item, under its name, into `into`: a map, or a function for more work */
     const own = <T>(
       what: string,
       items: T[],
-      key: (x: T) => string,
-      into: Map<string, T> | ((x: T, k: string) => void),
+      key: (item: T) => string,
+      into: Map<string, T> | ((item: T, name: string) => void),
     ) => {
-      for (const x of items) {
-        const k = key(x);
-        claim(what, k, p.name);
+      for (const item of items) {
+        const name = key(item);
+        claim(what, name, plugin.name);
         if (typeof into === 'function') {
-          into(x, k);
+          into(item, name);
         } else {
-          into.set(k, x);
+          into.set(name, item);
         }
       }
     };
-    for (const t of p.themes ?? []) {
-      registerTheme(t);
+    for (const theme of plugin.themes ?? []) {
+      registerTheme(theme);
     }
     own(
       'row',
-      w.rows,
-      (r) => r.kind,
-      (r, k) => place(registry.rows, r, (x) => x.kind === k),
+      wrapped.rows,
+      (row) => row.kind,
+      (row, name) => place(registry.rows, row, (existing) => existing.kind === name),
     );
     own(
       'decoration',
-      w.decorations,
-      (dec) => dec.name,
-      (dec, k) => {
-        place(registry.decorations, dec, (x) => x.name === k);
-        KNOWN_SETTINGS.add(dec.setting);
+      wrapped.decorations,
+      (decoration) => decoration.name,
+      (decoration, name) => {
+        place(registry.decorations, decoration, (entry) => entry.name === name);
+        KNOWN_SETTINGS.add(decoration.setting);
       },
     );
-    own('frame', w.frames, (f) => f.name, registry.frames);
-    own('panel', w.panels, (pk) => pk.name, PANELS);
+    own('frame', wrapped.frames, (frame) => frame.name, registry.frames);
+    own('panel', wrapped.panels, (panel) => panel.name, PANELS);
     own(
       'panel alias',
-      (p.panels ?? []).flatMap((pk) => Object.entries(pk.aliases ?? {}).map(([a, props]) => [a, pk.name, props])),
-      ([a]) => a,
-      ([, kind, line], a) => PANEL_ALIASES.set(a, { kind, line: line || undefined }),
+      (plugin.panels ?? []).flatMap((panel) =>
+        Object.entries(panel.aliases ?? {}).map(([alias, line]) => [alias, panel.name, line]),
+      ),
+      ([alias]) => alias,
+      ([, kind, line], alias) => PANEL_ALIASES.set(alias, { kind, line: line || undefined }),
     );
-    own('statement', w.statements, (st) => st.keyword, STATEMENTS);
-    own('marker', w.markers, (mk) => mk.name, MARKER_KINDS);
+    own('statement', wrapped.statements, (statement) => statement.keyword, STATEMENTS);
+    own('marker', wrapped.markers, (marker) => marker.name, MARKER_KINDS);
     own(
       'shape',
-      w.shapes,
-      (sh) => sh.name,
-      (sh, k) => {
-        SHAPE_KINDS.set(k, sh);
-        if (!SHAPES.includes(k)) {
-          SHAPES.push(k);
+      wrapped.shapes,
+      (shape) => shape.name,
+      (shape, name) => {
+        SHAPE_KINDS.set(name, shape);
+        if (!SHAPES.includes(name)) {
+          SHAPES.push(name);
         }
-        for (const a of sh.aliases ?? []) {
-          SHAPE_ALIASES[a] = k;
+        for (const alias of shape.aliases ?? []) {
+          SHAPE_ALIASES[alias] = name;
         }
       },
     );
     addAll(
       (ENUMS.shape ??= []),
-      p.shapes?.map((x) => x.name),
+      plugin.shapes?.map((shape) => shape.name),
     );
-    addMarkers((ENUMS.head ??= []), p.markers);
+    addMarkers((ENUMS.head ??= []), plugin.markers);
     if (ENUMS.tail !== ENUMS.head) {
-      addMarkers((ENUMS.tail ??= []), p.markers);
+      addMarkers((ENUMS.tail ??= []), plugin.markers);
     }
-    const { transform, afterLayout, postRender } = w.hooks;
+    const { transform, afterLayout, postRender } = wrapped.hooks;
     if (transform) {
       TRANSFORMS.push(transform);
     }
@@ -509,17 +525,17 @@ export function use(...plugins: YuhwaPlugin[]): void {
     if (postRender) {
       POST_RENDER.push(postRender);
     }
-    for (const s of p.settings ?? []) {
-      KNOWN_SETTINGS.add(s);
+    for (const setting of plugin.settings ?? []) {
+      KNOWN_SETTINGS.add(setting);
     }
-    addAll(NODE_PROPS, p.props?.node);
-    addAll(EDGE_PROPS, p.props?.edge);
-    addAll(GROUP_PROPS, p.props?.group);
-    for (const [k, v] of Object.entries(p.enums ?? {})) {
-      addAll((ENUMS[k] ??= []), v);
+    addAll(NODE_PROPS, plugin.props?.node);
+    addAll(EDGE_PROPS, plugin.props?.edge);
+    addAll(GROUP_PROPS, plugin.props?.group);
+    for (const [key, values] of Object.entries(plugin.enums ?? {})) {
+      addAll((ENUMS[key] ??= []), values);
     }
-    addAll(BOOLS, p.bools);
-    addAll(NUMBERS, p.numbers);
+    addAll(BOOLS, plugin.bools);
+    addAll(NUMBERS, plugin.numbers);
   }
   if (registry.frames.size) {
     addAll((ENUMS.frame ??= []), [...registry.frames.keys()]);
@@ -532,10 +548,10 @@ export function use(...plugins: YuhwaPlugin[]): void {
  * Returns false when no plugin has that name.
  */
 export function unuse(name: string): boolean {
-  if (!baseline || !registry.plugins.some((p) => p.name === name)) {
+  if (!baseline || !registry.plugins.some((plugin) => plugin.name === name)) {
     return false;
   }
-  const keep = registry.plugins.filter((p) => p.name !== name);
+  const keep = registry.plugins.filter((plugin) => plugin.name !== name);
   registry.plugins.length = 0;
   baseline();
   use(...keep);

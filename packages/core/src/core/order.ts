@@ -52,111 +52,111 @@ export function orderLayers(
   // this loop runs 24 sweeps over every layer: work on dense indices and
   // typed arrays rather than string-keyed maps
   const uid = new Map<string, number>();
-  for (const l of layers) {
-    for (const v of l) {
-      v.u = uid.size;
-      uid.set(v.id, v.u);
+  for (const layer of layers) {
+    for (const vnode of layer) {
+      vnode.u = uid.size;
+      uid.set(vnode.id, vnode.u);
     }
   }
-  const n = uid.size;
-  const predU: number[][] = new Array(n);
-  const succU: number[][] = new Array(n);
-  for (const [id, u] of uid) {
-    predU[u] = preds.get(id)!.map(([w]) => uid.get(w)!);
-    succU[u] = succs.get(id)!.map(([w]) => uid.get(w)!);
+  const count = uid.size;
+  const predU: number[][] = new Array(count);
+  const succU: number[][] = new Array(count);
+  for (const [id, slot] of uid) {
+    predU[slot] = preds.get(id)!.map(([neighbourId]) => uid.get(neighbourId)!);
+    succU[slot] = succs.get(id)!.map(([neighbourId]) => uid.get(neighbourId)!);
   }
-  const index = new Int32Array(n);
-  const reindex = (l: VNode[]) => l.forEach((v, i) => (index[v.u] = i));
-  const bary = new Float64Array(n);
+  const index = new Int32Array(count);
+  const reindex = (layer: VNode[]) => layer.forEach((vnode, i) => (index[vnode.u] = i));
+  const bary = new Float64Array(count);
   // which layer each node sits in, so pin only touches pairs in the current one
-  const layerOf = new Int32Array(n);
-  layers.forEach((l, r) => l.forEach((v) => (layerOf[v.u] = r)));
+  const layerOf = new Int32Array(count);
+  layers.forEach((layer, rankIndex) => layer.forEach((vnode) => (layerOf[vnode.u] = rankIndex)));
   const pins: [number, number, number][] = [];
   for (const [loose, [anchor, side]] of attach) {
-    const lu = uid.get(loose);
-    const au = uid.get(anchor);
-    if (lu !== undefined && au !== undefined) {
-      pins.push([lu, au, side]);
+    const looseIndex = uid.get(loose);
+    const anchorIndex = uid.get(anchor);
+    if (looseIndex !== undefined && anchorIndex !== undefined) {
+      pins.push([looseIndex, anchorIndex, side]);
     }
   }
   /** attached nodes ride right after (or before) their partner; repeat so chains follow */
-  const pin = (r: number) => {
+  const pin = (rankIndex: number) => {
     for (let pass = 0; pass < Math.min(attach.size, 8); pass++) {
-      for (const [lu, au, side] of pins) {
-        if (layerOf[lu] === r && layerOf[au] === r) {
-          bary[lu] = bary[au] + side * 0.001;
+      for (const [looseIndex, anchorIndex, side] of pins) {
+        if (layerOf[looseIndex] === rankIndex && layerOf[anchorIndex] === rankIndex) {
+          bary[looseIndex] = bary[anchorIndex] + side * 0.001;
         }
       }
     }
   };
 
   // initial: keep declaration order but cluster groups
-  layers.forEach((l, r) => {
-    l.forEach((v, i) => (bary[v.u] = i));
-    pin(r);
-    sortLayer(l, bary, pinned);
-    reindex(l);
+  layers.forEach((layer, rankIndex) => {
+    layer.forEach((vnode, i) => (bary[vnode.u] = i));
+    pin(rankIndex);
+    sortLayer(layer, bary, pinned);
+    reindex(layer);
   });
 
   // count strictly crossing edge pairs between adjacent layers in O(E log V):
   // walk the edges by source (layer order) then target, and a Fenwick tree
   // over target positions counts earlier edges whose target lies further on
-  const crossings = (): number => {
-    let c = 0;
+  const crossings = () => {
+    let crossingCount = 0;
     for (let r = 0; r < layers.length - 1; r++) {
       const size = layers[r + 1].length;
       const tree = new Int32Array(size + 1);
       let seen = 0;
-      for (const v of layers[r]) {
-        const ts = succU[v.u].map((w) => index[w]);
-        if (ts.length > 1) {
-          ts.sort((a, b) => a - b);
+      for (const vnode of layers[r]) {
+        const targets = succU[vnode.u].map((neighbour) => index[neighbour]);
+        if (targets.length > 1) {
+          targets.sort((a, b) => a - b);
         }
         // edges sharing a source never cross: count them all before adding any
-        for (const t of ts) {
-          let le = 0;
-          for (let i = t + 1; i > 0; i -= i & -i) {
-            le += tree[i];
+        for (const target of targets) {
+          let before = 0;
+          for (let i = target + 1; i > 0; i -= i & -i) {
+            before += tree[i];
           }
-          c += seen - le;
+          crossingCount += seen - before;
         }
-        for (const t of ts) {
-          for (let i = t + 1; i <= size; i += i & -i) {
+        for (const target of targets) {
+          for (let i = target + 1; i <= size; i += i & -i) {
             tree[i]++;
           }
         }
-        seen += ts.length;
+        seen += targets.length;
       }
     }
-    return c;
+    return crossingCount;
   };
-  let best = layers.map((l) => [...l]);
-  let bestC = crossings();
-  for (let iter = 0; iter < 24 && bestC > 0; iter++) {
+  let best = layers.map((layer) => [...layer]);
+  let bestCrossings = crossings();
+  for (let iter = 0; iter < 24 && bestCrossings > 0; iter++) {
     const down = iter % 2 === 0;
-    const nbs = down ? predU : succU;
+    const neighbourLists = down ? predU : succU;
     for (let k = 1; k < layers.length; k++) {
       const r = down ? k : layers.length - 1 - k;
       const layer = layers[r];
-      for (const v of layer) {
-        const nb = nbs[v.u];
-        let s = 0;
-        for (const w of nb) {
-          s += index[w];
+      for (const vnode of layer) {
+        const neighbours = neighbourLists[vnode.u];
+        let sum = 0;
+        for (const neighbour of neighbours) {
+          sum += index[neighbour];
         }
-        bary[v.u] = nb.length ? s / nb.length : index[v.u];
+        bary[vnode.u] = neighbours.length ? sum / neighbours.length : index[vnode.u];
       }
       pin(r);
       sortLayer(layer, bary, pinned);
       reindex(layer);
     }
-    const c = crossings();
-    if (c < bestC) {
-      bestC = c;
-      best = layers.map((l) => [...l]);
+    const current = crossings();
+    if (current < bestCrossings) {
+      bestCrossings = current;
+      best = layers.map((layer) => [...layer]);
     }
   }
-  best.forEach((l, i) => (layers[i] = l));
+  best.forEach((layer, i) => (layers[i] = layer));
   alignGroupOrder(layers, pinned);
 }
 
@@ -172,23 +172,23 @@ function alignGroupOrder(layers: VNode[][], pinned?: Map<string, number>) {
   if (!ranks.size) {
     return;
   }
-  const rank = (g: string) => ranks.get(g)!;
-  const reorder = (seg: VNode[], depth: number): VNode[] => {
+  const rank = (group: string) => ranks.get(group)!;
+  const reorder = (segment: VNode[], depth: number): VNode[] => {
     // split into entities: a run of nodes sharing path[depth], or one loose node
-    const ents: { g?: string; nodes: VNode[] }[] = [];
-    for (const v of seg) {
-      const g = v.path[depth];
-      const last = ents[ents.length - 1];
-      if (g !== undefined && last?.g === g) {
-        last.nodes.push(v);
+    const entities: { g?: string; nodes: VNode[] }[] = [];
+    for (const vnode of segment) {
+      const group = vnode.path[depth];
+      const last = entities[entities.length - 1];
+      if (group !== undefined && last?.g === group) {
+        last.nodes.push(vnode);
       } else {
-        ents.push({ g, nodes: [v] });
+        entities.push({ g: group, nodes: [vnode] });
       }
     }
-    const slots = ents.map((e, i) => (e.g !== undefined ? i : -1)).filter((i) => i >= 0);
-    const sorted = slots.map((i) => ents[i]).sort((a, b) => rank(a.g!) - rank(b.g!));
-    slots.forEach((slot, k) => (ents[slot] = sorted[k]));
-    return ents.flatMap((e) => (e.g !== undefined ? reorder(e.nodes, depth + 1) : e.nodes));
+    const slots = entities.map((entity, i) => (entity.g !== undefined ? i : -1)).filter((i) => i >= 0);
+    const sorted = slots.map((i) => entities[i]).sort((a, b) => rank(a.g!) - rank(b.g!));
+    slots.forEach((slot, k) => (entities[slot] = sorted[k]));
+    return entities.flatMap((entity) => (entity.g !== undefined ? reorder(entity.nodes, depth + 1) : entity.nodes));
   };
   for (let r = 0; r < layers.length; r++) {
     layers[r] = reorder(layers[r], 0);
@@ -204,78 +204,83 @@ const LOOSE: SortKey = [1, 0];
  */
 function sortLayer(layer: VNode[], bary: Float64Array, pinned?: Map<string, number>) {
   // decorate once so the comparator does no map lookups or allocation
-  if (layer.every((v) => !v.path.length)) {
-    const keyed = layer.map((v, orig) => ({ v, orig, b: bary[v.u] }));
+  if (layer.every((vnode) => !vnode.path.length)) {
+    const keyed = layer.map((vnode, orig) => ({ v: vnode, orig, b: bary[vnode.u] }));
     keyed.sort((ka, kb) => ka.b - kb.b || ka.orig - kb.orig);
-    keyed.forEach((k, i) => (layer[i] = k.v));
+    keyed.forEach((entry, i) => (layer[i] = entry.v));
     return;
   }
   const groupKey = new Map<string, SortKey>();
   const sums = new Map<string, [number, number]>();
-  for (const v of layer) {
-    for (const g of v.path) {
-      const s = sums.get(g) ?? [0, 0];
-      s[0] += bary[v.u];
-      s[1]++;
-      sums.set(g, s);
+  for (const vnode of layer) {
+    for (const group of vnode.path) {
+      const sum = sums.get(group) ?? [0, 0];
+      sum[0] += bary[vnode.u];
+      sum[1]++;
+      sums.set(group, sum);
     }
   }
-  for (const [g, [s, c]] of sums) {
-    groupKey.set(g, keyOf(g, s / c, pinned));
+  for (const [group, [sum, count]] of sums) {
+    groupKey.set(group, keyOf(group, sum / count, pinned));
   }
-  const keyed = layer.map((v, orig) => ({
-    v,
+  const keyed = layer.map((vnode, orig) => ({
+    v: vnode,
     orig,
-    ent: [...v.path, v.id],
-    val: [...v.path.map((g) => groupKey.get(g)!), [1, bary[v.u]] as SortKey],
+    ent: [...vnode.path, vnode.id],
+    val: [...vnode.path.map((group) => groupKey.get(group)!), [1, bary[vnode.u]] as SortKey],
   }));
   keyed.sort((ka, kb) => {
-    const n = Math.max(ka.ent.length, kb.ent.length);
-    for (let i = 0; i < n; i++) {
+    const depth = Math.max(ka.ent.length, kb.ent.length);
+    for (let i = 0; i < depth; i++) {
       if (ka.ent[i] === kb.ent[i]) {
         continue;
       }
-      const c = byKey(ka.val[i] ?? LOOSE, kb.val[i] ?? LOOSE);
-      if (c) {
-        return c;
+      const order = byKey(ka.val[i] ?? LOOSE, kb.val[i] ?? LOOSE);
+      if (order) {
+        return order;
       }
       // tie: keep stable by first appearance of the entity
       return ka.orig - kb.orig;
     }
     return ka.orig - kb.orig;
   });
-  keyed.forEach((k, i) => (layer[i] = k.v));
+  keyed.forEach((entry, i) => (layer[i] = entry.v));
 }
 
 /**
  * Weighted least squares placement with minimum separations:
- * minimise Σ w_i (p_i - d_i)^2  subject to  p_{i+1} - p_i >= s_i  (pool adjacent violators).
+ * minimise Σ weights_i (p_i - desired_i)^2  subject to  p_{i+1} - p_i >= seps_i  (pool adjacent violators).
  */
-export function isotonic(d: number[], w: number[], seps: number[]): number[] {
-  const n = d.length;
-  const S = new Array(n).fill(0);
-  for (let i = 1; i < n; i++) {
-    S[i] = S[i - 1] + seps[i - 1];
+export function isotonic(desired: number[], weights: number[], seps: number[]): number[] {
+  const count = desired.length;
+  const offsets = new Array(count).fill(0);
+  for (let i = 1; i < count; i++) {
+    offsets[i] = offsets[i - 1] + seps[i - 1];
   }
   const blocks: { sum: number; w: number; start: number; end: number }[] = [];
-  for (let i = 0; i < n; i++) {
-    blocks.push({ sum: (d[i] - S[i]) * w[i], w: w[i], start: i, end: i });
+  for (let i = 0; i < count; i++) {
+    blocks.push({ sum: (desired[i] - offsets[i]) * weights[i], w: weights[i], start: i, end: i });
     while (blocks.length > 1) {
-      const b = blocks[blocks.length - 1];
-      const a = blocks[blocks.length - 2];
-      if (a.sum / a.w <= b.sum / b.w) {
+      const last = blocks[blocks.length - 1];
+      const previous = blocks[blocks.length - 2];
+      if (previous.sum / previous.w <= last.sum / last.w) {
         break;
       }
-      blocks.splice(blocks.length - 2, 2, { sum: a.sum + b.sum, w: a.w + b.w, start: a.start, end: b.end });
+      blocks.splice(blocks.length - 2, 2, {
+        sum: previous.sum + last.sum,
+        w: previous.w + last.w,
+        start: previous.start,
+        end: last.end,
+      });
     }
   }
-  const out = new Array(n);
-  for (const b of blocks) {
-    for (let i = b.start; i <= b.end; i++) {
-      out[i] = b.sum / b.w + S[i];
+  const result = new Array(count);
+  for (const block of blocks) {
+    for (let i = block.start; i <= block.end; i++) {
+      result[i] = block.sum / block.w + offsets[i];
     }
   }
-  return out;
+  return result;
 }
 
 export function overlaps(a: Box, b: Box, margin: number): boolean {

@@ -19,45 +19,51 @@ const CALL_RE = /^\s*([\p{L}_][\p{L}\p{N}_-]*)\s*\((.*)\)\s*$/u;
 export const SCOPE: WeakMap<object, Record<string, Component>> = new WeakMap();
 
 /** `a, "b, c", [x: 1]` → three parts; commas inside quotes and brackets stay */
-export function splitList(s: string): string[] {
+export function splitList(text: string): string[] {
   const out: string[] = [];
-  let cur = '';
-  let q: string | null = null;
+  let current = '';
+  let quoteChar: string | null = null;
   let nest = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) {
-      if (c === '\\') {
-        cur += c + (s[++i] ?? '');
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoteChar) {
+      if (char === '\\') {
+        current += char + (text[++i] ?? '');
       } else {
-        ((cur += c), c === q && (q = null));
+        ((current += char), char === quoteChar && (quoteChar = null));
       }
       continue;
     }
-    if (c === '"' || c === "'") {
-      q = c;
-    } else if ('[({'.includes(c)) {
+    if (char === '"' || char === "'") {
+      quoteChar = char;
+    } else if ('[({'.includes(char)) {
       nest++;
-    } else if ('])}'.includes(c)) {
+    } else if ('])}'.includes(char)) {
       nest--;
-    } else if (c === ',' && !nest) {
-      out.push(cur.trim());
-      cur = '';
+    } else if (char === ',' && !nest) {
+      out.push(current.trim());
+      current = '';
       continue;
     }
-    cur += c;
+    current += char;
   }
-  if (cur.trim() || out.length) {
-    out.push(cur.trim());
+  if (current.trim() || out.length) {
+    out.push(current.trim());
   }
   return out;
 }
 
 /** `$name` → its value; params of a component call shadow the file's variables */
-export function substitute(p: Parser, line: string, li: number, local?: Record<string, string>, quiet = false): string {
-  const v = line.match(VAR_DEF_RE);
-  if (v) {
-    return line.slice(0, line.length - v[2].length) + substitute(p, v[2], li, local, quiet);
+export function substitute(
+  parser: Parser,
+  line: string,
+  lineIndex: number,
+  local?: Record<string, string>,
+  quiet = false,
+): string {
+  const varDef = line.match(VAR_DEF_RE);
+  if (varDef) {
+    return line.slice(0, line.length - varDef[2].length) + substitute(parser, varDef[2], lineIndex, local, quiet);
   }
   let size = line.length;
   const out = line.replace(VAR_RE, (all, braced: string | undefined, bare: string | undefined) => {
@@ -65,111 +71,121 @@ export function substitute(p: Parser, line: string, li: number, local?: Record<s
     if (!name) {
       return '$';
     }
-    const value = local?.[name] ?? p.vars[name];
+    const value = local?.[name] ?? parser.vars[name];
     if (local?.[name] === undefined && value !== undefined) {
-      p.used.add('$' + name);
+      parser.used.add('$' + name);
     }
     if (value !== undefined) {
       return (size += value.length) > MAX_LINE ? all : value;
     }
     if (!quiet) {
-      p.warn(
-        li,
-        `Unknown variable "$${name}"${didYouMean(name, [...Object.keys(local ?? {}), ...Object.keys(p.vars)])}`,
+      parser.warn(
+        lineIndex,
+        `Unknown variable "$${name}"${didYouMean(name, [...Object.keys(local ?? {}), ...Object.keys(parser.vars)])}`,
       );
     }
     return all;
   });
   if (size > MAX_LINE) {
-    p.warn(li, `Variables make this line longer than ${MAX_LINE} characters`, 'error');
+    parser.warn(lineIndex, `Variables make this line longer than ${MAX_LINE} characters`, 'error');
   }
   return out;
 }
 
 /** stamp out a component call: bind the arguments, then run the body's lines */
-function expand(p: Parser, def: Component, argText: string, li: number): void {
+function expand(parser: Parser, def: Component, argText: string, lineIndex: number): void {
   // both limits report once: a runaway recursion would otherwise warn on every call
-  if (p.depth >= MAX_DEPTH) {
-    if (!p.tooDeep.has(def.name)) {
-      p.warn(li, `${def.name}(): calls nest too deep`, 'error');
+  if (parser.depth >= MAX_DEPTH) {
+    if (!parser.tooDeep.has(def.name)) {
+      parser.warn(lineIndex, `${def.name}(): calls nest too deep`, 'error');
     }
-    return void p.tooDeep.add(def.name);
+    return void parser.tooDeep.add(def.name);
   }
-  if ((p.expanded += def.body.length) > MAX_EXPANSION) {
-    if (p.expanded - def.body.length <= MAX_EXPANSION) {
-      p.warn(li, `${def.name}(): components expand to more than ${MAX_EXPANSION} lines`, 'error');
+  if ((parser.expanded += def.body.length) > MAX_EXPANSION) {
+    if (parser.expanded - def.body.length <= MAX_EXPANSION) {
+      parser.warn(lineIndex, `${def.name}(): components expand to more than ${MAX_EXPANSION} lines`, 'error');
     }
     return;
   }
   const args = splitList(argText);
   const local: Record<string, string> = table({});
   let pos = 0;
-  for (const a of args) {
-    const named = a.match(/^([A-Za-z_]\w*)\s*:\s*([\s\S]*)$/);
-    if (named && def.params.some((x) => x.name === named[1])) {
+  for (const arg of args) {
+    const named = arg.match(/^([A-Za-z_]\w*)\s*:\s*([\s\S]*)$/);
+    if (named && def.params.some((param) => param.name === named[1])) {
       local[named[1]] = unquote(named[2]);
     } else if (pos < def.params.length) {
-      local[def.params[pos++].name] = unquote(a);
+      local[def.params[pos++].name] = unquote(arg);
     } else {
-      return void p.warn(li, `${def.name}() takes ${def.params.length} argument(s), got ${args.length}`, 'error');
-    }
-  }
-  for (const x of def.params) {
-    if (x.name in local) {
-      continue;
-    }
-    if (x.default === undefined) {
-      return void p.warn(
-        li,
-        `${def.name}(): missing argument "${x.name}" (${def.params.map((y) => y.name).join(', ')})`,
+      return void parser.warn(
+        lineIndex,
+        `${def.name}() takes ${def.params.length} argument(s), got ${args.length}`,
         'error',
       );
     }
-    local[x.name] = x.default;
   }
-  const open = p.stack.length;
-  const was = p.gen;
-  p.gen = true;
-  p.depth++;
-  const lines = def.body.map((l) => substitute(p, l, li, local));
-  const scope = SCOPE.get(def) ?? p.defs;
-  for (const l of lines) {
-    p.step(l, li, true, scope);
+  for (const param of def.params) {
+    if (param.name in local) {
+      continue;
+    }
+    if (param.default === undefined) {
+      return void parser.warn(
+        lineIndex,
+        `${def.name}(): missing argument "${param.name}" (${def.params.map((listed) => listed.name).join(', ')})`,
+        'error',
+      );
+    }
+    local[param.name] = param.default;
   }
-  p.depth--;
-  p.gen = was;
-  if (p.stack.length > open) {
-    p.warn(li, `${def.name}(): a block inside the component is not closed`, 'error');
-    p.stack.length = open;
+  const open = parser.stack.length;
+  const wasGenerated = parser.gen;
+  parser.gen = true;
+  parser.depth++;
+  const lines = def.body.map((line) => substitute(parser, line, lineIndex, local));
+  const scope = SCOPE.get(def) ?? parser.defs;
+  for (const line of lines) {
+    parser.step(line, lineIndex, true, scope);
+  }
+  parser.depth--;
+  parser.gen = wasGenerated;
+  if (parser.stack.length > open) {
+    parser.warn(lineIndex, `${def.name}(): a block inside the component is not closed`, 'error');
+    parser.stack.length = open;
   }
 }
 
 /** a line inside `def name() { … }`: kept raw until the brace that opened it closes */
-export function defBodyLine(p: Parser, top: Ctx, raw: string, li: number, scope: Record<string, Component>): void {
-  for (const b of blockBraces(lex(raw).tokens)) {
-    top.depth! += b === '{' ? 1 : -1;
+export function defBodyLine(
+  parser: Parser,
+  top: Ctx,
+  raw: string,
+  lineIndex: number,
+  scope: Record<string, Component>,
+): void {
+  for (const brace of blockBraces(lex(raw).tokens)) {
+    top.depth! += brace === '{' ? 1 : -1;
   }
   if (top.depth! > 0) {
     return void top.lines!.push(raw);
   }
-  p.stack.pop();
+  parser.stack.pop();
   if (raw.trim() !== '}') {
-    p.warn(li, `Expected "}" alone on the line that closes ${top.id}()`, 'error');
+    parser.warn(lineIndex, `Expected "}" alone on the line that closes ${top.id}()`, 'error');
   }
   const params = top.params!;
   // the file's variables are fixed now, so an exported component carries them along
-  const own = table(Object.fromEntries(params.map((x) => [x.name, `\${${x.name}}`])));
+  const own = table(Object.fromEntries(params.map((param) => [param.name, `\${${param.name}}`])));
   const def: Component = {
     name: top.id!,
     params,
-    body: dedent(top.lines!).map((l) => substitute(p, l, li, own, true)),
+    body: dedent(top.lines!).map((line) => substitute(parser, line, lineIndex, own, true)),
   };
   SCOPE.set(def, scope);
-  if (p.defs[def.name]) {
-    p.warn(top.start!, `Component "${def.name}" is defined twice`);
+  if (parser.defs[def.name]) {
+    parser.warn(top.start!, `Component "${def.name}" is defined twice`);
   }
-  p.defs[def.name] = def;
-  (p.d.defLines ??= {})[def.name] = top.start!;
+  parser.defs[def.name] = def;
+  (parser.d.defLines ??= {})[def.name] = top.start!;
 }
 
 /**
@@ -177,43 +193,45 @@ export function defBodyLine(p: Parser, top: Ctx, raw: string, li: number, scope:
  * was one of them and is handled. `done`: variables are already substituted.
  */
 export function componentLine(
-  p: Parser,
+  parser: Parser,
   raw: string,
-  li: number,
+  lineIndex: number,
   done: boolean,
   scope: Record<string, Component>,
 ): boolean {
-  const v = raw.match(VAR_DEF_RE);
-  if (v) {
-    p.vars[v[1]] = unquote(stripComment(done ? v[2] : substitute(p, v[2], li)).trimEnd());
-    (p.d.varLines ??= {})[v[1]] = li;
+  const varDef = raw.match(VAR_DEF_RE);
+  if (varDef) {
+    parser.vars[varDef[1]] = unquote(
+      stripComment(done ? varDef[2] : substitute(parser, varDef[2], lineIndex)).trimEnd(),
+    );
+    (parser.d.varLines ??= {})[varDef[1]] = lineIndex;
     return true;
   }
-  const h = raw.match(DEF_RE);
-  if (h) {
-    if (p.stack.length) {
-      p.warn(li, 'def must be at the top level', 'error');
+  const header = raw.match(DEF_RE);
+  if (header) {
+    if (parser.stack.length) {
+      parser.warn(lineIndex, 'def must be at the top level', 'error');
     }
-    const params = splitList(h[2]).map((x) => {
-      const m = x.match(/^([A-Za-z_]\w*)\s*(?::\s*([\s\S]*))?$/);
-      if (!m) {
-        p.warn(li, `Bad parameter "${x}": def name(a, b: default) {`, 'error');
+    const params = splitList(header[2]).map((param) => {
+      const match = param.match(/^([A-Za-z_]\w*)\s*(?::\s*([\s\S]*))?$/);
+      if (!match) {
+        parser.warn(lineIndex, `Bad parameter "${param}": def name(a, b: default) {`, 'error');
       }
-      return { name: m?.[1] ?? x, default: m?.[2] !== undefined ? unquote(m[2]) : undefined };
+      return { name: match?.[1] ?? param, default: match?.[2] !== undefined ? unquote(match[2]) : undefined };
     });
-    p.stack.push({ kind: 'def', id: h[1], start: li, lines: [], depth: 1, params });
+    parser.stack.push({ kind: 'def', id: header[1], start: lineIndex, lines: [], depth: 1, params });
     return true;
   }
-  const c = stripComment(raw).match(CALL_RE);
-  if (c) {
-    const def = scope[c[1]] ?? p.defs[c[1]];
+  const call = stripComment(raw).match(CALL_RE);
+  if (call) {
+    const def = scope[call[1]] ?? parser.defs[call[1]];
     if (def) {
-      p.used.add(c[1]);
-      expand(p, def, done ? c[2] : substitute(p, c[2], li), li);
+      parser.used.add(call[1]);
+      expand(parser, def, done ? call[2] : substitute(parser, call[2], lineIndex), lineIndex);
       return true;
     }
-    if (!lex(raw).tokens.some((x) => x.kind === 'arrow')) {
-      p.warn(li, `Unknown component "${c[1]}"${didYouMean(c[1], Object.keys(p.defs))}`, 'error');
+    if (!lex(raw).tokens.some((token) => token.kind === 'arrow')) {
+      parser.warn(lineIndex, `Unknown component "${call[1]}"${didYouMean(call[1], Object.keys(parser.defs))}`, 'error');
       return true;
     }
   }
