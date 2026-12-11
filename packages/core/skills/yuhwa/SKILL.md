@@ -25,3 +25,7 @@ No other setup: every command below runs the CLI through `npx`.
 7. Starting from a Mermaid flowchart? `npx yuhwa convert file.mmd -o file.yu`
    turns it into yuhwa source.
 8. Never write a `layout { }` block; keep any existing one unchanged.
+
+Exit status: `0` passed, `1` the diagram has errors, `2` the command was
+called wrong. On `2`, run `npx yuhwa help <command>` for its options and
+examples; `npx yuhwa help --json` lists every command and option as data.
