@@ -282,31 +282,31 @@ and \`render --text\` to look at the layout.`,
 export const commandNamed = (name: string): string | undefined =>
   name in COMMANDS ? name : Object.keys(COMMANDS).find((key) => COMMANDS[key].aliases?.includes(name));
 
-const allOptions = (): Option[] => [...GLOBAL, ...SHARED, ...Object.values(COMMANDS).flatMap((c) => c.options)];
+const allOptions = () => [...GLOBAL, ...SHARED, ...Object.values(COMMANDS).flatMap((command) => command.options)];
 
 /** long flags that take a value from the next argument */
 export const VALUE_FLAGS: Set<string> = new Set(
   allOptions()
-    .filter((o) => o.value && !o.optional)
-    .map((o) => o.name),
+    .filter((option) => option.value && !option.optional)
+    .map((option) => option.name),
 );
 
 /** flags that may be given more than once */
 export const REPEATABLE: Set<string> = new Set(
   allOptions()
-    .filter((o) => o.repeat)
-    .map((o) => o.name),
+    .filter((option) => option.repeat)
+    .map((option) => option.name),
 );
 
 /** one-letter aliases, `o` → `out` */
 export const SHORT_FLAGS: Map<string, string> = new Map(
-  allOptions().flatMap((o) => (o.short ? [[o.short, o.name] as [string, string]] : [])),
+  allOptions().flatMap((option) => (option.short ? [[option.short, option.name] as [string, string]] : [])),
 );
 
 /** every option a command accepts */
 export const optionsOf = (command: string): Option[] => {
-  const c = COMMANDS[command];
-  return [...c.options, ...(c.diagrams ? SHARED : []), ...GLOBAL];
+  const spec = COMMANDS[command];
+  return [...spec.options, ...(spec.diagrams ? SHARED : []), ...GLOBAL];
 };
 
 /** an error in how the command was called: printed with the command's usage */
@@ -320,7 +320,7 @@ export class UsageError extends Error {
 
 /** throws a UsageError for a flag the command does not take */
 export function checkFlags(command: string, flags: string[]): void {
-  const known = optionsOf(command).map((o) => o.name);
+  const known = optionsOf(command).map((option) => option.name);
   for (const flag of flags) {
     if (!known.includes(flag)) {
       const hint = didYouMean(flag, known).replace(/"([^"]+)"/, '--$1');
@@ -336,42 +336,42 @@ export const commandHint = (name: string): string =>
     Object.keys(COMMANDS).flatMap((key) => [key, ...(COMMANDS[key].aliases ?? [])]),
   );
 
-const flagLabel = (o: Option, pad = true): string =>
-  `${o.short ? `-${o.short}, ` : pad ? '    ' : ''}--${o.name}${o.value ? (o.optional ? `[=${o.value}]` : ` <${o.value}>`) : ''}`;
+const flagLabel = (option: Option, pad = true) =>
+  `${option.short ? `-${option.short}, ` : pad ? '    ' : ''}--${option.name}${option.value ? (option.optional ? `[=${option.value}]` : ` <${option.value}>`) : ''}`;
 
-function optionLines(options: Option[]): string {
+function optionLines(options: Option[]) {
   // short aliases get their own column only when one of the options has one
-  const pad = options.some((o) => o.short);
-  const width = Math.min(30, Math.max(...options.map((o) => flagLabel(o, pad).length)));
+  const pad = options.some((option) => option.short);
+  const width = Math.min(30, Math.max(...options.map((option) => flagLabel(option, pad).length)));
   return options
-    .map((o) => {
-      const label = flagLabel(o, pad);
+    .map((option) => {
+      const label = flagLabel(option, pad);
       return label.length > width
-        ? `  ${label}\n  ${' '.repeat(width)}  ${o.text}`
-        : `  ${label.padEnd(width)}  ${o.text}`;
+        ? `  ${label}\n  ${' '.repeat(width)}  ${option.text}`
+        : `  ${label.padEnd(width)}  ${option.text}`;
     })
     .join('\n');
 }
 
 /** `yuhwa help <command>` */
 export function commandHelp(name: string): string {
-  const c = COMMANDS[name];
+  const command = COMMANDS[name];
   const parts = [
-    `yuhwa ${name} — ${c.summary.charAt(0).toLowerCase()}${c.summary.slice(1)}`,
-    `Usage\n${c.usage.map((u) => `  yuhwa ${u}`).join('\n')}`,
-    c.about,
+    `yuhwa ${name} — ${command.summary.charAt(0).toLowerCase()}${command.summary.slice(1)}`,
+    `Usage\n${command.usage.map((line) => `  yuhwa ${line}`).join('\n')}`,
+    command.about,
   ];
-  if (c.aliases?.length) {
-    parts.push(`Alias: ${c.aliases.map((a) => `yuhwa ${a}`).join(', ')}`);
+  if (command.aliases?.length) {
+    parts.push(`Alias: ${command.aliases.map((alias) => `yuhwa ${alias}`).join(', ')}`);
   }
-  if (c.options.length) {
-    parts.push(`Options\n${optionLines(c.options)}`);
+  if (command.options.length) {
+    parts.push(`Options\n${optionLines(command.options)}`);
   }
-  if (c.diagrams) {
+  if (command.diagrams) {
     parts.push(`Kit and variables\n${optionLines(SHARED)}`);
   }
-  if (c.examples?.length) {
-    parts.push(`Examples\n${c.examples.map((e) => `  ${e}`).join('\n')}`);
+  if (command.examples?.length) {
+    parts.push(`Examples\n${command.examples.map((example) => `  ${example}`).join('\n')}`);
   }
   return parts.join('\n\n') + '\n';
 }
@@ -379,7 +379,7 @@ export function commandHelp(name: string): string {
 /** `yuhwa --help`: the commands, one line each */
 export function overview(): string {
   const names = Object.keys(COMMANDS);
-  const width = Math.max(...names.map((n) => n.length));
+  const width = Math.max(...names.map((name) => name.length));
   return `yuhwa ${VERSION} — diagrams that look good and stay where you put them
 
 Usage
@@ -387,7 +387,7 @@ Usage
   yuhwa <file|source> [options]   same as yuhwa render
 
 Commands
-${names.map((n) => `  ${n.padEnd(width)}  ${COMMANDS[n].summary}`).join('\n')}
+${names.map((name) => `  ${name.padEnd(width)}  ${COMMANDS[name].summary}`).join('\n')}
 
 Input can be yuhwa, a Mermaid flowchart or JSON; the format is detected.
 Give a file, - for stdin, or the source itself: yuhwa render "a -> b".
@@ -413,26 +413,26 @@ export const fullHelp = (): string =>
 export const usageLine = (command: string): string => `usage: yuhwa ${COMMANDS[command].usage[0]}`;
 
 /** one option as data, for `yuhwa help --json` */
-const optionData = (o: Option) => ({
-  flag: `--${o.name}`,
-  ...(o.short && { short: `-${o.short}` }),
-  ...(o.value && { value: o.value }),
-  ...(o.optional && { optional: true }),
-  ...(o.repeat && { repeat: true }),
-  description: o.text,
+const optionData = (option: Option) => ({
+  flag: `--${option.name}`,
+  ...(option.short && { short: `-${option.short}` }),
+  ...(option.value && { value: option.value }),
+  ...(option.optional && { optional: true }),
+  ...(option.repeat && { repeat: true }),
+  description: option.text,
 });
 
 /** one command as data, its shared options included */
 const commandData = (name: string) => {
-  const c = COMMANDS[name];
+  const command = COMMANDS[name];
   return {
     name,
-    ...(c.aliases && { aliases: c.aliases }),
-    summary: c.summary,
-    usage: c.usage.map((u) => `yuhwa ${u}`),
-    description: c.about,
+    ...(command.aliases && { aliases: command.aliases }),
+    summary: command.summary,
+    usage: command.usage.map((line) => `yuhwa ${line}`),
+    description: command.about,
     options: optionsOf(name).map(optionData),
-    examples: c.examples ?? [],
+    examples: command.examples ?? [],
   };
 };
 

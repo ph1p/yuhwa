@@ -2,13 +2,13 @@
 import { MD_LANGUAGES } from '../markdown.ts';
 
 /** parses `--lang yuhwa,yu` */
-export function parseLanguages(v: unknown): string[] {
-  if (typeof v !== 'string') {
+export function parseLanguages(value: unknown): string[] {
+  if (typeof value !== 'string') {
     return MD_LANGUAGES;
   }
-  const langs = v
+  const langs = value
     .split(',')
-    .map((s) => s.trim())
+    .map((lang) => lang.trim())
     .filter(Boolean);
   if (!langs.length) {
     throw new Error('--lang: give at least one fence language, e.g. --lang yuhwa,yu');

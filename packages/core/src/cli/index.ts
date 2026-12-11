@@ -38,7 +38,7 @@ import {
 
 interface Args {
   _: string[];
-  [k: string]: string | boolean | string[];
+  [key: string]: string | boolean | string[];
 }
 
 interface Parsed {
@@ -54,26 +54,26 @@ interface Parsed {
  * from the help (`help.ts`), so a flag documented there parses the same everywhere.
  */
 function parseArgs(argv: string[]): Parsed {
-  const a: Args = { _: [] };
+  const args: Args = { _: [] };
   const flags: string[] = [];
   let problem: string | undefined;
   for (let i = 0; i < argv.length; i++) {
-    const s = argv[i];
-    if (s === '-' || !s.startsWith('-')) {
-      a._.push(s);
+    const arg = argv[i];
+    if (arg === '-' || !arg.startsWith('-')) {
+      args._.push(arg);
       continue;
     }
     let name: string;
     let value: string | true | undefined;
-    if (s.startsWith('--')) {
+    if (arg.startsWith('--')) {
       // split at the first `=` only: `--var=brand=violet` keeps `brand=violet` whole
-      const eq = s.indexOf('=');
-      name = eq < 0 ? s.slice(2) : s.slice(2, eq);
-      value = eq < 0 ? undefined : s.slice(eq + 1);
+      const equals = arg.indexOf('=');
+      name = equals < 0 ? arg.slice(2) : arg.slice(2, equals);
+      value = equals < 0 ? undefined : arg.slice(equals + 1);
     } else {
-      const long = SHORT_FLAGS.get(s.slice(1));
+      const long = SHORT_FLAGS.get(arg.slice(1));
       if (!long) {
-        problem ??= `unknown option ${s}`;
+        problem ??= `unknown option ${arg}`;
         continue;
       }
       name = long;
@@ -92,63 +92,74 @@ function parseArgs(argv: string[]): Parsed {
       }
     }
     flags.push(name);
-    a[name] = REPEATABLE.has(name) && typeof value === 'string' ? [...list(a[name]), value] : value;
+    args[name] = REPEATABLE.has(name) && typeof value === 'string' ? [...list(args[name]), value] : value;
   }
-  return { args: a, flags, problem };
+  return { args, flags, problem };
 }
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
-const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+const str = (value: unknown) => (typeof value === 'string' ? value : undefined);
+const list = (value: unknown): string[] => (Array.isArray(value) ? value : []);
 
-function printDiagnostics(file: string, ds: { line: number; message: string; severity: string }[], prefix = '') {
-  for (const d of ds) {
-    process.stderr.write(`${file}:${d.line}: ${d.severity}: ${prefix}${d.message}\n`);
+function printDiagnostics(
+  file: string,
+  diagnostics: { line: number; message: string; severity: string }[],
+  prefix = '',
+) {
+  for (const diagnostic of diagnostics) {
+    process.stderr.write(`${file}:${diagnostic.line}: ${diagnostic.severity}: ${prefix}${diagnostic.message}\n`);
   }
 }
 
-function cmdRender(a: Args) {
-  const file = a._[1];
+function cmdRender(args: Args) {
+  const file = args._[1];
   if (!file) {
     throw new UsageError('missing input file', 'render');
   }
-  const n = wholeNumber(a, 'block', 0, 'render');
+  const blockIndex = wholeNumber(args, 'block', 0, 'render');
   let source = readInput(file);
   let at = 0;
   if (isMarkdown(file)) {
-    const blocks = blocksOf(a, file, source);
-    const b = blocks[n];
-    if (!b) {
+    const blocks = blocksOf(args, file, source);
+    const block = blocks[blockIndex];
+    if (!block) {
       throw new Error(
-        blocks.length ? `${file} has no yuhwa block #${n} (it has ${blocks.length})` : `${file} has no yuhwa blocks`,
+        blocks.length
+          ? `${file} has no yuhwa block #${blockIndex} (it has ${blocks.length})`
+          : `${file} has no yuhwa blocks`,
       );
     }
-    ({ source, line: at } = b);
+    ({ source, line: at } = block);
   }
-  const out = str(a.out);
-  if (a.text || a.ascii || /\.txt$/i.test(out ?? '')) {
-    const t = renderText(source, { ...fileOpts(file), ascii: !!a.ascii });
-    printDiagnostics(file, offsetLines(t.diagnostics, at));
-    writeOut(out, t.text + '\n');
-    if (!passes(t.diagnostics)) {
+  const out = str(args.out);
+  if (args.text || args.ascii || /\.txt$/i.test(out ?? '')) {
+    const drawn = renderText(source, { ...fileOpts(file), ascii: !!args.ascii });
+    printDiagnostics(file, offsetLines(drawn.diagnostics, at));
+    writeOut(out, drawn.text + '\n');
+    if (!passes(drawn.diagnostics)) {
       process.exitCode = 1;
     }
     return;
   }
-  const r = renderAs(a, file, source);
-  printDiagnostics(file, offsetLines(r.diagnostics, at));
-  const kind = a.html || /\.html?$/i.test(out ?? '') ? 'html' : a.png || /\.png$/i.test(out ?? '') ? 'png' : 'svg';
+  const result = renderAs(args, file, source);
+  printDiagnostics(file, offsetLines(result.diagnostics, at));
+  const kind =
+    args.html || /\.html?$/i.test(out ?? '') ? 'html' : args.png || /\.png$/i.test(out ?? '') ? 'png' : 'svg';
   if (kind === 'png') {
     writeOut(
       out,
-      svgToPng(r.svg, { scale: Number(str(a.scale) ?? 2), fonts: list(a.font), systemFonts: !a['no-system-fonts'] }),
+      svgToPng(result.svg, {
+        scale: Number(str(args.scale) ?? 2),
+        fonts: list(args.font),
+        systemFonts: !args['no-system-fonts'],
+      }),
     );
   } else if (kind === 'html') {
-    const title = r.diagram.settings.title ?? basename(file);
-    writeOut(out, viewerPage(r.svg, { title, background: r.layout.theme.background }));
+    const title = result.diagram.settings.title ?? basename(file);
+    writeOut(out, viewerPage(result.svg, { title, background: result.layout.theme.background }));
   } else {
-    writeOut(out, r.svg + '\n');
+    writeOut(out, result.svg + '\n');
   }
-  if (!passes(r.diagnostics)) {
+  if (!passes(result.diagnostics)) {
     process.exitCode = 1;
   }
 }
@@ -157,16 +168,16 @@ function cmdRender(a: Args) {
 const inline = new Map<string, string>();
 
 /** no such file, but it reads as source: an arrow, a `--` edge or a newline */
-const looksInline = (arg: string): boolean => !existsSync(arg) && /\n|->|<-|--|=>/.test(arg);
+const looksInline = (arg: string) => !existsSync(arg) && /\n|->|<-|--|=>/.test(arg);
 
 /** `-e`/`--source` and source-like arguments become named inline inputs */
-function takeInline(a: Args): void {
-  const given = typeof a.source === 'string' ? [stash(a.source)] : [];
-  const args = a._.slice(1).map((x) => (x !== '-' && looksInline(x) ? stash(x) : x));
-  a._ = [a._[0], ...given, ...args];
+function takeInline(args: Args) {
+  const given = typeof args.source === 'string' ? [stash(args.source)] : [];
+  const rest = args._.slice(1).map((arg) => (arg !== '-' && looksInline(arg) ? stash(arg) : arg));
+  args._ = [args._[0], ...given, ...rest];
 }
 
-function stash(source: string): string {
+function stash(source: string) {
   const name = inline.size ? `<source ${inline.size + 1}>` : '<source>';
   inline.set(name, source);
   return name;
@@ -176,18 +187,18 @@ function stash(source: string): string {
 let shared: { kit?: string[] | false; vars?: Record<string, string> } = {};
 
 /** `--kit`, `--no-kit` and `--var name=value` */
-function takeShared(a: Args): void {
+function takeShared(args: Args) {
   const vars: Record<string, string> = {};
-  for (const pair of list(a.var)) {
+  for (const pair of list(args.var)) {
     const variable = keyValue(pair);
     if (!variable) {
       throw new Error(`--var takes name=value, not "${pair}"`);
     }
     vars[variable[0].replace(/^\$/, '')] = variable[1];
   }
-  const kits = list(a.kit).map((k) => resolve(k));
+  const kits = list(args.kit).map((kit) => resolve(kit));
   shared = {
-    kit: a['no-kit'] ? false : kits.length ? kits : undefined,
+    kit: args['no-kit'] ? false : kits.length ? kits : undefined,
     vars: Object.keys(vars).length ? vars : undefined,
   };
 }
@@ -207,11 +218,11 @@ const fileOpts = (file: string) => {
  * nearest kit. `yuhwa themes midnight` prints a theme as a `theme name`
  * definition with every key, ready to copy into a kit and change.
  */
-function cmdThemes(a: Args) {
+function cmdThemes(args: Args) {
   // an empty diagram in the current folder: it holds the nearest kit's themes
   const kitThemes = parse('', fileOpts(resolve('kit-probe.yu'))).themes;
   const names = themeNames(kitThemes);
-  const name = a._[1];
+  const name = args._[1];
   if (!name) {
     return void process.stdout.write(names.join('\n') + '\n');
   }
@@ -222,8 +233,8 @@ function cmdThemes(a: Args) {
 }
 
 /** `--theme`: a theme name, or a theme file read from the current folder */
-const themeOf = (a: Args): string | undefined => {
-  const theme = str(a.theme);
+const themeOf = (args: Args) => {
+  const theme = str(args.theme);
   const file = theme ? themeFilePath(theme) : undefined;
   return file ? resolve(file) : theme;
 };
@@ -231,11 +242,11 @@ const themeOf = (a: Args): string | undefined => {
 /** what `-` reads in place of fd 0, set by `runCli` */
 let stdinText: string | undefined;
 
-const readInput = (file: string): string =>
+const readInput = (file: string) =>
   inline.get(file) ?? (file === '-' ? (stdinText ?? readFileSync(0, 'utf8')) : readFile(file));
 
 /** a file's text, with a plain message for a missing file or a folder */
-function readFile(file: string): string {
+function readFile(file: string) {
   const stat = statSync(file, { throwIfNoEntry: false });
   if (!stat) {
     throw new Error(`${file}: no such file`);
@@ -247,16 +258,16 @@ function readFile(file: string): string {
 }
 
 /** a flag that takes a whole number, such as `--port` or `--block` */
-function wholeNumber(a: Args, name: string, fallback: number, command: string): number {
-  const raw = str(a[name]);
+function wholeNumber(args: Args, name: string, fallback: number, command: string) {
+  const raw = str(args[name]);
   if (raw === undefined) {
     return fallback;
   }
-  const n = Number(raw);
-  if (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(n)) {
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(value)) {
     throw new UsageError(`--${name} takes a whole number, not "${raw}"`, command);
   }
-  return n;
+  return value;
 }
 
 function writeOut(out: string | undefined, text: string | Uint8Array) {
@@ -269,44 +280,44 @@ function writeOut(out: string | undefined, text: string | Uint8Array) {
 }
 
 /** block diagnostics carry block lines; `at` is the opening fence's page line */
-const offsetLines = <D extends { line: number }>(ds: D[], at: number): D[] =>
-  at ? ds.map((d) => ({ ...d, line: at + Math.max(d.line, 1) })) : ds;
+const offsetLines = <D extends { line: number }>(diagnostics: D[], at: number): D[] =>
+  at ? diagnostics.map((diagnostic) => ({ ...diagnostic, line: at + Math.max(diagnostic.line, 1) })) : diagnostics;
 
 /** `--scheme light|dark`: one side of a theme with a dark side, not both in one SVG */
-const schemeOf = (a: Args): ColorScheme | undefined => {
-  const scheme = str(a.scheme);
+const schemeOf = (args: Args): ColorScheme | undefined => {
+  const scheme = str(args.scheme);
   return scheme === 'light' || scheme === 'dark' ? scheme : undefined;
 };
 
 /** render with the command's `--theme`, `--scheme` and the file's import resolver */
-const renderAs = (a: Args, file: string, source: string) =>
-  render(source, { theme: themeOf(a), scheme: schemeOf(a), ...fileOpts(file) });
+const renderAs = (args: Args, file: string, source: string) =>
+  render(source, { theme: themeOf(args), scheme: schemeOf(args), ...fileOpts(file) });
 
 /** the yuhwa blocks of a Markdown page, honouring `--lang` */
-const blocksOf = (a: Args, file: string, source = readInput(file)) => pageBlocks(source, parseLanguages(a.lang));
+const blocksOf = (args: Args, file: string, source = readInput(file)) => pageBlocks(source, parseLanguages(args.lang));
 
 /** `check` on a Markdown page: one report for the page, one entry per block */
-function checkPage(file: string, a: Args) {
-  const blocks = blocksOf(a, file);
+function checkPage(file: string, args: Args) {
+  const blocks = blocksOf(args, file);
   const diagnostics: { line: number; message: string; severity: string; block: number }[] = [];
   const counts = { nodes: 0, edges: 0, groups: 0, panels: 0 };
-  const entries = blocks.map((b) => {
-    const r = renderAs(a, file, b.source);
-    for (const d of offsetLines(r.diagnostics, b.line)) {
-      diagnostics.push({ ...d, block: b.index });
+  const entries = blocks.map((block) => {
+    const result = renderAs(args, file, block.source);
+    for (const diagnostic of offsetLines(result.diagnostics, block.line)) {
+      diagnostics.push({ ...diagnostic, block: block.index });
     }
-    const n = stats(r.diagram);
-    for (const k of Object.keys(counts) as (keyof typeof counts)[]) {
-      counts[k] += n[k];
+    const counted = stats(result.diagram);
+    for (const key of Object.keys(counts) as (keyof typeof counts)[]) {
+      counts[key] += counted[key];
     }
-    const { source: _, ...where } = b;
-    return { ...where, ok: passes(r.diagnostics, !!a.strict), format: r.format, ...n };
+    const { source: _, ...where } = block;
+    return { ...where, ok: passes(result.diagnostics, !!args.strict), format: result.format, ...counted };
   });
-  const ok = entries.every((e) => e.ok);
+  const ok = entries.every((entry) => entry.ok);
   if (!ok) {
     process.exitCode = 1;
   }
-  if (!a.json) {
+  if (!args.json) {
     printDiagnostics(file, diagnostics);
     process.stderr.write(
       blocks.length
@@ -326,48 +337,50 @@ function checkPage(file: string, a: Args) {
 }
 
 /** run `one` per input file; `--json` prints one report, or an array for several files */
-function perFile(a: Args, cmd: string, one: (file: string) => object) {
-  const files = a._.slice(1);
+function perFile(args: Args, command: string, one: (file: string) => object) {
+  const files = args._.slice(1);
   if (!files.length) {
-    throw new UsageError('missing input file', cmd);
+    throw new UsageError('missing input file', command);
   }
   const reports = files.map(one);
-  if (a.json) {
+  if (args.json) {
     process.stdout.write(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2) + '\n');
   }
 }
 
-function cmdCheck(a: Args) {
-  perFile(a, 'check', (file) => {
+function cmdCheck(args: Args) {
+  perFile(args, 'check', (file) => {
     if (isMarkdown(file)) {
-      return checkPage(file, a);
+      return checkPage(file, args);
     }
-    const r = renderAs(a, file, readInput(file));
-    const ok = passes(r.diagnostics, !!a.strict);
+    const result = renderAs(args, file, readInput(file));
+    const ok = passes(result.diagnostics, !!args.strict);
     if (!ok) {
       process.exitCode = 1;
     }
-    if (!a.json) {
-      printDiagnostics(file, r.diagnostics);
-      process.stderr.write(`${file}: ${ok ? 'ok' : 'errors'} (${r.format}, ${r.diagnostics.length} diagnostic(s))\n`);
+    if (!args.json) {
+      printDiagnostics(file, result.diagnostics);
+      process.stderr.write(
+        `${file}: ${ok ? 'ok' : 'errors'} (${result.format}, ${result.diagnostics.length} diagnostic(s))\n`,
+      );
     }
     return {
       file,
       ok,
-      format: r.format,
-      ...stats(r.diagram),
-      diagnostics: r.diagnostics,
+      format: result.format,
+      ...stats(result.diagram),
+      diagnostics: result.diagnostics,
     };
   });
 }
 
 /** `check` plus hygiene and formatting; exit code 1 on any finding */
-function cmdLint(a: Args) {
+function cmdLint(args: Args) {
   const lintOne = (source: string, file: string, at = 0) => {
-    const r = renderAs(a, file, source);
-    return offsetLines([...r.diagnostics, ...(r.format === 'yuhwa' ? tidy(source, r.diagram) : [])], at);
+    const result = renderAs(args, file, source);
+    return offsetLines([...result.diagnostics, ...(result.format === 'yuhwa' ? tidy(source, result.diagram) : [])], at);
   };
-  perFile(a, 'lint', (file) => {
+  perFile(args, 'lint', (file) => {
     let diagnostics: { line: number; message: string; severity: string; code?: string; block?: number }[];
     let fixed = false;
     const source = readInput(file);
@@ -375,18 +388,20 @@ function cmdLint(a: Args) {
     let unformatted: { line: number; block?: number }[];
     let formatted: string;
     if (isMarkdown(file)) {
-      const blocks = blocksOf(a, file, source);
-      diagnostics = blocks.flatMap((b) => lintOne(b.source, file, b.line).map((d) => ({ ...d, block: b.index })));
-      const page = formatPage(source, parseLanguages(a.lang));
+      const blocks = blocksOf(args, file, source);
+      diagnostics = blocks.flatMap((block) =>
+        lintOne(block.source, file, block.line).map((diagnostic) => ({ ...diagnostic, block: block.index })),
+      );
+      const page = formatPage(source, parseLanguages(args.lang));
       formatted = page.text;
-      unformatted = page.changed.map((b) => ({ line: b.line, block: b.index }));
+      unformatted = page.changed.map((block) => ({ line: block.line, block: block.index }));
     } else {
       diagnostics = lintOne(source, file);
       formatted = format(source);
       unformatted = [{ line: 1 }];
     }
     if (formatted !== source) {
-      if (a.fix && file !== '-') {
+      if (args.fix && file !== '-') {
         writeFileSync(file, formatted);
         fixed = true;
       } else {
@@ -400,11 +415,11 @@ function cmdLint(a: Args) {
         }
       }
     }
-    diagnostics.sort((x, y) => x.line - y.line);
+    diagnostics.sort((left, right) => left.line - right.line);
     if (diagnostics.length) {
       process.exitCode = 1;
     }
-    if (!a.json) {
+    if (!args.json) {
       printDiagnostics(file, diagnostics);
       process.stderr.write(
         `${file}: ${diagnostics.length ? `${diagnostics.length} finding(s)` : 'clean'}${fixed ? ', formatted' : ''}\n`,
@@ -414,115 +429,117 @@ function cmdLint(a: Args) {
   });
 }
 
-function cmdConvert(a: Args) {
-  const file = a._[1];
+function cmdConvert(args: Args) {
+  const file = args._[1];
   if (!file) {
     throw new UsageError('missing input file', 'convert');
   }
-  const r = toSource(readInput(file));
-  printDiagnostics(file, r.diagnostics);
-  if (!passes(r.diagnostics)) {
+  const result = toSource(readInput(file));
+  printDiagnostics(file, result.diagnostics);
+  if (!passes(result.diagnostics)) {
     return void (process.exitCode = 1);
   }
-  writeOut(str(a.out), r.source);
+  writeOut(str(args.out), result.source);
 }
 
 /** `from git|files|sql|class|data|deps`: yuhwa source from the real thing, or the picture when -o names one */
-function cmdFrom(a: Args) {
-  const r = runFrom(a, readInput);
-  const name = `<from ${a._[1]}>`;
+function cmdFrom(args: Args) {
+  const result = runFrom(args, readInput);
+  const name = `<from ${args._[1]}>`;
   printDiagnostics(
     name,
-    r.warnings.map((w) => ({ ...w, severity: 'warning' })),
+    result.warnings.map((warning) => ({ ...warning, severity: 'warning' })),
   );
-  const out = str(a.out);
-  if (rendersTo(out) || a.text || a.ascii || a.png || a.html) {
-    inline.set(name, r.source);
-    a._ = ['render', name];
-    return cmdRender(a);
+  const out = str(args.out);
+  if (rendersTo(out) || args.text || args.ascii || args.png || args.html) {
+    inline.set(name, result.source);
+    args._ = ['render', name];
+    return cmdRender(args);
   }
-  writeOut(out, r.source);
+  writeOut(out, result.source);
 }
 
-function cmdUrl(a: Args) {
-  const file = a._[1];
+function cmdUrl(args: Args) {
+  const file = args._[1];
   if (!file) {
     throw new UsageError('missing input file', 'url');
   }
   const source = readInput(file);
-  if (a.view) {
-    return void process.stdout.write(`${viewUrl(source, str(a.base))}\n`);
+  if (args.view) {
+    return void process.stdout.write(`${viewUrl(source, str(args.base))}\n`);
   }
-  const base = (str(a.base) ?? 'http://localhost:4749').replace(/\/$/, '');
+  const base = (str(args.base) ?? 'http://localhost:4749').replace(/\/$/, '');
   process.stdout.write(`${base}/yuhwa/svg/${encodeSource(source)}\n`);
 }
 
-function cmdMd(a: Args) {
-  const files = a._.slice(1);
+function cmdMd(args: Args) {
+  const files = args._.slice(1);
   if (!files.length) {
     throw new UsageError('missing Markdown file', 'md');
   }
   for (const file of files) {
     const md = readFile(file);
-    const res = processMarkdown(md, {
-      outDir: str(a['out-dir']),
+    const result = processMarkdown(md, {
+      outDir: str(args['out-dir']),
       baseName: basename(file, extname(file)).toLowerCase(),
-      dark: !!a.dark,
-      keepFences: !!a['keep-fences'],
-      view: a.view ? (src: string) => viewUrl(src, str(a.view)) : undefined,
+      dark: !!args.dark,
+      keepFences: !!args['keep-fences'],
+      view: args.view ? (source: string) => viewUrl(source, str(args.view)) : undefined,
       ...fileOpts(file),
     });
-    for (const d of res.diagnostics) {
-      process.stderr.write(`${file} [${d.block}]:${d.line}: ${d.severity}: ${d.message}\n`);
+    for (const diagnostic of result.diagnostics) {
+      process.stderr.write(
+        `${file} [${diagnostic.block}]:${diagnostic.line}: ${diagnostic.severity}: ${diagnostic.message}\n`,
+      );
     }
-    if (!passes(res.diagnostics)) {
+    if (!passes(result.diagnostics)) {
       process.exitCode = 1;
     }
     const base = dirname(resolve(file));
-    for (const f of res.files) {
-      const p = join(base, f.path);
-      mkdirSync(dirname(p), { recursive: true });
-      if (!existsSync(p) || readFileSync(p, 'utf8') !== f.svg) {
-        writeFileSync(p, f.svg);
+    for (const asset of result.files) {
+      const path = join(base, asset.path);
+      mkdirSync(dirname(path), { recursive: true });
+      if (!existsSync(path) || readFileSync(path, 'utf8') !== asset.svg) {
+        writeFileSync(path, asset.svg);
       }
     }
-    if (res.markdown !== md) {
-      writeFileSync(file, res.markdown);
+    if (result.markdown !== md) {
+      writeFileSync(file, result.markdown);
     }
-    process.stderr.write(`${file}: ${res.blocks.length} diagram(s)\n`);
+    process.stderr.write(`${file}: ${result.blocks.length} diagram(s)\n`);
   }
 }
 
-function editorDir(): string {
+function editorDir() {
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const p of [join(here, 'editor'), join(here, '..', 'dist', 'editor')]) {
-    if (existsSync(join(p, 'index.html'))) {
-      return p;
+  for (const folder of [join(here, 'editor'), join(here, '..', 'dist', 'editor')]) {
+    if (existsSync(join(folder, 'index.html'))) {
+      return folder;
     }
   }
   throw new Error('editor assets not found — run `npm run build` first');
 }
 
 function openBrowser(url: string) {
-  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
   const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
-  spawn(cmd, args, { stdio: 'ignore', detached: true }).unref();
+  spawn(opener, args, { stdio: 'ignore', detached: true }).unref();
 }
 
 /** the file `edit` opens: `flow` is `flow.yu` when no file `flow` exists */
-function editTarget(a: Args): string {
-  const given = a._[1];
+function editTarget(args: Args) {
+  const given = args._[1];
   if (!given) {
     throw new UsageError('missing file to edit', 'edit');
   }
-  if (a._.length > 2) {
-    throw new UsageError(`edit opens one file, not ${a._.length - 1}`, 'edit');
+  if (args._.length > 2) {
+    throw new UsageError(`edit opens one file, not ${args._.length - 1}`, 'edit');
   }
   return !existsSync(given) && !extname(given) ? `${given}.yu` : given;
 }
 
 /** how many yuhwa blocks the page has; throws when `--block` names none */
-function checkEditBlock(file: string, blockIdx: number): number {
+function checkEditBlock(file: string, blockIdx: number) {
   const count = findBlocks(readFile(file)).length;
   if (!count) {
     throw new Error(`${file} has no yuhwa blocks: add a \`\`\`yuhwa fence first`);
@@ -536,11 +553,11 @@ function checkEditBlock(file: string, blockIdx: number): number {
   return count;
 }
 
-function cmdEdit(a: Args) {
-  const file = editTarget(a);
+function cmdEdit(args: Args) {
+  const file = editTarget(args);
   const isMd = isMarkdown(file);
-  const blockIdx = wholeNumber(a, 'block', 0, 'edit');
-  const firstPort = wholeNumber(a, 'port', 4747, 'edit');
+  const blockIdx = wholeNumber(args, 'block', 0, 'edit');
+  const firstPort = wholeNumber(args, 'port', 4747, 'edit');
   if (!existsSync(file)) {
     if (isMd) {
       throw new Error(`${file}: no such file`);
@@ -567,7 +584,8 @@ function cmdEdit(a: Args) {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
     // only this machine's browser: a foreign Host is DNS rebinding, a foreign Origin another site
-    const local = (h?: string) => !!h && /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(h.replace(/^https?:\/\//, ''));
+    const local = (host?: string) =>
+      !!host && /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(host.replace(/^https?:\/\//, ''));
     if (!local(req.headers.host) || (req.headers.origin && !local(req.headers.origin))) {
       res.statusCode = 403;
       res.end('forbidden');
@@ -578,17 +596,17 @@ function cmdEdit(a: Args) {
         let source: string;
         try {
           source = readSource();
-        } catch (e) {
+        } catch (error) {
           // the file was deleted or the markdown block is gone: report it, keep serving
           res.statusCode = 500;
-          res.end(JSON.stringify({ error: String(e) }));
+          res.end(JSON.stringify({ error: String(error) }));
           return;
         }
         // imported files load as extra tabs; paths stay relative to the main file
         void fetchImports(
           source,
           basename(file),
-          async (p) => diskResolve(join(base, p)) ?? Promise.reject(new Error(`cannot import ${p}`)),
+          async (path) => diskResolve(join(base, path)) ?? Promise.reject(new Error(`cannot import ${path}`)),
         )
           .then((files) => {
             // the kit the diagram shares opens as a tab too, and saves back
@@ -597,35 +615,35 @@ function cmdEdit(a: Args) {
             if (kit) {
               files[kit] = readFileSync(kitPath, 'utf8');
             }
-            for (const p of Object.keys(files)) {
-              loaded.add(p);
+            for (const name of Object.keys(files)) {
+              loaded.add(name);
             }
             res.setHeader('content-type', 'application/json');
             res.end(JSON.stringify({ source, files, kit, name: mainName, mtime: statSync(file).mtimeMs }));
           })
-          .catch((e: unknown) => {
+          .catch((error: unknown) => {
             res.statusCode = 500;
-            res.end(JSON.stringify({ error: String(e) }));
+            res.end(JSON.stringify({ error: String(error) }));
           });
         return;
       }
       if (req.method === 'PUT') {
         readBody(req, 16 << 20)
           .then((body) => {
-            const j = JSON.parse(body) as { source?: string; files?: Record<string, string> };
-            const written = saveEditorFiles(file, mainName, isMd ? blockIdx : undefined, loaded, j);
+            const update = JSON.parse(body) as { source?: string; files?: Record<string, string> };
+            const written = saveEditorFiles(file, mainName, isMd ? blockIdx : undefined, loaded, update);
             res.end(JSON.stringify({ ok: true, written }));
           })
-          .catch((e) => {
-            res.statusCode = e.status ?? 400;
-            res.end(JSON.stringify({ error: String(e) }));
+          .catch((error) => {
+            res.statusCode = error.status ?? 400;
+            res.end(JSON.stringify({ error: String(error) }));
           });
         return;
       }
     }
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    const p = join(dir, name);
-    if (!p.startsWith(dir + sep) || !existsSync(p) || statSync(p).isDirectory()) {
+    const assetPath = join(dir, name);
+    if (!assetPath.startsWith(dir + sep) || !existsSync(assetPath) || statSync(assetPath).isDirectory()) {
       res.statusCode = 404;
       res.end('not found');
       return;
@@ -634,17 +652,17 @@ function cmdEdit(a: Args) {
       'content-type',
       name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8',
     );
-    res.end(readFileSync(p));
+    res.end(readFileSync(assetPath));
   });
   // a taken default port moves on to the next free one; a port asked for with --port does not
-  const portGiven = a.port !== undefined;
+  const portGiven = args.port !== undefined;
   const listen = (port: number) => {
-    const failed = (e: NodeJS.ErrnoException) => {
-      if (e.code === 'EADDRINUSE' && !portGiven && port < firstPort + 20) {
+    const failed = (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE' && !portGiven && port < firstPort + 20) {
         return listen(port + 1);
       }
       process.stderr.write(
-        `yuhwa edit: ${e.code === 'EADDRINUSE' ? `port ${port} is in use (pick another with --port)` : e.message}\n`,
+        `yuhwa edit: ${error.code === 'EADDRINUSE' ? `port ${port} is in use (pick another with --port)` : error.message}\n`,
       );
       process.exitCode = 1;
     };
@@ -656,9 +674,9 @@ function cmdEdit(a: Args) {
         blockCount > 1 ? ` (block #${blockIdx} of ${blockCount}; --block n edits another)` : isMd ? ' (block #0)' : '';
       process.stderr.write(
         `editing ${file}${which}\n  ${url}\n` +
-          `${a['no-open'] ? 'open the URL in your browser; ' : ''}saving writes the file. ctrl+c to stop\n`,
+          `${args['no-open'] ? 'open the URL in your browser; ' : ''}saving writes the file. ctrl+c to stop\n`,
       );
-      if (!a['no-open']) {
+      if (!args['no-open']) {
         openBrowser(url);
       }
     });
@@ -688,96 +706,96 @@ function cmdHelp(topic: string | undefined, json: boolean) {
 }
 
 /** the command to run: a file or diagram source in place of a command, or `-e` alone, is `render` */
-function commandOf(a: Args): string | undefined {
-  const first = a._[0];
-  if (first ? !commandNamed(first) && (existsSync(first) || looksInline(first)) : typeof a.source === 'string') {
-    a._.unshift('render');
+function commandOf(args: Args) {
+  const first = args._[0];
+  if (first ? !commandNamed(first) && (existsSync(first) || looksInline(first)) : typeof args.source === 'string') {
+    args._.unshift('render');
   }
-  const given = a._[0];
+  const given = args._[0];
   if (given === undefined || given === 'help' || given === 'version') {
     return given;
   }
-  const cmd = commandNamed(given);
-  if (!cmd) {
+  const command = commandNamed(given);
+  if (!command) {
     // a path is a missing file; a word is a mistyped command
     throw /[./\\]/.test(given)
       ? new Error(`${given}: no such file`)
       : new UsageError(`unknown command "${given}"${commandHint(given)}`);
   }
-  a._[0] = cmd;
-  return cmd;
+  args._[0] = command;
+  return command;
 }
 
 function main(argv = process.argv.slice(2)) {
-  const { args: a, flags, problem } = parseArgs(argv);
+  const { args, flags, problem } = parseArgs(argv);
   let cmd: string | undefined;
   try {
-    cmd = commandOf(a);
-    if (a.version || cmd === 'version') {
+    cmd = commandOf(args);
+    if (args.version || cmd === 'version') {
       return void process.stdout.write(VERSION + '\n');
     }
-    if (cmd === 'help' || (!cmd && a.help)) {
-      return cmdHelp(a._[1], Boolean(a.json));
+    if (cmd === 'help' || (!cmd && args.help)) {
+      return cmdHelp(args._[1], Boolean(args.json));
     }
     if (!cmd) {
       return void process.stdout.write(overview());
     }
-    if (a.help) {
-      return void process.stdout.write(a.json ? JSON.stringify(helpJson(cmd), null, 2) + '\n' : commandHelp(cmd));
+    if (args.help) {
+      return void process.stdout.write(args.json ? JSON.stringify(helpJson(cmd), null, 2) + '\n' : commandHelp(cmd));
     }
     if (problem) {
       throw new UsageError(problem, cmd);
     }
     checkFlags(cmd, flags);
-    takeShared(a);
+    takeShared(args);
     if (TAKES_INLINE.has(cmd)) {
-      takeInline(a);
+      takeInline(args);
     }
     if (cmd === 'render') {
-      cmdRender(a);
+      cmdRender(args);
     } else if (cmd === 'md') {
-      cmdMd(a);
+      cmdMd(args);
     } else if (cmd === 'edit') {
-      cmdEdit(a);
+      cmdEdit(args);
     } else if (cmd === 'check') {
-      cmdCheck(a);
+      cmdCheck(args);
     } else if (cmd === 'lint') {
-      cmdLint(a);
+      cmdLint(args);
     } else if (cmd === 'convert') {
-      cmdConvert(a);
+      cmdConvert(args);
     } else if (cmd === 'from') {
-      cmdFrom(a);
+      cmdFrom(args);
     } else if (cmd === 'url') {
-      cmdUrl(a);
+      cmdUrl(args);
     } else if (cmd === 'serve') {
-      serve(wholeNumber(a, 'port', 4749, 'serve'), str(a.host) ?? '127.0.0.1');
+      serve(wholeNumber(args, 'port', 4749, 'serve'), str(args.host) ?? '127.0.0.1');
     } else if (cmd === 'guide') {
       process.stdout.write(GUIDE);
     } else if (cmd === 'themes') {
-      cmdThemes(a);
+      cmdThemes(args);
     } else {
       throw new Error(`unknown command "${cmd}"`);
     }
-  } catch (e) {
-    const usage = e instanceof UsageError;
-    if (a.json) {
+  } catch (thrown) {
+    const usage = thrown instanceof UsageError;
+    if (args.json) {
       // an agent asked for JSON: the failure is JSON as well, on stdout where it reads the report
-      const command = usage ? (e.command ?? cmd) : cmd;
-      const error = { message: (e as Error).message, kind: usage ? 'usage' : 'error', command };
+      const command = usage ? (thrown.command ?? cmd) : cmd;
+      const error = { message: (thrown as Error).message, kind: usage ? 'usage' : 'error', command };
       process.stdout.write(JSON.stringify({ ok: false, error }, null, 2) + '\n');
     }
-    process.stderr.write(errorText(e, cmd));
+    process.stderr.write(errorText(thrown, cmd));
     process.exitCode = usage ? 2 : 1;
   }
 }
 
 /** an error as printed: a usage error names the command and how to call it */
-function errorText(e: unknown, cmd: string | undefined): string {
-  const message = (e as Error).message;
-  if (!(e instanceof UsageError)) {
+function errorText(thrown: unknown, cmd: string | undefined) {
+  const message = (thrown as Error).message;
+  if (!(thrown instanceof UsageError)) {
     return `yuhwa: ${message}\n`;
   }
-  const command = e.command ?? (cmd && COMMANDS[cmd] ? cmd : undefined);
+  const command = thrown.command ?? (cmd && COMMANDS[cmd] ? cmd : undefined);
   return command
     ? `yuhwa ${command}: ${message}\n${usageLine(command)}\nrun 'yuhwa help ${command}' for every option\n`
     : `yuhwa: ${message}\nrun 'yuhwa --help' for the commands\n`;
@@ -796,8 +814,8 @@ export interface CliRun {
  * set, stdout and stderr. For the synchronous commands only (not `edit`, `serve`).
  */
 export function runCli(argv: string[], opts: { stdin?: string; cwd?: string } = {}): CliRun {
-  const out: Buffer[] = [];
-  const err: Buffer[] = [];
+  const outChunks: Buffer[] = [];
+  const errChunks: Buffer[] = [];
   const capture =
     (into: Buffer[]) =>
     (chunk: string | Uint8Array): boolean => {
@@ -806,10 +824,10 @@ export function runCli(argv: string[], opts: { stdin?: string; cwd?: string } = 
     };
   const { stdout, stderr } = process;
   const writes = [stdout.write, stderr.write] as const;
-  const code = process.exitCode;
-  const cwd = process.cwd();
-  stdout.write = capture(out) as typeof stdout.write;
-  stderr.write = capture(err) as typeof stderr.write;
+  const previousCode = process.exitCode;
+  const previousCwd = process.cwd();
+  stdout.write = capture(outChunks) as typeof stdout.write;
+  stderr.write = capture(errChunks) as typeof stderr.write;
   process.exitCode = 0;
   inline.clear();
   stdinText = opts.stdin ?? '';
@@ -818,17 +836,17 @@ export function runCli(argv: string[], opts: { stdin?: string; cwd?: string } = 
       process.chdir(opts.cwd);
     }
     main(argv);
-    const bytes = Buffer.concat(out);
+    const bytes = Buffer.concat(outChunks);
     return {
       code: Number(process.exitCode ?? 0),
       stdout: bytes.toString('utf8'),
-      stderr: Buffer.concat(err).toString('utf8'),
+      stderr: Buffer.concat(errChunks).toString('utf8'),
       bytes,
     };
   } finally {
     [stdout.write, stderr.write] = writes;
-    process.exitCode = code;
-    process.chdir(cwd);
+    process.exitCode = previousCode;
+    process.chdir(previousCwd);
     stdinText = undefined;
     inline.clear();
   }
