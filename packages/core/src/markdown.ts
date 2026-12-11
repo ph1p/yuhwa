@@ -65,7 +65,7 @@ export interface MdResult {
 /** fence languages that hold a diagram */
 export const MD_LANGUAGES: string[] = ['yuhwa', 'yu'];
 // longest first, so `<!--yuhwa` is not read as `yu` plus a name
-const LANG = [...MD_LANGUAGES].sort((a, b) => b.length - a.length).join('|');
+const LANG = [...MD_LANGUAGES].sort((left, right) => right.length - left.length).join('|');
 /** `<!--yuhwa name` or `<!--yu name` */
 const COMMENT_OPEN = new RegExp(`^<!--\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
 
@@ -100,21 +100,21 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
   const blocks: PageBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].replace(/\r$/, '');
-    let close: (l: string) => boolean;
+    let close: (text: string) => boolean;
     let lang: string;
     let meta = '';
-    let m = line.match(FENCE);
-    if (m) {
-      const fence = m[1];
+    let match = line.match(FENCE);
+    if (match) {
+      const fence = match[1];
       // CommonMark: the closing fence uses the same char, at least as many
       const closer = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}\\s*$`);
-      close = (l) => closer.test(l);
-      lang = m[2];
-      meta = m[3].trim();
-    } else if ((m = line.match(COMMENT_OPEN))) {
-      close = (l) => l.trim() === '-->';
+      close = (text) => closer.test(text);
+      lang = match[2];
+      meta = match[3].trim();
+    } else if ((match = line.match(COMMENT_OPEN))) {
+      close = (text) => text.trim() === '-->';
       lang = 'comment';
-      meta = m[1] ?? '';
+      meta = match[1] ?? '';
     } else {
       continue;
     }
@@ -128,7 +128,7 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
     // `no-render` fences show source only (often a fragment); the docs integrations skip them too
     const wanted = lang === 'comment' || (languages.includes(lang) && !/(^|\s)no-render(\s|$)/.test(meta));
     if (wanted) {
-      const name = meta.split(/\s+/).find((w) => /^[\w.-]+$/.test(w) && !FLAGS.has(w));
+      const name = meta.split(/\s+/).find((word) => /^[\w.-]+$/.test(word) && !FLAGS.has(word));
       blocks.push({
         index: blocks.length,
         lang,
@@ -145,8 +145,8 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
 
 function imageRef(name: string, lightPath: string, darkPath?: string, href?: string): string {
   if (darkPath) {
-    const pic = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
-    return href ? `<a href="${href.replace(/"/g, '%22')}">${pic}</a>` : pic;
+    const picture = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
+    return href ? `<a href="${href.replace(/"/g, '%22')}">${picture}</a>` : picture;
   }
   return href ? `[![${name}](${lightPath})](${href})` : `![${name}](${lightPath})`;
 }
@@ -161,30 +161,33 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
   const lines = md.split('\n');
   const used = new Set<string>();
   return pageBlocks(md).map(({ index, name, source, lang, line, end }) => {
-    let n = name ?? `${baseName}-${index + 1}`;
-    while (used.has(n)) {
-      n += '-' + (index + 1);
+    let blockName = name ?? `${baseName}-${index + 1}`;
+    while (used.has(blockName)) {
+      blockName += '-' + (index + 1);
     }
-    used.add(n);
-    const b: MdBlock = {
+    used.add(blockName);
+    const block: MdBlock = {
       index,
-      name: n,
+      name: blockName,
       source,
       kind: lang === 'comment' ? 'comment' : 'fence',
       start: line - 1,
       end: end - 1,
     };
     // generated image: next non-blank line
-    let k = b.end + 1;
-    while (k < lines.length && lines[k].trim() === '' && k <= b.end + 1) {
-      k++;
+    let imageLine = block.end + 1;
+    while (imageLine < lines.length && lines[imageLine].trim() === '' && imageLine <= block.end + 1) {
+      imageLine++;
     }
-    const candidate = unlinked(lines[k]?.trim() ?? '');
-    const path = inDir(outDir, `${n}.svg`);
-    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, inDir(outDir, `${n}.dark.svg`))) {
-      b.image = [k, k];
+    const candidate = unlinked(lines[imageLine]?.trim() ?? '');
+    const path = inDir(outDir, `${blockName}.svg`);
+    if (
+      candidate === imageRef(blockName, path) ||
+      candidate === imageRef(blockName, path, inDir(outDir, `${blockName}.dark.svg`))
+    ) {
+      block.image = [imageLine, imageLine];
     }
-    return b;
+    return block;
   });
 }
 
@@ -197,36 +200,41 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   const files: MdResult['files'] = [];
   const diagnostics: MdResult['diagnostics'] = [];
   // edit bottom-up so line numbers stay valid
-  for (const b of [...blocks].reverse()) {
+  for (const block of [...blocks].reverse()) {
     const io = { resolve: opts.resolve, file: opts.file, kit: opts.kit, vars: opts.vars };
     // each image draws one side: a block without a theme draws paper
-    const sides = renderSides(b.source, io);
+    const sides = renderSides(block.source, io);
     const { light } = sides;
     const { settings } = light.diagram;
     // a pair (`theme: a, b`) gets a dark image; no theme only when asked (`dark: true`)
     const dark = settings.theme !== undefined || opts.dark ? sides.dark : undefined;
-    for (const dg of light.diagnostics) {
-      diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
+    for (const diagnostic of light.diagnostics) {
+      diagnostics.push({
+        block: block.name,
+        line: diagnostic.line,
+        message: diagnostic.message,
+        severity: diagnostic.severity,
+      });
     }
-    const lightPath = inDir(outDir, `${b.name}.svg`);
+    const lightPath = inDir(outDir, `${block.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
     // the viewer gets the text only, so a block with imports keeps a plain image
-    const href = light.diagram.imports?.length ? undefined : opts.view?.(b.source);
-    let ref = imageRef(b.name, lightPath, undefined, href);
+    const href = light.diagram.imports?.length ? undefined : opts.view?.(block.source);
+    let ref = imageRef(block.name, lightPath, undefined, href);
     if (dark) {
-      const darkPath = inDir(outDir, `${b.name}.dark.svg`);
+      const darkPath = inDir(outDir, `${block.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
-      ref = imageRef(b.name, lightPath, darkPath, href);
+      ref = imageRef(block.name, lightPath, darkPath, href);
     }
     const replacement: string[] = [];
-    if (b.kind === 'fence' && !opts.keepFences) {
-      replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');
+    if (block.kind === 'fence' && !opts.keepFences) {
+      replacement.push(`<!--yuhwa ${block.name}`, ...block.source.split('\n'), '-->');
     } else {
-      replacement.push(...lines.slice(b.start, b.end + 1));
+      replacement.push(...lines.slice(block.start, block.end + 1));
     }
     replacement.push(ref);
-    const end = b.image ? b.image[1] : b.end;
-    lines.splice(b.start, end - b.start + 1, ...replacement);
+    const end = block.image ? block.image[1] : block.end;
+    lines.splice(block.start, end - block.start + 1, ...replacement);
   }
   files.reverse();
   return { markdown: lines.join('\n'), files, blocks, diagnostics };
@@ -234,11 +242,11 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
 
 /** Replace the source of block `index` in a markdown document. */
 export function replaceBlockSource(md: string, index: number, source: string): string {
-  const b = findBlocks(md)[index];
-  if (!b) {
+  const block = findBlocks(md)[index];
+  if (!block) {
     throw new Error(`No yuhwa block #${index}`);
   }
   const lines = md.split('\n');
-  lines.splice(b.start + 1, b.end - b.start - 1, ...source.split('\n'));
+  lines.splice(block.start + 1, block.end - block.start - 1, ...source.split('\n'));
   return lines.join('\n');
 }

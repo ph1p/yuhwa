@@ -10,8 +10,8 @@
  */
 import type { YuhwaPlugin } from './core/plugin.ts';
 
-/** `p` as it is, typed: no annotation needed for the kinds inside */
-export const definePlugin = <P extends YuhwaPlugin>(p: P): P => p;
+/** `plugin` as it is, typed: no annotation needed for the kinds inside */
+export const definePlugin = <P extends YuhwaPlugin>(plugin: P): P => plugin;
 
 // the kinds a plugin registers
 export type {
