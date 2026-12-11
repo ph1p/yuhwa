@@ -29,7 +29,9 @@ export interface VitePlugin {
   load: (this: PluginContext, id: string) => string | null;
 }
 
-export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTheme' | 'measure'> = {}): VitePlugin {
+export default function yuhwaVite(
+  opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTheme' | 'measure' | 'vars' | 'settings' | 'classes' | 'themes'> = {},
+): VitePlugin {
   return {
     name: 'yuhwa',
     enforce: 'pre',
@@ -50,7 +52,16 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
         }
         return cache.get(importPath);
       };
-      const renderOptions = { theme: opts.theme, measure: opts.measure, file: path, resolve };
+      const renderOptions = {
+        theme: opts.theme,
+        vars: opts.vars,
+        settings: opts.settings,
+        classes: opts.classes,
+        themes: opts.themes,
+        measure: opts.measure,
+        file: path,
+        resolve,
+      };
       // like the docs integrations: a theme without a dark side looks the same in both schemes
       const { light, dark: darkResult } =
         opts.darkTheme === false

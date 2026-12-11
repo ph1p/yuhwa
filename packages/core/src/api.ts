@@ -31,6 +31,16 @@ export interface Options extends LayoutOptions, RenderOptions {
   kit?: ParseOptions['kit'];
   /** variables the diagram sees as if defined at its top: `{ brand: 'violet' }` for `$brand` */
   vars?: ParseOptions['vars'];
+  /** settings the diagram starts with, as if set in a kit: `{ direction: 'right' }`; its own settings win */
+  settings?: ParseOptions['settings'];
+  /** classes the diagram can use, as if defined in a kit: `{ service: { fill: 'blue' } }` for `.service` */
+  classes?: ParseOptions['classes'];
+  /**
+   * Themes the diagram can pick with `theme:`, as if defined in a kit: theme
+   * keys by name, `base` for the theme it extends.
+   * `{ brand: { base: 'midnight', accent: '#f97316' } }`
+   */
+  themes?: ParseOptions['themes'];
   /**
    * The reader's color scheme. Set, a pair (`theme: sepia, ocean`) draws
    * only that side instead of one SVG that follows `prefers-color-scheme`, and
@@ -139,6 +149,9 @@ const parseOpts = (opts: Options, themeFile?: string): ParseOptions => ({
   file: opts.file,
   kit: opts.kit,
   vars: opts.vars,
+  settings: opts.settings,
+  classes: opts.classes,
+  themes: opts.themes,
   themeFile,
 });
 
@@ -308,6 +321,7 @@ export {
   SETTING_HELP,
   SETTING_VALUES,
   PANELS,
+  type OptionValue,
   type ParseOptions,
 } from './core/parse.ts';
 export {

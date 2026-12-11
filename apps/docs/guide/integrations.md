@@ -66,6 +66,10 @@ All integrations take the same options:
 | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `theme`               | `paper, midnight` | the theme; a [pair](./themes#dark-mode) draws a second image for dark mode                                               |
 | `darkTheme`           |                   | `false` draws one image, which follows dark mode by itself                                                               |
+| `themes`              |                   | [custom themes](./themes#from-javascript) by name: `{ brand: { base: 'midnight', accent: '#f97316' } }`                  |
+| `vars`                |                   | [variables](./syntax#variables) every diagram sees: `{ brand: 'violet' }` for `$brand`                                   |
+| `settings`            |                   | [settings](./syntax#settings) every diagram starts with: `{ direction: 'right' }`; a diagram's own settings win          |
+| `classes`             |                   | [classes](./syntax#classes) by name: `{ service: { fill: 'blue' } }` for `.service`                                      |
 | `kit`                 | nearest kit       | a [kit](./themes#one-kit-for-every-diagram) file; by default the nearest `yuhwa.kit.yu` above the page, `false` for none |
 | `darkMode`            | `'class'`         | `'class'`: two images, switched by `style.css`; `'media'`: a `<picture>` that follows the OS setting and needs no CSS    |
 | `output`              | `'img'`           | what the page gets: `'img'`, `'svg'`, `'png'` or `'canvas'`, see [Output](#output)                                       |
@@ -76,6 +80,42 @@ All integrations take the same options:
 | `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; `'inline'` also adds the script to each page                            |
 | `zoomHeight`          |                   | the viewer's height with `zoom` on, in pixels or any CSS length; by default the diagram's own height                     |
 | `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                      |
+
+`themes`, `vars`, `settings` and `classes` are a kit written in JavaScript.
+They need no `.yu` file and no global lines in the diagrams:
+
+```ts
+remarkYuhwa({
+  theme: 'brand, brand-night',
+  themes: {
+    brand: {
+      base: 'paper',
+      accent: '#f97316',
+      radius: 10,
+    },
+    'brand-night': {
+      base: 'brand',
+      background: '#0b1020',
+    },
+  },
+  settings: {
+    direction: 'right',
+    spacing: 'loose',
+  },
+  classes: {
+    service: {
+      fill: 'blue',
+      shape: 'rounded',
+    },
+  },
+  vars: {
+    env: 'prod',
+  },
+});
+```
+
+Numbers and booleans become text, as in a `.yu` file. With a kit as well,
+these win over the kit, and a diagram's own definitions win over both.
 
 `style.css` switches to dark mode under `.dark`, `[data-theme="dark"]`,
 `[data-mode="dark"]` or `.theme-dark` on any ancestor. That covers the toggles
@@ -93,7 +133,13 @@ of every generator on this page. On a page without a toggle it follows the OS.
 | `'canvas'`        | a `<canvas>` drawn in the reader's browser       | the page's web fonts and system fonts     | the `yuhwa/canvas` client script    |
 
 ```ts
-remarkYuhwa({ output: 'png', png: { scale: 3, fonts: ['fonts/Inter.ttf'] } });
+remarkYuhwa({
+  output: 'png',
+  png: {
+    scale: 3,
+    fonts: ['fonts/Inter.ttf'],
+  },
+});
 ```
 
 - **png** draws the diagram with [resvg](https://github.com/thx/resvg-js), the
@@ -278,8 +324,8 @@ The plugin also loads `style.css`.
 ## Slidev
 
 [Slidev](https://sli.dev) decks render ` ```yuhwa ` blocks with a codeblock
-transformer. Add it in `setup/transformers.ts` and the
-stylesheet in `styles/index.ts`:
+transformer. It runs before Slidev's own code blocks, so a yuhwa fence becomes
+a diagram instead of highlighted code. Two files in the deck folder set it up:
 
 ```ts
 // setup/transformers.ts
@@ -287,7 +333,7 @@ import { defineTransformersSetup } from '@slidev/types';
 import { yuhwaCodeblock } from 'yuhwa/slidev';
 
 export default defineTransformersSetup(() => ({
-  codeblocks: [yuhwaCodeblock({ theme: 'sepia, ocean' })],
+  codeblocks: [yuhwaCodeblock()],
 }));
 ```
 
@@ -296,19 +342,120 @@ export default defineTransformersSetup(() => ({
 import 'yuhwa/style.css';
 ```
 
-Without options or other transformers, one line does it:
+Without options or other transformers, `setup/transformers.ts` can be one
+line:
 
 ```ts
-// setup/transformers.ts
 export { default } from 'yuhwa/slidev';
 ```
 
-The diagram follows Slidev's dark mode toggle. Imports and `file="..."`
-resolve against the slide's Markdown file. In `slidev dev`, editing a
-`file=` target or an imported `.yu` file updates the slides that read it,
-without a page reload (see [Live reload](#live-reload)). Keep the default `img` output:
-inline SVG does not survive Vue templates. For `zoom` or `output=canvas`,
-also import `yuhwa/zoom` or `yuhwa/canvas` in `styles/index.ts`.
+Then write diagrams in any slide:
+
+````md
+---
+layout: center
+---
+
+# Architecture
+
+```yuhwa
+title: Checkout
+web -> api -> db
+```
+````
+
+### Why `style.css`
+
+Each diagram is drawn twice, in a light and a dark theme (`paper` and
+`midnight` by default), as two `<img>` elements. `yuhwa/style.css` shows the
+one that matches Slidev's dark mode toggle (`html.dark`) and keeps the image
+inside the slide's width. Without it, both images show.
+
+You can skip the stylesheet when there is only one image:
+
+- `theme: 'sepia'`, or any single theme: one image in that theme.
+- `darkMode: 'media'`: a `<picture>` that follows the OS setting, not
+  Slidev's toggle.
+
+### Slidev options
+
+`yuhwaCodeblock()` takes the [options](#options) every integration takes.
+The ones that matter most in a deck:
+
+| option      | default           | effect                                                                                                    |
+| ----------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `theme`     | `paper, midnight` | theme for blocks that set none; a pair (`sepia, ocean`) follows Slidev's dark mode                        |
+| `themes`    |                   | [custom themes](./themes#from-javascript) by name, defined in JavaScript                                  |
+| `vars`      |                   | [variables](./syntax#variables) every diagram sees: `{ brand: 'violet' }` for `$brand`                    |
+| `settings`  |                   | [settings](./syntax#settings) every diagram starts with: `{ direction: 'right' }`                         |
+| `classes`   |                   | [classes](./syntax#classes) by name: `{ service: { fill: 'blue' } }` for `.service`                       |
+| `kit`       | nearest kit       | a [kit](./themes#one-kit-for-every-diagram) file; by default the nearest `yuhwa.kit.yu`, `false` for none |
+| `darkMode`  | `'class'`         | `'media'` follows the OS setting with a `<picture>` and needs no CSS                                      |
+| `output`    | `'img'`           | `'png'` or `'canvas'`; not `'svg'`, which Vue templates do not take                                       |
+| `strict`    | `true`            | `false` shows errors under the diagram instead of failing `slidev build`                                  |
+| `root`      |                   | folder that `file=` paths and their imports must stay inside                                              |
+| `zoom`      | `false`           | `true` makes every diagram a pan and zoom viewer; import `yuhwa/zoom` in `styles/index.ts`                |
+| `languages` | `['yuhwa', 'yu']` | fence languages to render                                                                                 |
+
+Themes, settings, classes and variables, all from JavaScript, with no kit
+file:
+
+```ts
+// setup/transformers.ts
+import { defineTransformersSetup } from '@slidev/types';
+import { yuhwaCodeblock } from 'yuhwa/slidev';
+
+export default defineTransformersSetup(() => ({
+  codeblocks: [
+    yuhwaCodeblock({
+      theme: 'deck, deck-night',
+      themes: {
+        deck: {
+          base: 'paper',
+          accent: '#6366f1',
+          'edge-color': '#6366f1',
+          radius: 10,
+        },
+        'deck-night': {
+          base: 'deck',
+          background: '#0f172a',
+        },
+      },
+      settings: {
+        direction: 'right',
+      },
+      classes: {
+        service: {
+          fill: 'indigo',
+          shape: 'rounded',
+        },
+      },
+      vars: {
+        brand: 'indigo',
+      },
+    }),
+  ],
+}));
+```
+
+`deck` is then the default theme, and any block can still pick one with
+`theme:`. Themes in a [kit](./themes#one-kit-for-every-diagram) file work
+too, and can be shared with the CLI and the editor.
+
+### Files and live reload
+
+Imports and `file="..."` resolve against the slide's Markdown file:
+
+````md
+```yuhwa file="./diagrams/arch.yu"
+
+```
+````
+
+In `slidev dev`, editing a `file=` target or an imported `.yu` file updates
+only the slides that read it, without a page reload. A fence with
+`no-render` stays a highlighted code block. For `output=canvas`, import
+`yuhwa/canvas` in `styles/index.ts`.
 
 ## Astro and Starlight
 
@@ -476,7 +623,9 @@ Import `.yu` files as SVG strings in React, Vue, Svelte or Solid apps:
 import { defineConfig } from 'vite';
 import yuhwa from 'yuhwa/vite';
 
-export default defineConfig({ plugins: [yuhwa()] });
+export default defineConfig({
+  plugins: [yuhwa()],
+});
 ```
 
 ```tsx
@@ -492,8 +641,25 @@ For TypeScript, add the module types once, in any `.d.ts` file or as
 /// <reference types="yuhwa/client" />
 ```
 
-The plugin takes `theme` and `darkTheme`. Errors fail the build, and imported
-files are watched in dev.
+The plugin takes `theme`, `darkTheme`, `themes`, `vars`, `settings` and
+`classes`, as described in [Options](#options):
+
+```ts
+yuhwa({
+  theme: 'brand',
+  themes: {
+    brand: {
+      base: 'paper',
+      accent: '#f97316',
+    },
+  },
+  settings: {
+    direction: 'right',
+  },
+});
+```
+
+Errors fail the build, and imported files are watched in dev.
 
 ## Docsify
 

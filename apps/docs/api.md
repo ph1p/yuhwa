@@ -59,6 +59,8 @@ Parses, lays out and renders a diagram. `input` can be yuhwa source, a
 JSON object. `render` reports invalid input through `diagnostics`.
 
 ```ts
+type OptionValue = string | number | boolean; // numbers and booleans become text
+
 interface Options {
   theme?: string; // overrides the theme: setting; a theme name or a .yu theme file (read with resolve)
   measure?: Measure; // text width function, see below
@@ -71,7 +73,10 @@ interface Options {
   resolve?: (path: string) => string | undefined; // reads import "..." targets
   file?: string; // path of this source; imports resolve against it
   kit?: string | string[]; // kit files (read with resolve) whose themes, settings, classes, variables and components every diagram shares
-  vars?: Record<string, string>; // global variables: { env: 'prod' } for $env; the file's own definitions win
+  vars?: Record<string, OptionValue>; // global variables: { env: 'prod' } for $env; the file's own definitions win
+  settings?: Record<string, OptionValue>; // settings every diagram starts with, as in a kit: { direction: 'right' }; the file's own win
+  classes?: Record<string, Record<string, OptionValue>>; // classes by name: { service: { fill: 'blue' } } for .service
+  themes?: Record<string, Record<string, OptionValue>>; // themes by name, as theme blocks: { brand: { base: 'midnight', accent: '#f97316' } }
   scheme?: 'light' | 'dark'; // draw one side of a theme pair; no theme then means paper or midnight
 }
 
@@ -313,7 +318,14 @@ yuhwa block in a Markdown string and returns the new Markdown plus the SVG
 files to write:
 
 ```ts
-const { markdown, files, diagnostics } = processMarkdown(text, { dark: true, file: mdPath, resolve });
+const { markdown, files, diagnostics } = processMarkdown(text, {
+  dark: true,
+  file: mdPath,
+  resolve,
+  settings: {
+    direction: 'right',
+  },
+});
 // f.path is relative to the Markdown file
 for (const f of files) writeFileSync(join(dirname(mdPath), f.path), f.svg);
 ```

@@ -312,12 +312,16 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
   };
 }
 
+/** what `<yuhwa-diagram>` takes from JavaScript through its `options` property */
+export type DiagramOptions = Pick<Options, 'vars' | 'settings' | 'classes' | 'themes'>;
+
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
 /**
  * <yuhwa-diagram [theme] [src] [zoom[=height]] [wheel]>source</yuhwa-diagram>;
  * fires `yuhwa:render` with the diagnostics. `zoom` makes it a pan and zoom
- * viewer, `wheel` lets the plain mouse wheel zoom it.
+ * viewer, `wheel` lets the plain mouse wheel zoom it. The `options`
+ * property takes variables, settings, classes and themes from JavaScript.
  */
 export class YuhwaDiagram extends Base {
   static observedAttributes: string[] = ['theme', 'src', 'kit', 'zoom', 'wheel', 'render'];
@@ -327,6 +331,16 @@ export class YuhwaDiagram extends Base {
   #file: string | undefined;
   #files: Record<string, string> = {};
   #kit: string | undefined;
+  #options: DiagramOptions = {};
+
+  /** variables, settings, classes and themes, as if from a kit */
+  get options(): DiagramOptions {
+    return this.#options;
+  }
+  set options(value: DiagramOptions) {
+    this.#options = value;
+    this.#draw();
+  }
 
   get source(): string {
     return this.#source ?? '';
@@ -410,6 +424,7 @@ export class YuhwaDiagram extends Base {
     try {
       const files = this.#files;
       const result = render(this.#source, {
+        ...this.#options,
         theme: this.getAttribute('theme') ?? undefined,
         file: this.#file,
         kit: this.#kit,

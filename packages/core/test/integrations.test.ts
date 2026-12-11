@@ -590,6 +590,34 @@ test('slidev: renders yuhwa fences, leaves other blocks to Slidev', async () => 
   assert.equal(setup().codeblocks.length, 1);
 });
 
+test('slidev: themes, vars and settings from the options', async () => {
+  const { yuhwaCodeblock } = await import('../src/integrations/slidev.ts');
+  const transform = yuhwaCodeblock({
+    theme: 'deck',
+    themes: {
+      deck: {
+        base: 'paper',
+        'node-fill': '#fde68a',
+      },
+    },
+    vars: {
+      name: 'Gateway',
+    },
+    settings: {
+      title: 'Deck',
+    },
+  });
+  const html = text(
+    transform({
+      info: 'yuhwa',
+      code: 'gw "$name"',
+    })!,
+  );
+  assert.match(html, /#fde68a/);
+  assert.match(html, /Gateway/);
+  assert.match(html, /alt="Deck"/);
+});
+
 test('slidev: file= and imports resolve against the slide file and join its watch list', async () => {
   const { yuhwaCodeblock } = await import('../src/integrations/slidev.ts');
   const { dir, page } = site();

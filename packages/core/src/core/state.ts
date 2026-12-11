@@ -10,6 +10,9 @@ import { THEME_KEYS, toneSlots, toneSlotCount } from './theme.ts';
 import type { Component, Diagram, NodeDecl, PanelDecl, Props, SourceRef } from './types.ts';
 import type { Tok } from './lex.ts';
 
+/** a setting, prop or theme key given from JavaScript; numbers and booleans become text */
+export type OptionValue = string | number | boolean;
+
 export interface ParseOptions {
   /**
    * Reads a file named by `import "..."`. Gets the resolved path (relative
@@ -26,14 +29,30 @@ export interface ParseOptions {
    */
   kit?: string | string[];
   /** variables every diagram sees, as if defined at the top: `{ brand: 'violet' }` for `$brand` */
-  vars?: Record<string, string>;
+  vars?: Record<string, OptionValue>;
+  /**
+   * Settings every diagram starts with, as if set in a kit:
+   * `{ direction: 'right', spacing: 'loose' }`. The diagram's own settings win.
+   */
+  settings?: Record<string, OptionValue>;
+  /**
+   * Classes every diagram can use, as if defined in a kit: props by class
+   * name, `{ service: { fill: 'blue', shape: 'rounded' } }` for `.service`.
+   */
+  classes?: Record<string, Record<string, OptionValue>>;
+  /**
+   * Themes every diagram can pick, as if defined in a kit: the keys of a
+   * `theme` block by theme name, `base` for the theme it extends.
+   * `{ brand: { base: 'midnight', accent: '#f97316' } }`
+   */
+  themes?: Record<string, Record<string, OptionValue>>;
   /**
    * A theme file (`.yu`, resolved like imports) whose theme the diagram
    * uses instead of its `theme:` setting: the one the file's `theme:` picks,
    * else the last it defines.
    */
   themeFile?: string;
-  /** @internal what `kit` and `vars` give, read once and handed to every imported file */
+  /** @internal what `kit`, `vars`, `settings`, `classes` and `themes` give, read once and handed to every imported file */
   globals?: Diagram;
   /** @internal files on the current import chain, for cycle detection */
   chain?: string[];

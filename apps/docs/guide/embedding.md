@@ -44,6 +44,9 @@ The same script defines `<yuhwa-diagram>`:
   re-renders the diagram.
 - `kit="yuhwa.kit.yu"` fetches a [kit](./themes#one-kit-for-every-diagram),
   with its imports, and renders the diagram with it.
+- The `options` property takes `vars`, `settings`, `classes` and `themes`
+  from JavaScript, as the [docs integrations](./integrations#options) do.
+  Setting it re-renders the diagram.
 - Each render fires a `yuhwa:render` event. Its `detail` holds the
   diagnostics and the detected format.
 - The diagram renders into light DOM, so page CSS can size it.
@@ -58,6 +61,25 @@ The same script defines `<yuhwa-diagram>`:
 <yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>
 <pre class="yuhwa" data-render="png">a -> b</pre>
 ```
+
+```js
+const diagram = document.querySelector('yuhwa-diagram');
+diagram.options = {
+  themes: {
+    brand: {
+      base: 'paper',
+      accent: '#f97316',
+    },
+  },
+  settings: {
+    direction: 'right',
+  },
+};
+diagram.setAttribute('theme', 'brand');
+```
+
+`Yuhwa.run(root, options)` and `Yuhwa.render(source, options)` take the same
+keys.
 
 ### Imports
 

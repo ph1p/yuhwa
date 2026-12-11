@@ -590,7 +590,33 @@ A panel can use a custom theme too: `chart sales [theme: brand] { … }`.
 
 ### From JavaScript
 
-To use a theme in every diagram without defining it in each file, register it
+`render()` and every [docs integration](./integrations#options) take a
+`themes` option: theme keys by theme name, as in a `theme` block, with `base`
+for the theme it extends. The diagrams then pick them with `theme:` like any
+other theme:
+
+```ts
+render(source, {
+  themes: {
+    brand: {
+      base: 'paper',
+      accent: '#f97316',
+      'edge-color': '#f97316',
+    },
+    'brand-night': {
+      base: 'brand',
+      background: '#0b1020',
+    },
+  },
+  theme: 'brand, brand-night',
+});
+```
+
+They work like themes from a [kit](#one-kit-for-every-diagram). A theme the
+diagram defines itself wins. The `settings`, `classes` and `vars` options
+cover the rest of a kit, see [Options](./integrations#options).
+
+To make a theme known to every render in the process instead, register it
 as a [plugin](./plugins#writing-a-plugin). `createTheme` builds a theme from
 the same keys:
 
@@ -599,7 +625,13 @@ import { use, createTheme } from 'yuhwa';
 
 use({
   name: 'brand-theme',
-  themes: [createTheme('brand', { base: 'midnight', accent: '#f97316', 'edge-color': '#f97316' })],
+  themes: [
+    createTheme('brand', {
+      base: 'midnight',
+      accent: '#f97316',
+      'edge-color': '#f97316',
+    }),
+  ],
 });
 ```
 
@@ -607,10 +639,21 @@ use({
 argument is the theme's [dark side](#dark-mode):
 
 ```ts
-const night = createTheme('night', { base: 'midnight', accent: '#8b5cf6' });
+const night = createTheme('night', {
+  base: 'midnight',
+  accent: '#8b5cf6',
+});
+const brand = createTheme(
+  'brand',
+  {
+    accent: 'violet',
+  },
+  undefined,
+  night,
+);
 use({
   name: 'brand-theme',
-  themes: [night, createTheme('brand', { accent: 'violet' }, undefined, night)],
+  themes: [night, brand],
 });
 ```
 

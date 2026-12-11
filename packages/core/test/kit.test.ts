@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   render,
+  renderSides,
   use,
   unuse,
   createTheme,
@@ -412,4 +413,77 @@ test('docs integrations find the nearest kit, and kit: false turns it off', asyn
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe('kit from options: settings, classes and themes as JavaScript objects', () => {
+  const themes = {
+    brand: {
+      base: 'paper',
+      accent: '#f97316',
+      'edge-color': '#f97316',
+    },
+    'brand-night': {
+      base: 'brand',
+      background: '#0b1020',
+    },
+  };
+
+  test('themes are picked like kit themes', () => {
+    const own = render('theme: brand\na -> b', { themes });
+    assert.deepEqual(own.diagnostics, []);
+    assert.match(own.svg, /#f97316/);
+    const pair = renderSides('a -> b', {
+      themes,
+      theme: 'brand, brand-night',
+    });
+    assert.match(pair.dark!.svg, /#0b1020/);
+    assert.match(render('theme: nope\na -> b', { themes }).diagnostics[0].message, /brand-night/);
+  });
+
+  test("the diagram's own theme of that name wins", () => {
+    const local = render('theme brand extends paper [accent: #22c55e]\ntheme: brand\na -> b', { themes });
+    assert.doesNotMatch(local.svg, /#f97316/);
+  });
+
+  test('settings and classes apply without a kit file', () => {
+    const result = render('a.service -> b', {
+      settings: {
+        direction: 'down',
+        title: 'From JS',
+      },
+      classes: {
+        service: {
+          fill: '#fde68a',
+        },
+      },
+    });
+    assert.deepEqual(result.diagnostics, []);
+    assert.equal(result.diagram.settings.direction, 'down');
+    assert.match(result.svg, /From JS/);
+    assert.match(result.svg, /#fde68a/);
+  });
+
+  test("the diagram's own settings win, unknown ones warn", () => {
+    const result = render('direction: right\na -> b', {
+      settings: {
+        direction: 'down',
+        titel: 'Typo',
+      },
+    });
+    assert.equal(result.diagram.settings.direction, 'right');
+    assert.match(result.diagnostics[0].message, /unknown setting "titel"/);
+  });
+
+  test('numbers and booleans become text', () => {
+    const result = render('theme: round\na -> b', {
+      themes: {
+        round: {
+          base: 'paper',
+          radius: 12,
+          shadow: false,
+        },
+      },
+    });
+    assert.deepEqual(result.diagnostics, []);
+  });
 });

@@ -4,7 +4,9 @@
  *   // setup/transformers.ts
  *   import { defineTransformersSetup } from '@slidev/types';
  *   import { yuhwaCodeblock } from 'yuhwa/slidev';
- *   export default defineTransformersSetup(() => ({ codeblocks: [yuhwaCodeblock()] }));
+ *   export default defineTransformersSetup(() => ({
+ *     codeblocks: [yuhwaCodeblock()],
+ *   }));
  *
  *   // styles/index.ts
  *   import 'yuhwa/style.css';

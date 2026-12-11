@@ -48,6 +48,12 @@ export interface MdOptions {
   kit?: Options['kit'];
   /** variables every block sees, see Options.vars */
   vars?: Options['vars'];
+  /** settings every block starts with, see Options.settings */
+  settings?: Options['settings'];
+  /** classes every block can use, see Options.classes */
+  classes?: Options['classes'];
+  /** themes every block can pick, see Options.themes */
+  themes?: Options['themes'];
   /**
    * Link each image to this URL, such as a page that pans and zooms the
    * diagram (`yuhwa md --view`). Gets the block's source.
@@ -201,7 +207,15 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
   const diagnostics: MdResult['diagnostics'] = [];
   // edit bottom-up so line numbers stay valid
   for (const block of [...blocks].reverse()) {
-    const io = { resolve: opts.resolve, file: opts.file, kit: opts.kit, vars: opts.vars };
+    const io = {
+      resolve: opts.resolve,
+      file: opts.file,
+      kit: opts.kit,
+      vars: opts.vars,
+      settings: opts.settings,
+      classes: opts.classes,
+      themes: opts.themes,
+    };
     // each image draws one side: a block without a theme draws paper
     const sides = renderSides(block.source, io);
     const { light } = sides;

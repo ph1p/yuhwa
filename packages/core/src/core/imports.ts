@@ -5,8 +5,9 @@ import { table } from './guard.ts';
 import { readImportList, narrow, mergeDiagram } from './merge.ts';
 import { isYuhwaPath, joinPath } from './path.ts';
 import { PANELS } from './registry.ts';
-import { KNOWN_SETTINGS } from './settings.ts';
-import { emptyDiagram, type Parser } from './state.ts';
+import { didYouMean } from './lint.ts';
+import { KNOWN_SETTINGS, SETTING_NAMES } from './settings.ts';
+import { emptyDiagram, type OptionValue, type Parser } from './state.ts';
 
 /** how `loadFile` reports and tracks a file */
 interface LoadOptions {
@@ -179,15 +180,21 @@ function tryResolve(resolve: Resolve, path: string): unknown {
  * are replayed rather than read again.
  */
 export function loadGlobals(parser: Parser): Diagram | undefined {
-  const { kit, vars, resolve, file } = parser.opts;
+  const { kit, vars, settings, classes, themes, resolve, file } = parser.opts;
   const kits = (typeof kit === 'string' ? [kit] : (kit ?? [])).filter(Boolean);
-  if (!kits.length && !vars) {
+  if (!kits.length && !vars && !settings && !classes && !themes) {
     return undefined;
   }
   if (!resolve) {
     return readGlobals(parser, kits);
   }
-  const key = JSON.stringify([kits.map((rel) => [rel, joinPath(file, rel)]), vars ?? null]);
+  const key = JSON.stringify([
+    kits.map((rel) => [rel, joinPath(file, rel)]),
+    vars ?? null,
+    settings ?? null,
+    classes ?? null,
+    themes ?? null,
+  ]);
   let byKey = kitReads.get(resolve);
   if (!byKey) {
     kitReads.set(resolve, (byKey = new Map()));
@@ -211,9 +218,9 @@ export function loadGlobals(parser: Parser): Diagram | undefined {
 }
 
 function readGlobals(parser: Parser, kits: string[]) {
-  const { vars } = parser.opts;
+  const { vars, settings, classes, themes } = parser.opts;
   const globals = emptyDiagram();
-  globals.vars = table({ ...vars });
+  globals.vars = table(asText(vars ?? {}));
   globals.defs = table({});
   globals.themes = table({});
   for (const rel of kits) {
@@ -243,7 +250,26 @@ function readGlobals(parser: Parser, kits: string[]) {
     Object.assign(globals.settings, sub.settings);
     (globals.imports ??= []).push(path, ...(sub.imports ?? []));
   }
+  // the caller's settings, classes and themes win over the kit's
+  for (const [key, value] of Object.entries(settings ?? {})) {
+    if (KNOWN_SETTINGS.has(key)) {
+      globals.settings[key] = String(value);
+    } else {
+      parser.warn(0, `settings option: unknown setting "${key}"${didYouMean(key, SETTING_NAMES)}`);
+    }
+  }
+  for (const [className, props] of Object.entries(classes ?? {})) {
+    globals.classes[className] = { ...globals.classes[className], ...asText(props) };
+  }
+  for (const [name, keys] of Object.entries(themes ?? {})) {
+    globals.themes[name] = asText(keys);
+  }
   return globals;
+}
+
+/** props from JavaScript as the text a `.yu` file would hold */
+function asText(props: Record<string, OptionValue>): Record<string, string> {
+  return Object.fromEntries(Object.entries(props).map(([key, value]) => [key, String(value)]));
 }
 
 /**

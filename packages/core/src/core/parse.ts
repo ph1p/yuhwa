@@ -20,7 +20,7 @@ import { type ParseOptions, type Parser, THEME_KEY_NAMES, declIndent, emptyDiagr
 import { isThemeColorLine } from './theme.ts';
 
 // the parser's public surface keeps its old home
-export { type ParseOptions } from './state.ts';
+export { type OptionValue, type ParseOptions } from './state.ts';
 export { KNOWN_SETTINGS, SETTING_HELP, SETTING_VALUES, STATEMENT_KEYWORDS } from './settings.ts';
 export { PANELS, STATEMENTS } from './registry.ts';
 export { isYuhwaPath, joinPath, KIT_FILE, nearestKit } from './path.ts';
