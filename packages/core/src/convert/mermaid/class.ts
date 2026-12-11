@@ -85,12 +85,12 @@ function newState(lines: Line[], ctx: Ctx): DiagramState {
 }
 
 /** Runs the first matching statement reader on every line. */
-function readStatements<S extends DiagramState>(state: S, statements: Statement<S>[]): void {
+function readStatements<S extends DiagramState>(state: S, statements: Statement<S>[]) {
   readLines(state, state.ctx, ({ text, line }) => statements.some((read) => read(text, state, line)));
 }
 
 /** Calls `onLine` for each line up to the closing `}`, leaving the index on it. */
-function readBlock(state: DiagramState, onLine: (line: Line) => void): void {
+function readBlock(state: DiagramState, onLine: (line: Line) => void) {
   while (++state.index < state.lines.length && state.lines[state.index].text !== '}') {
     onLine(state.lines[state.index]);
   }
@@ -116,7 +116,7 @@ const readDirection: Statement<DiagramState> = (text, state) => {
 
 // ---------------------------------------------------------------- output
 
-function cardHeader(card: Card): string[] {
+function cardHeader(card: Card) {
   const head = [card.id];
   if (card.label !== undefined && card.label !== card.id) {
     head.push(q(card.label));
@@ -141,7 +141,7 @@ function cardHeader(card: Card): string[] {
 }
 
 /** table rows for an entity, else attributes and methods split by a rule */
-function cardBody(card: Card): string[] {
+function cardBody(card: Card) {
   if (card.rows.length) {
     return card.rows;
   }
@@ -149,7 +149,7 @@ function cardBody(card: Card): string[] {
   return [...card.attrs, ...rule, ...card.methods];
 }
 
-function cardLines(card: Card, pad: string): string[] {
+function cardLines(card: Card, pad: string) {
   const head = cardHeader(card);
   const body = cardBody(card);
   if (!body.length) {
@@ -161,17 +161,17 @@ function cardLines(card: Card, pad: string): string[] {
   return [`${pad}${head.join(' ')} {`, ...body.map((row) => `${pad}  ${row}`), `${pad}}`];
 }
 
-function relLine(rel: Rel): string {
-  const label = rel.label ? edgeLabel(rel.label) : '';
+function relLine(relation: Rel) {
+  const label = relation.label ? edgeLabel(relation.label) : '';
   // Mermaid's `..` is a dotted line without heads; in yuhwa `..` is a range
-  const dotted = rel.arrow === '..';
-  const allProps = dotted ? ['dotted', ...rel.props] : rel.props;
+  const dotted = relation.arrow === '..';
+  const allProps = dotted ? ['dotted', ...relation.props] : relation.props;
   const props = allProps.length ? `[${allProps.join(', ')}]` : '';
   const tail = [label, props].filter(Boolean).join(' ');
-  return `${rel.from} ${dotted ? '--' : rel.arrow} ${rel.to}${tail ? ': ' + tail : ''}`;
+  return `${relation.from} ${dotted ? '--' : relation.arrow} ${relation.to}${tail ? ': ' + tail : ''}`;
 }
 
-function emit(state: DiagramState, classDefs: string[], scopes: Scope[]): string[] {
+function emit(state: DiagramState, classDefs: string[], scopes: Scope[]) {
   const cardsOf = (scope: Scope, pad: string) => scope.items.flatMap((id) => cardLines(state.cards.get(id)!, pad));
   const out = cardsOf(state.root, '');
   for (const scope of scopes) {
@@ -212,9 +212,9 @@ const CSS_CLASS_RE = /^cssClass\s+"([^"]+)"\s+([\w-]+)$/;
 const INTERACTION_RE = /^(click|callback|link)\b/;
 const MEMBER_RE = /^([^\s:]+)\s*:\s*(.*)$/;
 
-const generic = (s: string) => s.replace(/~([^~]*)~/g, '<$1>');
-const bare = (s: string) => s.replace(/~[^~]*~/g, '');
-const stereotype = (s: string) => `«${s.trim()}»`;
+const generic = (text: string) => text.replace(/~([^~]*)~/g, '<$1>');
+const bare = (text: string) => text.replace(/~[^~]*~/g, '');
+const stereotype = (name: string) => `«${name.trim()}»`;
 
 interface ClassState extends DiagramState {
   scopes: Scope[];
@@ -225,7 +225,7 @@ interface ClassState extends DiagramState {
 }
 
 /** the card for a class name, created in the current namespace on first use */
-function classCard(state: ClassState, raw: string): Card {
+function classCard(state: ClassState, raw: string) {
   const id = toId(bare(raw));
   let card = state.cards.get(id);
   if (!card) {
@@ -240,7 +240,7 @@ function classCard(state: ClassState, raw: string): Card {
 }
 
 /** an attribute, a method (has parentheses) or a `<<stereotype>>` line */
-function addMember(card: Card, raw: string): void {
+function addMember(card: Card, raw: string) {
   const text = generic(raw.trim());
   if (!text) {
     return;
@@ -253,7 +253,7 @@ function addMember(card: Card, raw: string): void {
   }
 }
 
-function addNote(state: ClassState, label: string): string {
+function addNote(state: ClassState, label: string) {
   const id = `note${++state.notes}`;
   state.cards.set(id, { ...newCard(id), label: cleanLabel(label), note: true });
   state.scope.items.push(id);
@@ -436,7 +436,7 @@ const ER_STYLE = /^(classDef|class|style)\b/;
 const ER_NAME = /^("[^"]*"|[\w-]+)$/;
 
 /** the card for an entity name, created on first use */
-function entity(state: DiagramState, raw: string): Card {
+function entity(state: DiagramState, raw: string) {
   const name = raw.replace(QUOTED_RE, '$1');
   const id = toId(name);
   let card = state.cards.get(id);
@@ -452,7 +452,7 @@ function entity(state: DiagramState, raw: string): Card {
 }
 
 /** `type name PK, FK "comment"` → a table row; `|` would split the cell, so it becomes `/` */
-function addAttribute(state: DiagramState, card: Card, line: Line): void {
+function addAttribute(state: DiagramState, card: Card, line: Line) {
   const match = line.text.match(ER_ATTR);
   if (!match) {
     state.ctx.warn(line.line, `could not read attribute "${line.text}"`);

@@ -15,8 +15,8 @@ import { type TitleState, readStatements } from './common.ts';
 const IR_RE = /\b(?:terminal|nonterminal|sequence|choice|optional|zeroOrMore|oneOrMore|special)\s*\(/;
 
 /** the text outside quoted strings and comments */
-const bare = (s: string): string =>
-  s
+const bare = (text: string) =>
+  text
     .replace(/"[^"]*"|'[^']*'/g, '""')
     .replace(/\/\*.*?\*\/|\(\*.*?\*\)/g, ' ')
     .replace(/(^|\s)#.*$/, '$1');
@@ -44,19 +44,19 @@ interface IrTok {
 
 function irTokens(src: string): IrTok[] {
   const out: IrTok[] = [];
-  const re = /\s+|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([\p{L}_][\p{L}\p{N}_-]*)|(.)/gu;
-  for (const m of src.matchAll(re)) {
-    if (m[1] !== undefined || m[2] !== undefined) {
-      out.push({ v: (m[1] ?? m[2]).replace(/\\(.)/g, '$1'), str: true });
-    } else if (m[3] ?? m[4]) {
-      out.push({ v: (m[3] ?? m[4])! });
+  const tokenRe = /\s+|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([\p{L}_][\p{L}\p{N}_-]*)|(.)/gu;
+  for (const match of src.matchAll(tokenRe)) {
+    if (match[1] !== undefined || match[2] !== undefined) {
+      out.push({ v: (match[1] ?? match[2]).replace(/\\(.)/g, '$1'), str: true });
+    } else if (match[3] ?? match[4]) {
+      out.push({ v: (match[3] ?? match[4])! });
     }
   }
   return out;
 }
 
 const LIST: Record<string, 'seq' | 'choice'> = { sequence: 'seq', choice: 'choice' };
-const ONE: Record<string, (e: Expr) => Expr> = {
+const ONE: Record<string, (item: Expr) => Expr> = {
   optional: (item) => ({ k: 'opt', item }),
   oneOrMore: (item) => ({ k: 'many', item, min: 1 }),
   zeroOrMore: (item) => ({ k: 'opt', item: { k: 'many', item, min: 1 } }),
@@ -65,89 +65,89 @@ const TEXT: Record<string, 'term' | 'nt' | 'special'> = { terminal: 'term', nont
 
 /** one statement `name = call ;` as an EBNF rule line, or undefined */
 function irRule(src: string, line: number, ctx: Ctx): string | undefined {
-  const toks = irTokens(src);
+  const tokens = irTokens(src);
   let i = 0;
-  const fail = (msg: string): undefined => {
-    ctx.warn(line, `railroad: ${msg}`);
+  const fail = (message: string) => {
+    ctx.warn(line, `railroad: ${message}`);
     return undefined;
   };
   const expr = (): Expr | undefined => {
-    const t = toks[i++];
-    if (!t) {
+    const token = tokens[i++];
+    if (!token) {
       return fail('the rule ends early');
     }
-    if (t.str) {
-      return { k: 'term', text: t.v };
+    if (token.str) {
+      return { k: 'term', text: token.v };
     }
-    if (toks[i]?.v !== '(') {
+    if (tokens[i]?.v !== '(') {
       // a bare name reads as a reference to that rule
-      return /^[\p{L}_]/u.test(t.v) ? { k: 'nt', text: t.v } : fail(`unexpected "${t.v}"`);
+      return /^[\p{L}_]/u.test(token.v) ? { k: 'nt', text: token.v } : fail(`unexpected "${token.v}"`);
     }
     i++;
     const args: Expr[] = [];
-    while (i < toks.length && toks[i].v !== ')') {
-      if (toks[i].v === ',') {
+    while (i < tokens.length && tokens[i].v !== ')') {
+      if (tokens[i].v === ',') {
         i++;
         continue;
       }
-      if (TEXT[t.v] && toks[i].str) {
-        args.push({ k: 'term', text: toks[i++].v });
+      if (TEXT[token.v] && tokens[i].str) {
+        args.push({ k: 'term', text: tokens[i++].v });
         continue;
       }
-      const a = expr();
-      if (!a) {
+      const arg = expr();
+      if (!arg) {
         return undefined;
       }
-      args.push(a);
+      args.push(arg);
     }
     i++;
-    if (TEXT[t.v]) {
+    if (TEXT[token.v]) {
       const text = args[0]?.k === 'term' || args[0]?.k === 'nt' ? args[0].text : '';
-      return { k: TEXT[t.v], text };
+      return { k: TEXT[token.v], text };
     }
-    if (LIST[t.v]) {
-      return args.length === 1 ? args[0] : { k: LIST[t.v], items: args };
+    if (LIST[token.v]) {
+      return args.length === 1 ? args[0] : { k: LIST[token.v], items: args };
     }
-    if (ONE[t.v]) {
+    if (ONE[token.v]) {
       const item: Expr = args.length === 1 ? args[0] : { k: 'seq', items: args };
-      return ONE[t.v](item);
+      return ONE[token.v](item);
     }
-    return fail(`unknown constructor "${t.v}"`);
+    return fail(`unknown constructor "${token.v}"`);
   };
-  const name = toks[i++];
-  if (!name || name.str || toks[i++]?.v !== '=') {
+  const name = tokens[i++];
+  if (!name || name.str || tokens[i++]?.v !== '=') {
     return fail(`could not read "${src.trim().slice(0, 40)}"`);
   }
-  const e = expr();
-  return e && `${name.v} = ${toEbnf(e)} ;`;
+  const tree = expr();
+  return tree && `${name.v} = ${toEbnf(tree)} ;`;
 }
 
 /** statements end at a `;` outside strings; they may span lines */
 function irRules(lines: Line[], ctx: Ctx): string[] {
   const out: string[] = [];
-  let buf = '';
+  let pending = '';
   let start = 0;
-  for (const l of lines) {
-    if (!buf) {
-      start = l.line;
+  for (const statement of lines) {
+    if (!pending) {
+      start = statement.line;
     }
-    for (const part of l.text.split(/(;)(?=(?:[^"]*"[^"]*")*[^"]*$)/)) {
+    for (const part of statement.text.split(/(;)(?=(?:[^"]*"[^"]*")*[^"]*$)/)) {
       if (part === ';') {
-        const r = buf.trim() && irRule(buf, start, ctx);
-        if (r) {
-          out.push(r);
+        const rule = pending.trim() && irRule(pending, start, ctx);
+        if (rule) {
+          out.push(rule);
         }
-        buf = '';
-        start = l.line;
+        pending = '';
+        start = statement.line;
       } else {
-        buf += part + ' ';
+        pending += part + ' ';
       }
     }
   }
-  if (buf.trim()) {
-    const r = irRule(buf, start, ctx);
-    if (r) {
-      out.push(r);
+  if (pending.trim()) {
+    const rule = irRule(pending, start, ctx);
+    if (rule) {
+      out.push(rule);
     }
   }
   return out;
@@ -156,17 +156,17 @@ function irRules(lines: Line[], ctx: Ctx): string[] {
 export const railroad: Converter = (lines, ctx) => {
   const state: TitleState = {};
   const rules: Line[] = [];
-  readStatements(lines, ctx, state, (l) => {
-    if (/^(?:config|style|classDef)\b/.test(l.text)) {
-      ctx.warnOnce('rr-style', l.line, 'railroad: styling statements are skipped');
+  readStatements(lines, ctx, state, (statement) => {
+    if (/^(?:config|style|classDef)\b/.test(statement.text)) {
+      ctx.warnOnce('rr-style', statement.line, 'railroad: styling statements are skipped');
       return true;
     }
-    rules.push(l);
+    rules.push(statement);
     return true;
   });
   const title = state.title ?? ctx.title;
   const named = ctx.type?.match(/^railroad-(ebnf|abnf|peg)(?:-beta)?$/)?.[1] as 'ebnf' | 'abnf' | 'peg' | undefined;
-  const notation = named ?? notationOf(rules.map((l) => l.text));
+  const notation = named ?? notationOf(rules.map((rule) => rule.text));
   let body: string[];
   if (notation === 'ir') {
     body = irRules(rules, ctx);
@@ -174,11 +174,11 @@ export const railroad: Converter = (lines, ctx) => {
     // keep the author's line breaks, one indent level in; a lone `}` would
     // end the panel, so it joins the line before
     body = [];
-    for (const l of rules) {
-      if (l.text === '}' && body.length) {
-        body[body.length - 1] += ' ' + l.text;
+    for (const rule of rules) {
+      if (rule.text === '}' && body.length) {
+        body[body.length - 1] += ' ' + rule.text;
       } else {
-        body.push(l.text);
+        body.push(rule.text);
       }
     }
   }

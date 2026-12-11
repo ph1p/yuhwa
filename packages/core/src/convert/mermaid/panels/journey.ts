@@ -13,8 +13,8 @@ const TASK_RE = /^(.+?)\s*:\s*(-?\d+(?:\.\d+)?)\s*(?::\s*(.*))?$/;
 export const journey: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const body: string[] = [];
-  readStatements(lines, ctx, state, (l) => {
-    const section = l.text.match(SECTION_RE);
+  readStatements(lines, ctx, state, (statement) => {
+    const section = statement.text.match(SECTION_RE);
     if (section) {
       const name = oneLine(section[1]);
       if (name) {
@@ -22,18 +22,18 @@ export const journey: Converter = (lines, ctx) => {
       }
       return true;
     }
-    const m = l.text.match(TASK_RE);
-    if (!m) {
+    const match = statement.text.match(TASK_RE);
+    if (!match) {
       return false;
     }
-    const [, task, raw, who] = m;
+    const [, task, raw, who] = match;
     const score = clampScore(Number(raw));
     if (score !== Number(raw)) {
-      ctx.warn(l.line, `score ${raw} of "${oneLine(task)}" was clamped to ${score}`);
+      ctx.warn(statement.line, `score ${raw} of "${oneLine(task)}" was clamped to ${score}`);
     }
     const actors = (who ?? '')
       .split(',')
-      .map((a) => oneLine(a))
+      .map((actor) => oneLine(actor))
       .filter(Boolean);
     body.push(taskLine('', labelToken(oneLine(task)), undefined, score, actors));
     return true;

@@ -21,30 +21,30 @@ export const treeView: Converter = (lines, ctx) => {
   const body: string[] = [];
   // columns of the open ancestors of the current line
   const ancestors = indentTree();
-  for (const l of lines) {
-    if (common(l, ctx)) {
+  for (const statement of lines) {
+    if (common(statement, ctx)) {
       continue;
     }
-    const prefix = l.text.match(PREFIX_RE)![0];
-    const col = l.indent + prefix.length;
-    let rest = l.text.slice(prefix.length);
+    const prefix = statement.text.match(PREFIX_RE)![0];
+    const column = statement.indent + prefix.length;
+    let rest = statement.text.slice(prefix.length);
     if (!rest) {
       continue;
     }
-    const depth = ancestors.enter(col);
+    const depth = ancestors.enter(column);
 
     const props: string[] = [];
     let note = '';
-    const nm = rest.match(NOTE_RE);
-    if (nm) {
-      note = nm[1].trim();
-      rest = rest.slice(0, nm.index);
+    const noteMatch = rest.match(NOTE_RE);
+    if (noteMatch) {
+      note = noteMatch[1].trim();
+      rest = rest.slice(0, noteMatch.index);
     }
     rest = rest.replace(CLASS_RE, (_, cls: string) => {
       if (cls === 'highlight') {
         props.push('highlight');
       } else {
-        ctx.warnOnce(`class:${cls}`, l.line, `treeView class :::${cls} is skipped`);
+        ctx.warnOnce(`class:${cls}`, statement.line, `treeView class :::${cls} is skipped`);
       }
       return '';
     });
@@ -53,7 +53,11 @@ export const treeView: Converter = (lines, ctx) => {
       if (name === 'folder' || name === 'file') {
         props.push(name);
       } else if (name !== 'none') {
-        ctx.warnOnce(`icon:${name}`, l.line, `treeView icon ${name} is skipped; yuhwa picks icons from the file name`);
+        ctx.warnOnce(
+          `icon:${name}`,
+          statement.line,
+          `treeView icon ${name} is skipped; yuhwa picks icons from the file name`,
+        );
       }
       return '';
     });

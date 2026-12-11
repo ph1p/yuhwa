@@ -52,32 +52,32 @@ const ELEMENT_RE = /^(Person|System|Container|Component|Node|Deployment_Node)(Db
 const REL_RE = /^(Rel|BiRel|RelIndex|Rel_Back|Rel_(U|Up|D|Down|L|Left|R|Right))$/;
 
 /** `a, "b, c", $tags="x"` → positional and named arguments */
-export function c4Args(s: string): { pos: string[]; named: Map<string, string> } {
+export function c4Args(argText: string): { pos: string[]; named: Map<string, string> } {
   const pos: string[] = [];
   const named = new Map<string, string>();
-  let cur = '';
+  let current = '';
   let quote = false;
   const push = () => {
-    const part = cur.trim();
-    cur = '';
-    const kv = part.match(/^\$(\w+)\s*=\s*(.*)$/s);
-    if (kv) {
-      named.set(kv[1], cleanLabel(kv[2]));
+    const part = current.trim();
+    current = '';
+    const keyValue = part.match(/^\$(\w+)\s*=\s*(.*)$/s);
+    if (keyValue) {
+      named.set(keyValue[1], cleanLabel(keyValue[2]));
     } else {
       pos.push(cleanLabel(part));
     }
   };
-  for (const c of s) {
-    if (c === '"') {
+  for (const char of argText) {
+    if (char === '"') {
       quote = !quote;
-      cur += c;
-    } else if (c === ',' && !quote) {
+      current += char;
+    } else if (char === ',' && !quote) {
       push();
     } else {
-      cur += c;
+      current += char;
     }
   }
-  if (cur.trim() || pos.length) {
+  if (current.trim() || pos.length) {
     push();
   }
   return { pos, named };
@@ -90,53 +90,53 @@ export function c4Args(s: string): { pos: string[]; named: Map<string, string> }
 const convertC4 =
   (always: boolean): Converter =>
   (lines, ctx) => {
-    const g = new Graph();
+    const graph = new Graph();
     // Mermaid draws C4 in rows, top to bottom
-    g.settings.push('direction: down');
-    const dynamic = always || lines.some((l) => /^RelIndex\s*\(/.test(l.text));
+    graph.settings.push('direction: down');
+    const dynamic = always || lines.some((line) => /^RelIndex\s*\(/.test(line.text));
     if (ctx.title) {
-      g.settings.unshift(`title: ${q(ctx.title)}`);
+      graph.settings.unshift(`title: ${q(ctx.title)}`);
     }
     const stack: string[] = [];
     let step = 0;
 
-    const read = (l: Line): boolean => {
-      if (l.text === '}') {
+    const read = (line: Line) => {
+      if (line.text === '}') {
         if (!stack.length) {
-          ctx.warn(l.line, 'unmatched "}" was skipped');
+          ctx.warn(line.line, 'unmatched "}" was skipped');
         }
         stack.pop();
         return true;
       }
-      const title = titleOf(l.text);
+      const title = titleOf(line.text);
       if (title !== undefined) {
-        g.settings.unshift(`title: ${q(title)}`);
+        graph.settings.unshift(`title: ${q(title)}`);
         return true;
       }
-      const call = l.text.match(CALL_RE);
+      const call = line.text.match(CALL_RE);
       if (!call) {
         return false;
       }
       const [, macro, argText, open] = call;
       const { pos, named } = c4Args(argText);
       const parent = stack.at(-1);
-      dropped(named, l, ctx);
+      dropped(named, line, ctx);
 
       const element = macro.match(ELEMENT_RE);
       if (element && (!open || element[1] === 'Deployment_Node' || element[1] === 'Node')) {
         if (open) {
-          return boundary(macro, pos, 'Node', parent, l);
+          return boundary(macro, pos, 'Node', parent, line);
         }
         const [, base, variant, ext] = element;
         const kind = KINDS[base];
         const [alias, label = alias] = pos;
         if (!alias) {
-          ctx.warn(l.line, `${macro} needs an alias`);
+          ctx.warn(line.line, `${macro} needs an alias`);
           return true;
         }
         const tech = kind.tech ? pos[2] : undefined;
         const descr = kind.tech ? pos[3] : pos[2];
-        const node = g.node(alias, parent);
+        const node = graph.node(alias, parent);
         node.label = label;
         node.classes.push(kind.cls);
         for (const [on, cls] of [
@@ -155,21 +155,21 @@ const convertC4 =
       }
       if (macro in BOUNDARIES || macro.endsWith('_Boundary')) {
         if (!open) {
-          ctx.warn(l.line, `${macro} without "{" was read as an empty boundary`);
+          ctx.warn(line.line, `${macro} without "{" was read as an empty boundary`);
         }
-        boundary(macro, pos, BOUNDARIES[macro] ?? macro.replace(/_Boundary$/, ''), parent, l);
+        boundary(macro, pos, BOUNDARIES[macro] ?? macro.replace(/_Boundary$/, ''), parent, line);
         if (!open) {
           stack.pop();
         }
         return true;
       }
-      const rel = macro.match(REL_RE);
-      if (rel) {
+      const relation = macro.match(REL_RE);
+      if (relation) {
         const args = macro === 'RelIndex' ? pos.slice(1) : pos;
         let [from, to] = args;
         const [, , label, tech] = args;
         if (!from || !to) {
-          ctx.warn(l.line, `${macro} needs two elements`);
+          ctx.warn(line.line, `${macro} needs two elements`);
           return true;
         }
         if (macro === 'Rel_Back') {
@@ -179,12 +179,12 @@ const convertC4 =
         if (tech) {
           props.push(`caption: ${q(`[${tech}]`)}`);
         }
-        const sides = rel[2] ? REL_SIDES[rel[2]] : undefined;
+        const sides = relation[2] ? REL_SIDES[relation[2]] : undefined;
         if (sides) {
           props.push(`exit: ${sides[0]}`, `enter: ${sides[1]}`);
         }
         if (args[4]) {
-          ctx.warnOnce('rel-descr', l.line, 'relationship descriptions are skipped');
+          ctx.warnOnce('rel-descr', line.line, 'relationship descriptions are skipped');
         }
         let text = label;
         if (dynamic) {
@@ -192,13 +192,19 @@ const convertC4 =
           const index = macro === 'RelIndex' && pos[0] ? pos[0] : String(step);
           text = text ? `${index}: ${text}` : index;
         }
-        g.edge(ref(g, from, l, ctx), ref(g, to, l, ctx), macro === 'BiRel' ? '<->' : '->', text, props);
+        graph.edge(
+          ref(graph, from, line, ctx),
+          ref(graph, to, line, ctx),
+          macro === 'BiRel' ? '<->' : '->',
+          text,
+          props,
+        );
         return true;
       }
       if (macro === 'UpdateElementStyle') {
-        const target = g.nodes.get(g.id(pos[0] ?? ''));
+        const target = graph.nodes.get(graph.id(pos[0] ?? ''));
         if (!target) {
-          ctx.warn(l.line, `UpdateElementStyle for unknown "${pos[0]}" was skipped`);
+          ctx.warn(line.line, `UpdateElementStyle for unknown "${pos[0]}" was skipped`);
           return true;
         }
         for (const [key, prop] of [
@@ -208,34 +214,34 @@ const convertC4 =
         ]) {
           const value = named.get(key);
           if (value) {
-            const v = /^[\w#]+$/.test(value) ? value : q(value);
-            target.props.push(`${prop}: ${v}`);
+            const styleValue = /^[\w#]+$/.test(value) ? value : q(value);
+            target.props.push(`${prop}: ${styleValue}`);
             if (prop === 'text-color') {
-              target.props.push(`sub-color: ${v}`);
+              target.props.push(`sub-color: ${styleValue}`);
             }
           }
         }
         return true;
       }
       if (/^(UpdateRelStyle|UpdateLayoutConfig|UpdateBoundaryStyle|Lay_\w+|AddElementTag|AddRelTag)$/.test(macro)) {
-        ctx.warnOnce(`c4:${macro}`, l.line, `${macro} has no equivalent and was skipped`);
+        ctx.warnOnce(`c4:${macro}`, line.line, `${macro} has no equivalent and was skipped`);
         return true;
       }
       return false;
     };
 
-    const boundary = (macro: string, pos: string[], type: string, parent: string | undefined, l: Line): boolean => {
+    const boundary = (macro: string, pos: string[], type: string, parent: string | undefined, line: Line) => {
       const [alias, label = alias] = pos;
       if (!alias) {
-        ctx.warn(l.line, `${macro} needs an alias`);
+        ctx.warn(line.line, `${macro} needs an alias`);
         return true;
       }
-      const grp = g.group(alias, parent);
+      const group = graph.group(alias, parent);
       // Deployment_Node(alias, label, type, descr); Boundary(alias, label, type)
       const kind = pos[2] || type;
-      grp.label = kind ? `${label} [${kind}]` : label;
-      grp.classes.push('c4-boundary');
-      stack.push(grp.id);
+      group.label = kind ? `${label} [${kind}]` : label;
+      group.classes.push('c4-boundary');
+      stack.push(group.id);
       return true;
     };
 
@@ -243,25 +249,25 @@ const convertC4 =
     if (stack.length) {
       ctx.warn(lines.at(-1)?.line ?? 1, 'a boundary was not closed with "}"');
     }
-    return g.emit(CLASSES, 'after');
+    return graph.emit(CLASSES, 'after');
   };
 
 export const c4: Converter = convertC4(false);
 export const c4Dynamic: Converter = convertC4(true);
 
 /** the yuhwa id of an element a relationship names; undeclared ones are added */
-function ref(g: Graph, raw: string, l: Line, ctx: Ctx): string {
-  if (!g.has(raw)) {
-    ctx.warn(l.line, `"${raw}" is not declared; it was added as a plain node`);
-    g.node(raw).label = raw;
+function ref(graph: Graph, raw: string, line: Line, ctx: Ctx) {
+  if (!graph.has(raw)) {
+    ctx.warn(line.line, `"${raw}" is not declared; it was added as a plain node`);
+    graph.node(raw).label = raw;
   }
-  return g.id(raw);
+  return graph.id(raw);
 }
 
-function dropped(named: Map<string, string>, l: Line, ctx: Ctx): void {
+function dropped(named: Map<string, string>, line: Line, ctx: Ctx) {
   for (const key of named.keys()) {
     if (['sprite', 'tags', 'link', 'techn', 'descr', 'legendText', 'legendSprite'].includes(key)) {
-      ctx.warnOnce(`c4-arg:${key}`, l.line, `C4 $${key} has no equivalent and was skipped`);
+      ctx.warnOnce(`c4-arg:${key}`, line.line, `C4 $${key} has no equivalent and was skipped`);
     }
   }
 }

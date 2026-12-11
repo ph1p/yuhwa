@@ -26,24 +26,24 @@ export interface Ctx {
 export type Converter = (lines: Line[], ctx: Ctx) => string[];
 
 /** a quoted yuhwa string */
-export const q = (s: string): string => JSON.stringify(s);
+export const q = (text: string): string => JSON.stringify(text);
 
 /**
- * `s` bare, or in double quotes when `special` matches it. `"` and `\` inside
+ * `text` bare, or in double quotes when `special` matches it. `"` and `\` inside
  * the quotes are escaped; the lexer's and the panels' unquote undo that.
  */
-export const quoteIf = (s: string, special: RegExp): string => (special.test(s) ? quote(s) : s);
+export const quoteIf = (text: string, special: RegExp): string => (special.test(text) ? quote(text) : text);
 
 /** a prop value, quoted unless it is one plain word */
-export const pv = (s: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(s) ? s : q(s));
+export const pv = (value: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(value) ? value : q(value));
 
 /** Mermaid label text: quotes, `<br>`, entities and inline HTML removed */
-export function cleanLabel(s: string, keepMarkdown = false): string {
-  let t = s.trim();
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
-    t = t.slice(1, -1);
+export function cleanLabel(label: string, keepMarkdown = false): string {
+  let text = label.trim();
+  if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+    text = text.slice(1, -1);
   }
-  t = t
+  text = text
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/?(b|i|em|strong|span|code)[^>]*>/gi, '')
     .replace(/&quot;|#quot;/g, '"')
@@ -52,14 +52,14 @@ export function cleanLabel(s: string, keepMarkdown = false): string {
     .replace(/\bfa[bsr]?:fa-[\w-]+\s*/g, '')
     .replace(/^`(.*)`$/s, '$1');
   if (!keepMarkdown) {
-    t = t.replace(/\*\*(.+?)\*\*/g, '$1');
+    text = text.replace(/\*\*(.+?)\*\*/g, '$1');
   }
-  return t.trim();
+  return text.trim();
 }
 
 /** label text on one line, for panel bodies */
-export const oneLine = (s: string, keepMarkdown = false): string =>
-  cleanLabel(s, keepMarkdown).replace(/\s*\n\s*/g, ' ');
+export const oneLine = (label: string, keepMarkdown = false): string =>
+  cleanLabel(label, keepMarkdown).replace(/\s*\n\s*/g, ' ');
 
 /** a yuhwa id from any Mermaid name */
 export function toId(raw: string, reserved: Set<string> = RESERVED): string {
@@ -130,17 +130,17 @@ const TITLE_I = new RegExp(TITLE.source, 'i');
  */
 export function titleOf(text: string, ignoreCase = true): string | undefined {
   // a node called `title` is no title: `title --> b`, `title[Box]`, `title:::cls`, `title & b`
-  const m = text.match(ignoreCase ? TITLE_I : TITLE);
-  return m ? cleanLabel(m[1]) : undefined;
+  const match = text.match(ignoreCase ? TITLE_I : TITLE);
+  return match ? cleanLabel(match[1]) : undefined;
 }
 
-/** statements every diagram type shares; true when handled */
 /** `accTitle` and `accDescr` lines, which yuhwa skips */
 export const ACC_RE: RegExp = /^(accTitle|accDescr)\b/;
 
-export function common(l: Line, ctx: Ctx): boolean {
-  if (ACC_RE.test(l.text)) {
-    ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
+/** statements every diagram type shares; true when handled */
+export function common(line: Line, ctx: Ctx): boolean {
+  if (ACC_RE.test(line.text)) {
+    ctx.warnOnce('acc', line.line, 'accessibility titles (accTitle, accDescr) are skipped');
     return true;
   }
   return false;
@@ -153,11 +153,11 @@ export interface Cursor {
 }
 
 /** Runs `read` on every line `common` does not handle, and warns about each line it does not read. */
-export function readLines(cursor: Cursor, ctx: Ctx, read: (l: Line) => boolean): void {
+export function readLines(cursor: Cursor, ctx: Ctx, read: (line: Line) => boolean): void {
   for (; cursor.index < cursor.lines.length; cursor.index++) {
-    const l = cursor.lines[cursor.index];
-    if (!common(l, ctx) && !read(l)) {
-      ctx.warn(l.line, `could not read "${l.text}"`);
+    const line = cursor.lines[cursor.index];
+    if (!common(line, ctx) && !read(line)) {
+      ctx.warn(line.line, `could not read "${line.text}"`);
     }
   }
 }
@@ -189,29 +189,30 @@ export function classDefLines(text: string, warn: (message: string) => void): st
 }
 
 /** `[a, "b c", 3]` → ['a', 'b c', '3'] */
-export function splitList(s: string): string[] {
-  const inner = s.trim().replace(/^\[|\]$/g, '');
+export function splitList(list: string): string[] {
+  const inner = list.trim().replace(/^\[|\]$/g, '');
   const out: string[] = [];
-  let cur = '';
+  let current = '';
   let quote = false;
-  for (const c of inner) {
-    if (c === '"') {
+  for (const char of inner) {
+    if (char === '"') {
       quote = !quote;
-    } else if (c === ',' && !quote) {
-      out.push(cur.trim());
-      cur = '';
+    } else if (char === ',' && !quote) {
+      out.push(current.trim());
+      current = '';
     } else {
-      cur += c;
+      current += char;
     }
   }
-  if (cur.trim()) {
-    out.push(cur.trim());
+  if (current.trim()) {
+    out.push(current.trim());
   }
   return out;
 }
 
 /** an edge label: bare when it is plain words, else quoted */
-export const edgeLabel = (s: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(s) ? s : q(s));
+export const edgeLabel = (label: string): string =>
+  /^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(label) ? label : q(label);
 
 const CSS_MAP: Record<string, string> = table({
   fill: 'fill',
@@ -227,30 +228,30 @@ const CSS_MAP: Record<string, string> = table({
 });
 
 /** Mermaid `fill:#f96,stroke:#333` → yuhwa props */
-export function cssProps(css: string, warn: (m: string) => void): string {
+export function cssProps(css: string, warn: (message: string) => void): string {
   const parts: string[] = [];
   for (const decl of css.replace(/;$/, '').split(',')) {
-    const [k0, ...rest] = decl.split(':');
-    const k = k0?.trim();
-    let v = rest.join(':').trim();
-    if (!k) {
+    const [rawKey, ...rest] = decl.split(':');
+    const key = rawKey?.trim();
+    let value = rest.join(':').trim();
+    if (!key) {
       continue;
     }
-    const prop = CSS_MAP[k];
+    const prop = CSS_MAP[key];
     if (!prop) {
-      warn(`style "${k}" is not supported and was skipped`);
+      warn(`style "${key}" is not supported and was skipped`);
       continue;
     }
     if (prop === 'style') {
-      v = 'dashed';
+      value = 'dashed';
     } else {
-      v = v.replace(/px$/, '');
+      value = value.replace(/px$/, '');
     }
-    if (prop === 'font-weight' && v === 'bold') {
+    if (prop === 'font-weight' && value === 'bold') {
       parts.push('bold');
       continue;
     }
-    parts.push(`${prop}: ${v}`);
+    parts.push(`${prop}: ${value}`);
   }
   return parts.join(', ');
 }

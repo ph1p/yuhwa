@@ -54,9 +54,9 @@ interface Op {
 
 /** the relationship operator between the two ends */
 function operator(op: string): Op | undefined {
-  let m = op.match(/^\.\.>\s*:\s*(include|extend)$/);
-  if (m) {
-    return { arrow: '-->', label: `«${m[1]}»`, props: [], uml: true };
+  let match = op.match(/^\.\.>\s*:\s*(include|extend)$/);
+  if (match) {
+    return { arrow: '-->', label: `«${match[1]}»`, props: [], uml: true };
   }
   if (op === '--|>') {
     return { arrow: '->', props: ['head: open'], uml: true };
@@ -70,13 +70,13 @@ function operator(op: string): Op | undefined {
   if (ends[op]) {
     return { arrow: '--', props: ends[op] };
   }
-  m = op.match(/^--\s*("[^"]*")\s*(-{2,})>$/);
-  if (m) {
-    return { arrow: '->', label: cleanLabel(m[1]), props: length(m[2].length) };
+  match = op.match(/^--\s*("[^"]*")\s*(-{2,})>$/);
+  if (match) {
+    return { arrow: '->', label: cleanLabel(match[1]), props: length(match[2].length) };
   }
-  m = op.match(/^(<?)(-{2,})(>?)$/);
-  if (m && !(m[1] && m[3])) {
-    return { arrow: m[1] || m[3] ? '->' : '--', props: length(m[2].length), swap: Boolean(m[1]) };
+  match = op.match(/^(<?)(-{2,})(>?)$/);
+  if (match && !(match[1] && match[3])) {
+    return { arrow: match[1] || match[3] ? '->' : '--', props: length(match[2].length), swap: Boolean(match[1]) };
   }
   return undefined;
 }
@@ -85,139 +85,139 @@ function operator(op: string): Op | undefined {
 const length = (dashes: number): string[] => (dashes > 2 ? [`length: ${dashes - 1}`] : []);
 
 export const usecase: Converter = (lines, ctx) => {
-  const g = new Graph();
-  g.settings.push('direction: right');
+  const graph = new Graph();
+  graph.settings.push('direction: right');
   if (ctx.title) {
-    g.settings.unshift(`title: ${q(ctx.title)}`);
+    graph.settings.unshift(`title: ${q(ctx.title)}`);
   }
   const edgeIds = new Map<string, GEdge>();
   let boundary: GGroup | undefined;
   let notes = 0;
 
-  const tag = (n: GNode | GGroup, cls: string) => {
-    if (!n.classes.includes(cls)) {
-      n.classes.unshift(cls);
+  const tag = (target: GNode | GGroup, cls: string) => {
+    if (!target.classes.includes(cls)) {
+      target.classes.unshift(cls);
     }
   };
 
   /** metadata on an actor, use case or boundary */
-  const meta = (n: GNode | GGroup, body: string, l: Line) => {
+  const meta = (target: GNode | GGroup, body: string, line: Line) => {
     for (const [key, value] of metaOf(body)) {
       if (key === 'type' && value === 'package') {
-        ctx.warnOnce('uc-package', l.line, 'package boundaries are drawn without their title tab');
+        ctx.warnOnce('uc-package', line.line, 'package boundaries are drawn without their title tab');
       } else if (key === 'type' && value === 'rect') {
         // the default boundary
       } else if (key === 'type') {
-        ctx.warnOnce(`uc-type:${value}`, l.line, `actor type "${value}" is drawn as a plain actor`);
+        ctx.warnOnce(`uc-type:${value}`, line.line, `actor type "${value}" is drawn as a plain actor`);
       } else if (key === 'business') {
-        ctx.warnOnce('uc-business', l.line, 'business actors and use cases are drawn as plain ones');
+        ctx.warnOnce('uc-business', line.line, 'business actors and use cases are drawn as plain ones');
       } else if (key === 'icon') {
-        ctx.warnOnce('uc-icon', l.line, 'actor icons have no equivalent and were dropped');
+        ctx.warnOnce('uc-icon', line.line, 'actor icons have no equivalent and were dropped');
       } else {
-        ctx.warn(l.line, `metadata "${key}" has no equivalent and was skipped`);
+        ctx.warn(line.line, `metadata "${key}" has no equivalent and was skipped`);
       }
     }
   };
 
   /** declares (or refines) an actor or use case from an ENTITY match */
-  const entity = (m: RegExpMatchArray, l: Line, actor = false, offset = 1): GNode => {
-    const [raw, round, square, body, stereo, classes] = m.slice(offset, offset + 6);
+  const entity = (match: RegExpMatchArray, line: Line, actor = false, offset = 1) => {
+    const [raw, round, square, body, stereo, classes] = match.slice(offset, offset + 6);
     const quoted = raw.startsWith('"');
     const name = quoted ? cleanLabel(raw).replace(/\W/g, '_') : raw;
-    const known = g.has(name);
-    const n = g.node(name, known ? undefined : boundary?.id);
-    if (known && boundary && !n.group) {
-      n.group = boundary.id;
+    const known = graph.has(name);
+    const node = graph.node(name, known ? undefined : boundary?.id);
+    if (known && boundary && !node.group) {
+      node.group = boundary.id;
     }
     if (actor) {
-      n.classes = n.classes.filter((c) => !c.startsWith('uc-'));
-      tag(n, 'uc-actor');
+      node.classes = node.classes.filter((className) => !className.startsWith('uc-'));
+      tag(node, 'uc-actor');
     } else if (square !== undefined) {
-      tag(n, 'uc-rect');
-    } else if (!n.classes.some((c) => c.startsWith('uc-'))) {
-      tag(n, 'uc-case');
+      tag(node, 'uc-rect');
+    } else if (!node.classes.some((className) => className.startsWith('uc-'))) {
+      tag(node, 'uc-case');
     }
     const label = round ?? square ?? (quoted ? raw : undefined);
     if (label !== undefined) {
-      n.label = cleanLabel(label);
+      node.label = cleanLabel(label);
     } else {
-      n.label ??= name;
+      node.label ??= name;
     }
     if (body) {
-      meta(n, body, l);
+      meta(node, body, line);
     }
     if (stereo) {
-      n.props.push(`sub: ${q(`«${stereo.trim()}»`)}`);
+      node.props.push(`sub: ${q(`«${stereo.trim()}»`)}`);
     }
     if (classes) {
-      n.classes.push(...classes.split(','));
+      node.classes.push(...classes.split(','));
     }
-    return n;
+    return node;
   };
 
-  const read = (l: Line): boolean => {
-    const text = l.text;
+  const read = (line: Line) => {
+    const text = line.text;
     if (text === 'end') {
       if (!boundary) {
-        ctx.warn(l.line, 'unmatched "end" was skipped');
+        ctx.warn(line.line, 'unmatched "end" was skipped');
       }
       boundary = undefined;
       return true;
     }
     const title = titleOf(text);
     if (title !== undefined) {
-      g.settings.unshift(`title: ${q(title)}`);
+      graph.settings.unshift(`title: ${q(title)}`);
       return true;
     }
     const dir = text.match(DIRECTION_RE);
     if (dir) {
-      g.settings[g.settings.findIndex((s) => s.startsWith('direction:'))] =
+      graph.settings[graph.settings.findIndex((setting) => setting.startsWith('direction:'))] =
         `direction: ${DIRECTIONS[dir[1].toUpperCase()]}`;
       return true;
     }
     const actor = text.match(ACTOR_RE);
     if (actor) {
-      entity(actor, l, true);
+      entity(actor, line, true);
       return true;
     }
-    const sys = text.match(BOUNDARY_RE);
-    if (sys) {
+    const system = text.match(BOUNDARY_RE);
+    if (system) {
       if (boundary) {
-        ctx.warn(l.line, 'boundaries do not nest; this one was read at the top level');
+        ctx.warn(line.line, 'boundaries do not nest; this one was read at the top level');
       }
-      const [, raw, round, square, body, stereo, classes] = sys;
+      const [, raw, round, square, body, stereo, classes] = system;
       const quoted = raw.startsWith('"');
-      const grp = g.group(quoted ? cleanLabel(raw).replace(/\W/g, '_') : raw);
+      const group = graph.group(quoted ? cleanLabel(raw).replace(/\W/g, '_') : raw);
       const label = round ?? square ?? (quoted ? raw : undefined);
-      grp.label = label !== undefined ? cleanLabel(label) : grp.id;
-      tag(grp, 'uc-boundary');
+      group.label = label !== undefined ? cleanLabel(label) : group.id;
+      tag(group, 'uc-boundary');
       if (body) {
-        meta(grp, body, l);
+        meta(group, body, line);
       }
       if (stereo) {
-        ctx.warn(l.line, 'boundary stereotypes are skipped');
+        ctx.warn(line.line, 'boundary stereotypes are skipped');
       }
       if (classes) {
-        grp.classes.push(...classes.split(','));
+        group.classes.push(...classes.split(','));
       }
-      boundary = grp;
+      boundary = group;
       return true;
     }
     const note = text.match(NOTE_RE);
     if (note) {
       const id = `note${++notes}`;
-      const n = g.node(id);
-      n.label = cleanLabel(note[2]);
-      tag(n, 'uc-note');
-      if (!g.has(note[1])) {
-        entity(note[1].match(ENTITY_RE)!, l);
+      const node = graph.node(id);
+      node.label = cleanLabel(note[2]);
+      tag(node, 'uc-note');
+      if (!graph.has(note[1])) {
+        entity(note[1].match(ENTITY_RE)!, line);
       }
-      g.edge(id, g.id(note[1]), '--', undefined, ['dotted']);
+      graph.edge(id, graph.id(note[1]), '--', undefined, ['dotted']);
       return true;
     }
     const json = text.match(JSON_RE);
     if (json) {
-      jsonCard(g, json, l, ctx);
+      jsonCard(graph, json, line, ctx);
       return true;
     }
     const metaLine = text.match(META_RE);
@@ -225,52 +225,52 @@ export const usecase: Converter = (lines, ctx) => {
       const [, id, body] = metaLine;
       const edge = edgeIds.get(id);
       if (edge) {
-        const m = metaOf(body);
-        const animate = m.get('animate') ?? (m.has('animation') ? 'true' : undefined);
+        const metadata = metaOf(body);
+        const animate = metadata.get('animate') ?? (metadata.has('animation') ? 'true' : undefined);
         if (animate === 'true') {
           edge.props.push('flow');
         }
         return true;
       }
-      const target = g.groups.get(g.id(id)) ?? (g.has(id) ? g.node(id) : undefined);
+      const target = graph.groups.get(graph.id(id)) ?? (graph.has(id) ? graph.node(id) : undefined);
       if (!target) {
-        ctx.warn(l.line, `metadata for unknown "${id}" was skipped`);
+        ctx.warn(line.line, `metadata for unknown "${id}" was skipped`);
         return true;
       }
-      meta(target, body, l);
+      meta(target, body, line);
       return true;
     }
-    const rel = text.match(REL_RE);
-    const op = rel && operator(rel[9]);
-    if (rel && op) {
+    const relation = text.match(REL_RE);
+    const op = relation && operator(relation[9]);
+    if (relation && op) {
       if (boundary) {
-        ctx.warn(l.line, 'relationships belong at the top level; this one was read there');
+        ctx.warn(line.line, 'relationships belong at the top level; this one was read there');
       }
       const was = boundary;
       boundary = undefined;
-      let a = entity(rel, l, false, 2);
-      let b = entity(rel, l, false, 11);
+      let from = entity(relation, line, false, 2);
+      let to = entity(relation, line, false, 11);
       boundary = was;
       if (op.swap) {
-        [a, b] = [b, a];
+        [from, to] = [to, from];
       }
-      const edge = g.edge(a.id, b.id, op.arrow, op.label, [...op.props]);
-      if (rel[8]) {
-        edgeIds.set(rel[8], edge);
+      const edge = graph.edge(from.id, to.id, op.arrow, op.label, [...op.props]);
+      if (relation[8]) {
+        edgeIds.set(relation[8], edge);
       }
       return true;
     }
     if (/^(classDef|class|style)\s/.test(text)) {
       const style = text.match(/^style\s+(\S+)/);
       if (style && edgeIds.has(style[1])) {
-        ctx.warnOnce('uc-edge-style', l.line, 'styles on edges are skipped');
+        ctx.warnOnce('uc-edge-style', line.line, 'styles on edges are skipped');
         return true;
       }
-      return g.styling(l, ctx);
+      return graph.styling(line, ctx);
     }
     const plain = text.match(ENTITY_RE);
     if (plain) {
-      entity(plain, l);
+      entity(plain, line);
       return true;
     }
     return false;
@@ -280,40 +280,40 @@ export const usecase: Converter = (lines, ctx) => {
   if (boundary) {
     ctx.warn(lines.at(-1)?.line ?? 1, `boundary "${boundary.label}" was not closed with "end"`);
   }
-  return g.emit(CLASSES, 'before');
+  return graph.emit(CLASSES, 'before');
 };
 
 /** `json id@{ … }` → a card with one `path || value` line per leaf */
-function jsonCard(g: Graph, m: RegExpMatchArray, l: Line, ctx: Ctx): void {
-  const [, id, body, classes] = m;
+function jsonCard(graph: Graph, match: RegExpMatchArray, line: Line, ctx: Ctx) {
+  const [, id, body, classes] = match;
   let data: unknown;
   try {
     data = JSON.parse(body);
   } catch {
-    ctx.warn(l.line, `json "${id}" is not valid JSON and was skipped`);
+    ctx.warn(line.line, `json "${id}" is not valid JSON and was skipped`);
     return;
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    ctx.warn(l.line, `json "${id}" must be an object and was skipped`);
+    ctx.warn(line.line, `json "${id}" must be an object and was skipped`);
     return;
   }
   const rows: string[] = [];
-  const walk = (v: unknown, path: string) => {
-    if (v && typeof v === 'object') {
-      const entries = Array.isArray(v) ? v.map((x, i) => [`[${i}]`, x] as const) : Object.entries(v);
+  const walk = (value: unknown, path: string) => {
+    if (value && typeof value === 'object') {
+      const entries = Array.isArray(value) ? value.map((item, i) => [`[${i}]`, item] as const) : Object.entries(value);
       if (!entries.length) {
-        rows.push(`${path} || ${Array.isArray(v) ? '[]' : '{}'}`);
+        rows.push(`${path} || ${Array.isArray(value) ? '[]' : '{}'}`);
       }
-      for (const [k, x] of entries) {
-        walk(x, Array.isArray(v) ? `${path}${k}` : path ? `${path}.${k}` : k);
+      for (const [key, item] of entries) {
+        walk(item, Array.isArray(value) ? `${path}${key}` : path ? `${path}.${key}` : key);
       }
     } else {
-      rows.push(`${path} || ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+      rows.push(`${path} || ${typeof value === 'string' ? value : JSON.stringify(value)}`);
     }
   };
   walk(data, '');
-  const n = g.node(id);
-  n.label = id;
-  n.classes.push('uc-json', ...(classes ? classes.split(',') : []));
-  n.body.push(...rows);
+  const node = graph.node(id);
+  node.label = id;
+  node.classes.push('uc-json', ...(classes ? classes.split(',') : []));
+  node.body.push(...rows);
 }

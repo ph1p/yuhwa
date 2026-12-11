@@ -7,13 +7,13 @@ const NUM_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 /** a node name in a flow line that would not read back bare goes in quotes */
 const SPECIAL = /[,[\]:"]|->|^$/;
-const name = (s: string) => quoteIf(s, SPECIAL);
+const name = (text: string) => quoteIf(text, SPECIAL);
 
 export const sankey: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const body: string[] = [];
-  readStatements(lines, ctx, state, (l) => {
-    const cells = csvFields(l.text);
+  readStatements(lines, ctx, state, (statement) => {
+    const cells = csvFields(statement.text);
     if (cells.length !== 3 || !NUM_RE.test(cells[2]) || !cells[0] || !cells[1]) {
       return false;
     }
