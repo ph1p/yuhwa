@@ -1,8 +1,11 @@
 // semantic-release: every push to main that holds a feat, fix, perf, refactor or revert commit releases a new version.
 // Both packages share it: yuhwa goes to npm, the VS Code extension to the VS Code
 // Marketplace. scripts/release.mjs does the work. See .github/workflows/release.yml.
+//
+// Pushes to `beta` or `alpha` release prereleases (1.15.0-beta.1, …) to npm under the dist-tag of the same name, with
+// a GitHub prerelease. The Marketplace takes no semver prereleases, so the extension ships only as the .vsix there.
 module.exports = {
-  branches: ['main'],
+  branches: ['main', { name: 'beta', prerelease: true }, { name: 'alpha', prerelease: true }],
   tagFormat: 'v${version}',
   plugins: [
     [

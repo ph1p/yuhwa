@@ -123,7 +123,7 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 
 ## Commits and releases
 
-semantic-release releases from `main` using conventional commits. Both packages share one version:
+semantic-release releases from `main` using conventional commits. Pushes to `beta` or `alpha` release prereleases (`1.15.0-beta.1`) to npm under that dist-tag, with a GitHub prerelease. The VS Code Marketplace takes no semver prereleases, so the extension ships only as the release's `.vsix`. Both packages share one version:
 
 - `yuhwa` (library, CLI and language server) goes to npm.
 - the VS Code extension (`packages/vscode`) goes to the VS Code Marketplace.
