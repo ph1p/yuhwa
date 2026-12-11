@@ -214,60 +214,67 @@ export interface Canvas {
 }
 
 /** every item, block by block */
-export const itemsOf = (cv: Canvas): CItem[] => cv.blocks.flatMap((b) => b.items);
+export const itemsOf = (cv: Canvas): CItem[] => cv.blocks.flatMap((block) => block.items);
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** a block line: the block's word, an optional `[color]`, then `: hint` */
 function headRe(words: string[]): RegExp {
-  const alternatives = [...words].sort((a, b) => b.length - a.length).map((w) => esc(w).replace(/ /g, '[\\s_-]+'));
+  const alternatives = [...words]
+    .sort((a, b) => b.length - a.length)
+    .map((word) => escapeRegex(word).replace(/ /g, '[\\s_-]+'));
   return new RegExp(`^(${alternatives.join('|')})(?![\\w-])\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`, 'i');
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, ' ');
+const norm = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, ' ');
 
-const HEADS = Object.fromEntries(TYPES.map((t) => [t, headRe(BLOCKS[t].map((b) => b.key))])) as Record<
+const HEADS = Object.fromEntries(TYPES.map((type) => [type, headRe(BLOCKS[type].map((block) => block.key))])) as Record<
   CanvasType,
   RegExp
 >;
 
 /** another name for a block of this type, mapped to the key to write */
 const OTHERS = Object.fromEntries(
-  TYPES.map((t) => [t, new Map(BLOCKS[t].flatMap((b) => b.others.map((o) => [o, b.key] as const)))]),
+  TYPES.map((type) => [
+    type,
+    new Map(BLOCKS[type].flatMap((block) => block.others.map((other) => [other, block.key] as const))),
+  ]),
 ) as Record<CanvasType, Map<string, string>>;
 
 /** a block line of any type or another name for one, to warn about */
-const ANY_HEAD = headRe([...new Set(TYPES.flatMap((t) => BLOCKS[t].flatMap((b) => [b.key, ...b.others])))]);
+const ANY_HEAD = headRe([
+  ...new Set(TYPES.flatMap((type) => BLOCKS[type].flatMap((block) => [block.key, ...block.others]))),
+]);
 
 /** the block a line opens for this type, with its color group and hint text */
 export function readHead(
   core: string,
   type: CanvasType,
 ): { key: string; words: string; color?: string; text?: string } | null {
-  const m = core.match(HEADS[type]);
-  if (!m) {
+  const match = core.match(HEADS[type]);
+  if (!match) {
     return null;
   }
-  return { key: m[1].toLowerCase(), words: m[1], color: m[2], text: m[3] };
+  return { key: match[1].toLowerCase(), words: match[1], color: match[2], text: match[3] };
 }
 
 export function parseCanvas(body: string[], props: Props, warn: (i: number, msg: string) => void): Canvas {
   const type = pick(props.type?.trim().toLowerCase(), TYPES);
-  const blocks: CBlock[] = BLOCKS[type].map((b) => ({
-    key: b.key,
-    name: b.name,
-    hint: b.hint,
-    tone: b.tone,
+  const blocks: CBlock[] = BLOCKS[type].map((def) => ({
+    key: def.key,
+    name: def.name,
+    hint: def.hint,
+    tone: def.tone,
     items: [],
   }));
-  const byKey = new Map(blocks.map((b) => [b.key, b]));
+  const byKey = new Map(blocks.map((block) => [block.key, block]));
   let items = 0;
-  const seen = new Set<string>([...blocks.map((b) => b.key), 'size']);
-  const lines = body.map((l) => l.trim());
-  const ind = body.filter((l, i) => lines[i] && !isComment(lines[i])).map(indentOf);
-  const base = Math.min(...ind);
+  const seen = new Set<string>([...blocks.map((block) => block.key), 'size']);
+  const lines = body.map((line) => line.trim());
+  const indents = body.filter((_, i) => lines[i] && !isComment(lines[i])).map(indentOf);
+  const base = Math.min(...indents);
   /** some lines are indented deeper: a plain line at the outer indent is then a block line */
-  const nested = ind.some((n) => n > base);
+  const nested = indents.some((indent) => indent > base);
   let current: CBlock | undefined;
   /** under an unknown block line: its items are dropped with it */
   let lost = false;
@@ -280,23 +287,23 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
     const item = isItemLine(core);
     const head = item ? null : readHead(core, type);
     if (head) {
-      const b = byKey.get(head.key)!;
-      b.line ??= i;
+      const block = byKey.get(head.key)!;
+      block.line ??= i;
       const tone = tail.color ?? (head.color ? colorOf(head.color) : undefined);
       if (tone) {
-        b.tone = tone;
+        block.tone = tone;
       }
       if (head.text?.trim()) {
-        b.text = unquote(head.text.trim());
+        block.text = unquote(head.text.trim());
       }
-      current = b;
+      current = block;
       lost = false;
       return;
     }
     if (!item && (ANY_HEAD.test(core) || (nested && indentOf(raw) === base))) {
       const word = core.match(ANY_HEAD)?.[1];
       const key = word && OTHERS[type].get(norm(word));
-      const names = BLOCKS[type].map((b) => b.key).join(', ');
+      const names = BLOCKS[type].map((def) => def.key).join(', ');
       warn(
         i,
         key
