@@ -87,31 +87,31 @@ export function readWave(
   const bad: string[] = [];
   let prev: string | undefined;
   let data = 0;
-  const push = (p: Piece, merge: boolean) => {
+  const push = (piece: Piece, merge: boolean) => {
     const last = pieces[pieces.length - 1];
-    if (merge && last && last.kind === p.kind && last.to === p.from && p.kind !== 'data') {
-      last.to = p.to;
+    if (merge && last && last.kind === piece.kind && last.to === piece.from && piece.kind !== 'data') {
+      last.to = piece.to;
       return;
     }
-    pieces.push(p);
+    pieces.push(piece);
   };
-  [...wave].forEach((c0, i) => {
-    let c = c0;
-    if (c === '|') {
+  [...wave].forEach((written, i) => {
+    let char = written;
+    if (char === '|') {
       gaps.push(i);
-      c = '.';
-    } else if (!WAVE_CHARS.includes(c)) {
-      if (!bad.includes(c)) {
-        bad.push(c);
+      char = '.';
+    } else if (!WAVE_CHARS.includes(char)) {
+      if (!bad.includes(char)) {
+        bad.push(char);
       }
-      c = '.';
+      char = '.';
     }
-    if (c === '.') {
+    if (char === '.') {
       if (prev === undefined) {
-        c = 'x';
+        char = 'x';
       } else if ('pnPN'.includes(prev)) {
         // a clock repeats its period, arrows included
-        c = prev;
+        char = prev;
       } else {
         // anything else runs on
         const last = pieces[pieces.length - 1];
@@ -121,27 +121,27 @@ export function readWave(
         return;
       }
     }
-    prev = c;
+    prev = char;
     const at = (kind: PieceKind, from: number, to: number, extra: Partial<Piece> = {}) =>
       push({ kind, from, to, ...extra }, extra.arrow === undefined);
-    switch (c) {
+    switch (char) {
       case 'p':
       case 'P':
-        at('hi', i, i + 0.5, c === 'P' ? { arrow: true } : {});
+        at('hi', i, i + 0.5, char === 'P' ? { arrow: true } : {});
         at('lo', i + 0.5, i + 1);
         break;
       case 'n':
       case 'N':
-        at('lo', i, i + 0.5, c === 'N' ? { arrow: true } : {});
+        at('lo', i, i + 0.5, char === 'N' ? { arrow: true } : {});
         at('hi', i + 0.5, i + 1);
         break;
       case '0':
       case '1':
-        at(c === '0' ? 'lo' : 'hi', i, i + 1);
+        at(char === '0' ? 'lo' : 'hi', i, i + 1);
         break;
       case 'l':
       case 'h': {
-        const kind = c === 'l' ? 'lo' : 'hi';
+        const kind = char === 'l' ? 'lo' : 'hi';
         const last = pieces[pieces.length - 1];
         if (last?.kind === kind && last.to === i) {
           last.to = i + 1;
@@ -152,11 +152,11 @@ export function readWave(
       }
       case 'x':
       case 'z':
-        at(c, i, i + 1);
+        at(char, i, i + 1);
         break;
       default: {
         // `=` and `2`-`9`: a new bus segment
-        pieces.push({ kind: 'data', from: i, to: i + 1, label: labels[data], tone: DIGIT_TONES[c] });
+        pieces.push({ kind: 'data', from: i, to: i + 1, label: labels[data], tone: DIGIT_TONES[char] });
         data++;
       }
     }
@@ -180,61 +180,61 @@ export function parseTiming(body: string[], props: Props, warn: (i: number, msg:
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const mk = core.match(MARKER_RE);
-    if (mk) {
-      const at = Number(mk[1]);
+    const markerMatch = core.match(MARKER_RE);
+    if (markerMatch) {
+      const at = Number(markerMatch[1]);
       if (at < 0) {
-        return warn(i, `timing: marker ${mk[1]} is before the first step`);
+        return warn(i, `timing: marker ${markerMatch[1]} is before the first step`);
       }
       markers.push({
         id: `m${markers.length + 1}`,
         at,
-        label: unquote((mk[2] ?? '').trim()),
+        label: unquote((markerMatch[2] ?? '').trim()),
         tone: tail.color,
         line: i,
       });
       return;
     }
-    const m = line.match(LANE_RE);
-    if (!m) {
+    const match = line.match(LANE_RE);
+    if (!match) {
       return warn(i, `timing: cannot read "${line}" (expected "name: wave", "---" or "marker 3: label")`);
     }
-    const name = unquote(m[1].trim());
-    const rest = m[3].match(/^(\S*)(?:\s+\|\s*(.*))?$/);
+    const name = unquote(match[1].trim());
+    const rest = match[3].match(/^(\S*)(?:\s+\|\s*(.*))?$/);
     if (!rest) {
       return warn(i, `timing: write the data labels after the wave as "| a, b, c"`);
     }
     const wave = rest[1];
     const labels = rest[2] === undefined ? [] : splitList(rest[2]);
-    const r = readWave(wave, labels);
-    if (r.bad.length) {
+    const read = readWave(wave, labels);
+    if (read.bad.length) {
       warn(
         i,
-        `timing: unknown wave character${r.bad.length > 1 ? 's' : ''} ${r.bad.map((c) => `"${c}"`).join(', ')} in ${name} (use p n P N 0 1 l h x z = 2-9 . |)`,
+        `timing: unknown wave character${read.bad.length > 1 ? 's' : ''} ${read.bad.map((char) => `"${char}"`).join(', ')} in ${name} (use p n P N 0 1 l h x z = 2-9 . |)`,
       );
     }
-    if (labels.length > r.data) {
-      warn(i, `timing: ${labels.length} labels for ${r.data} data segment${r.data === 1 ? '' : 's'} in ${name}`);
+    if (labels.length > read.data) {
+      warn(i, `timing: ${labels.length} labels for ${read.data} data segment${read.data === 1 ? '' : 's'} in ${name}`);
     }
     const id = partId(name, seen, `l${lanes.length + 1}`, /^(l|m)\d+$/);
     const lane: Lane = {
       id,
       name,
-      tone: m[2] ? parseProps(m[2]).color : undefined,
+      tone: match[2] ? parseProps(match[2]).color : undefined,
       wave,
       labels,
-      pieces: r.pieces,
-      gaps: r.gaps,
+      pieces: read.pieces,
+      gaps: read.gaps,
       seps,
       line: i,
     };
     seps = 0;
     lanes.push(lane);
   });
-  const steps = lanes.reduce((n, l) => Math.max(n, l.wave.length), 0);
-  for (const mk of markers) {
-    if (mk.at > steps) {
-      warn(mk.line, `timing: marker ${mk.at} is past the last step (${steps})`);
+  const steps = lanes.reduce((longest, lane) => Math.max(longest, lane.wave.length), 0);
+  for (const marker of markers) {
+    if (marker.at > steps) {
+      warn(marker.line, `timing: marker ${marker.at} is past the last step (${steps})`);
     }
   }
   let step = props.step === undefined ? 1 : Number(props.step);

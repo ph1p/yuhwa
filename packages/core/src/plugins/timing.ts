@@ -44,74 +44,76 @@ export const timingKind: PanelKind<Timing> = {
     ticks: 'step numbers above the waves',
   },
   parse: parseTiming,
-  measure(t, ctx) {
-    if (!t.lanes.length) {
+  measure(diagram, ctx) {
+    if (!diagram.lanes.length) {
       return { w: 0, h: 0 };
     }
-    const g = geometry(t, ctx);
-    return { w: g.w, h: g.h };
+    const geo = geometry(diagram, ctx);
+    return { w: geo.w, h: geo.h };
   },
-  render: (t, box, ctx) => (t.lanes.length ? renderTiming(t, box, ctx) : ''),
-  parts: (t) => [
-    ...t.lanes.map((l, k): PanelPart => ({
-      id: l.id,
-      label: l.name,
+  render: (diagram, box, ctx) => (diagram.lanes.length ? renderTiming(diagram, box, ctx) : ''),
+  parts: (diagram) => [
+    ...diagram.lanes.map((lane, k): PanelPart => ({
+      id: lane.id,
+      label: lane.name,
       kind: 'lane',
-      tone: l.tone,
+      tone: lane.tone,
       fields: { text: 'text', wave: 'text', data: 'text' },
-      values: { text: l.name, wave: l.wave, data: l.labels.join(', ') },
-      actions: [...moveActions(k, t.lanes.length), 'remove'],
+      values: { text: lane.name, wave: lane.wave, data: lane.labels.join(', ') },
+      actions: [...moveActions(k, diagram.lanes.length), 'remove'],
     })),
-    ...t.markers.map((m): PanelPart => ({
-      id: m.id,
-      label: m.label || `marker ${m.at}`,
+    ...diagram.markers.map((marker): PanelPart => ({
+      id: marker.id,
+      label: marker.label || `marker ${marker.at}`,
       kind: 'marker',
-      tone: m.tone,
+      tone: marker.tone,
       fields: { text: 'text', at: 'number' },
-      values: { text: m.label, at: String(m.at) },
+      values: { text: marker.label, at: String(marker.at) },
       actions: ['remove'],
     })),
   ],
   editPart: editTiming,
   adds: 'lane',
-  handles(t, box, ctx) {
-    if (!t.lanes.length) {
+  handles(diagram, box, ctx) {
+    if (!diagram.lanes.length) {
       return [];
     }
-    const g = geometry(t, ctx);
-    const steps = Math.max(1, t.steps);
+    const geo = geometry(diagram, ctx);
+    const steps = Math.max(1, diagram.steps);
     return [
       // one-axis offsets keep their distance in x
-      ...t.markers.map((m): PanelHandle => ({
-        part: m.id,
-        x: box.x + g.nameW + Math.min(m.at, steps) * g.stepW,
-        y: box.y + g.top,
+      ...diagram.markers.map((marker): PanelHandle => ({
+        part: marker.id,
+        x: box.x + geo.nameW + Math.min(marker.at, steps) * geo.stepW,
+        y: box.y + geo.top,
         axis: 'x',
-        title: `move ${m.label || `marker ${m.at}`}`,
-        editPosition: (body, o) => setMarkerAt(body, m, dragStep(m.at, o.x, g, steps)),
+        title: `move ${marker.label || `marker ${marker.at}`}`,
+        editPosition: (body, offset) => setMarkerAt(body, marker, dragStep(marker.at, offset.x, geo, steps)),
       })),
-      ...t.lanes.map((l, k): PanelHandle => ({
-        part: l.id,
+      ...diagram.lanes.map((lane, k): PanelHandle => ({
+        part: lane.id,
         x: box.x,
-        y: box.y + g.ys[k] + g.pitch / 2,
+        y: box.y + geo.ys[k] + geo.pitch / 2,
         axis: 'y',
-        title: `move ${l.name}`,
-        editPosition: (body, o) => moveLane(body, t, k, dragLane(k, o.x, g, t.lanes.length)),
+        title: `move ${lane.name}`,
+        editPosition: (body, offset) => moveLane(body, diagram, k, dragLane(k, offset.x, geo, diagram.lanes.length)),
       })),
-      { part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'resize' },
+      { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'resize' },
     ];
   },
-  text(t) {
-    const nameW = Math.max(0, ...t.lanes.map((l) => l.name.length));
+  text(diagram) {
+    const nameW = Math.max(0, ...diagram.lanes.map((lane) => lane.name.length));
     const out: string[] = [];
-    const seps = (n: number) => out.push(...Array<string>(n).fill('---'));
-    for (const l of t.lanes) {
-      seps(l.seps);
-      out.push(`${l.name.padEnd(nameW)}  ${l.wave}${l.labels.length ? `  ${l.labels.join(', ')}` : ''}`.trimEnd());
+    const seps = (count: number) => out.push(...Array<string>(count).fill('---'));
+    for (const lane of diagram.lanes) {
+      seps(lane.seps);
+      out.push(
+        `${lane.name.padEnd(nameW)}  ${lane.wave}${lane.labels.length ? `  ${lane.labels.join(', ')}` : ''}`.trimEnd(),
+      );
     }
-    seps(t.seps);
-    for (const m of t.markers) {
-      out.push(`${' '.repeat(nameW + 2 + Math.floor(m.at))}^ ${m.label || `marker ${m.at}`}`.trimEnd());
+    seps(diagram.seps);
+    for (const marker of diagram.markers) {
+      out.push(`${' '.repeat(nameW + 2 + Math.floor(marker.at))}^ ${marker.label || `marker ${marker.at}`}`.trimEnd());
     }
     return out;
   },
