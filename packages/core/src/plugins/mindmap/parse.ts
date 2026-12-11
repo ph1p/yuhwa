@@ -18,9 +18,9 @@ export interface MNode {
 export type Shape = 'box' | 'pill' | 'plain' | 'circle';
 export const SHAPES: string[] = ['box', 'pill', 'plain', 'circle'];
 
-const isNum = (v: string) => posNum(v) !== undefined;
+const isNum = (value: string) => posNum(value) !== undefined;
 /** the keys a node tail takes, each with the values that make it one */
-const TAIL: Record<string, (v: string) => boolean> = {
+const TAIL: Record<string, (value: string) => boolean> = {
   color: isColor,
   shape: () => true,
   'text-color': isColor,
@@ -28,9 +28,9 @@ const TAIL: Record<string, (v: string) => boolean> = {
   'font-weight': isNum,
 };
 /** `[pink, shape: plain]`, `[#f80]`, `[text-color: red, font-size: 18]`; any other bracket is text */
-export const isTail = (p: Record<string, string>): boolean => {
-  const keys = Object.keys(p);
-  return keys.length > 0 && keys.every((k) => TAIL[k]?.(p[k]));
+export const isTail = (props: Record<string, string>): boolean => {
+  const keys = Object.keys(props);
+  return keys.length > 0 && keys.every((key) => TAIL[key]?.(props[key]));
 };
 export const splitNode = (line: string): [string, Record<string, string>] => splitTrailingProps(line, isTail);
 
@@ -44,17 +44,17 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
       return;
     }
     let indent = indentOf(raw);
-    const [text, p] = splitNode(line.replace(BULLET, ''));
-    if (p.shape && !SHAPES.includes(p.shape)) {
-      warn(i, `mindmap: unknown shape "${p.shape}" (use one of: ${SHAPES.join(', ')})`);
+    const [text, props] = splitNode(line.replace(BULLET, ''));
+    if (props.shape && !SHAPES.includes(props.shape)) {
+      warn(i, `mindmap: unknown shape "${props.shape}" (use one of: ${SHAPES.join(', ')})`);
     }
     const node: MNode = {
       text: text.trim(),
-      tone: p.color,
-      shape: p.shape,
-      ink: p['text-color'],
-      size: posNum(p['font-size']),
-      weight: posNum(p['font-weight']),
+      tone: props.color,
+      shape: props.shape,
+      ink: props['text-color'],
+      size: posNum(props['font-size']),
+      weight: posNum(props['font-weight']),
       line: i,
       children: [],
     };
@@ -86,10 +86,10 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
 
 export function nodeParts(nodes: MNode[]): string[] {
   const counts = new Map<string, number>();
-  for (const n of nodes) {
-    counts.set(n.text, (counts.get(n.text) ?? 0) + 1);
+  for (const node of nodes) {
+    counts.set(node.text, (counts.get(node.text) ?? 0) + 1);
   }
-  return nodes.map((n, i) =>
-    /^[\w-]+$/.test(n.text) && counts.get(n.text) === 1 && !/^n\d+$/.test(n.text) ? n.text : `n${i + 1}`,
+  return nodes.map((node, i) =>
+    /^[\w-]+$/.test(node.text) && counts.get(node.text) === 1 && !/^n\d+$/.test(node.text) ? node.text : `n${i + 1}`,
   );
 }
