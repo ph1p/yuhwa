@@ -77,9 +77,9 @@ export function parseTree(
     if (!name) {
       return;
     }
-    for (const k of Object.keys(own)) {
-      if (!KNOWN.has(k)) {
-        warn(i, `${kind}: unknown prop "${k}" (sub, a color, aside, dashed)`);
+    for (const key of Object.keys(own)) {
+      if (!KNOWN.has(key)) {
+        warn(i, `${kind}: unknown prop "${key}" (sub, a color, aside, dashed)`);
       }
     }
     if (own.color && !isColor(own.color)) {
@@ -102,7 +102,7 @@ export function parseTree(
       tooDeep = true;
       parent = nesting.cut(MAX_DEPTH - 1);
     }
-    const p: TreeItem = {
+    const item: TreeItem = {
       id: partId(name, seen, `p${all.length + 1}`, /^p\d+$/),
       name,
       sub: own.sub?.trim() || undefined,
@@ -115,19 +115,19 @@ export function parseTree(
       depth: nesting.depth,
       children: [],
     };
-    if (p.aside && !parent) {
+    if (item.aside && !parent) {
       warn(i, `${kind}: "${name}" is an aside without a parent; indent it under one`);
-      p.aside = false;
+      item.aside = false;
     }
-    (parent ? parent.children : roots).push(p);
-    all.push(p);
-    nesting.push(indent, p);
-    indents.set(p, indent);
+    (parent ? parent.children : roots).push(item);
+    all.push(item);
+    nesting.push(indent, item);
+    indents.set(item, indent);
   });
-  for (const p of all) {
-    if (p.aside && p.children.length) {
-      warn(p.line, `${kind}: the aside "${p.name}" has children, so it is drawn as a regular child`);
-      p.aside = false;
+  for (const item of all) {
+    if (item.aside && item.children.length) {
+      warn(item.line, `${kind}: the aside "${item.name}" has children, so it is drawn as a regular child`);
+      item.aside = false;
     }
   }
   const wrap = Number(props.wrap);
@@ -148,11 +148,11 @@ export function initials(name: string): string {
   const words = name
     .replace(/[*_~`[\]()"]/g, '')
     .split(/\s+/)
-    .filter((w) => /\p{L}|\p{N}/u.test(w));
+    .filter((word) => /\p{L}|\p{N}/u.test(word));
   if (!words.length) {
     return '?';
   }
-  const first = (w: string) => [...w].find((c) => /\p{L}|\p{N}/u.test(c)) ?? '';
+  const first = (word: string) => [...word].find((char) => /\p{L}|\p{N}/u.test(char)) ?? '';
   const out = words.length === 1 ? first(words[0]) : first(words[0]) + first(words[words.length - 1]);
   return out.toUpperCase();
 }
