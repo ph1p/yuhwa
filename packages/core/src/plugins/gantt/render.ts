@@ -5,13 +5,13 @@ import { DAY, type Gantt, MAX_PLOT, MAX_WEEKEND_DAYS, type Task, todayOf } from 
 import { dateLabel, lengthLabel, ticks } from './axis.ts';
 import { paper } from '../shared.ts';
 
-/** black or white, whichever reads better on `c` */
-function contrast(c: string): string {
-  const h = cssHex(c);
-  if (!h) {
+/** black or white, whichever reads better on `color` */
+function contrast(color: string): string {
+  const hex = cssHex(color);
+  if (!hex) {
     return '#fff';
   }
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#fff';
 }
 
@@ -27,7 +27,7 @@ interface Txt {
 
 const DENSITY: Record<string, number> = { compact: 1.6, normal: 2.1, loose: 2.7 };
 
-const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
+const geometry = perPass(function geometry(gantt: Gantt, ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.88;
   const rowH = fs * (DENSITY[props.density ?? ''] ?? DENSITY.normal);
@@ -35,43 +35,43 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
   const axisH = fs * 2.2;
   const inBar = props.labels === 'bar';
   const thin = props.bars === 'thin';
-  const tw = (s: string, weight = 400) => segsW(parseInline(s), fs, theme.mono, measure, weight);
-  const nw = (s: string) => measure(s, fs * 0.82, 500, theme.mono);
-  const name = (t: Task) => (t.done ? `${t.label} ✓` : t.label);
+  const textWidth = (str: string, weight = 400) => segsW(parseInline(str), fs, theme.mono, measure, weight);
+  const noteWidth = (str: string) => measure(str, fs * 0.82, 500, theme.mono);
+  const name = (task: Task) => (task.done ? `${task.label} ✓` : task.label);
   // the label column holds task names, or only section names when labels sit on the bars
   const colW = Math.max(
     inBar ? 0 : fs * 4,
-    ...(inBar ? [] : g.tasks.map((t) => tw(name(t)))),
-    ...g.sections.map((s) => tw(s, 700)),
+    ...(inBar ? [] : gantt.tasks.map((task) => textWidth(name(task)))),
+    ...gantt.sections.map((section) => textWidth(section, 700)),
   );
   const labelW = colW ? colW + fs * 1.4 : fs * 0.5;
-  const min = Math.floor(g.min / DAY) * DAY;
-  const max = Math.max(min + DAY, Math.ceil(g.max / DAY) * DAY);
+  const min = Math.floor(gantt.min / DAY) * DAY;
+  const max = Math.max(min + DAY, Math.ceil(gantt.max / DAY) * DAY);
   const days = (max - min) / DAY;
   const zoom = { day: fs * 2.4, week: fs * 0.8, month: fs * 0.22, quarter: fs * 0.075, year: fs * 0.024 }[
     props.scale ?? ''
   ];
   // however long the span or fine the scale, the plot stays at most MAX_PLOT font sizes wide
   const dayW = Math.min(zoom ?? Math.min(fs * 3, Math.max(fs * 0.35, (fs * 38) / days)), (fs * MAX_PLOT) / days);
-  const x = (t: number) => labelW + ((t - min) / DAY) * dayW;
+  const x = (time: number) => labelW + ((time - min) / DAY) * dayW;
   const plotW = days * dayW;
   // rows, top to bottom, with dragged room before tasks
   const rows: { y: number; task?: number; section?: number }[] = [];
   let y = axisH;
-  let sec = -1;
-  g.tasks.forEach((t, i) => {
-    while (sec < t.section) {
-      sec++;
-      rows.push({ y, section: sec });
+  let sectionIndex = -1;
+  gantt.tasks.forEach((task, i) => {
+    while (sectionIndex < task.section) {
+      sectionIndex++;
+      rows.push({ y, section: sectionIndex });
       y += secH;
     }
-    y += Math.max(-rowH * 0.4, ctx.offsets[t.id]?.x ?? 0);
+    y += Math.max(-rowH * 0.4, ctx.offsets[task.id]?.x ?? 0);
     rows.push({ y, task: i });
     y += rowH;
   });
   // sections with no tasks after the last task
-  while (sec < g.sections.length - 1) {
-    rows.push({ y, section: ++sec });
+  while (sectionIndex < gantt.sections.length - 1) {
+    rows.push({ y, section: ++sectionIndex });
     y += secH;
   }
   const barH = Math.max(fs * 1.25, rowH * 0.62);
@@ -79,30 +79,30 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
   const pad = fs * 0.5;
   // what each task says: inside the bar when it fits, else after it
   let right = labelW + plotW;
-  const texts = g.tasks.map((t) => {
-    const pct = Number.isNaN(t.progress) || t.milestone ? '' : `${Math.round(t.progress * 100)}%`;
+  const texts = gantt.tasks.map((task) => {
+    const percent = Number.isNaN(task.progress) || task.milestone ? '' : `${Math.round(task.progress * 100)}%`;
     const info =
       props.notes === 'none'
         ? ''
-        : props.notes === 'dates' && !t.milestone
-          ? `${dateLabel(t.start)} – ${dateLabel(t.end)}`
-          : t.milestone
-            ? dateLabel(t.start)
-            : (t.span ?? lengthLabel(t.end - t.start));
-    const note = [info, pct].filter(Boolean).join(' · ');
-    const x0 = x(t.start);
-    const x1 = t.milestone ? x0 + ms : x(t.end);
-    const room = t.milestone || thin ? 0 : x1 - x0 - pad * 2;
+        : props.notes === 'dates' && !task.milestone
+          ? `${dateLabel(task.start)} – ${dateLabel(task.end)}`
+          : task.milestone
+            ? dateLabel(task.start)
+            : (task.span ?? lengthLabel(task.end - task.start));
+    const note = [info, percent].filter(Boolean).join(' · ');
+    const x0 = x(task.start);
+    const x1 = task.milestone ? x0 + ms : x(task.end);
+    const room = task.milestone || thin ? 0 : x1 - x0 - pad * 2;
     // on a solid bar with progress the color changes mid-bar: the note goes after it
-    const noteRoom = props.bars === 'solid' && pct ? -1 : room;
+    const noteRoom = props.bars === 'solid' && percent ? -1 : room;
     const inner: Txt[] = [];
     const trail: Omit<Txt, 'x' | 'w'>[] = [];
-    const label = inBar ? name(t) : '';
-    const lw = label ? tw(label, 500) : 0;
-    if (label && lw <= room) {
-      inner.push({ x: x0 + pad, s: label, kind: 'label', w: lw });
-      if (note && nw(note) <= noteRoom - lw - pad) {
-        inner.push({ x: x1 - pad, s: note, kind: 'note', end: true, w: nw(note) });
+    const label = inBar ? name(task) : '';
+    const labelWidth = label ? textWidth(label, 500) : 0;
+    if (label && labelWidth <= room) {
+      inner.push({ x: x0 + pad, s: label, kind: 'label', w: labelWidth });
+      if (note && noteWidth(note) <= noteRoom - labelWidth - pad) {
+        inner.push({ x: x1 - pad, s: note, kind: 'note', end: true, w: noteWidth(note) });
       } else if (note) {
         trail.push({ s: note, kind: 'note' });
       }
@@ -110,25 +110,25 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
       if (label) {
         trail.push({ s: label, kind: 'label' });
       }
-      if (note && !label && nw(note) <= noteRoom) {
-        inner.push({ x: x0 + pad, s: note, kind: 'note', w: nw(note) });
+      if (note && !label && noteWidth(note) <= noteRoom) {
+        inner.push({ x: x0 + pad, s: note, kind: 'note', w: noteWidth(note) });
       } else if (note) {
         trail.push({ s: note, kind: 'note' });
       }
     }
-    if (t.owner) {
-      trail.push({ s: t.owner, kind: 'note' });
+    if (task.owner) {
+      trail.push({ s: task.owner, kind: 'note' });
     }
     // room after the bar for a dependency line to turn down
-    let cx = x1 + fs * 0.9;
-    const after: Txt[] = trail.map((tr) => {
-      const w = tr.kind === 'label' ? tw(tr.s) : nw(tr.s);
-      const at = { ...tr, x: cx, w };
-      cx += w + fs * 0.7;
+    let cursorX = x1 + fs * 0.9;
+    const after: Txt[] = trail.map((item) => {
+      const width = item.kind === 'label' ? textWidth(item.s) : noteWidth(item.s);
+      const at = { ...item, x: cursorX, w: width };
+      cursorX += width + fs * 0.7;
       return at;
     });
     if (after.length) {
-      right = Math.max(right, cx - fs * 0.7);
+      right = Math.max(right, cursorX - fs * 0.7);
     }
     return { inner, after };
   });
@@ -136,124 +136,132 @@ const geometry = perPass(function geometry(g: Gantt, ctx: PanelCtx) {
 });
 
 /** a polyline with rounded corners */
-function rounded(pts: [number, number][], r: number): string {
-  const p = pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.5);
-  let d = `M${f(p[0][0])},${f(p[0][1])}`;
-  for (let i = 1; i < p.length - 1; i++) {
-    const [a, b, c] = [p[i - 1], p[i], p[i + 1]];
-    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    const rr = Math.min(r, l1 / 2, l2 / 2);
-    const s: [number, number] = [b[0] - ((b[0] - a[0]) / l1) * rr, b[1] - ((b[1] - a[1]) / l1) * rr];
-    const e: [number, number] = [b[0] + ((c[0] - b[0]) / l2) * rr, b[1] + ((c[1] - b[1]) / l2) * rr];
-    d += `L${f(s[0])},${f(s[1])}Q${f(b[0])},${f(b[1])} ${f(e[0])},${f(e[1])}`;
+function rounded(points: [number, number][], radius: number): string {
+  const kept = points.filter(
+    (point, i) => !i || Math.hypot(point[0] - points[i - 1][0], point[1] - points[i - 1][1]) > 0.5,
+  );
+  let path = `M${f(kept[0][0])},${f(kept[0][1])}`;
+  for (let i = 1; i < kept.length - 1; i++) {
+    const [prev, corner, next] = [kept[i - 1], kept[i], kept[i + 1]];
+    const lengthIn = Math.hypot(corner[0] - prev[0], corner[1] - prev[1]);
+    const lengthOut = Math.hypot(next[0] - corner[0], next[1] - corner[1]);
+    const cornerRadius = Math.min(radius, lengthIn / 2, lengthOut / 2);
+    const entry: [number, number] = [
+      corner[0] - ((corner[0] - prev[0]) / lengthIn) * cornerRadius,
+      corner[1] - ((corner[1] - prev[1]) / lengthIn) * cornerRadius,
+    ];
+    const exit: [number, number] = [
+      corner[0] + ((next[0] - corner[0]) / lengthOut) * cornerRadius,
+      corner[1] + ((next[1] - corner[1]) / lengthOut) * cornerRadius,
+    ];
+    path += `L${f(entry[0])},${f(entry[1])}Q${f(corner[0])},${f(corner[1])} ${f(exit[0])},${f(exit[1])}`;
   }
-  const z = p[p.length - 1];
-  return `${d}L${f(z[0])},${f(z[1])}`;
+  const last = kept[kept.length - 1];
+  return `${path}L${f(last[0])},${f(last[1])}`;
 }
 
-export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
-  if (!g.tasks.length) {
+export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
+  if (!gantt.tasks.length) {
     return '';
   }
-  const T = ctx.theme;
-  const P = ctx.props;
-  const G = geometry(g, ctx);
-  const { fs, x } = G;
-  const X = (t: number) => box.x + x(t);
-  const bottom = box.y + G.h;
-  const grid = T.group.stroke;
+  const theme = ctx.theme;
+  const props = ctx.props;
+  const layout = geometry(gantt, ctx);
+  const { fs, x } = layout;
+  const toX = (time: number) => box.x + x(time);
+  const bottom = box.y + layout.h;
+  const grid = theme.group.stroke;
   const out: string[] = [];
-  const ink = nodeInk(T);
-  const text = (tx: number, ty: number, s: string, weight: number, fill?: string, end = false) =>
-    `<text x="${f(tx)}" y="${f(ty)}" dominant-baseline="central"${end ? ' text-anchor="end"' : ''} font-size="${f(fs)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(s), fill ? { ...ink, text: fill } : ink, T)}</text>`;
+  const ink = nodeInk(theme);
+  const text = (tx: number, ty: number, str: string, weight: number, fill?: string, end = false) =>
+    `<text x="${f(tx)}" y="${f(ty)}" dominant-baseline="central"${end ? ' text-anchor="end"' : ''} font-size="${f(fs)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(str), fill ? { ...ink, text: fill } : ink, theme)}</text>`;
 
-  const note = (tx: number, ty: number, s: string, fill: string, end = false) =>
-    `<text x="${f(tx)}" y="${f(ty)}" dominant-baseline="central"${end ? ' text-anchor="end"' : ''} font-size="${f(fs * 0.82)}" font-weight="500" fill="${fill}">${esc(s)}</text>`;
+  const note = (tx: number, ty: number, str: string, fill: string, end = false) =>
+    `<text x="${f(tx)}" y="${f(ty)}" dominant-baseline="central"${end ? ' text-anchor="end"' : ''} font-size="${f(fs * 0.82)}" font-weight="500" fill="${fill}">${esc(str)}</text>`;
 
   // weekends, then the tick grid and the axis labels
   // one rect per weekend day: skipped over very long spans
-  if (P.weekends === 'show' && G.dayW >= fs * 0.3 && (G.max - G.min) / DAY <= MAX_WEEKEND_DAYS) {
-    for (let t = G.min; t < G.max; t += DAY) {
-      const wd = new Date(t).getUTCDay();
-      if (wd === 0 || wd === 6) {
+  if (props.weekends === 'show' && layout.dayW >= fs * 0.3 && (layout.max - layout.min) / DAY <= MAX_WEEKEND_DAYS) {
+    for (let time = layout.min; time < layout.max; time += DAY) {
+      const weekday = new Date(time).getUTCDay();
+      if (weekday === 0 || weekday === 6) {
         out.push(
-          `<rect x="${f(X(t))}" y="${f(box.y + G.axisH * 0.8)}" width="${f(G.dayW)}" height="${f(G.h - G.axisH * 0.8)}" fill="${grid}" opacity="0.14"/>`,
+          `<rect x="${f(toX(time))}" y="${f(box.y + layout.axisH * 0.8)}" width="${f(layout.dayW)}" height="${f(layout.h - layout.axisH * 0.8)}" fill="${grid}" opacity="0.14"/>`,
         );
       }
     }
   }
-  const today = todayOf(P.today);
-  const showToday = today >= G.min && today <= G.max;
+  const today = todayOf(props.today);
+  const showToday = today >= layout.min && today <= layout.max;
   const tag = showToday ? `today · ${dateLabel(today)}` : '';
-  const tagW = tag ? ctx.measure(tag, fs * 0.72, 650, T.mono) + fs * 0.8 : 0;
-  const plotR = box.x + G.labelW + G.plotW;
+  const tagW = tag ? ctx.measure(tag, fs * 0.72, 650, theme.mono) + fs * 0.8 : 0;
+  const plotR = box.x + layout.labelW + layout.plotW;
   // the today tag sits in the axis row, kept inside the plot
-  const tagX = Math.max(box.x + G.labelW, Math.min(X(today) - tagW / 2, plotR - tagW));
-  for (const tk of ticks(G.min, G.max, G.dayW, fs * 5.5, P.scale)) {
-    const tx = X(tk.t);
-    const lw = ctx.measure(tk.label, fs * 0.82, 400, T.mono);
+  const tagX = Math.max(box.x + layout.labelW, Math.min(toX(today) - tagW / 2, plotR - tagW));
+  for (const tick of ticks(layout.min, layout.max, layout.dayW, fs * 5.5, props.scale)) {
+    const tx = toX(tick.t);
+    const labelWidth = ctx.measure(tick.label, fs * 0.82, 400, theme.mono);
     // labels near the ends are pinned inside; those under the today tag drop out
-    const lx = Math.max(box.x + G.labelW + lw / 2, Math.min(tx, plotR - lw / 2));
-    const hidden = tag && lx + lw / 2 > tagX - fs * 0.4 && lx - lw / 2 < tagX + tagW + fs * 0.4;
-    if (P.grid !== 'hide') {
+    const labelX = Math.max(box.x + layout.labelW + labelWidth / 2, Math.min(tx, plotR - labelWidth / 2));
+    const hidden = tag && labelX + labelWidth / 2 > tagX - fs * 0.4 && labelX - labelWidth / 2 < tagX + tagW + fs * 0.4;
+    if (props.grid !== 'hide') {
       out.push(
-        `<path d="M${f(tx)},${f(box.y + G.axisH * 0.75)}V${f(bottom)}" stroke="${grid}" stroke-width="1" opacity="0.45"/>`,
+        `<path d="M${f(tx)},${f(box.y + layout.axisH * 0.75)}V${f(bottom)}" stroke="${grid}" stroke-width="1" opacity="0.45"/>`,
       );
     }
     if (!hidden) {
       out.push(
-        `<text x="${f(lx)}" y="${f(box.y + G.axisH * 0.35)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.82)}" fill="${T.node.sub}">${esc(tk.label)}</text>`,
+        `<text x="${f(labelX)}" y="${f(box.y + layout.axisH * 0.35)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.82)}" fill="${theme.node.sub}">${esc(tick.label)}</text>`,
       );
     }
   }
   out.push(
-    `<path d="M${f(box.x + G.labelW)},${f(box.y + G.axisH * 0.75)}H${f(box.x + G.labelW + G.plotW)}" stroke="${grid}" stroke-width="1.5"/>`,
+    `<path d="M${f(box.x + layout.labelW)},${f(box.y + layout.axisH * 0.75)}H${f(box.x + layout.labelW + layout.plotW)}" stroke="${grid}" stroke-width="1.5"/>`,
   );
 
   // where each task's row sits
   const rowOf = new Map<number, number>();
-  for (const r of G.rows) {
-    if (r.task !== undefined) {
-      rowOf.set(r.task, r.y);
+  for (const row of layout.rows) {
+    if (row.task !== undefined) {
+      rowOf.set(row.task, row.y);
     }
   }
   const top = (i: number) => box.y + rowOf.get(i)!;
-  const cy = (i: number) => top(i) + G.rowH / 2;
+  const cy = (i: number) => top(i) + layout.rowH / 2;
 
-  const toneOf = (t: Task) => t.tone ?? g.sectionTones[t.section] ?? (t.crit ? 'red' : undefined);
-  const rowW = G.labelW + G.plotW;
+  const toneOf = (task: Task) => task.tone ?? gantt.sectionTones[task.section] ?? (task.crit ? 'red' : undefined);
+  const rowW = layout.labelW + layout.plotW;
   // zebra rows, so a label lines up with its bar
-  if (P.rows !== 'plain') {
-    let k = 0;
-    for (const r of G.rows) {
-      if (r.section !== undefined) {
-        k = 0;
-      } else if (k++ % 2) {
+  if (props.rows !== 'plain') {
+    let stripe = 0;
+    for (const row of layout.rows) {
+      if (row.section !== undefined) {
+        stripe = 0;
+      } else if (stripe++ % 2) {
         out.push(
-          `<rect x="${f(box.x - fs * 0.4)}" y="${f(box.y + r.y)}" width="${f(rowW + fs * 0.4)}" height="${f(G.rowH)}" rx="3" fill="${grid}" opacity="0.16"/>`,
+          `<rect x="${f(box.x - fs * 0.4)}" y="${f(box.y + row.y)}" width="${f(rowW + fs * 0.4)}" height="${f(layout.rowH)}" rx="3" fill="${grid}" opacity="0.16"/>`,
         );
       }
     }
   }
-  for (const r of G.rows) {
-    if (r.section !== undefined) {
-      const sy = box.y + r.y + G.secH / 2;
-      const st = g.sectionTones[r.section];
-      const sc = inkColor(st, T, T.node.sub);
+  for (const row of layout.rows) {
+    if (row.section !== undefined) {
+      const sectionY = box.y + row.y + layout.secH / 2;
+      const sectionTone = gantt.sectionTones[row.section];
+      const sectionInk = inkColor(sectionTone, theme, theme.node.sub);
       out.push(
-        `<path d="M${f(box.x)},${f(box.y + r.y + 1)}H${f(box.x + rowW)}" stroke="${grid}" stroke-width="1" opacity="0.6"/>`,
-        text(box.x, sy, g.sections[r.section], 700, sc),
+        `<path d="M${f(box.x)},${f(box.y + row.y + 1)}H${f(box.x + rowW)}" stroke="${grid}" stroke-width="1" opacity="0.6"/>`,
+        text(box.x, sectionY, gantt.sections[row.section], 700, sectionInk),
       );
       // summary bar over the section's tasks
-      const own = g.tasks.filter((t) => t.section === r.section);
-      if (P.summary === 'show' ? own.length : P.summary !== 'hide' && own.length > 1) {
-        const a = X(Math.min(...own.map((t) => t.start)));
-        const b = Math.max(a + 2, X(Math.max(...own.map((t) => t.end))));
-        const h = fs * 0.32;
+      const sectionTasks = gantt.tasks.filter((task) => task.section === row.section);
+      if (props.summary === 'show' ? sectionTasks.length : props.summary !== 'hide' && sectionTasks.length > 1) {
+        const startX = toX(Math.min(...sectionTasks.map((task) => task.start)));
+        const endX = Math.max(startX + 2, toX(Math.max(...sectionTasks.map((task) => task.end))));
+        const barHeight = fs * 0.32;
         out.push(
-          `<path d="M${f(a)},${f(sy + h * 1.6)}V${f(sy - h / 2)}H${f(b)}V${f(sy + h * 1.6)}" fill="none" stroke="${sc}" stroke-width="1.2" opacity="0.7"/>`,
-          `<rect x="${f(a)}" y="${f(sy - h / 2)}" width="${f(b - a)}" height="${f(h)}" fill="${sc}" opacity="0.55"/>`,
+          `<path d="M${f(startX)},${f(sectionY + barHeight * 1.6)}V${f(sectionY - barHeight / 2)}H${f(endX)}V${f(sectionY + barHeight * 1.6)}" fill="none" stroke="${sectionInk}" stroke-width="1.2" opacity="0.7"/>`,
+          `<rect x="${f(startX)}" y="${f(sectionY - barHeight / 2)}" width="${f(endX - startX)}" height="${f(barHeight)}" fill="${sectionInk}" opacity="0.55"/>`,
         );
       }
     }
@@ -262,7 +270,7 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
   // the today line runs under the bars and labels; its tag goes on top last
   if (showToday) {
     out.push(
-      `<path d="M${f(X(today))},${f(box.y + G.axisH * 0.35)}V${f(bottom)}" stroke="${inkColor('red', T, T.accent)}" stroke-width="1.5" stroke-dasharray="4 3"/>`,
+      `<path d="M${f(toX(today))},${f(box.y + layout.axisH * 0.35)}V${f(bottom)}" stroke="${inkColor('red', theme, theme.accent)}" stroke-width="1.5" stroke-dasharray="4 3"/>`,
     );
   }
 
@@ -272,60 +280,60 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
   // sits on a row's centre. The line stops where the head starts.
   // `after` deps draw unless the header or the task hides them; `a -> b`
   // lines always draw.
-  const ids = new Map(g.tasks.map((t, i) => [t.id, i]));
+  const ids = new Map(gantt.tasks.map((task, i) => [task.id, i]));
   const pairs: [number, number][] = [];
   const seen = new Set<string>();
-  const pair = (a: string, i: number) => {
-    const j = ids.get(a);
+  const pair = (afterId: string, i: number) => {
+    const j = ids.get(afterId);
     if (j !== undefined && j !== i && !seen.has(`${j}>${i}`)) {
       seen.add(`${j}>${i}`);
       pairs.push([j, i]);
     }
   };
-  if (P.arrows !== 'hide') {
-    g.tasks.forEach((t, i) => {
-      if (!t.noArrows) {
-        t.after.forEach((a) => pair(a, i));
+  if (props.arrows !== 'hide') {
+    gantt.tasks.forEach((task, i) => {
+      if (!task.noArrows) {
+        task.after.forEach((afterId) => pair(afterId, i));
       }
     });
   }
-  for (const l of g.links) {
-    const i = ids.get(l.to);
+  for (const link of gantt.links) {
+    const i = ids.get(link.to);
     if (i !== undefined) {
-      pair(l.from, i);
+      pair(link.from, i);
     }
   }
   if (pairs.length) {
     const stub = fs * 0.6;
-    const ac = T.edge.stroke;
-    const sw = Math.min(T.edgeWidth, 1.5);
-    const hl = 4 + sw * 2;
+    const arrowInk = theme.edge.stroke;
+    const strokeWidth = Math.min(theme.edgeWidth, 1.5);
+    const headLength = 4 + strokeWidth * 2;
     for (const [j, i] of pairs) {
-      const t = g.tasks[i];
-      const from = g.tasks[j];
-      const sx = from.milestone ? X(from.start) + G.ms : X(from.end);
+      const target = gantt.tasks[i];
+      const from = gantt.tasks[j];
+      const sx = from.milestone ? toX(from.start) + layout.ms : toX(from.end);
       const sy = cy(j);
-      const tx = t.milestone ? X(t.start) - G.ms : X(t.start);
+      const tx = target.milestone ? toX(target.start) - layout.ms : toX(target.start);
       const ty = cy(i);
-      const end = tx - hl * 0.78;
-      let d: string;
-      if (P.arrows === 'curved') {
-        const k = Math.max(fs * 0.9, Math.abs(end - sx) / 2);
-        d = `M${f(sx)},${f(sy)}C${f(sx + k)},${f(sy)} ${f(end - k)},${f(ty)} ${f(end)},${f(ty)}`;
+      const end = tx - headLength * 0.78;
+      let path: string;
+      if (props.arrows === 'curved') {
+        const bend = Math.max(fs * 0.9, Math.abs(end - sx) / 2);
+        path = `M${f(sx)},${f(sy)}C${f(sx + bend)},${f(sy)} ${f(end - bend)},${f(ty)} ${f(end)},${f(ty)}`;
       } else if (end - sx >= stub * 1.5) {
-        const x = Math.min(sx + stub, end - stub * 0.75);
-        d = rounded(
+        const elbowX = Math.min(sx + stub, end - stub * 0.75);
+        path = rounded(
           [
             [sx, sy],
-            [x, sy],
-            [x, ty],
+            [elbowX, sy],
+            [elbowX, ty],
             [end, ty],
           ],
           fs * 0.35,
         );
       } else {
-        const lane = ty > sy ? top(i) : top(i) + G.rowH;
-        d = rounded(
+        const lane = ty > sy ? top(i) : top(i) + layout.rowH;
+        path = rounded(
           [
             [sx, sy],
             [sx + stub, sy],
@@ -338,123 +346,132 @@ export function renderGantt(g: Gantt, box: Box, ctx: PanelCtx): string {
         );
       }
       out.push(
-        `<path d="${d}" fill="none" stroke="${ac}" stroke-width="${f(sw)}" stroke-linejoin="round"/>`,
-        renderHead({ x: tx, y: ty }, 0, 'arrow', ac, sw, hl),
+        `<path d="${path}" fill="none" stroke="${arrowInk}" stroke-width="${f(strokeWidth)}" stroke-linejoin="round"/>`,
+        renderHead({ x: tx, y: ty }, 0, 'arrow', arrowInk, strokeWidth, headLength),
       );
     }
   }
 
-  const style = P.bars === 'solid' || P.bars === 'outline' || P.bars === 'thin' ? P.bars : 'soft';
+  const style = props.bars === 'solid' || props.bars === 'outline' || props.bars === 'thin' ? props.bars : 'soft';
   const hatches = new Map<string, string>();
-  const hatch = (c: string) => {
-    const key = `${c}|${style}`;
+  const hatch = (color: string) => {
+    const key = `${color}|${style}`;
     let id = hatches.get(key);
     if (!id) {
       id = `${ctx.idPrefix ?? 'mg'}-hatch-${Math.round(box.x)}-${Math.round(box.y)}-${hatches.size}`;
       hatches.set(key, id);
-      const sc = style === 'solid' ? contrast(c) : c;
+      const stripeInk = style === 'solid' ? contrast(color) : color;
       out.push(
-        `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="3" height="7" fill="${sc}" opacity="${style === 'solid' ? 0.28 : 0.22}"/></pattern></defs>`,
+        `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="3" height="7" fill="${stripeInk}" opacity="${style === 'solid' ? 0.28 : 0.22}"/></pattern></defs>`,
       );
     }
     return id;
   };
-  g.tasks.forEach((t, i) => {
+  gantt.tasks.forEach((task, i) => {
     const y = cy(i);
-    const base = toneOf(t);
-    const tc = base ? T.tone(base) : undefined;
-    const solid = inkColor(base, T, T.accent);
-    if (P.labels !== 'bar') {
-      out.push(text(box.x, y, G.name(t), 400, t.done ? T.node.sub : undefined));
+    const base = toneOf(task);
+    const toneColors = base ? theme.tone(base) : undefined;
+    const solid = inkColor(base, theme, theme.accent);
+    if (props.labels !== 'bar') {
+      out.push(text(box.x, y, layout.name(task), 400, task.done ? theme.node.sub : undefined));
     }
-    const op = t.done ? ' opacity="0.55"' : '';
-    const { inner, after } = G.texts[i];
-    for (const a of after) {
+    const fade = task.done ? ' opacity="0.55"' : '';
+    const { inner, after } = layout.texts[i];
+    for (const item of after) {
       out.push(
-        a.kind === 'label'
-          ? text(box.x + a.x, y, a.s, 400, t.done ? T.node.sub : undefined)
-          : note(box.x + a.x, y, a.s, T.node.sub),
+        item.kind === 'label'
+          ? text(box.x + item.x, y, item.s, 400, task.done ? theme.node.sub : undefined)
+          : note(box.x + item.x, y, item.s, theme.node.sub),
       );
     }
-    if (t.milestone) {
-      const mx = X(t.start);
+    if (task.milestone) {
+      const milestoneX = toX(task.start);
       out.push(
-        `<path d="M${f(mx)},${f(y - G.ms)}L${f(mx + G.ms)},${f(y)}L${f(mx)},${f(y + G.ms)}L${f(mx - G.ms)},${f(y)}Z" fill="${solid}" stroke="${paper(T)}" stroke-width="1.5"${op}/>`,
+        `<path d="M${f(milestoneX)},${f(y - layout.ms)}L${f(milestoneX + layout.ms)},${f(y)}L${f(milestoneX)},${f(y + layout.ms)}L${f(milestoneX - layout.ms)},${f(y)}Z" fill="${solid}" stroke="${paper(theme)}" stroke-width="1.5"${fade}/>`,
       );
       return;
     }
-    const x0 = X(t.start);
-    const w = Math.max(2, X(t.end) - x0);
-    const bh = style === 'thin' ? Math.max(4, fs * 0.38) : G.barH;
-    const bt = y - bh / 2;
-    const rx = style === 'thin' ? bh / 2 : Math.min(bh / 3, w / 2);
-    const stroke = t.crit ? inkColor('red', T, solid) : solid;
-    const hasProgress = !Number.isNaN(t.progress);
-    const rect = (rw: number, attrs: string) =>
-      `<rect x="${f(x0)}" y="${f(bt)}" width="${f(rw)}" height="${f(bh)}" rx="${f(rx)}" ${attrs}${op}/>`;
+    const x0 = toX(task.start);
+    const width = Math.max(2, toX(task.end) - x0);
+    const barHeight = style === 'thin' ? Math.max(4, fs * 0.38) : layout.barH;
+    const barTop = y - barHeight / 2;
+    const rx = style === 'thin' ? barHeight / 2 : Math.min(barHeight / 3, width / 2);
+    const stroke = task.crit ? inkColor('red', theme, solid) : solid;
+    const hasProgress = !Number.isNaN(task.progress);
+    const rect = (rectWidth: number, attrs: string) =>
+      `<rect x="${f(x0)}" y="${f(barTop)}" width="${f(rectWidth)}" height="${f(barHeight)}" rx="${f(rx)}" ${attrs}${fade}/>`;
     // the track: soft tint, full color, outline or a slim line
-    const sw = style === 'outline' ? 1.6 : t.crit || t.active ? 1.8 : style === 'soft' ? 1.2 : 0;
-    const fill = style === 'soft' ? (tc?.fill ?? T.node.fill) : style === 'outline' ? 'none' : solid;
+    const strokeWidth = style === 'outline' ? 1.6 : task.crit || task.active ? 1.8 : style === 'soft' ? 1.2 : 0;
+    const fill = style === 'soft' ? (toneColors?.fill ?? theme.node.fill) : style === 'outline' ? 'none' : solid;
     const faint = (style === 'solid' || style === 'thin') && hasProgress ? ' fill-opacity="0.3"' : '';
-    out.push(rect(w, `fill="${fill}"${faint}${sw ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}`));
+    out.push(
+      rect(width, `fill="${fill}"${faint}${strokeWidth ? ` stroke="${stroke}" stroke-width="${strokeWidth}"` : ''}`),
+    );
     // progress: the done share in the full color
-    const pw = hasProgress && t.progress > 0 ? Math.min(w, Math.max(rx * 2, w * t.progress)) : 0;
-    if (pw) {
-      out.push(rect(pw, `fill="${solid}"${style === 'soft' || style === 'outline' ? ' opacity="0.3"' : ''}`));
-    }
-    // active: the work still open is striped
-    if (t.active && style !== 'thin' && w - pw > 2) {
+    const progressWidth =
+      hasProgress && task.progress > 0 ? Math.min(width, Math.max(rx * 2, width * task.progress)) : 0;
+    if (progressWidth) {
       out.push(
-        `<rect x="${f(x0 + pw)}" y="${f(bt)}" width="${f(w - pw)}" height="${f(bh)}" rx="${f(rx)}" fill="url(#${hatch(solid)})"/>`,
+        rect(progressWidth, `fill="${solid}"${style === 'soft' || style === 'outline' ? ' opacity="0.3"' : ''}`),
       );
     }
-    for (const a of inner) {
+    // active: the work still open is striped
+    if (task.active && style !== 'thin' && width - progressWidth > 2) {
+      out.push(
+        `<rect x="${f(x0 + progressWidth)}" y="${f(barTop)}" width="${f(width - progressWidth)}" height="${f(barHeight)}" rx="${f(rx)}" fill="url(#${hatch(solid)})"/>`,
+      );
+    }
+    for (const item of inner) {
       // on a solid bar, text over the full color gets the contrast ink
-      const right = box.x + a.x + (a.end ? 0 : a.w);
-      const on =
-        style === 'solid' && (!hasProgress || right <= x0 + pw - fs * 0.2)
+      const right = box.x + item.x + (item.end ? 0 : item.w);
+      const textInk =
+        style === 'solid' && (!hasProgress || right <= x0 + progressWidth - fs * 0.2)
           ? contrast(solid)
-          : (tc?.text ?? T.node.text);
-      out.push(a.kind === 'label' ? text(box.x + a.x, y, a.s, 500, on, a.end) : note(box.x + a.x, y, a.s, on, a.end));
+          : (toneColors?.text ?? theme.node.text);
+      out.push(
+        item.kind === 'label'
+          ? text(box.x + item.x, y, item.s, 500, textInk, item.end)
+          : note(box.x + item.x, y, item.s, textInk, item.end),
+      );
     }
   });
 
   if (showToday) {
-    const c = inkColor('red', T, T.accent);
-    const ty = box.y + G.axisH * 0.35;
+    const tagColor = inkColor('red', theme, theme.accent);
+    const ty = box.y + layout.axisH * 0.35;
     out.push(
-      `<rect x="${f(tagX)}" y="${f(ty - fs * 0.55)}" width="${f(tagW)}" height="${f(fs * 1.1)}" rx="${f(fs * 0.55)}" fill="${c}"/>`,
-      `<text x="${f(tagX + tagW / 2)}" y="${f(ty)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.72)}" font-weight="650" fill="${contrast(c)}">${esc(tag)}</text>`,
+      `<rect x="${f(tagX)}" y="${f(ty - fs * 0.55)}" width="${f(tagW)}" height="${f(fs * 1.1)}" rx="${f(fs * 0.55)}" fill="${tagColor}"/>`,
+      `<text x="${f(tagX + tagW / 2)}" y="${f(ty)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.72)}" font-weight="650" fill="${contrast(tagColor)}">${esc(tag)}</text>`,
     );
   }
   return out.join('');
 }
 
 /** the panel size: what `measure` reports */
-export function measureGantt(g: Gantt, ctx: PanelCtx): { w: number; h: number } {
-  if (!g.tasks.length) {
+export function measureGantt(gantt: Gantt, ctx: PanelCtx): { w: number; h: number } {
+  if (!gantt.tasks.length) {
     return { w: 0, h: 0 };
   }
-  const G = geometry(g, ctx);
-  return { w: G.w, h: G.h };
+  const layout = geometry(gantt, ctx);
+  return { w: layout.w, h: layout.h };
 }
 
 /** a drag handle per task row, for the editor */
-export function ganttHandles(g: Gantt, box: Box, ctx: PanelCtx): PanelHandle[] {
-  if (!g.tasks.length) {
+export function ganttHandles(gantt: Gantt, box: Box, ctx: PanelCtx): PanelHandle[] {
+  if (!gantt.tasks.length) {
     return [];
   }
-  const G = geometry(g, ctx);
-  return G.rows.flatMap((r): PanelHandle[] =>
-    r.task === undefined
+  const layout = geometry(gantt, ctx);
+  return layout.rows.flatMap((row): PanelHandle[] =>
+    row.task === undefined
       ? []
       : [
           {
-            part: g.tasks[r.task].id,
-            x: box.x + G.labelW - G.fs * 0.5,
-            y: box.y + r.y + 2,
+            part: gantt.tasks[row.task].id,
+            x: box.x + layout.labelW - layout.fs * 0.5,
+            y: box.y + row.y + 2,
             axis: 'y',
-            title: `move ${g.tasks[r.task].id}`,
+            title: `move ${gantt.tasks[row.task].id}`,
           },
         ],
   );

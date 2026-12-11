@@ -60,139 +60,151 @@ export function gitText(text: string): string {
 }
 
 /** `tag: v1, red, highlight` → { tag: 'v1', color: 'red', type: 'highlight' }: the core prop reader plus commit types */
-export function readProps(s: string | undefined): Record<string, string> {
-  const p = parseProps(s ?? '');
-  for (const t of TYPES) {
-    if (p[t] === 'true') {
-      p.type = t;
-      delete p[t];
+export function readProps(raw: string | undefined): Record<string, string> {
+  const props = parseProps(raw ?? '');
+  for (const type of TYPES) {
+    if (props[type] === 'true') {
+      props.type = type;
+      delete props[type];
     }
   }
-  return p;
+  return props;
 }
 
 export function parseGit(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): Graph {
   const branches: Branch[] = [{ name: props.main || 'main', lane: 0, head: -1 }];
   const commits: Commit[] = [];
-  let cur = branches[0];
-  const find = (name: string) => branches.find((b) => b.name === name);
+  let current = branches[0];
+  const find = (name: string) => branches.find((branch) => branch.name === name);
   /** a branch name (its last commit), a commit id or a tag → commit index */
   const ref = (name: string): number | undefined => {
-    const b = find(name);
-    if (b) {
-      return b.head >= 0 ? b.head : undefined;
+    const branch = find(name);
+    if (branch) {
+      return branch.head >= 0 ? branch.head : undefined;
     }
-    const i = commits.findIndex((c) => c.id === name || c.tags.includes(name));
+    const i = commits.findIndex((commit) => commit.id === name || commit.tags.includes(name));
     return i >= 0 ? i : undefined;
   };
-  const add = (c: Omit<Commit, 'lane' | 'tags' | 'at'>, p: Record<string, string>, i: number) => {
-    let type = p.type as CommitType | undefined;
+  const add = (commit: Omit<Commit, 'lane' | 'tags' | 'at'>, commitProps: Record<string, string>, i: number) => {
+    let type = commitProps.type as CommitType | undefined;
     if (type && !TYPES.includes(type)) {
       warn(i, `git: unknown commit type "${type}" (use ${TYPES.join(', ')})`);
       type = undefined;
     }
-    if (p.id && commits.some((x) => x.id === p.id)) {
-      warn(i, `git: commit id "${p.id}" is used twice`);
+    if (commitProps.id && commits.some((other) => other.id === commitProps.id)) {
+      warn(i, `git: commit id "${commitProps.id}" is used twice`);
     }
-    commits.push({ ...c, lane: cur.lane, tags: p.tag ? [p.tag] : [], id: p.id, tone: p.color, type, at: i });
-    cur.head = commits.length - 1;
+    commits.push({
+      ...commit,
+      lane: current.lane,
+      tags: commitProps.tag ? [commitProps.tag] : [],
+      id: commitProps.id,
+      tone: commitProps.color,
+      type,
+      at: i,
+    });
+    current.head = commits.length - 1;
   };
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line) {
       return;
     }
-    let m: RegExpMatchArray | null;
-    if ((m = line.match(BRANCH_RE))) {
-      if (find(m[1])) {
-        return warn(i, `git: branch "${m[1]}" already exists (use "checkout ${m[1]}")`);
+    let match: RegExpMatchArray | null;
+    if ((match = line.match(BRANCH_RE))) {
+      if (find(match[1])) {
+        return warn(i, `git: branch "${match[1]}" already exists (use "checkout ${match[1]}")`);
       }
-      let head = cur.head;
-      if (m[2]) {
-        const at = find(m[2])?.head ?? ref(m[2]);
+      let head = current.head;
+      if (match[2]) {
+        const at = find(match[2])?.head ?? ref(match[2]);
         if (at === undefined) {
-          return warn(i, `git: unknown branch, commit or tag "${m[2]}"`);
+          return warn(i, `git: unknown branch, commit or tag "${match[2]}"`);
         }
         head = at;
       }
-      const p = readProps(m[3]);
-      const order = p.order !== undefined ? Number(p.order) : undefined;
+      const branchProps = readProps(match[3]);
+      const order = branchProps.order !== undefined ? Number(branchProps.order) : undefined;
       if (order !== undefined && !Number.isFinite(order)) {
-        warn(i, `git: order must be a number, got "${p.order}"`);
+        warn(i, `git: order must be a number, got "${branchProps.order}"`);
       }
-      const b: Branch = {
-        name: m[1],
+      const branch: Branch = {
+        name: match[1],
         lane: branches.length,
         head,
-        tone: p.color,
-        label: p.label,
+        tone: branchProps.color,
+        label: branchProps.label,
         order: Number.isFinite(order) ? order : undefined,
         at: i,
       };
-      branches.push(b);
-      cur = b;
-    } else if ((m = line.match(CHECKOUT_RE))) {
-      const b = find(m[1]);
-      if (b) {
-        cur = b;
+      branches.push(branch);
+      current = branch;
+    } else if ((match = line.match(CHECKOUT_RE))) {
+      const branch = find(match[1]);
+      if (branch) {
+        current = branch;
       } else {
-        warn(i, `git: unknown branch "${m[1]}" (create it with "branch ${m[1]}")`);
+        warn(i, `git: unknown branch "${match[1]}" (create it with "branch ${match[1]}")`);
       }
-    } else if ((m = line.match(MERGE_RE))) {
-      const b = find(m[1]);
-      if (!b) {
+    } else if ((match = line.match(MERGE_RE))) {
+      const branch = find(match[1]);
+      if (!branch) {
         // a commit id or tag merges that commit, for a branch that has moved on since
-        const at = ref(m[1]);
+        const at = ref(match[1]);
         if (at === undefined) {
-          return warn(i, `git: unknown branch, commit or tag "${m[1]}"`);
+          return warn(i, `git: unknown branch, commit or tag "${match[1]}"`);
         }
-        if (at === cur.head) {
-          return warn(i, `git: cannot merge "${m[1]}" into itself`);
+        if (at === current.head) {
+          return warn(i, `git: cannot merge "${match[1]}" into itself`);
         }
-        const parents = [cur.head, at].filter((x) => x >= 0);
-        const msg = unquote(m[2] ?? '') || `Merge ${m[1]}`;
-        return add({ msg, parents, merge: true, cmd: 'merge' }, readProps(m[3]), i);
+        const parents = [current.head, at].filter((parent) => parent >= 0);
+        const msg = unquote(match[2] ?? '') || `Merge ${match[1]}`;
+        return add({ msg, parents, merge: true, cmd: 'merge' }, readProps(match[3]), i);
       }
-      if (b === cur) {
-        return warn(i, `git: cannot merge "${m[1]}" into itself`);
+      if (branch === current) {
+        return warn(i, `git: cannot merge "${match[1]}" into itself`);
       }
-      if (b.head < 0) {
-        return warn(i, `git: "${m[1]}" has no commits to merge`);
+      if (branch.head < 0) {
+        return warn(i, `git: "${match[1]}" has no commits to merge`);
       }
-      const parents = [cur.head, b.head].filter((x) => x >= 0);
-      add({ msg: unquote(m[2] ?? '') || `Merge ${b.name}`, parents, merge: true, cmd: 'merge' }, readProps(m[3]), i);
-    } else if ((m = line.match(PICK_RE))) {
-      const src = ref(m[1]);
-      if (src === undefined) {
+      const parents = [current.head, branch.head].filter((parent) => parent >= 0);
+      add(
+        { msg: unquote(match[2] ?? '') || `Merge ${branch.name}`, parents, merge: true, cmd: 'merge' },
+        readProps(match[3]),
+        i,
+      );
+    } else if ((match = line.match(PICK_RE))) {
+      const source = ref(match[1]);
+      if (source === undefined) {
         return warn(
           i,
-          `git: cherry-pick: unknown commit, tag or branch "${m[1]}" (give the commit an id: commit msg [id: abc])`,
+          `git: cherry-pick: unknown commit, tag or branch "${match[1]}" (give the commit an id: commit msg [id: abc])`,
         );
       }
-      if (commits[src].lane === cur.lane) {
-        return warn(i, `git: cherry-pick: "${m[1]}" is already on ${cur.name}`);
+      if (commits[source].lane === current.lane) {
+        return warn(i, `git: cherry-pick: "${match[1]}" is already on ${current.name}`);
       }
       add(
         {
-          msg: unquote(m[2] ?? '') || commits[src].msg,
-          parents: cur.head >= 0 ? [cur.head] : [],
+          msg: unquote(match[2] ?? '') || commits[source].msg,
+          parents: current.head >= 0 ? [current.head] : [],
           merge: false,
-          pick: src,
+          pick: source,
           cmd: 'pick',
         },
-        readProps(m[3]),
+        readProps(match[3]),
         i,
       );
-    } else if ((m = line.match(TAG_RE))) {
-      if (cur.head < 0) {
+    } else if ((match = line.match(TAG_RE))) {
+      if (current.head < 0) {
         warn(i, 'git: nothing to tag yet');
       } else {
-        commits[cur.head].tags.push(m[1]);
+        commits[current.head].tags.push(match[1]);
       }
-    } else if ((m = line.match(COMMIT_RE))) {
+    } else if ((match = line.match(COMMIT_RE))) {
       add(
-        { msg: unquote(m[1] ?? ''), parents: cur.head >= 0 ? [cur.head] : [], merge: false, cmd: 'commit' },
-        readProps(m[2]),
+        { msg: unquote(match[1] ?? ''), parents: current.head >= 0 ? [current.head] : [], merge: false, cmd: 'commit' },
+        readProps(match[2]),
         i,
       );
     } else {
@@ -208,26 +220,26 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
  * c1, c2, … (a branch name wins over both); a lane change is `<commit>^1` (first parent) or `^2`
  * (merged parent), like git's parent notation; a cherry-pick line `<commit>^pick`.
  */
-export function commitParts(g: Graph): string[] {
-  const seen = new Set(g.branches.map((b) => b.name));
+export function commitParts(graph: Graph): string[] {
+  const seen = new Set(graph.branches.map((branch) => branch.name));
   // ids and tags first, so a `c<n>` fallback never takes one a commit names
-  const out = g.commits.map((c) => {
-    const k = c.id ?? c.tags[0];
-    if (!k || seen.has(k) || /\s/.test(k)) {
+  const out = graph.commits.map((commit) => {
+    const name = commit.id ?? commit.tags[0];
+    if (!name || seen.has(name) || /\s/.test(name)) {
       return '';
     }
-    seen.add(k);
-    return k;
+    seen.add(name);
+    return name;
   });
-  return out.map((k, i) => {
-    if (k) {
-      return k;
+  return out.map((name, i) => {
+    if (name) {
+      return name;
     }
-    k = `c${i + 1}`;
-    for (let n = 2; seen.has(k); n++) {
-      k = `c${i + 1}-${n}`;
+    name = `c${i + 1}`;
+    for (let suffix = 2; seen.has(name); suffix++) {
+      name = `c${i + 1}-${suffix}`;
     }
-    seen.add(k);
-    return k;
+    seen.add(name);
+    return name;
   });
 }
