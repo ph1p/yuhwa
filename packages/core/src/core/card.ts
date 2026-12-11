@@ -45,25 +45,25 @@ export function parseBody(lines: string[]): Row[] {
   const claimed = new Map<Row, (typeof registry.rows)[number]>();
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, '');
-    const t = line.trim();
-    if (!t) {
+    const trimmed = line.trim();
+    if (!trimmed) {
       rows.push({ kind: 'gap' });
       continue;
     }
-    if (/^-{3,}$/.test(t)) {
+    if (/^-{3,}$/.test(trimmed)) {
       rows.push({ kind: 'rule' });
       continue;
     }
     const prev = rows[rows.length - 1];
     let done = false;
-    for (const rk of registry.rows) {
-      const r = rk.parse(t, prev);
-      if (r === null || r === undefined) {
+    for (const plugin of registry.rows) {
+      const row = plugin.parse(trimmed, prev);
+      if (row === null || row === undefined) {
         continue;
       }
-      if (r !== true) {
-        rows.push(r);
-        claimed.set(r, rk);
+      if (row !== true) {
+        rows.push(row);
+        claimed.set(row, plugin);
       }
       done = true;
       break;
@@ -82,13 +82,13 @@ export function parseBody(lines: string[]): Row[] {
       rows.push({ kind: 'text', left: parseInline(line), right: null });
     }
   }
-  for (const [r, rk] of claimed) {
-    rk.finish?.(r);
+  for (const [row, plugin] of claimed) {
+    plugin.finish?.(row);
   }
   return rows;
 }
 
-const rowKind = (r: Row) => registry.rows.find((k) => k.kind === r.kind);
+const rowKind = (row: Row) => registry.rows.find((kind) => kind.kind === row.kind);
 
 // ---- measuring --------------------------------------------------------------
 
@@ -108,41 +108,42 @@ export interface BodyMetrics {
 
 export function measureBody(
   rows: Row[],
-  fs: number,
+  fontSize: number,
   mono: boolean,
-  m: Measure,
+  measure: Measure,
   theme: Theme,
   opts: { weight?: number; lineHeight?: number } = {},
 ): BodyMetrics {
   const { weight } = opts;
-  const lh = fs * (opts.lineHeight ?? 1.75);
-  const ctx: RowCtx = { fs, lh, mono, measure: m, theme };
+  const lineHeight = fontSize * (opts.lineHeight ?? 1.75);
+  const ctx: RowCtx = { fs: fontSize, lh: lineHeight, mono, measure: measure, theme };
   const ys: number[] = [];
   const hs: number[] = [];
-  let w = 0;
+  let width = 0;
   let y = 0;
-  for (const r of rows) {
-    let h = lh;
-    if (r.kind === 'text') {
-      const t = r as Extract<Row, { kind: 'text'; left: Seg[] }>;
-      w = Math.max(
-        w,
-        segsW(t.left, fs, mono, m, weight) + (t.right ? fs * 2 + segsW(t.right, fs, mono, m, weight) : 0),
+  for (const row of rows) {
+    let height = lineHeight;
+    if (row.kind === 'text') {
+      const textRow = row as Extract<Row, { kind: 'text'; left: Seg[] }>;
+      width = Math.max(
+        width,
+        segsW(textRow.left, fontSize, mono, measure, weight) +
+          (textRow.right ? fontSize * 2 + segsW(textRow.right, fontSize, mono, measure, weight) : 0),
       );
-    } else if (r.kind === 'rule') {
-      h = fs * 1.1;
-    } else if (r.kind === 'gap') {
-      h = fs * 0.6;
+    } else if (row.kind === 'rule') {
+      height = fontSize * 1.1;
+    } else if (row.kind === 'gap') {
+      height = fontSize * 0.6;
     } else {
-      const size = rowKind(r)?.measure(r, ctx) ?? { w: 0, h: 0 };
-      w = Math.max(w, size.w);
-      h = size.h;
+      const size = rowKind(row)?.measure(row, ctx) ?? { w: 0, h: 0 };
+      width = Math.max(width, size.w);
+      height = size.h;
     }
     ys.push(y);
-    hs.push(h);
-    y += h;
+    hs.push(height);
+    y += height;
   }
-  return { rows, fs, lh, mono, weight, ys, hs, w, h: y };
+  return { rows, fs: fontSize, lh: lineHeight, mono, weight, ys, hs, w: width, h: y };
 }
 
 export interface CardBlock {
@@ -198,63 +199,67 @@ export interface CardInput {
   lineHeight: number;
 }
 
-export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
-  const labelSize = c.caps ? Math.round(c.fontSize * 0.8 * 10) / 10 : c.fontSize;
-  const letterSpacing = c.caps ? labelSize * 0.12 : 0;
+export function cardBlock(card: CardInput, theme: Theme, measure: Measure): CardBlock {
+  const labelSize = card.caps ? Math.round(card.fontSize * 0.8 * 10) / 10 : card.fontSize;
+  const letterSpacing = card.caps ? labelSize * 0.12 : 0;
   // lines keep their markup and case; renderCard applies both
-  const label = c.label ? c.label.split('\n') : [];
-  const sub = c.sub ? c.sub.split('\n') : [];
-  const subSize = Math.round(c.fontSize * 0.82 * 10) / 10;
+  const label = card.label ? card.label.split('\n') : [];
+  const sub = card.sub ? card.sub.split('\n') : [];
+  const subSize = Math.round(card.fontSize * 0.82 * 10) / 10;
   const labelLh = labelSize * 1.35;
   const subLh = subSize * 1.4;
   const iconSize = Math.round(labelSize * 1.15);
-  const weight = c.caps ? 650 : c.weight;
-  const spaced = (t: string, fs: number, wt: number) => richW(t, fs, wt, theme.mono, m, c.caps, letterSpacing);
+  const weight = card.caps ? 650 : card.weight;
+  const spaced = (text: string, fontSize: number, fontWeight: number) =>
+    richW(text, fontSize, fontWeight, theme.mono, measure, card.caps, letterSpacing);
 
   let headW = 0;
-  label.forEach((l, i) => {
-    headW = Math.max(headW, spaced(l, labelSize, weight) + (i === 0 && c.icon ? iconSize + 8 : 0));
+  label.forEach((line, i) => {
+    headW = Math.max(headW, spaced(line, labelSize, weight) + (i === 0 && card.icon ? iconSize + 8 : 0));
   });
-  const subW = (t: string) => richW(t, subSize, 400, theme.mono, m);
-  for (const l of sub) {
-    headW = Math.max(headW, subW(l));
+  const subW = (text: string) => richW(text, subSize, 400, theme.mono, measure);
+  for (const line of sub) {
+    headW = Math.max(headW, subW(line));
   }
-  if (c.meta) {
-    headW += subSize * 2.4 + subW(c.meta);
+  if (card.meta) {
+    headW += subSize * 2.4 + subW(card.meta);
   }
-  if (!label.length && c.meta) {
-    headW = subW(c.meta);
+  if (!label.length && card.meta) {
+    headW = subW(card.meta);
   }
   const headH =
-    label.length || c.meta
-      ? Math.max(label.length * labelLh, c.meta ? subLh : 0) + (sub.length ? sub.length * subLh + 2 : 0)
+    label.length || card.meta
+      ? Math.max(label.length * labelLh, card.meta ? subLh : 0) + (sub.length ? sub.length * subLh + 2 : 0)
       : 0;
 
-  const body = c.body?.length
-    ? measureBody(parseBody(c.body), c.bodySize, c.mono, m, theme, { weight: c.bodyWeight, lineHeight: c.lineHeight })
+  const body = card.body?.length
+    ? measureBody(parseBody(card.body), card.bodySize, card.mono, measure, theme, {
+        weight: card.bodyWeight,
+        lineHeight: card.lineHeight,
+      })
     : undefined;
-  const divider = !c.frameless && !!body && headH > 0;
+  const divider = !card.frameless && !!body && headH > 0;
   const sep = body && headH > 0 ? (divider ? 21 : 8) : 0;
-  const pad = c.frameless ? 4 : 14;
-  const fw = c.frame?.trim().match(/^(\S+)\s*(.*)$/);
-  const fk = fw ? registry.frames.get(fw[1].toLowerCase()) : undefined;
-  const inset = fk?.inset(c.fontSize) ?? { top: 0 };
+  const pad = card.frameless ? 4 : 14;
+  const frameMatch = card.frame?.trim().match(/^(\S+)\s*(.*)$/);
+  const frame = frameMatch ? registry.frames.get(frameMatch[1].toLowerCase()) : undefined;
+  const inset = frame?.inset(card.fontSize) ?? { top: 0 };
   const frameTop = inset.top;
   const frameBottom = inset.bottom ?? 0;
-  const minW = fk ? Math.max(200, m(fw![2], subSize, 400, theme.mono) + 110) : 120;
-  const w = Math.max(headW, body?.w ?? 0) + pad * 2;
-  const h = headH + sep + (body?.h ?? 0) + (c.frameless ? pad * 2 : pad * 1.7) + frameTop + frameBottom;
+  const minW = frame ? Math.max(200, measure(frameMatch![2], subSize, 400, theme.mono) + 110) : 120;
+  const width = Math.max(headW, body?.w ?? 0) + pad * 2;
+  const height = headH + sep + (body?.h ?? 0) + (card.frameless ? pad * 2 : pad * 1.7) + frameTop + frameBottom;
   return {
     pad,
-    frameless: c.frameless,
+    frameless: card.frameless,
     labelWeight: weight,
-    metaW: c.meta ? subW(c.meta) : 0,
+    metaW: card.meta ? subW(card.meta) : 0,
     label,
     sub,
-    icon: c.icon,
-    meta: c.meta,
-    caps: c.caps,
-    italic: !!c.italic,
+    icon: card.icon,
+    meta: card.meta,
+    caps: card.caps,
+    italic: !!card.italic,
     labelSize,
     labelLh,
     subSize,
@@ -265,11 +270,11 @@ export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
     sep,
     divider,
     body,
-    frame: fk ? { name: fk.name, arg: fw![2] } : undefined,
+    frame: frame ? { name: frame.name, arg: frameMatch![2] } : undefined,
     frameTop,
     frameBottom,
-    w: c.frameless ? w : Math.max(w, minW),
-    h,
+    w: card.frameless ? width : Math.max(width, minW),
+    h: height,
   };
 }
 
@@ -278,92 +283,110 @@ export function cardBlock(c: CardInput, theme: Theme, m: Measure): CardBlock {
 /** `body` is the text color of the body rows */
 export type CardColors = InkColors & { body: string };
 
-/** SVG for the inside of a card whose outer box is (x, y, w, h). */
+/** SVG for the inside of a card whose outer box is (x, y, width, height). */
 export function renderCard(
-  cb: CardBlock,
+  card: CardBlock,
   x: number,
   y: number,
-  w: number,
-  h: number,
+  width: number,
+  height: number,
   col: CardColors,
   theme: Theme,
 ): string {
   const out: string[] = [];
-  const left = x + cb.pad;
-  const right = x + w - cb.pad;
+  const left = x + card.pad;
+  const right = x + width - card.pad;
   // the content block is centred when the box was made taller than needed
-  const top = y + cb.frameTop + (h - cb.h) / 2 + (cb.frameless ? cb.pad : cb.pad * 0.85);
+  const top = y + card.frameTop + (height - card.h) / 2 + (card.frameless ? card.pad : card.pad * 0.85);
 
-  if (cb.headH > 0) {
-    const first = top + (cb.label.length ? cb.labelLh : cb.subLh) / 2;
-    let lx = left;
-    if (cb.icon) {
-      out.push(textEl(left + cb.iconSize / 2, first, cb.iconSize, col.text, esc(cb.icon), ' text-anchor="middle"'));
-      lx += cb.iconSize + 8;
+  if (card.headH > 0) {
+    const first = top + (card.label.length ? card.labelLh : card.subLh) / 2;
+    let labelX = left;
+    if (card.icon) {
+      out.push(
+        textEl(left + card.iconSize / 2, first, card.iconSize, col.text, esc(card.icon), ' text-anchor="middle"'),
+      );
+      labelX += card.iconSize + 8;
     }
-    const ls = cb.letterSpacing ? ` letter-spacing="${f(cb.letterSpacing)}"` : '';
-    cb.label.forEach((l, i) =>
+    const spacing = card.letterSpacing ? ` letter-spacing="${f(card.letterSpacing)}"` : '';
+    card.label.forEach((line, i) =>
       out.push(
         textEl(
-          i ? left : lx,
-          first + i * cb.labelLh,
-          cb.labelSize,
-          cb.caps ? col.sub : col.text,
-          richText(l, cb.caps ? subInk(col) : col, theme, cb.caps),
-          ` font-weight="${cb.labelWeight}"${ls}${cb.italic ? ' font-style="italic"' : ''} xml:space="preserve"`,
+          i ? left : labelX,
+          first + i * card.labelLh,
+          card.labelSize,
+          card.caps ? col.sub : col.text,
+          richText(line, card.caps ? subInk(col) : col, theme, card.caps),
+          ` font-weight="${card.labelWeight}"${spacing}${card.italic ? ' font-style="italic"' : ''} xml:space="preserve"`,
         ),
       ),
     );
-    let sy = top + cb.label.length * cb.labelLh + 2;
-    for (const l of cb.sub) {
+    let subY = top + card.label.length * card.labelLh + 2;
+    for (const line of card.sub) {
       out.push(
-        textEl(left, sy + cb.subLh / 2, cb.subSize, col.sub, richText(l, subInk(col), theme), ' xml:space="preserve"'),
+        textEl(
+          left,
+          subY + card.subLh / 2,
+          card.subSize,
+          col.sub,
+          richText(line, subInk(col), theme),
+          ' xml:space="preserve"',
+        ),
       );
-      sy += cb.subLh;
+      subY += card.subLh;
     }
-    if (cb.meta) {
+    if (card.meta) {
       out.push(
         textEl(
           right,
           first,
-          cb.subSize,
+          card.subSize,
           col.sub,
-          richText(cb.meta, subInk(col), theme),
+          richText(card.meta, subInk(col), theme),
           ' text-anchor="end" xml:space="preserve"',
         ),
       );
     }
   }
-  if (cb.divider) {
-    const dy = top + cb.headH + cb.sep / 2;
-    out.push(`<path d="M${f(x)},${f(dy)}H${f(x + w)}" stroke="${col.stroke}" stroke-width="1"/>`);
+  if (card.divider) {
+    const dividerY = top + card.headH + card.sep / 2;
+    out.push(`<path d="M${f(x)},${f(dividerY)}H${f(x + width)}" stroke="${col.stroke}" stroke-width="1"/>`);
   }
-  if (cb.body) {
-    out.push(renderBody(cb.body, left, right, top + cb.headH + cb.sep, { ...col, text: col.body }, theme));
+  if (card.body) {
+    out.push(renderBody(card.body, left, right, top + card.headH + card.sep, { ...col, text: col.body }, theme));
   }
   return out.join('');
 }
 
-function renderBody(b: BodyMetrics, left: number, right: number, top: number, col: CardColors, theme: Theme): string {
+function renderBody(
+  body: BodyMetrics,
+  left: number,
+  right: number,
+  top: number,
+  col: CardColors,
+  theme: Theme,
+): string {
   const out: string[] = [];
-  const fs = b.fs;
-  const ctx: RowPaint = { fs, lh: b.lh, mono: b.mono, measure: () => 0, theme, col };
-  b.rows.forEach((r, i) => {
-    const ry = top + b.ys[i];
-    const rh = b.hs[i];
-    if (r.kind === 'text') {
-      const t = r as Extract<Row, { kind: 'text'; left: Seg[] }>;
-      const cy = ry + rh / 2;
-      out.push(renderSegs(t.left, left, cy, fs, col, theme, false, b.weight));
-      if (t.right) {
-        out.push(renderSegs(t.right, right - sumW(t.right), cy, fs, col, theme, false, b.weight));
+  const fontSize = body.fs;
+  const ctx: RowPaint = { fs: fontSize, lh: body.lh, mono: body.mono, measure: () => 0, theme, col };
+  body.rows.forEach((row, i) => {
+    const rowY = top + body.ys[i];
+    const rowHeight = body.hs[i];
+    if (row.kind === 'text') {
+      const textRow = row as Extract<Row, { kind: 'text'; left: Seg[] }>;
+      const cy = rowY + rowHeight / 2;
+      out.push(renderSegs(textRow.left, left, cy, fontSize, col, theme, false, body.weight));
+      if (textRow.right) {
+        out.push(renderSegs(textRow.right, right - sumW(textRow.right), cy, fontSize, col, theme, false, body.weight));
       }
-    } else if (r.kind === 'rule') {
-      out.push(`<path d="M${f(left)},${f(ry + rh / 2)}H${f(right)}" stroke="${col.stroke}" stroke-width="1"/>`);
-    } else if (r.kind !== 'gap') {
-      out.push(rowKind(r)?.render(r, { x: left, y: ry, w: right - left, h: rh }, ctx) ?? '');
+    } else if (row.kind === 'rule') {
+      out.push(
+        `<path d="M${f(left)},${f(rowY + rowHeight / 2)}H${f(right)}" stroke="${col.stroke}" stroke-width="1"/>`,
+      );
+    } else if (row.kind !== 'gap') {
+      out.push(rowKind(row)?.render(row, { x: left, y: rowY, w: right - left, h: rowHeight }, ctx) ?? '');
     }
   });
-  const family = b.mono && !theme.mono ? ` font-family="${esc(MONO)}"` : '';
+  const family = body.mono && !theme.mono ? ` font-family="${esc(MONO)}"` : '';
   return `<g class="body"${family}>${out.join('')}</g>`;
 }
