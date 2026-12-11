@@ -31,8 +31,8 @@ export interface Card extends Block {
 const PRIORITY: Record<string, string> = { high: 'red', medium: 'amber', low: 'gray' };
 
 /** `text [props]` → text and props */
-export function splitBoardLine(s: string): { text: string; props: Props } {
-  const [text, props] = splitTrailingProps(s);
+export function splitBoardLine(line: string): { text: string; props: Props } {
+  const [text, props] = splitTrailingProps(line);
   return { text: text.trim(), props };
 }
 
@@ -45,35 +45,35 @@ export function readCard(
 ): Card {
   const { text, props } = splitBoardLine(line);
   const chips: Card['chips'] = [];
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'color' || k === hiddenProp) {
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'color' || key === hiddenProp) {
       continue;
     }
-    if (k === 'owner') {
-      chips.push({ text: `@${v}` });
-    } else if (k === 'ticket') {
-      chips.push({ text: v, mono: true, tone: 'blue' });
-    } else if (k === 'priority') {
-      if (!Object.hasOwn(PRIORITY, v)) {
-        warn(`priority "${v}" (use low, medium or high)`);
+    if (key === 'owner') {
+      chips.push({ text: `@${value}` });
+    } else if (key === 'ticket') {
+      chips.push({ text: value, mono: true, tone: 'blue' });
+    } else if (key === 'priority') {
+      const known = Object.hasOwn(PRIORITY, value);
+      if (!known) {
+        warn(`priority "${value}" (use low, medium or high)`);
       }
-      chips.push({ text: v, tone: Object.hasOwn(PRIORITY, v) ? PRIORITY[v] : 'gray' });
+      chips.push({ text: value, tone: known ? PRIORITY[value] : 'gray' });
     } else {
-      chips.push({ text: v === 'true' ? k : `${k}: ${v}` });
+      chips.push({ text: value === 'true' ? key : `${key}: ${value}` });
     }
   }
   return { id, start, end: -1, text, tone: props.color, chips, details: [], props };
 }
 
 /** a line's text and props, rewritten; the color goes first, bare */
-export function rewriteBoardLine(line: string, fn: (text: string, props: Props) => string): string {
+export function rewriteBoardLine(line: string, change: (text: string, props: Props) => string): string {
   const lead = line.match(/^\s*/)![0];
-  const [head, p] = splitTrailingProps(line);
-  const text = head.slice(lead.length).trim();
-  const t = fn(text, p);
-  const { color, ...rest } = p;
-  const s = serializeProps(color ? { color, ...rest } : rest);
-  return `${lead}${t}${s ? ` [${s}]` : ''}`;
+  const [head, props] = splitTrailingProps(line);
+  const newText = change(head.slice(lead.length).trim(), props);
+  const { color, ...rest } = props;
+  const serialized = serializeProps(color ? { color, ...rest } : rest);
+  return `${lead}${newText}${serialized ? ` [${serialized}]` : ''}`;
 }
 
 interface BoardCardStyle {
@@ -95,62 +95,64 @@ export function boardCardStyle(ctx: PanelCtx): BoardCardStyle {
   const cardGap = fs * 0.55;
   const chipFs = fs * 0.76;
   const compact = ctx.props.cards === 'compact';
-  const chipW = (c: Card['chips'][number]) => measure(c.text, chipFs, 600, c.mono || theme.mono) + chipFs * 1.1;
+  const chipW = (chip: Card['chips'][number]) =>
+    measure(chip.text, chipFs, 600, chip.mono || theme.mono) + chipFs * 1.1;
   // card text is start-anchored: size the card for a fallback font too
-  const textM = startMeasure(measure);
-  const cardSize = (k: Card) => {
+  const textMeasure = startMeasure(measure);
+  const cardSize = (card: Card) => {
     if (compact) {
-      return { w: segsW(parseInline(k.text), fs, theme.mono, textM, 500), h: pad * 1.7 + fs * 1.2 };
+      return { w: segsW(parseInline(card.text), fs, theme.mono, textMeasure, 500), h: pad * 1.7 + fs * 1.2 };
     }
-    const chipsW = k.chips.reduce((a, c) => a + chipW(c) + fs * 0.35, 0);
-    const w = Math.max(
-      segsW(parseInline(k.text), fs, theme.mono, textM, 500),
-      chipsW,
-      ...k.details.map((d) => segsW(parseInline(d), fs * 0.88, theme.mono, textM)),
+    const chipsWidth = card.chips.reduce((sum, chip) => sum + chipW(chip) + fs * 0.35, 0);
+    const width = Math.max(
+      segsW(parseInline(card.text), fs, theme.mono, textMeasure, 500),
+      chipsWidth,
+      ...card.details.map((detail) => segsW(parseInline(detail), fs * 0.88, theme.mono, textMeasure)),
     );
-    const h = pad * 1.7 + fs * 1.2 + (k.chips.length ? fs * 1.5 : 0) + k.details.length * fs * 1.25;
-    return { w, h };
+    const height = pad * 1.7 + fs * 1.2 + (card.chips.length ? fs * 1.5 : 0) + card.details.length * fs * 1.25;
+    return { w: width, h: height };
   };
   return { fs, pad, cpad, cardGap, chipFs, chipW, compact, cardSize };
 }
 
-export function renderBoardCard(k: Card, { x: cx, y: cy, w: cw, h }: Box, G: BoardCardStyle, ctx: PanelCtx): string {
-  const T = ctx.theme;
-  const { fs } = G;
-  const ink = nodeInk(T);
-  const r = Math.min(T.radius, fs * 0.6);
+export function renderBoardCard(card: Card, box: Box, style: BoardCardStyle, ctx: PanelCtx): string {
+  const theme = ctx.theme;
+  const { fs } = style;
+  const ink = nodeInk(theme);
+  const radius = Math.min(theme.radius, fs * 0.6);
   const out: string[] = [];
-  const tc = k.tone ? T.tone(k.tone) : undefined;
+  const cardTone = card.tone ? theme.tone(card.tone) : undefined;
   out.push(
-    `<rect x="${f(cx)}" y="${f(cy)}" width="${f(cw)}" height="${f(h)}" rx="${f(r)}" fill="${T.node.fill}" stroke="${tc?.stroke ?? T.node.stroke}"/>`,
+    `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="${f(radius)}" fill="${theme.node.fill}" stroke="${cardTone?.stroke ?? theme.node.stroke}"/>`,
   );
-  if (k.tone) {
+  if (card.tone) {
     out.push(
-      `<rect x="${f(cx)}" y="${f(cy + r / 2)}" width="3.5" height="${f(h - r)}" rx="1.75" fill="${inkColor(k.tone, T, T.accent)}"/>`,
+      `<rect x="${f(box.x)}" y="${f(box.y + radius / 2)}" width="3.5" height="${f(box.h - radius)}" rx="1.75" fill="${inkColor(card.tone, theme, theme.accent)}"/>`,
     );
   }
-  let ty = cy + G.pad + fs * 0.6;
+  const textX = box.x + style.pad;
+  let textY = box.y + style.pad + fs * 0.6;
   out.push(
-    `<text x="${f(cx + G.pad)}" y="${f(ty)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" xml:space="preserve">${tspans(parseInline(k.text), ink, T)}</text>`,
+    `<text x="${f(textX)}" y="${f(textY)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" xml:space="preserve">${tspans(parseInline(card.text), ink, theme)}</text>`,
   );
-  ty += fs * 0.6;
-  for (const d of G.compact ? [] : k.details) {
-    ty += fs * 1.25;
+  textY += fs * 0.6;
+  for (const detail of style.compact ? [] : card.details) {
+    textY += fs * 1.25;
     out.push(
-      `<text x="${f(cx + G.pad)}" y="${f(ty - fs * 0.6)}" dominant-baseline="central" font-size="${f(fs * 0.88)}" xml:space="preserve">${tspans(parseInline(d), ink, T, true)}</text>`,
+      `<text x="${f(textX)}" y="${f(textY - fs * 0.6)}" dominant-baseline="central" font-size="${f(fs * 0.88)}" xml:space="preserve">${tspans(parseInline(detail), ink, theme, true)}</text>`,
     );
   }
-  if (k.chips.length && !G.compact) {
-    let chx = cx + G.pad;
-    const chy = ty + fs * 0.85;
-    for (const ch of k.chips) {
-      const w = G.chipW(ch);
-      const ct = ch.tone ? T.tone(ch.tone) : undefined;
+  if (card.chips.length && !style.compact) {
+    let chipX = textX;
+    const chipY = textY + fs * 0.85;
+    for (const chip of card.chips) {
+      const chipWidth = style.chipW(chip);
+      const chipTone = chip.tone ? theme.tone(chip.tone) : undefined;
       out.push(
-        `<rect x="${f(chx)}" y="${f(chy - G.chipFs * 0.75)}" width="${f(w)}" height="${f(G.chipFs * 1.5)}" rx="${f(G.chipFs * 0.75)}" fill="${ct?.fill ?? T.group.fill}" stroke="${ct?.stroke ?? T.node.stroke}" stroke-width="0.8"/>`,
-        `<text x="${f(chx + w / 2)}" y="${f(chy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(G.chipFs)}" font-weight="600"${ch.mono ? ' font-family="ui-monospace, SFMono-Regular, Menlo, monospace"' : ''} fill="${ct?.text ?? T.node.sub}">${esc(ch.text)}</text>`,
+        `<rect x="${f(chipX)}" y="${f(chipY - style.chipFs * 0.75)}" width="${f(chipWidth)}" height="${f(style.chipFs * 1.5)}" rx="${f(style.chipFs * 0.75)}" fill="${chipTone?.fill ?? theme.group.fill}" stroke="${chipTone?.stroke ?? theme.node.stroke}" stroke-width="0.8"/>`,
+        `<text x="${f(chipX + chipWidth / 2)}" y="${f(chipY)}" dominant-baseline="central" text-anchor="middle" font-size="${f(style.chipFs)}" font-weight="600"${chip.mono ? ' font-family="ui-monospace, SFMono-Regular, Menlo, monospace"' : ''} fill="${chipTone?.text ?? theme.node.sub}">${esc(chip.text)}</text>`,
       );
-      chx += w + fs * 0.35;
+      chipX += chipWidth + fs * 0.35;
     }
   }
   return out.join('');

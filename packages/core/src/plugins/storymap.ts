@@ -91,12 +91,12 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
     step.stories.push(story);
   });
 
-  for (const a of activities) {
-    for (const s of a.steps) {
-      for (const k of s.stories) {
-        const name = k.props.release;
+  for (const activity of activities) {
+    for (const step of activity.steps) {
+      for (const story of step.stories) {
+        const name = story.props.release;
         if (name && !releaseNames.has(name)) {
-          warn(k.start, `storymap: unknown release “${name}”`);
+          warn(story.start, `storymap: unknown release “${name}”`);
         }
       }
     }
@@ -110,8 +110,8 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const gap = fs * 0.6;
   const headH = fs * 2.4;
   const measure = startMeasure(ctx.measure);
-  const titleW = (t: string) => segsW(parseInline(t), fs, ctx.theme.mono, measure, 700) + 2 * cpad;
-  const columns = map.activities.flatMap((a) => (a.steps.length ? a.steps : [undefined]));
+  const titleW = (title: string) => segsW(parseInline(title), fs, ctx.theme.mono, measure, 700) + 2 * cpad;
+  const columns = map.activities.flatMap((activity) => (activity.steps.length ? activity.steps : [undefined]));
   const row = (label: string, tone?: string) => ({
     label,
     tone,
@@ -172,47 +172,49 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
   if (!map.activities.length) {
     return '';
   }
-  const g = geometry(map, ctx);
-  const { fs, cpad, cardGap } = g.style;
-  const t = ctx.theme;
-  const ink = nodeInk(t);
-  const radius = Math.min(t.radius, fs * 0.6);
+  const layout = geometry(map, ctx);
+  const { fs, cpad, cardGap } = layout.style;
+  const theme = ctx.theme;
+  const ink = nodeInk(theme);
+  const radius = Math.min(theme.radius, fs * 0.6);
   const out: string[] = [];
-  const xAt = (i: number) => box.x + g.labelW + g.gap + i * (g.colW + g.gap);
+  const xAt = (i: number) => box.x + layout.labelW + layout.gap + i * (layout.colW + layout.gap);
   const rect = (x: number, y: number, w: number, h: number, fill: string, stroke: string) =>
     `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(radius)}" fill="${fill}" stroke="${stroke}"/>`;
   const heading = (text: string, x: number, y: number, color: string) =>
-    `<text x="${f(x + cpad)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(text), { ...ink, text: color }, t)}</text>`;
+    `<text x="${f(x + cpad)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="700" xml:space="preserve">${tspans(parseInline(text), { ...ink, text: color }, theme)}</text>`;
 
   let i = 0;
   for (const activity of map.activities) {
     const columns = Math.max(1, activity.steps.length);
-    const w = columns * (g.colW + g.gap) - g.gap;
-    const tone = (activity.tone && t.groupTone(activity.tone)) || t.group;
+    const w = columns * (layout.colW + layout.gap) - layout.gap;
+    const tone = (activity.tone && theme.groupTone(activity.tone)) || theme.group;
     const x = xAt(i);
-    out.push(rect(x, box.y, w, g.headH, tone.fill, tone.stroke));
-    out.push(heading(activity.text, x, box.y + g.headH / 2, tone.text ?? t.node.text));
+    out.push(rect(x, box.y, w, layout.headH, tone.fill, tone.stroke));
+    out.push(heading(activity.text, x, box.y + layout.headH / 2, tone.text ?? theme.node.text));
     i += columns;
   }
-  g.columns.forEach((step, col) => {
+  layout.columns.forEach((step, col) => {
     if (step) {
       const x = xAt(col);
-      const y = box.y + g.headH + g.gap;
-      const tone = (step.tone && t.tone(step.tone)) || t.node;
-      out.push(rect(x, y, g.colW, g.headH, tone.fill, tone.stroke));
-      out.push(heading(step.text, x, y + g.headH / 2, tone.text));
+      const y = box.y + layout.headH + layout.gap;
+      const tone = (step.tone && theme.tone(step.tone)) || theme.node;
+      out.push(rect(x, y, layout.colW, layout.headH, tone.fill, tone.stroke));
+      out.push(heading(step.text, x, y + layout.headH / 2, tone.text));
     }
   });
-  for (const band of g.bands) {
+  for (const band of layout.bands) {
     const y = box.y + band.y;
-    const tone = (band.tone && t.groupTone(band.tone)) || t.group;
-    out.push(rect(box.x, y, g.w, band.h, tone.fill, tone.stroke));
-    out.push(heading(band.label, box.x, y + g.headH / 2, tone.text ?? t.node.text));
+    const tone = (band.tone && theme.groupTone(band.tone)) || theme.group;
+    out.push(rect(box.x, y, layout.w, band.h, tone.fill, tone.stroke));
+    out.push(heading(band.label, box.x, y + layout.headH / 2, tone.text ?? theme.node.text));
     for (const [j, cell] of band.cells) {
-      let cy = y + cpad;
+      let cardY = y + cpad;
       for (const { card, h } of cell.cards) {
-        out.push(renderBoardCard(card, { x: xAt(j) + cpad, y: cy, w: g.colW - cpad * 2, h }, g.style, ctx));
-        cy += h + cardGap;
+        out.push(
+          renderBoardCard(card, { x: xAt(j) + cpad, y: cardY, w: layout.colW - cpad * 2, h }, layout.style, ctx),
+        );
+        cardY += h + cardGap;
       }
     }
   }
@@ -220,32 +222,32 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
 }
 
 function storyMapParts(map: StoryMap): PanelPart[] {
-  const releases = ['', ...map.releases.map((r) => r.text)];
-  const heading = (h: Heading, kind: string, depth = 0, adds?: string): PanelPart => ({
-    id: h.id,
-    label: h.text,
+  const releases = ['', ...map.releases.map((release) => release.text)];
+  const heading = (part: Heading, kind: string, depth = 0, adds?: string): PanelPart => ({
+    id: part.id,
+    label: part.text,
     kind,
     depth,
-    tone: h.tone,
+    tone: part.tone,
     fields: { text: 'text' },
-    values: { text: h.text },
+    values: { text: part.text },
     actions: adds ? ['up', 'down', 'remove', 'add'] : ['up', 'down', 'remove'],
     adds,
   });
   return [
-    ...map.releases.map((r) => heading(r, 'release')),
-    ...map.activities.flatMap((a) => [
-      heading(a, 'activity', 0, 'step'),
-      ...a.steps.flatMap((s) => [
-        heading(s, 'step', 1, 'story'),
-        ...s.stories.map((k): PanelPart => ({
-          id: k.id,
-          label: k.text,
+    ...map.releases.map((release) => heading(release, 'release')),
+    ...map.activities.flatMap((activity) => [
+      heading(activity, 'activity', 0, 'step'),
+      ...activity.steps.flatMap((step) => [
+        heading(step, 'step', 1, 'story'),
+        ...step.stories.map((story): PanelPart => ({
+          id: story.id,
+          label: story.text,
           kind: 'story',
           depth: 2,
-          tone: k.tone,
+          tone: story.tone,
           fields: { text: 'text', release: releases, ...cardFields },
-          values: { ...k.props, text: k.text },
+          values: { ...story.props, text: story.text },
           actions: ['up', 'down', 'remove'],
         })),
       ]),
@@ -254,11 +256,16 @@ function storyMapParts(map: StoryMap): PanelPart[] {
 }
 
 function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange | null {
-  const steps = map.activities.flatMap((a) => a.steps);
-  const stories = steps.flatMap((s) => s.stories);
-  const groups = [map.releases, map.activities, ...map.activities.map((a) => a.steps), ...steps.map((s) => s.stories)];
-  const siblings = groups.find((group) => group.some((p) => p.id === edit.id));
-  const index = siblings?.findIndex((p) => p.id === edit.id) ?? -1;
+  const steps = map.activities.flatMap((activity) => activity.steps);
+  const stories = steps.flatMap((step) => step.stories);
+  const groups = [
+    map.releases,
+    map.activities,
+    ...map.activities.map((activity) => activity.steps),
+    ...steps.map((step) => step.stories),
+  ];
+  const siblings = groups.find((group) => group.some((sibling) => sibling.id === edit.id));
+  const index = siblings?.findIndex((sibling) => sibling.id === edit.id) ?? -1;
   const part = siblings?.[index];
   const out = [...body];
   const done = (start: number) => {
@@ -266,14 +273,14 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
     const all = [
       ...next.releases,
       ...next.activities,
-      ...next.activities.flatMap((a) => a.steps.flatMap((s) => [s, ...s.stories])),
+      ...next.activities.flatMap((activity) => activity.steps.flatMap((step) => [step, ...step.stories])),
     ];
-    return all.find((p) => p.start === start);
+    return all.find((found) => found.start === start);
   };
 
   if (edit.op === 'add') {
-    const activity = map.activities.find((a) => a.id === edit.id);
-    const step = steps.find((s) => s.id === edit.id);
+    const activity = map.activities.find((candidate) => candidate.id === edit.id);
+    const step = steps.find((candidate) => candidate.id === edit.id);
     const parent = activity ?? step;
     if (edit.id !== undefined && !parent) {
       return null;
@@ -287,7 +294,7 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   if (!part || !siblings) {
     return null;
   }
-  const release = map.releases.find((r) => r.id === part.id);
+  const release = map.releases.find((candidate) => candidate.id === part.id);
   const updateRelease = (name: string | null) => {
     for (const story of stories) {
       if (story.props.release === release?.text) {
@@ -325,10 +332,13 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
     case 'set': {
       const { key, value } = edit;
       const text = value?.trim();
-      if (key === 'text' && (!text || (release && map.releases.some((r) => r !== release && r.text === text)))) {
+      if (
+        key === 'text' &&
+        (!text || (release && map.releases.some((other) => other !== release && other.text === text)))
+      ) {
         return null;
       }
-      if (key === 'release' && value && !map.releases.some((r) => r.text === value)) {
+      if (key === 'release' && value && !map.releases.some((candidate) => candidate.text === value)) {
         return null;
       }
       const prefix = release ? 'release ' : siblings === map.activities ? 'activity ' : '';
