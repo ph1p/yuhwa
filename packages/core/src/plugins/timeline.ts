@@ -43,46 +43,51 @@ const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
 const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(:\s+.*)$/;
 
 /** a detail line: indented under its event */
-const isDetail = (raw: string): boolean => /^\s/.test(raw);
+const isDetail = (raw: string) => /^\s/.test(raw);
 
-function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Event[] {
-  const out: Event[] = [];
+function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: string) => void) {
+  const events: Event[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
     }
-    const det = isDetail(raw) ? line : undefined;
-    if (det !== undefined) {
-      if (out.length) {
-        out[out.length - 1].details.push(det);
+    const detail = isDetail(raw) ? line : undefined;
+    if (detail !== undefined) {
+      if (events.length) {
+        events[events.length - 1].details.push(detail);
       } else {
         warn(i, 'timeline: a detail line needs an event above it');
       }
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const m = core.match(EVENT_RE);
-    if (m) {
-      out.push({ when: m[1].trim(), tone: tail.color ?? parseProps(m[2]).color, title: m[3], details: [] });
+    const match = core.match(EVENT_RE);
+    if (match) {
+      events.push({
+        when: match[1].trim(),
+        tone: tail.color ?? parseProps(match[2]).color,
+        title: match[3],
+        details: [],
+      });
     } else {
       warn(i, `timeline: cannot read "${line}" (expected "when: title", or an indented detail under it)`);
     }
   });
-  return out;
+  return events;
 }
 
-function eventParts(ev: Event[]): string[] {
+function eventParts(events: Event[]) {
   const seen = new Set<string>();
-  return ev.map((e, i) => {
-    const k = !/\s/.test(e.when) && !seen.has(e.when) && !/^e\d+$/.test(e.when) ? e.when : `e${i + 1}`;
-    seen.add(k);
-    return k;
+  return events.map((event, i) => {
+    const id = !/\s/.test(event.when) && !seen.has(event.when) && !/^e\d+$/.test(event.when) ? event.when : `e${i + 1}`;
+    seen.add(id);
+    return id;
   });
 }
 
 /** body index of each event's `when: title` line */
-function eventLines(body: string[]): number[] {
+function eventLines(body: string[]) {
   const out: number[] = [];
   body.forEach((raw, i) => {
     const line = raw.trim();
@@ -95,7 +100,7 @@ function eventLines(body: string[]): number[] {
 }
 
 /** each event's body span: its `when: title` line through its last detail line */
-function eventBlocks(body: string[]): { start: number; end: number }[] {
+function eventBlocks(body: string[]) {
   const starts = eventLines(body);
   return starts.map((start, k) => {
     const stop = starts[k + 1] ?? body.length;
@@ -112,38 +117,38 @@ function eventBlocks(body: string[]): { start: number; end: number }[] {
 const EVENT_D = new RegExp(EVENT_RE.source, 'd');
 
 /** the event line with its `when` (group 1) or title (group 3) replaced, keeping indent and props */
-function setEventText(line: string, group: 1 | 3, value: string): string | null {
+function setEventText(line: string, group: 1 | 3, value: string) {
   const pad = line.match(/^\s*/)![0];
-  const t = line.trim();
-  const m = splitTrailingProps(t, onlyColor)[0].match(EVENT_D);
-  const span = m?.indices?.[group];
+  const trimmed = line.trim();
+  const match = splitTrailingProps(trimmed, onlyColor)[0].match(EVENT_D);
+  const span = match?.indices?.[group];
   if (!span) {
     return null;
   }
   // `when` as matched keeps the blanks before `[props]`; write over the name only
-  const [a, b] = group === 1 ? [span[0], span[0] + m![1].trimEnd().length] : span;
-  return pad + t.slice(0, a) + value + t.slice(b);
+  const [start, end] = group === 1 ? [span[0], span[0] + match![1].trimEnd().length] : span;
+  return pad + trimmed.slice(0, start) + value + trimmed.slice(end);
 }
 
 const quiet = () => {};
 
 /** the part id event `k` has once `body` is read again, when it reads back as `want` */
 function idAfter(body: string[], k: number, want?: Partial<Event>): PartChange | null {
-  const ev = parseTimeline(body, null, quiet);
-  const e = ev[k];
+  const events = parseTimeline(body, null, quiet);
+  const event = events[k];
   if (
-    !e ||
-    (want?.when !== undefined && e.when !== want.when) ||
-    (want?.title !== undefined && e.title !== want.title)
+    !event ||
+    (want?.when !== undefined && event.when !== want.when) ||
+    (want?.title !== undefined && event.title !== want.title)
   ) {
     return null;
   }
-  return { body, id: eventParts(ev)[k] };
+  return { body, id: eventParts(events)[k] };
 }
 
 /** a `when` for a new event: the year after a numeric last one, else `Next` */
-function nextWhen(ev: Event[]): string {
-  const last = ev[ev.length - 1]?.when;
+function nextWhen(events: Event[]) {
+  const last = events[events.length - 1]?.when;
   return last && /^\d+$/.test(last) ? `${Number(last) + 1}` : 'Next';
 }
 
@@ -152,7 +157,7 @@ function nextWhen(ev: Event[]): string {
  * it (with its details) past its neighbour; removing it with its details;
  * `add` with no part appends an event.
  */
-function editTimeline(body: string[], edit: PartEdit, ev: Event[]): PartChange | null {
+function editTimeline(body: string[], edit: PartEdit, events: Event[]): PartChange | null {
   const blocks = eventBlocks(body);
   if (edit.op === 'add') {
     if (edit.id !== undefined) {
@@ -162,92 +167,93 @@ function editTimeline(body: string[], edit: PartEdit, ev: Event[]): PartChange |
     const at = last ? last.end : body.length;
     const pad = last ? body[last.start].match(/^\s*/)![0] : '';
     const out = [...body];
-    out.splice(at, 0, `${pad}${nextWhen(ev)}: New event`);
+    out.splice(at, 0, `${pad}${nextWhen(events)}: New event`);
     return idAfter(out, blocks.length);
   }
-  const k = eventParts(ev).indexOf(edit.id);
-  const b = blocks[k];
-  if (!b) {
+  const k = eventParts(events).indexOf(edit.id);
+  const block = blocks[k];
+  if (!block) {
     return null;
   }
   if (edit.op === 'remove') {
-    return { body: [...body.slice(0, b.start), ...body.slice(b.end)] };
+    return { body: [...body.slice(0, block.start), ...body.slice(block.end)] };
   }
   if (edit.op === 'up' || edit.op === 'down') {
     const j = edit.op === 'up' ? k - 1 : k + 1;
-    const o = blocks[j];
-    if (!o) {
+    const other = blocks[j];
+    if (!other) {
       return null;
     }
-    const [x, y] = j < k ? [o, b] : [b, o];
+    const [first, second] = j < k ? [other, block] : [block, other];
     const out = [
-      ...body.slice(0, x.start),
-      ...body.slice(y.start, y.end),
-      ...body.slice(x.end, y.start),
-      ...body.slice(x.start, x.end),
-      ...body.slice(y.end),
+      ...body.slice(0, first.start),
+      ...body.slice(second.start, second.end),
+      ...body.slice(first.end, second.start),
+      ...body.slice(first.start, first.end),
+      ...body.slice(second.end),
     ];
     return idAfter(out, j);
   }
   if (edit.op !== 'set') {
     return null;
   }
-  const line = body[b.start];
-  const v = edit.value?.trim() || null;
+  const line = body[block.start];
+  const value = edit.value?.trim() || null;
   let next: string | null = null;
   if (edit.key === 'color') {
-    next = setLineProp(line, HEAD_RE, 'color', v, onlyColor);
+    next = setLineProp(line, HEAD_RE, 'color', value, onlyColor);
   } else if (edit.key === 'when' || edit.key === 'text') {
-    if (!v) {
+    if (!value) {
       return null;
     }
-    next = setEventText(line, edit.key === 'when' ? 1 : 3, v);
+    next = setEventText(line, edit.key === 'when' ? 1 : 3, value);
   }
   if (next === null || next === line) {
     return null;
   }
-  const out = body.map((l, i) => (i === b.start ? next : l));
-  const want = edit.key === 'when' ? { when: v! } : edit.key === 'text' ? { title: v! } : undefined;
+  const out = body.map((text, i) => (i === block.start ? next : text));
+  const want = edit.key === 'when' ? { when: value! } : edit.key === 'text' ? { title: value! } : undefined;
   return idAfter(out, k, want);
 }
 
-function timelineParts(ev: Event[]): PanelPart[] {
-  return eventParts(ev).map((id, i) => ({
+function timelineParts(events: Event[]): PanelPart[] {
+  return eventParts(events).map((id, i) => ({
     id,
-    label: `${ev[i].when}: ${ev[i].title}`,
+    label: `${events[i].when}: ${events[i].title}`,
     kind: 'event',
-    tone: ev[i].tone,
+    tone: events[i].tone,
     fields: { when: 'text', text: 'text' },
-    values: { when: ev[i].when, text: ev[i].title },
-    actions: [...moveActions(i, ev.length), 'remove'],
+    values: { when: events[i].when, text: events[i].title },
+    actions: [...moveActions(i, events.length), 'remove'],
   }));
 }
 
-const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
+const geometry = perPass(function geometry(events: Event[], ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
   const fs = ctx.fs * 0.9;
   const vertical = props.direction === 'down';
-  const tw = (t: string, size = fs, weight = 400) => segsW(parseInline(t), size, theme.mono, measure, weight);
-  const whenW = ev.map((e) => measure(e.when, fs * 0.9, 600, theme.mono));
-  const bodyW = ev.map((e) =>
+  const textWidth = (text: string, size = fs, weight = 400) =>
+    segsW(parseInline(text), size, theme.mono, measure, weight);
+  const whenW = events.map((event) => measure(event.when, fs * 0.9, 600, theme.mono));
+  const bodyW = events.map((event) =>
     maxOf(
-      e.details.map((d) => tw(d, fs * 0.92)),
-      tw(e.title, fs, 600),
+      event.details.map((detail) => textWidth(detail, fs * 0.92)),
+      textWidth(event.title, fs, 600),
     ),
   );
-  const lines = ev.map((e) => 1 + e.details.length);
-  const parts = eventParts(ev);
+  const lines = events.map((event) => 1 + event.details.length);
+  const parts = eventParts(events);
   // each event's step along the axis, plus the room a drag added before it
   const steps = vertical
-    ? ev.map((_, i) => lines[i] * fs * 1.45 + fs * 1.2)
-    : ev.map((_, i) => Math.max(whenW[i], bodyW[i], fs * 7) + fs * 1.6);
+    ? events.map((_, i) => lines[i] * fs * 1.45 + fs * 1.2)
+    : events.map((_, i) => Math.max(whenW[i], bodyW[i], fs * 7) + fs * 1.6);
   const gap = fs * (vertical ? 1.2 : 1.6);
   const at: number[] = [];
   steps.forEach((_, i) => {
-    const e = i ? Math.max(-gap * 0.75, ctx.offsets[parts[i]]?.x ?? 0) : 0;
-    at.push(i ? at[i - 1] + steps[i - 1] + e : 0);
+    const extra = i ? Math.max(-gap * 0.75, ctx.offsets[parts[i]]?.x ?? 0) : 0;
+    at.push(i ? at[i - 1] + steps[i - 1] + extra : 0);
   });
-  const end = ev.length ? at[at.length - 1] + steps[steps.length - 1] - gap : 0;
+  const end = events.length ? at[at.length - 1] + steps[steps.length - 1] - gap : 0;
   if (vertical) {
     const left = maxOf(whenW, 0) + 18;
     return { fs, vertical, left, at, parts, w: left + 22 + maxOf(bodyW, 0), h: end + fs * 0.6 };
@@ -255,35 +261,37 @@ const geometry = perPass(function geometry(ev: Event[], ctx: PanelCtx) {
   return { fs, vertical, left: 0, at, parts, w: end, h: fs * 3.4 + maxOf(lines, 1) * fs * 1.45 };
 });
 
-function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
-  if (!ev.length) {
+function renderTimeline(events: Event[], box: Box, ctx: PanelCtx) {
+  if (!events.length) {
     return '';
   }
-  const T = ctx.theme;
-  const g = geometry(ev, ctx);
-  const { fs } = g;
-  const ink = nodeInk(T);
-  const axis = T.group.stroke;
+  const theme = ctx.theme;
+  const geo = geometry(events, ctx);
+  const { fs } = geo;
+  const ink = nodeInk(theme);
+  const axis = theme.group.stroke;
   const out: string[] = [];
-  const dot = (x: number, y: number, e: Event) => {
-    const c = inkColor(e.tone, T, T.accent);
-    return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.42)}" fill="${paper(T)}" stroke="${c}" stroke-width="2.5"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.18)}" fill="${c}"/>`;
+  const dot = (x: number, y: number, event: Event) => {
+    const color = inkColor(event.tone, theme, theme.accent);
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.42)}" fill="${paper(theme)}" stroke="${color}" stroke-width="2.5"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.18)}" fill="${color}"/>`;
   };
-  const text = (x: number, y: number, s: string, size: number, weight: number, anchor: string, muted: boolean) =>
-    `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(s), ink, T, muted)}</text>`;
-  if (g.vertical) {
-    const ax = box.x + g.left;
+  const text = (x: number, y: number, source: string, size: number, weight: number, anchor: string, muted: boolean) =>
+    `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" text-anchor="${anchor}" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(source), ink, theme, muted)}</text>`;
+  if (geo.vertical) {
+    const ax = box.x + geo.left;
     out.push(
-      `<path d="M${f(ax)},${f(box.y + fs * 0.5)}V${f(box.y + g.h - fs * 0.5)}" stroke="${axis}" stroke-width="2" stroke-linecap="round"/>`,
+      `<path d="M${f(ax)},${f(box.y + fs * 0.5)}V${f(box.y + geo.h - fs * 0.5)}" stroke="${axis}" stroke-width="2" stroke-linecap="round"/>`,
     );
-    ev.forEach((e, i) => {
-      const y = box.y + fs * 0.5 + g.at[i];
+    events.forEach((event, i) => {
+      const y = box.y + fs * 0.5 + geo.at[i];
       out.push(
-        `<text x="${f(ax - 16)}" y="${f(y)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.9)}" font-weight="600" fill="${inkColor(e.tone, T, T.node.sub)}">${esc(e.when)}</text>`,
+        `<text x="${f(ax - 16)}" y="${f(y)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.9)}" font-weight="600" fill="${inkColor(event.tone, theme, theme.node.sub)}">${esc(event.when)}</text>`,
       );
-      out.push(dot(ax, y, e));
-      out.push(text(ax + 20, y, e.title, fs, 600, 'start', false));
-      e.details.forEach((d, k) => out.push(text(ax + 20, y + (k + 1) * fs * 1.45, d, fs * 0.92, 400, 'start', true)));
+      out.push(dot(ax, y, event));
+      out.push(text(ax + 20, y, event.title, fs, 600, 'start', false));
+      event.details.forEach((detail, k) =>
+        out.push(text(ax + 20, y + (k + 1) * fs * 1.45, detail, fs * 0.92, 400, 'start', true)),
+      );
     });
     return out.join('');
   }
@@ -291,15 +299,15 @@ function renderTimeline(ev: Event[], box: Box, ctx: PanelCtx): string {
   out.push(
     `<path d="M${f(box.x)},${f(ay)}H${f(box.x + box.w)}" stroke="${axis}" stroke-width="2" stroke-linecap="round"/>`,
   );
-  ev.forEach((e, i) => {
-    const x = box.x + g.at[i];
+  events.forEach((event, i) => {
+    const x = box.x + geo.at[i];
     out.push(
-      `<text x="${f(x)}" y="${f(box.y + fs * 0.5)}" dominant-baseline="central" font-size="${f(fs * 0.9)}" font-weight="600" fill="${inkColor(e.tone, T, T.node.sub)}">${esc(e.when)}</text>`,
+      `<text x="${f(x)}" y="${f(box.y + fs * 0.5)}" dominant-baseline="central" font-size="${f(fs * 0.9)}" font-weight="600" fill="${inkColor(event.tone, theme, theme.node.sub)}">${esc(event.when)}</text>`,
     );
-    out.push(dot(x + fs * 0.42, ay, e));
-    out.push(text(x, ay + fs * 1.55, e.title, fs, 600, 'start', false));
-    e.details.forEach((d, k) =>
-      out.push(text(x, ay + fs * 1.55 + (k + 1) * fs * 1.45, d, fs * 0.92, 400, 'start', true)),
+    out.push(dot(x + fs * 0.42, ay, event));
+    out.push(text(x, ay + fs * 1.55, event.title, fs, 600, 'start', false));
+    event.details.forEach((detail, k) =>
+      out.push(text(x, ay + fs * 1.55 + (k + 1) * fs * 1.45, detail, fs * 0.92, 400, 'start', true)),
     );
   });
   return out.join('');
@@ -314,37 +322,37 @@ export const timelineKind: PanelKind<Event[]> = {
   options: { direction: ['right', 'down'] },
   help: { direction: 'run left to right (default) or top to bottom' },
   parse: parseTimeline,
-  measure(ev, ctx) {
-    if (!ev.length) {
+  measure(events, ctx) {
+    if (!events.length) {
       return { w: 0, h: 0 };
     }
-    const g = geometry(ev, ctx);
-    return { w: g.w, h: g.h };
+    const geo = geometry(events, ctx);
+    return { w: geo.w, h: geo.h };
   },
   render: renderTimeline,
   parts: timelineParts,
   editPart: editTimeline,
   adds: 'event',
-  handles(ev, box, ctx) {
-    if (!ev.length) {
+  handles(events, box, ctx) {
+    if (!events.length) {
       return [];
     }
-    const g = geometry(ev, ctx);
-    return ev.slice(1).map((e, k): PanelHandle =>
-      g.vertical
+    const geo = geometry(events, ctx);
+    return events.slice(1).map((event, k): PanelHandle =>
+      geo.vertical
         ? {
-            part: g.parts[k + 1],
-            x: box.x + g.left,
-            y: box.y + ctx.fs * 0.45 + g.at[k + 1],
+            part: geo.parts[k + 1],
+            x: box.x + geo.left,
+            y: box.y + ctx.fs * 0.45 + geo.at[k + 1],
             axis: 'y',
-            title: `move ${e.when}`,
+            title: `move ${event.when}`,
           }
         : {
-            part: g.parts[k + 1],
-            x: box.x + g.at[k + 1] + g.fs * 0.42,
-            y: box.y + g.fs * 1.9,
+            part: geo.parts[k + 1],
+            x: box.x + geo.at[k + 1] + geo.fs * 0.42,
+            y: box.y + geo.fs * 1.9,
             axis: 'x',
-            title: `move ${e.when}`,
+            title: `move ${event.when}`,
           },
     );
   },
