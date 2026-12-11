@@ -1,6 +1,7 @@
 /** Zoom: fit, steps and the svg's on-screen size. */
 import { stage, svgEl, zoomFit } from './dom.ts';
-import { laidPanel, S, type Sel } from './state.ts';
+import type { Box, Point } from 'yuhwa';
+import { laidPanel, S, type DragViewport, type Sel } from './state.ts';
 import { drawOverlay } from './overlay.ts';
 
 const MIN_ZOOM = 0.1;
@@ -10,19 +11,70 @@ const fitScale = () => {
   return Math.min(1.5, Math.max(0.2, Math.min((stage.clientWidth - 48) / B.w, (stage.clientHeight - 48) / B.h)));
 };
 
-/** the svg's on-screen size: the zoom, or fit; a drag keeps the size it started with */
+export function startDragViewport(svg: SVGSVGElement): DragViewport {
+  const { x, y, width: w, height: h } = svg.viewBox.baseVal;
+  const initial = { x, y, w, h };
+  const transform = svg.getScreenCTM()!;
+  const scale = transform.a;
+  const frame = stage.getBoundingClientRect();
+  const css = getComputedStyle(stage);
+  const left = parseFloat(css.paddingLeft);
+  const top = parseFloat(css.paddingTop);
+  const leading = {
+    x: Math.max(0, transform.e + x * scale - frame.left - stage.clientLeft + stage.scrollLeft - left),
+    y: Math.max(0, transform.f + y * scale - frame.top - stage.clientTop + stage.scrollTop - top),
+  };
+  const trailing = {
+    x: Math.max(0, stage.clientWidth - left - parseFloat(css.paddingRight) - leading.x - w * scale),
+    y: Math.max(0, stage.clientHeight - top - parseFloat(css.paddingBottom) - leading.y - h * scale),
+  };
+  return { initial, bounds: initial, scale, leading, trailing, scrollShift: { x: 0, y: 0 } };
+}
+
+export function expandDragViewport(viewport: DragViewport, bounds: Box): Box {
+  const prev = viewport.bounds;
+  const x = Math.min(prev.x, bounds.x);
+  const y = Math.min(prev.y, bounds.y);
+  return (viewport.bounds = {
+    x,
+    y,
+    w: Math.max(prev.x + prev.w, bounds.x + bounds.w) - x,
+    h: Math.max(prev.y + prev.h, bounds.y + bounds.h) - y,
+  });
+}
+
+export function sizeDragSvg(svg: SVGSVGElement, viewport: DragViewport, scroll: Point): void {
+  const { initial, bounds, scale, leading, trailing } = viewport;
+  const x = leading.x + (bounds.x - initial.x) * scale;
+  const y = leading.y + (bounds.y - initial.y) * scale;
+  const w = bounds.w * scale;
+  const h = bounds.h * scale;
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const surface = document.createElement('div');
+  surface.className = 'drag-surface';
+  surface.style.width = `${left + w + trailing.x}px`;
+  surface.style.height = `${top + h + trailing.y}px`;
+  svg.style.left = `${left}px`;
+  svg.style.top = `${top}px`;
+  svg.setAttribute('width', String(w));
+  svg.setAttribute('height', String(h));
+  svg.replaceWith(surface);
+  surface.append(svg);
+  // New space on the left or top must offset the scroll to preserve the pointer's diagram coordinate.
+  const shift = { x: Math.max(0, -x), y: Math.max(0, -y) };
+  stage.scrollLeft = scroll.x + shift.x - viewport.scrollShift.x;
+  stage.scrollTop = scroll.y + shift.y - viewport.scrollShift.y;
+  viewport.scrollShift = shift;
+}
+
+/** The SVG's on-screen size when the canvas is idle. */
 export function sizeSvg(svg: SVGSVGElement): void {
   const B = S.L.bounds;
   const scale = S.zoom || fitScale();
-  if (S.frozen) {
-    svg.setAttribute('viewBox', S.frozen.viewBox);
-    svg.setAttribute('width', String(S.frozen.w));
-    svg.setAttribute('height', String(S.frozen.h));
-  } else {
-    svg.setAttribute('width', String(Math.round(B.w * scale)));
-    svg.setAttribute('height', String(Math.round(B.h * scale)));
-  }
-  zoomFit.textContent = `${Math.round((S.frozen ? S.frozen.w / B.w : scale) * 100)}%`;
+  svg.setAttribute('width', String(Math.round(B.w * scale)));
+  svg.setAttribute('height', String(Math.round(B.h * scale)));
+  zoomFit.textContent = `${Math.round(scale * 100)}%`;
   zoomFit.title = S.zoom ? 'Fit to view (⌘0)' : 'Fitted to view';
 }
 
@@ -32,7 +84,7 @@ export function sizeSvg(svg: SVGSVGElement): void {
  */
 export function setZoom(z: number, at?: { clientX: number; clientY: number }): void {
   const svg = svgEl();
-  if (!svg || S.frozen) {
+  if (!svg || S.drag) {
     return;
   }
   const next = z ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) : 0;

@@ -852,6 +852,17 @@ dialog .check {
     0 2px 6px rgba(0, 0, 0, 0.06),
     0 12px 32px rgba(0, 0, 0, 0.08);
 }
+#stage .drag-surface {
+  position: relative;
+  flex: none;
+}
+#stage .drag-surface > svg {
+  position: absolute;
+  margin: 0;
+}
+#stage.dragging {
+  overflow-anchor: none;
+}
 #stage [data-node],
 #stage [data-group] > rect,
 #stage [data-edge-label],
@@ -883,11 +894,47 @@ dialog .check {
   line-height: 1.5;
   white-space: pre-wrap;
 }
-.float {
+.canvas-controls {
   position: absolute;
   right: 14px;
+  left: 14px;
   top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.canvas-controls > * {
+  pointer-events: auto;
   box-shadow: var(--float);
+}
+.canvas-toggle input {
+  appearance: none;
+  width: 26px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--field) 5px, transparent 5.5px) left center / 14px 14px no-repeat
+    var(--muted);
+  cursor: inherit;
+}
+.canvas-toggle input:checked {
+  background-color: var(--accent);
+  background-position: right center;
+  border-color: var(--accent);
+}
+.canvas-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .canvas-toggle input {
+    appearance: auto;
+    width: auto;
+    height: auto;
+  }
 }
 #zoom-fit {
   min-width: 52px;

@@ -42,7 +42,7 @@ const LINE_STYLES = ['', ...ENUMS.style];
 const CURVES = ['', ...SETTING_VALUES.curve];
 
 const SETTING_HINT =
-  "Click a box, edge, group or panel to style it · double-click to edit its text · drag to move · drag an edge to bend it · drag a panel's dots to adjust it · double-click a bend or dot to reset it · <kbd>alt</kbd> no snapping · <kbd>←</kbd><kbd>→</kbd> nudge";
+  "Click a box, edge, group or panel to style it · <kbd>Shift</kbd>-click nodes to select and group them · double-click to edit text · drag to move · drag an edge to bend it · drag a panel's dots to adjust it · double-click a bend or dot to reset it · hold <kbd>Alt</kbd> to bypass snapping · <kbd>←</kbd><kbd>→</kbd> nudge";
 
 /**
  * The window chrome around a card: `frame: browser shop.example.com`. A kind
@@ -137,6 +137,15 @@ function renderSettings() {
 
 export function renderInspector(): void {
   inspector.innerHTML = '';
+  if (S.selectedNodes.size) {
+    const title = document.createElement('div');
+    title.className = 'title';
+    const count = document.createElement('span');
+    count.textContent = `${S.selectedNodes.size} nodes selected`;
+    title.append(count, button('Group', app.groupSelection));
+    inspector.append(title);
+    return;
+  }
   if (!S.selection) {
     return renderSettings();
   }

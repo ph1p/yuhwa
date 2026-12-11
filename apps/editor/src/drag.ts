@@ -1,4 +1,5 @@
 import {
+  GRID,
   groupPath,
   type Box,
   type Diagram,
@@ -11,11 +12,43 @@ import {
   type Side,
 } from 'yuhwa';
 
-/** the modifier keys a move reads: alt turns grid snapping off */
+/** the modifier keys a move reads: alt turns snapping off */
 export type Keys = { altKey: boolean };
 export type Snap = (v: number, e?: Keys) => number;
+
+export function snapToGrid(v: number, e?: Keys, enabled = true): number {
+  return enabled && !e?.altKey ? Math.round(v / GRID) * GRID : Math.round(v);
+}
+
+export type BoxDragFeedback = {
+  origin: Box;
+  atOrigin: boolean;
+  guides: { from: Point; to: Point }[];
+};
+
 /** p: the pointer in diagram units; d: how far it moved since the drag began */
-export type Move = (p: Point, d: Point, e: Keys) => void;
+export type Move = (p: Point, d: Point, e: Keys) => BoxDragFeedback | void;
+
+const anchors = [0, 0.5, 1];
+
+/** Find the closest matching edge or centre along one axis. */
+function alignment(box: Box, targets: Box[], axis: 'x' | 'y', tolerance: number) {
+  const size = axis === 'x' ? 'w' : 'h';
+  let nearest: { target: Box; line: number; position: number } | undefined;
+  let distance = tolerance;
+  for (const target of targets) {
+    for (const anchor of anchors) {
+      const line = target[axis] + anchor * target[size];
+      const position = line - anchor * box[size];
+      const delta = Math.abs(position - box[axis]);
+      if (Number.isInteger(position) && delta <= distance && (!nearest || delta < distance)) {
+        distance = delta;
+        nearest = { target, line, position };
+      }
+    }
+  }
+  return nearest;
+}
 
 /**
  * What a drag on the canvas does to `diagram.layout`. No DOM: the editor
@@ -71,14 +104,43 @@ export class Drags {
     return { o, w: box.w, h: box.h };
   }
 
-  /** Drag a node or panel by its centre, so boxes on one grid line share it and edges between them run straight. */
-  centre(id: string, isNode: boolean): Move {
+  /** Drag a box with its starting point and nearby boxes as additional snap targets. */
+  centre(id: string, isNode: boolean, tolerance = 0): Move {
     const { o, w, h } = this.pinned(id, isNode);
-    const cx = o.x! + w / 2;
-    const cy = o.y! + h / 2;
+    const boxAtStart = isNode ? this.L.nodes.get(id)! : this.L.panels.find((p) => p.decl.id === id)!.box;
+    const origin = { x: boxAtStart.x, y: boxAtStart.y, w, h };
+    const targets: Box[] = [...this.L.nodes.values()].filter((n) => !isNode || n.id !== id);
+    for (const p of this.L.panels) {
+      // Moving a node can reflow panels that have no pinned position.
+      if (isNode ? this.diagram.layout.panels?.[p.decl.id]?.at : p.decl.id !== id) {
+        targets.push(p.box);
+      }
+    }
     return (_p, d, ev) => {
-      o.x = Math.round(this.snap(cx + d.x, ev) - w / 2);
-      o.y = Math.round(this.snap(cy + d.y, ev) - h / 2);
+      const box = { ...origin, x: origin.x + d.x, y: origin.y + d.y };
+      const limit = ev.altKey ? 0 : tolerance;
+      const homeX = Math.abs(d.x) <= limit / 2;
+      const homeY = Math.abs(d.y) <= limit / 2;
+      const x = limit && !homeX ? alignment(box, targets, 'x', limit) : undefined;
+      const y = limit && !homeY ? alignment(box, targets, 'y', limit) : undefined;
+      box.x = o.x = homeX ? origin.x : (x?.position ?? Math.round(this.snap(box.x + w / 2, ev) - w / 2));
+      box.y = o.y = homeY ? origin.y : (y?.position ?? Math.round(this.snap(box.y + h / 2, ev) - h / 2));
+      const guides: BoxDragFeedback['guides'] = [];
+      const vertical = x ?? (limit && homeX ? alignment(box, targets, 'x', 0) : undefined);
+      const horizontal = y ?? (limit && homeY ? alignment(box, targets, 'y', 0) : undefined);
+      if (vertical) {
+        guides.push({
+          from: { x: vertical.line, y: Math.min(box.y, vertical.target.y) },
+          to: { x: vertical.line, y: Math.max(box.y + h, vertical.target.y + vertical.target.h) },
+        });
+      }
+      if (horizontal) {
+        guides.push({
+          from: { x: Math.min(box.x, horizontal.target.x), y: horizontal.line },
+          to: { x: Math.max(box.x + w, horizontal.target.x + horizontal.target.w), y: horizontal.line },
+        });
+      }
+      return { origin, atOrigin: box.x === origin.x && box.y === origin.y, guides };
     };
   }
 
@@ -109,13 +171,13 @@ export class Drags {
 
   resize(id: string): Move {
     const n = this.L.nodes.get(id)!;
-    const w0 = n.w;
-    const h0 = n.h;
     this.pinAll();
+    const o = this.diagram.layout.nodes[id];
+    const x = o.x!;
+    const y = o.y!;
     return (_p, d, ev) => {
-      const o = this.diagram.layout.nodes[id];
-      o.w = Math.max(24, this.snap(w0 + d.x, ev));
-      o.h = Math.max(16, this.snap(h0 + d.y, ev));
+      o.w = Math.max(24, this.snap(x + n.w + d.x, ev) - x);
+      o.h = Math.max(16, this.snap(y + n.h + d.y, ev) - y);
     };
   }
 

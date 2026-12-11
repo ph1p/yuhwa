@@ -16,14 +16,50 @@ let accentColor = '';
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => (accentColor = ''));
 
 export function drawOverlay(svg: SVGSVGElement): void {
-  if (!S.selection && !S.spacing) {
+  if (!S.selection && !S.selectedNodes.size && !S.spacing) {
     return;
   }
   const g = el('g', { class: 'overlay' });
   // handles keep their on-screen size at any zoom
-  const k = S.L.bounds.w / (svg.width.baseVal.value || S.L.bounds.w);
+  const width = svg.viewBox.baseVal.width;
+  const k = width / (svg.width.baseVal.value || width);
   const accent = (accentColor ||=
     getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2563eb');
+  const feedback = S.drag?.feedback;
+  if (feedback && !feedback.atOrigin) {
+    const { x, y, w: width, h: height } = feedback.origin;
+    g.append(
+      el('rect', {
+        class: 'drag-origin',
+        x,
+        y,
+        width,
+        height,
+        fill: 'none',
+        stroke: accent,
+        opacity: 0.55,
+        'stroke-width': 1,
+        'stroke-dasharray': `${4 * k} ${3 * k}`,
+        'vector-effect': 'non-scaling-stroke',
+        'pointer-events': 'none',
+      }),
+    );
+    for (const { from, to } of feedback.guides) {
+      g.append(
+        el('line', {
+          class: 'alignment-guide',
+          x1: from.x,
+          y1: from.y,
+          x2: to.x,
+          y2: to.y,
+          stroke: accent,
+          'stroke-width': 1,
+          'vector-effect': 'non-scaling-stroke',
+          'pointer-events': 'none',
+        }),
+      );
+    }
+  }
   if (S.spacing) {
     const pad = Number(S.diagram.settings.padding ?? 24);
     // a group's gap also spaces its ranks
@@ -44,10 +80,6 @@ export function drawOverlay(svg: SVGSVGElement): void {
       );
     }
   }
-  if (!S.selection) {
-    svg.append(g);
-    return;
-  }
   const outline = (b: { x: number; y: number; w: number; h: number }, pad: number, rx: number) =>
     g.append(
       el('rect', {
@@ -63,6 +95,13 @@ export function drawOverlay(svg: SVGSVGElement): void {
         'pointer-events': 'none',
       }),
     );
+  if (!S.selection) {
+    for (const id of S.selectedNodes) {
+      outline(S.L.nodes.get(id)!, 4, 6);
+    }
+    svg.append(g);
+    return;
+  }
   const handle = (x: number, y: number, kind: string, i: number, shape: 'circle' | 'square' | 'ring' = 'circle') => {
     const common = { 'data-handle': kind, 'data-i': i, stroke: accent, 'stroke-width': 1.5 * k, style: 'cursor:move' };
     if (shape === 'square') {

@@ -312,7 +312,7 @@ export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: T
  * left to right), `column` (stacked below), `grid` (graph is the first cell)
  * or `wrap` (graph on top, panels in rows as wide as the graph).
  */
-export function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | null): LaidPanel[] {
+export function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | null, grid = 0): LaidPanel[] {
   const out: LaidPanel[] = [];
   for (const decl of d.panels) {
     const kind = registry.panels.get(decl.kind);
@@ -392,6 +392,9 @@ export function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: B
     if (at) {
       p.box.x = at.x;
       p.box.y = at.y;
+    } else if (grid) {
+      p.box.x = Math.round((p.box.x + p.box.w / 2) / grid) * grid - p.box.w / 2;
+      p.box.y = Math.round((p.box.y + p.box.h / 2) / grid) * grid - p.box.h / 2;
     }
     p.inner.x = p.box.x + PANEL_PAD;
     p.inner.y = p.box.y + PANEL_PAD + panelHead(p.decl.label, p.ctx.fs);

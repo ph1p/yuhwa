@@ -9,6 +9,7 @@ import {
   setProp,
   setSetting,
   addNode,
+  groupNodes,
   removeElement,
   SETTING_VALUES,
   themeNames,
@@ -33,7 +34,7 @@ import { TEMPLATES } from './templates.ts';
 import { SNIPPETS } from './snippets.ts';
 import { attachLsp } from './lsp.ts';
 import { enterEdit, closeIndent, shiftLines, type KeyEdit } from 'yuhwa/lsp';
-import { Drags, type Move } from './drag.ts';
+import { Drags, snapToGrid, type Move, type Snap } from './drag.ts';
 import {
   $,
   b64decode,
@@ -43,7 +44,6 @@ import {
   dirSel,
   insertSel,
   saveBtn,
-  snap,
   stage,
   status,
   summaryEl,
@@ -55,13 +55,17 @@ import {
   toSvg,
 } from './dom.ts';
 import { app, histories, laidPanel, MAIN, panelDecl, S, type Sel, selKey, serverMode } from './state.ts';
-import { exists, setZoom, sizeSvg } from './zoom.ts';
+import { exists, expandDragViewport, setZoom, sizeDragSvg, sizeSvg, startDragViewport } from './zoom.ts';
 import { drawOverlay } from './overlay.ts';
 import { editLabelInline } from './inspector/fields.ts';
 import { renderInspector } from './inspector.ts';
 
+const snapInput = $<HTMLInputElement>('#snap');
+const autoAlign = $<HTMLInputElement>('#auto-align');
+const snap: Snap = (v, e) => snapToGrid(v, e, snapInput.checked);
+
 // function declarations are hoisted, so the hooks are in place before any module calls them
-Object.assign(app, { rebuild, commit, commitLayout, deleteSelection, addNodeAt });
+Object.assign(app, { rebuild, commit, commitLayout, deleteSelection, groupSelection, addNodeAt });
 
 const SAMPLE = `title: Hello yuhwa
 direction: right
@@ -104,6 +108,14 @@ function kitFile(): string | undefined {
   return nearestKit(S.current, (path) => path in S.files);
 }
 
+function layoutCanvas() {
+  return layout(S.diagram, {
+    measureFor: (t) => canvasMeasure(t.font),
+    alignToGrid: autoAlign.checked,
+    roundPositions: true,
+  });
+}
+
 function rebuild(reparse = true) {
   if (reparse) {
     const kit = kitFile();
@@ -113,8 +125,16 @@ function rebuild(reparse = true) {
       kit: kit && importPath(kit),
     });
   }
-  S.L = layout(S.diagram, { measureFor: (t) => canvasMeasure(t.font) });
-  const drawn = renderSvg(S.diagram, S.L, { interactive: true, idPrefix: 'ed', snapGrid: GRID });
+  S.L = layoutCanvas();
+  const drag = S.drag;
+  const viewport = drag && (drag.moved ? expandDragViewport(drag.viewport, S.L.bounds) : drag.viewport.bounds);
+  const scroll = { x: stage.scrollLeft, y: stage.scrollTop };
+  const drawn = renderSvg(S.diagram, S.L, {
+    interactive: true,
+    idPrefix: 'ed',
+    snapGrid: snapInput.checked || autoAlign.checked ? GRID : undefined,
+    viewport: viewport ?? undefined,
+  });
   stage.innerHTML = drawn;
   const empty = !S.diagram.nodes.size && !S.diagram.panels.length && !S.diagram.settings.title;
   stage.classList.toggle('is-empty', empty);
@@ -129,10 +149,20 @@ function rebuild(reparse = true) {
     stage.append(hint);
   }
   const svg = svgEl()!;
-  sizeSvg(svg);
+  if (drag) {
+    sizeDragSvg(svg, drag.viewport, scroll);
+  } else {
+    sizeSvg(svg);
+  }
   if (S.selection && !exists(S.selection)) {
     S.selection = null;
   }
+  for (const id of S.selectedNodes) {
+    if (!S.L.nodes.has(id)) {
+      S.selectedNodes.delete(id);
+    }
+  }
+  collapseNodeSelection();
   drawOverlay(svg);
   if (reparse) {
     // web fonts the page declares load on first use; `loadingdone` redraws
@@ -143,7 +173,7 @@ function rebuild(reparse = true) {
   }
   // the inspector only changes with the selection or its source, not while
   // dragging or typing elsewhere
-  const shown = selKey(S.selection);
+  const shown = S.selectedNodes.size ? JSON.stringify([...S.selectedNodes]) : selKey(S.selection);
   if (reparse || shown !== inspected) {
     const lines = selLines(S.selection);
     // shade the selection's source; scroll to it only when the selection changed
@@ -283,9 +313,10 @@ function selectFromCaret() {
     return;
   } // still typing: the parse is stale
   const next = elementAt(S.source.slice(0, ta.selectionStart).split('\n').length - 1);
-  if (selKey(next) === selKey(S.selection)) {
+  if (!S.selectedNodes.size && selKey(next) === selKey(S.selection)) {
     return;
   }
+  S.selectedNodes.clear();
   S.selection = next;
   rebuild(false);
   if (next) {
@@ -411,6 +442,17 @@ function deleteSelection() {
   status(`${kind} ${id} deleted`);
 }
 
+function groupSelection() {
+  const id = freeId('group');
+  const next = groupNodes(S.source, id, S.selectedNodes, S.diagram);
+  if (next === S.source) {
+    return;
+  }
+  S.selectedNodes.clear();
+  S.selection = { kind: 'group', id };
+  commit(next);
+}
+
 /**
  * Add a node (linked from `from`, inside `group`), select it and open its label.
  * `at`: pin its centre there, in one undo step with the insert.
@@ -421,6 +463,7 @@ function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
   if (next === S.source) {
     return status('cannot add a node here');
   }
+  S.selectedNodes.clear();
   S.selection = { kind: 'node', id };
   commit(next);
   if (at && S.L.nodes.has(id)) {
@@ -559,6 +602,13 @@ const dropTouch = (e: PointerEvent) => {
 stage.addEventListener('pointerup', dropTouch, { capture: true });
 stage.addEventListener('pointercancel', dropTouch, { capture: true });
 
+function collapseNodeSelection() {
+  if (S.selectedNodes.size === 1) {
+    S.selection = { kind: 'node', id: S.selectedNodes.values().next().value! };
+    S.selectedNodes.clear();
+  }
+}
+
 stage.addEventListener('pointerdown', (e) => {
   if (!svgEl() || pinch) {
     return;
@@ -576,9 +626,23 @@ stage.addEventListener('pointerdown', (e) => {
   if (!hit) {
     return startPan(e, true);
   }
+  const nodeId = hit.getAttribute('data-node');
+  if (e.shiftKey && nodeId !== null) {
+    if (S.selection?.kind === 'node') {
+      S.selectedNodes.add(S.selection.id);
+    }
+    S.selection = null;
+    if (!S.selectedNodes.delete(nodeId)) {
+      S.selectedNodes.add(nodeId);
+    }
+    rebuild(false);
+    e.preventDefault();
+    return;
+  }
+  S.selectedNodes.clear();
   const start = toSvg(e);
-  const svg = svgEl()!;
-  S.frozen = { viewBox: svg.getAttribute('viewBox')!, w: svg.width.baseVal.value, h: svg.height.baseVal.value };
+  const viewport = startDragViewport(svgEl()!);
+  const snapDistance = snapInput.checked ? Math.min(GRID / 2, 5 / viewport.scale) : 0;
   let finish = commitLayout;
   let move: Move = () => {};
   const g = drags();
@@ -611,7 +675,7 @@ stage.addEventListener('pointerdown', (e) => {
   } else if (hit.hasAttribute('data-node')) {
     const id = hit.getAttribute('data-node')!;
     S.selection = { kind: 'node', id };
-    move = g.centre(id, true);
+    move = g.centre(id, true, snapDistance);
   } else if (hit.hasAttribute('data-edge-label')) {
     const key = hit.getAttribute('data-edge-label')!;
     S.selection = { kind: 'edge', id: key };
@@ -623,14 +687,14 @@ stage.addEventListener('pointerdown', (e) => {
   } else if (hit.hasAttribute('data-panel')) {
     const id = hit.getAttribute('data-panel')!;
     S.selection = { kind: 'panel', id, k: panelIndex(hit, id) };
-    move = g.centre(id, false);
+    move = g.centre(id, false, snapDistance);
   } else if (hit.hasAttribute('data-group')) {
     const id = hit.getAttribute('data-group')!;
     S.selection = { kind: 'group', id };
     move = g.group(id);
   }
 
-  S.drag = { move, finish, moved: false, start };
+  S.drag = { move, finish, moved: false, start, viewport };
   stage.setPointerCapture(e.pointerId);
   rebuild(false);
   e.preventDefault();
@@ -658,7 +722,7 @@ stage.addEventListener('pointermove', (e) => {
   }
   S.drag.moved = true;
   stage.classList.add('dragging');
-  S.drag.move(p, d, e);
+  S.drag.feedback = S.drag.move(p, d, e) || undefined;
   // one redraw per frame, however fast the pointer reports
   frame ||= requestAnimationFrame(() => {
     frame = 0;
@@ -672,8 +736,9 @@ function endDrag() {
     const { moved, clear } = pan;
     pan = null;
     stage.classList.remove('panning');
-    if (!moved && clear && S.selection) {
+    if (!moved && clear && (S.selection || S.selectedNodes.size)) {
       S.selection = null;
+      S.selectedNodes.clear();
       rebuild(false);
     }
     return;
@@ -685,14 +750,15 @@ function stopDrag() {
   if (!S.drag) {
     return;
   }
-  const { moved, finish } = S.drag;
+  const { moved, finish, feedback } = S.drag;
   S.drag = null;
-  S.frozen = null;
+  cancelAnimationFrame(frame);
+  frame = 0;
   stage.classList.remove('dragging');
-  if (moved) {
+  if (moved && !feedback?.atOrigin) {
     finish();
   } else {
-    // a click: discard pins/overrides that pinAll may have introduced
+    // Discard temporary pins after a click or after returning to the starting position.
     rebuild();
   }
 }
@@ -737,11 +803,15 @@ stage.addEventListener('contextmenu', (e) => {
   }
   e.preventDefault();
   delete o.via;
+  S.selectedNodes.clear();
   S.selection = { kind: 'edge', id: key };
   commitLayout();
 });
 
 stage.addEventListener('dblclick', (e) => {
+  if (e.shiftKey) {
+    return;
+  }
   const t = e.target as Element;
   const h = t.closest('[data-handle]');
   const lbl = t.closest('[data-edge-label]');
@@ -795,7 +865,7 @@ document.addEventListener('keydown', (e) => {
   if (inField) {
     return;
   }
-  if (e.key === ' ' && !e.repeat) {
+  if (e.key === ' ' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
     spaceDown = true;
     stage.classList.add('can-pan');
     e.preventDefault();
@@ -813,8 +883,14 @@ document.addEventListener('keydown', (e) => {
     e.shiftKey ? doRedo() : doUndo();
     return;
   }
+  if (mod && e.key.toLowerCase() === 'g' && S.selectedNodes.size) {
+    e.preventDefault();
+    groupSelection();
+    return;
+  }
   if (e.key === 'Escape') {
     S.selection = null;
+    S.selectedNodes.clear();
     rebuild(false);
     return;
   }
@@ -987,7 +1063,7 @@ $('#reset').onclick = () => {
 };
 
 function exportSvg(): string {
-  return renderSvg(S.diagram, layout(S.diagram, { measureFor: (t) => canvasMeasure(t.font) }), { idPrefix: 'yuhwa' });
+  return renderSvg(S.diagram, layoutCanvas(), { idPrefix: 'yuhwa' });
 }
 async function copy(text: string, what: string) {
   try {
@@ -1048,6 +1124,19 @@ $('#share').onclick = () => {
   history.replaceState(null, '', url);
   void copy(url, 'link');
 };
+snapInput.onchange = () => saveCanvasPreference('yuhwa-snap', snapInput.checked);
+autoAlign.onchange = () => saveCanvasPreference('yuhwa-auto-align', autoAlign.checked);
+
+function saveCanvasPreference(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch {
+    // The toggle also works when browser storage is unavailable.
+  }
+  if (svgEl()) {
+    rebuild(false);
+  }
+}
 $('#zoom-in').onclick = () => setZoom(currentScale() * 1.25);
 $('#zoom-out').onclick = () => setZoom(currentScale() / 1.25);
 // fit, or from fit to 100%
@@ -1223,6 +1312,7 @@ function switchTo(name: string) {
   undoStack = h?.undo ?? [];
   redoStack = h?.redo ?? [];
   S.selection = null;
+  S.selectedNodes.clear();
   ta.value = S.source;
   ta.scrollTop = 0;
   persist();
@@ -1535,6 +1625,12 @@ addEventListener('drop', (e) => {
 // ---- boot ---------------------------------------------------------------------
 
 async function boot() {
+  try {
+    snapInput.checked = localStorage.getItem('yuhwa-snap') !== 'off';
+    autoAlign.checked = localStorage.getItem('yuhwa-auto-align') === 'on';
+  } catch {
+    // Keep the default when browser storage is unavailable.
+  }
   if (serverMode) {
     const res = await fetch('/api/source');
     const j = await res.json();

@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GRID, layout, parse, writeLayout } from 'yuhwa';
-import { Drags, midHandles, segmentAt, type Keys } from '../src/drag.ts';
-
-const snap = (v: number, e?: Keys) => (e?.altKey ? Math.round(v) : Math.round(v / GRID) * GRID);
+import { Drags, midHandles, segmentAt, snapToGrid as snap, type Keys } from '../src/drag.ts';
 const free: Keys = { altKey: true };
 const grid: Keys = { altKey: false };
 
@@ -29,11 +27,70 @@ test('a node drag pins every node and moves the centre onto the grid', () => {
   assert.equal(o.x, Math.round(Math.round(a.x) + a.w / 2 + 33 - a.w / 2));
 });
 
+test('grid snapping can be disabled with the toggle or Alt', () => {
+  assert.equal(snap(17), GRID);
+  assert.equal(snap(17, grid, false), 17);
+  assert.equal(snap(17, free, true), 17);
+});
+
+test('auto-align places automatic boxes on the grid and respects manual positions', () => {
+  const diagram = parse('a -> b\nkanban k {\n  Todo\n    - x\n}\nlayout {\n  a at 13 17\n}');
+  const L = layout(diagram, { alignToGrid: true });
+  const a = L.nodes.get('a')!;
+  assert.deepEqual([a.x, a.y], [13, 17]);
+  for (const box of [L.nodes.get('b')!, L.panels[0].box]) {
+    assert.equal((box.x + box.w / 2) % GRID, 0);
+    assert.equal((box.y + box.h / 2) % GRID, 0);
+  }
+  assert.deepEqual(Object.keys(diagram.layout.nodes), ['a']);
+});
+
+test('editor layout rounds positions generated around pinned nodes', () => {
+  const diagram = parse('group g [gap:37.5] {\n  a, b\n}\nlayout {\n  a at 0 0\n}');
+  assert.equal(layout(diagram).nodes.get('b')?.y, 85.5);
+  const L = layout(diagram, { roundPositions: true });
+  assert.equal(L.nodes.get('b')?.y, 86);
+  const g = new Drags(diagram, L, snap);
+  g.centre('b', true)({ x: 0, y: 0 }, { x: 0, y: 0 }, grid);
+  assert.equal(diagram.layout.nodes.b.y, 86);
+});
+
 test('a drag survives the round trip through the layout block', () => {
   const { diagram, g } = setup('a -> b');
   g.centre('b', true)({ x: 0, y: 0 }, { x: 100, y: 0 }, free);
   const again = parse(writeLayout('a -> b', diagram.layout));
   assert.deepEqual(again.layout.nodes.b, diagram.layout.nodes.b);
+});
+
+test('alignment provides a guide, while the original off-grid position stays reachable', () => {
+  const { diagram, g } = setup('a -> b\nlayout {\n  a at 13 17 size 80 50\n  b at 164 90 size 80 50\n}');
+  const move = g.centre('a', true, 5);
+  const pointer = { x: 0, y: 0 };
+  const start = diagram.layout.nodes.a;
+  const aligned = move(pointer, { x: 44, y: 72 }, grid);
+  assert.equal(start.y, 90);
+  assert.deepEqual(aligned?.guides, [{ from: { x: start.x, y: 90 }, to: { x: 244, y: 90 } }]);
+  const bypassed = move(pointer, { x: 44, y: 72 }, free);
+  assert.equal(start.y, 89);
+  assert.deepEqual(bypassed?.guides, []);
+  const returned = move(pointer, { x: 1, y: -1 }, grid);
+  assert.equal(returned?.atOrigin, true);
+  assert.deepEqual([start.x, start.y], [13, 17]);
+});
+
+test('node resize snaps the moving corner even when its origin is off grid', () => {
+  const { diagram, L, g } = setup('a\nlayout {\n  a at 5 7 size 80 50\n}');
+  const node = L.nodes.get('a')!;
+  const move = g.resize('a');
+  const p = { x: 0, y: 0 };
+  const d = { x: 20, y: 20 };
+  const o = diagram.layout.nodes.a;
+  move(p, d, grid);
+  assert.equal(o.w, snap(node.x + node.w + d.x) - node.x);
+  assert.equal(o.h, snap(node.y + node.h + d.y) - node.y);
+  move(p, d, free);
+  assert.equal(o.w, node.w + d.x);
+  assert.equal(o.h, node.h + d.y);
 });
 
 test('resize keeps a minimum size', () => {

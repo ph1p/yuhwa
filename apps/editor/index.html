@@ -223,10 +223,18 @@
       </section>
       <section id="right">
         <div id="stage"></div>
-        <div id="zoom" class="group float">
-          <button id="zoom-out" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
-          <button id="zoom-fit" title="Fit to view">fit</button>
-          <button id="zoom-in" class="icon" title="Zoom in" aria-label="Zoom in">+</button>
+        <div class="canvas-controls" role="group" aria-label="Canvas controls">
+          <label class="button canvas-toggle" title="Snap to the grid and other boxes (hold Alt to bypass)">
+            <input id="snap" type="checkbox" role="switch" autocomplete="off" checked />Snap
+          </label>
+          <label class="button canvas-toggle" title="Align automatically placed nodes and panels to the grid">
+            <input id="auto-align" type="checkbox" role="switch" autocomplete="off" />Auto-align
+          </label>
+          <div id="zoom" class="group">
+            <button id="zoom-out" class="icon" title="Zoom out" aria-label="Zoom out">−</button>
+            <button id="zoom-fit" title="Fit to view">fit</button>
+            <button id="zoom-in" class="icon" title="Zoom in" aria-label="Zoom in">+</button>
+          </div>
         </div>
       </section>
       <aside id="inspector" aria-label="Inspector"></aside>

@@ -20,6 +20,7 @@ import {
   even,
 } from './metrics.ts';
 import {
+  GRID,
   type GroupLayout,
   type VNode,
   enforceGroupBands,
@@ -51,6 +52,10 @@ export interface LayoutOptions {
   theme?: string;
   /** which side of a theme with a dark side to draw; light by default */
   scheme?: ColorScheme;
+  /** Place automatically positioned node and panel centres on the editor grid. */
+  alignToGrid?: boolean;
+  /** Place automatic nodes on whole coordinates suitable for manual layout edits. */
+  roundPositions?: boolean;
 }
 
 /**
@@ -596,6 +601,24 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
     keepGroupLayout(d, nodes, rank, horiz, orderAligns, rankAligns);
   }
 
+  if (opts.alignToGrid || opts.roundPositions) {
+    for (const n of nodes.values()) {
+      if (opts.alignToGrid && !n.pinned) {
+        n.x = Math.round((n.x + n.w / 2) / GRID) * GRID - n.w / 2;
+        n.y = Math.round((n.y + n.h / 2) / GRID) * GRID - n.h / 2;
+      }
+      if (opts.roundPositions) {
+        const pin = n.pinned ? d.layout.nodes[n.id] : undefined;
+        if (n.x !== pin?.x) {
+          n.x = Math.round(n.x);
+        }
+        if (n.y !== pin?.y) {
+          n.y = Math.round(n.y);
+        }
+      }
+    }
+  }
+
   // ---- groups ---------------------------------------------------------------
   // a band over every rank is laid out from its band, not as a frame round its members
   let groups = layoutGroups(d, nodes, theme, measure, spans);
@@ -652,7 +675,7 @@ function place(d: Diagram, opts: LayoutOptions): Layout {
 
   // ---- bounds --------------------------------------------------------------
   const graph = extent(nodes, groups, edges, []);
-  const panels = placePanels(d, theme, measure, graph);
+  const panels = placePanels(d, theme, measure, graph, opts.alignToGrid ? GRID : 0);
   edges.push(...linkPanels(panels));
   const { bounds, decor } = computeBounds(extent(nodes, groups, edges, panels), d, theme, measure);
   const L: Layout = { nodes, groups, edges, bounds, direction: dir, theme, blocks, decor, panels };

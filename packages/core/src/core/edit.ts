@@ -561,7 +561,19 @@ export function addNode(
   const edge = from ? `${from} -> ${id}` : null;
   const lines = splitLines(source);
   const ref = group ? d.groups.get(group)?.ref : undefined;
-  if (ref && !ref.generated && ref.end !== undefined && ref.end > ref.line) {
+  if (ref && !ref.generated && ref.end !== undefined) {
+    if (ref.end === ref.line) {
+      const line = lines[ref.line];
+      const { tokens } = lex(line);
+      const open = tokens.findIndex((t) => t.kind === 'punct' && t.value === '{');
+      const close = tokens.findIndex((t, i) => i > open && t.kind === 'punct' && t.value === '}');
+      if (open >= 0 && close > open) {
+        const at = tokens[close].start;
+        const separator = close === open + 1 ? ' ' : ', ';
+        lines[ref.line] = line.slice(0, at).trimEnd() + separator + id + ' ' + line.slice(at);
+      }
+      return declare(source, lines, d, edge ? [decl, edge] : [decl]);
+    }
     const pad = innerIndent(lines, ref.line, ref.end);
     const inside = edge && d.nodes.get(from!)?.group === group;
     lines.splice(ref.end, 0, pad + decl, ...(inside ? [pad + edge] : []));
@@ -569,6 +581,26 @@ export function addNode(
     return from && !inside ? addEdge(out, { from, to: id }) : out;
   }
   return declare(source, lines, d, edge ? [decl, edge] : [decl]);
+}
+
+/** Group existing nodes without moving their declarations, props or edges. */
+export function groupNodes(source: string, id: string, ids: Iterable<string>, d: Diagram = parse(source)): string {
+  const members = [...new Set(ids)].filter((key) => d.nodes.has(key));
+  if (members.length < 2 || d.groups.has(id) || d.nodes.has(id) || d.panels.some((p) => p.id === id)) {
+    return source;
+  }
+  const group = `group ${id} "Group" { ${members.join(', ')} }`;
+  const lines = splitLines(source);
+  const parent = d.nodes.get(members[0])?.group;
+  if (parent && members.every((key) => d.nodes.get(key)?.group === parent)) {
+    const ref = d.groups.get(parent)?.ref;
+    if (ref && !ref.generated && ref.end !== undefined && ref.end > ref.line) {
+      lines.splice(ref.end, 0, innerIndent(lines, ref.line, ref.end) + group);
+      return joinLines(lines, source);
+    }
+  }
+  lines.splice(lines.length - Number(lines.at(-1) === ''), 0, group);
+  return joinLines(lines, source);
 }
 
 /** `lines` without the inclusive ranges, and without a blank line the cut leaves doubled */
@@ -716,8 +748,20 @@ export function removeElement(source: string, target: Target, d: Diagram = parse
     case 'group': {
       const g = d.groups.get(target.id);
       const ref = g?.ref;
-      if (!ref || ref.generated || ref.end === undefined || ref.end <= ref.line || occupied(ref.line, g)) {
+      if (!ref || ref.generated || ref.end === undefined || occupied(ref.line, g)) {
         return source;
+      }
+      if (ref.end === ref.line) {
+        const probe = parse(joinLines(cutLines(lines, [[ref.line, ref.line]]), source));
+        const keep = [...d.nodes.values()]
+          .filter((n) => n.group === g.id && (g.parent || !probe.nodes.has(n.id)))
+          .map((n) => n.id);
+        if (keep.length) {
+          replace.set(ref.line, [indentOf(lines[ref.line]) + keep.join(', ')]);
+        }
+        ranges.push([ref.line, ref.line]);
+        props(ref);
+        return finish((o) => dropAlign(o, g.id));
       }
       const inner = lines.slice(ref.line + 1, ref.end);
       const by = Math.max(0, innerIndent(lines, ref.line, ref.end).length - indentOf(lines[ref.line]).length);

@@ -348,6 +348,7 @@ export {
   editPart,
   addEdge,
   addNode,
+  groupNodes,
   removeElement,
   type Target,
 } from './core/edit.ts';

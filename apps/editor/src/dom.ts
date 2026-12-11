@@ -1,5 +1,5 @@
 /** The page's elements and small DOM helpers. */
-import { GRID, type Point } from 'yuhwa';
+import type { Point } from 'yuhwa';
 
 // ---- dom ----------------------------------------------------------------------
 
@@ -20,9 +20,6 @@ export const tabsEl: HTMLDivElement = $<HTMLDivElement>('#tabs');
 export const insertSel: HTMLSelectElement = $<HTMLSelectElement>('#insert');
 // ---- helpers ------------------------------------------------------------------
 
-// one grid for snapping and for the dots drawn on the canvas (GRID diagram units)
-export const snap = (v: number, e?: { altKey: boolean }): number =>
-  e?.altKey ? Math.round(v) : Math.round(v / GRID) * GRID;
 export const status = (s: string): void => {
   statusEl.textContent = s;
   if (s) {

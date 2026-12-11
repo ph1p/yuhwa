@@ -1,4 +1,4 @@
-import type { Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout } from './types.ts';
+import type { Box, Diagram, LaidEdge, LaidGroup, LaidNode, LaidPanel, Layout } from './types.ts';
 import { shapePath, shapeDetail, textOffset } from './shapes.ts';
 import { effectiveProps, resolvePanelStyle, size, textFont } from './style.ts';
 import { POST_RENDER, renderHead } from './extend.ts';
@@ -38,6 +38,8 @@ export interface RenderOptions {
   measure?: Measure;
   /** draw a dot every n units, from the origin: shows an editor's snap grid */
   snapGrid?: number;
+  /** Override the SVG frame while keeping the diagram's layout and decorations in place. */
+  viewport?: Box;
 }
 
 /** wrap a node in its `link:`; unsafe schemes are dropped (lint reports them) */
@@ -136,6 +138,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
   const T = L.theme;
   const id = opts.idPrefix ?? `yuhwa${(counter++).toString(36)}`;
   const B = L.bounds;
+  const V = opts.viewport ?? B;
   const out: string[] = [];
   const title = d.settings.title;
   const plainTitle = title && plain(parseInline(title));
@@ -150,9 +153,9 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
       !!L.panels?.some((p) => p.decl.props.shadow && p.decl.props.shadow !== 'false'));
 
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(B.x)} ${f(B.y)} ${f(B.w)} ${f(B.h)}"` +
-      attr('width', opts.width ?? B.w) +
-      (opts.width ? '' : attr('height', B.h)) +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(V.x)} ${f(V.y)} ${f(V.w)} ${f(V.h)}"` +
+      attr('width', opts.width ?? V.w) +
+      (opts.width ? '' : attr('height', V.h)) +
       ` role="img"${attr('aria-label', plainTitle || 'diagram')}${desc ? attr('aria-describedby', `${id}-desc`) : ''} class="yuhwa" font-family="${esc(T.font)}">`,
   );
   if (plainTitle) {
@@ -196,7 +199,7 @@ function draw(d: Diagram, L: Layout, opts: RenderOptions): string {
     );
   }
 
-  const bg = `x="${f(B.x)}" y="${f(B.y)}" width="${f(B.w)}" height="${f(B.h)}"`;
+  const bg = `x="${f(V.x)}" y="${f(V.y)}" width="${f(V.w)}" height="${f(V.h)}"`;
   if (!opts.transparent) {
     out.push(`<rect ${bg} fill="${T.background}"/>`);
     if (T.grid) {
