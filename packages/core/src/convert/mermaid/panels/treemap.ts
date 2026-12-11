@@ -13,40 +13,40 @@ export const treemap: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const fills = new Map<string, string>();
   const items: { l: Line; name: string; value?: string; cls?: string }[] = [];
-  readStatements(lines, ctx, state, (l) => {
-    const def = l.text.match(CLASS_DEF_RE);
+  readStatements(lines, ctx, state, (statement) => {
+    const def = statement.text.match(CLASS_DEF_RE);
     if (def) {
       const fill = def[2].match(/(?:^|[,;])\s*fill\s*:\s*([^,;]+)/)?.[1].trim();
-      for (const c of def[1].split(',')) {
+      for (const className of def[1].split(',')) {
         if (fill) {
-          fills.set(c.trim(), fill);
+          fills.set(className.trim(), fill);
         }
       }
       if (/(?:^|[,;])\s*(?!fill\b)[\w-]+\s*:/.test(def[2])) {
-        ctx.warnOnce('classdef', l.line, 'only the fill of a classDef carries over, as the color');
+        ctx.warnOnce('classdef', statement.line, 'only the fill of a classDef carries over, as the color');
       }
       return true;
     }
-    const m = l.text.match(ITEM_RE);
-    if (m) {
-      items.push({ l, name: oneLine(cleanLabel(m[1])), value: m[2], cls: m[3] });
+    const match = statement.text.match(ITEM_RE);
+    if (match) {
+      items.push({ l: statement, name: oneLine(cleanLabel(match[1])), value: match[2], cls: match[3] });
     }
-    return !!m;
+    return !!match;
   });
   // indentation → depth: each line one deeper than the closest shallower line above
   const open = indentTree();
-  const body = items.map(({ l, name: n, value, cls }) => {
-    const depth = open.enter(l.indent);
+  const body = items.map(({ l: statement, name, value, cls }) => {
+    const depth = open.enter(statement.indent);
     let color = '';
     if (cls) {
       const fill = fills.get(cls);
       if (fill) {
         color = ` [${/^[\w#]+$/.test(fill) ? fill : q(fill)}]`;
       } else {
-        ctx.warnOnce(`class:${cls}`, l.line, `class "${cls}" has no fill to carry over`);
+        ctx.warnOnce(`class:${cls}`, statement.line, `class "${cls}" has no fill to carry over`);
       }
     }
-    return `${'  '.repeat(depth)}${quoteIf(n, SPECIAL)}${color}${value === undefined ? '' : `: ${value}`}`;
+    return `${'  '.repeat(depth)}${quoteIf(name, SPECIAL)}${color}${value === undefined ? '' : `: ${value}`}`;
   });
   return panel('treemap', panelId(state.title, 'treemap'), state.title, [], body);
 };

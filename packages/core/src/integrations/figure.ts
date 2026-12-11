@@ -124,7 +124,7 @@ const where = (at: BlockInfo) =>
   `${at.file ?? 'markdown'}${at.line ? `:${at.line}` : ''}${at.diagram ? ` (${at.diagram})` : ''}`;
 
 export function errorMessage(errors: Diagnostic[], at: BlockInfo): string {
-  return `yuhwa block at ${where(at)}:\n${errors.map((d) => `  line ${d.line}: ${d.message}`).join('\n')}`;
+  return `yuhwa block at ${where(at)}:\n${errors.map((error) => `  line ${error.line}: ${error.message}`).join('\n')}`;
 }
 
 /** a problem with the block itself (not its diagram), worded like `errorMessage` */
@@ -145,8 +145,8 @@ export function errorFigure(message: string, opts: YuhwaDocsOptions = {}): Figur
 
 /** `file="path"` (or `file='path'`, `file=path`) in a fence's meta */
 export function fenceFile(meta: string | null | undefined): string | undefined {
-  const m = /(?:^|\s)file=(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(meta ?? '');
-  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+  const match = /(?:^|\s)file=(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(meta ?? '');
+  return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
 /**
@@ -157,14 +157,14 @@ export function fenceZoom(
   meta: string | null | undefined,
   opts: YuhwaDocsOptions = {},
 ): Pick<YuhwaDocsOptions, 'zoom' | 'zoomHeight'> {
-  const m = /(?:^|\s)(no-zoom|zoom(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?)(?=\s|$)/.exec(meta ?? '');
-  if (!m) {
+  const match = /(?:^|\s)(no-zoom|zoom(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?)(?=\s|$)/.exec(meta ?? '');
+  if (!match) {
     return { zoom: opts.zoom, zoomHeight: opts.zoomHeight };
   }
-  if (m[1] === 'no-zoom') {
+  if (match[1] === 'no-zoom') {
     return { zoom: false };
   }
-  return { zoom: opts.zoom || true, zoomHeight: m[2] ?? m[3] ?? m[4] ?? opts.zoomHeight };
+  return { zoom: opts.zoom || true, zoomHeight: match[2] ?? match[3] ?? match[4] ?? opts.zoomHeight };
 }
 
 /**
@@ -175,7 +175,6 @@ export function fenceOutput(meta: string | null | undefined, opts: YuhwaDocsOpti
   return (/(?:^|\s)output=(img|png|canvas)(?=\s|$)/.exec(meta ?? '')?.[1] as YuhwaDocsOptions['output']) ?? opts.output;
 }
 
-/** the pan and zoom script as an inline `<script>`, once per page */
 /** an mdast node that mdast-util-to-hast (and Sätteri) turns into `el` */
 export const mdastElement = (
   type: string,
@@ -188,6 +187,7 @@ export const mdastElement = (
   data: { hName: el.tagName, hProperties: el.properties, hChildren: el.children },
 });
 
+/** the pan and zoom script as an inline `<script>`, once per page */
 export const zoomTag = (): HastElement => el('script', {}, [{ type: 'text', value: zoomScript }]);
 
 /**
@@ -220,7 +220,7 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
     darkTheme === false
       ? { light: render(source, { ...base, theme }), dark: undefined }
       : renderSides(source, { ...base, theme });
-  const errors = light.diagnostics.filter((d) => d.severity === 'error');
+  const errors = light.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
   if (errors.length && strict) {
     throw new Error(errorMessage(errors, at));
   }
@@ -231,16 +231,16 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
   const asPng = output === 'png';
   // a PNG is drawn at `scale` times its size; width keeps it at the diagram's size
   const src = (svg: string) => (asPng ? `data:image/png;base64,${base64(svgToPng(svg, png))}` : svgDataUri(svg));
-  const img = (svg: string, cls: string[]) =>
+  const img = (svg: string, className: string[]) =>
     el('img', {
       src: src(svg),
       alt,
       width: asPng ? svgSize(svg).width : undefined,
-      className: cls,
+      className,
       loading: 'lazy',
       decoding: 'async',
     });
-  const inline = (svg: string, cls: string[]) => el('div', { className: cls }, [{ type: 'text', value: svg }]);
+  const inline = (svg: string, className: string[]) => el('div', { className }, [{ type: 'text', value: svg }]);
   const one = output === 'svg' ? inline : img;
   if (!dark) {
     children.push(one(light.svg, ['yuhwa-svg']));
@@ -278,8 +278,8 @@ const ATTR: Record<string, string> = table({
   dataZoom: 'data-zoom',
   dataRender: 'data-render',
 });
-const escape = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const escape = (text: string) =>
+  text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
 const VOID = new Set(['img', 'source']);
 
 /** minimal hast → HTML; with `raw`, text inside a `div` is the inline SVG and stays unescaped */
@@ -288,16 +288,16 @@ export function toHtml(node: HastElement | HastText, raw = false, parent = ''): 
     return (raw && parent === 'div') || parent === 'script' ? node.value : escape(node.value);
   }
   const attrs = Object.entries(node.properties)
-    .filter(([, v]) => v !== undefined && v !== false)
+    .filter(([, value]) => value !== undefined && value !== false)
     .map(
-      ([k, v]) =>
-        ` ${ATTR[k] ?? k}${v === '' || v === true ? '' : `="${escape(Array.isArray(v) ? v.join(' ') : String(v))}"`}`,
+      ([key, value]) =>
+        ` ${ATTR[key] ?? key}${value === '' || value === true ? '' : `="${escape(Array.isArray(value) ? value.join(' ') : String(value))}"`}`,
     )
     .join('');
   if (VOID.has(node.tagName)) {
     return `<${node.tagName}${attrs} />`;
   } // self-closed: valid HTML and JSX (MDX)
-  const inner = node.children.map((c) => toHtml(c, raw, node.tagName)).join('');
+  const inner = node.children.map((child) => toHtml(child, raw, node.tagName)).join('');
   return `<${node.tagName}${attrs}>${inner}</${node.tagName}>`;
 }
 

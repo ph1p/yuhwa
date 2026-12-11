@@ -72,75 +72,80 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const mono = props.colors === 'mono';
   const nodes = walk(root);
   const parts = nodeParts(nodes);
-  const partOf = new Map(nodes.map((n, i) => [n, parts[i]]));
+  const partOf = new Map(nodes.map((node, i) => [node, parts[i]]));
 
   // sizes first, parents before children
   const placed = new Map<MNode, Placed>();
-  const size = (n: MNode, depth: number, color: string | undefined, parent?: Placed): Placed => {
+  const size = (node: MNode, depth: number, color: string | undefined, parent?: Placed) => {
     const shape = (
-      SHAPES.includes(n.shape ?? '') ? n.shape : depth === 0 ? 'pill' : depth === 1 ? 'box' : 'plain'
+      SHAPES.includes(node.shape ?? '') ? node.shape : depth === 0 ? 'pill' : depth === 1 ? 'box' : 'plain'
     ) as Shape;
-    const font = n.size ?? (depth === 0 ? fs * 1.2 : depth === 1 ? fs : fs * 0.92);
-    const weight = n.weight ?? (depth === 0 ? 700 : depth === 1 ? 600 : 400);
-    const tw = segsW(parseInline(n.text), font, theme.mono, measure, weight);
+    const font = node.size ?? (depth === 0 ? fs * 1.2 : depth === 1 ? fs : fs * 0.92);
+    const weight = node.weight ?? (depth === 0 ? 700 : depth === 1 ? 600 : 400);
+    const textWidth = segsW(parseInline(node.text), font, theme.mono, measure, weight);
     const pad = shape === 'plain' ? { x: fs * 0.15, y: fs * 0.3 } : { x: font * (depth ? 0.8 : 1.1), y: font * 0.5 };
-    let w = tw + pad.x * 2;
-    let h = font * 1.25 + pad.y * 2;
+    let width = textWidth + pad.x * 2;
+    let height = font * 1.25 + pad.y * 2;
     if (shape === 'circle') {
-      w = h = Math.max(w, h);
+      width = height = Math.max(width, height);
     }
-    const p: Placed = {
-      node: n,
-      part: partOf.get(n)!,
+    const entry: Placed = {
+      node,
+      part: partOf.get(node)!,
       depth,
       side: 0,
-      color: n.tone ?? color,
+      color: node.tone ?? color,
       shape,
       font,
       weight,
       x: 0,
       y: 0,
-      w,
-      h,
+      w: width,
+      h: height,
       parent,
     };
-    placed.set(n, p);
-    return p;
+    placed.set(node, entry);
+    return entry;
   };
   size(root, 0, root.tone);
-  for (const n of nodes) {
-    const p = placed.get(n)!;
-    n.children.forEach((c, k) =>
-      size(c, p.depth + 1, c.tone ?? (p.depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : p.color), p),
+  for (const node of nodes) {
+    const entry = placed.get(node)!;
+    node.children.forEach((child, k) =>
+      size(
+        child,
+        entry.depth + 1,
+        child.tone ?? (entry.depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : entry.color),
+        entry,
+      ),
     );
   }
   if (radial) {
     return rings(
-      nodes.map((n) => placed.get(n)!),
-      (p) => p.node.children.map((c) => placed.get(c)!),
+      nodes.map((node) => placed.get(node)!),
+      (entry) => entry.node.children.map((child) => placed.get(child)!),
       fs,
     );
   }
 
   // room a drag added before a node among its siblings
   const gapOf = (depth: number) => (vert ? fs * 0.8 : depth <= 1 ? fs * 0.9 : fs * 0.35);
-  const extra = (n: MNode, k: number, depth: number) =>
-    k ? Math.max(-gapOf(depth) * 0.75, ctx.offsets[partOf.get(n)!]?.x ?? 0) : 0;
+  const extra = (node: MNode, k: number, depth: number) =>
+    k ? Math.max(-gapOf(depth) * 0.75, ctx.offsets[partOf.get(node)!]?.x ?? 0) : 0;
   // extent of a subtree across the stacking axis
-  const across = (p: Placed) => (vert ? p.w : p.h);
-  const ext = new Map<MNode, number>();
-  /** extent of `list` (children of `n`, all already measured) stacked next to each other */
-  const extent = (n: MNode, list: MNode[]): number => {
-    const p = placed.get(n)!;
+  const across = (entry: Placed) => (vert ? entry.w : entry.h);
+  const extents = new Map<MNode, number>();
+  /** extent of `list` (children of `node`, all already measured) stacked next to each other */
+  const extent = (node: MNode, list: MNode[]) => {
+    const entry = placed.get(node)!;
     let sum = 0;
-    list.forEach((c, k) => {
-      sum += ext.get(c)! + (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
+    list.forEach((child, k) => {
+      sum += extents.get(child)! + (k ? gapOf(entry.depth) : 0) + extra(child, k, entry.depth);
     });
-    return Math.max(across(p), sum);
+    return Math.max(across(entry), sum);
   };
   // children before parents
   for (let i = nodes.length - 1; i >= 0; i--) {
-    ext.set(nodes[i], extent(nodes[i], nodes[i].children));
+    extents.set(nodes[i], extent(nodes[i], nodes[i].children));
   }
 
   // root children: split between the sides by extent so both halves balance
@@ -148,12 +153,12 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   let first = kids;
   let rest: MNode[] = [];
   if ((mode === 'both' || mode === 'vertical') && kids.length > 1) {
-    const total = kids.reduce((s, c) => s + ext.get(c)!, 0);
+    const total = kids.reduce((sum, child) => sum + extents.get(child)!, 0);
     let acc = 0;
     let cut = 1;
     let best = Infinity;
     for (let k = 1; k < kids.length; k++) {
-      acc += ext.get(kids[k - 1])!;
+      acc += extents.get(kids[k - 1])!;
       const diff = Math.abs(total - 2 * acc);
       if (diff < best) {
         [best, cut] = [diff, k];
@@ -166,47 +171,53 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const firstSide = mode === 'left' || mode === 'up' || mode === 'vertical' ? -1 : 1;
 
   const reach = (depth: number) => (vert ? fs * 1.9 : depth === 0 ? fs * 2.6 : fs * 1.7);
-  // lay out `list` below/next to parent `p`, centred on its middle, then their children
+  // lay out `list` below/next to `parentEntry`, centred on its middle, then their children
   const todo: [Placed, MNode[], number][] = [];
-  const place = (p: Placed, list: MNode[], side: number) => {
-    const total = extent(p.node, list);
-    const mid = vert ? p.x + p.w / 2 : p.y + p.h / 2;
+  const place = (parentEntry: Placed, list: MNode[], side: number) => {
+    const total = extent(parentEntry.node, list);
+    const mid = vert ? parentEntry.x + parentEntry.w / 2 : parentEntry.y + parentEntry.h / 2;
     let at = mid - total / 2;
-    list.forEach((c, k) => {
-      at += (k ? gapOf(p.depth) : 0) + extra(c, k, p.depth);
-      const q = placed.get(c)!;
-      const e = ext.get(c)!;
-      q.side = side;
+    list.forEach((child, k) => {
+      at += (k ? gapOf(parentEntry.depth) : 0) + extra(child, k, parentEntry.depth);
+      const entry = placed.get(child)!;
+      const childExtent = extents.get(child)!;
+      entry.side = side;
       if (vert) {
-        q.x = at + e / 2 - q.w / 2;
-        q.y = side > 0 ? p.y + p.h + reach(p.depth) : p.y - reach(p.depth) - q.h;
+        entry.x = at + childExtent / 2 - entry.w / 2;
+        entry.y =
+          side > 0
+            ? parentEntry.y + parentEntry.h + reach(parentEntry.depth)
+            : parentEntry.y - reach(parentEntry.depth) - entry.h;
       } else {
-        q.y = at + e / 2 - q.h / 2;
-        q.x = side > 0 ? p.x + p.w + reach(p.depth) : p.x - reach(p.depth) - q.w;
+        entry.y = at + childExtent / 2 - entry.h / 2;
+        entry.x =
+          side > 0
+            ? parentEntry.x + parentEntry.w + reach(parentEntry.depth)
+            : parentEntry.x - reach(parentEntry.depth) - entry.w;
       }
-      at += e;
-      todo.push([q, c.children, side]);
+      at += childExtent;
+      todo.push([entry, child.children, side]);
     });
   };
-  const r = placed.get(root)!;
-  todo.push([r, first, firstSide], [r, rest, -firstSide]);
+  const rootEntry = placed.get(root)!;
+  todo.push([rootEntry, first, firstSide], [rootEntry, rest, -firstSide]);
   while (todo.length) {
     place(...todo.pop()!);
   }
 
-  const all = nodes.map((n) => placed.get(n)!);
-  const x0 = minOf(all.map((p) => p.x));
-  const y0 = minOf(all.map((p) => p.y));
-  for (const p of all) {
-    p.x -= x0;
-    p.y -= y0;
+  const all = nodes.map((node) => placed.get(node)!);
+  const x0 = minOf(all.map((entry) => entry.x));
+  const y0 = minOf(all.map((entry) => entry.y));
+  for (const entry of all) {
+    entry.x -= x0;
+    entry.y -= y0;
   }
   return {
     all,
     vert,
     radial: false,
-    w: maxOf(all.map((p) => p.x + p.w)),
-    h: maxOf(all.map((p) => p.y + p.h)),
+    w: maxOf(all.map((entry) => entry.x + entry.w)),
+    h: maxOf(all.map((entry) => entry.y + entry.h)),
   };
 });
 
@@ -215,150 +226,155 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
  * A subtree gets a slice of the circle by its leaf count; a ring sits far
  * enough out that its nodes clear the ring inside and fit their slices.
  */
-function rings(all: Placed[], kids: (p: Placed) => Placed[], fs: number) {
+function rings(all: Placed[], kids: (entry: Placed) => Placed[], fs: number) {
   const root = all[0];
   const leaves = new Map<Placed, number>();
   for (let i = all.length - 1; i >= 0; i--) {
     const list = kids(all[i]);
-    leaves.set(all[i], list.length ? list.reduce((s, c) => s + leaves.get(c)!, 0) : 1);
+    leaves.set(all[i], list.length ? list.reduce((sum, child) => sum + leaves.get(child)!, 0) : 1);
   }
   // slices: the first branch starts at the top, going clockwise
   const span = new Map<Placed, number>([[root, Math.PI * 2]]);
   root.angle = -Math.PI / 2;
-  for (const p of all) {
-    const list = kids(p);
-    const total = leaves.get(p)!;
+  for (const entry of all) {
+    const list = kids(entry);
+    const total = leaves.get(entry)!;
     let at =
-      p === root ? -Math.PI / 2 - (Math.PI * 2 * leaves.get(list[0] ?? p)!) / total / 2 : p.angle! - span.get(p)! / 2;
-    for (const c of list) {
-      const s = (span.get(p)! * leaves.get(c)!) / total;
-      span.set(c, s);
-      c.angle = at + s / 2;
-      at += s;
+      entry === root
+        ? -Math.PI / 2 - (Math.PI * 2 * leaves.get(list[0] ?? entry)!) / total / 2
+        : entry.angle! - span.get(entry)! / 2;
+    for (const child of list) {
+      const slice = (span.get(entry)! * leaves.get(child)!) / total;
+      span.set(child, slice);
+      child.angle = at + slice / 2;
+      at += slice;
     }
   }
   // half a node's size along its ray, and across it
-  const along = (p: Placed) => (Math.abs(Math.cos(p.angle!)) * p.w + Math.abs(Math.sin(p.angle!)) * p.h) / 2;
-  const sideways = (p: Placed) => Math.abs(Math.sin(p.angle!)) * p.w + Math.abs(Math.cos(p.angle!)) * p.h;
-  const depth = maxOf(all.map((p) => p.depth));
+  const along = (entry: Placed) =>
+    (Math.abs(Math.cos(entry.angle!)) * entry.w + Math.abs(Math.sin(entry.angle!)) * entry.h) / 2;
+  const sideways = (entry: Placed) =>
+    Math.abs(Math.sin(entry.angle!)) * entry.w + Math.abs(Math.cos(entry.angle!)) * entry.h;
+  const depth = maxOf(all.map((entry) => entry.depth));
   const radius = [0];
-  for (let d = 1; d <= depth; d++) {
-    const inner = all.filter((p) => p.depth === d - 1);
-    const ring = all.filter((p) => p.depth === d);
-    const clear = d === 1 ? Math.hypot(root.w, root.h) / 2 : maxOf(inner.map(along));
-    let r = radius[d - 1] + clear + maxOf(ring.map(along)) + fs * (d === 1 ? 2 : 1.4);
-    for (const p of ring) {
+  for (let level = 1; level <= depth; level++) {
+    const inner = all.filter((entry) => entry.depth === level - 1);
+    const ring = all.filter((entry) => entry.depth === level);
+    const clear = level === 1 ? Math.hypot(root.w, root.h) / 2 : maxOf(inner.map(along));
+    let ringRadius = radius[level - 1] + clear + maxOf(ring.map(along)) + fs * (level === 1 ? 2 : 1.4);
+    for (const entry of ring) {
       // a slice wider than half the circle holds anything
-      const s = Math.min(span.get(p)!, Math.PI);
-      r = Math.max(r, (sideways(p) + fs * 0.6) / (2 * Math.sin(s / 2)));
+      const slice = Math.min(span.get(entry)!, Math.PI);
+      ringRadius = Math.max(ringRadius, (sideways(entry) + fs * 0.6) / (2 * Math.sin(slice / 2)));
     }
-    radius.push(r);
+    radius.push(ringRadius);
   }
-  for (const p of all) {
-    const r = radius[p.depth];
-    p.x = r * Math.cos(p.angle!) - p.w / 2;
-    p.y = r * Math.sin(p.angle!) - p.h / 2;
-    p.side = p.depth ? (Math.cos(p.angle!) < 0 ? -1 : 1) : 0;
+  for (const entry of all) {
+    const ringRadius = radius[entry.depth];
+    entry.x = ringRadius * Math.cos(entry.angle!) - entry.w / 2;
+    entry.y = ringRadius * Math.sin(entry.angle!) - entry.h / 2;
+    entry.side = entry.depth ? (Math.cos(entry.angle!) < 0 ? -1 : 1) : 0;
   }
-  const x0 = minOf(all.map((p) => p.x));
-  const y0 = minOf(all.map((p) => p.y));
-  for (const p of all) {
-    p.x -= x0;
-    p.y -= y0;
+  const x0 = minOf(all.map((entry) => entry.x));
+  const y0 = minOf(all.map((entry) => entry.y));
+  for (const entry of all) {
+    entry.x -= x0;
+    entry.y -= y0;
   }
   return {
     all,
     vert: false,
     radial: true,
-    w: maxOf(all.map((p) => p.x + p.w)),
-    h: maxOf(all.map((p) => p.y + p.h)),
+    w: maxOf(all.map((entry) => entry.x + entry.w)),
+    h: maxOf(all.map((entry) => entry.y + entry.h)),
   };
 }
 
-const ink = (T: Theme, c: string | undefined) => inkColor(c, T, T.accent);
+const ink = (theme: Theme, color: string | undefined) => inkColor(color, theme, theme.accent);
 
-function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx): string {
+function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx) {
   if (!root) {
     return '';
   }
-  const T = ctx.theme;
-  const g = geometry(root, ctx);
+  const theme = ctx.theme;
+  const layout = geometry(root, ctx);
   const links: string[] = [];
   const shapes: string[] = [];
-  const X = (v: number) => box.x + v;
-  const Y = (v: number) => box.y + v;
+  const X = (value: number) => box.x + value;
+  const Y = (value: number) => box.y + value;
   /**
    * where a link meets a node on its `dir` side (1 right or bottom, -1 left or
    * top): that edge's middle, or a plain node's underline end
    */
-  const anchor = (p: Placed, dir: number): [number, number] => {
-    if (g.vert) {
-      return [p.x + p.w / 2, dir > 0 ? p.y + p.h : p.y];
+  const anchor = (entry: Placed, dir: number): [number, number] => {
+    if (layout.vert) {
+      return [entry.x + entry.w / 2, dir > 0 ? entry.y + entry.h : entry.y];
     }
-    return [dir > 0 ? p.x + p.w : p.x, p.shape === 'plain' ? p.y + p.h : p.y + p.h / 2];
+    return [dir > 0 ? entry.x + entry.w : entry.x, entry.shape === 'plain' ? entry.y + entry.h : entry.y + entry.h / 2];
   };
   /** where the line from a node's middle towards (tx, ty) leaves it; a plain node's underline end */
-  const rim = (p: Placed, tx: number, ty: number): [number, number] => {
-    const cx = p.x + p.w / 2;
-    const cy = p.y + p.h / 2;
-    if (p.shape === 'plain') {
+  const rim = (entry: Placed, targetX: number, targetY: number): [number, number] => {
+    const centerX = entry.x + entry.w / 2;
+    const centerY = entry.y + entry.h / 2;
+    if (entry.shape === 'plain') {
       // straight below: into the middle of the underline
-      if (ty > cy && Math.abs(tx - cx) < p.w / 2) {
-        return [cx, p.y + p.h];
+      if (targetY > centerY && Math.abs(targetX - centerX) < entry.w / 2) {
+        return [centerX, entry.y + entry.h];
       }
-      return [tx < cx ? p.x : p.x + p.w, p.y + p.h];
+      return [targetX < centerX ? entry.x : entry.x + entry.w, entry.y + entry.h];
     }
-    const dx = tx - cx;
-    const dy = ty - cy;
-    const t = Math.min(dx ? p.w / 2 / Math.abs(dx) : Infinity, dy ? p.h / 2 / Math.abs(dy) : Infinity);
-    return [cx + dx * t, cy + dy * t];
+    const dx = targetX - centerX;
+    const dy = targetY - centerY;
+    const scale = Math.min(dx ? entry.w / 2 / Math.abs(dx) : Infinity, dy ? entry.h / 2 / Math.abs(dy) : Infinity);
+    return [centerX + dx * scale, centerY + dy * scale];
   };
-  const mid = (p: Placed): [number, number] => [p.x + p.w / 2, p.y + p.h / 2];
-  for (const p of g.all) {
-    const c = ink(T, p.color);
-    if (p.parent && g.radial) {
+  const mid = (entry: Placed): [number, number] => [entry.x + entry.w / 2, entry.y + entry.h / 2];
+  for (const entry of layout.all) {
+    const color = ink(theme, entry.color);
+    if (entry.parent && layout.radial) {
       // out along the parent's ray, then bending onto the child's
-      const [ax, ay] = rim(p.parent, ...mid(p));
-      const [bx, by] = rim(p, ...mid(p.parent));
+      const [ax, ay] = rim(entry.parent, ...mid(entry));
+      const [bx, by] = rim(entry, ...mid(entry.parent));
       const len = Math.hypot(bx - ax, by - ay) * 0.45;
-      const out = p.parent.depth ? p.parent.angle! : p.angle!;
-      const d = `M${f(X(ax))},${f(Y(ay))}C${f(X(ax + Math.cos(out) * len))},${f(Y(ay + Math.sin(out) * len))} ${f(X(bx - Math.cos(p.angle!) * len))},${f(Y(by - Math.sin(p.angle!) * len))} ${f(X(bx))},${f(Y(by))}`;
+      const out = entry.parent.depth ? entry.parent.angle! : entry.angle!;
+      const path = `M${f(X(ax))},${f(Y(ay))}C${f(X(ax + Math.cos(out) * len))},${f(Y(ay + Math.sin(out) * len))} ${f(X(bx - Math.cos(entry.angle!) * len))},${f(Y(by - Math.sin(entry.angle!) * len))} ${f(X(bx))},${f(Y(by))}`;
       links.push(
-        `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(Math.max(1.4, 3.6 - p.depth * 0.7))}" stroke-linecap="round" opacity="0.9"/>`,
+        `<path d="${path}" fill="none" stroke="${color}" stroke-width="${f(Math.max(1.4, 3.6 - entry.depth * 0.7))}" stroke-linecap="round" opacity="0.9"/>`,
       );
-    } else if (p.parent) {
+    } else if (entry.parent) {
       // a link leaves its parent on the side the child sits on
-      const [ax, ay] = anchor(p.parent, p.side);
-      const [bx, by] = anchor(p, -p.side);
-      const width = Math.max(1.4, 3.6 - p.depth * 0.7);
-      const d = g.vert
+      const [ax, ay] = anchor(entry.parent, entry.side);
+      const [bx, by] = anchor(entry, -entry.side);
+      const width = Math.max(1.4, 3.6 - entry.depth * 0.7);
+      const path = layout.vert
         ? `M${f(X(ax))},${f(Y(ay))}C${f(X(ax))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y(by))}`
         : `M${f(X(ax))},${f(Y(ay))}C${f(X((ax + bx) / 2))},${f(Y(ay))} ${f(X((ax + bx) / 2))},${f(Y(by))} ${f(X(bx))},${f(Y(by))}`;
       links.push(
-        `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f(width)}" stroke-linecap="round" opacity="0.9"/>`,
+        `<path d="${path}" fill="none" stroke="${color}" stroke-width="${f(width)}" stroke-linecap="round" opacity="0.9"/>`,
       );
     }
-    const tc = p.color ? T.tone(p.color) : undefined;
-    const fill = p.depth === 0 && !tc ? T.node.fill : (tc?.fill ?? T.node.fill);
-    const stroke = p.depth === 0 && !tc ? T.accent : (tc?.stroke ?? T.node.stroke);
+    const tone = entry.color ? theme.tone(entry.color) : undefined;
+    const fill = entry.depth === 0 && !tone ? theme.node.fill : (tone?.fill ?? theme.node.fill);
+    const stroke = entry.depth === 0 && !tone ? theme.accent : (tone?.stroke ?? theme.node.stroke);
     const text =
-      resolveColor(p.node.ink, T, T.dark ? 100 : 800) ??
-      (p.shape === 'plain' ? T.node.text : (tc?.text ?? T.node.text));
-    const x = X(p.x);
-    const y = Y(p.y);
-    if (p.shape === 'plain') {
+      resolveColor(entry.node.ink, theme, theme.dark ? 100 : 800) ??
+      (entry.shape === 'plain' ? theme.node.text : (tone?.text ?? theme.node.text));
+    const x = X(entry.x);
+    const y = Y(entry.y);
+    if (entry.shape === 'plain') {
       shapes.push(
-        `<path d="M${f(x)},${f(y + p.h)}H${f(x + p.w)}" stroke="${c}" stroke-width="${f(Math.max(1.4, 3.6 - p.depth * 0.7))}" stroke-linecap="round"/>`,
+        `<path d="M${f(x)},${f(y + entry.h)}H${f(x + entry.w)}" stroke="${color}" stroke-width="${f(Math.max(1.4, 3.6 - entry.depth * 0.7))}" stroke-linecap="round"/>`,
       );
     } else {
-      const rx = p.shape === 'pill' || p.shape === 'circle' ? p.h / 2 : Math.min(T.radius + 2, p.h / 2);
+      const rx =
+        entry.shape === 'pill' || entry.shape === 'circle' ? entry.h / 2 : Math.min(theme.radius + 2, entry.h / 2);
       shapes.push(
-        `<rect x="${f(x)}" y="${f(y)}" width="${f(p.w)}" height="${f(p.h)}" rx="${f(rx)}" fill="${fill}" stroke="${stroke}" stroke-width="${p.depth === 0 ? 2.5 : 1.5}"/>`,
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(entry.w)}" height="${f(entry.h)}" rx="${f(rx)}" fill="${fill}" stroke="${stroke}" stroke-width="${entry.depth === 0 ? 2.5 : 1.5}"/>`,
       );
     }
-    const cy = p.shape === 'plain' ? y + p.h / 2 - ctx.fs * 0.05 : y + p.h / 2;
+    const textY = entry.shape === 'plain' ? y + entry.h / 2 - ctx.fs * 0.05 : y + entry.h / 2;
     shapes.push(
-      `<text x="${f(x + p.w / 2)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(p.font)}"${p.weight !== 400 ? ` font-weight="${p.weight}"` : ''} xml:space="preserve">${tspans(parseInline(p.node.text), nodeInk(T, text, stroke), T)}</text>`,
+      `<text x="${f(x + entry.w / 2)}" y="${f(textY)}" dominant-baseline="central" text-anchor="middle" font-size="${f(entry.font)}"${entry.weight !== 400 ? ` font-weight="${entry.weight}"` : ''} xml:space="preserve">${tspans(parseInline(entry.node.text), nodeInk(theme, text, stroke), theme)}</text>`,
     );
   }
   return links.join('') + shapes.join('');
@@ -381,8 +397,8 @@ export const mindmapKind: PanelKind<MNode | null> = {
     if (!root) {
       return { w: 0, h: 0 };
     }
-    const g = geometry(root, ctx);
-    return { w: g.w, h: g.h };
+    const layout = geometry(root, ctx);
+    return { w: layout.w, h: layout.h };
   },
   render: renderMindmap,
   parts: mindmapParts,
@@ -392,30 +408,33 @@ export const mindmapKind: PanelKind<MNode | null> = {
     if (!root) {
       return [];
     }
-    const g = geometry(root, ctx);
+    const layout = geometry(root, ctx);
     const out: PanelHandle[] = [];
     // ring slices follow leaf counts; there is no stacking axis to drag along
-    if (g.radial) {
+    if (layout.radial) {
       return out;
     }
-    for (const p of g.all) {
+    for (const entry of layout.all) {
       // the first child of each parent has nothing above it to make room from
-      if (!p.parent || p.parent.node.children[0] === p.node) {
+      if (!entry.parent || entry.parent.node.children[0] === entry.node) {
         continue;
       }
-      if (p.parent.depth === 0 && p.parent.node.children.indexOf(p.node) > 0) {
-        const prev = g.all.find((q) => q.node === p.parent!.node.children[p.parent!.node.children.indexOf(p.node) - 1]);
+      if (entry.parent.depth === 0 && entry.parent.node.children.indexOf(entry.node) > 0) {
+        const prev = layout.all.find(
+          (candidate) =>
+            candidate.node === entry.parent!.node.children[entry.parent!.node.children.indexOf(entry.node) - 1],
+        );
         // first node on the second side of a two-sided map
-        if (prev && prev.side !== p.side) {
+        if (prev && prev.side !== entry.side) {
           continue;
         }
       }
       out.push({
-        part: p.part,
-        x: box.x + (g.vert ? p.x : p.side < 0 ? p.x + p.w : p.x),
-        y: box.y + p.y + p.h / 2,
-        axis: g.vert ? 'x' : 'y',
-        title: `move ${p.node.text}`,
+        part: entry.part,
+        x: box.x + (layout.vert ? entry.x : entry.side < 0 ? entry.x + entry.w : entry.x),
+        y: box.y + entry.y + entry.h / 2,
+        axis: layout.vert ? 'x' : 'y',
+        title: `move ${entry.node.text}`,
       });
     }
     return out;

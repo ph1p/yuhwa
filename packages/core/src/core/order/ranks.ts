@@ -14,12 +14,12 @@ export interface RankEdge {
 }
 
 export function breakCycles(ids: string[], edges: { from: string; to: string; reversed: boolean }[]): void {
-  const out = new Map<string, typeof edges>();
+  const outgoing = new Map<string, typeof edges>();
   for (const id of ids) {
-    out.set(id, []);
+    outgoing.set(id, []);
   }
-  for (const e of edges) {
-    out.get(e.from)!.push(e);
+  for (const edge of edges) {
+    outgoing.get(edge.from)!.push(edge);
   }
   const state = new Map<string, number>(); // 1 = on stack, 2 = done
   const visit = (start: string) => {
@@ -27,19 +27,19 @@ export function breakCycles(ids: string[], edges: { from: string; to: string; re
     state.set(start, 1);
     while (stack.length) {
       const top = stack[stack.length - 1];
-      const list = out.get(top[0])!;
+      const list = outgoing.get(top[0])!;
       if (top[1] >= list.length) {
         state.set(top[0], 2);
         stack.pop();
         continue;
       }
-      const e = list[top[1]++];
-      const s = state.get(e.to);
-      if (s === 1) {
-        e.reversed = true;
-      } else if (!s) {
-        state.set(e.to, 1);
-        stack.push([e.to, 0]);
+      const edge = list[top[1]++];
+      const status = state.get(edge.to);
+      if (status === 1) {
+        edge.reversed = true;
+      } else if (!status) {
+        state.set(edge.to, 1);
+        stack.push([edge.to, 0]);
       }
     }
   };
@@ -51,19 +51,19 @@ export function breakCycles(ids: string[], edges: { from: string; to: string; re
 }
 
 export function assignRanks(ids: string[], edges: RankEdge[]): Map<string, number> {
-  const out = new Map<string, [string, number][]>();
+  const outgoing = new Map<string, [string, number][]>();
   const indeg = new Map<string, number>();
-  const inc = new Map<string, string[]>();
+  const incoming = new Map<string, string[]>();
   for (const id of ids) {
-    out.set(id, []);
-    inc.set(id, []);
+    outgoing.set(id, []);
+    incoming.set(id, []);
     indeg.set(id, 0);
   }
-  for (const e of edges) {
-    const [u, v] = e.reversed ? [e.to, e.from] : [e.from, e.to];
-    out.get(u)!.push([v, e.len ?? 1]);
-    inc.get(v)!.push(u);
-    indeg.set(v, indeg.get(v)! + 1);
+  for (const edge of edges) {
+    const [source, target] = edge.reversed ? [edge.to, edge.from] : [edge.from, edge.to];
+    outgoing.get(source)!.push([target, edge.len ?? 1]);
+    incoming.get(target)!.push(source);
+    indeg.set(target, indeg.get(target)! + 1);
   }
   const rank = new Map<string, number>();
   const queue = ids.filter((id) => indeg.get(id) === 0);
@@ -72,13 +72,13 @@ export function assignRanks(ids: string[], edges: RankEdge[]): Map<string, numbe
     rank.set(id, 0);
   }
   while (queue.length) {
-    const u = queue.shift()!;
-    topo.push(u);
-    for (const [v, len] of out.get(u)!) {
-      rank.set(v, Math.max(rank.get(v) ?? 0, rank.get(u)! + len));
-      indeg.set(v, indeg.get(v)! - 1);
-      if (indeg.get(v) === 0) {
-        queue.push(v);
+    const node = queue.shift()!;
+    topo.push(node);
+    for (const [successor, len] of outgoing.get(node)!) {
+      rank.set(successor, Math.max(rank.get(successor) ?? 0, rank.get(node)! + len));
+      indeg.set(successor, indeg.get(successor)! - 1);
+      if (indeg.get(successor) === 0) {
+        queue.push(successor);
       }
     }
   }
@@ -89,12 +89,12 @@ export function assignRanks(ids: string[], edges: RankEdge[]): Map<string, numbe
   }
   // pull source nodes towards their successors to avoid long edges
   for (let i = topo.length - 1; i >= 0; i--) {
-    const u = topo[i];
-    const o = out.get(u)!;
-    if (!o.length || inc.get(u)!.length) {
+    const node = topo[i];
+    const successors = outgoing.get(node)!;
+    if (!successors.length || incoming.get(node)!.length) {
       continue;
     }
-    rank.set(u, Math.max(0, Math.min(...o.map(([v, len]) => rank.get(v)! - len))));
+    rank.set(node, Math.max(0, Math.min(...successors.map(([successor, len]) => rank.get(successor)! - len))));
   }
   return rank;
 }

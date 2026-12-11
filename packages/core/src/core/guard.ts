@@ -10,26 +10,26 @@ import type { Diagnostic } from './types.ts';
 
 let sink: Diagnostic[] | null = null;
 
-/** run `fn` with plugin failures reported into `diags` */
-export function collecting<T>(diags: Diagnostic[], fn: () => T): T {
-  const prev = sink;
-  sink = diags;
+/** run `fn` with plugin failures reported into `diagnostics` */
+export function collecting<T>(diagnostics: Diagnostic[], fn: () => T): T {
+  const previous = sink;
+  sink = diagnostics;
   try {
     return fn();
   } finally {
-    sink = prev;
+    sink = previous;
   }
 }
 
 /** a thrown value as text */
-export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+export const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** where a plugin failure goes: its message and the arguments of the failed call */
 export type Report<A extends any[] = any[]> = (message: string, args: A) => void;
 
 /** the default: an error on the diagram being processed, once per message */
 const toSink: Report = (message) => {
-  if (sink && !sink.some((d) => d.message === message)) {
+  if (sink && !sink.some((diagnostic) => diagnostic.message === message)) {
     sink.push({ line: 1, message, severity: 'error', code: 'limit' });
   }
 };
@@ -45,8 +45,8 @@ export function guard<A extends any[], R>(
   return function (this: unknown, ...args: A): R {
     try {
       return fn.apply(this, args);
-    } catch (e) {
-      report(`plugin "${plugin}": ${what} failed: ${errorText(e)}`, args);
+    } catch (error) {
+      report(`plugin "${plugin}": ${what} failed: ${errorText(error)}`, args);
       return fallback(...args);
     }
   };
@@ -58,9 +58,9 @@ const owners = new Map<string, string>();
 /** record that `plugin` registered `what` `name`; replacing another plugin's is allowed, but worth a word */
 export function claim(what: string, name: string, plugin: string): void {
   const key = `${what} ${name}`;
-  const prev = owners.get(key);
-  if (prev && prev !== plugin) {
-    console.warn(`yuhwa: plugin "${plugin}" replaces ${what} "${name}" of plugin "${prev}"`);
+  const previous = owners.get(key);
+  if (previous && previous !== plugin) {
+    console.warn(`yuhwa: plugin "${plugin}" replaces ${what} "${name}" of plugin "${previous}"`);
   }
   owners.set(key, plugin);
 }
@@ -72,7 +72,7 @@ export const clearOwners = (): void => owners.clear();
 export const ownerOf = (what: string, name: string): string | undefined => owners.get(`${what} ${name}`);
 
 /**
- * `o` without a prototype: a lookup by a name from the source (`theme:
+ * `record` without a prototype: a lookup by a name from the source (`theme:
  * constructor`, `$toString`) then finds only the table's own keys.
  */
-export const table = <T>(o: Record<string, T>): Record<string, T> => Object.setPrototypeOf(o, null);
+export const table = <T>(record: Record<string, T>): Record<string, T> => Object.setPrototypeOf(record, null);

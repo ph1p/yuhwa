@@ -74,7 +74,7 @@ class FlowchartWriter {
     }
   }
 
-  statement(text: string, line: number): void {
+  statement(text: string, line: number) {
     if (!text) {
       return;
     }
@@ -118,7 +118,7 @@ class FlowchartWriter {
     return { source, warnings: this.warnings };
   }
 
-  private header(text: string): boolean {
+  private header(text: string) {
     const match = text.match(HEADER_RE);
     if (!match) {
       return false;
@@ -130,7 +130,7 @@ class FlowchartWriter {
   }
 
   /** `title` inside a subgraph is a node id, not a setting */
-  private title(text: string): boolean {
+  private title(text: string) {
     const title = titleOf(text);
     if (title === undefined || this.depth > 0) {
       return false;
@@ -139,7 +139,7 @@ class FlowchartWriter {
     return true;
   }
 
-  private direction(text: string): boolean {
+  private direction(text: string) {
     const match = text.match(DIRECTION_RE);
     if (!match) {
       return false;
@@ -152,7 +152,7 @@ class FlowchartWriter {
     return true;
   }
 
-  private subgraph(text: string): boolean {
+  private subgraph(text: string) {
     const match = text.match(SUBGRAPH_RE);
     if (!match) {
       return false;
@@ -169,7 +169,7 @@ class FlowchartWriter {
   }
 
   /** `id [Title]`, `"Title"`, `id` or a bare multi-word title */
-  private subgraphIdAndTitle(rest: string): { id: string; title: string } {
+  private subgraphIdAndTitle(rest: string) {
     const idAndTitle = rest.match(SUBGRAPH_ID_TITLE_RE);
     if (idAndTitle) {
       return { id: this.toId(idAndTitle[1]), title: cleanLabel(idAndTitle[2]) };
@@ -184,7 +184,7 @@ class FlowchartWriter {
     return { id: this.toId(rest.toLowerCase()), title: rest };
   }
 
-  private end(text: string): boolean {
+  private end(text: string) {
     if (text !== 'end') {
       return false;
     }
@@ -196,19 +196,19 @@ class FlowchartWriter {
     return true;
   }
 
-  private closeGroup(): void {
+  private closeGroup() {
     this.depth--;
     this.openEdges = new Map();
     this.write('}');
   }
 
-  private classDef(text: string): boolean {
+  private classDef(text: string) {
     const lines = classDefLines(text, (message) => this.warn(message));
     this.classDefs.push(...(lines ?? []));
     return !!lines;
   }
 
-  private classAssign(text: string): boolean {
+  private classAssign(text: string) {
     const match = text.match(CLASS_ASSIGN_RE);
     if (!match) {
       return false;
@@ -219,7 +219,7 @@ class FlowchartWriter {
     return true;
   }
 
-  private style(text: string): boolean {
+  private style(text: string) {
     const style = styleOf(text, (message) => this.warn(message));
     if (style?.props) {
       this.write(`${this.toId(style.target)} [${style.props}]`);
@@ -227,7 +227,7 @@ class FlowchartWriter {
     return !!style;
   }
 
-  private unsupported(text: string): boolean {
+  private unsupported(text: string) {
     if (!UNSUPPORTED_STATEMENT_RE.test(text)) {
       return false;
     }
@@ -235,7 +235,7 @@ class FlowchartWriter {
     return true;
   }
 
-  private nodesAndEdges(text: string): void {
+  private nodesAndEdges(text: string) {
     const statement = new FlowStatementReader(
       text,
       (raw) => this.toId(raw),
@@ -257,7 +257,7 @@ class FlowchartWriter {
    * Writes a node line only when it adds something. A bare id at the top level
    * is created by its edge; inside a subgraph it marks membership.
    */
-  private writeNode(node: FlowNode, linked: boolean): void {
+  private writeNode(node: FlowNode, linked: boolean) {
     if (this.lanes && !this.laneHome(node.id)) {
       return;
     }
@@ -286,7 +286,7 @@ class FlowchartWriter {
    * Swimlane mode: records the node's first lane. False when the node is
    * already in another lane, where it stays, as in Mermaid (yuhwa would move it).
    */
-  private laneHome(id: string): boolean {
+  private laneHome(id: string) {
     const home = this.homes.get(id);
     if (this.depth === 0) {
       if (!home) {
@@ -306,7 +306,7 @@ class FlowchartWriter {
   }
 
   /** edges in one block from one node with the same arrow and tail fan out: `a -> b, c` */
-  private writeEdge(edge: FlowEdge): void {
+  private writeEdge(edge: FlowEdge) {
     const tail = edgeTail(edge);
     const head = `${this.indent()}${edge.from} ${edge.arrow} `;
     const key = `${head}\0${tail}`;
@@ -320,20 +320,20 @@ class FlowchartWriter {
     this.body.push(line);
   }
 
-  private warn(message: string): void {
+  private warn(message: string) {
     this.warnings.push({ line: this.line, message });
   }
 
-  private write(line: string): void {
+  private write(line: string) {
     this.body.push(this.indent() + line);
   }
 
-  private indent(): string {
+  private indent() {
     return '  '.repeat(this.depth);
   }
 
   /** a valid yuhwa id for a Mermaid id; the same input gives the same id */
-  private toId(raw: string): string {
+  private toId(raw: string) {
     let id = this.ids.get(raw);
     if (id === undefined) {
       id = toId(raw);
@@ -344,12 +344,12 @@ class FlowchartWriter {
 }
 
 /** what follows the colon of an edge: its label and props */
-function edgeTail(edge: FlowEdge): string {
+function edgeTail(edge: FlowEdge) {
   const label = edge.label ? (PLAIN_LABEL_RE.test(edge.label) ? edge.label : q(edge.label)) : '';
   const props = edge.props.length ? `[${edge.props.join(', ')}]` : '';
   return [label, props].filter(Boolean).join(' ');
 }
 
-function edgeLine({ head, targets, tail }: OpenEdgeLine): string {
+function edgeLine({ head, targets, tail }: OpenEdgeLine) {
   return `${head}${targets.join(', ')}${tail ? ': ' + tail : ''}`;
 }

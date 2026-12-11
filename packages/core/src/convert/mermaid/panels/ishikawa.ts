@@ -11,26 +11,26 @@ export const ishikawa: Converter = (lines, ctx) => {
   let rootIndent = 0;
   // indents of the open causes above the current line
   const ancestors = indentTree();
-  for (const l of lines) {
-    if (common(l, ctx)) {
+  for (const statement of lines) {
+    if (common(statement, ctx)) {
       continue;
     }
-    const raw = oneLine(l.text);
+    const raw = oneLine(statement.text);
     if (!raw) {
       continue;
     }
     const text = quoteIf(raw, SPECIAL);
     if (effect === undefined) {
       effect = raw;
-      rootIndent = l.indent;
+      rootIndent = statement.indent;
       body.push(text);
       continue;
     }
     // a line as shallow as the event is one more category
-    if (l.indent <= rootIndent) {
+    if (statement.indent <= rootIndent) {
       ancestors.cut(0);
     }
-    const depth = ancestors.enter(l.indent) + 1;
+    const depth = ancestors.enter(statement.indent) + 1;
     body.push('  '.repeat(depth) + text);
   }
   if (effect === undefined) {

@@ -8,47 +8,48 @@ import { f, nodeInk, parseInline, segsW, splitBars, tspans, approxMeasure } from
 
 /** item widths from the last measure, so render places them with the real metrics */
 const measured = new Map<string, number[]>();
-const key = (v: string, fs: number, mono: boolean) => `${fs}|${mono}|${v}`;
+const cacheKey = (value: string, fontSize: number, mono: boolean) => `${fontSize}|${mono}|${value}`;
 
-function widths(items: string[], fs: number, mono: boolean, m: Measure): number[] {
-  return items.map((it) => segsW(parseInline(it), fs, mono, m));
+function widths(items: string[], fontSize: number, mono: boolean, measure: Measure): number[] {
+  return items.map((item) => segsW(parseInline(item), fontSize, mono, measure));
 }
 
 const footerDec: Decoration = {
   name: 'footer',
   setting: 'footer',
-  measure(v, theme, m) {
-    const items = splitBars(v).filter(Boolean);
+  measure(value, theme, measure) {
+    const items = splitBars(value).filter(Boolean);
     if (!items.length) {
       return null;
     }
-    const fs = theme.fontSize * 0.82;
-    const ws = widths(items, fs, theme.mono, m);
+    const fontSize = theme.fontSize * 0.82;
+    const itemWidths = widths(items, fontSize, theme.mono, measure);
     if (measured.size > 64) {
       measured.clear();
     }
-    measured.set(key(v, fs, theme.mono), ws);
-    const w = ws.reduce((a, b) => a + b, 0) + fs * 3 * (items.length - 1);
-    return { bottom: fs * 2.8, w };
+    measured.set(cacheKey(value, fontSize, theme.mono), itemWidths);
+    const w = itemWidths.reduce((sum, width) => sum + width, 0) + fontSize * 3 * (items.length - 1);
+    return { bottom: fontSize * 2.8, w };
   },
-  render(v, area, theme, { pad }) {
-    const items = splitBars(v).filter(Boolean);
-    const fs = theme.fontSize * 0.82;
+  render(value, area, theme, { pad }) {
+    const items = splitBars(value).filter(Boolean);
+    const fontSize = theme.fontSize * 0.82;
     const y = area.y + area.h * 0.55;
     const ink = nodeInk(theme);
     const x0 = area.x + pad;
     const x1 = area.x + area.w - pad;
     const out = [`<path d="M${f(x0)},${f(area.y)}H${f(x1)}" stroke="${theme.group.stroke}" stroke-width="1"/>`];
     // place by measured widths and spread the leftover space into the gaps
-    const ws = measured.get(key(v, fs, theme.mono)) ?? widths(items, fs, theme.mono, approxMeasure);
-    const n = items.length;
-    const gap = n > 1 ? (x1 - x0 - ws.reduce((a, b) => a + b, 0)) / (n - 1) : 0;
+    const itemWidths =
+      measured.get(cacheKey(value, fontSize, theme.mono)) ?? widths(items, fontSize, theme.mono, approxMeasure);
+    const count = items.length;
+    const gap = count > 1 ? (x1 - x0 - itemWidths.reduce((sum, width) => sum + width, 0)) / (count - 1) : 0;
     let x = x0;
-    items.forEach((it, i) => {
+    items.forEach((item, i) => {
       out.push(
-        `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(it), ink, theme, true)}</text>`,
+        `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fontSize)}" xml:space="preserve">${tspans(parseInline(item), ink, theme, true)}</text>`,
       );
-      x += ws[i] + gap;
+      x += itemWidths[i] + gap;
     });
     return `<g class="footer">${out.join('')}</g>`;
   },

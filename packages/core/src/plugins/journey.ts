@@ -30,40 +30,45 @@ export const journeyKind: PanelKind<Journey> = {
   layoutParts: '`size DX DY` grows the panel; a task id (`t1`, `t2`, …) with `DY` previews a new score',
   syntax: 'journey id "Title" { --- Go to work ---; Make tea: 5 by Me; Go upstairs: 3 by Me, Cat }',
   // the default, bottom, listed first
-  options: { legend: ['bottom', ...LEGENDS.filter((l) => l !== 'bottom')], faces: [...FACES] },
+  options: { legend: ['bottom', ...LEGENDS.filter((place) => place !== 'bottom')], faces: [...FACES] },
   help: {
     legend: 'where the actor legend goes: bottom, right or none',
     faces: 'a face per score, or a plain dot',
   },
   parse: parseJourney,
-  measure(j, ctx) {
-    if (!j.tasks.length) {
+  measure(journey, ctx) {
+    if (!journey.tasks.length) {
       return { w: 0, h: 0 };
     }
-    const g = geometry(j, ctx);
-    return { w: g.w, h: g.h };
+    const geo = geometry(journey, ctx);
+    return { w: geo.w, h: geo.h };
   },
   render: renderJourney,
   text: journeyText,
   parts: journeyParts,
   editPart: editJourney,
   adds: 'section',
-  handles(j, box, ctx) {
-    if (!j.tasks.length) {
+  handles(journey, box, ctx) {
+    if (!journey.tasks.length) {
       return [];
     }
-    const g = geometry(j, ctx);
+    const geo = geometry(journey, ctx);
     return [
-      ...j.tasks.map((t, k): PanelHandle => ({
-        part: t.id,
-        x: box.x + taskX(g, k),
-        y: box.y + scoreY(g, g.scores[k]),
+      ...journey.tasks.map((task, index): PanelHandle => ({
+        part: task.id,
+        x: box.x + taskX(geo, index),
+        y: box.y + scoreY(geo, geo.scores[index]),
         axis: 'y',
-        title: `score ${t.label}`,
+        title: `score ${task.label}`,
         // a one-axis offset keeps its distance in x
-        editPosition: (body, offset) => setScore(body, t, dragScore(t.score, offset.x, g.step)),
+        editPosition: (body, offset) => setScore(body, task, dragScore(task.score, offset.x, geo.step)),
       })),
-      { part: 'size', x: box.x + g.gutter + g.colW * j.tasks.length, y: box.y + g.plotBottom, title: 'resize' },
+      {
+        part: 'size',
+        x: box.x + geo.gutter + geo.colW * journey.tasks.length,
+        y: box.y + geo.plotBottom,
+        title: 'resize',
+      },
     ];
   },
 };

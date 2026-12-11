@@ -36,14 +36,14 @@ function fontPaths(fonts: string[]): { fontFiles: string[]; fontDirs: string[] }
   const { existsSync, statSync } = builtin<typeof import('node:fs')>('node:fs');
   const { resolve } = builtin<typeof import('node:path')>('node:path');
   const paths = { fontFiles: [] as string[], fontDirs: [] as string[] };
-  for (const f of fonts) {
-    if (!existsSync(f)) {
-      throw new Error(`no such font file or folder: ${f}`);
+  for (const font of fonts) {
+    if (!existsSync(font)) {
+      throw new Error(`no such font file or folder: ${font}`);
     }
-    if (/\.woff2?$/i.test(f)) {
-      throw new Error(`PNG output reads ttf, otf and ttc fonts, not woff: ${f}`);
+    if (/\.woff2?$/i.test(font)) {
+      throw new Error(`PNG output reads ttf, otf and ttc fonts, not woff: ${font}`);
     }
-    (statSync(f).isDirectory() ? paths.fontDirs : paths.fontFiles).push(resolve(f));
+    (statSync(font).isDirectory() ? paths.fontDirs : paths.fontFiles).push(resolve(font));
   }
   pathCache.set(key, paths);
   return paths;

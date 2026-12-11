@@ -80,8 +80,8 @@ export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
           updateConfig({ vite: { plugins: [watchDiagrams()] } });
         }
         // `zoom: 'inline'` cannot go into MDX: load the client script instead
-        for (const m of clientImports(opts)) {
-          injectScript(m.endsWith('.css') ? 'page-ssr' : 'page', `import '${m}';`);
+        for (const specifier of clientImports(opts)) {
+          injectScript(specifier.endsWith('.css') ? 'page-ssr' : 'page', `import '${specifier}';`);
         }
       },
     },

@@ -354,9 +354,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
  * height, a bare number means pixels, anything else is a CSS length.
  */
 export function zoomHeight(value: string | null | undefined): string | undefined {
-  const v = value?.trim();
-  if (!v || v === 'true') {
+  const height = value?.trim();
+  if (!height || height === 'true') {
     return undefined;
   }
-  return /^\d+(\.\d+)?$/.test(v) ? `${v}px` : v;
+  return /^\d+(\.\d+)?$/.test(height) ? `${height}px` : height;
 }

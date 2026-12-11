@@ -20,7 +20,7 @@ interface Region {
 }
 
 /** a set name as a venn line reads it: quoted when it holds `:`, `,`, brackets or a quote */
-const setName = (s: string) => quoteIf(s, /[:,[\]"]|^\s|\s$/);
+const setName = (name: string) => quoteIf(name, /[:,[\]"]|^\s|\s$/);
 
 export const venn: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
@@ -29,62 +29,62 @@ export const venn: Converter = (lines, ctx) => {
   let last: Region | undefined;
   let opacity: string | undefined;
   const setOf = (id: string) => {
-    let s = sets.get(id);
-    if (!s) {
-      s = { ids: [id], texts: [] };
-      sets.set(id, s);
+    let region = sets.get(id);
+    if (!region) {
+      region = { ids: [id], texts: [] };
+      sets.set(id, region);
     }
-    return s;
+    return region;
   };
   const regionOf = (ids: string[]) => {
     if (ids.length === 1) {
       return setOf(ids[0]);
     }
     const key = [...ids].sort().join(',');
-    return unions.find((u) => [...u.ids].sort().join(',') === key);
+    return unions.find((region) => [...region.ids].sort().join(',') === key);
   };
 
-  readStatements(lines, ctx, state, (l) => {
-    const set = l.text.match(SET_RE);
+  readStatements(lines, ctx, state, (statement) => {
+    const set = statement.text.match(SET_RE);
     if (set) {
-      const s = setOf(set[1]);
-      s.label = cleanLabel(set[2] ?? set[3] ?? '') || s.label;
-      s.size = set[4] ?? s.size;
-      last = s;
+      const region = setOf(set[1]);
+      region.label = cleanLabel(set[2] ?? set[3] ?? '') || region.label;
+      region.size = set[4] ?? region.size;
+      last = region;
       return true;
     }
-    const union = l.text.match(UNION_RE);
+    const union = statement.text.match(UNION_RE);
     if (union) {
       const ids = union[1].split(/\s*,\s*/);
       ids.forEach(setOf);
-      let u = regionOf(ids);
-      if (!u) {
-        u = { ids, texts: [] };
-        unions.push(u);
+      let region = regionOf(ids);
+      if (!region) {
+        region = { ids, texts: [] };
+        unions.push(region);
       }
-      u.label = cleanLabel(union[2] ?? union[3] ?? '') || u.label;
-      u.size = union[4] ?? u.size;
-      last = u;
+      region.label = cleanLabel(union[2] ?? union[3] ?? '') || region.label;
+      region.size = union[4] ?? region.size;
+      last = region;
       return true;
     }
-    const text = l.text.match(TEXT_RE);
+    const text = statement.text.match(TEXT_RE);
     if (text) {
       const label = cleanLabel(text[2] ?? text[3] ?? text[4] ?? text[5] ?? text[1] ?? '');
       if (!last) {
-        ctx.warn(l.line, `text "${label}" is not inside a set or union and was skipped`);
+        ctx.warn(statement.line, `text "${label}" is not inside a set or union and was skipped`);
       } else if (label) {
         last.texts.push(label);
       }
       return true;
     }
-    const style = l.text.match(STYLE_RE);
+    const style = statement.text.match(STYLE_RE);
     if (style) {
       const ids = style[1].split(/\s*,\s*/);
       // `style a,b …` styles the overlap of a and b
       const target = ids.length > 1 ? regionOf(ids) : setOf(ids[0]);
       for (const decl of style[2].replace(/;$/, '').split(',')) {
-        const [k, ...rest] = decl.split(':');
-        const key = k.trim();
+        const [rawKey, ...rest] = decl.split(':');
+        const key = rawKey.trim();
         const value = rest.join(':').trim();
         if (!key) {
           continue;
@@ -94,11 +94,11 @@ export const venn: Converter = (lines, ctx) => {
         } else if (key === 'fill-opacity') {
           opacity = value;
         } else {
-          ctx.warnOnce(`style-${key}`, l.line, `venn style "${key}" is not supported and was skipped`);
+          ctx.warnOnce(`style-${key}`, statement.line, `venn style "${key}" is not supported and was skipped`);
         }
       }
       if (!target) {
-        ctx.warn(l.line, `style for "${style[1]}" has no matching union and was skipped`);
+        ctx.warn(statement.line, `style for "${style[1]}" has no matching union and was skipped`);
       }
       return true;
     }
@@ -109,26 +109,26 @@ export const venn: Converter = (lines, ctx) => {
     ctx.warnOnce('venn-sets', lines[0]?.line ?? 1, 'a yuhwa venn shows at most 4 sets; the rest are skipped');
   }
   const nameOf = (id: string) => setName(sets.get(id)?.label ?? id);
-  const props = (r: Region) => {
-    const p = [r.color, r.size !== undefined ? `size: ${r.size}` : undefined].filter(Boolean);
-    return p.length ? ` [${p.join(', ')}]` : '';
+  const props = (region: Region) => {
+    const parts = [region.color, region.size !== undefined ? `size: ${region.size}` : undefined].filter(Boolean);
+    return parts.length ? ` [${parts.join(', ')}]` : '';
   };
   const body: string[] = [];
-  for (const s of sets.values()) {
-    const head = nameOf(s.ids[0]);
-    const extra = props(s);
-    if (extra || !s.texts.length) {
+  for (const region of sets.values()) {
+    const head = nameOf(region.ids[0]);
+    const extra = props(region);
+    if (extra || !region.texts.length) {
       body.push(`${head}${extra}`);
     }
-    body.push(...s.texts.map((t) => `${head}: ${t}`));
+    body.push(...region.texts.map((text) => `${head}: ${text}`));
   }
-  for (const u of unions) {
-    const head = u.ids.map(nameOf).join(', ');
-    const extra = props(u);
-    if (u.label || extra || !u.texts.length) {
-      body.push(`${head}${extra}${u.label ? `: ${u.label}` : ''}`);
+  for (const region of unions) {
+    const head = region.ids.map(nameOf).join(', ');
+    const extra = props(region);
+    if (region.label || extra || !region.texts.length) {
+      body.push(`${head}${extra}${region.label ? `: ${region.label}` : ''}`);
     }
-    body.push(...u.texts.map((t) => `${head}: ${t}`));
+    body.push(...region.texts.map((text) => `${head}: ${text}`));
   }
   return panel('venn', panelId(state.title, 'venn'), state.title, opacity ? [`opacity: ${opacity}`] : [], body);
 };

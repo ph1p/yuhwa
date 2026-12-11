@@ -197,11 +197,11 @@ export const TONES: string[] = [
   'pink',
 ];
 
-const L = { 50: 0, 100: 1, 200: 2, 300: 3, 400: 4, 500: 5, 600: 6, 700: 7, 800: 8, 900: 9, 950: 10 } as const;
-type Level = keyof typeof L;
+const LEVEL_INDEX = { 50: 0, 100: 1, 200: 2, 300: 3, 400: 4, 500: 5, 600: 6, 700: 7, 800: 8, 900: 9, 950: 10 } as const;
+type Level = keyof typeof LEVEL_INDEX;
 
 export function ramp(tone: string, level: Level): string | undefined {
-  return RAMPS[tone]?.[L[level]];
+  return RAMPS[tone]?.[LEVEL_INDEX[level]];
 }
 
 /** a color name a theme defines (`color brand: #f97316`): the value as written and its eleven shades, 50 to 950 */
@@ -269,7 +269,7 @@ export function paletteShades(value: string, palette?: Palette): string[] | unde
 }
 
 /** the palette of a theme: its base's, plus the `color NAME: VALUE` keys among `props` */
-function readPalette(props: Record<string, string>, base?: Palette): Palette | undefined {
+function readPalette(props: Record<string, string>, base?: Palette) {
   let palette = base;
   const shadeKeys: { name: string; level: Level; value: string }[] = [];
   for (const [key, value] of Object.entries(props)) {
@@ -297,7 +297,7 @@ function readPalette(props: Record<string, string>, base?: Palette): Palette | u
       continue;
     }
     const shades = [...current.shades];
-    shades[L[level]] = hex;
+    shades[LEVEL_INDEX[level]] = hex;
     palette = { ...palette, [name]: { ...current, shades, set: { ...current.set, [level]: value } } };
   }
   return palette;
@@ -330,13 +330,13 @@ export function themeColorNames(themes?: Record<string, Record<string, string>>)
 export const colorNames = (own: Iterable<string> = []): string[] => [...new Set([...TONES, ...own])];
 
 /** `color NAME: VALUE` in a theme body, as lexed tokens: the line that names a theme color */
-export const isThemeColorLine = (toks: readonly { kind: string; value: string }[]): boolean =>
-  toks[0]?.value === 'color' && toks[1]?.kind === 'ident' && toks[2]?.value === ':';
+export const isThemeColorLine = (tokens: readonly { kind: string; value: string }[]): boolean =>
+  tokens[0]?.value === 'color' && tokens[1]?.kind === 'ident' && tokens[2]?.value === ':';
 
 /** a color value with a name from `names` (`brand`, `brand-600`) */
 export const isNamedColor = (value: string, names: ReadonlySet<string>): boolean => {
   const match = value.toLowerCase().match(/^(.+?)(?:-(\d{2,3}))?$/);
-  return !!match && names.has(match[1]) && (!match[2] || match[2] in L);
+  return !!match && names.has(match[1]) && (!match[2] || match[2] in LEVEL_INDEX);
 };
 
 export interface ToneColors {
@@ -376,9 +376,9 @@ export interface Theme {
   radius: number;
   shadow: string | null;
   grid: string | null;
-  tone(t: string): ToneColors | undefined;
-  groupTone(t: string): ToneColors | undefined;
-  edgeTone(t: string): string | undefined;
+  tone(name: string): ToneColors | undefined;
+  groupTone(name: string): ToneColors | undefined;
+  edgeTone(name: string): string | undefined;
   /** the specs `tone`, `groupTone` and `edgeTone` were built from (`node-tone`, `group-tone`, `edge-tone`), when known */
   toneSpecs?: ToneSpecs;
 }
@@ -412,7 +412,7 @@ const GROUP_DASHES: Record<string, string> = { dashed: '6 4', dotted: '1.5 4' };
 const TONE_SLOT_RE = /^(\d{2,3})(?:\/(\d{1,3})%?)?$/;
 
 /** a percentage as the two hex digits of an alpha channel */
-const alphaHex = (percent: number): string =>
+const alphaHex = (percent: number) =>
   Math.round((Math.min(100, Math.max(0, percent)) * 255) / 100)
     .toString(16)
     .padStart(2, '0');
@@ -423,10 +423,10 @@ type SlotColor = (shades: string[]) => string;
 /** one slot of a tone spec, read once; undefined when the slot is not valid */
 function readSlot(slot: string): SlotColor | undefined {
   const match = slot.match(TONE_SLOT_RE);
-  if (match && Number(match[1]) in L) {
+  if (match && Number(match[1]) in LEVEL_INDEX) {
     const level = Number(match[1]) as Level;
     const alpha = match[2] === undefined ? '' : alphaHex(Number(match[2]));
-    return (shades) => shades[L[level]] + alpha;
+    return (shades) => shades[LEVEL_INDEX[level]] + alpha;
   }
   if (slot === 'none') {
     return () => 'none';
@@ -501,18 +501,18 @@ export const THEME_NAMES: string[] = Object.keys(THEMES);
 export type ColorScheme = 'light' | 'dark';
 
 /** a theme drawn as itself: one side of a pair keeps no dark side of its own */
-const alone = (t: Theme): Theme => (t.darkSide ? { ...t, darkSide: undefined } : t);
+const alone = (theme: Theme): Theme => (theme.darkSide ? { ...theme, darkSide: undefined } : theme);
 
 /** a theme as plugins hand it in: `edge.ink` defaults to `edge.text` */
 export type ThemeInput = Omit<Theme, 'edge'> & { edge: Omit<Theme['edge'], 'ink'> & { ink?: string } };
 
 /** Add a theme (or replace one with the same name). Plugins call this through `use`. */
 export function registerTheme(input: ThemeInput): void {
-  const t = input as Theme;
-  t.edge.ink ??= t.edge.text;
-  THEMES[t.name] = t;
-  if (!THEME_NAMES.includes(t.name)) {
-    THEME_NAMES.push(t.name);
+  const theme = input as Theme;
+  theme.edge.ink ??= theme.edge.text;
+  THEMES[theme.name] = theme;
+  if (!THEME_NAMES.includes(theme.name)) {
+    THEME_NAMES.push(theme.name);
   }
 }
 
@@ -545,99 +545,106 @@ const NAMED = new Map(
     'whitesmoke f5f5f5 yellowgreen 9acd32'
   )
     .match(/\S+ \S+/g)!
-    .map((x) => x.split(' ') as [string, string]),
+    .map((pair) => pair.split(' ') as [string, string]),
 );
 
-const hex2 = (n: number) =>
-  Math.round(Math.min(255, Math.max(0, n)))
+const hex2 = (value: number) =>
+  Math.round(Math.min(255, Math.max(0, value)))
     .toString(16)
     .padStart(2, '0');
 
 /** `rgb()` / `hsl()` channel: a number, a percentage of `max`, or an angle */
-const channel = (v: string, max: number): number => (v.endsWith('%') ? (parseFloat(v) / 100) * max : parseFloat(v));
+const channel = (value: string, max: number) =>
+  value.endsWith('%') ? (parseFloat(value) / 100) * max : parseFloat(value);
 
 /**
  * Any CSS color this library can mix, as `#rrggbb`: `#rgb`, `#rgba`,
  * `#rrggbb(aa)`, `rgb()`/`rgba()`, `hsl()`/`hsla()` (comma or space syntax)
  * and the CSS color names. Color names are not CSS colors: see `isColor`.
  */
-export function cssHex(v: string): string | undefined {
-  const c = v.trim().toLowerCase();
-  const h = c.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/)?.[1];
-  if (h) {
+export function cssHex(value: string): string | undefined {
+  const color = value.trim().toLowerCase();
+  const digits = color.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/)?.[1];
+  if (digits) {
     return (
       '#' +
-      (h.length <= 4
-        ? h
+      (digits.length <= 4
+        ? digits
             .slice(0, 3)
             .split('')
-            .map((x) => x + x)
+            .map((digit) => digit + digit)
             .join('')
-        : h.slice(0, 6))
+        : digits.slice(0, 6))
     );
   }
-  const fn = c.match(/^(rgba?|hsla?)\(\s*([^)]*)\)$/);
-  if (fn) {
-    const a = fn[2].split(/\s*[,/]\s*|\s+/).filter(Boolean);
-    if (a.length < 3 || a.slice(0, 3).some((x) => !Number.isFinite(parseFloat(x)))) {
+  const func = color.match(/^(rgba?|hsla?)\(\s*([^)]*)\)$/);
+  if (func) {
+    const args = func[2].split(/\s*[,/]\s*|\s+/).filter(Boolean);
+    if (args.length < 3 || args.slice(0, 3).some((arg) => !Number.isFinite(parseFloat(arg)))) {
       return undefined;
     }
-    if (fn[1].startsWith('rgb')) {
+    if (func[1].startsWith('rgb')) {
       return (
         '#' +
-        a
+        args
           .slice(0, 3)
-          .map((x) => hex2(channel(x, 255)))
+          .map((arg) => hex2(channel(arg, 255)))
           .join('')
       );
     }
-    const hue = (((parseFloat(a[0]) % 360) + 360) % 360) / 360;
-    const sat = Math.min(1, channel(a[1], 1) / (a[1].endsWith('%') ? 1 : 100));
-    const lig = Math.min(1, channel(a[2], 1) / (a[2].endsWith('%') ? 1 : 100));
-    const q = lig < 0.5 ? lig * (1 + sat) : lig + sat - lig * sat;
-    const p = 2 * lig - q;
-    const k = (t: number) => {
-      t = (t + 1) % 1;
-      return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    const hue = (((parseFloat(args[0]) % 360) + 360) % 360) / 360;
+    const sat = Math.min(1, channel(args[1], 1) / (args[1].endsWith('%') ? 1 : 100));
+    const lig = Math.min(1, channel(args[2], 1) / (args[2].endsWith('%') ? 1 : 100));
+    const upper = lig < 0.5 ? lig * (1 + sat) : lig + sat - lig * sat;
+    const lower = 2 * lig - upper;
+    const hueToChannel = (offset: number) => {
+      offset = (offset + 1) % 1;
+      return offset < 1 / 6
+        ? lower + (upper - lower) * 6 * offset
+        : offset < 1 / 2
+          ? upper
+          : offset < 2 / 3
+            ? lower + (upper - lower) * (2 / 3 - offset) * 6
+            : lower;
     };
-    return '#' + [hue + 1 / 3, hue, hue - 1 / 3].map((t) => hex2(k(t) * 255)).join('');
+    return '#' + [hue + 1 / 3, hue, hue - 1 / 3].map((shifted) => hex2(hueToChannel(shifted) * 255)).join('');
   }
-  const named = NAMED.get(c);
+  const named = NAMED.get(color);
   return named ? '#' + named : undefined;
 }
 
-const rgb = (hex: string): number[] => {
-  const h =
+const rgb = (hex: string) => {
+  const digits =
     hex.length === 4
       ? hex
           .slice(1)
           .split('')
-          .map((c) => c + c)
+          .map((digit) => digit + digit)
           .join('')
       : hex.slice(1);
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
 };
 
 /** a dark background: its luminance is under half */
-const isDarkHex = (hex: string): boolean => {
+const isDarkHex = (hex: string) => {
   const [red, green, blue] = rgb(hex);
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128;
 };
 
-/** `a` mixed into `b` by `t` (0..1), both hex */
-const mix = (a: string, b: string, t: number): string => {
-  const rb = rgb(b);
+/** `color` mixed into `base` by `share` (0..1), both hex */
+const mix = (color: string, base: string, share: number) => {
+  const baseRgb = rgb(base);
   return (
     '#' +
-    rgb(a)
-      .map((v, i) => Math.round(v * t + rb[i] * (1 - t)))
-      .map((v) => v.toString(16).padStart(2, '0'))
+    rgb(color)
+      .map((channelValue, i) => Math.round(channelValue * share + baseRgb[i] * (1 - share)))
+      .map((channelValue) => channelValue.toString(16).padStart(2, '0'))
       .join('')
   );
 };
 
 /** WCAG relative luminance of a `#rrggbb` color, 0 (black) to 1 (white) */
-const luminance = (hex: string): number => {
+const luminance = (hex: string) => {
   const [red, green, blue] = rgb(hex).map((value) => {
     const unit = value / 255;
     return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
@@ -646,7 +653,7 @@ const luminance = (hex: string): number => {
 };
 
 /** WCAG contrast ratio of two `#rrggbb` colors, 1 to 21 */
-const contrast = (first: string, second: string): number => {
+const contrast = (first: string, second: string) => {
   const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
 };
@@ -667,16 +674,16 @@ export function readableOn(fill: string, ink: string): string {
 
 /** colors for any CSS color (not a color name): a tint of it on the theme background */
 function hexTone(css: string, theme: Theme, group: boolean): ToneColors | undefined {
-  const c = cssHex(css);
-  if (!c) {
+  const hex = cssHex(css);
+  if (!hex) {
     return undefined;
   }
-  const bg = HEX_RE.test(theme.background) ? theme.background : theme.dark ? '#000000' : '#ffffff';
+  const background = HEX_RE.test(theme.background) ? theme.background : theme.dark ? '#000000' : '#ffffff';
   const tint = theme.dark ? (group ? 0.14 : 0.22) : group ? 0.07 : 0.12;
   return {
-    fill: mix(c, bg, tint),
-    stroke: c,
-    text: theme.dark ? mix(c, '#ffffff', 0.45) : mix(c, '#000000', 0.55),
+    fill: mix(hex, background, tint),
+    stroke: hex,
+    text: theme.dark ? mix(hex, '#ffffff', 0.45) : mix(hex, '#000000', 0.55),
   };
 }
 
@@ -685,8 +692,8 @@ const customThemes = new WeakMap<Record<string, Record<string, string>>, Map<str
 const pairs = new WeakMap<Theme, WeakMap<Theme, Theme>>();
 
 /** a `true` / `false` prop value: `false`, `no`, `off`, `0` and `none` are false */
-export const bool = (v: string | undefined, d: boolean): boolean =>
-  v === undefined ? d : !FALSE_WORDS.includes(v.toLowerCase());
+export const bool = (value: string | undefined, fallback: boolean): boolean =>
+  value === undefined ? fallback : !FALSE_WORDS.includes(value.toLowerCase());
 
 export type LineStyle = 'solid' | 'dashed' | 'dotted';
 export const LINE_STYLES: string[] = ['solid', 'dashed', 'dotted'];
@@ -706,8 +713,14 @@ export const isGenericFont = (family: string): boolean => GENERIC_FONT.test(fami
 export const fontFamilies = (stack: string): string[] =>
   stack
     .split(',')
-    .map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2'))
+    .map((family) => family.trim().replace(/^(['"])(.*)\1$/, '$2'))
     .filter(Boolean);
+
+/** a CSS font stack, and whether its first font is monospace */
+export interface FontStack {
+  font: string;
+  mono: boolean;
+}
 
 /**
  * a font setting as a CSS font stack: a family name or a fallback list such
@@ -715,21 +728,17 @@ export const fontFamilies = (stack: string): string[] =>
  * stacks; a list that ends without a generic family gets one that matches
  * the first font
  */
-/** a CSS font stack, and whether its first font is monospace */
-export interface FontStack {
-  font: string;
-  mono: boolean;
-}
-
 export function fontStack(font: string): FontStack {
   const names = font
     .split(',')
-    .map((f) => f.trim())
+    .map((name) => name.trim())
     .filter(Boolean);
   const first = fontFamilies(font)[0] ?? 'sans';
   const mono = first === 'mono' || /mono|code|courier/i.test(first);
   // a keyword's stack may repeat fonts the list already names: keep the first of each
-  const stack = [...new Set(names.flatMap((f) => (FONT_KEYWORDS[f] ?? f).split(',').map((name) => name.trim())))];
+  const stack = [
+    ...new Set(names.flatMap((name) => (FONT_KEYWORDS[name] ?? name).split(',').map((part) => part.trim()))),
+  ];
   const last = names.at(-1) ?? '';
   if (!FONT_KEYWORDS[last] && !isGenericFont(last)) {
     stack.push(mono ? 'ui-monospace, monospace' : 'ui-sans-serif, system-ui, sans-serif');
@@ -741,13 +750,13 @@ export function fontStack(font: string): FontStack {
  * An element's or a span's `font` as a stack: `sans`, `serif`, `mono` or font
  * names. Undefined when unset, or when it holds more than names, quotes and commas.
  */
-export function textFamily(v: string | undefined): FontStack | undefined {
-  if (!v || !/^[\w\s'",.-]+$/.test(v)) {
+export function textFamily(value: string | undefined): FontStack | undefined {
+  if (!value || !/^[\w\s'",.-]+$/.test(value)) {
     return undefined;
   }
-  let stack = FAMILIES.get(v);
+  let stack = FAMILIES.get(value);
   if (!stack) {
-    FAMILIES.set(v, (stack = fontStack(v)));
+    FAMILIES.set(value, (stack = fontStack(value)));
   }
   return stack;
 }
@@ -845,17 +854,17 @@ export const SERIES_PALETTE: string[] = [
   'green',
 ];
 
-/** series `k`'s own tone, else the theme's `series:` (or the default order) in turn */
-export const seriesTone = (theme: Pick<Theme, 'series'>, k: number, tone?: string): string => {
+/** series `index`'s own tone, else the theme's `series:` (or the default order) in turn */
+export const seriesTone = (theme: Pick<Theme, 'series'>, index: number, tone?: string): string => {
   const series = theme.series?.length ? theme.series : SERIES_PALETTE;
-  return tone ?? series[k % series.length];
+  return tone ?? series[index % series.length];
 };
 
 /** the words of a `series:` value, split on spaces or commas */
 export const seriesWords = (value: string): string[] => value.split(/[\s,]+/).filter(Boolean);
 
 /** `series: blue, teal, #f59e0b`: the colors in it, or nothing when it names none */
-function seriesOf(value: string | undefined, palette?: Palette): string[] | undefined {
+function seriesOf(value: string | undefined, palette?: Palette) {
   const own = new Set(Object.keys(palette ?? {}));
   const names =
     value === undefined ? [] : seriesWords(value).filter((word) => isColor(word) || isNamedColor(word, own));
@@ -874,81 +883,82 @@ const DASH_RE = /^\d+(?:\.\d+)?(?:[\s,]+\d+(?:\.\d+)?)+$/;
  * ```
  */
 export function createTheme(name: string, props: Record<string, string>, base?: Theme, darkSide?: Theme): Theme {
-  const b = base ?? THEMES[props.base] ?? THEMES.paper;
+  const baseTheme = base ?? THEMES[props.base] ?? THEMES.paper;
   const mode = props.mode?.trim().toLowerCase();
   // light or dark: `mode:`, else what the background color is, else the base's
   const backgroundHex = cssHex(props.background ?? '');
   const dark =
-    mode === 'dark' || mode === 'light' ? mode === 'dark' : backgroundHex ? isDarkHex(backgroundHex) : b.dark;
-  const palette = readPalette(props, b.palette);
-  const col = (k: string, light: Level, darkLevel: Level) =>
-    resolveColor(props[k], { palette }, dark ? darkLevel : light);
-  const n = (k: string, d: number) => {
-    const v = parseFloat(props[k]);
-    return Number.isFinite(v) && v >= 0 ? v : d;
+    mode === 'dark' || mode === 'light' ? mode === 'dark' : backgroundHex ? isDarkHex(backgroundHex) : baseTheme.dark;
+  const palette = readPalette(props, baseTheme.palette);
+  const colorOf = (key: string, light: Level, darkLevel: Level) =>
+    resolveColor(props[key], { palette }, dark ? darkLevel : light);
+  const numberOf = (key: string, fallback: number) => {
+    const value = parseFloat(props[key]);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
   };
-  const off = (k: string) => !bool(props[k], true);
+  const off = (key: string) => !bool(props[key], true);
   /** grid or shadow: off, `true` (the base's, else `fallback`), a color, else the base's */
-  const onOff = (k: 'grid' | 'shadow', fallback: string, inherited: string | null): string | null =>
-    off(k)
+  const onOff = (key: 'grid' | 'shadow', fallback: string, inherited: string | null) =>
+    off(key)
       ? null
-      : TRUE_WORDS.includes(props[k]?.trim().toLowerCase() ?? '')
-        ? (b[k] ?? fallback)
-        : (col(k, 200, k === 'grid' ? 800 : 950) ?? inherited);
+      : TRUE_WORDS.includes(props[key]?.trim().toLowerCase() ?? '')
+        ? (baseTheme[key] ?? fallback)
+        : (colorOf(key, 200, key === 'grid' ? 800 : 950) ?? inherited);
   const transparent = props.background?.trim() === 'transparent';
-  const background = off('background') || transparent ? 'none' : (col('background', 50, 950) ?? b.background);
-  const edgeText = col('edge-text', 700, 300) ?? b.edge.text;
-  const flip = dark !== b.dark;
+  const background =
+    off('background') || transparent ? 'none' : (colorOf('background', 50, 950) ?? baseTheme.background);
+  const edgeText = colorOf('edge-text', 700, 300) ?? baseTheme.edge.text;
+  const flip = dark !== baseTheme.dark;
   const font = props.font?.trim();
-  const stack = font ? fontStack(font) : { font: b.font, mono: b.mono };
+  const stack = font ? fontStack(font) : { font: baseTheme.font, mono: baseTheme.mono };
   return {
     name,
     dark,
     background,
     font: stack.font,
     mono: stack.mono,
-    fontSize: n('font-size', b.fontSize),
+    fontSize: numberOf('font-size', baseTheme.fontSize),
     node: {
-      fill: col('node-fill', 50, 900) ?? b.node.fill,
-      stroke: col('node-stroke', 300, 600) ?? b.node.stroke,
-      text: col('node-text', 900, 100) ?? b.node.text,
-      sub: col('node-sub', 500, 400) ?? b.node.sub,
+      fill: colorOf('node-fill', 50, 900) ?? baseTheme.node.fill,
+      stroke: colorOf('node-stroke', 300, 600) ?? baseTheme.node.stroke,
+      text: colorOf('node-text', 900, 100) ?? baseTheme.node.text,
+      sub: colorOf('node-sub', 500, 400) ?? baseTheme.node.sub,
     },
     group: {
-      fill: off('group-fill') ? 'none' : (col('group-fill', 50, 950) ?? b.group.fill),
-      stroke: col('group-stroke', 200, 800) ?? b.group.stroke,
-      text: col('group-text', 700, 300) ?? b.group.text,
+      fill: off('group-fill') ? 'none' : (colorOf('group-fill', 50, 950) ?? baseTheme.group.fill),
+      stroke: colorOf('group-stroke', 200, 800) ?? baseTheme.group.stroke,
+      text: colorOf('group-text', 700, 300) ?? baseTheme.group.text,
       dash: DASH_RE.test(props['group-border']?.trim() ?? '')
         ? props['group-border'].trim().replace(/[\s,]+/g, ' ')
-        : groupDash(props['group-border'], b.group.dash),
+        : groupDash(props['group-border'], baseTheme.group.dash),
     },
     panel: {
-      fill: off('panel-fill') ? 'none' : (col('panel-fill', 50, 950) ?? b.panel?.fill ?? 'none'),
-      stroke: off('panel-stroke') ? 'none' : (col('panel-stroke', 200, 800) ?? b.panel?.stroke ?? 'none'),
+      fill: off('panel-fill') ? 'none' : (colorOf('panel-fill', 50, 950) ?? baseTheme.panel?.fill ?? 'none'),
+      stroke: off('panel-stroke') ? 'none' : (colorOf('panel-stroke', 200, 800) ?? baseTheme.panel?.stroke ?? 'none'),
     },
     edge: {
-      stroke: col('edge-color', 500, 400) ?? b.edge.stroke,
+      stroke: colorOf('edge-color', 500, 400) ?? baseTheme.edge.stroke,
       text: edgeText,
       labelBg:
-        col('label-fill', 50, 950) ??
-        (b.edge.labelBg === b.background || props.background ? background : b.edge.labelBg),
-      labelStroke: off('label-stroke') ? undefined : (col('label-stroke', 700, 300) ?? b.edge.labelStroke),
-      ink: props['edge-text'] ? edgeText : (col('edge-color', 600, 300) ?? b.edge.ink),
+        colorOf('label-fill', 50, 950) ??
+        (baseTheme.edge.labelBg === baseTheme.background || props.background ? background : baseTheme.edge.labelBg),
+      labelStroke: off('label-stroke') ? undefined : (colorOf('label-stroke', 700, 300) ?? baseTheme.edge.labelStroke),
+      ink: props['edge-text'] ? edgeText : (colorOf('edge-color', 600, 300) ?? baseTheme.edge.ink),
     },
-    title: col('title-color', 900, 100) ?? b.title,
-    accent: col('accent', 600, 400) ?? b.accent,
-    series: seriesOf(props.series, palette) ?? b.series,
-    strokeWidth: n('stroke-width', b.strokeWidth),
-    edgeWidth: n('edge-width', b.edgeWidth),
-    radius: n('radius', b.radius),
+    title: colorOf('title-color', 900, 100) ?? baseTheme.title,
+    accent: colorOf('accent', 600, 400) ?? baseTheme.accent,
+    series: seriesOf(props.series, palette) ?? baseTheme.series,
+    strokeWidth: numberOf('stroke-width', baseTheme.strokeWidth),
+    edgeWidth: numberOf('edge-width', baseTheme.edgeWidth),
+    radius: numberOf('radius', baseTheme.radius),
     shadow: onOff(
       'shadow',
       dark ? 'rgba(0, 0, 0, 0.5)' : 'rgba(15, 23, 42, 0.12)',
       // a base without a shadow keeps none when the mode flips
-      flip && b.shadow ? (dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.10)') : b.shadow,
+      flip && baseTheme.shadow ? (dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.10)') : baseTheme.shadow,
     ),
-    grid: onOff('grid', dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)', b.grid),
-    ...themeTones(props, b, flip ? (dark ? DARK_TONES : LIGHT_TONES) : undefined, palette, dark),
+    grid: onOff('grid', dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)', baseTheme.grid),
+    ...themeTones(props, baseTheme, flip ? (dark ? DARK_TONES : LIGHT_TONES) : undefined, palette, dark),
     palette,
     darkSide: darkSide && alone(darkSide),
   };
@@ -992,11 +1002,10 @@ function themeTones(
 }
 
 /** a font stack as the shortest `font:` value that gives it back */
-const fontKey = (font: string): string =>
-  Object.entries(FONT_KEYWORDS).find(([, stack]) => stack === font)?.[0] ?? font;
+const fontKey = (font: string) => Object.entries(FONT_KEYWORDS).find(([, stack]) => stack === font)?.[0] ?? font;
 
 /** a group dash as a `group-border:` value */
-const dashKey = (dash: string | null): string =>
+const dashKey = (dash: string | null) =>
   dash === null ? 'solid' : (Object.keys(GROUP_DASHES).find((style) => GROUP_DASHES[style] === dash) ?? dash);
 
 /**
@@ -1210,7 +1219,7 @@ export function diagramTheme(
   if (!keys) {
     return sideOf(theme, side);
   }
-  const tweak = (t: Theme) => createTheme(t.name, keys, t);
+  const tweak = (sideTheme: Theme) => createTheme(sideTheme.name, keys, sideTheme);
   return sideOf(createTheme(theme.name, keys, theme, theme.darkSide && tweak(theme.darkSide)), side);
 }
 
@@ -1222,7 +1231,7 @@ export const hasDarkSide = (
 ): boolean => !!diagramTheme(settings, custom, name ?? settings.theme ?? DEFAULT_PAIR).darkSide;
 
 /** the one color a shade or a CSS color stands for, as a hex code; undefined for anything else */
-const exactColor = (value: string, theme: Theme): string | undefined => {
+const exactColor = (value: string, theme: Theme) => {
   const color = resolveColor(value, theme, 500);
   return color && cssHex(color) ? color : undefined;
 };
@@ -1234,31 +1243,36 @@ function shadeTone(
   toneOf: (tone: string) => ToneColors | undefined,
 ): ToneColors | undefined {
   const match = color.toLowerCase().match(/^(.+)-(\d{2,3})$/);
-  const tone = match && match[2] in L ? toneOf(match[1]) : undefined;
+  const tone = match && match[2] in LEVEL_INDEX ? toneOf(match[1]) : undefined;
   return tone && { ...tone, stroke: resolveColor(color, theme, 500) ?? tone.stroke };
 }
 
-function withLookups(t: Theme): Theme {
-  let w = withHex.get(t);
-  if (!w) {
-    w = {
-      ...t,
+function withLookups(theme: Theme): Theme {
+  let wrapped = withHex.get(theme);
+  if (!wrapped) {
+    wrapped = {
+      ...theme,
       // a shade (`blue-600`) is the border of its color's tone: fill and text follow the theme's spec;
       // any other CSS color is one exact color, with a fill and text mixed from it
-      tone: (x) => t.tone(x) ?? shadeTone(x, t, t.tone) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, false),
-      groupTone: (x) =>
-        t.groupTone(x) ?? shadeTone(x, t, t.groupTone) ?? hexTone(resolveColor(x, t, 500) ?? x, w!, true),
-      edgeTone: (x) => t.edgeTone(x) ?? exactColor(x, t),
+      tone: (color) =>
+        theme.tone(color) ??
+        shadeTone(color, theme, theme.tone) ??
+        hexTone(resolveColor(color, theme, 500) ?? color, wrapped!, false),
+      groupTone: (color) =>
+        theme.groupTone(color) ??
+        shadeTone(color, theme, theme.groupTone) ??
+        hexTone(resolveColor(color, theme, 500) ?? color, wrapped!, true),
+      edgeTone: (color) => theme.edgeTone(color) ?? exactColor(color, theme),
     };
-    withHex.set(t, w);
+    withHex.set(theme, wrapped);
   }
-  return w;
+  return wrapped;
 }
 
 /** true for a color name (`blue`, `blue-600`) or any CSS color `cssHex` reads */
-export const isColor = (v: string): boolean => {
-  const m = v.toLowerCase().match(/^([a-z]+)(?:-(\d{2,3}))?$/);
-  return (!!m && isTone(m[1]) && (!m[2] || m[2] in L)) || !!cssHex(v);
+export const isColor = (value: string): boolean => {
+  const match = value.toLowerCase().match(/^([a-z]+)(?:-(\d{2,3}))?$/);
+  return (!!match && isTone(match[1]) && (!match[2] || match[2] in LEVEL_INDEX)) || !!cssHex(value);
 };
 
 /** regex source for one color token inside `[...]`: `#hex`, `rgb(…)`, `hsl(…)` or a word */
@@ -1269,20 +1283,20 @@ export const COLOR_TOKEN: string = String.raw`#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\
  * included (`brand`, `brand-700`), or any CSS color.
  */
 export function resolveColor(
-  v: string | undefined,
+  value: string | undefined,
   theme: Pick<Theme, 'palette'>,
   fallbackLevel: Level,
 ): string | undefined {
-  if (!v) {
+  if (!value) {
     return undefined;
   }
-  const m = v.match(/^([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)(?:-(\d{2,3}))?$/);
-  const shades = m ? shadesOf(m[1], theme.palette) : undefined;
+  const match = value.match(/^([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)(?:-(\d{2,3}))?$/);
+  const shades = match ? shadesOf(match[1], theme.palette) : undefined;
   if (shades) {
-    const lvl = (m![2] ? Number(m![2]) : fallbackLevel) as Level;
-    return shades[L[lvl in L ? lvl : fallbackLevel]];
+    const level = (match![2] ? Number(match![2]) : fallbackLevel) as Level;
+    return shades[LEVEL_INDEX[level in LEVEL_INDEX ? level : fallbackLevel]];
   }
-  return isSafeCss(v) ? v : undefined;
+  return isSafeCss(value) ? value : undefined;
 }
 
 /**
@@ -1290,7 +1304,7 @@ export function resolveColor(
  * any CSS color or font list passes, quotes, angle brackets, `;`, braces,
  * `&` and backslashes do not. Colors outside the palette go through this.
  */
-export const isSafeCss = (v: string): boolean => /^[\w\s#(),.%/+-]*$/.test(v);
+export const isSafeCss = (value: string): boolean => /^[\w\s#(),.%/+-]*$/.test(value);
 
 /**
  * True for a link a diagram may carry: http(s), mailto, an anchor or a
@@ -1298,10 +1312,10 @@ export const isSafeCss = (v: string): boolean => /^[\w\s#(),.%/+-]*$/.test(v);
  * SVG is inlined in a page. Browsers drop whitespace and control characters
  * inside a scheme, so the check does too.
  */
-export const isSafeLink = (v: string): boolean => {
+export const isSafeLink = (value: string): boolean => {
   // oxlint-disable-next-line no-control-regex -- strip what browsers ignore in a URL
-  const u = v.replace(/[\u0000-\u0020\u007f]/g, '');
-  const scheme = u.match(/^([a-z][a-z0-9+.-]*):/i);
+  const stripped = value.replace(/[\u0000-\u0020\u007f]/g, '');
+  const scheme = stripped.match(/^([a-z][a-z0-9+.-]*):/i);
   return !scheme || ['http', 'https', 'mailto'].includes(scheme[1].toLowerCase());
 };
 

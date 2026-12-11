@@ -50,131 +50,132 @@ export const ganttKind: PanelKind<Gantt> = {
 const FLAGS = ['done', 'active', 'crit', 'milestone'] as const;
 
 /** a section's part id: a space never occurs in a task id, so the two cannot clash */
-const sectionId = (k: number) => `section ${k + 1}`;
+const sectionId = (index: number) => `section ${index + 1}`;
 
 /** the group a task's row sits under in an editor: its section, or `tasks` above the first */
-const groupOf = (g: Gantt, k: number) => (k < 0 ? 'tasks' : g.sections[k] || `section ${k + 1}`);
+const groupOf = (gantt: Gantt, index: number) =>
+  index < 0 ? 'tasks' : gantt.sections[index] || `section ${index + 1}`;
 
 /** what a task's length field shows: the length as written, or one that reads back the same */
-function lengthOf(t: Task): string {
-  if (t.span) {
-    return t.span;
+function lengthOf(task: Task): string {
+  if (task.span) {
+    return task.span;
   }
-  const { start, length } = t.schedule;
-  return start && parseSpan(length) ? length : lengthLabel(t.end - t.start);
+  const { start, length } = task.schedule;
+  return start && parseSpan(length) ? length : lengthLabel(task.end - task.start);
 }
 
 /** each section with its tasks under it: label, dates, flags and moves */
-function ganttParts(g: Gantt): PanelPart[] {
+function ganttParts(gantt: Gantt): PanelPart[] {
   const out: PanelPart[] = [];
-  let sec = -1;
-  const sectionPart = (k: number): PanelPart => ({
-    id: sectionId(k),
-    label: `section: ${g.sections[k] || '(untitled)'}`,
-    kind: groupOf(g, k),
-    tone: g.sectionTones[k],
+  let sectionIndex = -1;
+  const sectionPart = (index: number): PanelPart => ({
+    id: sectionId(index),
+    label: `section: ${gantt.sections[index] || '(untitled)'}`,
+    kind: groupOf(gantt, index),
+    tone: gantt.sectionTones[index],
     fields: { text: 'text' },
-    values: { text: g.sections[k] },
+    values: { text: gantt.sections[index] },
     actions: ['remove', 'add'],
     adds: 'task',
   });
-  for (const t of g.tasks) {
+  for (const task of gantt.tasks) {
     // sections with no tasks come before the task that follows them
-    while (sec < t.section) {
-      out.push(sectionPart(++sec));
+    while (sectionIndex < task.section) {
+      out.push(sectionPart(++sectionIndex));
     }
     out.push({
-      id: t.id,
-      label: `${t.milestone ? '◆ ' : ''}${t.label === t.id ? t.id : `${t.id}: ${t.label}`}`,
-      kind: groupOf(g, t.section),
-      tone: t.tone,
+      id: task.id,
+      label: `${task.milestone ? '◆ ' : ''}${task.label === task.id ? task.id : `${task.id}: ${task.label}`}`,
+      kind: groupOf(gantt, task.section),
+      tone: task.tone,
       fields: {
         text: 'text',
         start: 'date',
         after: 'text',
-        ...(t.milestone ? {} : { end: 'date' as const, length: 'text' as const }),
-        ...Object.fromEntries(FLAGS.map((k) => [k, 'flag' as const])),
+        ...(task.milestone ? {} : { end: 'date' as const, length: 'text' as const }),
+        ...Object.fromEntries(FLAGS.map((flag) => [flag, 'flag' as const])),
         progress: 'text',
         owner: 'text',
         arrows: ['', 'hide'],
       },
       values: {
-        text: t.label,
-        start: isoDay(t.start),
-        after: t.after.join(' '),
-        ...(t.milestone ? {} : { end: isoDay(t.end), length: lengthOf(t) }),
-        ...Object.fromEntries(FLAGS.filter((k) => t[k]).map((k) => [k, 'true'])),
-        ...(Number.isNaN(t.progress) ? {} : { progress: `${Math.round(t.progress * 100)}%` }),
-        ...(t.owner ? { owner: t.owner } : {}),
-        ...(t.noArrows ? { arrows: 'hide' } : {}),
+        text: task.label,
+        start: isoDay(task.start),
+        after: task.after.join(' '),
+        ...(task.milestone ? {} : { end: isoDay(task.end), length: lengthOf(task) }),
+        ...Object.fromEntries(FLAGS.filter((flag) => task[flag]).map((flag) => [flag, 'true'])),
+        ...(Number.isNaN(task.progress) ? {} : { progress: `${Math.round(task.progress * 100)}%` }),
+        ...(task.owner ? { owner: task.owner } : {}),
+        ...(task.noArrows ? { arrows: 'hide' } : {}),
       },
       actions: ['up', 'down', 'remove'],
     });
   }
-  while (sec < g.sections.length - 1) {
-    out.push(sectionPart(++sec));
+  while (sectionIndex < gantt.sections.length - 1) {
+    out.push(sectionPart(++sectionIndex));
   }
   return out;
 }
 
 /** a task line with its label set, or its id alone when the label is empty or the id */
-function withLabel(line: string, id: string, v: string | null): string | null {
+function withLabel(line: string, id: string, value: string | null): string | null {
   const [core] = splitTrailingProps(line);
-  const m = core.match(HEAD_RE);
-  if (!m) {
+  const match = core.match(HEAD_RE);
+  if (!match) {
     return null;
   }
-  const pad = m[1].match(/^\s*/)![0];
-  return pad + id + (v && v !== id ? ` ${quote(v)}` : '') + line.slice(m[1].length);
+  const pad = match[1].match(/^\s*/)![0];
+  return pad + id + (value && value !== id ? ` ${quote(value)}` : '') + line.slice(match[1].length);
 }
 
 /** a task line with the schedule after its colon replaced */
 function withSchedule(line: string, start: string, length: string): string | null {
   const [core] = splitTrailingProps(line);
-  const m = core.match(HEAD_RE);
-  if (!m) {
+  const match = core.match(HEAD_RE);
+  if (!match) {
     return null;
   }
-  const colon = m[3].indexOf(':');
-  const rest = `${m[3].slice(0, colon + 1)} ${formatSchedule(start, length)}`.trimEnd();
+  const colon = match[3].indexOf(':');
+  const rest = `${match[3].slice(0, colon + 1)} ${formatSchedule(start, length)}`.trimEnd();
   // the last group runs to the end of the line, so the head is what comes before it
-  return core.slice(0, core.length - m[3].length) + rest + line.slice(core.length);
+  return core.slice(0, core.length - match[3].length) + rest + line.slice(core.length);
 }
 
 /** a section header with its name or color set, written in the form it has */
-function withSection(line: string, key: string, v: string | null): string | null {
-  const m = line.match(/^(\s*-{3,}\s*)(.*?)(\s*-{3,}\s*)$/) ?? line.match(/^(\s*section\s+)(.+?)()$/);
-  if (!m) {
+function withSection(line: string, key: string, value: string | null): string | null {
+  const match = line.match(/^(\s*-{3,}\s*)(.*?)(\s*-{3,}\s*)$/) ?? line.match(/^(\s*section\s+)(.+?)()$/);
+  if (!match) {
     return null;
   }
-  const pm = m[2].match(/^(.*?)\s*\[([^\]]*)\]$/);
-  let name = pm ? pm[1] : m[2];
-  const props = parseProps(pm?.[2]);
+  const propsMatch = match[2].match(/^(.*?)\s*\[([^\]]*)\]$/);
+  let name = propsMatch ? propsMatch[1] : match[2];
+  const props = parseProps(propsMatch?.[2]);
   if (key === 'text') {
-    name = v ?? '';
+    name = value ?? '';
   } else if (key === 'color') {
-    if (v) {
-      props.color = v;
+    if (value) {
+      props.color = value;
     } else {
       delete props.color;
     }
   } else {
     return null;
   }
-  const p = serializeProps(props);
-  const inner = [name, p && `[${p}]`].filter(Boolean).join(' ');
+  const serialized = serializeProps(props);
+  const inner = [name, serialized && `[${serialized}]`].filter(Boolean).join(' ');
   // `section` needs a name; the dashed form can stand alone
-  return inner || m[3] ? m[1] + inner + m[3] : null;
+  return inner || match[3] ? match[1] + inner + match[3] : null;
 }
 
 /** an id no task has yet: `task1`, `task2`, … */
-function freshId(g: Gantt): string {
-  const ids = new Set(g.tasks.map((t) => t.id));
-  let n = g.tasks.length + 1;
-  while (ids.has(`task${n}`)) {
-    n++;
+function freshId(gantt: Gantt): string {
+  const ids = new Set(gantt.tasks.map((task) => task.id));
+  let index = gantt.tasks.length + 1;
+  while (ids.has(`task${index}`)) {
+    index++;
   }
-  return `task${n}`;
+  return `task${index}`;
 }
 
 /**
@@ -189,26 +190,32 @@ function freshId(g: Gantt): string {
  *   (its tasks join the section above).
  * - `add` appends a task to a section, or after the last task.
  */
-function editGantt(body: string[], edit: PartEdit, g: Gantt): PartChange | null {
-  const sec =
-    edit.op === 'add' && edit.id === undefined ? -1 : g.sections.findIndex((_, k) => sectionId(k) === edit.id);
-  const task = g.tasks.find((t) => t.id === edit.id);
+function editGantt(body: string[], edit: PartEdit, gantt: Gantt): PartChange | null {
+  const sectionIndex =
+    edit.op === 'add' && edit.id === undefined
+      ? -1
+      : gantt.sections.findIndex((_, index) => sectionId(index) === edit.id);
+  const task = gantt.tasks.find((entry) => entry.id === edit.id);
   const next = [...body];
   if (edit.op === 'add') {
-    if (edit.id !== undefined && sec < 0) {
+    if (edit.id !== undefined && sectionIndex < 0) {
       return null;
     }
     // after the last task of the section, or of the chart; right under an empty section's header
-    const inSec = g.tasks.filter((t) => sec < 0 || t.section === sec);
-    const at = inSec.length ? inSec[inSec.length - 1].line + 1 : sec >= 0 ? g.sectionLines[sec] + 1 : body.length;
-    const id = freshId(g);
+    const sectionTasks = gantt.tasks.filter((entry) => sectionIndex < 0 || entry.section === sectionIndex);
+    const at = sectionTasks.length
+      ? sectionTasks[sectionTasks.length - 1].line + 1
+      : sectionIndex >= 0
+        ? gantt.sectionLines[sectionIndex] + 1
+        : body.length;
+    const id = freshId(gantt);
     // a task with no start follows the one above; the very first needs a date
-    const first = !g.tasks.some((t) => t.line < at);
+    const first = !gantt.tasks.some((entry) => entry.line < at);
     next.splice(at, 0, `${id} "New task": ${first ? `${isoDay(todayOf('now'))}, ` : ''}3d`);
     return { body: next, id };
   }
-  if (sec >= 0) {
-    const i = g.sectionLines[sec];
+  if (sectionIndex >= 0) {
+    const i = gantt.sectionLines[sectionIndex];
     if (edit.op === 'remove') {
       next.splice(i, 1);
       return { body: next };
@@ -234,11 +241,11 @@ function editGantt(body: string[], edit: PartEdit, g: Gantt): PartChange | null 
   }
   if (edit.op !== 'set') {
     // the nearest task or section line: blank lines, comments and links stay put
-    const stops = [...g.tasks.map((t) => t.line), ...g.sectionLines];
+    const stops = [...gantt.tasks.map((entry) => entry.line), ...gantt.sectionLines];
     const j =
       edit.op === 'up'
-        ? Math.max(-1, ...stops.filter((x) => x < i))
-        : Math.min(Infinity, ...stops.filter((x) => x > i));
+        ? Math.max(-1, ...stops.filter((stop) => stop < i))
+        : Math.min(Infinity, ...stops.filter((stop) => stop > i));
     if (j < 0 || j === Infinity) {
       return null;
     }
@@ -246,40 +253,40 @@ function editGantt(body: string[], edit: PartEdit, g: Gantt): PartChange | null 
     next.splice(j, 0, line);
     return { body: next, id: task.id };
   }
-  const v = edit.value?.trim() || null;
+  const value = edit.value?.trim() || null;
   let { start, length } = task.schedule;
   let out: string | null;
   switch (edit.key) {
     case 'text':
-      out = withLabel(line, task.id, v);
+      out = withLabel(line, task.id, value);
       break;
     case 'start':
-      if (v && Number.isNaN(parseDate(v))) {
+      if (value && Number.isNaN(parseDate(value))) {
         return null;
       }
-      out = withSchedule(line, v ?? '', length);
+      out = withSchedule(line, value ?? '', length);
       break;
     case 'after': {
-      if (v && !/^[\w.-]+(?:[\s,]+[\w.-]+)*$/.test(v)) {
+      if (value && !/^[\w.-]+(?:[\s,]+[\w.-]+)*$/.test(value)) {
         return null;
       }
       // clearing it pins the task where it is now
-      out = withSchedule(line, v ? `after ${v.split(/[\s,]+/).join(', ')}` : isoDay(task.start), length);
+      out = withSchedule(line, value ? `after ${value.split(/[\s,]+/).join(', ')}` : isoDay(task.start), length);
       break;
     }
     case 'end':
     case 'length':
-      if (v && (edit.key === 'end' ? Number.isNaN(parseDate(v)) : !parseSpan(v))) {
+      if (value && (edit.key === 'end' ? Number.isNaN(parseDate(value)) : !parseSpan(value))) {
         return null;
       }
-      length = v ?? '';
+      length = value ?? '';
       if (edit.key === 'end') {
-        start ||= v ? isoDay(task.start) : '';
+        start ||= value ? isoDay(task.start) : '';
       }
       out = withSchedule(line, start, length);
       break;
     default:
-      out = setLineProp(line, HEAD_RE, edit.key, v);
+      out = setLineProp(line, HEAD_RE, edit.key, value);
   }
   if (out === null || out === line) {
     return null;

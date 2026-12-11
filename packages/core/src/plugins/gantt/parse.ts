@@ -69,21 +69,27 @@ export { parseDate };
 
 /** a length: `3h`, `5d`, `2w` in ms, or `3mo`, `2q`, `1y` in calendar months; null when not one */
 export function parseSpan(raw: string): { ms: number } | { months: number } | null {
-  const m = raw.trim().match(/^(\d+(?:\.\d+)?)\s*(h|d|w|mo|q|y)$/i);
-  if (!m) {
+  const match = raw.trim().match(/^(\d+(?:\.\d+)?)\s*(h|d|w|mo|q|y)$/i);
+  if (!match) {
     return null;
   }
-  const unit = m[2].toLowerCase();
+  const unit = match[2].toLowerCase();
   const ms = { h: 3_600_000, d: DAY, w: 7 * DAY }[unit];
-  return ms ? { ms: +m[1] * ms } : { months: +m[1] * { mo: 1, q: 3, y: 12 }[unit]! };
+  return ms ? { ms: +match[1] * ms } : { months: +match[1] * { mo: 1, q: 3, y: 12 }[unit]! };
 }
 
 /** `start` plus `months` calendar months; a fraction adds days */
 function addMonths(start: number, months: number): number {
-  const d = new Date(start);
+  const date = new Date(start);
   const whole = Math.floor(months);
-  const t = utcDate(d.getUTCFullYear(), d.getUTCMonth() + whole, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
-  return t + (months - whole) * 30.44 * DAY;
+  const time = utcDate(
+    date.getUTCFullYear(),
+    date.getUTCMonth() + whole,
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+  );
+  return time + (months - whole) * 30.44 * DAY;
 }
 
 interface Spec {
@@ -150,17 +156,17 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     if (!line || isComment(line)) {
       return;
     }
-    const sec = line.match(SECTION_RE);
-    if (sec) {
-      const name = (sec[1] ?? sec[2]).trim();
-      const pm = name.match(/^(.*?)\s*\[([^\]]*)\]$/);
-      sections.push(pm ? pm[1] : name);
-      sectionTones.push(pm ? parseProps(pm[2]).color : undefined);
+    const sectionMatch = line.match(SECTION_RE);
+    if (sectionMatch) {
+      const name = (sectionMatch[1] ?? sectionMatch[2]).trim();
+      const propsMatch = name.match(/^(.*?)\s*\[([^\]]*)\]$/);
+      sections.push(propsMatch ? propsMatch[1] : name);
+      sectionTones.push(propsMatch ? parseProps(propsMatch[2]).color : undefined);
       sectionLines.push(i);
       return;
     }
     if (LINK_RE.test(line)) {
-      const hops = line.split('->').map((x) => x.trim().split(/\s+/));
+      const hops = line.split('->').map((hop) => hop.trim().split(/\s+/));
       for (let k = 1; k < hops.length; k++) {
         for (const from of hops[k - 1]) {
           for (const to of hops[k]) {
@@ -171,16 +177,16 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
       return;
     }
     const [core, tail] = splitTrailingProps(line);
-    const m = core.match(TASK_RE);
-    if (!m) {
+    const match = core.match(TASK_RE);
+    if (!match) {
       return warn(i, `gantt: cannot read "${line}" (expected "id: 5d from 2025-01-06", "a -> b" or "--- Section ---")`);
     }
-    const [, id, label, rawProps, rest] = m;
-    if (tasks.some((t) => t.id === id)) {
+    const [, id, label, rawProps, rest] = match;
+    if (tasks.some((task) => task.id === id)) {
       warn(i, `gantt: task "${id}" is defined twice`);
     }
-    const p = { ...parseProps(rawProps), ...tail };
-    const milestone = p.milestone === 'true';
+    const taskProps = { ...parseProps(rawProps), ...tail };
+    const milestone = taskProps.milestone === 'true';
     const spec: Spec = { line: i, date: NaN, after: [], span: null, endDate: NaN };
     const { start: first, length: second } = splitSchedule(rest);
     if (/^after\s/i.test(first)) {
@@ -210,24 +216,27 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     } else if (!milestone && first) {
       warn(i, `gantt: task "${id}" needs a length, e.g. "${formatSchedule(first, '3d')}"`);
     }
-    const progress = p.progress === undefined ? NaN : parseFloat(p.progress) / (p.progress.endsWith('%') ? 100 : 1);
-    if (p.progress !== undefined && !(progress >= 0 && progress <= 1)) {
-      warn(i, `gantt: progress "${p.progress}" must be 0% to 100%`);
+    const progress =
+      taskProps.progress === undefined
+        ? NaN
+        : parseFloat(taskProps.progress) / (taskProps.progress.endsWith('%') ? 100 : 1);
+    if (taskProps.progress !== undefined && !(progress >= 0 && progress <= 1)) {
+      warn(i, `gantt: progress "${taskProps.progress}" must be 0% to 100%`);
     }
     tasks.push({
       id,
       label: label === undefined ? id : unescape(label),
-      tone: p.color,
+      tone: taskProps.color,
       progress: Math.min(1, Math.max(0, progress)),
-      owner: p.owner,
-      done: p.done === 'true',
-      active: p.active === 'true',
-      crit: p.crit === 'true',
+      owner: taskProps.owner,
+      done: taskProps.done === 'true',
+      active: taskProps.active === 'true',
+      crit: taskProps.crit === 'true',
       milestone,
       start: NaN,
       end: NaN,
       after: spec.after,
-      noArrows: p.arrows === 'hide',
+      noArrows: taskProps.arrows === 'hide',
       span: spec.span && 'months' in spec.span ? second.replace(/\s+/g, '') : undefined,
       line: i,
       schedule: { start: first, length: second },
@@ -237,48 +246,48 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
   });
 
   // resolve starts: `after` chains may point down the list, so walk them
-  const byId = new Map(tasks.map((t, i) => [t.id, i]));
-  const state: number[] = tasks.map(() => 0); // 0 new, 1 visiting, 2 done
-  const known = specs.map((s) => s.date).filter((x) => !Number.isNaN(x));
+  const byId = new Map(tasks.map((task, index) => [task.id, index]));
+  const state = tasks.map(() => 0); // 0 new, 1 visiting, 2 done
+  const known = specs.map((spec) => spec.date).filter((date) => !Number.isNaN(date));
   const fallback = known.length ? known.reduce((a, b) => Math.min(a, b)) : Date.UTC(2025, 0, 1);
   // what a task waits for: its `after` ids, or the task above when it has no date
   const depsOf = (i: number): (string | number)[] => {
-    const s = specs[i];
-    if (s.after.length) {
-      return s.after;
+    const spec = specs[i];
+    if (spec.after.length) {
+      return spec.after;
     }
-    return Number.isNaN(s.date) && i > 0 ? [i - 1] : [];
+    return Number.isNaN(spec.date) && i > 0 ? [i - 1] : [];
   };
   const finish = (i: number, ends: number[]): number => {
-    const t = tasks[i];
-    const s = specs[i];
-    let start = s.date;
-    if (s.after.length) {
+    const task = tasks[i];
+    const spec = specs[i];
+    let start = spec.date;
+    if (spec.after.length) {
       start = ends.length ? ends.reduce((a, b) => Math.max(a, b)) : fallback;
     } else if (Number.isNaN(start)) {
       if (i > 0) {
         start = ends[0];
       } else {
-        warn(s.line, `gantt: the first task needs a start date`);
+        warn(spec.line, `gantt: the first task needs a start date`);
         start = fallback;
       }
     }
-    t.start = start;
-    t.end = t.milestone
+    task.start = start;
+    task.end = task.milestone
       ? start
-      : s.span && 'ms' in s.span
-        ? start + s.span.ms
-        : s.span
-          ? addMonths(start, s.span.months)
-          : !Number.isNaN(s.endDate)
-            ? Math.max(start, s.endDate)
+      : spec.span && 'ms' in spec.span
+        ? start + spec.span.ms
+        : spec.span
+          ? addMonths(start, spec.span.months)
+          : !Number.isNaN(spec.endDate)
+            ? Math.max(start, spec.endDate)
             : start + DAY;
-    if (!(Math.abs(t.end) <= MAX_TIME)) {
-      warn(s.line, `gantt: task "${t.id}" ends past the last date a chart can show`);
-      t.end = start;
+    if (!(Math.abs(task.end) <= MAX_TIME)) {
+      warn(spec.line, `gantt: task "${task.id}" ends past the last date a chart can show`);
+      task.end = start;
     }
     state[i] = 2;
-    return t.end;
+    return task.end;
   };
   // an explicit stack, not recursion: a long `after` chain must not overflow
   interface Frame {
@@ -294,17 +303,17 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     state[root] = 1;
     const stack: Frame[] = [{ i: root, deps: depsOf(root), k: 0, ends: [] }];
     while (stack.length) {
-      const fr = stack[stack.length - 1];
-      if (fr.k < fr.deps.length) {
-        const d = fr.deps[fr.k++];
-        const j = typeof d === 'number' ? d : byId.get(d);
+      const frame = stack[stack.length - 1];
+      if (frame.k < frame.deps.length) {
+        const dep = frame.deps[frame.k++];
+        const j = typeof dep === 'number' ? dep : byId.get(dep);
         if (j === undefined) {
-          warn(specs[fr.i].line, `gantt: "after ${d}": no task "${d}"`);
+          warn(specs[frame.i].line, `gantt: "after ${dep}": no task "${dep}"`);
         } else if (state[j] === 2) {
-          fr.ends.push(tasks[j].end);
+          frame.ends.push(tasks[j].end);
         } else if (state[j] === 1) {
           warn(specs[j].line, `gantt: "${tasks[j].id}" depends on itself through "after"`);
-          fr.ends.push(fallback);
+          frame.ends.push(fallback);
         } else {
           state[j] = 1;
           stack.push({ i: j, deps: depsOf(j), k: 0, ends: [] });
@@ -312,25 +321,25 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
         continue;
       }
       stack.pop();
-      const end = finish(fr.i, fr.ends);
+      const end = finish(frame.i, frame.ends);
       if (stack.length) {
         stack[stack.length - 1].ends.push(end);
       }
     }
   };
   tasks.forEach((_, i) => resolve(i));
-  links.forEach((l) => {
-    for (const id of [l.from, l.to]) {
+  links.forEach((link) => {
+    for (const id of [link.from, link.to]) {
       if (!byId.has(id)) {
-        warn(l.line, `gantt: "${l.from} -> ${l.to}": no task "${id}"`);
+        warn(link.line, `gantt: "${link.from} -> ${link.to}": no task "${id}"`);
       }
     }
   });
   let min = tasks.length ? Infinity : 0;
   let max = tasks.length ? -Infinity : 0;
-  for (const t of tasks) {
-    min = Math.min(min, t.start);
-    max = Math.max(max, t.end);
+  for (const task of tasks) {
+    min = Math.min(min, task.start);
+    max = Math.max(max, task.end);
   }
   const today = todayOf(props.today);
   // the marker only shows inside the chart's dates: say so, or it seems to do nothing

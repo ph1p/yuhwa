@@ -47,69 +47,75 @@ export const canvasKind: PanelKind<Canvas> = {
   },
   parse: parseCanvas,
   measure(cv, ctx) {
-    const g = geometry(cv, ctx);
-    return { w: g.w, h: g.h };
+    const geo = geometry(cv, ctx);
+    return { w: geo.w, h: geo.h };
   },
   render: renderCanvas,
   parts(cv) {
-    const keys = cv.blocks.map((b) => b.key);
-    return cv.blocks.flatMap((b): PanelPart[] => [
+    const keys = cv.blocks.map((block) => block.key);
+    return cv.blocks.flatMap((block): PanelPart[] => [
       {
-        id: b.key,
-        label: b.name,
+        id: block.key,
+        label: block.name,
         kind: 'block',
-        tone: b.tone,
+        tone: block.tone,
         fields: { hint: 'text' },
-        values: { hint: b.text ?? '' },
+        values: { hint: block.text ?? '' },
         actions: ['add'],
         adds: 'item',
       },
-      ...b.items.map((it, k): PanelPart => ({
-        id: it.id,
-        label: it.text,
+      ...block.items.map((item, index): PanelPart => ({
+        id: item.id,
+        label: item.text,
         kind: 'item',
-        tone: it.tone,
+        tone: item.tone,
         fields: { text: 'text', block: keys },
-        values: { text: it.text, block: b.key },
-        actions: [...moveActions(k, b.items.length), 'remove'],
+        values: { text: item.text, block: block.key },
+        actions: [...moveActions(index, block.items.length), 'remove'],
       })),
     ]);
   },
   editPart: editCanvas,
   handles(cv, box, ctx) {
-    const g = geometry(cv, ctx);
-    const notes = g.cells.flatMap((c) =>
-      c.notes.map((n): PanelHandle => ({
-        part: n.item.id,
-        x: box.x + c.x + n.x + n.w / 2,
-        y: box.y + c.y + n.y + n.h / 2,
-        title: `move ${n.item.text}`,
-        editPosition(body, o) {
-          const to = dropAt(g, c.x + n.x + n.w / 2 + o.x, c.y + n.y + n.h / 2 + o.y, n.item);
+    const geo = geometry(cv, ctx);
+    const notes = geo.cells.flatMap((cell) =>
+      cell.notes.map((note): PanelHandle => ({
+        part: note.item.id,
+        x: box.x + cell.x + note.x + note.w / 2,
+        y: box.y + cell.y + note.y + note.h / 2,
+        title: `move ${note.item.text}`,
+        editPosition(body, offset) {
+          const to = dropAt(
+            geo,
+            cell.x + note.x + note.w / 2 + offset.x,
+            cell.y + note.y + note.h / 2 + offset.y,
+            note.item,
+          );
           if (!to) {
             return null;
           }
-          if (to.block !== n.item.block) {
+          if (to.block !== note.item.block) {
             // a block not written yet gets its header line
             return (
-              editCanvas(body, { op: 'set', id: n.item.id, key: 'block', value: to.block }, cv, to.index)?.body ?? null
+              editCanvas(body, { op: 'set', id: note.item.id, key: 'block', value: to.block }, cv, to.index)?.body ??
+              null
             );
           }
-          return moveItem(body, cv, n.item, to.index);
+          return moveItem(body, cv, note.item, to.index);
         },
       })),
     );
-    return [...notes, { part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'resize' }];
+    return [...notes, { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'resize' }];
   },
   text(cv, { ascii }) {
     const out: string[] = [];
-    for (const b of cv.blocks) {
-      if (!b.items.length && b.line === undefined) {
+    for (const block of cv.blocks) {
+      if (!block.items.length && block.line === undefined) {
         continue;
       }
-      out.push(`${b.name}${b.text ? `: ${b.text}` : ''}`);
-      for (const it of b.items) {
-        out.push(`  ${ascii ? '-' : '•'} ${it.text}`);
+      out.push(`${block.name}${block.text ? `: ${block.text}` : ''}`);
+      for (const item of block.items) {
+        out.push(`  ${ascii ? '-' : '•'} ${item.text}`);
       }
     }
     return out;

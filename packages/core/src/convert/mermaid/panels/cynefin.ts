@@ -19,33 +19,33 @@ export const cynefin: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const body: string[] = [];
   let domain = false;
-  readStatements(lines, ctx, state, (l) => {
-    const t = l.text.trim();
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(DOMAIN_RE))) {
-      body.push(m[1].toLowerCase());
+  readStatements(lines, ctx, state, (statement) => {
+    const text = statement.text.trim();
+    let match: RegExpMatchArray | null;
+    if ((match = text.match(DOMAIN_RE))) {
+      body.push(match[1].toLowerCase());
       domain = true;
       return true;
     }
-    if ((m = t.match(ARROW_RE))) {
-      const [, a, b, label] = m;
-      if (!DOMAIN_RE.test(a) || !DOMAIN_RE.test(b)) {
+    if ((match = text.match(ARROW_RE))) {
+      const [, from, to, label] = match;
+      if (!DOMAIN_RE.test(from) || !DOMAIN_RE.test(to)) {
         return false;
       }
-      if (a.toLowerCase() === b.toLowerCase()) {
-        ctx.warn(l.line, `the self-loop on ${a} was dropped`);
+      if (from.toLowerCase() === to.toLowerCase()) {
+        ctx.warn(statement.line, `the self-loop on ${from} was dropped`);
         return true;
       }
       const text = label?.trim() ? unquote(label.trim()) : '';
-      body.push(`${a.toLowerCase()} -> ${b.toLowerCase()}${text ? `: ${text}` : ''}`);
+      body.push(`${from.toLowerCase()} -> ${to.toLowerCase()}${text ? `: ${text}` : ''}`);
       return true;
     }
-    if ((m = t.match(ITEM_RE))) {
+    if ((match = text.match(ITEM_RE))) {
       if (!domain) {
-        ctx.warn(l.line, `"${m[1]}" comes before any domain and was dropped`);
+        ctx.warn(statement.line, `"${match[1]}" comes before any domain and was dropped`);
         return true;
       }
-      body.push(`  ${ODD_RE.test(m[1]) ? t : m[1]}`);
+      body.push(`  ${ODD_RE.test(match[1]) ? text : match[1]}`);
       return true;
     }
     return false;

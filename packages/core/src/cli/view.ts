@@ -21,7 +21,7 @@ export interface ViewerPageOptions {
 
 export function viewerPage(svg: string, opts: ViewerPageOptions = {}): string {
   const title = esc(opts.title ?? 'diagram');
-  const bg = opts.background && isSafeCss(opts.background) ? opts.background : '#ffffff';
+  const background = opts.background && isSafeCss(opts.background) ? opts.background : '#ffffff';
   const nonce = opts.nonce ? ` nonce="${esc(opts.nonce)}"` : '';
   return `<!doctype html>
 <html lang="en">
@@ -29,7 +29,7 @@ export function viewerPage(svg: string, opts: ViewerPageOptions = {}): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<style>html,body{margin:0;height:100%;background:${bg}}#diagram{height:100%;--yuhwa-zoom-bg:${bg}}</style>
+<style>html,body{margin:0;height:100%;background:${background}}#diagram{height:100%;--yuhwa-zoom-bg:${background}}</style>
 </head>
 <body>
 <div id="diagram" role="group" aria-label="${title}">

@@ -25,23 +25,23 @@ export interface Merged {
 }
 
 /** a CSS attribute-selector value: attribute values are already XML-escaped and never hold `"` */
-const sel = (v: string) => v.replace(/\\/g, '\\\\');
+const cssValue = (value: string) => value.replace(/\\/g, '\\\\');
 
 /** Merges a light and a dark drawing of the same diagram, drawn with the same `idPrefix`. */
 export function mergeSchemes(light: string, dark: string, id: string): Merged {
   // the layout is measured with the light theme's font, so the light font-family stays
-  const shape = (s: string) =>
-    s.replace(COLOR_ATTR_RE, ' $1=""').replace(STYLE_RE, '<style></style>').replace(FONT_RE, ' font-family=""');
+  const shape = (drawing: string) =>
+    drawing.replace(COLOR_ATTR_RE, ' $1=""').replace(STYLE_RE, '<style></style>').replace(FONT_RE, ' font-family=""');
   if (shape(light) !== shape(dark)) {
     return { svg: light, ok: false };
   }
-  const pairs = [...dark.matchAll(COLOR_ATTR_RE)].map((m) => m[2]);
+  const pairs = [...dark.matchAll(COLOR_ATTR_RE)].map((match) => match[2]);
 
   // light value per attribute → the dark values it takes
   const targets = new Map<string, Set<string>>();
   let i = 0;
-  for (const m of light.matchAll(COLOR_ATTR_RE)) {
-    const key = `${m[1]}|${m[2]}`;
+  for (const match of light.matchAll(COLOR_ATTR_RE)) {
+    const key = `${match[1]}|${match[2]}`;
     let set = targets.get(key);
     if (!set) {
       targets.set(key, (set = new Set()));
@@ -57,7 +57,7 @@ export function mergeSchemes(light: string, dark: string, id: string): Merged {
     if (set.size === 1) {
       const to = [...set][0];
       if (to !== value) {
-        rules.push(`${scope} [${attr}="${sel(value)}"]{${attr}:${to}}`);
+        rules.push(`${scope} [${attr}="${cssValue(value)}"]{${attr}:${to}}`);
       }
     }
   }
@@ -70,19 +70,19 @@ export function mergeSchemes(light: string, dark: string, id: string): Merged {
       return all;
     }
     const key = `${attr}|${to}`;
-    let n = marks.get(key);
-    if (n === undefined) {
-      marks.set(key, (n = marks.size));
-      rules.push(`${scope} [data-yw-${attr}="${n}"]{${attr}:${to}}`);
+    let mark = marks.get(key);
+    if (mark === undefined) {
+      marks.set(key, (mark = marks.size));
+      rules.push(`${scope} [data-yw-${attr}="${mark}"]{${attr}:${to}}`);
     }
-    return `${all} data-yw-${attr}="${n}"`;
+    return `${all} data-yw-${attr}="${mark}"`;
   });
 
   // `<style>` blocks the plugins write (animations, fonts): their dark text joins the media block
-  const lightStyles = [...light.matchAll(STYLE_RE)].map((m) => m[1]);
-  const darkStyles = [...dark.matchAll(STYLE_RE)].map((m) => m[1]);
-  darkStyles.forEach((css, k) => {
-    if (css !== lightStyles[k]) {
+  const lightStyles = [...light.matchAll(STYLE_RE)].map((match) => match[1]);
+  const darkStyles = [...dark.matchAll(STYLE_RE)].map((match) => match[1]);
+  darkStyles.forEach((css, index) => {
+    if (css !== lightStyles[index]) {
       rules.push(css);
     }
   });

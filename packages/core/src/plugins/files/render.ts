@@ -1,5 +1,5 @@
 /** Files panel rows: their geometry and the SVG drawn for them. */
-import type { PanelCtx, Box, Theme } from '../../plugin.ts';
+import type { PanelCtx, Box } from '../../plugin.ts';
 import {
   isSafeCss,
   dashFor,
@@ -57,37 +57,38 @@ interface Row {
 
 export function entryParts(nodes: TreeEntry[]): string[] {
   const counts = new Map<string, number>();
-  for (const n of nodes) {
-    counts.set(bare(n.text), (counts.get(bare(n.text)) ?? 0) + 1);
+  for (const entry of nodes) {
+    counts.set(bare(entry.text), (counts.get(bare(entry.text)) ?? 0) + 1);
   }
-  return nodes.map((n, i) =>
-    /^[\w.-]+$/.test(bare(n.text)) && counts.get(bare(n.text)) === 1 && !/^n\d+$/.test(bare(n.text))
-      ? bare(n.text)
+  return nodes.map((entry, i) =>
+    /^[\w.-]+$/.test(bare(entry.text)) && counts.get(bare(entry.text)) === 1 && !/^n\d+$/.test(bare(entry.text))
+      ? bare(entry.text)
       : `n${i + 1}`,
   );
 }
 
-const num = (v: string | undefined) => (v !== undefined && /^\d+(\.\d+)?$/.test(v) ? Number(v) : undefined);
-const on = (v: string | undefined) => v !== undefined && v !== 'false';
-const colorProp = (v: string | undefined) => (v && isSafeCss(v) ? v : undefined);
+const num = (value: string | undefined) =>
+  value !== undefined && /^\d+(\.\d+)?$/.test(value) ? Number(value) : undefined;
+const on = (value: string | undefined) => value !== undefined && value !== 'false';
+const colorProp = (value: string | undefined) => (value && isSafeCss(value) ? value : undefined);
 const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 /** the status a folder shows for the changes under it: one kind keeps its color, a mix reads as modified */
-function rollupOf(n: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> {
-  let set = memo.get(n);
+function rollupOf(entry: TreeEntry, memo: Map<TreeEntry, Set<Status>>): Set<Status> {
+  let set = memo.get(entry);
   if (set) {
     return set;
   }
   set = new Set();
-  for (const c of n.children) {
-    if (c.status && c.status !== 'ignored') {
-      set.add(c.status);
+  for (const child of entry.children) {
+    if (child.status && child.status !== 'ignored') {
+      set.add(child.status);
     }
-    for (const s of rollupOf(c, memo)) {
-      set.add(s);
+    for (const status of rollupOf(child, memo)) {
+      set.add(status);
     }
   }
-  memo.set(n, set);
+  memo.set(entry, set);
   return set;
 }
 
@@ -118,25 +119,25 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const indent = num(props.indent) ?? anchor + fs * 0.75;
   const all = walk(roots);
   const parts = entryParts(all);
-  const partOf = new Map(all.map((n, i) => [n, parts[i]]));
+  const partOf = new Map(all.map((entry, i) => [entry, parts[i]]));
   const memo = new Map<TreeEntry, Set<Status>>();
   const sizes = new Map<TreeEntry, number>();
-  const descendants = (n: TreeEntry): number => {
-    let c = sizes.get(n);
-    if (c === undefined) {
-      sizes.set(n, (c = n.children.reduce((s, k) => s + 1 + descendants(k), 0)));
+  const descendants = (entry: TreeEntry): number => {
+    let total = sizes.get(entry);
+    if (total === undefined) {
+      sizes.set(entry, (total = entry.children.reduce((sum, child) => sum + 1 + descendants(child), 0)));
     }
-    return c;
+    return total;
   };
   const smallFs = fs * 0.7;
-  const pillW = (t: string) => measure(t, smallFs, 600, theme.mono) + fs * 0.8;
+  const pillW = (text: string) => measure(text, smallFs, 600, theme.mono) + fs * 0.8;
 
   const ordered = (list: TreeEntry[]) => {
     if (sort === 'none') {
       return list;
     }
     // `...` stays at the end of its folder
-    const more = (n: TreeEntry) => Number(ELLIPSIS.test(n.text));
+    const more = (entry: TreeEntry) => Number(ELLIPSIS.test(entry.text));
     return [...list].sort(
       (a, b) =>
         more(a) - more(b) ||
@@ -145,89 +146,107 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
     );
   };
   // a folder with nothing to say of its own folds into its only child folder
-  const plain = (n: TreeEntry) =>
-    !n.note && !n.badge && !n.size && !n.status && !n.highlight && !n.dim && !n.icon && !n.tone && !n.collapsed;
+  const plain = (entry: TreeEntry) =>
+    !entry.note &&
+    !entry.badge &&
+    !entry.size &&
+    !entry.status &&
+    !entry.highlight &&
+    !entry.dim &&
+    !entry.icon &&
+    !entry.tone &&
+    !entry.collapsed;
 
   const rows: Row[] = [];
   const visit = (list: TreeEntry[], depth: number, parent?: Row) => {
     const sorted = ordered(list);
-    sorted.forEach((top, k) => {
-      let n = top;
-      const closedAt = (e: TreeEntry) => e.collapsed || (maxDepth !== undefined && depth + 1 >= maxDepth);
-      const chain = [bare(n.text)];
-      while (compact && n.children.length === 1 && isFolder(n) && isFolder(n.children[0]) && plain(n) && !closedAt(n)) {
-        n = n.children[0];
-        chain.push(bare(n.text));
+    sorted.forEach((top, index) => {
+      let entry = top;
+      const closedAt = (candidate: TreeEntry) =>
+        candidate.collapsed || (maxDepth !== undefined && depth + 1 >= maxDepth);
+      const chain = [bare(entry.text)];
+      while (
+        compact &&
+        entry.children.length === 1 &&
+        isFolder(entry) &&
+        isFolder(entry.children[0]) &&
+        plain(entry) &&
+        !closedAt(entry)
+      ) {
+        entry = entry.children[0];
+        chain.push(bare(entry.text));
       }
-      const folder = isFolder(n);
-      const more = !folder && ELLIPSIS.test(n.text);
-      const open = folder && !closedAt(n) && n.children.length > 0;
-      let label = more ? '…' : chain.length > 1 ? chain.join('/') + (n.text.endsWith('/') ? '/' : '') : n.text;
+      const folder = isFolder(entry);
+      const more = !folder && ELLIPSIS.test(entry.text);
+      const open = folder && !closedAt(entry) && entry.children.length > 0;
+      let label = more ? '…' : chain.length > 1 ? chain.join('/') + (entry.text.endsWith('/') ? '/' : '') : entry.text;
       if (props.slashes === 'false') {
         label = label.replace(/\/$/, '');
       } else if (props.slashes === 'true' && folder && !label.endsWith('/')) {
         label += '/';
       }
       const [auto, autoTone] = folder
-        ? [open ? 'folder-open' : 'folder', QUIET_FOLDERS.test(bare(n.text)) ? 'gray' : folderTone]
-        : fileIcon(n.text);
-      const iconName = n.icon ?? auto;
+        ? [open ? 'folder-open' : 'folder', QUIET_FOLDERS.test(bare(entry.text)) ? 'gray' : folderTone]
+        : fileIcon(entry.text);
+      const iconName = entry.icon ?? auto;
       const glyphName = TREE_ICONS.includes(iconName) ? iconName : undefined;
       const weight = folder ? 600 : 400;
       const shown = counts === 'all' || (counts === 'collapsed' && !open);
-      const count = folder && shown && n.children.length ? String(descendants(n)) : undefined;
-      const changes = folder && rollup && !n.status ? rollupOf(n, memo) : undefined;
-      const r: Row = {
-        node: n,
-        part: partOf.get(n)!,
+      const count = folder && shown && entry.children.length ? String(descendants(entry)) : undefined;
+      const changes = folder && rollup && !entry.status ? rollupOf(entry, memo) : undefined;
+      const row: Row = {
+        node: entry,
+        part: partOf.get(entry)!,
         depth,
         folder,
         open,
-        last: k === sorted.length - 1,
+        last: index === sorted.length - 1,
         parent,
         more,
         label,
         icon: glyphName ?? 'file',
-        iconTone: n.tone ?? (n.status ? STATUS_TONE[n.status] : undefined) ?? (n.icon ? undefined : autoTone),
-        iconText: glyphName ? undefined : n.icon,
+        iconTone:
+          entry.tone ?? (entry.status ? STATUS_TONE[entry.status] : undefined) ?? (entry.icon ? undefined : autoTone),
+        iconText: glyphName ? undefined : entry.icon,
         textW: segsW(parseInline(label), fs, theme.mono, measure, weight),
-        badgeW: n.badge ? measure(n.badge, fs * 0.72, 600, theme.mono) + fs * 0.9 : 0,
+        badgeW: entry.badge ? measure(entry.badge, fs * 0.72, 600, theme.mono) + fs * 0.9 : 0,
         count,
         countW: count ? pillW(count) : 0,
         rollup: changes?.size ? (changes.size === 1 ? [...changes][0] : 'modified') : undefined,
-        sizeW: n.size ? measure(n.size, fs * 0.82, 400, theme.mono) : 0,
+        sizeW: entry.size ? measure(entry.size, fs * 0.82, 400, theme.mono) : 0,
         y: rows.length * rowH,
         x: depth * indent,
       };
-      rows.push(r);
+      rows.push(row);
       if (open) {
-        visit(n.children, depth + 1, r);
+        visit(entry.children, depth + 1, row);
       }
     });
   };
   visit(roots, 0);
 
-  const textX = (r: Row) => (r.more ? r.x + chevW : r.x + chevW + iconW + gap);
-  const badgeX = (r: Row) => textX(r) + r.textW + fs * 0.5;
-  const countX = (r: Row) => (r.badgeW ? badgeX(r) + r.badgeW : textX(r) + r.textW) + fs * 0.45;
-  const nameEnd = (r: Row) => (r.countW ? countX(r) + r.countW : r.badgeW ? badgeX(r) + r.badgeW : textX(r) + r.textW);
+  const textX = (row: Row) => (row.more ? row.x + chevW : row.x + chevW + iconW + gap);
+  const badgeX = (row: Row) => textX(row) + row.textW + fs * 0.5;
+  const countX = (row: Row) => (row.badgeW ? badgeX(row) + row.badgeW : textX(row) + row.textW) + fs * 0.45;
+  const nameEnd = (row: Row) =>
+    row.countW ? countX(row) + row.countW : row.badgeW ? badgeX(row) + row.badgeW : textX(row) + row.textW;
   const inline = props.notes === 'inline';
   const noteFs = fs * 0.88;
   let widest = 0;
-  for (const r of rows) {
-    widest = Math.max(widest, nameEnd(r));
+  for (const row of rows) {
+    widest = Math.max(widest, nameEnd(row));
   }
   const noteCol = widest + fs * 1.6;
-  const noteX = (r: Row) => (inline ? nameEnd(r) + fs * 0.9 : noteCol);
-  const noteW = (r: Row) => (r.node.note ? segsW(parseInline(r.node.note), noteFs, theme.mono, measure, 400) : 0);
-  const mark = (r: Row) =>
-    marks !== 'none' && ((r.node.status && STATUS_MARK[r.node.status] !== '') || r.rollup !== undefined);
+  const noteX = (row: Row) => (inline ? nameEnd(row) + fs * 0.9 : noteCol);
+  const noteW = (row: Row) => (row.node.note ? segsW(parseInline(row.node.note), noteFs, theme.mono, measure, 400) : 0);
+  const mark = (row: Row) =>
+    marks !== 'none' && ((row.node.status && STATUS_MARK[row.node.status] !== '') || row.rollup !== undefined);
   const anyMark = rows.some(mark);
   let contentW = fs * 4;
-  for (const r of rows) {
-    contentW = Math.max(contentW, r.node.note ? noteX(r) + noteW(r) : nameEnd(r));
+  for (const row of rows) {
+    contentW = Math.max(contentW, row.node.note ? noteX(row) + noteW(row) : nameEnd(row));
   }
-  const sizeW = Math.max(0, ...rows.map((r) => r.sizeW));
+  const sizeW = Math.max(0, ...rows.map((row) => row.sizeW));
   const sizeRight = sizeW ? contentW + fs * 1.4 + sizeW : contentW;
   const markX = sizeRight + fs * 1.2;
   return {
@@ -253,9 +272,9 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   };
 });
 
-const dash = (s: string | undefined) => {
-  const d = dashFor(s, 1);
-  return d ? ` stroke-dasharray="${d}"${s === 'dotted' ? ' stroke-linecap="round"' : ''}` : '';
+const dash = (style: string | undefined) => {
+  const dasharray = dashFor(style, 1);
+  return dasharray ? ` stroke-dasharray="${dasharray}"${style === 'dotted' ? ' stroke-linecap="round"' : ''}` : '';
 };
 
 /** the panel's size */
@@ -263,167 +282,172 @@ export function measureFiles(roots: TreeEntry[], ctx: PanelCtx): { w: number; h:
   if (!roots.length) {
     return { w: 0, h: 0 };
   }
-  const g = geometry(roots, ctx);
-  return { w: g.w, h: g.h };
+  const layout = geometry(roots, ctx);
+  return { w: layout.w, h: layout.h };
 }
 
 export function renderFiles(roots: TreeEntry[], box: Box, ctx: PanelCtx): string {
   if (!roots.length) {
     return '';
   }
-  const T: Theme = ctx.theme;
-  const g = geometry(roots, ctx);
+  const theme = ctx.theme;
+  const layout = geometry(roots, ctx);
   const { props } = ctx;
-  const X = (v: number) => box.x + v;
-  const Y = (v: number) => box.y + v;
+  const X = (value: number) => box.x + value;
+  const Y = (value: number) => box.y + value;
   const bands: string[] = [];
   const guides: string[] = [];
   const out: string[] = [];
   const lines = pick(props.lines, LINES, LINES[0]);
-  const ink = (c: string | undefined, fallback: string) => inkColor(c, T, fallback);
-  const guide = ink(colorProp(props['line-color']), T.edge.stroke);
+  const ink = (color: string | undefined, fallback: string) => inkColor(color, theme, fallback);
+  const guide = ink(colorProp(props['line-color']), theme.edge.stroke);
   const highlightTone = colorProp(props['highlight-color']);
   const badgeTone = colorProp(props['badge-color']) ?? 'blue';
-  const noteInk = ink(colorProp(props['note-color']), T.node.sub);
-  const strikeInk = ink(colorProp(props['strike-color']), T.node.sub);
-  const strikeW = num(props['strike-width']) ?? Math.max(1.25, g.fs * 0.11);
+  const noteInk = ink(colorProp(props['note-color']), theme.node.sub);
+  const strikeInk = ink(colorProp(props['strike-color']), theme.node.sub);
+  const strikeW = num(props['strike-width']) ?? Math.max(1.25, layout.fs * 0.11);
   // hairline guides unless the panel sets edge-width
   const guideW = edgeWidthOf(props) ?? 1;
   const guideStyle = `fill="none" stroke="${guide}" stroke-width="${f(guideW)}" stroke-opacity="0.55"${dash(lines)}${lines === 'rounded' ? ' stroke-linejoin="round"' : ''}`;
-  const bandR = Math.min(num(props.radius) ?? T.radius, (g.rowH - 2) / 2);
+  const bandR = Math.min(num(props.radius) ?? theme.radius, (layout.rowH - 2) / 2);
   // a panel made wider (`width`, or a long title) stretches the bands and keeps
   // the size and status columns on its right edge
-  const extra = Math.max(0, box.w - g.w);
-  const sizeRight = g.sizeRight + extra;
-  const markX = g.markX + extra;
-  const bandX = f(X(-g.fs * 0.35));
-  const bandW = f(g.w + extra + g.fs * 0.7);
+  const extra = Math.max(0, box.w - layout.w);
+  const sizeRight = layout.sizeRight + extra;
+  const markX = layout.markX + extra;
+  const bandX = f(X(-layout.fs * 0.35));
+  const bandW = f(layout.w + extra + layout.fs * 0.7);
 
-  g.rows.forEach((r, k) => {
-    const n = r.node;
-    const cy = r.y + g.rowH / 2;
-    const row: string[] = [];
-    if (n.highlight) {
-      const tone = n.tone ?? highlightTone;
-      const tc = tone ? T.tone(tone) : undefined;
+  layout.rows.forEach((row, index) => {
+    const entry = row.node;
+    const cy = row.y + layout.rowH / 2;
+    const parts: string[] = [];
+    if (entry.highlight) {
+      const tone = entry.tone ?? highlightTone;
+      const toneColors = tone ? theme.tone(tone) : undefined;
       bands.push(
-        `<rect x="${bandX}" y="${f(Y(r.y + 1))}" width="${bandW}" height="${f(g.rowH - 2)}" rx="${f(props.radius ? bandR : Math.min(T.radius, g.rowH / 3))}" fill="${tc?.fill ?? T.accent}"${tc ? '' : ' fill-opacity="0.14"'}/>`,
+        `<rect x="${bandX}" y="${f(Y(row.y + 1))}" width="${bandW}" height="${f(layout.rowH - 2)}" rx="${f(props.radius ? bandR : Math.min(theme.radius, layout.rowH / 3))}" fill="${toneColors?.fill ?? theme.accent}"${toneColors ? '' : ' fill-opacity="0.14"'}/>`,
       );
-    } else if (props.rows === 'striped' && k % 2 === 1) {
+    } else if (props.rows === 'striped' && index % 2 === 1) {
       bands.push(
-        `<rect x="${bandX}" y="${f(Y(r.y))}" width="${bandW}" height="${f(g.rowH)}" fill="${T.node.text}" fill-opacity="0.045"/>`,
+        `<rect x="${bandX}" y="${f(Y(row.y))}" width="${bandW}" height="${f(layout.rowH)}" fill="${theme.node.text}" fill-opacity="0.045"/>`,
       );
     }
 
     // the guide: down from the parent's icon to the last child, then across to each row
-    if (lines !== 'none' && r.parent) {
-      const px = r.parent.x + g.anchor;
-      const tick = Math.max(px, r.x - g.fs * 0.2);
-      if (r.last) {
-        const top = r.parent.y + g.rowH / 2 + (g.iconW ? g.iconW / 2 + g.fs * 0.1 : g.fs * 0.5);
+    if (lines !== 'none' && row.parent) {
+      const parentX = row.parent.x + layout.anchor;
+      const tick = Math.max(parentX, row.x - layout.fs * 0.2);
+      if (row.last) {
+        const top =
+          row.parent.y + layout.rowH / 2 + (layout.iconW ? layout.iconW / 2 + layout.fs * 0.1 : layout.fs * 0.5);
         // rounded: the elbow turns on a quarter curve instead of a corner
-        const rr = lines === 'rounded' ? Math.min(g.fs * 0.45, tick - px, cy - top) : 0;
+        const elbow = lines === 'rounded' ? Math.min(layout.fs * 0.45, tick - parentX, cy - top) : 0;
         guides.push(
-          rr > 0
-            ? `<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy - rr))}Q${f(X(px))},${f(Y(cy))} ${f(X(px + rr))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`
-            : `<path d="M${f(X(px))},${f(Y(top))}V${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`,
+          elbow > 0
+            ? `<path d="M${f(X(parentX))},${f(Y(top))}V${f(Y(cy - elbow))}Q${f(X(parentX))},${f(Y(cy))} ${f(X(parentX + elbow))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`
+            : `<path d="M${f(X(parentX))},${f(Y(top))}V${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`,
         );
       } else {
-        guides.push(`<path d="M${f(X(px))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
+        guides.push(`<path d="M${f(X(parentX))},${f(Y(cy))}H${f(X(tick))}" ${guideStyle}/>`);
       }
     }
 
-    if (g.chevW && r.folder) {
-      const cx = X(r.x + g.chevW * 0.45);
-      const s = g.fs * 0.22;
-      const d = r.open
-        ? `M${f(cx - s)},${f(Y(cy) - s / 2)}L${f(cx)},${f(Y(cy) + s / 2)}L${f(cx + s)},${f(Y(cy) - s / 2)}`
-        : `M${f(cx - s / 2)},${f(Y(cy) - s)}L${f(cx + s / 2)},${f(Y(cy))}L${f(cx - s / 2)},${f(Y(cy) + s)}`;
-      row.push(
-        `<path d="${d}" fill="none" stroke="${T.node.sub}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+    if (layout.chevW && row.folder) {
+      const cx = X(row.x + layout.chevW * 0.45);
+      const size = layout.fs * 0.22;
+      const path = row.open
+        ? `M${f(cx - size)},${f(Y(cy) - size / 2)}L${f(cx)},${f(Y(cy) + size / 2)}L${f(cx + size)},${f(Y(cy) - size / 2)}`
+        : `M${f(cx - size / 2)},${f(Y(cy) - size)}L${f(cx + size / 2)},${f(Y(cy))}L${f(cx - size / 2)},${f(Y(cy) + size)}`;
+      parts.push(
+        `<path d="${path}" fill="none" stroke="${theme.node.sub}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`,
       );
     }
 
-    if (g.iconW && !r.more) {
-      const ix = X(r.x + g.chevW);
-      const iy = Y(cy - g.iconW / 2);
-      if (r.iconText || g.icons === 'emoji') {
-        row.push(
-          `<text x="${f(ix + g.iconW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.95)}">${esc(r.iconText ?? EMOJI[r.icon] ?? '📄')}</text>`,
+    if (layout.iconW && !row.more) {
+      const iconX = X(row.x + layout.chevW);
+      const iconY = Y(cy - layout.iconW / 2);
+      if (row.iconText || layout.icons === 'emoji') {
+        parts.push(
+          `<text x="${f(iconX + layout.iconW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(layout.fs * 0.95)}">${esc(row.iconText ?? EMOJI[row.icon] ?? '📄')}</text>`,
         );
       } else {
-        const mono = g.icons === 'mono';
-        const tc = !mono && r.iconTone ? T.tone(r.iconTone) : undefined;
-        const stroke = mono || !r.iconTone ? T.node.sub : ink(r.iconTone, T.node.sub);
-        const fill = tc?.fill ?? T.node.fill;
-        row.push(
-          `<g transform="translate(${f(ix)},${f(iy)}) scale(${f(g.iconW / 16)})" stroke-width="1.3" stroke-linejoin="round">${glyph(r.icon, fill, stroke)}</g>`,
+        const mono = layout.icons === 'mono';
+        const toneColors = !mono && row.iconTone ? theme.tone(row.iconTone) : undefined;
+        const stroke = mono || !row.iconTone ? theme.node.sub : ink(row.iconTone, theme.node.sub);
+        const fill = toneColors?.fill ?? theme.node.fill;
+        parts.push(
+          `<g transform="translate(${f(iconX)},${f(iconY)}) scale(${f(layout.iconW / 16)})" stroke-width="1.3" stroke-linejoin="round">${glyph(row.icon, fill, stroke)}</g>`,
         );
       }
     }
 
     // a drawn strike under the glyphs in the muted ink: text-decoration is as
     // heavy as the letters, takes their color and swallows hyphens
-    if (n.status === 'deleted') {
-      const sx = X(g.textX(r));
-      row.push(
-        `<line x1="${f(sx - g.fs * 0.15)}" y1="${f(Y(cy))}" x2="${f(sx + r.textW + g.fs * 0.15)}" y2="${f(Y(cy))}" stroke="${strikeInk}" stroke-width="${f(strikeW)}" stroke-linecap="round"/>`,
+    if (entry.status === 'deleted') {
+      const strikeX = X(layout.textX(row));
+      parts.push(
+        `<line x1="${f(strikeX - layout.fs * 0.15)}" y1="${f(Y(cy))}" x2="${f(strikeX + row.textW + layout.fs * 0.15)}" y2="${f(Y(cy))}" stroke="${strikeInk}" stroke-width="${f(strikeW)}" stroke-linecap="round"/>`,
       );
     }
-    const statusInk = n.status ? ink(STATUS_TONE[n.status], T.node.text) : undefined;
-    const text = r.more ? T.node.sub : n.tone ? ink(n.tone, T.node.text) : (statusInk ?? T.node.text);
+    const statusInk = entry.status ? ink(STATUS_TONE[entry.status], theme.node.text) : undefined;
+    const text = row.more
+      ? theme.node.sub
+      : entry.tone
+        ? ink(entry.tone, theme.node.text)
+        : (statusInk ?? theme.node.text);
     const attrs = [
-      n.status === 'deleted' ? ' opacity="0.8"' : '',
-      n.status === 'ignored' ? ' opacity="0.55"' : '',
-      r.folder ? ' font-weight="600"' : '',
+      entry.status === 'deleted' ? ' opacity="0.8"' : '',
+      entry.status === 'ignored' ? ' opacity="0.55"' : '',
+      row.folder ? ' font-weight="600"' : '',
     ].join('');
-    row.push(
-      `<text x="${f(X(g.textX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.fs)}"${attrs} xml:space="preserve">${tspans(parseInline(r.label), nodeInk(T, text, text), T)}</text>`,
+    parts.push(
+      `<text x="${f(X(layout.textX(row)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(layout.fs)}"${attrs} xml:space="preserve">${tspans(parseInline(row.label), nodeInk(theme, text, text), theme)}</text>`,
     );
 
-    if (n.badge) {
-      const tc = T.tone(n.tone ?? badgeTone);
-      const bx = X(g.badgeX(r));
-      const bh = g.fs * 1.15;
-      row.push(
-        `<rect x="${f(bx)}" y="${f(Y(cy) - bh / 2)}" width="${f(r.badgeW)}" height="${f(bh)}" rx="${f(bh / 2)}" fill="${tc?.fill ?? T.node.fill}" stroke="${tc?.stroke ?? T.node.stroke}"/>` +
-          `<text x="${f(bx + r.badgeW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.72)}" font-weight="600" fill="${tc?.text ?? T.node.text}">${esc(n.badge)}</text>`,
+    if (entry.badge) {
+      const toneColors = theme.tone(entry.tone ?? badgeTone);
+      const badgeLeft = X(layout.badgeX(row));
+      const badgeHeight = layout.fs * 1.15;
+      parts.push(
+        `<rect x="${f(badgeLeft)}" y="${f(Y(cy) - badgeHeight / 2)}" width="${f(row.badgeW)}" height="${f(badgeHeight)}" rx="${f(badgeHeight / 2)}" fill="${toneColors?.fill ?? theme.node.fill}" stroke="${toneColors?.stroke ?? theme.node.stroke}"/>` +
+          `<text x="${f(badgeLeft + row.badgeW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(layout.fs * 0.72)}" font-weight="600" fill="${toneColors?.text ?? theme.node.text}">${esc(entry.badge)}</text>`,
       );
     }
 
-    if (r.count) {
-      const cx = X(g.countX(r));
-      const ch = g.fs * 1.05;
-      row.push(
-        `<rect x="${f(cx)}" y="${f(Y(cy) - ch / 2)}" width="${f(r.countW)}" height="${f(ch)}" rx="${f(ch / 2)}" fill="${T.node.sub}" fill-opacity="0.12"/>` +
-          `<text x="${f(cx + r.countW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.smallFs)}" font-weight="600" fill="${T.node.sub}">${r.count}</text>`,
+    if (row.count) {
+      const cx = X(layout.countX(row));
+      const pillHeight = layout.fs * 1.05;
+      parts.push(
+        `<rect x="${f(cx)}" y="${f(Y(cy) - pillHeight / 2)}" width="${f(row.countW)}" height="${f(pillHeight)}" rx="${f(pillHeight / 2)}" fill="${theme.node.sub}" fill-opacity="0.12"/>` +
+          `<text x="${f(cx + row.countW / 2)}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(layout.smallFs)}" font-weight="600" fill="${theme.node.sub}">${row.count}</text>`,
       );
     }
 
-    if (n.note) {
-      row.push(
-        `<text x="${f(X(g.noteX(r)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(g.noteFs)}" xml:space="preserve">${tspans(parseInline(n.note), { text: noteInk, sub: noteInk, stroke: noteInk }, T, true)}</text>`,
+    if (entry.note) {
+      parts.push(
+        `<text x="${f(X(layout.noteX(row)))}" y="${f(Y(cy))}" dominant-baseline="central" font-size="${f(layout.noteFs)}" xml:space="preserve">${tspans(parseInline(entry.note), { text: noteInk, sub: noteInk, stroke: noteInk }, theme, true)}</text>`,
       );
     }
 
-    if (n.size) {
-      row.push(
-        `<text x="${f(X(sizeRight))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="end" font-size="${f(g.fs * 0.82)}" fill="${T.node.sub}">${esc(n.size)}</text>`,
+    if (entry.size) {
+      parts.push(
+        `<text x="${f(X(sizeRight))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="end" font-size="${f(layout.fs * 0.82)}" fill="${theme.node.sub}">${esc(entry.size)}</text>`,
       );
     }
 
-    if (g.mark(r)) {
-      const status = n.status ?? r.rollup!;
-      const color = ink(STATUS_TONE[status], T.node.text);
-      if (g.marks === 'dot' || !n.status) {
-        row.push(`<circle cx="${f(X(markX))}" cy="${f(Y(cy))}" r="${f(g.fs * 0.22)}" fill="${color}"/>`);
+    if (layout.mark(row)) {
+      const status = entry.status ?? row.rollup!;
+      const color = ink(STATUS_TONE[status], theme.node.text);
+      if (layout.marks === 'dot' || !entry.status) {
+        parts.push(`<circle cx="${f(X(markX))}" cy="${f(Y(cy))}" r="${f(layout.fs * 0.22)}" fill="${color}"/>`);
       } else {
-        row.push(
-          `<text x="${f(X(markX))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(g.fs * 0.85)}" font-weight="700" fill="${color}">${STATUS_MARK[status]}</text>`,
+        parts.push(
+          `<text x="${f(X(markX))}" y="${f(Y(cy))}" dominant-baseline="central" text-anchor="middle" font-size="${f(layout.fs * 0.85)}" font-weight="700" fill="${color}">${STATUS_MARK[status]}</text>`,
         );
       }
     }
-    out.push(n.dim ? `<g opacity="0.45">${row.join('')}</g>` : row.join(''));
+    out.push(entry.dim ? `<g opacity="0.45">${parts.join('')}</g>` : parts.join(''));
   });
   return bands.join('') + guides.join('') + out.join('');
 }

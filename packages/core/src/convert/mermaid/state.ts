@@ -126,12 +126,12 @@ class StateDiagram {
     StateDiagram.prototype.readBareName,
   ];
 
-  private get current(): Box {
+  private get current() {
     return this.stack[this.stack.length - 1];
   }
 
   /** The node for a state name, created in the current box on first mention. */
-  private node(raw: string, kind: Kind = 'state'): SNode {
+  private node(raw: string, kind: Kind = 'state') {
     const id = toId(raw);
     const existing = this.nodes.get(id);
     if (existing) {
@@ -152,7 +152,7 @@ class StateDiagram {
   }
 
   /** `[*]` in the current box, as its start or end node */
-  private pseudo(isEnd: boolean): string {
+  private pseudo(isEnd: boolean) {
     const box = this.current;
     const key = isEnd ? 'end' : 'start';
     if (!box[key]) {
@@ -165,7 +165,7 @@ class StateDiagram {
   }
 
   /** an endpoint name: `[*]`, `X:::cls` or a plain state */
-  private endpoint(raw: string, isEnd: boolean): string {
+  private endpoint(raw: string, isEnd: boolean) {
     if (raw === '[*]') {
       return this.pseudo(isEnd);
     }
@@ -180,11 +180,11 @@ class StateDiagram {
     return target.id;
   }
 
-  private readSkipped(text: string): boolean {
+  private readSkipped(text: string) {
     return IGNORED_RE.test(text);
   }
 
-  private readTitle(text: string): boolean {
+  private readTitle(text: string) {
     const title = titleOf(text, false);
     if (title !== undefined) {
       this.title = title;
@@ -192,7 +192,7 @@ class StateDiagram {
     return title !== undefined;
   }
 
-  private readDirection(text: string, line: Line): boolean {
+  private readDirection(text: string, line: Line) {
     const match = text.match(DIRECTION_RE);
     if (!match) {
       return false;
@@ -205,7 +205,7 @@ class StateDiagram {
     return true;
   }
 
-  private readCompositeClose(text: string, line: Line): boolean {
+  private readCompositeClose(text: string, line: Line) {
     if (text !== '}') {
       return false;
     }
@@ -217,7 +217,7 @@ class StateDiagram {
     return true;
   }
 
-  private readConcurrency(text: string, line: Line): boolean {
+  private readConcurrency(text: string, line: Line) {
     if (text !== '--') {
       return false;
     }
@@ -225,7 +225,7 @@ class StateDiagram {
     return true;
   }
 
-  private readCompositeOpen(text: string): boolean {
+  private readCompositeOpen(text: string) {
     const match = text.match(COMPOSITE_RE);
     if (!match) {
       return false;
@@ -246,7 +246,7 @@ class StateDiagram {
   }
 
   /** `state x <<fork>>`, `<<join>>` or `<<choice>>` */
-  private readPseudoState(text: string): boolean {
+  private readPseudoState(text: string) {
     const match = text.match(PSEUDO_KIND_RE);
     if (match) {
       this.node(match[1], match[2] === 'choice' ? 'choice' : 'fork').label = '';
@@ -254,7 +254,7 @@ class StateDiagram {
     return !!match;
   }
 
-  private readStateAlias(text: string): boolean {
+  private readStateAlias(text: string) {
     const match = text.match(STATE_ALIAS_RE);
     if (match) {
       this.node(match[2]).label = oneLine(match[1]);
@@ -262,7 +262,7 @@ class StateDiagram {
     return !!match;
   }
 
-  private readStateDeclaration(text: string): boolean {
+  private readStateDeclaration(text: string) {
     const match = text.match(STATE_DECL_RE);
     if (!match) {
       return false;
@@ -274,13 +274,13 @@ class StateDiagram {
     return true;
   }
 
-  private readClassDef(text: string, line: Line): boolean {
+  private readClassDef(text: string, line: Line) {
     const lines = classDefLines(text, (message) => this.ctx.warn(line.line, message));
     this.classDefs.push(...(lines ?? []));
     return !!lines;
   }
 
-  private readClass(text: string): boolean {
+  private readClass(text: string) {
     const match = text.match(CLASS_RE);
     if (!match) {
       return false;
@@ -291,7 +291,7 @@ class StateDiagram {
     return true;
   }
 
-  private readStyle(text: string, line: Line): boolean {
+  private readStyle(text: string, line: Line) {
     const style = styleOf(text, (message) => this.ctx.warn(line.line, message));
     if (style) {
       this.node(style.target).style = style.props;
@@ -300,7 +300,7 @@ class StateDiagram {
   }
 
   /** A note becomes a note-shaped node with a dotted line to its state. */
-  private readNote(text: string): boolean {
+  private readNote(text: string) {
     const match = text.match(NOTE_RE);
     if (!match) {
       return false;
@@ -315,7 +315,7 @@ class StateDiagram {
   }
 
   /** the lines up to `end note`, consumed from the input */
-  private readNoteBody(): string {
+  private readNoteBody() {
     const body: string[] = [];
     while (++this.cursor.index < this.cursor.lines.length && this.cursor.lines[this.cursor.index].text !== 'end note') {
       body.push(this.cursor.lines[this.cursor.index].text);
@@ -323,7 +323,7 @@ class StateDiagram {
     return body.join('\n');
   }
 
-  private readTransition(text: string, line: Line): boolean {
+  private readTransition(text: string, line: Line) {
     const match = text.match(TRANSITION_RE);
     if (!match) {
       return false;
@@ -334,7 +334,7 @@ class StateDiagram {
     return true;
   }
 
-  private readDescription(text: string): boolean {
+  private readDescription(text: string) {
     const match = text.match(DESCRIPTION_RE);
     if (match) {
       this.node(match[1]).descs.push(oneLine(match[2]));
@@ -342,7 +342,7 @@ class StateDiagram {
     return !!match;
   }
 
-  private readClick(text: string, line: Line): boolean {
+  private readClick(text: string, line: Line) {
     if (!CLICK_RE.test(text)) {
       return false;
     }
@@ -351,7 +351,7 @@ class StateDiagram {
   }
 
   // a bare name declares a state
-  private readBareName(text: string): boolean {
+  private readBareName(text: string) {
     if (!BARE_NAME_RE.test(text)) {
       return false;
     }
@@ -360,7 +360,7 @@ class StateDiagram {
   }
 
   // yuhwa edges connect nodes: an edge to a composite goes to its start inside
-  private attachCompositeEdges(): void {
+  private attachCompositeEdges() {
     for (const edge of this.edges) {
       const fromBox = this.boxes.get(edge.from);
       const toBox = this.boxes.get(edge.to);
@@ -376,7 +376,7 @@ class StateDiagram {
     }
   }
 
-  private write(): string[] {
+  private write() {
     const out: string[] = [];
     this.writeBox(this.root, 0, out);
     if (this.edges.length) {
@@ -390,7 +390,7 @@ class StateDiagram {
     return [...head, ...(defs.length ? ['', ...defs] : []), '', ...out];
   }
 
-  private writeBox(box: Box, depth: number, out: string[]): void {
+  private writeBox(box: Box, depth: number, out: string[]) {
     const pad = '  '.repeat(depth);
     for (const item of box.items) {
       if (typeof item === 'string') {
@@ -404,8 +404,8 @@ class StateDiagram {
   }
 
   /** classes for the pseudo-states that occur, sized for the diagram direction */
-  private pseudoClassDefs(): string[] {
-    const used = new Set([...this.nodes.values()].map((n) => n.kind));
+  private pseudoClassDefs() {
+    const used = new Set([...this.nodes.values()].map((node) => node.kind));
     const across = this.direction === 'right' || this.direction === 'left';
     const defs: string[] = [];
     if (used.has('start')) {
@@ -430,7 +430,7 @@ class StateDiagram {
 
 export const state: Converter = (lines, ctx) => new StateDiagram(lines, ctx).convert();
 
-function writeNode(node: SNode): string {
+function writeNode(node: SNode) {
   const parts = [node.id];
   const label = node.label ?? node.id;
   if (label !== node.id || node.kind === 'note') {
@@ -459,7 +459,7 @@ function writeNode(node: SNode): string {
   return parts.join(' ');
 }
 
-function writeEdge(edge: Edge): string {
+function writeEdge(edge: Edge) {
   if (edge.dotted) {
     return `${edge.from} -- ${edge.to}: ${edge.label ? edgeLabel(edge.label) + ' ' : ''}[dotted]`;
   }

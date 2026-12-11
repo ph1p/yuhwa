@@ -54,12 +54,12 @@ export interface Result {
 export type InputFormat = 'yuhwa' | 'mermaid' | 'json' | 'git' | 'sql';
 
 /** Stable short hash, used for deterministic SVG ids. */
-export function hash(s: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+export function hash(text: string): string {
+  let state = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    state = Math.imul(state ^ text.charCodeAt(i), 16777619);
   }
-  return (h >>> 0).toString(36);
+  return (state >>> 0).toString(36);
 }
 
 /**
@@ -73,11 +73,11 @@ export function toSource(input: string | DiagramJSON): {
   diagnostics: Diagnostic[];
 } {
   if (typeof input !== 'string' || /^\s*\{/.test(input)) {
-    const r = fromJSON(input);
+    const result = fromJSON(input);
     return {
-      source: r.source,
+      source: result.source,
       format: 'json',
-      diagnostics: r.errors.map((message) => ({
+      diagnostics: result.errors.map((message) => ({
         line: 1,
         message,
         severity: 'error' as const,
@@ -118,13 +118,13 @@ export function toSource(input: string | DiagramJSON): {
     };
   }
   if (isMermaid(input)) {
-    const r = fromMermaid(input);
+    const result = fromMermaid(input);
     return {
-      source: r.source,
+      source: result.source,
       format: 'mermaid',
-      diagnostics: r.warnings.map((w) => ({
-        ...w,
-        message: `mermaid: ${w.message}`,
+      diagnostics: result.warnings.map((warning) => ({
+        ...warning,
+        message: `mermaid: ${warning.message}`,
         severity: 'warning' as const,
         code: 'convert' as const,
       })),
@@ -143,36 +143,39 @@ const parseOpts = (opts: Options, themeFile?: string): ParseOptions => ({
 });
 
 /**
- * `L` repainted in the theme `name`, without laying it out again, when that
- * theme's layout metrics match the ones `L` was laid out with. Undefined
+ * `laidOut` repainted in the theme `name`, without laying it out again, when that
+ * theme's layout metrics match the ones `laidOut` was laid out with. Undefined
  * otherwise, or when a plugin's `afterLayout` hook may have used the theme.
  */
-function restyle(d: Diagram, L: Layout, name: string | undefined, side: ColorScheme): Layout | undefined {
-  const theme = diagramTheme(d.settings, d.themes, name, side);
-  if (AFTER_LAYOUT.length || LAYOUT_METRICS.some((k) => theme[k] !== L.theme[k])) {
+function restyle(diagram: Diagram, laidOut: Layout, name: string | undefined, side: ColorScheme): Layout | undefined {
+  const theme = diagramTheme(diagram.settings, diagram.themes, name, side);
+  if (AFTER_LAYOUT.length || LAYOUT_METRICS.some((key) => theme[key] !== laidOut.theme[key])) {
     return undefined;
   }
   const nodes = new Map(
-    [...L.nodes].map(([id, n]) => [id, { ...n, style: resolveNodeStyle(effectiveProps(d, n.decl), theme) }]),
+    [...laidOut.nodes].map(([id, node]) => [
+      id,
+      { ...node, style: resolveNodeStyle(effectiveProps(diagram, node.decl), theme) },
+    ]),
   );
-  const groups = L.groups.map((g) => ({
-    ...g,
-    style: resolveGroupStyle({ ...g.decl, props: effectiveProps(d, g.decl) }, theme),
+  const groups = laidOut.groups.map((group) => ({
+    ...group,
+    style: resolveGroupStyle({ ...group.decl, props: effectiveProps(diagram, group.decl) }, theme),
   }));
-  const edges = L.edges.map((e) => ({
-    ...e,
-    style: resolveEdgeStyle(d, e.decl, effectiveProps(d, e.decl), theme, e.style.curve),
+  const edges = laidOut.edges.map((edge) => ({
+    ...edge,
+    style: resolveEdgeStyle(diagram, edge.decl, effectiveProps(diagram, edge.decl), theme, edge.style.curve),
   }));
-  const panels = L.panels.map((p) => {
-    const ctx = { ...p.ctx, theme: panelTheme(theme, p.decl.props, d.themes) };
+  const panels = laidOut.panels.map((panel) => {
+    const ctx = { ...panel.ctx, theme: panelTheme(theme, panel.decl.props, diagram.themes) };
     // as layout does: a kind's per-pass geometry is computed by `measure`, then reused by `render`
-    if (!p.decl.failed) {
-      registry.panels.get(p.decl.kind)?.measure(p.decl.data, ctx);
+    if (!panel.decl.failed) {
+      registry.panels.get(panel.decl.kind)?.measure(panel.decl.data, ctx);
     }
     // Object.create keeps the lazy `handles` getter
-    return Object.assign(Object.create(p) as typeof p, { ctx });
+    return Object.assign(Object.create(panel) as typeof panel, { ctx });
   });
-  return { ...L, theme, nodes, groups, edges, panels };
+  return { ...laidOut, theme, nodes, groups, edges, panels };
 }
 
 /** a pair (`theme: paper, midnight`): one SVG whose colors follow `prefers-color-scheme` (see `core/scheme.ts`) */
@@ -185,11 +188,11 @@ function renderBothSides(
 ): Result {
   const idPrefix = `yuhwa-${hash(source + ':pair')}`;
   const lightOpts: Options = { idPrefix, ...opts, theme: name, scheme: 'light' };
-  const L = layout(diagram, lightOpts);
+  const laidOut = layout(diagram, lightOpts);
   // same metrics: only the colors change, so the light layout serves the dark drawing.
   // Taken before the light render, which writes into the panels' ctx.
-  const reused = restyle(diagram, L, name, 'dark');
-  const light = renderSvg(diagram, L, lightOpts);
+  const reused = restyle(diagram, laidOut, name, 'dark');
+  const light = renderSvg(diagram, laidOut, lightOpts);
   const darkOpts: Options = { ...lightOpts, scheme: 'dark' };
   // the second pass reports what the first already did
   const seen = diagram.diagnostics.length;
@@ -204,7 +207,7 @@ function renderBothSides(
       code: 'layout',
     });
   }
-  return { svg: merged.svg, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
+  return { svg: merged.svg, source, format, diagram, layout: laidOut, diagnostics: diagram.diagnostics };
 }
 
 export type { TextOptions };
@@ -221,9 +224,9 @@ export function renderText(
   const { source, format, diagnostics: pre } = toSource(input);
   const diagram = parse(source, parseOpts(opts));
   diagram.diagnostics.unshift(...pre);
-  const L = layout(diagram, { ...opts, theme: undefined });
-  const text = drawText(diagram, L, opts);
-  return { text, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
+  const laidOut = layout(diagram, { ...opts, theme: undefined });
+  const text = drawText(diagram, laidOut, opts);
+  return { text, source, format, diagram, layout: laidOut, diagnostics: diagram.diagnostics };
 }
 
 /** the parsed diagram and the theme name it draws: a theme file's, else `opts.theme`, else its own `theme:` */
@@ -245,9 +248,9 @@ export function render(input: string | DiagramJSON, opts: Options = {}): Result 
   if (!opts.scheme && diagramTheme(diagram.settings, diagram.themes, name).darkSide) {
     return renderBothSides(diagram, name, source, format, opts);
   }
-  const L = layout(diagram, { ...opts, theme: name });
-  const svg = renderSvg(diagram, L, { idPrefix: `yuhwa-${hash(source + (name ?? ''))}`, ...opts });
-  return { svg, source, format, diagram, layout: L, diagnostics: diagram.diagnostics };
+  const laidOut = layout(diagram, { ...opts, theme: name });
+  const svg = renderSvg(diagram, laidOut, { idPrefix: `yuhwa-${hash(source + (name ?? ''))}`, ...opts });
+  return { svg, source, format, diagram, layout: laidOut, diagnostics: diagram.diagnostics };
 }
 
 /** a diagram drawn once per color scheme; `dark` only when its theme has a dark side */
@@ -267,16 +270,16 @@ export function renderSides(input: string | DiagramJSON, opts: Omit<Options, 'sc
   const { source, format, diagram, name: given } = prepare(input, opts);
   const name = given ?? DEFAULT_PAIR;
   const lightOpts: Options = { idPrefix: `yuhwa-${hash(source + name)}`, ...opts, theme: name, scheme: 'light' };
-  const L = layout(diagram, lightOpts);
+  const laidOut = layout(diagram, lightOpts);
   const hasDark = !!diagramTheme(diagram.settings, diagram.themes, name).darkSide;
   // taken before the light render, which writes into the panels' ctx
-  const reused = hasDark ? restyle(diagram, L, name, 'dark') : undefined;
+  const reused = hasDark ? restyle(diagram, laidOut, name, 'dark') : undefined;
   const light: Result = {
-    svg: renderSvg(diagram, L, lightOpts),
+    svg: renderSvg(diagram, laidOut, lightOpts),
     source,
     format,
     diagram,
-    layout: L,
+    layout: laidOut,
     diagnostics: diagram.diagnostics,
   };
   if (!hasDark) {

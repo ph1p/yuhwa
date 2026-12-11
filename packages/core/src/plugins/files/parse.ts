@@ -53,15 +53,16 @@ const FLAGS = ['collapsed', 'highlight', 'dim', 'folder', 'file', ...STATUSES];
 const KEYS = ['color', 'icon', 'badge', 'note', 'size', 'status'];
 
 /** a status from props: a flag (`[modified]`) or `status:` */
-export const readStatus = (p: Props): Status | undefined =>
-  STATUSES.find((s) => p[s] === 'true') ?? (STATUSES.includes(p.status as Status) ? (p.status as Status) : undefined);
+export const readStatus = (props: Props): Status | undefined =>
+  STATUSES.find((status) => props[status] === 'true') ??
+  (STATUSES.includes(props.status as Status) ? (props.status as Status) : undefined);
 
-/** drop every way of writing a status from `p` */
-export function clearStatus(p: Props): void {
-  for (const s of STATUSES) {
-    delete p[s];
+/** drop every way of writing a status from `props` */
+export function clearStatus(props: Props): void {
+  for (const status of STATUSES) {
+    delete props[status];
   }
-  delete p.status;
+  delete props.status;
 }
 
 /** the icons drawn as vector glyphs; anything else in `icon:` is shown as text */
@@ -109,9 +110,10 @@ interface Rule {
   hits: number;
 }
 
-/** `s` with a leading quoted name and every closed `[...]` blanked out, so a `: ` inside them is not a note */
-function outsideBrackets(s: string): string {
-  return s.replace(QUOTED, (m) => 'x'.repeat(m.length)).replace(/\[[^[\]]*\]/g, (m) => 'x'.repeat(m.length));
+/** `text` with a leading quoted name and every closed `[...]` blanked out, so a `: ` inside them is not a note */
+function outsideBrackets(text: string): string {
+  const blank = (match: string) => 'x'.repeat(match.length);
+  return text.replace(QUOTED, blank).replace(/\[[^[\]]*\]/g, blank);
 }
 
 /** a name as an entry line writes it: quoted when it would read back as a note, props, a comment or a rule */
@@ -122,9 +124,9 @@ export function entryName(text: string): string {
 export const bare = (text: string): string => text.replace(/\/$/, '');
 
 function checkProps(props: Props, warn: (msg: string) => void) {
-  for (const k of Object.keys(props)) {
-    if (!FLAGS.includes(k) && !KEYS.includes(k)) {
-      warn(`files: unknown prop "${k}" (use a color, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
+  for (const key of Object.keys(props)) {
+    if (!FLAGS.includes(key) && !KEYS.includes(key)) {
+      warn(`files: unknown prop "${key}" (use a color, ${[...KEYS.slice(1), ...FLAGS].join(', ')})`);
     }
   }
   if (props.status && !STATUSES.includes(props.status as Status)) {
@@ -149,7 +151,7 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
     const rule = raw.trim().match(MATCH);
     if (rule) {
       const props = parseProps(rule[2]);
-      checkProps(props, (m) => warn(i, m));
+      checkProps(props, (msg) => warn(i, msg));
       const glob = rule[1];
       rules.push({
         re: compileGlob(bare(glob)),
@@ -179,26 +181,26 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
     let props: Props = {};
     let propSpan: [number, number] | undefined;
     const quotedName = rest.match(QUOTED)?.[0];
-    const pm = rest.match(TRAILING_PROPS);
-    if (pm) {
-      props = parseProps(pm[1]);
-      propSpan = [base + pm.index!, base + rest.length];
-      rest = rest.slice(0, pm.index).trimEnd();
+    const propsMatch = rest.match(TRAILING_PROPS);
+    if (propsMatch) {
+      props = parseProps(propsMatch[1]);
+      propSpan = [base + propsMatch.index!, base + rest.length];
+      rest = rest.slice(0, propsMatch.index).trimEnd();
     }
     let note: string | undefined;
-    const nm = outsideBrackets(rest).match(NOTE);
-    if (nm && nm.index! > 0) {
-      note = rest.slice(nm.index! + nm[0].length).trim() || undefined;
-      rest = rest.slice(0, nm.index).trimEnd();
+    const noteMatch = outsideBrackets(rest).match(NOTE);
+    if (noteMatch && noteMatch.index! > 0) {
+      note = rest.slice(noteMatch.index! + noteMatch[0].length).trim() || undefined;
+      rest = rest.slice(0, noteMatch.index).trimEnd();
       // `name [props]: note`
-      const hp = rest.match(TRAILING_PROPS);
-      if (hp && !pm) {
-        props = parseProps(hp[1]);
-        propSpan = [base + hp.index!, base + rest.length];
-        rest = rest.slice(0, hp.index).trimEnd();
+      const headProps = rest.match(TRAILING_PROPS);
+      if (headProps && !propsMatch) {
+        props = parseProps(headProps[1]);
+        propSpan = [base + headProps.index!, base + rest.length];
+        rest = rest.slice(0, headProps.index).trimEnd();
       }
     }
-    checkProps(props, (m) => warn(i, m));
+    checkProps(props, (msg) => warn(i, msg));
     const node: TreeEntry = {
       text: quotedName && rest === quotedName ? unquote(rest) : rest,
       collapsed: false,
@@ -228,17 +230,17 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
   });
 
   const resolve = (list: TreeEntry[], dir: string) => {
-    for (const n of list) {
-      const path = dir + bare(n.text);
-      const { props: mine, note } = n.own;
+    for (const entry of list) {
+      const path = dir + bare(entry.text);
+      const { props: mine, note } = entry.own;
       // a type forced by the entry decides which folder-only rules apply
       const folder =
-        mine.folder === 'true' || (mine.file !== 'true' && (n.children.length > 0 || n.text.endsWith('/')));
+        mine.folder === 'true' || (mine.file !== 'true' && (entry.children.length > 0 || entry.text.endsWith('/')));
       const props: Props = {};
-      for (const r of rules) {
-        if ((!r.folders || folder) && r.re.test(r.path ? path : bare(n.text))) {
-          r.hits++;
-          Object.assign(props, r.props);
+      for (const rule of rules) {
+        if ((!rule.folders || folder) && rule.re.test(rule.path ? path : bare(entry.text))) {
+          rule.hits++;
+          Object.assign(props, rule.props);
         }
       }
       // the entry's own type flag replaces a rule's other one
@@ -249,27 +251,27 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
         delete props.folder;
       }
       // a status written on the entry replaces any a rule gave
-      if (STATUSES.some((s) => mine[s] === 'true') || mine.status) {
+      if (STATUSES.some((status) => mine[status] === 'true') || mine.status) {
         clearStatus(props);
       }
       Object.assign(props, mine);
-      n.note = note ?? props.note;
-      n.tone = props.color;
-      n.icon = props.icon;
-      n.badge = props.badge;
-      n.size = props.size;
-      n.status = readStatus(props);
-      n.collapsed = props.collapsed === 'true';
-      n.highlight = props.highlight === 'true';
-      n.dim = props.dim === 'true';
-      n.type = props.folder === 'true' ? 'folder' : props.file === 'true' ? 'file' : undefined;
-      resolve(n.children, path + '/');
+      entry.note = note ?? props.note;
+      entry.tone = props.color;
+      entry.icon = props.icon;
+      entry.badge = props.badge;
+      entry.size = props.size;
+      entry.status = readStatus(props);
+      entry.collapsed = props.collapsed === 'true';
+      entry.highlight = props.highlight === 'true';
+      entry.dim = props.dim === 'true';
+      entry.type = props.folder === 'true' ? 'folder' : props.file === 'true' ? 'file' : undefined;
+      resolve(entry.children, path + '/');
     }
   };
   resolve(roots, '');
-  for (const r of rules) {
-    if (!r.hits) {
-      warn(r.line, `files: "match ${r.glob}" matches no entry`);
+  for (const rule of rules) {
+    if (!rule.hits) {
+      warn(rule.line, `files: "match ${rule.glob}" matches no entry`);
     }
   }
   return roots;
@@ -277,12 +279,12 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
 
 /** every entry in reading order */
 export function walk(list: TreeEntry[], out: TreeEntry[] = []): TreeEntry[] {
-  for (const n of list) {
-    out.push(n);
-    walk(n.children, out);
+  for (const entry of list) {
+    out.push(entry);
+    walk(entry.children, out);
   }
   return out;
 }
 
-export const isFolder = (n: TreeEntry): boolean =>
-  n.type === 'folder' || (n.type !== 'file' && (n.children.length > 0 || n.text.endsWith('/')));
+export const isFolder = (entry: TreeEntry): boolean =>
+  entry.type === 'folder' || (entry.type !== 'file' && (entry.children.length > 0 || entry.text.endsWith('/')));

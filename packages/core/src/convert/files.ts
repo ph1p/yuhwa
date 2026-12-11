@@ -28,8 +28,8 @@ interface Entry {
   folder: boolean;
 }
 
-const clean = (p: string) =>
-  p
+const clean = (path: string) =>
+  path
     .trim()
     .replace(/\\/g, '/')
     .replace(/^(?:\.\/)+/, '')
@@ -63,16 +63,17 @@ export function parseGitStatus(porcelain: string): Record<string, FileStatus> {
 /** `1536` → `1.5 KB` */
 export function formatSize(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB'];
-  let n = bytes;
-  let u = 0;
-  while (n >= 1024 && u < units.length - 1) {
-    n /= 1024;
-    u++;
+  let size = bytes;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit++;
   }
-  return `${u && n < 10 ? n.toFixed(1) : Math.round(n)} ${units[u]}`;
+  return `${unit && size < 10 ? size.toFixed(1) : Math.round(size)} ${units[unit]}`;
 }
 
-const count = (e: Entry): number => [...e.children.values()].reduce((n, c) => n + (c.folder ? count(c) : 1), 0);
+const count = (entry: Entry): number =>
+  [...entry.children.values()].reduce((total, child) => total + (child.folder ? count(child) : 1), 0);
 
 /** a name the files panel reads back as written: no note, prop list or bullet in it */
 const safeName = (name: string) =>
@@ -104,34 +105,34 @@ export function fromFiles(paths: string[], opts: FilesOptions = {}): ConvertResu
   Object.keys(status).forEach(add);
 
   const body: string[] = [];
-  const walk = (e: Entry, level: number) => {
-    const entries = [...e.children.values()].sort(
-      (a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name),
+  const walk = (folder: Entry, level: number) => {
+    const entries = [...folder.children.values()].sort(
+      (left, right) => Number(right.folder) - Number(left.folder) || left.name.localeCompare(right.name),
     );
-    for (const c of entries) {
+    for (const child of entries) {
       const pad = '  '.repeat(level + 1);
       const props: string[] = [];
-      if (c.folder) {
-        const closed = opts.depth !== undefined && level + 1 >= opts.depth && c.children.size > 0;
+      if (child.folder) {
+        const closed = opts.depth !== undefined && level + 1 >= opts.depth && child.children.size > 0;
         if (closed) {
-          const n = count(c);
-          props.push('collapsed', `badge: ${q(`${n} file${n === 1 ? '' : 's'}`)}`);
+          const fileCount = count(child);
+          props.push('collapsed', `badge: ${q(`${fileCount} file${fileCount === 1 ? '' : 's'}`)}`);
         }
-        body.push(`${pad}${safeName(c.name)}/${props.length ? ` [${props.join(', ')}]` : ''}`);
+        body.push(`${pad}${safeName(child.name)}/${props.length ? ` [${props.join(', ')}]` : ''}`);
         if (!closed) {
-          walk(c, level + 1);
+          walk(child, level + 1);
         }
         continue;
       }
-      const s = status[c.path];
-      if (s) {
-        props.push(s);
+      const fileStatus = status[child.path];
+      if (fileStatus) {
+        props.push(fileStatus);
       }
-      const size = opts.sizes?.[c.path];
+      const size = opts.sizes?.[child.path];
       if (size !== undefined) {
         props.push(`size: ${q(formatSize(size))}`);
       }
-      body.push(`${pad}${safeName(c.name)}${props.length ? ` [${props.join(', ')}]` : ''}`);
+      body.push(`${pad}${safeName(child.name)}${props.length ? ` [${props.join(', ')}]` : ''}`);
     }
   };
   walk(root, 0);

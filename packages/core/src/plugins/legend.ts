@@ -32,11 +32,11 @@ interface Item {
 
 const ARROW = /^(<-->|<\.\.>|<->|<=>|-->|\.\.>|->|=>|--|==)$/;
 
-function items(v: string): Item[] {
-  return splitBars(v)
+function items(value: string): Item[] {
+  return splitBars(value)
     .filter(Boolean)
-    .map((s) => {
-      const [key, ...rest] = s.split(/\s+/);
+    .map((part) => {
+      const [key, ...rest] = part.split(/\s+/);
       const label = rest.join(' ');
       if (ARROW.test(key)) {
         return { kind: 'arrow', key, label };
@@ -53,61 +53,61 @@ const metrics = (theme: Theme) => {
   return { fs, sw: fs * 1.6, sh: fs * 1.05, gap: fs * 0.5, space: fs * 1.6 };
 };
 
-function widths(list: Item[], theme: Theme, m: Measure): number[] {
+function widths(list: Item[], theme: Theme, measure: Measure) {
   const { fs, sw, gap } = metrics(theme);
-  return list.map((it) => sw + gap + segsW(parseInline(it.label), fs, theme.mono, m));
+  return list.map((item) => sw + gap + segsW(parseInline(item.label), fs, theme.mono, measure));
 }
 
-function swatch(it: Item, x: number, y: number, theme: Theme, d: Diagram): string {
+function swatch(item: Item, x: number, y: number, theme: Theme, diagram: Diagram) {
   const { sw, sh } = metrics(theme);
-  if (it.kind === 'arrow') {
+  if (item.kind === 'arrow') {
     const color = theme.edge.stroke;
-    const w = it.key.startsWith('=') ? theme.edgeWidth * 2 : theme.edgeWidth;
-    const dash = it.key.startsWith('-->')
-      ? ` stroke-dasharray="${f(w * 3)} ${f(w * 2.5)}"`
-      : it.key.startsWith('..')
-        ? ` stroke-dasharray="${f(w)} ${f(w * 2)}"`
+    const width = item.key.startsWith('=') ? theme.edgeWidth * 2 : theme.edgeWidth;
+    const dash = item.key.startsWith('-->')
+      ? ` stroke-dasharray="${f(width * 3)} ${f(width * 2.5)}"`
+      : item.key.startsWith('..')
+        ? ` stroke-dasharray="${f(width)} ${f(width * 2)}"`
         : '';
-    const head = it.key.endsWith('>');
-    const L = 5 + w * 1.5;
+    const head = item.key.endsWith('>');
+    const headSize = 5 + width * 1.5;
     const x1 = x + sw;
     return (
-      `<path d="M${f(x)},${f(y)}H${f(x1 - (head ? L * 0.6 : 0))}" stroke="${color}" stroke-width="${f(w)}"${dash} fill="none"/>` +
+      `<path d="M${f(x)},${f(y)}H${f(x1 - (head ? headSize * 0.6 : 0))}" stroke="${color}" stroke-width="${f(width)}"${dash} fill="none"/>` +
       (head
-        ? `<path d="M${f(x1)},${f(y)}L${f(x1 - L)},${f(y - L * 0.5)}L${f(x1 - L)},${f(y + L * 0.5)}Z" fill="${color}"/>`
+        ? `<path d="M${f(x1)},${f(y)}L${f(x1 - headSize)},${f(y - headSize * 0.5)}L${f(x1 - headSize)},${f(y + headSize * 0.5)}Z" fill="${color}"/>`
         : '') +
-      (it.key.startsWith('<')
-        ? `<path d="M${f(x)},${f(y)}L${f(x + L)},${f(y - L * 0.5)}L${f(x + L)},${f(y + L * 0.5)}Z" fill="${color}"/>`
+      (item.key.startsWith('<')
+        ? `<path d="M${f(x)},${f(y)}L${f(x + headSize)},${f(y - headSize * 0.5)}L${f(x + headSize)},${f(y + headSize * 0.5)}Z" fill="${color}"/>`
         : '')
     );
   }
   const box = { x, y: y - sh / 2, w: sw, h: sh };
-  if (it.kind === 'class') {
-    const decl: NodeDecl = { id: '', label: '', props: {}, classes: [it.key], implicit: false };
-    const p = effectiveProps(d, decl);
-    const s = resolveNodeStyle(p, theme);
-    const shape = normalizeShape(p.shape ?? d.settings.shape);
-    const path = shapePath(shape === 'plain' ? 'rounded' : shape, box, Math.min(s.radius, 4));
-    return `<path d="${path}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
+  if (item.kind === 'class') {
+    const decl: NodeDecl = { id: '', label: '', props: {}, classes: [item.key], implicit: false };
+    const props = effectiveProps(diagram, decl);
+    const style = resolveNodeStyle(props, theme);
+    const shape = normalizeShape(props.shape ?? diagram.settings.shape);
+    const path = shapePath(shape === 'plain' ? 'rounded' : shape, box, Math.min(style.radius, 4));
+    return `<path d="${path}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.2"${style.dash ? ` stroke-dasharray="${style.dash}"` : ''}/>`;
   }
-  const tone = theme.tone(it.key);
-  const fill = tone?.fill ?? resolveColor(it.key, theme, 400) ?? theme.node.fill;
-  const stroke = tone?.stroke ?? resolveColor(it.key, theme, 600) ?? theme.node.stroke;
+  const tone = theme.tone(item.key);
+  const fill = tone?.fill ?? resolveColor(item.key, theme, 400) ?? theme.node.fill;
+  const stroke = tone?.stroke ?? resolveColor(item.key, theme, 600) ?? theme.node.stroke;
   return `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
 }
 
 /** split the items into rows no wider than `max` */
-function rows(ws: number[], max: number, space: number): number[][] {
+function rows(itemWidths: number[], max: number, space: number) {
   const out: number[][] = [[]];
-  let w = 0;
-  ws.forEach((iw, i) => {
+  let rowWidth = 0;
+  itemWidths.forEach((itemWidth, i) => {
     const row = out[out.length - 1];
-    if (row.length && w + space + iw > max) {
+    if (row.length && rowWidth + space + itemWidth > max) {
       out.push([i]);
-      w = iw;
+      rowWidth = itemWidth;
     } else {
       row.push(i);
-      w += (row.length > 1 ? space : 0) + iw;
+      rowWidth += (row.length > 1 ? space : 0) + itemWidth;
     }
   });
   return out;
@@ -119,36 +119,36 @@ const MAX_W = 760;
 const legendDec: Decoration = {
   name: 'legend',
   setting: 'legend',
-  measure(v, theme) {
-    const list = items(v);
+  measure(value, theme) {
+    const list = items(value);
     if (!list.length) {
       return null;
     }
     const { fs, space } = metrics(theme);
     // the approximate measure on both sides, so measure and render agree on rows
-    const ws = widths(list, theme, approxMeasure);
-    const total = ws.reduce((a, b) => a + b, 0) + space * (ws.length - 1);
-    const n = rows(ws, MAX_W, space).length;
-    return { bottom: fs * 1.4 + n * fs * 1.9, w: Math.min(total, MAX_W) };
+    const itemWidths = widths(list, theme, approxMeasure);
+    const total = itemWidths.reduce((sum, width) => sum + width, 0) + space * (itemWidths.length - 1);
+    const rowCount = rows(itemWidths, MAX_W, space).length;
+    return { bottom: fs * 1.4 + rowCount * fs * 1.9, w: Math.min(total, MAX_W) };
   },
-  render(v, area, theme, { pad, d }) {
-    const list = items(v);
+  render(value, area, theme, { pad, d: diagram }) {
+    const list = items(value);
     const { fs, gap, space, sw } = metrics(theme);
-    const ws = widths(list, theme, approxMeasure);
+    const itemWidths = widths(list, theme, approxMeasure);
     const ink = nodeInk(theme);
     const out: string[] = [];
-    rows(ws, Math.min(MAX_W, area.w - pad * 2), space).forEach((row, r) => {
+    rows(itemWidths, Math.min(MAX_W, area.w - pad * 2), space).forEach((row, rowIndex) => {
       let x = area.x + pad;
-      const y = area.y + fs * 1.4 + r * fs * 1.9;
+      const y = area.y + fs * 1.4 + rowIndex * fs * 1.9;
       for (const i of row) {
-        const it = list[i];
-        out.push(swatch(it, x, y, theme, d));
-        if (it.label) {
+        const item = list[i];
+        out.push(swatch(item, x, y, theme, diagram));
+        if (item.label) {
           out.push(
-            `<text x="${f(x + sw + gap)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(it.label), ink, theme, true)}</text>`,
+            `<text x="${f(x + sw + gap)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(item.label), ink, theme, true)}</text>`,
           );
         }
-        x += ws[i] + space;
+        x += itemWidths[i] + space;
       }
     });
     return `<g class="legend">${out.join('')}</g>`;

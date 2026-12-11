@@ -84,8 +84,8 @@ function treePanel({ name, avatars, guide, syntax, aliases }: TreePanelSpec): Pa
     },
     parse: (body, props, warn) => parseTree(body, props, warn, name, avatars),
     measure(tree, ctx) {
-      const g = geometry(tree, ctx);
-      return { w: g.w, h: g.h };
+      const geo = geometry(tree, ctx);
+      return { w: geo.w, h: geo.h };
     },
     render: renderTree,
     parts: (tree) =>
@@ -111,20 +111,20 @@ function treePanel({ name, avatars, guide, syntax, aliases }: TreePanelSpec): Pa
     editPart: editTree,
     adds: 'item',
     handles(tree, box, ctx) {
-      const g = geometry(tree, ctx);
+      const geo = geometry(tree, ctx);
       const right = tree.direction === 'right';
       const items = tree.all.map((item): PanelHandle => {
-        const card = g.cards.get(item)!;
+        const card = geo.cards.get(item)!;
         const [x, y] = right ? [card.v, card.u] : [card.u, card.v];
         return {
           part: item.id,
           x: box.x + x,
           y: box.y + y,
           title: `move ${item.name}`,
-          editPosition: (body, offset) => drop(body, tree, g, item, offset),
+          editPosition: (body, offset) => drop(body, tree, geo, item, offset),
         };
       });
-      return [...items, { part: 'size', x: box.x + g.w, y: box.y + g.h, title: 'spread' }];
+      return [...items, { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'spread' }];
     },
     text: treeText,
   };
@@ -135,12 +135,12 @@ function treePanel({ name, avatars, guide, syntax, aliases }: TreePanelSpec): Pa
  * (see `dropOf`). A drop that changes nothing gives the body back as it is,
  * so the layout entry the drag made goes too; null only when `item` is gone.
  */
-function drop(body: string[], tree: Tree, g: Geometry, item: TreeItem, offset: Point): string[] | null {
+function drop(body: string[], tree: Tree, geo: Geometry, item: TreeItem, offset: Point) {
   const now = reparse(body);
   if (!now.all.some((other) => other.id === item.id)) {
     return null;
   }
-  const to = dropOf(tree, g, item, offset);
+  const to = dropOf(tree, geo, item, offset);
   const out = !to
     ? null
     : to.type === 'parent'

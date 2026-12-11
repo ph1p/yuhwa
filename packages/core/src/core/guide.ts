@@ -12,32 +12,32 @@ import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
 import { registry, optionKind } from './plugin.ts';
 
-const list = (xs: Iterable<string>) => [...xs].join(', ');
-const code = (xs: Iterable<string>) => list([...xs].map((x) => '`' + x + '`'));
+const list = (items: Iterable<string>) => [...items].join(', ');
+const code = (items: Iterable<string>) => list([...items].map((item) => '`' + item + '`'));
 const panels = [...registry.panels.values()];
 const PLACEHOLDER = { color: '<color>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
 
 const settings = list(
-  [...KNOWN_SETTINGS].map((k) => (SETTING_VALUES[k] ? `${k} (${SETTING_VALUES[k].join('|')})` : k)),
+  [...KNOWN_SETTINGS].map((key) => (SETTING_VALUES[key] ? `${key} (${SETTING_VALUES[key].join('|')})` : key)),
 );
 
 const panelLines = panels
-  .map((p) => {
-    const header = Object.entries(p.options ?? {}).map(([k, v]) => {
-      const o = optionKind(v);
-      if (o.kind === 'select') {
-        return `${k}: ${o.values.join('|')}`;
+  .map((panel) => {
+    const header = Object.entries(panel.options ?? {}).map(([key, value]) => {
+      const option = optionKind(value);
+      if (option.kind === 'select') {
+        return `${key}: ${option.values.join('|')}`;
       }
-      return o.kind === 'flag' ? k : `${k}: ${PLACEHOLDER[o.kind]}`;
+      return option.kind === 'flag' ? key : `${key}: ${PLACEHOLDER[option.kind]}`;
     });
-    const body = p.guide ?? (p.syntax ? '`' + p.syntax + '`' : '');
-    return `- \`${p.name}\`: ${body}${header.length ? ` Header: ${code(header)}.` : ''}`;
+    const body = panel.guide ?? (panel.syntax ? '`' + panel.syntax + '`' : '');
+    return `- \`${panel.name}\`: ${body}${header.length ? ` Header: ${code(header)}.` : ''}`;
   })
   .join('\n');
 
 const partLines = panels
-  .filter((p) => p.layoutParts)
-  .map((p) => `- \`${p.name}\`: ${p.layoutParts}.`)
+  .filter((panel) => panel.layoutParts)
+  .map((panel) => `- \`${panel.name}\`: ${panel.layoutParts}.`)
   .join('\n');
 
 export const GUIDE: string = `# yuhwa — diagram language reference (for AI tools)
@@ -236,7 +236,7 @@ checks "checks" [meta: 42s, caps: true] {
 \`\`\`
 
 Lines: text, \`left || right\` (right-aligned part), \`---\` divider, empty gap.
-Rows: ${code(registry.rows.map((r) => r.syntax ?? r.kind))}; a \`|---|\` row makes a table header.
+Rows: ${code(registry.rows.map((row) => row.syntax ?? row.kind))}; a \`|---|\` row makes a table header.
 Inline markup (in every text: labels, \`sub\`, edge labels, group and panel titles,
 \`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*italic*\`, \`~~strike~~\`, \`\`code\`\`,
 \`{chip | x}\` / \`{chip, green | x}\`, \`{muted | x}\`, and styled spans
