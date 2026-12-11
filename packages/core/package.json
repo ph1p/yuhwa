@@ -1,6 +1,6 @@
 {
   "name": "yuhwa",
-  "version": "1.14.0",
+  "version": "2.0.0-beta.1",
   "description": "Beautiful, hand-tunable text diagrams for Markdown and docs that AI agents can write.",
   "keywords": [
     "agents",
