@@ -42,8 +42,9 @@ export interface DiagramOptions {
   /**
    * Kit files (`.yu`, read through `resolve`) whose themes, classes,
    * variables, components and settings the diagram shares, as if imported
-   * with everything exported. `false` uses none. The CLI and the Node
-   * integrations find the nearest `yuhwa.kit.yu` by themselves.
+   * with everything exported. `false` uses none. By default none; the CLI
+   * and the Node integrations (docs sites, Vite) use the `yuhwa.kit.yu`
+   * nearest to the file instead.
    */
   kit?: ParseOptions['kit'];
   /**
@@ -54,7 +55,17 @@ export interface DiagramOptions {
   resolve?: ParseOptions['resolve'];
 }
 
-/** `img`: an `<img>`; `svg`: the SVG inline; `png`: a PNG `<img>`; `canvas`: a `<canvas>` */
+/**
+ * What the page gets:
+ * - `img`: the SVG as an `<img>`
+ * - `svg`: the SVG inline; keeps diagram text selectable and links
+ *   clickable. In the docs integrations markdown-it only, not for Vue-based sites
+ * - `png`: a PNG as an `<img>`. The docs integrations draw it at build time
+ *   and need the optional `@resvg/resvg-js` package; `png` sets its scale and fonts
+ * - `canvas`: a `<canvas>` drawn in the browser with the page's web fonts.
+ *   The docs integrations put the SVG `<img>` on the page, and `yuhwa/canvas`
+ *   swaps it for the canvas (Astro and VuePress load it for you)
+ */
 export type Output = 'img' | 'svg' | 'png' | 'canvas';
 
 /**
@@ -66,11 +77,19 @@ export interface ViewOptions {
   output?: Output;
   /**
    * `true` (default): a theme with a dark side, or no theme (paper and
-   * midnight), draws the side matching the reader's color scheme.
+   * midnight), draws the side matching the reader's color scheme; the docs
+   * integrations and `yuhwa md` put both images on the page.
    * `false`: one SVG that follows the color scheme by itself.
    */
   darkTheme?: boolean;
-  /** pan and zoom in a small viewer; a number (pixels) or CSS length sets its height */
+  /**
+   * Pan and zoom in a small viewer: drag, Ctrl/⌘ + wheel, pinch, buttons and
+   * full screen (default `false`). A number (pixels) or CSS length sets the
+   * viewer's height; by default the diagram's own. In the docs integrations a
+   * fence turns it on or off for one block with `zoom`, `zoom=480` or
+   * `no-zoom`; load `yuhwa/zoom` once in the site's client code (Astro and
+   * VuePress do that for you), or set `inlineScript`.
+   */
   zoom?: boolean | number | string;
 }
 

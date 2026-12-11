@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { diagramReader, kitFor, outsideNote } from './node.ts';
 import { isYuhwaPath, renderSides } from '../index.ts';
-import { errorMessage, renderOptions, type YuhwaDocsOptions } from './figure.ts';
+import { errorMessage, errorsOf, renderOptions, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -56,7 +56,7 @@ export default function yuhwaVite(opts: YuhwaDocsOptions = {}): VitePlugin {
         this.addWatchFile(file);
       }
       const report = (result: typeof light | undefined, file: string) => {
-        const errors = result?.diagnostics.filter((diagnostic) => diagnostic.severity === 'error') ?? [];
+        const errors = errorsOf(result);
         if (!errors.length) {
           return;
         }

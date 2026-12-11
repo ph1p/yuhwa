@@ -17,31 +17,8 @@ import { svgDataUri } from '../svg-uri.ts';
 import { svgToPng, type PngOptions } from './png.ts';
 import { MD_LANGUAGES } from '../markdown.ts';
 
+/** the render options and view options, plus what only the docs integrations take */
 export interface YuhwaDocsOptions extends Omit<Options, 'file'>, ViewOptions {
-  /**
-   * Kit files every block shares (themes, classes, variables, settings).
-   * By default the `yuhwa.kit.yu` nearest to the page, as the CLI finds it;
-   * `false` uses none.
-   */
-  kit?: Options['kit'];
-  /**
-   * What the page gets (default `img`):
-   * - `img`: the SVG as an `<img>`
-   * - `svg`: the SVG inline (markdown-it only; keeps diagram text selectable
-   *   and links clickable). Not for Vue-based sites
-   * - `png`: a PNG drawn at build time, as an `<img>`. Needs the optional
-   *   `@resvg/resvg-js` package; `png` sets its scale and fonts
-   * - `canvas`: a `<canvas>` drawn in the browser with the page's web fonts.
-   *   The page gets the SVG `<img>`, and `yuhwa/canvas` swaps it for the
-   *   canvas (Astro and VuePress load it for you)
-   */
-  output?: Output;
-  /**
-   * `true` (default): two images, one per color scheme, for a theme with a
-   * dark side or no theme (paper and midnight). `false`: one image that
-   * follows dark mode by itself.
-   */
-  darkTheme?: boolean;
   /**
    * How the dark image is picked:
    * - `class` (default): `yuhwa/style.css` shows the one matching the
@@ -50,15 +27,6 @@ export interface YuhwaDocsOptions extends Omit<Options, 'file'>, ViewOptions {
    *   Only with `output: 'img'` or `'png'`: inline SVGs fall back to `class`
    */
   darkMode?: 'class' | 'media';
-  /**
-   * Pan and zoom every diagram in a small viewer: drag, Ctrl/⌘ + wheel,
-   * pinch, buttons and full screen (default `false`). A number (pixels) or
-   * CSS length sets the viewer's height; by default the diagram's own. A
-   * fence turns it on or off for one block with `zoom`, `zoom=480` or
-   * `no-zoom`. Load `yuhwa/zoom` once in the site's client code (Astro and
-   * VuePress do that for you), or set `inlineScript`.
-   */
-  zoom?: boolean | number | string;
   /**
    * Adds the client script (pan and zoom) inline, once per page, instead of
    * loading `yuhwa/zoom`. For plain HTML output, not for MDX or Vue-based sites.
@@ -118,6 +86,11 @@ const el = (
 
 const where = (at: BlockInfo) =>
   `${at.file ?? 'markdown'}${at.line ? `:${at.line}` : ''}${at.diagram ? ` (${at.diagram})` : ''}`;
+
+/** the error diagnostics of a render, none when there is no render */
+export function errorsOf(result: Result | undefined): Diagnostic[] {
+  return result?.diagnostics.filter((diagnostic) => diagnostic.severity === 'error') ?? [];
+}
 
 export function errorMessage(errors: Diagnostic[], at: BlockInfo): string {
   return `yuhwa block at ${where(at)}:\n${errors.map((error) => `  line ${error.line}: ${error.message}`).join('\n')}`;
@@ -217,7 +190,7 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
   const base = renderOptions(opts, at.diagram ?? at.file);
   // two images, each drawing one side of a theme with a dark side; no theme draws paper and midnight
   const { light, dark } = renderSides(source, { ...base, darkTheme });
-  const errors = light.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+  const errors = errorsOf(light);
   if (errors.length && strict) {
     throw new Error(errorMessage(errors, at));
   }

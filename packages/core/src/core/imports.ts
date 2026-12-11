@@ -153,6 +153,12 @@ export function useThemeFile(parser: Parser, rel: string, lineIndex: number): st
 
 type Resolve = (path: string) => string | undefined;
 
+/**
+ * A resolver that wraps another one for a single render (to track or limit
+ * reads) names it as `base`, so kit reads are kept across renders.
+ */
+type SharedResolve = Resolve & { base?: Resolve };
+
 /** one read of the kits: what it read, what it built and what it warned about */
 interface KitRead {
   files: Map<string, unknown>;
@@ -195,9 +201,11 @@ export function loadGlobals(parser: Parser): Diagram | undefined {
     classes ?? null,
     themes ?? null,
   ]);
-  let byKey = kitReads.get(resolve);
+  // checked below through this render's resolver, so its tracking and limits still apply
+  const owner = (resolve as SharedResolve).base ?? resolve;
+  let byKey = kitReads.get(owner);
   if (!byKey) {
-    kitReads.set(resolve, (byKey = new Map()));
+    kitReads.set(owner, (byKey = new Map()));
   }
   const kept = byKey.get(key);
   if (kept && [...kept.files].every(([path, text]) => tryResolve(resolve, path) === text)) {

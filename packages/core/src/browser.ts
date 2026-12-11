@@ -225,14 +225,10 @@ export function run(root: ParentNode = document, opts: MountOptions = {}): void 
     out.className = 'yuhwa';
     out.dataset.rendered = 'true';
     out.dataset.source = source;
-    const { output, zoom, ...renderOpts } = opts;
     const paint = () => {
-      const result = render(source, { ...renderOpts, theme: host.dataset.theme ?? renderOpts.theme });
-      paintInto(out, result, {
-        output: host.dataset.output ?? output,
-        zoom: zoomOptions(host.dataset.zoom ?? zoom),
-        redraw: paint,
-      });
+      const { renderOpts, output, zoom } = splitOptions(opts, (name) => host.dataset[name]);
+      const result = render(source, renderOpts);
+      paintInto(out, result, { output, zoom, redraw: paint });
       return result;
     };
     host.replaceWith(out);
@@ -246,6 +242,22 @@ export function run(root: ParentNode = document, opts: MountOptions = {}): void 
       out.style.color = 'crimson';
     }
   });
+}
+
+/**
+ * Splits mount options into the render options and the paint options, with a
+ * block's own `theme`, `output` and `zoom` (its attributes or `data-*`) over them.
+ */
+function splitOptions(
+  opts: MountOptions,
+  own: (name: 'theme' | 'output' | 'zoom') => string | null | undefined = () => undefined,
+) {
+  const { output, zoom, ...renderOpts } = opts;
+  return {
+    renderOpts: { ...renderOpts, theme: own('theme') ?? renderOpts.theme },
+    output: own('output') ?? output,
+    zoom: zoomOptions(own('zoom') ?? zoom),
+  };
 }
 
 /** the viewer for a `zoom` option: on, a height, or the viewer's own options */
@@ -298,7 +310,7 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
     if (!alive) {
       return result;
     }
-    const { output, zoom, ...renderOpts } = options;
+    const { renderOpts, output, zoom } = splitOptions(options);
     result = render(src, renderOpts);
     const families = svgFamilies(result.svg);
     const key = [...families].sort().join('|');
@@ -306,7 +318,7 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
     fonts = key;
     paintInto(el, result, {
       output,
-      zoom: zoomOptions(zoom),
+      zoom,
       redraw: paint,
       fonts: scan && families,
       live: () => alive,
@@ -454,17 +466,15 @@ export class YuhwaDiagram extends Base {
     }
     try {
       const files = this.#files;
-      const { output, zoom: zoomOption, ...renderOpts } = this.#options;
+      const { renderOpts, output, zoom } = splitOptions(this.#options, (name) => this.getAttribute(name));
       const result = render(this.#source, {
         ...renderOpts,
-        theme: this.getAttribute('theme') ?? renderOpts.theme,
         file: this.#file,
         kit: this.#kit,
         resolve: (path) => files[path],
       });
-      const zoom = zoomOptions(this.getAttribute('zoom') ?? zoomOption);
       paintInto(this, result, {
-        output: this.getAttribute('output') ?? output,
+        output,
         label: this.getAttribute('aria-label') ?? undefined,
         zoom: zoom && this.hasAttribute('wheel') ? { ...zoom, wheel: true } : zoom,
         redraw: () => this.#draw(),

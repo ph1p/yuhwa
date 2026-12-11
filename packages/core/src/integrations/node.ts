@@ -1,5 +1,5 @@
 /** Node-only helper for the CLI and build-time integrations: `import` reads from disk. */
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { isYuhwaPath, nearestKit } from '../core/path.ts';
 import {
@@ -112,7 +112,7 @@ export function diagramReader(opts: Pick<YuhwaDocsOptions, 'resolve' | 'root'>):
   };
   const root = opts.root === undefined ? undefined : resolvePath(opts.root);
   const outside: string[] = [];
-  const resolve = root
+  const limited = root
     ? (target: string) => {
         if (inside(root, resolvePath(target))) {
           return read(target);
@@ -121,6 +121,8 @@ export function diagramReader(opts: Pick<YuhwaDocsOptions, 'resolve' | 'root'>):
         return undefined;
       }
     : read;
+  // kit reads are kept per `disk`, so every render shares them
+  const resolve = Object.assign(limited, { base: disk });
   return { resolve, files, outside, root };
 }
 
@@ -205,9 +207,35 @@ export function kitFor(
   return kit === false ? false : (kit ?? findKit(file));
 }
 
+/** a folder's last change, -1 when it is gone: adding or removing a kit or `.git` in it changes it */
+const changedAt = (dir: string): number => {
+  try {
+    return statSync(dir).mtimeMs;
+  } catch {
+    return -1;
+  }
+};
+
+/** `findKit` answers by file, kept while every folder the walk looked in is unchanged */
+const kitsFound = new Map<string, { kit: string | undefined; dirs: Map<string, number> }>();
+
 export function findKit(file: string | undefined): string | undefined {
   // the walk uses `/`, which Node's file functions take on every platform
   const from = (file ? resolvePath(file) : process.cwd() + sep).split(sep).join('/');
-  const kit = nearestKit(from, existsSync, (dir) => existsSync(dir + '.git'));
-  return kit && resolvePath(kit);
+  const kept = kitsFound.get(from);
+  if (kept && [...kept.dirs].every(([dir, time]) => changedAt(dir) === time)) {
+    return kept.kit;
+  }
+  const dirs = new Map<string, number>();
+  const exists = (path: string) => {
+    const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    if (!dirs.has(dir)) {
+      dirs.set(dir, changedAt(dir));
+    }
+    return existsSync(path);
+  };
+  const found = nearestKit(from, exists, (dir) => exists(dir + '.git'));
+  const kit = found && resolvePath(found);
+  kitsFound.set(from, { kit, dirs });
+  return kit;
 }
