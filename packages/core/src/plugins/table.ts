@@ -19,15 +19,15 @@ interface TableRow {
 
 const NUM_RE = /^[-+~±]?[\d.,]+\s?(%|ms|s|m|h|d|k|kb|mb|gb|x|\/s)?$|^[-–—]$/i;
 
-function splitCells(line: string): string[] {
-  let t = line.trim();
-  if (t.startsWith('|')) {
-    t = t.slice(1);
+function splitCells(line: string) {
+  let inner = line.trim();
+  if (inner.startsWith('|')) {
+    inner = inner.slice(1);
   }
-  if (t.endsWith('|')) {
-    t = t.slice(0, -1);
+  if (inner.endsWith('|')) {
+    inner = inner.slice(0, -1);
   }
-  return splitBars(t);
+  return splitBars(inner);
 }
 
 const gapOf = (fs: number) => fs * 1.8;
@@ -40,58 +40,58 @@ export const tableRow: RowKind<TableRow> = {
       return null;
     }
     const cells = splitCells(line);
-    const t = prev?.kind === 'table' ? (prev as TableRow) : undefined;
-    if (cells.every((c) => /^:?-{2,}:?$/.test(c))) {
-      if (t && t.cells.length === 1) {
-        t.header = true;
+    const table = prev?.kind === 'table' ? (prev as TableRow) : undefined;
+    if (cells.every((cell) => /^:?-{2,}:?$/.test(cell))) {
+      if (table && table.cells.length === 1) {
+        table.header = true;
       }
       return true;
     }
     const parsed = cells.map(parseInline);
-    if (t) {
-      t.cells.push(parsed);
+    if (table) {
+      table.cells.push(parsed);
       return true;
     }
     return { kind: 'table', cells: [parsed], header: false, numeric: [] };
   },
-  finish(r) {
-    const n = Math.max(...r.cells.map((c) => c.length));
-    for (const c of r.cells) {
-      while (c.length < n) {
-        c.push([]);
+  finish(table) {
+    const columns = Math.max(...table.cells.map((row) => row.length));
+    for (const row of table.cells) {
+      while (row.length < columns) {
+        row.push([]);
       }
     }
-    const body = r.header ? r.cells.slice(1) : r.cells;
-    r.numeric = Array.from(
-      { length: n },
-      (_, i) => body.length > 0 && body.every((c) => !plain(c[i]) || NUM_RE.test(plain(c[i]).trim())),
+    const body = table.header ? table.cells.slice(1) : table.cells;
+    table.numeric = Array.from(
+      { length: columns },
+      (_, i) => body.length > 0 && body.every((row) => !plain(row[i]) || NUM_RE.test(plain(row[i]).trim())),
     );
   },
-  measure(r, { fs, lh, mono, measure }) {
-    const n = r.cells[0]?.length ?? 0;
-    r.cols = Array.from({ length: n }, (_, c) =>
-      Math.max(0, ...r.cells.map((row) => segsW(row[c], fs, mono, measure))),
+  measure(table, { fs, lh, mono, measure }) {
+    const columns = table.cells[0]?.length ?? 0;
+    table.cols = Array.from({ length: columns }, (_, c) =>
+      Math.max(0, ...table.cells.map((row) => segsW(row[c], fs, mono, measure))),
     );
     return {
-      w: r.cols.reduce((a, b) => a + b, 0) + gapOf(fs) * Math.max(0, n - 1),
-      h: lh * r.cells.length + (r.header ? fs * 0.5 : 0),
+      w: table.cols.reduce((sum, width) => sum + width, 0) + gapOf(fs) * Math.max(0, columns - 1),
+      h: lh * table.cells.length + (table.header ? fs * 0.5 : 0),
     };
   },
-  render(r, box, { fs, lh, col, theme }) {
+  render(table, box, { fs, lh, col, theme }) {
     const out: string[] = [];
-    const cw = r.cols ?? [];
-    r.cells.forEach((row, ri) => {
-      const cy = box.y + lh * (ri + 0.5) + (r.header && ri > 0 ? fs * 0.5 : 0);
+    const colWidths = table.cols ?? [];
+    table.cells.forEach((row, rowIdx) => {
+      const cy = box.y + lh * (rowIdx + 0.5) + (table.header && rowIdx > 0 ? fs * 0.5 : 0);
       let cx = box.x;
       row.forEach((cell, c) => {
-        const x = r.numeric[c] ? cx + cw[c] - sumW(cell) : cx;
-        out.push(renderSegs(cell, x, cy, fs, col, theme, r.header && ri === 0));
-        cx += cw[c] + gapOf(fs);
+        const x = table.numeric[c] ? cx + colWidths[c] - sumW(cell) : cx;
+        out.push(renderSegs(cell, x, cy, fs, col, theme, table.header && rowIdx === 0));
+        cx += colWidths[c] + gapOf(fs);
       });
     });
-    if (r.header) {
-      const hy = box.y + lh + fs * 0.25;
-      out.push(`<path d="M${f(box.x)},${f(hy)}H${f(box.x + box.w)}" stroke="${col.stroke}" stroke-width="1"/>`);
+    if (table.header) {
+      const ruleY = box.y + lh + fs * 0.25;
+      out.push(`<path d="M${f(box.x)},${f(ruleY)}H${f(box.x + box.w)}" stroke="${col.stroke}" stroke-width="1"/>`);
     }
     return out.join('');
   },

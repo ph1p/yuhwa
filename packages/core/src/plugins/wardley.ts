@@ -59,32 +59,33 @@ export const wardleyKind: PanelKind<Wardley> = {
     'y-label': 'the value chain axis title (default Value chain; none hides it)',
   },
   parse: (body, props, warn) => parseWardley(body, warn, props),
-  measure(w, ctx) {
-    const g = geometry(w, ctx);
-    return { w: g.w, h: g.h };
+  measure(data, ctx) {
+    const layout = geometry(data, ctx);
+    return { w: layout.w, h: layout.h };
   },
   render: renderWardley,
   parts: wardleyParts,
   editPart: editWardley,
   adds: 'component',
-  handles(w, box, ctx) {
-    const g = geometry(w, ctx);
-    const ox = box.x + g.left;
-    const oy = box.y + g.top;
+  handles(data, box, ctx) {
+    const layout = geometry(data, ctx);
+    const ox = box.x + layout.left;
+    const oy = box.y + layout.top;
     return [
-      ...w.nodes.map((n): PanelHandle => {
-        const p = g.pos.get(n.name)!;
+      ...data.nodes.map((node): PanelHandle => {
+        const place = layout.pos.get(node.name)!;
         return {
-          part: n.id,
-          x: ox + p.x,
-          y: oy + p.y,
-          axis: n.pipeline ? 'x' : 'xy',
-          title: `move ${n.name}`,
-          editPosition: (body, offset) => moveNode(body, n, n.vis - offset.y / g.H, n.evo + offset.x / g.W),
+          part: node.id,
+          x: ox + place.x,
+          y: oy + place.y,
+          axis: node.pipeline ? 'x' : 'xy',
+          title: `move ${node.name}`,
+          editPosition: (body, offset) =>
+            moveNode(body, node, node.vis - offset.y / layout.H, node.evo + offset.x / layout.W),
         };
       }),
-      ...extraHandles(w, g, ox, oy),
-      { part: 'size', x: ox + g.W, y: oy + g.H, title: 'resize' },
+      ...extraHandles(data, layout, ox, oy),
+      { part: 'size', x: ox + layout.W, y: oy + layout.H, title: 'resize' },
     ];
   },
 };
