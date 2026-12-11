@@ -34,21 +34,26 @@ import { GROUP_PAD, GROUP_HEADER, commonDepth, wrapText, titleBlock, even } from
  * the first line. Font sizes match `renderGroup`.
  */
 export function groupHeadText(
-  g: GroupDecl,
+  group: GroupDecl,
   theme: Theme,
   measure: Measure,
-): { text: string; width: (l: string) => number; meta: number; lineHeight: number } {
-  const p = g.props;
-  const { size, weight, caps, spacing, mono } = groupFont(g, theme);
-  const width = (l: string) => richW(l, size, weight, mono, measure, caps, spacing);
-  const meta = p.meta ? richW(p.meta, theme.fontSize * 0.82, 400, theme.mono, measure) : 0;
-  return { text: g.label, width, meta, lineHeight: Math.round(linesHeight(g.label.split('\n'), size) * 10) / 10 };
+): { text: string; width: (line: string) => number; meta: number; lineHeight: number } {
+  const props = group.props;
+  const { size, weight, caps, spacing, mono } = groupFont(group, theme);
+  const width = (line: string) => richW(line, size, weight, mono, measure, caps, spacing);
+  const meta = props.meta ? richW(props.meta, theme.fontSize * 0.82, 400, theme.mono, measure) : 0;
+  return {
+    text: group.label,
+    width,
+    meta,
+    lineHeight: Math.round(linesHeight(group.label.split('\n'), size) * 10) / 10,
+  };
 }
 
 /** a group label's font: `font-size`, `font-weight`, `italic` and `caps` */
-export function groupFont(g: GroupDecl, theme: Theme): TextFont & { caps: boolean; spacing: number } {
-  const caps = bool(g.props.caps, false);
-  const font = textFont(g.props, theme.fontSize * 0.82, 600, theme);
+export function groupFont(group: GroupDecl, theme: Theme): TextFont & { caps: boolean; spacing: number } {
+  const caps = bool(group.props.caps, false);
+  const font = textFont(group.props, theme.fontSize * 0.82, 600, theme);
   const size = caps ? font.size * 0.92 : font.size;
   return {
     ...font,
@@ -69,68 +74,68 @@ const META_GAP = 12;
  * grows upward.
  */
 function fitGroupHead(
-  d: Diagram,
-  gid: string,
+  diagram: Diagram,
+  groupId: string,
   box: Box,
   nodes: Map<string, LaidNode>,
   laid: Map<string, Box>,
   theme: Theme,
   measure: Measure,
-): { lines: string[]; header: number; lineHeight: number } | undefined {
-  const g = d.groups.get(gid)!;
-  if (!g.label) {
+) {
+  const group = diagram.groups.get(groupId)!;
+  if (!group.label) {
     return;
   }
-  const head = groupHeadText(g, theme, measure);
-  const labelW = Math.max(...head.text.split('\n').map(head.width));
-  const need = 2 * HEAD_INSET + labelW + (head.meta ? head.meta + META_GAP : 0);
+  const head = groupHeadText(group, theme, measure);
+  const labelWidth = Math.max(...head.text.split('\n').map(head.width));
+  const need = 2 * HEAD_INSET + labelWidth + (head.meta ? head.meta + META_GAP : 0);
   if (need <= box.w && !head.text.includes('\n')) {
     return;
   }
   if (need > box.w) {
     // the free strip left and right of the group, at the group's height
-    const inside = (gr: string | undefined) => groupPath(d, gr).includes(gid);
+    const inside = (memberGroup: string | undefined) => groupPath(diagram, memberGroup).includes(groupId);
     const others: Box[] = [];
     // a node in a group not laid out yet stands for that group's box, and this
     // group's own ancestors will wrap it too: pad per level on either side
-    const own = groupPath(d, gid);
-    const padded = (b: Box, path: string[], self: number) => {
-      const c = commonDepth(path, own);
-      const levels = [...path.slice(c, path.length - self), ...own.slice(c, own.length - 1)];
-      const pad = levels.reduce((t, l) => {
-        const p = groupPadding(d, l, GROUP_PAD);
-        return t + Math.max(p.top, p.right, p.bottom, p.left);
+    const own = groupPath(diagram, groupId);
+    const padded = (blocker: Box, path: string[], self: number) => {
+      const shared = commonDepth(path, own);
+      const levels = [...path.slice(shared, path.length - self), ...own.slice(shared, own.length - 1)];
+      const pad = levels.reduce((total, level) => {
+        const padding = groupPadding(diagram, level, GROUP_PAD);
+        return total + Math.max(padding.top, padding.right, padding.bottom, padding.left);
       }, 0);
-      others.push({ x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad });
+      others.push({ x: blocker.x - pad, y: blocker.y - pad, w: blocker.w + 2 * pad, h: blocker.h + 2 * pad });
     };
-    for (const n of nodes.values()) {
-      const path = groupPath(d, n.decl.group);
-      if (!path.includes(gid)) {
-        padded(n, path, 0);
+    for (const node of nodes.values()) {
+      const path = groupPath(diagram, node.decl.group);
+      if (!path.includes(groupId)) {
+        padded(node, path, 0);
       }
     }
     // a laid group's box already holds its own padding
-    for (const [cid, b] of laid) {
-      if (!inside(cid) && !own.includes(cid)) {
-        padded(b, groupPath(d, cid), 1);
+    for (const [childId, childBox] of laid) {
+      if (!inside(childId) && !own.includes(childId)) {
+        padded(childBox, groupPath(diagram, childId), 1);
       }
     }
-    const m = GROUP_PAD / 2;
-    let lo = -Infinity;
-    let hi = Infinity;
-    for (const o of others) {
-      if (o.y >= box.y + box.h + m || o.y + o.h <= box.y - m) {
+    const margin = GROUP_PAD / 2;
+    let leftLimit = -Infinity;
+    let rightLimit = Infinity;
+    for (const other of others) {
+      if (other.y >= box.y + box.h + margin || other.y + other.h <= box.y - margin) {
         continue;
       }
-      if (o.x + o.w <= box.x + 1) {
-        lo = Math.max(lo, o.x + o.w + m);
-      } else if (o.x >= box.x + box.w - 1) {
-        hi = Math.min(hi, o.x - m);
+      if (other.x + other.w <= box.x + 1) {
+        leftLimit = Math.max(leftLimit, other.x + other.w + margin);
+      } else if (other.x >= box.x + box.w - 1) {
+        rightLimit = Math.min(rightLimit, other.x - margin);
       }
     }
     const extra = need - box.w;
-    const right = Math.max(0, Math.min(extra, hi - box.x - box.w));
-    const left = Math.max(0, Math.min(extra - right, box.x - lo));
+    const right = Math.max(0, Math.min(extra, rightLimit - box.x - box.w));
+    const left = Math.max(0, Math.min(extra - right, box.x - leftLimit));
     box.x = Math.floor(box.x - left);
     box.w = Math.ceil(box.w + left + right);
   }
@@ -147,50 +152,52 @@ function fitGroupHead(
 
 /** group boxes round their members; `skip` leaves out groups laid out another way (lanes) */
 export function layoutGroups(
-  d: Diagram,
+  diagram: Diagram,
   nodes: Map<string, LaidNode>,
   theme: Theme,
   measure: Measure,
-  skip: (g: string) => boolean = () => false,
+  skip: (groupId: string) => boolean = () => false,
 ): LaidGroup[] {
-  const depth = (id: string) => groupPath(d, id).length;
-  const ids = [...d.groups.keys()].filter((g) => !skip(g)).sort((a, b) => depth(b) - depth(a));
+  const depth = (id: string) => groupPath(diagram, id).length;
+  const ids = [...diagram.groups.keys()]
+    .filter((groupId) => !skip(groupId))
+    .sort((first, second) => depth(second) - depth(first));
   const boxes = new Map<string, Box>();
-  const out: LaidGroup[] = [];
-  for (const gid of ids) {
+  const laid: LaidGroup[] = [];
+  for (const groupId of ids) {
     const members: Box[] = [];
-    for (const n of nodes.values()) {
-      if (n.decl.group === gid) {
-        members.push(n);
+    for (const node of nodes.values()) {
+      if (node.decl.group === groupId) {
+        members.push(node);
       }
     }
-    for (const [cid, b] of boxes) {
-      if (d.groups.get(cid)!.parent === gid) {
-        members.push(b);
+    for (const [childId, childBox] of boxes) {
+      if (diagram.groups.get(childId)!.parent === groupId) {
+        members.push(childBox);
       }
     }
     if (!members.length) {
       continue;
     }
-    const pad = groupPadding(d, gid, GROUP_PAD);
-    const x0 = Math.min(...members.map((b) => b.x)) - pad.left;
-    const y0 = Math.min(...members.map((b) => b.y)) - pad.top - GROUP_HEADER;
-    const x1 = Math.max(...members.map((b) => b.x + b.w)) + pad.right;
-    const y1 = Math.max(...members.map((b) => b.y + b.h)) + pad.bottom;
-    const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    const head = fitGroupHead(d, gid, box, nodes, boxes, theme, measure);
-    boxes.set(gid, box);
-    const g = d.groups.get(gid)!;
-    out.push({
-      id: gid,
-      decl: g,
-      depth: depth(gid),
+    const pad = groupPadding(diagram, groupId, GROUP_PAD);
+    const minX = Math.min(...members.map((member) => member.x)) - pad.left;
+    const minY = Math.min(...members.map((member) => member.y)) - pad.top - GROUP_HEADER;
+    const maxX = Math.max(...members.map((member) => member.x + member.w)) + pad.right;
+    const maxY = Math.max(...members.map((member) => member.y + member.h)) + pad.bottom;
+    const box = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    const head = fitGroupHead(diagram, groupId, box, nodes, boxes, theme, measure);
+    boxes.set(groupId, box);
+    const group = diagram.groups.get(groupId)!;
+    laid.push({
+      id: groupId,
+      decl: group,
+      depth: depth(groupId),
       ...box,
       ...head,
-      style: resolveGroupStyle({ ...g, props: effectiveProps(d, g) }, theme),
+      style: resolveGroupStyle({ ...group, props: effectiveProps(diagram, group) }, theme),
     });
   }
-  return out.sort((a, b) => a.depth - b.depth);
+  return laid.sort((first, second) => first.depth - second.depth);
 }
 
 /** the box around nodes, groups, edges (samples and labels) and panels; null when empty */
@@ -200,110 +207,116 @@ export function extent(
   edges: LaidEdge[],
   panels: LaidPanel[],
 ): Box | null {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  const add = (b: Point & { w?: number; h?: number }) => {
-    x0 = Math.min(x0, b.x);
-    y0 = Math.min(y0, b.y);
-    x1 = Math.max(x1, b.x + (b.w ?? 0));
-    y1 = Math.max(y1, b.y + (b.h ?? 0));
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (box: Point & { w?: number; h?: number }) => {
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + (box.w ?? 0));
+    maxY = Math.max(maxY, box.y + (box.h ?? 0));
   };
-  for (const n of nodes.values()) {
-    add(n);
+  for (const node of nodes.values()) {
+    add(node);
   }
-  for (const g of groups) {
-    add(g);
+  for (const group of groups) {
+    add(group);
   }
-  for (const e of edges) {
-    for (const p of e.samples) {
-      add(p);
+  for (const edge of edges) {
+    for (const point of edge.samples) {
+      add(point);
     }
-    if (e.label) {
-      add(e.label);
+    if (edge.label) {
+      add(edge.label);
     }
   }
-  for (const p of panels) {
-    add(p.box);
+  for (const panel of panels) {
+    add(panel.box);
   }
-  return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  return Number.isFinite(minX) ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : null;
 }
 
 export function computeBounds(
   box: Box | null,
-  d: Diagram,
+  diagram: Diagram,
   theme: Theme,
   measure: Measure,
 ): { bounds: Box; decor: Layout['decor'] } {
-  const empty = d.panels.length ? 0 : 100;
-  let [x0, y0, x1, y1] = box ? [box.x, box.y, box.x + box.w, box.y + box.h] : [0, 0, empty, empty];
-  const pad = size(d.settings.padding, 24);
-  x0 -= pad;
-  y0 -= pad;
-  x1 += pad;
-  y1 += pad;
-  const head = titleBlock(d, theme);
+  const empty = diagram.panels.length ? 0 : 100;
+  let [left, top, right, bottom] = box ? [box.x, box.y, box.x + box.w, box.y + box.h] : [0, 0, empty, empty];
+  const pad = size(diagram.settings.padding, 24);
+  left -= pad;
+  top -= pad;
+  right += pad;
+  bottom += pad;
+  const head = titleBlock(diagram, theme);
   if (head) {
-    y0 -= head.h;
+    top -= head.h;
     // the title is start-anchored: the frame holds a fallback font too
-    const tm = startMeasure(measure);
-    if (d.settings.title) {
-      x1 = Math.max(x1, x0 + pad + segsW(parseInline(d.settings.title), head.titleSize, theme.mono, tm, 650) + pad);
+    const titleMeasure = startMeasure(measure);
+    if (diagram.settings.title) {
+      right = Math.max(
+        right,
+        left + pad + segsW(parseInline(diagram.settings.title), head.titleSize, theme.mono, titleMeasure, 650) + pad,
+      );
     }
-    if (d.settings.subtitle) {
-      x1 = Math.max(x1, x0 + pad + segsW(parseInline(d.settings.subtitle), head.subSize, theme.mono, tm) + pad);
+    if (diagram.settings.subtitle) {
+      right = Math.max(
+        right,
+        left + pad + segsW(parseInline(diagram.settings.subtitle), head.subSize, theme.mono, titleMeasure) + pad,
+      );
     }
   }
   // plugin decorations (footers, …) stack below the diagram and above the title
   const decor: Layout['decor'] = [];
-  for (const dec of registry.decorations) {
-    const v = d.settings[dec.setting];
-    if (!v) {
+  for (const decoration of registry.decorations) {
+    const value = diagram.settings[decoration.setting];
+    if (!value) {
       continue;
     }
-    const r = dec.measure(v, theme, measure, d);
-    if (!r) {
+    const space = decoration.measure(value, theme, measure, diagram);
+    if (!space) {
       continue;
     }
-    if (r.w) {
-      x1 = Math.max(x1, x0 + pad * 2 + r.w);
+    if (space.w) {
+      right = Math.max(right, left + pad * 2 + space.w);
     }
-    if (r.bottom) {
-      decor.push({ name: dec.name, value: v, area: { x: x0, y: y1, w: 0, h: r.bottom } });
-      y1 += r.bottom;
+    if (space.bottom) {
+      decor.push({ name: decoration.name, value: value, area: { x: left, y: bottom, w: 0, h: space.bottom } });
+      bottom += space.bottom;
     }
-    if (r.top) {
-      y0 -= r.top;
-      decor.push({ name: dec.name, value: v, area: { x: x0, y: y0, w: 0, h: r.top } });
+    if (space.top) {
+      top -= space.top;
+      decor.push({ name: decoration.name, value: value, area: { x: left, y: top, w: 0, h: space.top } });
     }
   }
-  const bounds = { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1 - x0), h: Math.ceil(y1 - y0) };
-  for (const dc of decor) {
-    dc.area.x = bounds.x;
-    dc.area.w = bounds.w;
+  const bounds = { x: Math.floor(left), y: Math.floor(top), w: Math.ceil(right - left), h: Math.ceil(bottom - top) };
+  for (const entry of decor) {
+    entry.area.x = bounds.x;
+    entry.area.w = bounds.w;
   }
   return { bounds, decor };
 }
 
 export const PANEL_PAD = 16;
 
-/** height of a panel's title row: the capitals (about 0.74 fs) plus a PANEL_PAD-sized gap to the content */
-export const panelHead = (label: string | undefined, fs: number): number => (label ? fs * 1.95 : 0);
+/** height of a panel's title row: the capitals (about 0.74 fontSize) plus a PANEL_PAD-sized gap to the content */
+export const panelHead = (label: string | undefined, fontSize: number): number => (label ? fontSize * 1.95 : 0);
 
 /** what a panel plugin gets in `measure`, `render` and `handles` */
 export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: Theme, measure: Measure): PanelCtx {
   // `font-size` on a panel scales all of its text
-  const fs = posNum(decl.props['font-size']) ?? theme.fontSize;
-  const w = posNum(decl.props.width);
+  const fontSize = posNum(decl.props['font-size']) ?? theme.fontSize;
+  const width = posNum(decl.props.width);
   return {
     theme,
     measure,
-    fs,
+    fs: fontSize,
     props: decl.props,
     offsets,
-    width: w && Math.max(0, w - PANEL_PAD * 2),
-    series: (k, tone) => seriesTone(theme, k, tone),
+    width: width && Math.max(0, width - PANEL_PAD * 2),
+    series: (index, tone) => seriesTone(theme, index, tone),
   };
 }
 
@@ -312,29 +325,34 @@ export function panelCtx(decl: PanelDecl, offsets: PanelCtx['offsets'], theme: T
  * left to right), `column` (stacked below), `grid` (graph is the first cell)
  * or `wrap` (graph on top, panels in rows as wide as the graph).
  */
-export function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: Box | null): LaidPanel[] {
-  const out: LaidPanel[] = [];
-  for (const decl of d.panels) {
+export function placePanels(diagram: Diagram, theme: Theme, measure: Measure, graph: Box | null): LaidPanel[] {
+  const laid: LaidPanel[] = [];
+  for (const decl of diagram.panels) {
     const kind = registry.panels.get(decl.kind);
     if (!kind) {
       continue;
     }
-    const offsets = d.layout.panels?.[decl.id]?.parts ?? {};
-    const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props, d.themes), measure);
-    const c = decl.failed ? { w: 0, h: 0 } : kind.measure(decl.data, ctx);
+    const offsets = diagram.layout.panels?.[decl.id]?.parts ?? {};
+    const ctx = panelCtx(decl, offsets, panelTheme(theme, decl.props, diagram.themes), measure);
+    const content = decl.failed ? { w: 0, h: 0 } : kind.measure(decl.data, ctx);
     const head = panelHead(decl.label, ctx.fs);
-    const tf = textFont(decl.props, ctx.fs, 650, theme);
-    const tw = decl.label ? richW(decl.label, ctx.fs * 1.05, tf.weight, tf.mono, measure) : 0;
+    const titleFont = textFont(decl.props, ctx.fs, 650, theme);
+    const titleWidth = decl.label ? richW(decl.label, ctx.fs * 1.05, titleFont.weight, titleFont.mono, measure) : 0;
     // even sizes, so a centre snapped to the grid is still a whole number
     // `width` / `height` make the frame at least that big; the content keeps its own size
-    const w = even(Math.max(c.w, tw) + PANEL_PAD * 2, posNum(decl.props.width));
-    const h = even(c.h + head + PANEL_PAD * 2, posNum(decl.props.height));
-    const inner = { x: 0, y: 0, w: w - PANEL_PAD * 2, h: decl.props.height ? h - head - PANEL_PAD * 2 : c.h };
+    const width = even(Math.max(content.w, titleWidth) + PANEL_PAD * 2, posNum(decl.props.width));
+    const height = even(content.h + head + PANEL_PAD * 2, posNum(decl.props.height));
+    const inner = {
+      x: 0,
+      y: 0,
+      w: width - PANEL_PAD * 2,
+      h: decl.props.height ? height - head - PANEL_PAD * 2 : content.h,
+    };
     // handles are only for the editor: ask the plugin on first read, after the box is placed
     let handles: PanelHandle[] | undefined;
-    out.push({
+    laid.push({
       decl,
-      box: { x: 0, y: 0, w, h },
+      box: { x: 0, y: 0, w: width, h: height },
       inner,
       offsets,
       ctx,
@@ -343,58 +361,59 @@ export function placePanels(d: Diagram, theme: Theme, measure: Measure, graph: B
       },
     });
   }
-  if (!out.length) {
-    return out;
+  if (!laid.length) {
+    return laid;
   }
-  const gap = size(d.settings['panel-gap'], 48);
-  const mode = d.settings.panels ?? 'row';
-  const cells: Box[] = [...(graph ? [graph] : []), ...out.map((p) => p.box)];
-  const ox = graph?.x ?? 0;
-  const oy = graph?.y ?? 0;
+  const gap = size(diagram.settings['panel-gap'], 48);
+  const mode = diagram.settings.panels ?? 'row';
+  const cells: Box[] = [...(graph ? [graph] : []), ...laid.map((panel) => panel.box)];
+  const originX = graph?.x ?? 0;
+  const originY = graph?.y ?? 0;
   if (mode === 'wrap') {
     // graph on top, panels in source order filling rows as wide as the graph
-    const limit = Math.max(graph?.w ?? 0, ...out.map((p) => p.box.w), 1200);
+    const limit = Math.max(graph?.w ?? 0, ...laid.map((panel) => panel.box.w), 1200);
     let x = 0;
     let y = graph ? graph.h + gap : 0;
-    let rowH = 0;
-    for (const p of out) {
-      if (x > 0 && x + p.box.w > limit) {
+    let rowHeight = 0;
+    for (const panel of laid) {
+      if (x > 0 && x + panel.box.w > limit) {
         x = 0;
-        y += rowH + gap;
-        rowH = 0;
+        y += rowHeight + gap;
+        rowHeight = 0;
       }
-      p.box.x = Math.round(ox + x);
-      p.box.y = Math.round(oy + y);
-      x += p.box.w + gap;
-      rowH = Math.max(rowH, p.box.h);
+      panel.box.x = Math.round(originX + x);
+      panel.box.y = Math.round(originY + y);
+      x += panel.box.w + gap;
+      rowHeight = Math.max(rowHeight, panel.box.h);
     }
   }
-  const cols = mode === 'column' ? 1 : mode === 'grid' ? Math.ceil(Math.sqrt(cells.length)) : cells.length;
-  const colW: number[] = [];
-  const rowH: number[] = [];
-  cells.forEach((c, i) => {
-    const r = Math.floor(i / cols);
-    const k = i % cols;
-    colW[k] = Math.max(colW[k] ?? 0, c.w);
-    rowH[r] = Math.max(rowH[r] ?? 0, c.h);
+  const columns = mode === 'column' ? 1 : mode === 'grid' ? Math.ceil(Math.sqrt(cells.length)) : cells.length;
+  const colWidths: number[] = [];
+  const rowHeights: number[] = [];
+  cells.forEach((cell, i) => {
+    const row = Math.floor(i / columns);
+    const column = i % columns;
+    colWidths[column] = Math.max(colWidths[column] ?? 0, cell.w);
+    rowHeights[row] = Math.max(rowHeights[row] ?? 0, cell.h);
   });
-  const sum = (xs: number[], n: number) => xs.slice(0, n).reduce((a, b) => a + b, 0) + n * gap;
-  cells.forEach((c, i) => {
+  const sum = (sizes: number[], count: number) =>
+    sizes.slice(0, count).reduce((total, item) => total + item, 0) + count * gap;
+  cells.forEach((cell, i) => {
     if ((graph && i === 0) || mode === 'wrap') {
       return;
     }
-    c.x = Math.round(ox + sum(colW, i % cols));
-    c.y = Math.round(oy + sum(rowH, Math.floor(i / cols)));
+    cell.x = Math.round(originX + sum(colWidths, i % columns));
+    cell.y = Math.round(originY + sum(rowHeights, Math.floor(i / columns)));
   });
-  for (const p of out) {
+  for (const panel of laid) {
     // `layout { flow at x y }` pins a panel like a node
-    const at = d.layout.panels?.[p.decl.id]?.at;
+    const at = diagram.layout.panels?.[panel.decl.id]?.at;
     if (at) {
-      p.box.x = at.x;
-      p.box.y = at.y;
+      panel.box.x = at.x;
+      panel.box.y = at.y;
     }
-    p.inner.x = p.box.x + PANEL_PAD;
-    p.inner.y = p.box.y + PANEL_PAD + panelHead(p.decl.label, p.ctx.fs);
+    panel.inner.x = panel.box.x + PANEL_PAD;
+    panel.inner.y = panel.box.y + PANEL_PAD + panelHead(panel.decl.label, panel.ctx.fs);
   }
-  return out;
+  return laid;
 }

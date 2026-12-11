@@ -23,21 +23,21 @@ export function joinPath(from: string | undefined, rel: string): string {
     return rel;
   }
   const base = rel.startsWith('/') || !from ? '' : from.replace(/[^/]*$/, '');
-  const abs = (base + rel).startsWith('/');
-  const out: string[] = [];
+  const absolute = (base + rel).startsWith('/');
+  const parts: string[] = [];
   for (const part of (base + rel).split('/')) {
     if (!part || part === '.') {
       continue;
     }
-    if (part === '..' && out.length && out[out.length - 1] !== '..') {
-      out.pop();
-    } else if (part === '..' && abs) {
+    if (part === '..' && parts.length && parts[parts.length - 1] !== '..') {
+      parts.pop();
+    } else if (part === '..' && absolute) {
       continue;
     } else {
-      out.push(part);
+      parts.push(part);
     }
   }
-  return (abs ? '/' : '') + out.join('/');
+  return (absolute ? '/' : '') + parts.join('/');
 }
 
 /** the file name of a kit: what every diagram in its folder and below shares */
@@ -72,4 +72,4 @@ export function nearestKit(
 }
 
 /** the folder of a path, with its trailing `/`; empty for a bare name */
-const parentDir = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1);
+const parentDir = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
