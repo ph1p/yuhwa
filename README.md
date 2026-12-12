@@ -27,7 +27,7 @@ a syntax reference and diagnostics it can use to check and revise the draft.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg" />
-  <img src=".github/assets/hero-light.svg" alt="How yuhwa works: write text in a window, render it in the terminal, ship the SVG to the browser, tweak it in the visual editor; below it sequence, chart, mindmap, kanban and timeline panels from the same file" width="820" />
+  <img src=".github/assets/hero-light.svg" alt="How yuhwa works: write text in a window, render it in the terminal, ship the SVG to the browser, tweak it in the visual editor; below it sequence, chart, mindmap, story map and timeline panels from the same file" width="820" />
 </picture>
 
 </div>
@@ -109,19 +109,23 @@ mindmap kinds "One language" {
     panels
       sequence
       gantt
-      kanban
+      storymap
     cards
 }
 
-kanban plan "Docs to draw" {
-  Todo
-    auth flow
-    deploy pipeline
-  Doing
-    login sequence
-  Done
-    architecture
-    README hero
+storymap plan "Docs to draw" {
+  cards: compact
+  release Now [#10b981]
+  release Next [#3b82f6]
+
+  activity Explain [#8b5cf6]
+    Flows
+      auth flow [release: Now]
+      deploy pipeline [release: Next]
+  activity Show [#f59e0b]
+    Pages
+      README hero [release: Now]
+      architecture [release: Next]
 }
 
 timeline ship "Ship it" {
@@ -172,9 +176,13 @@ pnpm add -D yuhwa        # or: npm install -D yuhwa
 
 ```yuhwa
 direction: right                  // a setting
-.svc [#3b82f6]                       // a class
-api "Orders API" .svc             // a node: id, label, class
-db [cylinder, #f59e0b]              // props in brackets
+theme brand extends paper         // a theme of your own
+  color brand: #0ea5e9            // a color name with shades 50-950
+theme: brand
+.svc [brand]                      // a class
+.core extends .svc [bold]         // a class built on another
+api "Orders API" .core            // a node: id, label, class
+db [cylinder, brand-700]          // props in brackets
 api -> db: SQL [dashed]           // an edge with a label and props
 group core "Core" { api }         // a group
 ```
@@ -190,13 +198,15 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
   terminal preview. [Set it up](https://ph1p.github.io/yuhwa/guide/ai).
 - **Looks good with zero styling.** Clean auto-layout, curved routing, soft
   colors. Twelve built-in themes, a pair such as `theme: sepia, ocean` for
-  dark mode, or your own in a `theme { }` block.
+  dark mode, or your own with `theme brand extends paper`. Name your own
+  colors (`color brand: #0ea5e9`) and use any shade, from `brand-50` to
+  `brand-950`. Text on a fill stays readable.
 - **Layout you control.** Drag boxes and bend edges in the visual editor.
   Positions land in the source as a small `layout { }` block, so the diagram
   stays put on every re-render and in every diff.
 - **Combine diagram types.** Put a flowchart or swimlane alongside sequence
-  diagrams, timelines, charts and other panels in one file.
-  [Browse the 24 diagram types](https://ph1p.github.io/yuhwa/diagrams/).
+  diagrams, timelines, charts, story maps, trees and other panels in one file.
+  [Browse the 25 diagram types](https://ph1p.github.io/yuhwa/diagrams/).
 - **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, Slidev, MDX
   and more. Light and dark variants, and a broken diagram fails the build.
 - **Speaks Mermaid.** Render supported Mermaid diagrams directly or convert
@@ -231,6 +241,19 @@ const { svg, diagnostics } = render('a -> b -> c', { theme: 'midnight' });
 ```
 
 `render()` never throws. Problems come back as `diagnostics` with line, message and severity.
+
+Share settings, classes and themes across diagrams without a kit file. The
+same options object works for `render()`, the docs plugins, Vite, Slidev,
+`yuhwa md` and `<yuhwa-diagram>`. The diagram's own lines win:
+
+```js
+render(source, {
+  settings: { direction: 'right' },
+  classes: { service: { fill: 'blue' } },
+  themes: { brand: { base: 'midnight', accent: '#f97316' } },
+  theme: 'brand',
+});
+```
 
 **In Markdown on GitHub or GitLab**: `npx yuhwa md README.md` (or `pnpm dlx yuhwa md README.md`) renders every
 ` ```yuhwa ` (or ` ```yu `) block to an SVG file and links it in ([details](https://ph1p.github.io/yuhwa/guide/markdown)).
@@ -295,7 +318,7 @@ Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai)
 `yuhwa-lsp` ships with the `yuhwa` package: diagnostics, quick fixes,
 completion, hover, rename, formatting and semantic coloring.
 
-- **VS Code, Cursor, VSCodium:** the [extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode) bundles the server (source in [`packages/vscode`](packages/vscode)).
+- **VS Code, Cursor, VSCodium:** the [extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode) bundles the server and opens `.yu` files in the visual editor (**yuhwa: Open Visual Editor**), with edits saved to the file (source in [`packages/vscode`](packages/vscode)).
 - **Zed:** extension in [`packages/zed`](packages/zed).
 - **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** point the editor at `yuhwa-lsp --stdio` for `.yu` files.
 
