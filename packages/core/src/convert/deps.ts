@@ -11,7 +11,7 @@
  * dependencies dotted. Pure: give it the files, it does no I/O.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { q, settingValue, toId } from './mermaid/util.ts';
+import { quote, settingValue, toId } from './mermaid/util.ts';
 
 export interface PackageFile {
   /** where the file is, such as packages/core/package.json; shown on warnings */
@@ -108,7 +108,7 @@ export function fromPackages(files: PackageFile[], opts: DepsOptions = {}): Conv
   const outside: string[] = [];
   const edges: string[] = [];
   for (const pkg of drawn) {
-    nodes.push(`${idOf(pkg.name)} ${q(pkg.name)}${pkg.version ? ` [sub: ${q(pkg.version)}]` : ''}`);
+    nodes.push(`${idOf(pkg.name)} ${quote(pkg.name)}${pkg.version ? ` [sub: ${quote(pkg.version)}]` : ''}`);
   }
   for (const pkg of drawn) {
     for (const [dependency, kind, range] of pkg.deps) {
@@ -117,10 +117,10 @@ export function fromPackages(files: PackageFile[], opts: DepsOptions = {}): Conv
         continue;
       }
       if (!inside && !ids.has(dependency)) {
-        outside.push(`  ${idOf(dependency)} ${q(dependency)}`);
+        outside.push(`  ${idOf(dependency)} ${quote(dependency)}`);
       }
       // workspace:* says nothing a reader needs
-      const label = inside || range.startsWith('workspace:') ? '' : `: ${q(range)}`;
+      const label = inside || range.startsWith('workspace:') ? '' : `: ${quote(range)}`;
       edges.push(`${idOf(pkg.name)} ${ARROWS[kind]} ${idOf(dependency)}${label}`);
     }
   }

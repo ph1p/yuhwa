@@ -6,7 +6,7 @@
  * in timeline order, joined frame to frame unless the next one is a reset
  * frame; `->> NN` adds a link to frame NN.
  */
-import { type Converter, q, settingValue, toId } from './util.ts';
+import { type Converter, quote, settingValue, toId } from './util.ts';
 
 const FRAME_RE = /^(tf|timeframe|rf|resetframe)\s+(\S+)\s+(\S+)\s+([^\s{[]+)\s*(.*)$/i;
 const DATA_RE = /^data\s+([\p{L}\p{N}_.-]+)\s*(?:`(\w+)`)?\s*\{(.*)$/u;
@@ -187,10 +187,10 @@ export const eventmodeling: Converter = (lines, ctx) => {
     }
   }
   for (const [id, lane] of lanes) {
-    out.push('', `group ${id} ${q(lane.title)} {`);
+    out.push('', `group ${id} ${quote(lane.title)} {`);
     for (const frame of lane.frames) {
-      const sub = frame.data.length ? ` [sub: ${q(frame.data.join(', '))}]` : '';
-      out.push(`  ${frame.id} ${q(frame.label)} .${frame.kind}${sub}`);
+      const sub = frame.data.length ? ` [sub: ${quote(frame.data.join(', '))}]` : '';
+      out.push(`  ${frame.id} ${quote(frame.label)} .${frame.kind}${sub}`);
     }
     out.push('}');
   }

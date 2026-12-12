@@ -5,7 +5,7 @@ import {
   classDefLines,
   cleanLabel,
   edgeLabel,
-  q,
+  quote,
   settingValue,
   styleOf,
   titleOf,
@@ -167,7 +167,7 @@ class FlowchartWriter {
     if (this.depth === 0) {
       this.lane = title;
     }
-    this.write(`group ${id} ${q(title)} {`);
+    this.write(`group ${id} ${quote(title)} {`);
     this.depth++;
     this.openEdges = new Map();
     return true;
@@ -268,7 +268,7 @@ class FlowchartWriter {
     }
     const parts = [node.id];
     if (node.label !== undefined && node.label !== node.id) {
-      parts.push(q(node.label));
+      parts.push(quote(node.label));
     }
     for (const name of node.classes) {
       parts.push(`.${name}`);

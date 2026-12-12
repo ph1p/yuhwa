@@ -1,5 +1,5 @@
 /** Mermaid gantt to a yuhwa gantt panel. */
-import { ACC_RE, type Converter, type Ctx, type Line, oneLine, panel, panelId, q, toId } from '../util.ts';
+import { ACC_RE, type Converter, type Ctx, type Line, oneLine, panel, panelId, quote, toId } from '../util.ts';
 import { formatSchedule } from '../../../plugins/gantt/parse.ts';
 import { readStatements, SECTION_RE, type TitleState } from './common.ts';
 
@@ -123,7 +123,7 @@ export const gantt: Converter = (lines, ctx) => {
     }
     const start = from ? ganttStart(from, idMap) : '';
     const value = formatSchedule(start, tags.includes('milestone') ? '' : (to ?? ''));
-    const head = [id, q(oneLine(task.label)), tags.length ? `[${tags.join(', ')}]` : ''].filter(Boolean).join(' ');
+    const head = [id, quote(oneLine(task.label)), tags.length ? `[${tags.join(', ')}]` : ''].filter(Boolean).join(' ');
     body.push(value ? `${head}: ${value}` : head);
   };
 

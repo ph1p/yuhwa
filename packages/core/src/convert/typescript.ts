@@ -9,7 +9,7 @@
  * anywhere, the browser included.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { edgeLabel, q, settingValue, toId } from './mermaid/util.ts';
+import { edgeLabel, quote, settingValue, toId } from './mermaid/util.ts';
 import { parseInline } from '../core/inline.ts';
 import { scan, type Decl, type SourceFile } from './typescript/scan.ts';
 
@@ -59,9 +59,9 @@ export function bodyText(text: string): string {
 // ---------------------------------------------------------------- output
 
 function cardLines(decl: Decl, indent: string) {
-  const head = [decl.id, q(bodyText(decl.label))];
+  const head = [decl.id, quote(bodyText(decl.label))];
   if (decl.sub) {
-    head.push(`[sub: ${q(decl.sub)}]`);
+    head.push(`[sub: ${quote(decl.sub)}]`);
   }
   const rule = decl.attrs.length && decl.methods.length ? ['---'] : [];
   const body = [...decl.attrs, ...rule, ...decl.methods];
@@ -173,7 +173,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
         groupId += '_file';
       }
       used.add(groupId);
-      lines.push(`group ${groupId} ${q(file)} {`);
+      lines.push(`group ${groupId} ${quote(file)} {`);
       for (const decl of decls.filter((candidate) => candidate.file === file)) {
         lines.push(...cardLines(decl, '  '));
       }
@@ -185,7 +185,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
     }
   }
   for (const [name, id] of undeclared) {
-    lines.push(id === name ? id : `${id} ${q(name)}`);
+    lines.push(id === name ? id : `${id} ${quote(name)}`);
   }
 
   const head = [

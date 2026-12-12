@@ -8,7 +8,7 @@
  * node's tooltip; connectors show their endpoint under the label.
  */
 import { type GGroup, type GNode, Graph, joinOpen, metaOf } from './graph.ts';
-import { type Converter, type Line, DIRECTIONS, cleanLabel, q, readLines, titleOf } from './util.ts';
+import { type Converter, type Line, DIRECTIONS, cleanLabel, quote, readLines, titleOf } from './util.ts';
 
 /** agentflow shape names and Mermaid shape names → yuhwa shapes */
 const SHAPES: Record<string, string> = {
@@ -75,7 +75,7 @@ export const agentflow: Converter = (lines, ctx) => {
     ctx.warn(lines[0]?.line ?? 1, `direction "${ctx.header.trim()}" is not known; down was used`);
   }
   if (ctx.title) {
-    graph.settings.unshift(`title: ${q(ctx.title)}`);
+    graph.settings.unshift(`title: ${quote(ctx.title)}`);
   }
   /** open containers; undefined marks a `global` block */
   const stack: (GGroup | undefined)[] = [];
@@ -113,7 +113,7 @@ export const agentflow: Converter = (lines, ctx) => {
         // the endpoint wins over the protocol
         if (key === 'endpoint' || !target.props.some((prop) => prop.startsWith('sub:'))) {
           target.props = target.props.filter((prop) => !prop.startsWith('sub:'));
-          target.props.push(`sub: ${q(value)}`);
+          target.props.push(`sub: ${quote(value)}`);
         }
       } else if (DOC_KEYS.includes(key)) {
         if (key === 'connectorRef' && 'body' in target) {
@@ -165,7 +165,7 @@ export const agentflow: Converter = (lines, ctx) => {
     }
     const title = titleOf(text);
     if (title !== undefined) {
-      graph.settings.unshift(`title: ${q(title)}`);
+      graph.settings.unshift(`title: ${quote(title)}`);
       return true;
     }
     const flow = text.match(FLOW_RE);
@@ -239,7 +239,7 @@ export const agentflow: Converter = (lines, ctx) => {
     const target = graph.nodes.get(id) ?? graph.groups.get(id);
     if (target) {
       const tip = DOC_KEYS.filter((key) => map.has(key)).map((key) => `${key}: ${map.get(key)}`);
-      target.props.push(`tooltip: ${q(tip.join('\n'))}`);
+      target.props.push(`tooltip: ${quote(tip.join('\n'))}`);
     }
   }
   if (docs.size) {

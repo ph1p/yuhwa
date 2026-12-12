@@ -15,7 +15,7 @@ import {
   DIRECTION_RE,
   DIRECTIONS,
   cleanLabel,
-  q,
+  quote,
   readLines,
   titleOf,
 } from './util.ts';
@@ -88,7 +88,7 @@ export const usecase: Converter = (lines, ctx) => {
   const graph = new Graph();
   graph.settings.push('direction: right');
   if (ctx.title) {
-    graph.settings.unshift(`title: ${q(ctx.title)}`);
+    graph.settings.unshift(`title: ${quote(ctx.title)}`);
   }
   const edgeIds = new Map<string, GEdge>();
   let boundary: GGroup | undefined;
@@ -147,7 +147,7 @@ export const usecase: Converter = (lines, ctx) => {
       meta(node, body, line);
     }
     if (stereo) {
-      node.props.push(`sub: ${q(`«${stereo.trim()}»`)}`);
+      node.props.push(`sub: ${quote(`«${stereo.trim()}»`)}`);
     }
     if (classes) {
       node.classes.push(...classes.split(','));
@@ -166,7 +166,7 @@ export const usecase: Converter = (lines, ctx) => {
     }
     const title = titleOf(text);
     if (title !== undefined) {
-      graph.settings.unshift(`title: ${q(title)}`);
+      graph.settings.unshift(`title: ${quote(title)}`);
       return true;
     }
     const dir = text.match(DIRECTION_RE);

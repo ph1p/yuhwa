@@ -6,7 +6,7 @@
  * closes deep folders, with the number of files they hold as a badge.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { q } from './mermaid/util.ts';
+import { quote } from './mermaid/util.ts';
 
 export type FileStatus = 'added' | 'modified' | 'deleted' | 'renamed' | 'ignored';
 
@@ -116,7 +116,7 @@ export function fromFiles(paths: string[], opts: FilesOptions = {}): ConvertResu
         const closed = opts.depth !== undefined && level + 1 >= opts.depth && child.children.size > 0;
         if (closed) {
           const fileCount = count(child);
-          props.push('collapsed', `badge: ${q(`${fileCount} file${fileCount === 1 ? '' : 's'}`)}`);
+          props.push('collapsed', `badge: ${quote(`${fileCount} file${fileCount === 1 ? '' : 's'}`)}`);
         }
         body.push(`${pad}${safeName(child.name)}/${props.length ? ` [${props.join(', ')}]` : ''}`);
         if (!closed) {
@@ -130,13 +130,13 @@ export function fromFiles(paths: string[], opts: FilesOptions = {}): ConvertResu
       }
       const size = opts.sizes?.[child.path];
       if (size !== undefined) {
-        props.push(`size: ${q(formatSize(size))}`);
+        props.push(`size: ${quote(formatSize(size))}`);
       }
       body.push(`${pad}${safeName(child.name)}${props.length ? ` [${props.join(', ')}]` : ''}`);
     }
   };
   walk(root, 0);
-  const source = [`files repo ${q(opts.title ?? 'files')} {`, '  sort: folders', '', ...body, '}', ''].join('\n');
+  const source = [`files repo ${quote(opts.title ?? 'files')} {`, '  sort: folders', '', ...body, '}', ''].join('\n');
   const warnings = root.children.size ? [] : [{ line: 1, message: 'no files to draw' }];
   return { source, warnings };
 }

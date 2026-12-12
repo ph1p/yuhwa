@@ -1,5 +1,15 @@
 /** Mermaid treemap (and treemap-beta) to a yuhwa treemap panel. */
-import { type Converter, type Line, CLASS_DEF_RE, cleanLabel, oneLine, panel, panelId, q, quoteIf } from '../util.ts';
+import {
+  type Converter,
+  type Line,
+  CLASS_DEF_RE,
+  cleanLabel,
+  oneLine,
+  panel,
+  panelId,
+  quote,
+  quoteIf,
+} from '../util.ts';
 import { indentTree } from '../../../plugins/shared.ts';
 import { readStatements, type TitleState } from './common.ts';
 
@@ -41,7 +51,7 @@ export const treemap: Converter = (lines, ctx) => {
     if (className) {
       const fill = fills.get(className);
       if (fill) {
-        color = ` [${/^[\w#]+$/.test(fill) ? fill : q(fill)}]`;
+        color = ` [${/^[\w#]+$/.test(fill) ? fill : quote(fill)}]`;
       } else {
         ctx.warnOnce(`class:${className}`, statement.line, `class "${className}" has no fill to carry over`);
       }

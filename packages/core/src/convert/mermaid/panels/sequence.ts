@@ -1,5 +1,5 @@
 /** Mermaid sequenceDiagram to a yuhwa sequence panel. */
-import { type Converter, type Ctx, type Line, oneLine, panel, panelId, q, toId } from '../util.ts';
+import { type Converter, type Ctx, type Line, oneLine, panel, panelId, quote, toId } from '../util.ts';
 import { readStatements, type TitleState } from './common.ts';
 
 const MSG_RE = /^(.+?)\s*(<<-->>|<<->>|-->>|->>|--x|-x|--\)|-\)|-->|->)\s*([+-]?)\s*(.+?)\s*:\s*(.*)$/;
@@ -27,7 +27,7 @@ function participantIds(body: string[]) {
       const keyword = actor ? 'actor' : 'participant';
       const text = label ?? name;
       if (!declared.has(id)) {
-        body.push(text === id ? `${keyword} ${id}` : `${keyword} ${id} ${q(text)}`);
+        body.push(text === id ? `${keyword} ${id}` : `${keyword} ${id} ${quote(text)}`);
       }
       declared.add(id);
     }

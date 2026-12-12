@@ -1,6 +1,6 @@
 /** Helpers shared by the Mermaid converters. */
 import { table } from '../../core/guard.ts';
-import { quote } from '../../core/lex.ts';
+import { quote as lexQuote } from '../../core/lex.ts';
 import { STATEMENT_KEYWORDS } from '../../core/settings.ts';
 
 /** one source line after the header, with its 1-based line number */
@@ -26,13 +26,13 @@ export interface Ctx {
 export type Converter = (lines: Line[], ctx: Ctx) => string[];
 
 /** a quoted yuhwa string */
-export const q = (text: string): string => JSON.stringify(text);
+export const quote = (text: string): string => JSON.stringify(text);
 
 /**
  * `text` bare, or in double quotes when `special` matches it. `"` and `\` inside
  * the quotes are escaped; the lexer's and the panels' unquote undo that.
  */
-export const quoteIf = (text: string, special: RegExp): string => (special.test(text) ? quote(text) : text);
+export const quoteIf = (text: string, special: RegExp): string => (special.test(text) ? lexQuote(text) : text);
 
 /**
  * A setting value (`key: value`), quoted only when it would not read back bare:
@@ -41,7 +41,7 @@ export const quoteIf = (text: string, special: RegExp): string => (special.test(
 export const settingValue = (value: string): string => quoteIf(value, /[\n\r"'{}]|\s\/\/|^\s|\s$/);
 
 /** a prop value, quoted unless it is one plain word */
-export const pv = (value: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(value) ? value : q(value));
+export const pv = (value: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(value) ? value : quote(value));
 
 /** Mermaid label text: quotes, `<br>`, entities and inline HTML removed */
 export function cleanLabel(label: string, keepMarkdown = false): string {
@@ -132,7 +132,7 @@ export function propLines(props: string[], bodyFollows = true): string[] {
 export function panel(kind: string, id: string, title: string | undefined, props: string[], body: string[]): string[] {
   const head = [kind, id];
   if (title) {
-    head.push(q(title));
+    head.push(quote(title));
   }
   head.push('{');
   const lines = [
@@ -236,7 +236,7 @@ export function splitList(list: string): string[] {
 
 /** an edge label: bare when it is plain words, else quoted */
 export const edgeLabel = (label: string): string =>
-  /^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(label) ? label : q(label);
+  /^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(label) ? label : quote(label);
 
 const CSS_MAP: Record<string, string> = table({
   fill: 'fill',

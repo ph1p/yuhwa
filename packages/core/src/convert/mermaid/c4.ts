@@ -4,7 +4,7 @@
  * as dashed groups and relationships as labelled edges.
  */
 import { Graph } from './graph.ts';
-import { type Converter, type Ctx, type Line, cleanLabel, q, readLines, titleOf } from './util.ts';
+import { type Converter, type Ctx, type Line, cleanLabel, quote, readLines, titleOf } from './util.ts';
 
 /** element kinds, by macro name without `Db`, `Queue` and `_Ext` */
 const KINDS: Record<string, { cls: string; type: string; tech: boolean }> = {
@@ -95,7 +95,7 @@ const convertC4 =
     graph.settings.push('direction: down');
     const dynamic = always || lines.some((line) => /^RelIndex\s*\(/.test(line.text));
     if (ctx.title) {
-      graph.settings.unshift(`title: ${q(ctx.title)}`);
+      graph.settings.unshift(`title: ${quote(ctx.title)}`);
     }
     const stack: string[] = [];
     let step = 0;
@@ -110,7 +110,7 @@ const convertC4 =
       }
       const title = titleOf(line.text);
       if (title !== undefined) {
-        graph.settings.unshift(`title: ${q(title)}`);
+        graph.settings.unshift(`title: ${quote(title)}`);
         return true;
       }
       const call = line.text.match(CALL_RE);
@@ -150,7 +150,7 @@ const convertC4 =
         }
         const type = `${ext ? 'External ' : ''}${kind.type}`;
         const sub = [tech ? `[${type}: ${tech}]` : `[${type}]`, descr].filter(Boolean).join('\n');
-        node.props.push(`sub: ${q(sub)}`);
+        node.props.push(`sub: ${quote(sub)}`);
         return true;
       }
       if (macro in BOUNDARIES || macro.endsWith('_Boundary')) {
@@ -177,7 +177,7 @@ const convertC4 =
         }
         const props: string[] = [];
         if (tech) {
-          props.push(`caption: ${q(`[${tech}]`)}`);
+          props.push(`caption: ${quote(`[${tech}]`)}`);
         }
         const sides = relation[2] ? REL_SIDES[relation[2]] : undefined;
         if (sides) {
@@ -214,7 +214,7 @@ const convertC4 =
         ]) {
           const value = named.get(key);
           if (value) {
-            const styleValue = /^[\w#]+$/.test(value) ? value : q(value);
+            const styleValue = /^[\w#]+$/.test(value) ? value : quote(value);
             target.props.push(`${prop}: ${styleValue}`);
             if (prop === 'text-color') {
               target.props.push(`sub-color: ${styleValue}`);

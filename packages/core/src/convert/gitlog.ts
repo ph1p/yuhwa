@@ -8,7 +8,7 @@
  * replays the history as `commit`, `branch … from`, `checkout` and `merge` lines.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { propLines, q } from './mermaid/util.ts';
+import { propLines, quote } from './mermaid/util.ts';
 import { gitText } from '../plugins/git/parse.ts';
 
 /** the `--format` the importer reads: short hash, parents, refs, subject */
@@ -224,7 +224,7 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     }
   }
 
-  const prop = (value: string) => (PLAIN_RE.test(value) ? value : q(value));
+  const prop = (value: string) => (PLAIN_RE.test(value) ? value : quote(value));
   const body: string[] = [];
   const created = new Set([main]);
   const head = new Map<string, string>();
@@ -236,7 +236,7 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     if (!created.has(branch)) {
       created.add(branch);
       const base = commit.parents[0];
-      const label = labels.has(branch) ? ` [label: ${q(labels.get(branch)!)}]` : '';
+      const label = labels.has(branch) ? ` [label: ${quote(labels.get(branch)!)}]` : '';
       body.push(`branch ${name}${base ? ` from ${base}` : ''}${label}`);
       current = branch;
     } else if (current !== branch) {
@@ -269,7 +269,7 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     header.push(`main: ${prop(panelName.get(main) ?? main)}`);
   }
   const source = [
-    `git history ${q(opts.title ?? 'git log')} {`,
+    `git history ${quote(opts.title ?? 'git log')} {`,
     ...[...propLines(header, body.length > 0), ...body].map((line) => (line ? '  ' + line : line)),
     '}',
     '',
@@ -308,7 +308,7 @@ export function fromGitActivity(log: string, opts: GitActivityOptions = {}): Con
   if (from && to) {
     props.push(`from: ${from}`, `to: ${to}`);
   }
-  const lines = [`calendar commits ${q(opts.title ?? 'commits')} {`];
+  const lines = [`calendar commits ${quote(opts.title ?? 'commits')} {`];
   lines.push(...propLines(props, sorted.length > 0).map((line) => (line ? '  ' + line : line)));
   for (const [day, count] of sorted) {
     lines.push(`  ${day}: ${count}`);

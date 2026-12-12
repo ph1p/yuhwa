@@ -6,7 +6,7 @@
  * labelled `«satisfies»`, `«traces»` and so on; `contains` stays solid.
  */
 import { Graph } from './graph.ts';
-import { type Converter, type Line, DIRECTION_RE, DIRECTIONS, cleanLabel, q, readLines, titleOf } from './util.ts';
+import { type Converter, type Line, DIRECTION_RE, DIRECTIONS, cleanLabel, quote, readLines, titleOf } from './util.ts';
 
 const KINDS: Record<string, string> = {
   requirement: 'Requirement',
@@ -39,7 +39,7 @@ export const requirement: Converter = (lines, ctx) => {
   const graph = new Graph();
   graph.settings.push('direction: down');
   if (ctx.title) {
-    graph.settings.unshift(`title: ${q(ctx.title)}`);
+    graph.settings.unshift(`title: ${quote(ctx.title)}`);
   }
   let card: ReturnType<Graph['node']> | undefined;
   const pending: { from: string; to: string; rel: string; line: number }[] = [];
@@ -65,7 +65,7 @@ export const requirement: Converter = (lines, ctx) => {
     }
     const title = titleOf(text);
     if (title !== undefined) {
-      graph.settings.unshift(`title: ${q(title)}`);
+      graph.settings.unshift(`title: ${quote(title)}`);
       return true;
     }
     const dir = text.match(DIRECTION_RE);
@@ -80,7 +80,7 @@ export const requirement: Converter = (lines, ctx) => {
       const name = cleanLabel(head[2]);
       card = graph.node(name);
       card.label = name;
-      card.props.push(`meta: ${q(`«${kind}»`)}`);
+      card.props.push(`meta: ${quote(`«${kind}»`)}`);
       card.classes.push(kind === 'Element' ? 'req-element' : 'req');
       if (head[3]) {
         card.classes.push(...head[3].split(','));

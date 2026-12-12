@@ -4,7 +4,7 @@
  * agentflow). It keeps declaration order, nests groups and writes the edges
  * and an optional `layout { }` block after them.
  */
-import { type Ctx, type Line, classDefLines, cleanLabel, edgeLabel, q, styleOf, toId, uniqueId } from './util.ts';
+import { type Ctx, type Line, classDefLines, cleanLabel, edgeLabel, quote, styleOf, toId, uniqueId } from './util.ts';
 
 export interface GNode {
   id: string;
@@ -159,7 +159,7 @@ export class Graph {
     }
     for (const edge of this.edges) {
       // brackets in a bare label read as a Mermaid shape, so quote them
-      const label = edge.label ? (/[()[\]{}]/.test(edge.label) ? q(edge.label) : edgeLabel(edge.label)) : '';
+      const label = edge.label ? (/[()[\]{}]/.test(edge.label) ? quote(edge.label) : edgeLabel(edge.label)) : '';
       const props = edge.props.length ? `[${edge.props.join(', ')}]` : '';
       const tail = [label, props].filter(Boolean).join(' ');
       out.push(`${edge.from} ${edge.arrow} ${edge.to}${tail ? ': ' + tail : ''}`);
@@ -174,7 +174,7 @@ export class Graph {
 function head(id: string, label: string | undefined, classes: string[], props: string[]) {
   const parts = [id];
   if (label !== undefined && label !== id) {
-    parts.push(q(label));
+    parts.push(quote(label));
   }
   parts.push(...[...new Set(classes)].map((className) => `.${className}`));
   if (props.length) {
@@ -189,7 +189,7 @@ function nodeLines(node: GNode, pad: string) {
     return [pad + parts.join(' ')];
   }
   if (node.label === undefined || node.label === node.id) {
-    parts.splice(1, 0, q(node.label ?? node.id));
+    parts.splice(1, 0, quote(node.label ?? node.id));
   }
   return [`${pad}${parts.join(' ')} {`, ...node.body.map((row) => `${pad}  ${row}`), `${pad}}`];
 }

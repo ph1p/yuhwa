@@ -1,6 +1,6 @@
 /** Mermaid `sankey` / `sankey-beta` to a yuhwa sankey panel. */
 import { type Converter, panel, panelId, quoteIf } from '../util.ts';
-import { csvFields } from '../../../plugins/sankey.ts';
+import { csvFields } from '../../../plugins/sankey/parse.ts';
 import { readStatements, type TitleState } from './common.ts';
 
 const NUM_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;

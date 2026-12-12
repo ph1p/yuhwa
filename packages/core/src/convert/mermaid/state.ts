@@ -17,7 +17,7 @@ import {
   cleanLabel,
   edgeLabel,
   oneLine,
-  q,
+  quote,
   readLines,
   settingValue,
   styleOf,
@@ -401,7 +401,7 @@ class StateDiagram {
         out.push(pad + writeNode(this.nodes.get(item)!));
         continue;
       }
-      out.push(`${pad}group ${item.id} ${q(item.label)} {`);
+      out.push(`${pad}group ${item.id} ${quote(item.label)} {`);
       this.writeBox(item, depth + 1, out);
       out.push(`${pad}}`);
     }
@@ -438,7 +438,7 @@ function writeNode(node: SNode) {
   const parts = [node.id];
   const label = node.label ?? node.id;
   if (label !== node.id || node.kind === 'note') {
-    parts.push(q(label));
+    parts.push(quote(label));
   }
   const kindClass = CLASS_OF[node.kind];
   if (kindClass) {
@@ -452,7 +452,7 @@ function writeNode(node: SNode) {
     props.push('shape: note');
   }
   if (node.descs.length) {
-    props.push(`sub: ${q(node.descs.join(' / '))}`);
+    props.push(`sub: ${quote(node.descs.join(' / '))}`);
   }
   if (node.style) {
     props.push(node.style);

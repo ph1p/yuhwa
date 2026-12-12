@@ -15,7 +15,7 @@ import {
   cleanLabel,
   edgeLabel,
   oneLine,
-  q,
+  quote,
   readLines,
   settingValue,
   styleOf,
@@ -123,7 +123,7 @@ const readDirection: Statement<DiagramState> = (text, state) => {
 function cardHeader(card: Card) {
   const head = [card.id];
   if (card.label !== undefined && card.label !== card.id) {
-    head.push(q(card.label));
+    head.push(quote(card.label));
   }
   for (const name of card.classes) {
     head.push(`.${name}`);
@@ -133,7 +133,7 @@ function cardHeader(card: Card) {
     props.push('shape: note');
   }
   if (card.sub) {
-    props.push(`sub: ${q(card.sub)}`);
+    props.push(`sub: ${quote(card.sub)}`);
   }
   if (card.style) {
     props.push(card.style);
@@ -160,7 +160,7 @@ function cardLines(card: Card, pad: string) {
     return [pad + head.join(' ')];
   }
   if (head.length === 1) {
-    head.push(q(card.id));
+    head.push(quote(card.id));
   }
   return [`${pad}${head.join(' ')} {`, ...body.map((row) => `${pad}  ${row}`), `${pad}}`];
 }
@@ -179,7 +179,7 @@ function emit(state: DiagramState, classDefs: string[], scopes: Scope[]) {
   const cardsOf = (scope: Scope, pad: string) => scope.items.flatMap((id) => cardLines(state.cards.get(id)!, pad));
   const out = cardsOf(state.root, '');
   for (const scope of scopes) {
-    out.push(`group ${scope.id} ${q(scope.label)} {`, ...cardsOf(scope, '  '), '}');
+    out.push(`group ${scope.id} ${quote(scope.label)} {`, ...cardsOf(scope, '  '), '}');
   }
   if (state.rels.length) {
     out.push('');
@@ -382,7 +382,7 @@ const readRelation: Statement<ClassState> = (text, state, line) => {
   }
   const counts = [fromCount, toCount].filter((count) => count !== undefined);
   if (counts.length) {
-    props.push(`caption: ${q(counts.join(' to '))}`);
+    props.push(`caption: ${quote(counts.join(' to '))}`);
   }
   state.rels.push({
     from: classCard(state, from).id,
@@ -496,7 +496,7 @@ const readEntityRelation: Statement<DiagramState> = (text, state) => {
     from: entity(state, from).id,
     to: entity(state, to).id,
     arrow: arrow === '..' ? '..' : '--',
-    props: [`caption: ${q(`${LEFT[fromEnd]} to ${RIGHT[toEnd]}`)}`],
+    props: [`caption: ${quote(`${LEFT[fromEnd]} to ${RIGHT[toEnd]}`)}`],
     label: oneLine(label) || undefined,
   });
   return true;
