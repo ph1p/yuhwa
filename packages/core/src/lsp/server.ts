@@ -38,8 +38,8 @@ export interface ServerOptions {
    * Default: the nearest `yuhwa.kit.yu` among the open documents.
    */
   kit?: (file: string | undefined) => string | undefined;
-  /** What a file starts with, such as the nearest `yuhwa.config.*`'s settings; see `ServiceOptions.defaults`. */
-  defaults?: ServiceOptions['defaults'];
+  /** What a file shares, such as the nearest `yuhwa.config.*`'s settings and kit; see `ServiceOptions.shared`. */
+  shared?: ServiceOptions['shared'];
   /**
    * Opens a file in the visual editor; `block` picks a Markdown page's yuhwa
    * block by its index. Set, the server offers it as a code action, unless the
@@ -80,7 +80,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     resolve: (path) => docs.get(path) ?? opts.readFile?.(path),
     files: () => [...docs.keys()],
     kit: opts.kit ?? ((file) => nearestKit(file, (path) => docs.has(path))),
-    defaults: opts.defaults,
+    shared: opts.shared,
   });
 
   const pages = new Map<string, string>(); // path → text of open Markdown documents
@@ -179,7 +179,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     if (watch) {
       const watchers = [
         '**/*.{yu,yuhwa}',
-        ...(opts.loadPlugins ? ['**/yuhwa.config.{js,mjs,json}', '**/package.json'] : []),
+        ...(opts.loadPlugins ? ['**/yuhwa.config.{ts,mts,js,mjs,json}', '**/package.json'] : []),
       ];
       void connection.client
         .register(DidChangeWatchedFilesNotification.type, {
@@ -204,7 +204,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   connection.onDidCloseTextDocument((params) => changed(params.textDocument.uri, undefined));
   // a file on disk changed that some open document may import
   connection.onDidChangeWatchedFiles(({ changes }) => {
-    if (changes.some((change) => /\/(yuhwa\.config\.(js|mjs|json)|package\.json)$/.test(change.uri))) {
+    if (changes.some((change) => /\/(yuhwa\.config\.(ts|mts|js|mjs|json)|package\.json)$/.test(change.uri))) {
       loadPlugins();
     }
     service.invalidate();

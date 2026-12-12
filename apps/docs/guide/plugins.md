@@ -114,8 +114,9 @@ web "Web" -> api "API" -> db "DB" [cylinder]
 
 The CLI, the language server and the docs integrations (Vite, Markdown,
 Astro, VuePress) load the plugins the nearest
-`yuhwa.config.js`, `yuhwa.config.json` or `"yuhwa": { "plugins": [...] }` in
-`package.json`, looking up from the diagram. Each entry is a package name or a path from that folder; its
+`yuhwa.config.ts` (or `.js`), `yuhwa.config.json` or
+`"yuhwa": { "plugins": [...] }` in `package.json` names, looking up from the
+diagram. Each entry is a package name or a path from that folder; its
 default export is a plugin or a list of them. `--plugin <module>` adds one for
 a single command, and `yuhwa plugins` lists what is loaded. The language
 server reloads when the config changes; restart it after editing a plugin's
@@ -125,10 +126,11 @@ own code or an ES-module config.
 { "plugins": ["yuhwa-plugin-pricing", "./plugins/checklist.js"] }
 ```
 
-A `yuhwa.config.js` (or `.mjs`) can also hold plugins inline:
+A `yuhwa.config.ts` (or `.mts`, `.js`, `.mjs`) can also hold plugins inline.
+TypeScript needs Node 22.18 or later.
 
-```js
-import checklist from './plugins/checklist.js';
+```ts
+import checklist from './plugins/checklist.ts';
 
 export default { plugins: ['yuhwa-plugin-pricing', checklist] };
 ```
@@ -137,9 +139,10 @@ In code, pass plugins to `use`.
 
 ### Project defaults
 
-The same config can set what every diagram below it starts with: `settings`,
-`vars`, `classes` and `themes`. A diagram's own settings win, and so does
-`--var`.
+The same config can stand in for a
+[`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram): it sets what every
+diagram below it starts with. A diagram's own settings win, and so do `--var`
+and `--kit`.
 
 ```json
 {
@@ -147,12 +150,13 @@ The same config can set what every diagram below it starts with: `settings`,
   "settings": { "theme": "brand", "direction": "right" },
   "themes": { "brand": { "base": "midnight", "accent": "#f97316" } },
   "classes": { "db": { "shape": "cylinder" } },
-  "vars": { "env": "staging" }
+  "vars": { "env": "staging" },
+  "kit": "./design/components.yu"
 }
 ```
 
-For anything more, such as components, use a
-[kit](./themes#one-kit-for-every-diagram).
+`kit` names kit files from any folder, in place of the nearest
+`yuhwa.kit.yu`; use it for components. `"kit": false` turns the kit off.
 
 ## Writing a plugin
 

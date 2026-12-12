@@ -60,6 +60,9 @@ export interface ParseOptions {
   seen?: Set<string>;
 }
 
+/** what every diagram of a project shares: a kit and the settings, variables, classes and themes under its own */
+export type SharedOptions = Pick<ParseOptions, 'kit' | 'settings' | 'vars' | 'classes' | 'themes'>;
+
 /** an open block */
 export interface Ctx {
   kind: 'group' | 'layout' | 'body' | 'panel' | 'def';

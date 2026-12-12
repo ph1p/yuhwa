@@ -1,19 +1,18 @@
 /**
  * Node-only: reads the project config for the CLI, the language server and
- * the docs integrations. A project writes it as `yuhwa.config.js` (or
- * `.mjs`), whose default export may also hold plugin objects, as
+ * the docs integrations. A project writes it as `yuhwa.config.ts` (or `.mts`,
+ * `.js`, `.mjs`), whose default export may also hold plugin objects, as
  * `yuhwa.config.json` (`{ "plugins": ["yuhwa-plugin-x", "./my-plugin.ts"],
  * "settings": { "theme": "midnight" } }`) or under `"yuhwa"` in
  * `package.json`; the nearest of these, walking up from the start folder,
- * wins. Besides `plugins` it may set `settings`, `vars`, `classes` and
- * `themes`, which every diagram starts with. `--plugin` adds more plugins.
+ * wins. Besides `plugins` it may set `kit`, `settings`, `vars`, `classes` and
+ * `themes`, which every diagram shares. `--plugin` adds more plugins.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve as resolvePath, sep } from 'node:path';
-import { findUp } from '../core/path.ts';
+import { dirname, join, resolve as resolvePath } from 'node:path';
 import { use, type YuhwaPlugin } from '../core/plugin.ts';
-import type { ParseOptions } from '../core/state.ts';
+import type { SharedOptions } from '../core/state.ts';
 
 const isPlugin = (value: unknown): value is YuhwaPlugin =>
   typeof value === 'object' && value !== null && typeof (value as YuhwaPlugin).name === 'string';
@@ -21,44 +20,43 @@ const isPlugin = (value: unknown): value is YuhwaPlugin =>
 /** a module name, a path to a module, or (from a JS config) the plugin itself */
 export type PluginSpec = string | YuhwaPlugin;
 
-/** what a project config gives every diagram; the diagram's own settings and definitions win */
-export type ProjectDefaults = Pick<ParseOptions, 'settings' | 'vars' | 'classes' | 'themes'>;
-
-const DEFAULT_KEYS = ['settings', 'vars', 'classes', 'themes'] as const;
-
 export interface ProjectConfig {
-  /** the folder of the config file, which plugin paths are relative to */
+  /** the folder of the config file, which plugin and kit paths are relative to */
   dir: string;
   specs: PluginSpec[];
-  defaults: ProjectDefaults;
+  /** what every diagram below it shares, kit paths made absolute; the diagram's own settings win */
+  shared: SharedOptions;
 }
 
-const JS_CONFIGS = ['yuhwa.config.js', 'yuhwa.config.mjs'];
+/** modules come first; `.ts` and `.mts` need Node with type stripping (22.18+) */
+const CONFIG_MODULES = ['yuhwa.config.ts', 'yuhwa.config.mts', 'yuhwa.config.js', 'yuhwa.config.mjs'];
 
-/** a folder's config, or undefined when it has none */
-function configIn(dir: string): Omit<ProjectConfig, 'dir'> | undefined {
-  for (const name of JS_CONFIGS) {
+const TABLE_KEYS = ['settings', 'vars', 'classes', 'themes'] as const;
+
+/** a folder's own config, or undefined when it has none */
+function configIn(dir: string): ProjectConfig | undefined {
+  for (const name of CONFIG_MODULES) {
     const config = join(dir, name);
     if (existsSync(config)) {
-      return readConfig(readModule(config), config);
+      return readConfig(readModule(config), config, dir);
     }
   }
   const config = join(dir, 'yuhwa.config.json');
   if (existsSync(config)) {
-    return readConfig(readJson(config), config);
+    return readConfig(readJson(config), config, dir);
   }
   const pkg = join(dir, 'package.json');
   if (existsSync(pkg)) {
     const yuhwa = (readJson(pkg) as { yuhwa?: unknown } | null)?.yuhwa;
-    return yuhwa === undefined ? undefined : readConfig(yuhwa, `${pkg} "yuhwa"`);
+    return yuhwa === undefined ? undefined : readConfig(yuhwa, `${pkg} "yuhwa"`, dir);
   }
   return undefined;
 }
 
-function readConfig(config: unknown, where: string): Omit<ProjectConfig, 'dir'> {
+function readConfig(config: unknown, where: string, dir: string): ProjectConfig {
   const fields = (config ?? {}) as Record<string, unknown>;
-  const defaults: ProjectDefaults = {};
-  for (const key of DEFAULT_KEYS) {
+  const shared: SharedOptions = {};
+  for (const key of TABLE_KEYS) {
     const value = fields[key];
     if (value === undefined) {
       continue;
@@ -66,9 +64,17 @@ function readConfig(config: unknown, where: string): Omit<ProjectConfig, 'dir'> 
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       throw new Error(`${where}: "${key}" must be an object`);
     }
-    defaults[key] = value as never;
+    shared[key] = value as never;
   }
-  return { specs: specsOf(fields.plugins ?? [], where), defaults };
+  const { kit } = fields;
+  if (kit !== undefined) {
+    const kits = typeof kit === 'string' ? [kit] : kit;
+    if (kits !== false && !(Array.isArray(kits) && kits.every((path) => typeof path === 'string'))) {
+      throw new Error(`${where}: "kit" must be a path, a list of paths or false`);
+    }
+    shared.kit = kits && kits.map((path) => resolvePath(dir, path));
+  }
+  return { dir, specs: specsOf(fields.plugins ?? [], where), shared };
 }
 
 function readJson(path: string): unknown {
@@ -98,18 +104,20 @@ function specsOf(plugins: unknown, where: string): PluginSpec[] {
   return plugins;
 }
 
-/** the nearest config, walking up from `start` */
+/** the config nearest each folder looked at (null: none), until `forgetProjectConfigs` */
+const nearest = new Map<string, ProjectConfig | null>();
+
+/** the nearest config, walking up from `start` to the repository root (the folder with `.git`) */
 export function findProjectConfig(start: string): ProjectConfig | undefined {
-  // the walk uses `/`, which Node's file functions take on every platform
-  const from = resolvePath(start).split(sep).join('/').replace(/\/?$/, '/');
-  return findUp(
-    from,
-    (dir) => {
-      const config = configIn(dir);
-      return config && { dir: resolvePath(dir), ...config };
-    },
-    (dir) => existsSync(dir + '.git'),
-  );
+  const dir = resolvePath(start);
+  let found = nearest.get(dir);
+  if (found === undefined) {
+    const parent = dirname(dir);
+    const top = parent === dir || existsSync(join(dir, '.git'));
+    found = configIn(dir) ?? (top ? null : (findProjectConfig(parent) ?? null));
+    nearest.set(dir, found);
+  }
+  return found ?? undefined;
 }
 
 /** the plugins a module exports: its default export or `plugin`, each a plugin or a list of them */
@@ -159,54 +167,43 @@ function loadSpecs(config: ProjectConfig | undefined, start: string, extra: stri
   return loaded;
 }
 
+/** the folder a file is in, or the current folder */
 const folderOf = (file: string | undefined) => (file ? dirname(resolvePath(file)) : process.cwd());
 
-/** the defaults of the config nearest each folder, so a file's are looked up once */
-const defaultsNear = new Map<string, ProjectDefaults>();
+/** the nearest config to `file` (or to the current folder) */
+export const projectConfigFor = (file: string | undefined): ProjectConfig | undefined =>
+  findProjectConfig(folderOf(file));
 
-/** the `settings`, `vars`, `classes` and `themes` of the config nearest `file` (or the current folder) */
-export function projectDefaults(file: string | undefined): ProjectDefaults {
-  const dir = folderOf(file);
-  let defaults = defaultsNear.get(dir);
-  if (!defaults) {
-    defaultsNear.set(dir, (defaults = findProjectConfig(dir)?.defaults ?? {}));
+/** each config's plugins, loaded once */
+const pluginsOfConfig = new Map<string, YuhwaPlugin[]>();
+
+/** For the docs integrations, which render many blocks: registers the plugins of the config nearest `file`. */
+export function usePluginsNear(file: string | undefined): void {
+  const config = projectConfigFor(file);
+  if (!config) {
+    return;
   }
-  return defaults;
-}
-
-/** the config plugins and defaults found from each folder, so a docs build walks up once per folder */
-const nearFolders = new Map<string, { plugins: YuhwaPlugin[]; defaults: ProjectDefaults }>();
-
-/**
- * For the docs integrations, which render many blocks: registers the plugins
- * of the config nearest `file` and returns its defaults, looked up once per folder.
- */
-export function useProjectNear(file: string | undefined): ProjectDefaults {
-  const dir = folderOf(file);
-  const known = nearFolders.get(dir);
+  const known = pluginsOfConfig.get(config.dir);
   if (known) {
     // registered again in case `unuse` dropped them; a no-op otherwise
-    use(...known.plugins);
-    return known.defaults;
+    use(...known);
+  } else {
+    pluginsOfConfig.set(config.dir, loadSpecs(config, config.dir));
   }
-  const config = findProjectConfig(dir);
-  const defaults = config?.defaults ?? {};
-  nearFolders.set(dir, { plugins: loadSpecs(config, dir), defaults });
-  return defaults;
 }
 
-/** drops what was looked up, for a config that changed */
+/** drops what was read, for a config that changed */
 export function forgetProjectConfigs(): void {
-  defaultsNear.clear();
-  nearFolders.clear();
+  nearest.clear();
+  pluginsOfConfig.clear();
 }
 
-/** `opts` with a config's defaults under it: per key, what `opts` sets wins */
-export function withDefaults<T extends ProjectDefaults>(opts: T, defaults: ProjectDefaults): T {
-  const merged: ProjectDefaults = { ...opts };
-  for (const key of DEFAULT_KEYS) {
-    if (defaults[key]) {
-      merged[key] = { ...defaults[key], ...opts[key] } as never;
+/** `opts` over a config's shared options: per table key, and for the kit, what `opts` sets wins */
+export function withShared<T extends SharedOptions>(opts: T, shared: SharedOptions): T {
+  const merged: SharedOptions = { ...opts, kit: opts.kit ?? shared.kit };
+  for (const key of TABLE_KEYS) {
+    if (shared[key]) {
+      merged[key] = { ...shared[key], ...opts[key] } as never;
     }
   }
   return merged as T;

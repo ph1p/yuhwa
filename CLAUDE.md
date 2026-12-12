@@ -90,7 +90,7 @@ message and severity. Errors fail `yuhwa check`, warnings do not.
 - statements, shapes, markers and transforms;
 - after-layout and post-render hooks.
 
-A panel kind describes itself (`title`, `description`, `guide`, `example`, `options`, `help`): the guide, LSP hover and completion, and the editor's Insert menu read these, and `verifyPanel` (run for every kind in `test/panel-forms.test.ts`) checks them. The CLI, the LSP and the docs integrations load third-party plugins from the nearest `yuhwa.config.{js,mjs,json}` or `package.json#yuhwa.plugins` (`integrations/plugins.ts`), plus `--plugin`; `guide()` is built from the live registry. The same config may set `settings`, `vars`, `classes` and `themes`, merged into every parse as `ParseOptions` defaults (`withDefaults`).
+A panel kind describes itself (`title`, `description`, `guide`, `example`, `options`, `help`): the guide, LSP hover and completion, and the editor's Insert menu read these, and `verifyPanel` (run for every kind in `test/panel-forms.test.ts`) checks them. The CLI, the LSP and the docs integrations load third-party plugins from the nearest `yuhwa.config.{ts,mts,js,mjs,json}` or `package.json#yuhwa.plugins` (`integrations/plugins.ts`), plus `--plugin`; `guide()` is built from the live registry. The same config may set `kit`, `settings`, `vars`, `classes` and `themes` (`SharedOptions`); `sharedFor(opts, file)` in `integrations/node.ts` merges them with the nearest kit under every entry point's options.
 
 The built-in plugins live in `plugins/`. `setup.ts` registers them and is imported for its side effect by every entry point. `use()` also extends the lint tables, so a plugin's props are known to the linter and the LSP.
 

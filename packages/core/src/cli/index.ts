@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, realpathSync } from 'node:fs';
-import { diskResolve, findKit, kitFor } from '../integrations/node.ts';
+import { diskResolve, sharedFor } from '../integrations/node.ts';
 import { themeFilePath } from '../core/path.ts';
 import { createServer } from 'node:http';
 import { dirname, join, relative, resolve, basename, extname, sep } from 'node:path';
@@ -10,7 +10,7 @@ import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
 import { guide, guideKinds, guideFor } from '../core/guide.ts';
-import { loadPlugins, projectDefaults, withDefaults } from '../integrations/plugins.ts';
+import { loadPlugins } from '../integrations/plugins.ts';
 import { registry } from '../core/plugin.ts';
 import { tidy } from '../core/tidy.ts';
 import { format, formatPage } from '../lsp/format.ts';
@@ -207,11 +207,8 @@ function takeShared(args: Args) {
 
 const fileOpts = (file: string) => {
   const path = file === '-' || inline.has(file) ? undefined : file;
-  // --var wins over the config's vars
-  return withDefaults(
-    { resolve: diskResolve, file: path, kit: kitFor(shared.kit, path), vars: shared.vars },
-    projectDefaults(path),
-  );
+  // --kit and --var win over the config's
+  return sharedFor({ resolve: diskResolve, file: path, kit: shared.kit, vars: shared.vars }, path);
 };
 
 /**
@@ -653,7 +650,8 @@ function cmdEdit(args: Args) {
         )
           .then((files) => {
             // the kit the diagram shares opens as a tab too, and saves back
-            const kitPath = findKit(file);
+            const kits = sharedFor({}, file).kit;
+            const [kitPath] = kits ? [kits].flat() : [];
             const kit = kitPath && relative(base, kitPath).split(sep).join('/');
             if (kit) {
               files[kit] = readFileSync(kitPath, 'utf8');

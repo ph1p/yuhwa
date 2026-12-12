@@ -557,11 +557,11 @@ test('theme colors: the color line, its values, hover and the names in use', () 
   ]);
 });
 
-test('defaults: a project config’s themes, classes and vars are known in every file', () => {
+test('shared: a project config’s themes, classes and vars are known in every file', () => {
   const src = 'theme: brand\na "$who" .svc\n';
   assert.ok(svc().diagnostics(src, '/p/a.yu').length > 0);
   const service = new YuhwaService({
-    defaults: () => ({
+    shared: () => ({
       vars: { who: 'Ada' },
       classes: { svc: { fill: 'blue' } },
       themes: { brand: { base: 'midnight' } },

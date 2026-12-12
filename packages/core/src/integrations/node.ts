@@ -2,7 +2,8 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { isYuhwaPath, nearestKit } from '../core/path.ts';
-import { useProjectNear, withDefaults } from './plugins.ts';
+import type { SharedOptions } from '../core/state.ts';
+import { projectConfigFor, usePluginsNear, withShared } from './plugins.ts';
 import {
   blockMessage,
   errorFigure,
@@ -182,11 +183,11 @@ export function renderBlock(
   }
 
   try {
-    const defaults = useProjectNear(block.diagram ?? block.file);
-    const kit = kitFor(opts.kit, block.diagram ?? block.file);
+    const file = block.diagram ?? block.file;
+    usePluginsNear(file);
     const figure = renderFigure(
       source,
-      { ...withDefaults(opts, defaults), zoom: fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve, kit },
+      { ...sharedFor(opts, file), zoom: fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve },
       block,
     );
     return { ...figure, files: [...files] };
@@ -197,16 +198,22 @@ export function renderBlock(
   }
 }
 
-/**
- * The `yuhwa.kit.yu` nearest to a file (or to the current folder), looking up
- * to the repository root. The kit itself has none.
- */
 /** The kit a diagram gets, like the CLI: the one given, none with `false`, else the nearest to `file`. */
 export function kitFor(
   kit: string | string[] | false | undefined,
   file: string | undefined,
 ): string | string[] | false | undefined {
   return kit === false ? false : (kit ?? findKit(file));
+}
+
+/**
+ * What a diagram at `file` shares, under what `opts` sets: the nearest project
+ * config's settings, variables, classes and themes, and a kit (the one `opts`
+ * gives, none with `false`, else the config's, else the nearest `yuhwa.kit.yu`).
+ */
+export function sharedFor<T extends SharedOptions>(opts: T, file: string | undefined): T & SharedOptions {
+  const merged = withShared(opts, projectConfigFor(file)?.shared ?? {});
+  return { ...merged, kit: kitFor(merged.kit, file) };
 }
 
 /** a folder's last change, -1 when it is gone: adding or removing a kit or `.git` in it changes it */
@@ -218,6 +225,10 @@ const changedAt = (dir: string): number => {
   }
 };
 
+/**
+ * The `yuhwa.kit.yu` nearest to a file (or to the current folder), looking up
+ * to the repository root. The kit itself has none.
+ */
 /** `findKit` answers by file, kept while every folder the walk looked in is unchanged */
 const kitsFound = new Map<string, { kit: string | undefined; dirs: Map<string, number> }>();
 

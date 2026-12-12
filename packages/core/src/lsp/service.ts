@@ -16,7 +16,7 @@ import type {
   TextEdit,
 } from 'vscode-languageserver-types';
 import { lex, joinPath, PANELS } from '../index.ts';
-import type { ParseOptions } from '../core/state.ts';
+import type { SharedOptions } from '../core/state.ts';
 import { format, diffEdits, formatPage, onTypeEdits } from './format.ts';
 import { tidy } from '../core/tidy.ts';
 import { type Analysis, HEAD_KEYWORDS, analyze, findQuoted, occAt, range, tokAt } from './analysis.ts';
@@ -39,8 +39,8 @@ export interface ServiceOptions {
   files?: () => string[];
   /** Path of the kit a file shares (see `Options.kit`), such as the nearest `yuhwa.kit.yu`. */
   kit?: (file: string | undefined) => string | undefined;
-  /** What a file starts with, such as the nearest project config's settings; see `ParseOptions.settings`. */
-  defaults?: (file: string | undefined) => Pick<ParseOptions, 'settings' | 'vars' | 'classes' | 'themes'>;
+  /** What a file shares, such as the nearest project config's settings and kit; wins over `kit`. */
+  shared?: (file: string | undefined) => SharedOptions;
 }
 
 /** Where a definition lives: `file` is set when it is another file than the one asked about. */
@@ -75,8 +75,8 @@ export class YuhwaService {
       return hit;
     }
     const analysis = analyze(text, file, this.opts.resolve, {
-      ...this.opts.defaults?.(file),
       kit: this.opts.kit?.(file),
+      ...this.opts.shared?.(file),
     });
     if (this.cache.size > 16) {
       this.cache.delete(this.cache.keys().next().value!);

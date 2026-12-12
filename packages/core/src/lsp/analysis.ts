@@ -18,7 +18,7 @@ import type { Position, Range } from 'vscode-languageserver-types';
 import { isThemeColorLine } from '../core/theme.ts';
 import { PLACEMENT_PROPS } from '../core/lint.ts';
 import { STATEMENT_KEYWORDS } from '../core/settings.ts';
-import type { ParseOptions } from '../core/state.ts';
+import type { SharedOptions } from '../core/state.ts';
 import { LIST_LINE } from '../core/align.ts';
 
 export type NameKind = 'node' | 'group' | 'panel' | 'class';
@@ -102,7 +102,7 @@ export function analyze(
   text: string,
   file: string | undefined,
   resolve?: (path: string) => string | undefined,
-  shared: Pick<ParseOptions, 'kit' | 'settings' | 'vars' | 'classes' | 'themes'> = {},
+  shared: SharedOptions = {},
 ): Analysis {
   const diagram = parse(text, { ...shared, file, resolve });
   const lines = text.split(/\r?\n/);

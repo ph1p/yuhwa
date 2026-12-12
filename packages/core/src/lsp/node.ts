@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 import { startServer } from './server.ts';
 import { VERSION } from '../version.ts';
-import { diskResolve, findKit } from '../integrations/node.ts';
-import { forgetProjectConfigs, loadPlugins, projectDefaults } from '../integrations/plugins.ts';
+import { diskResolve, sharedFor } from '../integrations/node.ts';
+import { forgetProjectConfigs, loadPlugins } from '../integrations/plugins.ts';
 import { unuse, type YuhwaPlugin } from '../core/plugin.ts';
 
 import { pathToUri, uriToPath } from './uri.ts';
@@ -94,8 +94,7 @@ for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
 
 startServer(createConnection(ProposedFeatures.all), {
   readFile: diskResolve,
-  kit: findKit,
-  defaults: projectDefaults,
+  shared: (file) => sharedFor({}, file),
   toPath: (uri) => uriToPath(uri),
   toUri: (path) => pathToUri(path),
   openEditor: existsSync(cli) ? openEditor : undefined,

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { runCli } from '../src/cli/index.ts';
 import { guide, guideFor, guideKinds, render, use, verifyPanel } from '../src/index.ts';
 import { unuse } from '../src/core/plugin.ts';
-import { findProjectConfig, forgetProjectConfigs, loadPlugins, useProjectNear } from '../src/integrations/plugins.ts';
+import { findProjectConfig, loadPlugins, usePluginsNear } from '../src/integrations/plugins.ts';
 
 const PLUGIN = `
 const badge = {
@@ -37,7 +37,7 @@ function withProject(config: object, fn: (dir: string) => void) {
 
 test('plugins: the nearest yuhwa.config.json names them, paths against its folder', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
-    assert.deepEqual(findProjectConfig(join(dir, 'sub')), { dir, specs: ['./badge.mjs'], defaults: {} });
+    assert.deepEqual(findProjectConfig(join(dir, 'sub')), { dir, specs: ['./badge.mjs'], shared: {} });
     const loaded = loadPlugins(join(dir, 'sub'));
     assert.deepEqual(
       loaded.map((plugin) => plugin.name),
@@ -105,7 +105,7 @@ test('use: the guide is live and lists plugin statements', () => {
 
 test('plugins: the docs integrations load the config nearest a page', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
-    useProjectNear(join(dir, 'sub', 'page.md'));
+    usePluginsNear(join(dir, 'sub', 'page.md'));
     assert.ok(guideKinds().includes('badge'));
   });
 });
@@ -118,8 +118,7 @@ test('config: settings, vars, classes and themes are what every diagram starts w
     themes: { brand: { base: 'midnight' } },
   };
   withProject(config, (dir) => {
-    forgetProjectConfigs();
-    assert.deepEqual(useProjectNear(join(dir, 'sub', 'page.md')), config);
+    assert.deepEqual(findProjectConfig(join(dir, 'sub'))?.shared, config);
     writeFileSync(join(dir, 'a.yu'), 'theme: brand\na "$who" .svc\n');
     writeFileSync(join(dir, 'b.yu'), 'title: Own\nb\n');
     const checked = runCli(['check', 'a.yu', '--json'], { cwd: dir });
@@ -137,5 +136,31 @@ test('config: settings, vars, classes and themes are what every diagram starts w
 test('config: a setting that is not an object is an error naming the file', () => {
   withProject({ settings: ['dark'] }, (dir) => {
     assert.throws(() => findProjectConfig(dir), /yuhwa\.config\.json: "settings" must be an object/);
+  });
+});
+
+test('config: a yuhwa.config.ts names a kit in place of yuhwa.kit.yu', () => {
+  withProject({}, (dir) => {
+    rmSync(join(dir, 'yuhwa.config.json'));
+    mkdirSync(join(dir, 'design'));
+    writeFileSync(join(dir, 'design', 'brand.yu'), 'def svc(id) {\n  $id [rounded]\n}\n');
+    writeFileSync(join(dir, 'yuhwa.kit.yu'), 'title: Unused kit\n');
+    writeFileSync(
+      join(dir, 'yuhwa.config.ts'),
+      "const config: { kit: string } = { kit: './design/brand.yu' };\nexport default config;\n",
+    );
+    assert.deepEqual(findProjectConfig(dir)?.shared, { kit: [join(dir, 'design', 'brand.yu')] });
+    writeFileSync(join(dir, 'sub', 'a.yu'), 'svc(api)\n');
+    const drawn = runCli(['render', 'sub/a.yu'], { cwd: dir });
+    assert.equal(drawn.code, 0, drawn.stderr);
+    assert.match(drawn.stdout, />api</);
+    assert.doesNotMatch(drawn.stdout, /Unused kit/);
+    assert.doesNotMatch(runCli(['render', 'sub/a.yu', '--no-kit'], { cwd: dir }).stdout, />api</);
+  });
+});
+
+test('config: a kit that is not a path is an error naming the file', () => {
+  withProject({ kit: 3 }, (dir) => {
+    assert.throws(() => findProjectConfig(dir), /yuhwa\.config\.json: "kit" must be a path, a list of paths or false/);
   });
 });
