@@ -1,7 +1,7 @@
 /** Text form of a chart, for `yuhwa render --format text|ascii`. */
 import { plainText } from '../../plugin.ts';
 import { formatNumber, maxOf } from '../shared.ts';
-import type { ChartData, Item, Series } from '../chart.ts';
+import type { ChartData, Item, Series } from './types.ts';
 import { boxStats } from './spread.ts';
 
 const BAR_WIDTH = 20;

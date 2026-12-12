@@ -3,7 +3,7 @@ import type { PanelCtx, Box, PanelHandle } from '../../plugin.ts';
 import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, renderHead, cssHex } from '../../plugin.ts';
 import { DAY, type Gantt, MAX_PLOT, MAX_WEEKEND_DAYS, type Task, todayOf } from './parse.ts';
 import { dateLabel, lengthLabel, ticks } from './axis.ts';
-import { paper } from '../shared.ts';
+import { maxOf, minOf, paper } from '../shared.ts';
 
 /** black or white, whichever reads better on `color` */
 function contrast(color: string): string {
@@ -256,8 +256,8 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
       // summary bar over the section's tasks
       const sectionTasks = gantt.tasks.filter((task) => task.section === row.section);
       if (props.summary === 'show' ? sectionTasks.length : props.summary !== 'hide' && sectionTasks.length > 1) {
-        const startX = toX(Math.min(...sectionTasks.map((task) => task.start)));
-        const endX = Math.max(startX + 2, toX(Math.max(...sectionTasks.map((task) => task.end))));
+        const startX = toX(minOf(sectionTasks.map((task) => task.start)));
+        const endX = Math.max(startX + 2, toX(maxOf(sectionTasks.map((task) => task.end))));
         const barHeight = fs * 0.32;
         out.push(
           `<path d="M${f(startX)},${f(sectionY + barHeight * 1.6)}V${f(sectionY - barHeight / 2)}H${f(endX)}V${f(sectionY + barHeight * 1.6)}" fill="none" stroke="${sectionInk}" stroke-width="1.2" opacity="0.7"/>`,

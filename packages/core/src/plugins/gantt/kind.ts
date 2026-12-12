@@ -4,6 +4,7 @@ import { isoDay, parseProps, plainText, quote, serializeProps, setLineProp, spli
 import { lengthLabel } from './axis.ts';
 import { formatSchedule, type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
 import { ganttHandles, measureGantt, renderGantt } from './render.ts';
+import { padOf } from '../shared.ts';
 
 const GANTT_EXAMPLE = `gantt plan "Q1 plan" {
   today: 2025-01-20
@@ -196,7 +197,7 @@ function withLabel(line: string, id: string, value: string | null): string | nul
   if (!match) {
     return null;
   }
-  const pad = match[1].match(/^\s*/)![0];
+  const pad = padOf(match[1]);
   return pad + id + (value && value !== id ? ` ${quote(value)}` : '') + line.slice(match[1].length);
 }
 

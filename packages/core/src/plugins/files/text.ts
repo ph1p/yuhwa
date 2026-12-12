@@ -1,5 +1,6 @@
 /** A files panel as `tree`-style text: `├──` branches, notes and sizes in columns. */
 import { type TreeEntry, isFolder } from './parse.ts';
+import { maxOf } from '../shared.ts';
 
 const STATUS_MARK: Record<string, string> = { added: '+', modified: '~', deleted: '-', renamed: '>' };
 
@@ -26,7 +27,7 @@ export function filesText(entries: TreeEntry[], opts: { ascii: boolean }): strin
     });
   };
   walk(entries, '', true);
-  const width = Math.max(...rows.map((row) => [...row.name].length));
+  const width = maxOf(rows.map((row) => [...row.name].length));
   return rows.map((row) =>
     row.note ? row.name.padEnd(width + 2 + row.name.length - [...row.name].length) + '# ' + row.note : row.name,
   );

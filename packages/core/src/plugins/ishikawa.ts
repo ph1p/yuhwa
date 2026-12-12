@@ -34,7 +34,7 @@
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, PanelHandle, Box } from '../plugin.ts';
 import { perPass, f, inkColor, nodeInk, parseInline, plainText, segsW, tspans } from '../plugin.ts';
-import { BRANCH_PALETTE as PALETTE, treeLines, walk } from './shared.ts';
+import { BRANCH_PALETTE as PALETTE, treeLines, walk, maxOf } from './shared.ts';
 import { editIshikawa, ishikawaParts } from './ishikawa/edit.ts';
 import { nodeParts, parseIshikawa, type Fish, type FNode } from './ishikawa/parse.ts';
 
@@ -203,9 +203,9 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
       lines.push(word);
     }
   }
-  const headW = Math.max(...lines.map((line) => width(line, headFont, 700))) + headFont * 2;
+  const headW = maxOf(lines.map((line) => width(line, headFont, 700))) + headFont * 2;
   const headH = lines.length * headFont * 1.3 + headFont * 1.3;
-  const lastRight = bones.length ? Math.max(...bones.map((bone) => bone.x + Math.max(0, labelRight(bone)))) : fs * 6;
+  const lastRight = bones.length ? maxOf(bones.map((bone) => bone.x + Math.max(0, labelRight(bone)))) : fs * 6;
   const headX = Math.max(lastX, lastRight) + fs * 1.6;
 
   const above = bones.some((bone) => bone.side < 0) ? reach[-1] + labelH : 0;

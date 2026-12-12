@@ -1,5 +1,5 @@
-/** Wardley map edits: the parts an editor lists and the body changes it asks for. */
-import type { PanelHandle, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
+/** Wardley map edits: the body changes an editor asks for. */
+import type { PartChange, PartEdit } from '../../plugin.ts';
 import { serializeProps, setTrailingProp, splitTrailingProps, unquote } from '../../plugin.ts';
 import {
   ANNOTATION_RE,
@@ -14,7 +14,6 @@ import {
   PIPELINE_RE,
   parseWardley,
   readStages,
-  STAGES,
   type Note,
   type Wardley,
   type WLink,
@@ -22,220 +21,21 @@ import {
 } from './parse.ts';
 import { freshText } from '../mindmap/outline.ts';
 import { padOf, replaceGroups } from '../shared.ts';
-
-/** a coordinate as written: clamped to 0..1, three decimals at most */
-const round = (value: number) => Number(Math.min(1, Math.max(0, value)).toFixed(3));
-
-/** a 0..1 value from a field, or NaN */
-const unitOf = (value: string | null) => (value !== null && /^-?\d*\.?\d+$/.test(value) ? Number(value) : NaN);
-
-/** a name as the body writes it: quoted when the bare form would not read back */
-const nameTok = (name: string) => (/^[\w .,()&/!?'-]+$/.test(name) && !name.includes('->') ? name : `"${name}"`);
-
-/** a free text (note, force) as written: quoted when it holds ` at ` or starts with a quote */
-const textTok = (text: string) => (/\sat\s|^"/i.test(text) ? `"${text.replace(/"/g, "'")}"` : text);
-
-/** a copy of `body` with line `i` set */
-const withLine = (body: string[], i: number, line: string) =>
-  body.map((existing, index) => (index === i ? line : existing));
-
-/** a copy of `body` with `drop` lines at `i` replaced by `add` */
-function spliced(body: string[], i: number, drop: number, ...add: string[]): string[] {
-  const out = [...body];
-  out.splice(i, drop, ...add);
-  return out;
-}
-
-/** write a component's new place into its line, keeping everything else */
-export function moveNode(body: string[], node: WNode, vis: number, evo: number): string[] | null {
-  const line = body[node.line];
-  const out =
-    line === undefined
-      ? null
-      : node.pipeline
-        ? replaceGroups(line, CHILD_RE, () => ({ 2: `${round(evo)}` }))
-        : replaceGroups(line, NODE_RE, () => ({ 3: `${round(vis)}`, 4: `${round(evo)}` }));
-  return out === null ? null : withLine(body, node.line, out);
-}
-
-/** write a note's or force's new place: its trailing `at v e` */
-function moveAt(body: string[], i: number, re: RegExp, group: number, vis: number, evo: number): string[] | null {
-  const line = body[i];
-  const out =
-    line === undefined
-      ? null
-      : replaceGroups(line, re, () => ({ [group]: `${round(vis)}`, [group + 1]: `${round(evo)}` }));
-  return out === null ? null : withLine(body, i, out);
-}
-
-/** write where an `evolve` line points */
-function moveEvolve(body: string[], i: number, evo: number): string[] | null {
-  const out = body[i] === undefined ? null : replaceGroups(body[i], EVOLVE_RE, () => ({ 2: `${round(evo)}` }));
-  return out === null ? null : withLine(body, i, out);
-}
-
-/** the drag handles beyond components: evolve ghosts, notes and forces */
-export function extraHandles(
-  data: Wardley,
-  layout: {
-    W: number;
-    H: number;
-    notePos: { x: number; y: number }[];
-    forcePos: { x: number; y: number }[];
-    evolved: { x: number; y: number }[];
-  },
-  ox: number,
-  oy: number,
-): PanelHandle[] {
-  return [
-    ...data.evolves.map((evolve, k): PanelHandle => ({
-      part: evolve.id,
-      x: ox + layout.evolved[k].x,
-      y: oy + layout.evolved[k].y,
-      axis: 'x',
-      title: `move where ${evolve.name} evolves to`,
-      editPosition: (body, offset) => moveEvolve(body, evolve.line, evolve.evo + offset.x / layout.W),
-    })),
-    ...data.notes.map((note, k): PanelHandle => ({
-      part: note.id,
-      x: ox + layout.notePos[k].x,
-      y: oy + layout.notePos[k].y,
-      title: 'move note',
-      editPosition: (body, offset) =>
-        moveAt(body, note.line, NOTE_RE, 2, note.vis - offset.y / layout.H, note.evo + offset.x / layout.W),
-    })),
-    ...data.forces.map((force, k): PanelHandle => ({
-      part: force.id,
-      x: ox + layout.forcePos[k].x,
-      y: oy + layout.forcePos[k].y,
-      title: `move ${force.kind}`,
-      editPosition: (body, offset) =>
-        moveAt(body, force.line, FORCE_RE, 3, force.vis - offset.y / layout.H, force.evo + offset.x / layout.W),
-    })),
-  ];
-}
-
-const LINK_STYLES = ['line', 'dashed', 'flow', 'flow back', 'flow both'] as const;
-const LINK_OPS: Record<(typeof LINK_STYLES)[number], string> = {
-  line: '->',
-  dashed: '->',
-  flow: '+>',
-  'flow back': '+<',
-  'flow both': '+<>',
-};
-const styleOf = (link: WLink) =>
-  link.dashed
-    ? 'dashed'
-    : link.arrow === 'to'
-      ? 'flow'
-      : link.arrow === 'from'
-        ? 'flow back'
-        : link.arrow === 'both'
-          ? 'flow both'
-          : 'line';
-
-/** link part ids: `From -> To`, numbered when the same pair is linked twice */
-function linkIds(data: Wardley): string[] {
-  const seen = new Map<string, number>();
-  return data.links.map((link) => {
-    const base = `${link.from} -> ${link.to}`;
-    const count = (seen.get(base) ?? 0) + 1;
-    seen.set(base, count);
-    return count > 1 ? `${base} #${count}` : base;
-  });
-}
-
-const annotationId = (k: number) => `annotation ${k + 1}`;
-
-/** the classic stages as an `evolution` line would write them */
-const CLASSIC = STAGES.map((stage, k) => (k < STAGES.length - 1 ? `${stage.label}@${stage.end}` : stage.label)).join(
-  ' -> ',
-);
-
-/** the map's parts: its stages, then components, links, notes, forces and annotations */
-export function wardleyParts(data: Wardley): PanelPart[] {
-  const out: PanelPart[] = [
-    {
-      id: 'evolution',
-      label: `stages: ${data.stages.map((stage) => stage.label).join(' → ')}`,
-      kind: 'map',
-      color: false,
-      fields: { stages: 'text' },
-      values: { stages: data.stagesText ?? CLASSIC },
-    },
-  ];
-  const evolveOf = new Map(data.evolves.map((evolve) => [evolve.name, evolve.evo]));
-  const piped = new Set(data.pipelines.map((pipeline) => pipeline.parent));
-  for (const node of data.nodes) {
-    const anchor = node.kind === 'anchor';
-    const child = !!node.pipeline;
-    const open = data.pipelines.some((pipeline) => pipeline.parent === node.name && !pipeline.span);
-    out.push({
-      id: node.id,
-      label: child ? `${node.pipeline} › ${node.name}` : node.name,
-      kind: anchor ? 'anchors' : 'components',
-      tone: node.tone,
-      fields: {
-        text: 'text',
-        ...(child ? {} : { type: ['anchor', 'component'] as const, visibility: 'number' as const }),
-        evolution: 'number',
-        ...(anchor ? {} : { evolve: 'number' as const }),
-        ...(anchor ? {} : Object.fromEntries(DECORATORS.map((decorator) => [decorator, 'flag' as const]))),
-        ...(anchor || child ? {} : { pipeline: 'flag' as const }),
-      },
-      values: {
-        text: node.name,
-        type: node.kind,
-        visibility: `${node.vis}`,
-        evolution: `${node.evo}`,
-        ...(evolveOf.has(node.name) ? { evolve: `${evolveOf.get(node.name)}` } : {}),
-        ...Object.fromEntries(node.decorators.map((decorator) => [decorator, 'true'])),
-        ...(piped.has(node.name) ? { pipeline: 'true' } : {}),
-      },
-      actions: open ? ['add', 'remove'] : ['remove'],
-      ...(open ? { adds: 'component' } : {}),
-    });
-  }
-  const ids = linkIds(data);
-  data.links.forEach((link, k) =>
-    out.push({
-      id: ids[k],
-      label: `${link.from} → ${link.to}`,
-      kind: 'links',
-      color: false,
-      fields: { style: LINK_STYLES, label: 'text' },
-      values: { style: styleOf(link), ...(link.label ? { label: link.label } : {}) },
-      actions: ['remove'],
-    }),
-  );
-  const at = (note: Note, kind: string, extra: PanelPart['fields'] = {}, vals = {}): PanelPart => ({
-    id: note.id,
-    label: note.text,
-    kind,
-    color: false,
-    fields: { text: 'text', ...extra, visibility: 'number', evolution: 'number' },
-    values: { text: note.text, ...vals, visibility: `${note.vis}`, evolution: `${note.evo}` },
-    actions: ['remove'],
-  });
-  out.push(...data.notes.map((note) => at(note, 'notes')));
-  out.push(
-    ...data.forces.map((force) =>
-      at(force, 'forces', { direction: ['accelerator', 'deaccelerator'] }, { direction: force.kind }),
-    ),
-  );
-  data.annotations.forEach((annotation, k) =>
-    out.push({
-      id: annotationId(k),
-      label: `${annotation.n}. ${annotation.text}`,
-      kind: 'annotations',
-      color: false,
-      fields: { text: 'text' },
-      values: { text: annotation.text },
-      actions: ['remove'],
-    }),
-  );
-  return out;
-}
+import {
+  annotationId,
+  LINK_OPS,
+  LINK_STYLES,
+  linkIds,
+  moveEvolve,
+  moveNode,
+  nameTok,
+  round,
+  spliced,
+  styleOf,
+  textTok,
+  unitOf,
+  withLine,
+} from './handles.ts';
 
 /** a name no component has yet: `New component`, `New component 2`, … */
 const freshName = (data: Wardley) =>

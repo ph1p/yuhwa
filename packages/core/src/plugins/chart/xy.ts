@@ -6,7 +6,8 @@
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { bool, f, num } from '../../plugin.ts';
 import { formatNumber, maxOf, minOf, paper, pick } from '../shared.ts';
-import { readsProp, type SeriesChart } from '../chart.ts';
+import { readsProp } from './registry.ts';
+import type { SeriesChart } from './types.ts';
 import {
   colorOf,
   drawLegend,

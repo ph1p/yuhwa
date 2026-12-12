@@ -9,7 +9,7 @@
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, inkColor, ramp } from '../../plugin.ts';
 import { formatNumber, maxOf, minOf } from '../shared.ts';
-import type { Drawer, PlainChart } from '../chart.ts';
+import type { Drawer, PlainChart } from './types.ts';
 import {
   colorOf,
   columnFrame,

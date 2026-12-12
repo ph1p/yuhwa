@@ -5,7 +5,7 @@
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, num } from '../../plugin.ts';
 import { extent, formatNumber, maxOf } from '../shared.ts';
-import type { SeriesChart } from '../chart.ts';
+import type { SeriesChart } from './types.ts';
 import { colorOf, gripId, gridLine, type Grip, type Label, niceScale, type Scale, TICK, widest } from './common.ts';
 
 export interface ScatterGeometry {

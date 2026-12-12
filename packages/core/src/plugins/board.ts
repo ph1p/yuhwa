@@ -11,7 +11,7 @@ import {
   startMeasure,
   tspans,
 } from '../plugin.ts';
-import { indentOf } from './shared.ts';
+import { indentOf, padOf } from './shared.ts';
 
 /** where a part sits in the body: its first line and one past its last non-blank line */
 export interface Block {
@@ -70,7 +70,7 @@ export function readCard(
 
 /** a line's text and props, rewritten; the color goes first, bare */
 export function rewriteBoardLine(line: string, change: (text: string, props: Props) => string): string {
-  const lead = line.match(/^\s*/)![0];
+  const lead = padOf(line);
   const [head, props] = splitTrailingProps(line);
   const newText = change(head.slice(lead.length).trim(), props);
   const { color, ...rest } = props;
@@ -198,7 +198,7 @@ export function cardInFlight(
   return bar + inFlight(renderBoardCard(card, moved, style, ctx));
 }
 
-interface BoardCardStyle {
+export interface BoardCardStyle {
   fs: number;
   pad: number;
   /** the room above a card's text, and below it */

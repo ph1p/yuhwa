@@ -14,7 +14,7 @@
 import type { Box, PanelCtx, PanelHandle, Point } from '../../plugin.ts';
 import { f, num } from '../../plugin.ts';
 import { formatNumber, maxOf, pick } from '../shared.ts';
-import type { Drawer, SeriesChart } from '../chart.ts';
+import type { Drawer, SeriesChart } from './types.ts';
 import {
   colorOf,
   drawLegend,

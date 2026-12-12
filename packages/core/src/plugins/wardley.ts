@@ -34,7 +34,9 @@
  * dots.
  */
 import type { PanelHandle, PanelKind, YuhwaPlugin } from '../plugin.ts';
-import { editWardley, extraHandles, moveNode, wardleyParts } from './wardley/edit.ts';
+import { editWardley } from './wardley/edit.ts';
+import { extraHandles, moveNode } from './wardley/handles.ts';
+import { wardleyParts } from './wardley/parts.ts';
 import { parseWardley, type Wardley } from './wardley/parse.ts';
 import { geometry, renderWardley } from './wardley/render.ts';
 

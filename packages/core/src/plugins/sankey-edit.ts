@@ -1,7 +1,7 @@
 /** Sankey edits: the parts an editor lists and the body changes it asks for. */
 import type { PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import { onlyColor, setLineProp, setTrailingProp, splitTrailingProps } from '../plugin.ts';
-import { FLOW_RE, MAX_VALUE, NODE_HEAD_RE, parseSankey, readRow, type Sankey, type SLink } from './sankey.ts';
+import { FLOW_RE, MAX_VALUE, NODE_HEAD_RE, parseSankey, readRow, type Sankey, type SLink } from './sankey/parse.ts';
 import { moveActions, padOf } from './shared.ts';
 
 /** a copy of `body` with `drop` lines at `i` replaced by `add` */

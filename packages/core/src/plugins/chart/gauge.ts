@@ -8,7 +8,7 @@
 import type { Box, PanelCtx, Point } from '../../plugin.ts';
 import { f, num } from '../../plugin.ts';
 import { formatNumber } from '../shared.ts';
-import type { Drawer, SeriesChart } from '../chart.ts';
+import type { Drawer, SeriesChart } from './types.ts';
 import {
   colorOf,
   type Grip,

@@ -1,7 +1,7 @@
 /** Canvas geometry and drawing. */
 import type { Box, PanelCtx, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, startMeasure, tspans } from '../../plugin.ts';
-import { chipColors, softFill, wrapWords } from '../shared.ts';
+import { chipColors, softFill, wrapWords, maxOf } from '../shared.ts';
 import { type CBlock, type CItem, type Canvas, GRID } from './parse.ts';
 
 interface Note {
@@ -91,7 +91,7 @@ export const geometry: (cv: Canvas, ctx: PanelCtx) => Geometry = perPass(functio
     // every note in a row is as tall as the tallest one
     for (let first = 0; first < notes.length; first += perRow) {
       const row = notes.slice(first, first + perRow);
-      const tallest = Math.max(...row.map((note) => note.h));
+      const tallest = maxOf(row.map((note) => note.h));
       for (const note of row) {
         note.h = tallest;
       }

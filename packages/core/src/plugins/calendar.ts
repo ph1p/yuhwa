@@ -39,7 +39,9 @@ import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { isoDay, plainText } from '../plugin.ts';
 import { calendarParts, editCalendar } from './calendar/edit.ts';
 import { type Calendar, parseCalendar } from './calendar/parse.ts';
-import { calendarHandles, DAY_NAMES, geometry, renderCalendar } from './calendar/render.ts';
+import { calendarHandles } from './calendar/handles.ts';
+import { DAY_NAMES, geometry } from './calendar/layout.ts';
+import { renderCalendar } from './calendar/render.ts';
 
 /** header props only the heatmap reads */
 const HEAT_ONLY = new Set(['legend', 'unit', 'max']);
