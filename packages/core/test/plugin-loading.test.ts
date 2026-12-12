@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runCli } from '../src/cli/index.ts';
@@ -37,7 +37,12 @@ function withProject(config: object, fn: (dir: string) => void) {
 
 test('plugins: the nearest yuhwa.config.json names them, paths against its folder', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
-    assert.deepEqual(findProjectConfig(join(dir, 'sub')), { dir, specs: ['./badge.mjs'], shared: {} });
+    assert.deepEqual(findProjectConfig(join(dir, 'sub')), {
+      dir,
+      file: join(dir, 'yuhwa.config.json'),
+      specs: ['./badge.mjs'],
+      shared: {},
+    });
     const loaded = loadPlugins(join(dir, 'sub'));
     assert.deepEqual(
       loaded.map((plugin) => plugin.name),
@@ -107,6 +112,21 @@ test('plugins: the docs integrations load the config nearest a page', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
     usePluginsNear(join(dir, 'sub', 'page.md'));
     assert.ok(guideKinds().includes('badge'));
+  });
+});
+
+test('config: an edited config is read again, and its plugins follow it', () => {
+  withProject({ plugins: ['./badge.mjs'] }, (dir) => {
+    const page = join(dir, 'sub', 'page.md');
+    usePluginsNear(page);
+    assert.ok(guideKinds().includes('badge'));
+    const config = join(dir, 'yuhwa.config.json');
+    writeFileSync(config, JSON.stringify({ settings: { title: 'Edited' } }));
+    // a later mtime, also on file systems that keep whole seconds
+    utimesSync(config, new Date(), new Date(Date.now() + 2000));
+    assert.deepEqual(findProjectConfig(join(dir, 'sub'))?.shared, { settings: { title: 'Edited' } });
+    usePluginsNear(page);
+    assert.ok(!guideKinds().includes('badge'));
   });
 });
 

@@ -8,10 +8,10 @@
  * wins. Besides `plugins` it may set `kit`, `settings`, `vars`, `classes` and
  * `themes`, which every diagram shares. `--plugin` adds more plugins.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve as resolvePath } from 'node:path';
-import { use, type YuhwaPlugin } from '../core/plugin.ts';
+import { unuse, use, type YuhwaPlugin } from '../core/plugin.ts';
 import type { SharedOptions } from '../core/state.ts';
 
 const isPlugin = (value: unknown): value is YuhwaPlugin =>
@@ -23,6 +23,8 @@ export type PluginSpec = string | YuhwaPlugin;
 export interface ProjectConfig {
   /** the folder of the config file, which plugin and kit paths are relative to */
   dir: string;
+  /** the file it was read from, to watch */
+  file: string;
   specs: PluginSpec[];
   /** what every diagram below it shares, kit paths made absolute; the diagram's own settings win */
   shared: SharedOptions;
@@ -33,27 +35,31 @@ const CONFIG_MODULES = ['yuhwa.config.ts', 'yuhwa.config.mts', 'yuhwa.config.js'
 
 const TABLE_KEYS = ['settings', 'vars', 'classes', 'themes'] as const;
 
-/** a folder's own config, or undefined when it has none */
-function configIn(dir: string): ProjectConfig | undefined {
+/** a folder's own config (undefined when it has none) and the file read for it */
+function configIn(dir: string): { config?: ProjectConfig; file?: string } {
   for (const name of CONFIG_MODULES) {
-    const config = join(dir, name);
-    if (existsSync(config)) {
-      return readConfig(readModule(config), config, dir);
+    const file = join(dir, name);
+    if (existsSync(file)) {
+      return { config: readConfig(readModule(file), file, file, dir), file };
     }
   }
-  const config = join(dir, 'yuhwa.config.json');
-  if (existsSync(config)) {
-    return readConfig(readJson(config), config, dir);
+  const file = join(dir, 'yuhwa.config.json');
+  if (existsSync(file)) {
+    return { config: readConfig(readJson(file), file, file, dir), file };
   }
   const pkg = join(dir, 'package.json');
   if (existsSync(pkg)) {
     const yuhwa = (readJson(pkg) as { yuhwa?: unknown } | null)?.yuhwa;
-    return yuhwa === undefined ? undefined : readConfig(yuhwa, `${pkg} "yuhwa"`, dir);
+    // read even without "yuhwa", so adding the key is noticed
+    return { config: yuhwa === undefined ? undefined : readConfig(yuhwa, `${pkg} "yuhwa"`, pkg, dir), file: pkg };
   }
-  return undefined;
+  return {};
 }
 
-function readConfig(config: unknown, where: string, dir: string): ProjectConfig {
+const isTable = (value: unknown): value is Record<string, never> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function readConfig(config: unknown, where: string, file: string, dir: string): ProjectConfig {
   const fields = (config ?? {}) as Record<string, unknown>;
   const shared: SharedOptions = {};
   for (const key of TABLE_KEYS) {
@@ -61,10 +67,10 @@ function readConfig(config: unknown, where: string, dir: string): ProjectConfig 
     if (value === undefined) {
       continue;
     }
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    if (!isTable(value)) {
       throw new Error(`${where}: "${key}" must be an object`);
     }
-    shared[key] = value as never;
+    shared[key] = value;
   }
   const { kit } = fields;
   if (kit !== undefined) {
@@ -74,7 +80,7 @@ function readConfig(config: unknown, where: string, dir: string): ProjectConfig 
     }
     shared.kit = kits && kits.map((path) => resolvePath(dir, path));
   }
-  return { dir, specs: specsOf(fields.plugins ?? [], where), shared };
+  return { dir, file, specs: specsOf(fields.plugins ?? [], where), shared };
 }
 
 function readJson(path: string): unknown {
@@ -104,20 +110,53 @@ function specsOf(plugins: unknown, where: string): PluginSpec[] {
   return plugins;
 }
 
-/** the config nearest each folder looked at (null: none), until `forgetProjectConfigs` */
-const nearest = new Map<string, ProjectConfig | null>();
-
-/** the nearest config, walking up from `start` to the repository root (the folder with `.git`) */
-export function findProjectConfig(start: string): ProjectConfig | undefined {
-  const dir = resolvePath(start);
-  let found = nearest.get(dir);
-  if (found === undefined) {
-    const parent = dirname(dir);
-    const top = parent === dir || existsSync(join(dir, '.git'));
-    found = configIn(dir) ?? (top ? null : (findProjectConfig(parent) ?? null));
-    nearest.set(dir, found);
+/** when a file or folder last changed, -1 when it is gone */
+export const changedAt = (path: string): number => {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return -1;
   }
-  return found ?? undefined;
+};
+
+interface FolderConfig {
+  config?: ProjectConfig;
+  /** the folder holds `.git` or is the file system root: the walk stops here */
+  top: boolean;
+  /** when the folder (a config file added or removed) and the file read changed */
+  dirTime: number;
+  file?: string;
+  fileTime: number;
+}
+
+/** each folder's own config, read again when the folder or the file read changes */
+const folderConfigs = new Map<string, FolderConfig>();
+
+function folderConfig(dir: string): FolderConfig {
+  const kept = folderConfigs.get(dir);
+  if (kept && changedAt(dir) === kept.dirTime && (!kept.file || changedAt(kept.file) === kept.fileTime)) {
+    return kept;
+  }
+  const dirTime = changedAt(dir);
+  const { config, file } = configIn(dir);
+  const top = dirname(dir) === dir || existsSync(join(dir, '.git'));
+  const found: FolderConfig = { config, top, dirTime, file, fileTime: file ? changedAt(file) : -1 };
+  folderConfigs.set(dir, found);
+  return found;
+}
+
+/**
+ * The nearest config, walking up from `start` to the repository root (the
+ * folder with `.git`). An edited config is read again; an ES module one keeps
+ * what Node loaded first until the process restarts.
+ */
+export function findProjectConfig(start: string): ProjectConfig | undefined {
+  for (let dir = resolvePath(start); ; dir = dirname(dir)) {
+    const { config, top } = folderConfig(dir);
+    if (config || top) {
+      return config;
+    }
+  }
 }
 
 /** the plugins a module exports: its default export or `plugin`, each a plugin or a list of them */
@@ -174,8 +213,8 @@ const folderOf = (file: string | undefined) => (file ? dirname(resolvePath(file)
 export const projectConfigFor = (file: string | undefined): ProjectConfig | undefined =>
   findProjectConfig(folderOf(file));
 
-/** each config's plugins, loaded once */
-const pluginsOfConfig = new Map<string, YuhwaPlugin[]>();
+/** each config folder's plugins, loaded once per version of its config */
+const pluginsOfConfig = new Map<string, { config: ProjectConfig; plugins: YuhwaPlugin[] }>();
 
 /** For the docs integrations, which render many blocks: registers the plugins of the config nearest `file`. */
 export function usePluginsNear(file: string | undefined): void {
@@ -184,27 +223,32 @@ export function usePluginsNear(file: string | undefined): void {
     return;
   }
   const known = pluginsOfConfig.get(config.dir);
-  if (known) {
+  if (known?.config === config) {
     // registered again in case `unuse` dropped them; a no-op otherwise
-    use(...known);
-  } else {
-    pluginsOfConfig.set(config.dir, loadSpecs(config, config.dir));
+    use(...known.plugins);
+    return;
   }
+  // the config changed: its old plugins go, the ones it names now come
+  known?.plugins.forEach((plugin) => unuse(plugin.name));
+  pluginsOfConfig.set(config.dir, { config, plugins: loadSpecs(config, config.dir) });
 }
 
 /** drops what was read, for a config that changed */
 export function forgetProjectConfigs(): void {
-  nearest.clear();
+  folderConfigs.clear();
   pluginsOfConfig.clear();
 }
 
 /** `opts` over a config's shared options: per table key, and for the kit, what `opts` sets wins */
 export function withShared<T extends SharedOptions>(opts: T, shared: SharedOptions): T {
-  const merged: SharedOptions = { ...opts, kit: opts.kit ?? shared.kit };
-  for (const key of TABLE_KEYS) {
-    if (shared[key]) {
-      merged[key] = { ...shared[key], ...opts[key] } as never;
-    }
-  }
-  return merged as T;
+  const under = <Value>(mine?: Record<string, Value>, theirs?: Record<string, Value>) =>
+    theirs ? { ...theirs, ...mine } : mine;
+  return {
+    ...opts,
+    kit: opts.kit ?? shared.kit,
+    settings: under(opts.settings, shared.settings),
+    vars: under(opts.vars, shared.vars),
+    classes: under(opts.classes, shared.classes),
+    themes: under(opts.themes, shared.themes),
+  };
 }

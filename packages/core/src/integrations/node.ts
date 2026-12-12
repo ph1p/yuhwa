@@ -1,9 +1,9 @@
 /** Node-only helper for the CLI and build-time integrations: `import` reads from disk. */
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { isYuhwaPath, nearestKit } from '../core/path.ts';
 import type { SharedOptions } from '../core/state.ts';
-import { projectConfigFor, usePluginsNear, withShared } from './plugins.ts';
+import { changedAt, projectConfigFor, usePluginsNear, withShared } from './plugins.ts';
 import {
   blockMessage,
   errorFigure,
@@ -185,6 +185,11 @@ export function renderBlock(
   try {
     const file = block.diagram ?? block.file;
     usePluginsNear(file);
+    // an edited config renders the block again
+    const config = projectConfigFor(file)?.file;
+    if (config) {
+      files.add(config);
+    }
     const figure = renderFigure(
       source,
       { ...sharedFor(opts, file), zoom: fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve },
@@ -216,21 +221,13 @@ export function sharedFor<T extends SharedOptions>(opts: T, file: string | undef
   return { ...merged, kit: kitFor(merged.kit, file) };
 }
 
-/** a folder's last change, -1 when it is gone: adding or removing a kit or `.git` in it changes it */
-const changedAt = (dir: string): number => {
-  try {
-    return statSync(dir).mtimeMs;
-  } catch {
-    return -1;
-  }
-};
+/** `findKit` answers by file, kept while every folder the walk looked in is unchanged */
+const kitsFound = new Map<string, { kit: string | undefined; dirs: Map<string, number> }>();
 
 /**
  * The `yuhwa.kit.yu` nearest to a file (or to the current folder), looking up
  * to the repository root. The kit itself has none.
  */
-/** `findKit` answers by file, kept while every folder the walk looked in is unchanged */
-const kitsFound = new Map<string, { kit: string | undefined; dirs: Map<string, number> }>();
 
 export function findKit(file: string | undefined): string | undefined {
   // the walk uses `/`, which Node's file functions take on every platform

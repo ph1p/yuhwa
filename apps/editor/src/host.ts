@@ -2,6 +2,7 @@
  * Where the editor's files live, and what that allows: the browser's storage
  * (the hosted editor), `yuhwa edit`'s disk (`?server`), or a VS Code document.
  */
+import type { ParseOptions } from 'yuhwa';
 import { DOCS_URL } from 'yuhwa/files';
 import { b64decode, b64encode } from './dom.ts';
 import { SaveQueue } from './editing.ts';
@@ -12,6 +13,8 @@ export interface Project {
   current?: string;
   /** the kit the host found, relative to the main file */
   kit?: string;
+  /** the settings, variables, classes and themes of the project config */
+  shared?: Pick<ParseOptions, 'settings' | 'vars' | 'classes' | 'themes'>;
   /** a name for the status line and the window title */
   label?: string;
 }
@@ -146,7 +149,13 @@ function serverHost(context: HostContext): Host {
       const data = await (await fetch('/api/source')).json();
       const current = String(data.name).split('/').pop() || 'main.yu';
       // main file first, then every imported file as its own tab
-      return { files: { [current]: data.source, ...data.files }, current, kit: data.kit, label: data.name };
+      return {
+        files: { [current]: data.source, ...data.files },
+        current,
+        kit: data.kit,
+        shared: data.shared,
+        label: data.name,
+      };
     },
     changed() {
       queue.changed();

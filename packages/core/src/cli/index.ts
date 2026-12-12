@@ -650,7 +650,7 @@ function cmdEdit(args: Args) {
         )
           .then((files) => {
             // the kit the diagram shares opens as a tab too, and saves back
-            const kits = sharedFor({}, file).kit;
+            const { kit: kits, settings, vars, classes, themes } = sharedFor({}, file);
             const [kitPath] = kits ? [kits].flat() : [];
             const kit = kitPath && relative(base, kitPath).split(sep).join('/');
             if (kit) {
@@ -660,7 +660,16 @@ function cmdEdit(args: Args) {
               loaded.add(name);
             }
             res.setHeader('content-type', 'application/json');
-            res.end(JSON.stringify({ source, files, kit, name: mainName, mtime: statSync(file).mtimeMs }));
+            res.end(
+              JSON.stringify({
+                source,
+                files,
+                kit,
+                shared: { settings, vars, classes, themes },
+                name: mainName,
+                mtime: statSync(file).mtimeMs,
+              }),
+            );
           })
           .catch((error: unknown) => {
             res.statusCode = 500;

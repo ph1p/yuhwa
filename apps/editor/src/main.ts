@@ -98,6 +98,8 @@ let redoStack: string[] = [];
 
 /** the kit the host found on disk, relative to the main file; the browser editor looks among its tabs */
 let diskKit: string | undefined;
+/** what the project config gives every diagram */
+let diskShared: Project['shared'];
 
 const host = createHost({
   files: () => S.files,
@@ -128,6 +130,7 @@ function rebuild(reparse = true) {
   if (reparse) {
     const kit = kitFile();
     S.diagram = parse(S.source, {
+      ...diskShared,
       file: S.current,
       resolve: (path) => (path === S.current ? S.source : S.files[path]),
       kit: kit && importPath(kit),
@@ -1701,6 +1704,7 @@ async function boot() {
 function start(project: Project | undefined) {
   loadFiles(project ?? { files: { [MAIN]: SAMPLE } });
   diskKit = project?.kit;
+  diskShared = project?.shared;
   if (project?.label) {
     document.title = `${project.label} — yuhwa`;
     status(project.label);

@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { diagramReader, outsideNote, sharedFor } from './node.ts';
-import { usePluginsNear } from './plugins.ts';
+import { projectConfigFor, usePluginsNear } from './plugins.ts';
 import { isYuhwaPath, renderSides } from '../index.ts';
 import { errorMessage, errorsOf, renderOptions, type YuhwaDocsOptions } from './figure.ts';
 
@@ -54,7 +54,8 @@ export default function yuhwaVite(opts: YuhwaDocsOptions = {}): VitePlugin {
       // like the docs integrations: a theme without a dark side looks the same in both schemes
       const { light, dark: darkResult } = renderSides(source, { ...options, darkTheme: opts.darkTheme });
       // imports and the kit, found or not: creating or editing one renders again
-      for (const file of files) {
+      const config = projectConfigFor(path)?.file;
+      for (const file of config ? [...files, config] : files) {
         this.addWatchFile(file);
       }
       const report = (result: typeof light | undefined, file: string) => {

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { KIT_FILE } from '../core/path.ts';
-import { diskResolve } from '../integrations/node.ts';
+import { diskResolve, sharedFor } from '../integrations/node.ts';
 import { findBlocks, processMarkdown, replaceBlockSource } from '../markdown.ts';
 
 /** a kit the editor starts in the diagram's folder or one below it */
@@ -69,6 +69,7 @@ function renderedPage(md: string, file: string, base: string): string | undefine
     return undefined;
   }
   const result = processMarkdown(md, {
+    ...sharedFor({}, file),
     baseName: basename(file, extname(file)).toLowerCase(),
     resolve: diskResolve,
     file,

@@ -119,8 +119,9 @@ Astro, VuePress) load the plugins the nearest
 diagram. Each entry is a package name or a path from that folder; its
 default export is a plugin or a list of them. `--plugin <module>` adds one for
 a single command, and `yuhwa plugins` lists what is loaded. The language
-server reloads when the config changes; restart it after editing a plugin's
-own code or an ES-module config.
+server, `yuhwa edit` and the docs dev servers pick up an edited config; restart
+them after editing a plugin's own code or an ES-module config (`.ts`, `.mjs`
+or `export default`), which Node keeps loaded.
 
 ```json
 { "plugins": ["yuhwa-plugin-pricing", "./plugins/checklist.js"] }
