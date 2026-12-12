@@ -8,11 +8,11 @@
  * Self-contained: `zoomScript` inlines its source, so it may not use imports.
  */
 export function watchFigures(flag: string, attach: () => void): void {
-  const w = window as unknown as Record<string, boolean>;
-  if (w[flag]) {
+  const flags = window as unknown as Record<string, boolean>;
+  if (flags[flag]) {
     return;
   }
-  w[flag] = true;
+  flags[flag] = true;
   let queued = false;
   const later = (): void => {
     if (queued) {
@@ -33,7 +33,7 @@ export function watchFigures(flag: string, attach: () => void): void {
   addEventListener('pageshow', later);
   // only added elements can bring a new figure; skip text churn
   new MutationObserver((records) => {
-    if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1))) {
+    if (records.some((record) => [...record.addedNodes].some((node) => node.nodeType === 1))) {
       later();
     }
   }).observe(document, { childList: true, subtree: true });

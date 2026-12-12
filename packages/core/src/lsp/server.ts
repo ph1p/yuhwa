@@ -217,7 +217,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
 
   // a Markdown page only gets its yuhwa blocks formatted; every other request answers `none`
   type Req = { textDocument: { uri: string } };
-  const yu =
+  const unlessPage =
     <P extends Req, R>(none: R, handle: (params: P, src: string, path: string) => R) =>
     (params: P): R => {
       const uri = params.textDocument.uri;
@@ -225,7 +225,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     };
 
   connection.languages.diagnostics.on(
-    yu({ kind: 'full' as const, items: [] }, (_, src, path) => ({
+    unlessPage({ kind: 'full' as const, items: [] }, (_, src, path) => ({
       kind: 'full' as const,
       items: service.diagnostics(src, path),
     })),
@@ -237,12 +237,14 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   );
   connection.onRequest('yuhwa/formatMarkdown', (params: { text: string }) => service.formatPage(params.text));
   connection.onRequest('yuhwa/shared', (params: { uri: string }) => opts.shared?.(toPath(params.uri)) ?? {});
-  connection.onDocumentOnTypeFormatting(yu([], (params, src) => service.onType(src, params.position, params.ch)));
+  connection.onDocumentOnTypeFormatting(
+    unlessPage([], (params, src) => service.onType(src, params.position, params.ch)),
+  );
 
-  connection.onCompletion(yu([], (params, src, path) => service.completion(src, params.position, path)));
-  connection.onHover(yu(null, (params, src, path) => service.hover(src, params.position, path)));
+  connection.onCompletion(unlessPage([], (params, src, path) => service.completion(src, params.position, path)));
+  connection.onHover(unlessPage(null, (params, src, path) => service.hover(src, params.position, path)));
   connection.onDefinition(
-    yu(null, (params, src, path) => {
+    unlessPage(null, (params, src, path) => {
       const target = service.definition(src, params.position, path);
       return (
         target && {
@@ -253,18 +255,18 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     }),
   );
   connection.onReferences(
-    yu([], (params, src, path) =>
+    unlessPage([], (params, src, path) =>
       service
         .references(src, params.position, path, params.context.includeDeclaration)
         .map((range) => ({ uri: params.textDocument.uri, range })),
     ),
   );
-  connection.onDocumentHighlight(yu([], (params, src, path) => service.highlights(src, params.position, path)));
-  connection.onDocumentSymbol(yu([], (_, src, path) => service.symbols(src, path)));
-  connection.languages.semanticTokens.on(yu({ data: [] }, (_, src, path) => service.semanticTokens(src, path)));
-  connection.onFoldingRanges(yu([], (_, src, path) => service.folding(src, path)));
+  connection.onDocumentHighlight(unlessPage([], (params, src, path) => service.highlights(src, params.position, path)));
+  connection.onDocumentSymbol(unlessPage([], (_, src, path) => service.symbols(src, path)));
+  connection.languages.semanticTokens.on(unlessPage({ data: [] }, (_, src, path) => service.semanticTokens(src, path)));
+  connection.onFoldingRanges(unlessPage([], (_, src, path) => service.folding(src, path)));
   connection.onPrepareRename(
-    yu(null, (params, src, path) => {
+    unlessPage(null, (params, src, path) => {
       const result = service.prepareRename(src, params.position, path);
       if ('error' in result) {
         throw new ResponseError(REQUEST_FAILED, result.error);
@@ -273,7 +275,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     }),
   );
   connection.onRenameRequest(
-    yu(null, (params, src, path) => {
+    unlessPage(null, (params, src, path) => {
       const result = service.rename(src, params.position, params.newName, path);
       if ('error' in result) {
         throw new ResponseError(REQUEST_FAILED, result.error);

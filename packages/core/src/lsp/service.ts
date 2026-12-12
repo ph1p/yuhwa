@@ -68,6 +68,7 @@ export class YuhwaService {
   invalidate(): void {
     this.cache.clear();
   }
+
   private analyze(text: string, file?: string) {
     const cacheKey = `${file ?? ''}\0${text}`;
     const hit = this.cache.get(cacheKey);
@@ -87,9 +88,9 @@ export class YuhwaService {
 
   diagnostics(text: string, file?: string): Diagnostic[] {
     const analysis = this.analyze(text, file);
-    const at = (line: number) => Math.min(Math.max(line - 1, 0), analysis.lines.length - 1);
+    const clampLine = (line: number) => Math.min(Math.max(line - 1, 0), analysis.lines.length - 1);
     const found = analysis.diagram.diagnostics.map((diagnostic): Diagnostic => ({
-      range: this.narrow(analysis, at(diagnostic.line), diagnostic.message),
+      range: this.narrow(analysis, clampLine(diagnostic.line), diagnostic.message),
       message: diagnostic.message,
       severity: SEVERITY[diagnostic.severity],
       source: 'yuhwa',
@@ -97,10 +98,10 @@ export class YuhwaService {
     }));
     // `yuhwa lint` findings: hints, and unused definitions fade out
     for (const finding of tidy(text, analysis.diagram, analysis.toks)) {
-      const li = at(finding.line);
-      const line = analysis.lines[li];
+      const lineIndex = clampLine(finding.line);
+      const line = analysis.lines[lineIndex];
       found.push({
-        range: range(li, line.length - line.trimStart().length, line.trimEnd().length),
+        range: range(lineIndex, line.length - line.trimStart().length, line.trimEnd().length),
         message: finding.message,
         severity: HINT,
         source: 'yuhwa lint',
@@ -112,8 +113,8 @@ export class YuhwaService {
   }
 
   /** Messages name only a line; point at the quoted word they complain about when it is there. */
-  private narrow(analysis: Analysis, li: number, message: string) {
-    const line = analysis.lines[li] ?? '';
+  private narrow(analysis: Analysis, lineIndex: number, message: string) {
+    const line = analysis.lines[lineIndex] ?? '';
     const { codeEnd } = lex(line);
     const start = Math.max(0, line.search(/\S/));
     const end = Math.max(start, line.slice(0, codeEnd).trimEnd().length);
@@ -122,7 +123,7 @@ export class YuhwaService {
     const at = quoted
       ? findQuoted(line.slice(0, codeEnd), quoted, /prop|unknown|expects|did you mean/i.test(message))
       : -1;
-    return at >= 0 ? range(li, at, at + quoted!.length) : range(li, start, end);
+    return at >= 0 ? range(lineIndex, at, at + quoted!.length) : range(lineIndex, start, end);
   }
 
   /** Quick fixes: apply a diagnostic's `did you mean "…"` suggestion. */
@@ -211,9 +212,9 @@ export class YuhwaService {
     if (!mention) {
       return { error: 'Not a node, group, panel or class name' };
     }
-    const why = this.blocked(analysis, mention.key);
-    if (why) {
-      return { error: why };
+    const reason = this.blocked(analysis, mention.key);
+    if (reason) {
+      return { error: reason };
     }
     return { range: range(mention.line, mention.start, mention.end), placeholder: mention.key };
   }
@@ -225,9 +226,9 @@ export class YuhwaService {
     if (!mention) {
       return { error: 'Not a node, group, panel or class name' };
     }
-    const why = this.blocked(analysis, mention.key);
-    if (why) {
-      return { error: why };
+    const reason = this.blocked(analysis, mention.key);
+    if (reason) {
+      return { error: reason };
     }
     const isClass = mention.key.startsWith('.');
     const name = isClass && !newName.startsWith('.') ? '.' + newName : newName;
@@ -288,6 +289,7 @@ export class YuhwaService {
   onType(text: string, pos: Position, ch: string): TextEdit[] {
     return onTypeEdits(text, pos, ch);
   }
+
   folding(text: string, file?: string): FoldingRange[] {
     return folding(this.analyze(text, file));
   }

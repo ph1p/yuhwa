@@ -73,7 +73,7 @@ export interface BlockInfo {
   diagram?: string;
 }
 
-const el = (
+const hastElement = (
   tagName: string,
   properties: HastElement['properties'],
   children: HastElement['children'] = [],
@@ -106,8 +106,8 @@ export function errorFigure(message: string, opts: YuhwaDocsOptions = {}): Figur
   if (opts.strict ?? true) {
     throw new Error(message);
   }
-  const hast = el('figure', { className: ['yuhwa'], dataYuhwa: '' }, [
-    el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: message }]),
+  const hast = hastElement('figure', { className: ['yuhwa'], dataYuhwa: '' }, [
+    hastElement('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: message }]),
   ]);
   return { hast, html: toHtml(hast, false), result: render('') };
 }
@@ -151,7 +151,7 @@ export const mdastElement = (
 });
 
 /** the pan and zoom script as an inline `<script>`, once per page */
-export const zoomTag = (): HastElement => el('script', {}, [{ type: 'text', value: zoomScript }]);
+export const zoomTag = (): HastElement => hastElement('script', {}, [{ type: 'text', value: zoomScript }]);
 
 /**
  * The modules a site loads in its client code for these options: the
@@ -202,7 +202,7 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
   // a PNG is drawn at `scale` times its size; width keeps it at the diagram's size
   const src = (svg: string) => (asPng ? `data:image/png;base64,${base64(svgToPng(svg, png))}` : svgDataUri(svg));
   const img = (svg: string, className: string[]) =>
-    el('img', {
+    hastElement('img', {
       src: src(svg),
       alt,
       width: asPng ? svgSize(svg).width : undefined,
@@ -210,14 +210,15 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
       loading: 'lazy',
       decoding: 'async',
     });
-  const inline = (svg: string, className: string[]) => el('div', { className }, [{ type: 'text', value: svg }]);
+  const inline = (svg: string, className: string[]) =>
+    hastElement('div', { className }, [{ type: 'text', value: svg }]);
   const one = output === 'svg' ? inline : img;
   if (!dark) {
     children.push(one(light.svg, ['yuhwa-svg']));
   } else if (darkMode === 'media' && (output === 'img' || asPng)) {
     children.push(
-      el('picture', {}, [
-        el('source', { media: '(prefers-color-scheme: dark)', srcSet: src(dark.svg) }),
+      hastElement('picture', {}, [
+        hastElement('source', { media: '(prefers-color-scheme: dark)', srcSet: src(dark.svg) }),
         img(light.svg, ['yuhwa-svg']),
       ]),
     );
@@ -226,14 +227,16 @@ export function renderFigure(source: string, opts: YuhwaDocsOptions = {}, at: Bl
   }
   // the viewer goes around the diagram only, not the error list
   if (zoom) {
-    children.splice(0, children.length, el('div', { className: ['yuhwa-view'] }, [...children]));
+    children.splice(0, children.length, hastElement('div', { className: ['yuhwa-view'] }, [...children]));
   }
   if (errors.length) {
-    children.push(el('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: errorMessage(errors, at) }]));
+    children.push(
+      hastElement('pre', { className: ['yuhwa-error'] }, [{ type: 'text', value: errorMessage(errors, at) }]),
+    );
   }
 
   const height = zoom ? (zoomHeight(zoom) ?? '') : undefined;
-  const hast = el(
+  const hast = hastElement(
     'figure',
     { className: ['yuhwa'], dataYuhwa: '', dataZoom: height, dataOutput: output === 'canvas' ? 'canvas' : undefined },
     children,

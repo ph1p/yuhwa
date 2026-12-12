@@ -155,7 +155,6 @@ function show(
   current: () => boolean,
   families?: Set<string>,
 ) {
-  // the PNG of the draw before
   host.querySelectorAll<HTMLImageElement>('img[src^="blob:"]').forEach((img) => URL.revokeObjectURL(img.src));
   // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
   const fonts = families ? loadFonts(svg, families) : Promise.resolve(false);
@@ -175,7 +174,6 @@ function show(
   // fonts still loading: the redraw draws then
   void fonts
     .then((changed) => (changed ? undefined : swapForRaster(node, svg, output, label, current)))
-    // the SVG stays
     .then(fit, (error: Error) => console.warn(`yuhwa: ${output} drawing failed: ${error.message}`));
 }
 
