@@ -3,8 +3,8 @@ import { defineConfig, type UserConfig } from 'tsdown';
 
 export default defineConfig([
   // ES modules + types: `yuhwa` (platform neutral), `yuhwa/browser`, the docs
-  // integrations and the language server; one build so they share the core (and
-  // its plugin registry)
+  // integrations, the language server and the two bins; one build so they share
+  // the core (and its plugin registry) instead of each bundling a copy
   {
     entry: {
       index: 'src/index.ts',
@@ -27,15 +27,18 @@ export default defineConfig([
       'lsp-server': 'src/lsp/server.ts',
       'lsp-browser': 'src/lsp/browser.ts',
       'lsp-client': 'src/lsp/client.ts',
+      cli: 'src/cli/index.ts',
+      'lsp-node': 'src/lsp/node.ts',
     },
     format: 'esm',
     platform: 'neutral',
     // the node-only integrations (vite, markdown-it, …) read imports from disk;
     // vscode-languageserver is bundled, so the package has no runtime dependencies
     deps: { neverBundle: [/^node:/], onlyBundle: false },
-    // `vscode-languageserver/browser` (and the protocol and jsonrpc packages under
-    // it) only resolve under the browser condition; nothing else is bundled here
-    inputOptions: { resolve: { conditionNames: ['browser', 'import', 'default'] } },
+    // `vscode-languageserver/browser` and `/node` (and the protocol and jsonrpc
+    // packages under them) only resolve under their own condition; nothing else
+    // is bundled here
+    inputOptions: { resolve: { conditionNames: ['browser', 'node', 'import', 'default'] } },
     dts: true,
     // language reference for AI tools, generated from the same lists as the linter
     hooks: {
@@ -54,16 +57,5 @@ export default defineConfig([
     platform: 'browser',
     minify: true,
     clean: false,
-  },
-  {
-    entry: { cli: 'src/cli/index.ts', 'lsp-node': 'src/lsp/node.ts' },
-    // the core both share
-    outputOptions: { chunkFileNames: 'shared-[hash].js' },
-    format: 'esm',
-    platform: 'node',
-    fixedExtension: false,
-    dts: false,
-    clean: false,
-    deps: { onlyBundle: false },
   },
 ]) as UserConfig[];

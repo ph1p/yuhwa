@@ -40,6 +40,7 @@
     "./dist/src-*.js",
     "./src/index.ts",
     "./src/setup.ts",
+    "./src/lsp/require.ts",
     "./dist/zoom.js",
     "./src/integrations/zoom.ts",
     "./dist/canvas.js",

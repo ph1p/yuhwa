@@ -4,6 +4,7 @@
  * arguments, `--stdio` (the default), `--node-ipc`, `--socket=<port>` or
  * `--pipe=<name>`.
  */
+import './require.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
