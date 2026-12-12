@@ -3,7 +3,7 @@ name = "yuhwa"
 version = "0.0.1"
 schema_version = 1
 authors = ["ph1p <me@ph1p.dev>"]
-description = "yuhwa diagrams: diagnostics, completion, hover, rename and formatting through yuhwa-lsp."
+description = "yuhwa diagrams: diagnostics, completion, hover, rename, formatting and the visual editor through yuhwa-lsp."
 repository = "https://github.com/ph1p/yuhwa"
 
 # The grammar lives in this repository. Zed fetches it by commit: after a

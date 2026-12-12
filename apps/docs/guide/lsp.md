@@ -191,6 +191,21 @@ so pick the server in your settings:
 
 The rest of the page is then left as it is.
 
+### Visual editor
+
+Zed has no webviews, so the server offers the [visual editor](./editor) as a
+code action: put the cursor in a `.yu` file, or in a ` ```yuhwa ` block of a
+Markdown page, and pick **Open in yuhwa visual editor** from the code actions
+(<kbd>⌘</kbd> <kbd>.</kbd> or <kbd>Ctrl</kbd> <kbd>.</kbd>). It runs
+[`yuhwa edit`](./cli#edit) for that file or block and opens it in your
+browser; saving there writes the file, and Zed reloads it. Asking again for the
+same file opens the running editor, and closing Zed stops it.
+
+The action comes from `yuhwa-lsp`, so other editors get it too. It needs the
+`yuhwa` package's CLI next to the server, as an npm install has it. A client
+with its own editor turns it off with
+`initializationOptions: { "openEditor": false }`.
+
 ## Sublime Text
 
 Install the [LSP](https://packagecontrol.io/packages/LSP) package. Sublime
@@ -324,12 +339,14 @@ language id is `yuhwa`.
 | semantic tokens              | coloring that knows names from keywords and values                                           |
 | formatting                   | two-space indents, trimmed lines, one blank line at most                                     |
 | on-type formatting           | indent after <kbd>Enter</kbd> and `}`, continue `-` / `*` outline bullets                    |
+| visual editor                | a code action that opens the file, or the Markdown block, in [`yuhwa edit`](./cli#edit)      |
 
 Files are matched by the `.yu` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.
 
-Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting: the
-server formats their diagram blocks and offers no other feature for them.
+Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting and the
+visual editor action: the server formats their diagram blocks and offers no
+other feature for them.
 Clients that do not open Markdown files with the server can send the page
 text with the `yuhwa/formatMarkdown` request (`{ text }`); it returns the
 text edits.
@@ -350,6 +367,9 @@ The server works with simple and full clients alike:
   it can, and pushed (`publishDiagnostics`) otherwise. Never both.
 - **Settings**: the server needs none. `workspace/didChangeConfiguration` is
   accepted and ignored.
+- **Commands**: `yuhwa.openEditor` (`workspace/executeCommand`, arguments
+  `[path]` or `[path, block]`) opens the visual editor; the code action sends
+  it. `initializationOptions: { "openEditor": false }` turns both off.
 
 ## Troubleshooting
 

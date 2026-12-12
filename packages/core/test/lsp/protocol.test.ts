@@ -230,3 +230,61 @@ test('a burst of edits is checked once it settles', async () => {
   assert.deepEqual(d.params.diagnostics, []);
   assert.equal(await s.stop(), 0);
 });
+
+test('code actions open a file or a Markdown block in the visual editor', async () => {
+  const s = start();
+  const init = await s.request('initialize', { processId: null, rootUri: null, capabilities: {} });
+  assert.deepEqual(init.result.capabilities.executeCommandProvider, { commands: ['yuhwa.openEditor'] });
+  s.notify('initialized', {});
+  const yu = 'file:///nowhere/missing/a.yu';
+  s.notify('textDocument/didOpen', { textDocument: { uri: yu, languageId: 'yuhwa', version: 1, text: 'a -> b\n' } });
+  const md = 'file:///tmp/page.md';
+  const text = '# Doc\n\n```yuhwa\na -> b\n```\n\ntext\n\n```yuhwa\nc -> d\n```\n';
+  s.notify('textDocument/didOpen', { textDocument: { uri: md, languageId: 'markdown', version: 1, text } });
+  const actions = async (uri: string, line: number) =>
+    (
+      await s.request('textDocument/codeAction', {
+        textDocument: { uri },
+        range: { start: { line, character: 0 }, end: { line, character: 0 } },
+        context: { diagnostics: [] },
+      })
+    ).result;
+
+  const [file] = await actions(yu, 0);
+  assert.deepEqual(file.command.arguments, ['/nowhere/missing/a.yu']);
+  const [second] = await actions(md, 9);
+  assert.equal(second.command.command, 'yuhwa.openEditor');
+  assert.deepEqual(second.command.arguments, ['/tmp/page.md', 1]);
+  // outside a block: nothing to open
+  assert.deepEqual(await actions(md, 6), []);
+
+  // `yuhwa edit` fails on a missing folder: the client is told why
+  const run = await s.request('workspace/executeCommand', {
+    command: 'yuhwa.openEditor',
+    arguments: file.command.arguments,
+  });
+  assert.equal(run.error, undefined);
+  const shown = await s.next('window/showMessage');
+  assert.match(shown.params.message, /no such folder/);
+  assert.equal(await s.stop(), 0);
+});
+
+test('a client can turn the visual editor action off', async () => {
+  const s = start();
+  const init = await s.request('initialize', {
+    processId: null,
+    rootUri: null,
+    capabilities: {},
+    initializationOptions: { openEditor: false },
+  });
+  assert.equal(init.result.capabilities.executeCommandProvider, undefined);
+  s.notify('initialized', {});
+  s.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'yuhwa', version: 1, text: 'a -> b\n' } });
+  const r = await s.request('textDocument/codeAction', {
+    textDocument: { uri },
+    range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+    context: { diagnostics: [] },
+  });
+  assert.deepEqual(r.result, []);
+  assert.equal(await s.stop(), 0);
+});

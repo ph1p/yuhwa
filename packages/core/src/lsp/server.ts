@@ -9,16 +9,21 @@
  * Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting: the
  * diagram blocks in them are formatted like `.yu` files. Every other feature
  * sees them as empty. `yuhwa/formatMarkdown` formats a page sent as text.
+ *
+ * With `openEditor` set, a `.yu` file, and the yuhwa block under the cursor in
+ * a Markdown page, get a code action that opens it in the visual editor.
  */
 import {
   DidChangeWatchedFilesNotification,
+  MessageType,
   ResponseError,
+  ShowMessageNotification,
   type Connection,
   type Diagnostic,
 } from 'vscode-languageserver';
 import { YuhwaService, SEMANTIC_LEGEND } from './service.ts';
 import { applyChange } from './format.ts';
-import { isMarkdown } from '../markdown.ts';
+import { findBlocks, isMarkdown } from '../markdown.ts';
 import { nearestKit } from '../core/path.ts';
 
 export interface ServerOptions {
@@ -33,7 +38,17 @@ export interface ServerOptions {
    * Default: the nearest `yuhwa.kit.yu` among the open documents.
    */
   kit?: (file: string | undefined) => string | undefined;
+  /**
+   * Opens a file in the visual editor; `block` picks a Markdown page's yuhwa
+   * block by its index. Set, the server offers it as a code action, unless the
+   * client turns it off with `initializationOptions: { openEditor: false }`
+   * (VS Code has its own command). Rejects with a message to show.
+   */
+  openEditor?: (path: string, block?: number) => Promise<void>;
 }
+
+/** the `workspace/executeCommand` command behind the visual editor's code action */
+export const OPEN_EDITOR = 'yuhwa.openEditor';
 
 const REQUEST_FAILED = -32803;
 const DEBOUNCE_MS = 150;
@@ -66,6 +81,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   let pull = false; // the client asks for diagnostics itself
   let refresh = false; // … and can be told to ask again
   let watch = false; // the client watches files for us when asked
+  let offerEditor = false; // code actions open the visual editor
   let timer: ReturnType<typeof setTimeout> | undefined;
   const publish = () => {
     timer = undefined;
@@ -106,7 +122,8 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     validate();
   };
 
-  connection.onInitialize(({ capabilities }) => {
+  connection.onInitialize(({ capabilities, initializationOptions }) => {
+    offerEditor = !!opts.openEditor && (initializationOptions as { openEditor?: boolean })?.openEditor !== false;
     pull = !!capabilities.textDocument?.diagnostic;
     refresh = !!capabilities.workspace?.diagnostics?.refreshSupport;
     watch = !!capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration;
@@ -125,6 +142,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
         foldingRangeProvider: true,
         semanticTokensProvider: { legend: SEMANTIC_LEGEND, full: true },
         codeActionProvider: { codeActionKinds: ['quickfix'] },
+        ...(offerEditor && { executeCommandProvider: { commands: [OPEN_EDITOR] } }),
         documentFormattingProvider: true,
         documentOnTypeFormattingProvider: { firstTriggerCharacter: '\n', moreTriggerCharacter: ['}'] },
         ...(pull && { diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false } }),
@@ -228,17 +246,54 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
       return { changes: { [params.textDocument.uri]: result } };
     }),
   );
-  connection.onCodeAction(
-    yu([], (params, src) =>
-      service.fixes(src, params.context.diagnostics as Diagnostic[]).map((fix) => ({
-        title: fix.title,
-        kind: 'quickfix' as const,
-        diagnostics: [fix.diagnostic],
-        isPreferred: true,
-        edit: { changes: { [params.textDocument.uri]: fix.edits } },
-      })),
-    ),
-  );
+  // the visual editor for a saved file, or for the yuhwa block at `line` of a Markdown page
+  const editorActions = (uri: string, line: number) => {
+    if (!offerEditor || !uri.startsWith('file:')) {
+      return [];
+    }
+    const path = toPath(uri);
+    if (!isPage(uri)) {
+      const title = 'Open in yuhwa visual editor';
+      return [{ title, command: { title, command: OPEN_EDITOR, arguments: [path] } }];
+    }
+    const block = findBlocks(pageText(uri) ?? '').findIndex((found) => line >= found.start && line <= found.end);
+    if (block < 0) {
+      return [];
+    }
+    const title = `Open yuhwa block #${block} in the visual editor`;
+    return [{ title, command: { title, command: OPEN_EDITOR, arguments: [path, block] } }];
+  };
+  connection.onCodeAction((params) => {
+    const uri = params.textDocument.uri;
+    const editor = editorActions(uri, params.range.start.line);
+    if (isPage(uri)) {
+      return editor;
+    }
+    const fixes = service.fixes(text(uri), params.context.diagnostics as Diagnostic[]).map((fix) => ({
+      title: fix.title,
+      kind: 'quickfix' as const,
+      diagnostics: [fix.diagnostic],
+      isPreferred: true,
+      edit: { changes: { [uri]: fix.edits } },
+    }));
+    return [...fixes, ...editor];
+  });
+  connection.onExecuteCommand(async ({ command, arguments: args = [] }) => {
+    if (command !== OPEN_EDITOR || !offerEditor) {
+      throw new ResponseError(REQUEST_FAILED, `unknown command ${command}`);
+    }
+    const [path, block] = args as [string, number | undefined];
+    try {
+      await opts.openEditor!(path, block);
+    } catch (error) {
+      // a notification: the message needs no answer
+      void connection.sendNotification(ShowMessageNotification.type, {
+        type: MessageType.Error,
+        message: `yuhwa: ${(error as Error).message}`,
+      });
+    }
+    return null;
+  });
 
   connection.listen();
   return service;

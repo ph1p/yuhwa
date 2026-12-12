@@ -30,6 +30,8 @@ async function start(context: vscode.ExtensionContext) {
       { scheme: 'file', language: 'yuhwa' },
       { scheme: 'untitled', language: 'yuhwa' },
     ],
+    // the extension opens the visual editor itself, in a webview
+    initializationOptions: { openEditor: false },
   };
   client = new LanguageClient('yuhwa', 'yuhwa', serverOptions(context), options);
   await client.start();

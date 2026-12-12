@@ -5,7 +5,6 @@ import { themeFilePath } from '../core/path.ts';
 import { createServer } from 'node:http';
 import { dirname, join, relative, resolve, basename, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
 import { parse, render, renderText, toSource, themeNames, themeSource, type ColorScheme } from '../index.ts';
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
@@ -17,6 +16,7 @@ import { serve, encodeSource, readBody, viewUrl } from './server.ts';
 import { viewerPage } from './view.ts';
 import { VERSION } from '../version.ts';
 import { saveEditorFiles } from './save.ts';
+import { openBrowser } from './open.ts';
 import { fetchImports } from '../files.ts';
 import { svgToPng } from '../integrations/png.ts';
 import { keyValue, rendersTo, runFrom } from './from.ts';
@@ -518,12 +518,6 @@ function editorDir() {
     }
   }
   throw new Error('editor assets not found — run `npm run build` first');
-}
-
-function openBrowser(url: string) {
-  const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
-  const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
-  spawn(opener, args, { stdio: 'ignore', detached: true }).unref();
 }
 
 /** the file `edit` opens: `flow` is `flow.yu` when no file `flow` exists */
