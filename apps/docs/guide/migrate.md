@@ -27,7 +27,10 @@ change; [syntax](./syntax) describes the result.
    - `*text*`, which is now italic instead of muted;
    - spans in the old form, `{red: text}` and `{size: 18 | x}`;
    - chips written `[[chip]]`;
-   - panel items with their props after the value, `EU: 46 [#hex]`.
+   - panel items with their props after the value, `EU: 46 [#hex]`;
+   - kanban cards and timeline details written `- text`, where the `- ` now
+     shows as part of the text;
+   - `[blue-600]` and other shade colors on nodes, which now set the fill only.
 4. Run `yuhwa lint` for the rest and `yuhwa lint --fix` to format. In CI,
    `yuhwa check --strict` fails on warnings too.
 
@@ -40,6 +43,8 @@ The [language server](./lsp) shows the same messages in your editor.
 | `theme brand { … }`      | `theme brand extends paper` + key lines | `{ }` is contents, not props |
 | `base: paper` in a theme | `extends paper`                         | same word as classes         |
 | `.primary .svc [bold]`   | `.primary extends .svc [bold]`          | says what it does            |
+| `theme: auto`            | `theme: paper, midnight`, or leave out  | one theme pair, said once    |
+| `[blue-600]` on a node   | `[blue-600, text-color: white]`         | a color sets one thing       |
 
 ## Props
 
@@ -108,6 +113,7 @@ None of these give a diagnostic.
 | `bars: 3 5 8`, `bars green: …` (card rows)             | `bars: 3, 5, 8`, `bars [#10b981]: …`   | a list; props in `[ ]`            |
 | `Name [role: CTO]` (orgchart)                          | `Name [sub: CTO]`                      | same word as node props           |
 | `Name [assistant]` (orgchart)                          | `Name [aside]`                         | not only for people               |
+| `- Write docs` (kanban card, timeline detail)          | `Write docs`                           | `{ }` already marks the items     |
 
 `orgchart` is now the people form of the new [`tree`](../diagrams/tree) panel,
 with avatars on by default. Use `tree` for other hierarchies.
@@ -119,6 +125,20 @@ with avatars on by default. Use `tree` for other hierarchies.
 | `rank a b c`, `align left a b` | `rank: a, b, c`, `align left: a, b`       | lists take commas             |
 | `a->b#2 … ports bottom right`  | `a -> b edge 2 … exit bottom enter right` | same arrow and words as edges |
 | `flow:main 12`                 | `flow main by 12`                         | `:` is key and value          |
+
+## JavaScript, integrations and CLI
+
+Render options, the Markdown and site integrations, Vite, Slidev,
+`processMarkdown` and the browser build share one options interface.
+
+| 1.x                                     | 2.0                                             | why                       |
+| --------------------------------------- | ----------------------------------------------- | ------------------------- |
+| `zoomHeight: 480`                       | `zoom: 480` (or `'60vh'`)                       | one option for the viewer |
+| `zoom: 'inline'`                        | `zoom: true, inlineScript: true`                | one value per meaning     |
+| `render: 'svg' \| 'png' \| 'canvas'`    | `output: 'svg' \| 'img' \| 'png' \| 'canvas'`   | names what comes out      |
+| `render="png"`, `data-render` (browser) | `output="png"`, `data-output`                   | same                      |
+| `dark: true` (Markdown)                 | on by default; `darkTheme: false` for one image | dark mode is the default  |
+| `yuhwa md --dark`                       | on by default; `--no-dark` turns it off         | same                      |
 
 ## Imports
 
