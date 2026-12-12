@@ -3,6 +3,7 @@ import {
   lex,
   serializeProps,
   PANELS,
+  panelTitle,
   KNOWN_SETTINGS,
   SETTING_HELP,
   NODE_PROPS,
@@ -257,7 +258,7 @@ export function completion(
       }
       for (const [name, kind] of PANELS) {
         out.push({
-          ...item(name, ITEM.Module, kind.title ?? kind.syntax ?? 'panel'),
+          ...item(name, ITEM.Module, panelTitle(kind)),
           documentation: kind.description,
         });
       }

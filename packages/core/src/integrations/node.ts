@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { isYuhwaPath, nearestKit } from '../core/path.ts';
+import { usePluginsNear } from './plugins.ts';
 import {
   blockMessage,
   errorFigure,
@@ -181,6 +182,7 @@ export function renderBlock(
   }
 
   try {
+    usePluginsNear(block.diagram ?? block.file);
     const kit = kitFor(opts.kit, block.diagram ?? block.file);
     const figure = renderFigure(
       source,

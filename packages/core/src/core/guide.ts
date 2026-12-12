@@ -10,7 +10,8 @@ import { TONES, THEME_NAMES, THEME_KEYS, SETTING_THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
-import { registry, optionKind, type PanelKind } from './plugin.ts';
+import { registry, registryVersion, optionKind, type PanelKind } from './plugin.ts';
+import { STATEMENTS } from './registry.ts';
 
 const list = (items: Iterable<string>) => [...items].join(', ');
 const code = (items: Iterable<string>) => list([...items].map((item) => '`' + item + '`'));
@@ -37,16 +38,24 @@ const panelIntro = (panel: PanelKind): string =>
 
 /**
  * The language reference, built from the registry when called, so kinds,
- * props and settings that `use()` added after import are in it.
+ * props and settings that `use()` added after import are in it. Kept until
+ * the next `use()` or `unuse()`.
  */
 export function guide(): string {
+  if (built?.version !== registryVersion()) {
+    built = { version: registryVersion(), text: buildGuide() };
+  }
+  return built.text;
+}
+
+let built: { version: number; text: string } | undefined;
+
+function buildGuide(): string {
   const panels = [...registry.panels.values()];
   const settings = list(
     [...KNOWN_SETTINGS].map((key) => (SETTING_VALUES[key] ? `${key} (${SETTING_VALUES[key].join('|')})` : key)),
   );
-  const statements = registry.plugins
-    .flatMap((plugin) => plugin.statements ?? [])
-    .map((statement) => statement.syntax ?? statement.keyword);
+  const statements = [...STATEMENTS.values()].map((statement) => statement.syntax ?? statement.keyword);
   const panelLines = panels
     .map((panel) => {
       const header = headerHints(panel).map(([, hint]) => hint);
@@ -409,13 +418,13 @@ defined once as a class. 5 to 20 nodes read best; split larger systems.
 ${statements.length ? `\n## Plugin statements\n\n${statements.map((line) => '- `' + line + '`').join('\n')}\n` : ''}`;
 }
 
-/** `guide()` as it was when the package loaded: the built-in kinds only */
+/** @deprecated `guide()` as it was when the package loaded, the built-in kinds only: call `guide()` */
 export const GUIDE: string = guide();
 
 /** the panel kinds `guideFor` knows, including those added by `use()` */
 export const guideKinds = (): string[] => [...registry.panels.keys()];
 
-/** `guideKinds()` when the package loaded */
+/** @deprecated `guideKinds()` when the package loaded: call `guideKinds()` */
 export const GUIDE_KINDS: string[] = guideKinds();
 
 /**

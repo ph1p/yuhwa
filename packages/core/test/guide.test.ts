@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render } from '../src/index.ts';
-import { GUIDE } from '../src/core/guide.ts';
+import { guide } from '../src/core/guide.ts';
+
+const GUIDE = guide();
 import { registry } from '../src/core/plugin.ts';
 import { KNOWN_SETTINGS } from '../src/core/parse.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS } from '../src/core/lint.ts';

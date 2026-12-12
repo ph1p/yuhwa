@@ -455,6 +455,17 @@ function place<T>(list: T[], item: T, same: (entry: T) => boolean) {
   }
 }
 
+let changes = 0;
+/** counts `use` and `unuse` calls that changed the registry, to know when a cached answer is stale */
+export const registryVersion = (): number => changes;
+
+/** a panel kind's display name: its title, else its keyword */
+export const panelTitle = (kind: PanelKind): string => kind.title ?? kind.name;
+
+/** the kind's example with its panel renamed to `id`, for adding it next to other panels */
+export const panelExample = (kind: PanelKind, id: string): string | undefined =>
+  kind.example?.trim().replace(new RegExp(`^(${kind.name}\\s+)[\\w-]+`, 'm'), `$1${id}`);
+
 /** Register plugins. Registering the same plugin name twice is a no-op. */
 export function use(...plugins: YuhwaPlugin[]): void {
   baseline ??= snapshot();
@@ -462,6 +473,7 @@ export function use(...plugins: YuhwaPlugin[]): void {
     if (registry.plugins.some((other) => other.name === plugin.name)) {
       continue;
     }
+    changes++;
     registry.plugins.push(plugin);
     const wrapped = guarded(plugin);
     /** each item, under its name, into `into`: a map, or a function for more work */
@@ -570,6 +582,7 @@ export function unuse(name: string): boolean {
     return false;
   }
   const keep = registry.plugins.filter((plugin) => plugin.name !== name);
+  changes++;
   registry.plugins.length = 0;
   baseline();
   use(...keep);

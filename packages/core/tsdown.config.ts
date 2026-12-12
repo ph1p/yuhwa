@@ -40,8 +40,8 @@ export default defineConfig([
     // language reference for AI tools, generated from the same lists as the linter
     hooks: {
       'build:done': async () => {
-        const { GUIDE } = await import('./src/core/guide.ts');
-        writeFileSync('dist/llms.txt', GUIDE);
+        const { guide } = await import('./src/core/guide.ts');
+        writeFileSync('dist/llms.txt', guide());
         copyFileSync('src/integrations/style.css', 'dist/style.css');
       },
     },

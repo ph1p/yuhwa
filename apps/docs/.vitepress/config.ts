@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } 
 import { dirname, extname, join, resolve } from 'node:path';
 import { defineConfig, type UserConfig } from 'vitepress';
 import { createRequire } from 'node:module';
-import { GUIDE } from 'yuhwa';
+import { guide } from 'yuhwa';
 import { yuhwaFence, yuhwaFigure, yuhwaGrammar } from './yuhwa.ts';
 
 // llms-full.txt: the language pages as plain markdown, for tools that want more than llms.txt
@@ -166,7 +166,7 @@ export default defineConfig({
         name: 'yuhwa-editor-dev',
         configureServer(server) {
           for (const [file, text] of [
-            ['llms.txt', () => pinBeta(GUIDE)],
+            ['llms.txt', () => pinBeta(guide())],
             ['llms-full.txt', () => pinBeta(llmsFull())],
           ] as const) {
             server.middlewares.use(`${base}${file}`, (_req, res) => {
@@ -330,7 +330,7 @@ export default defineConfig({
   },
   // the editor is a separate Vite app (pnpm build); ship it, the viewer and the llms files with the site
   buildEnd({ outDir }) {
-    writeFileSync(join(outDir, 'llms.txt'), pinBeta(GUIDE));
+    writeFileSync(join(outDir, 'llms.txt'), pinBeta(guide()));
     writeFileSync(join(outDir, 'llms-full.txt'), pinBeta(llmsFull()));
     if (!existsSync(editorDist)) {
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');

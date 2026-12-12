@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { runCli } from '../src/cli/index.ts';
 import { guide, guideFor, guideKinds, render, use, verifyPanel } from '../src/index.ts';
 import { unuse } from '../src/core/plugin.ts';
-import { findPluginConfig, loadPlugins } from '../src/integrations/plugins.ts';
+import { findPluginConfig, loadPlugins, usePluginsNear } from '../src/integrations/plugins.ts';
 
 const PLUGIN = `
 const badge = {
@@ -76,11 +76,18 @@ test('cli: plugins load from the config and --plugin; yuhwa plugins lists them',
   });
 });
 
-test('use: the guide is live, the GUIDE constant is the built-ins', () => {
+test('use: the guide is live and lists plugin statements', () => {
   use({ name: 'statement-plugin', statements: [{ keyword: 'stamp', syntax: 'stamp <text>', parse() {} }] });
   try {
     assert.match(guide(), /## Plugin statements\n\n- `stamp <text>`/);
   } finally {
     unuse('statement-plugin');
   }
+});
+
+test('plugins: the docs integrations load the config nearest a page', () => {
+  withProject({ plugins: ['./badge.mjs'] }, (dir) => {
+    usePluginsNear(join(dir, 'sub', 'page.md'));
+    assert.ok(guideKinds().includes('badge'));
+  });
 });

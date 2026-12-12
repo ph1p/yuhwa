@@ -15,6 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { diagramReader, kitFor, outsideNote } from './node.ts';
+import { usePluginsNear } from './plugins.ts';
 import { isYuhwaPath, renderSides } from '../index.ts';
 import { errorMessage, errorsOf, renderOptions, type YuhwaDocsOptions } from './figure.ts';
 
@@ -48,6 +49,7 @@ export default function yuhwaVite(opts: YuhwaDocsOptions = {}): VitePlugin {
       }
       const source = readFileSync(path, 'utf8');
       const { resolve, files, outside, root } = diagramReader(opts);
+      usePluginsNear(path);
       const options = { ...renderOptions({ ...opts, kit: kitFor(opts.kit, path) }, path), resolve };
       // like the docs integrations: a theme without a dark side looks the same in both schemes
       const { light, dark: darkResult } = renderSides(source, { ...options, darkTheme: opts.darkTheme });

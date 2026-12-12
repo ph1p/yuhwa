@@ -57,13 +57,25 @@ export function nearestKit(
   if (!file) {
     return undefined;
   }
-  let dir = parentDir(file);
+  const kit = findUp(parentDir(file), (dir) => (exists(dir + KIT_FILE) ? dir + KIT_FILE : undefined), stop);
+  return kit === file ? undefined : kit;
+}
+
+/**
+ * The first answer `look` gives for `dir` (a `/` path ending in `/`) or a
+ * folder above it. The walk ends at a relative path's first folder, `/`, a
+ * drive such as `C:/`, or after a folder `stop` names.
+ */
+export function findUp<T>(
+  dir: string,
+  look: (dir: string) => T | undefined,
+  stop?: (dir: string) => boolean,
+): T | undefined {
   for (;;) {
-    const kit = dir + KIT_FILE;
-    if (exists(kit)) {
-      return kit === file ? undefined : kit;
+    const found = look(dir);
+    if (found !== undefined) {
+      return found;
     }
-    // the top: a relative path's first folder, `/`, a drive such as `C:/`, or where `stop` says
     if (!dir || dir === '/' || /^[a-z]:\/$/i.test(dir) || stop?.(dir)) {
       return undefined;
     }

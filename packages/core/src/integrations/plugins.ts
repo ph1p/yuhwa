@@ -7,7 +7,8 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve as resolvePath } from 'node:path';
+import { dirname, join, resolve as resolvePath, sep } from 'node:path';
+import { findUp } from '../core/path.ts';
 import { use, type YuhwaPlugin } from '../core/plugin.ts';
 
 /** the plugin specs a folder's config names, or undefined when it has none */
@@ -42,15 +43,16 @@ function specsOf(config: unknown, where: string): string[] {
 
 /** the nearest config's folder and plugin specs, walking up from `start` */
 export function findPluginConfig(start: string): { dir: string; specs: string[] } | undefined {
-  for (let dir = resolvePath(start); ; dir = dirname(dir)) {
-    const specs = configIn(dir);
-    if (specs) {
-      return { dir, specs };
-    }
-    if (dirname(dir) === dir || existsSync(join(dir, '.git'))) {
-      return undefined;
-    }
-  }
+  // the walk uses `/`, which Node's file functions take on every platform
+  const from = resolvePath(start).split(sep).join('/').replace(/\/?$/, '/');
+  return findUp(
+    from,
+    (dir) => {
+      const specs = configIn(dir);
+      return specs && { dir: resolvePath(dir), specs };
+    },
+    (dir) => existsSync(dir + '.git'),
+  );
 }
 
 const isPlugin = (value: unknown): value is YuhwaPlugin =>
@@ -79,12 +81,14 @@ export function loadPlugins(start: string, extra: string[] = []): YuhwaPlugin[] 
     ...extra.map((spec) => ({ spec, from: resolvePath(start) })),
   ];
   const loaded: YuhwaPlugin[] = [];
+  const requires = new Map<string, NodeJS.Require>();
   for (const { spec, from } of specs) {
     // require() loads ES modules too (Node 22.12+), so loading stays synchronous
-    const require = createRequire(join(from, 'noop.js'));
+    const require = requires.get(from) ?? createRequire(join(from, 'noop.js'));
+    requires.set(from, require);
     let module: Record<string, unknown>;
     try {
-      module = require(require.resolve(spec.startsWith('.') ? resolvePath(from, spec) : spec));
+      module = require(spec.startsWith('.') ? resolvePath(from, spec) : spec);
     } catch (thrown) {
       throw new Error(`cannot load plugin "${spec}": ${(thrown as Error).message.split('\n')[0]}`);
     }
@@ -92,4 +96,21 @@ export function loadPlugins(start: string, extra: string[] = []): YuhwaPlugin[] 
   }
   use(...loaded);
   return loaded;
+}
+
+/** the config plugins found from each folder, so a docs build walks up once per folder */
+const nearFolders = new Map<string, YuhwaPlugin[]>();
+
+/**
+ * `loadPlugins` for the docs integrations, which render many blocks: the
+ * plugins of the config nearest to `file`'s folder, looked up once per folder.
+ */
+export function usePluginsNear(file: string | undefined): void {
+  const dir = file ? dirname(resolvePath(file)) : process.cwd();
+  const known = nearFolders.get(dir);
+  if (known) {
+    // registered again in case `unuse` dropped them; a no-op otherwise
+    return use(...known);
+  }
+  nearFolders.set(dir, loadPlugins(dir));
 }

@@ -46,7 +46,7 @@ export type { Measure } from './core/measure.ts';
 export type { Seg, InkColors } from './core/inline.ts';
 
 // panels
-export { perPass, recolor, optionKind } from './core/plugin.ts';
+export { perPass, recolor, optionKind, panelTitle, panelExample } from './core/plugin.ts';
 
 // SVG text: escape, round, inline markup (`**bold**`, `` `code` ``) and colors
 export {

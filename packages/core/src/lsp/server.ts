@@ -127,14 +127,10 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     validate();
   };
 
-  let pluginError: string | undefined;
+  let root: string | undefined;
   connection.onInitialize(({ capabilities, initializationOptions, workspaceFolders, rootUri }) => {
-    const root = workspaceFolders?.[0]?.uri ?? rootUri;
-    try {
-      opts.loadPlugins?.(root ? toPath(root) : undefined);
-    } catch (thrown) {
-      pluginError = (thrown as Error).message;
-    }
+    const uri = workspaceFolders?.[0]?.uri ?? rootUri;
+    root = uri ? toPath(uri) : undefined;
     offerEditor = !!opts.openEditor && (initializationOptions as { openEditor?: boolean })?.openEditor !== false;
     pull = !!capabilities.textDocument?.diagnostic;
     refresh = !!capabilities.workspace?.diagnostics?.refreshSupport;
@@ -165,9 +161,14 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
 
   // imports read files that are not open: ask the client to report their changes
   connection.onInitialized(() => {
-    if (pluginError) {
-      void connection.window.showErrorMessage(`yuhwa: ${pluginError}`);
+    // after the handshake, so a plugin with a large module tree does not hold it up
+    try {
+      opts.loadPlugins?.(root);
+    } catch (thrown) {
+      void connection.window.showErrorMessage(`yuhwa: ${(thrown as Error).message}`);
     }
+    service.invalidate();
+    validate();
     if (watch) {
       void connection.client
         .register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{yu,yuhwa}' }] })

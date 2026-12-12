@@ -142,7 +142,7 @@ The [cheatsheet](./cheatsheet#common-mistakes) shows each with its fix.
 - **llms.txt.** The same reference is published at
   [`llms.txt`](/llms.txt){target="_self"}. It also ships in the package as
   `yuhwa/llms.txt`, is served by `yuhwa serve` at `GET /llms.txt` and is
-  exported as `GUIDE`.
+  returned by `guide()`.
 - **llms-full.txt.** [`llms-full.txt`](/llms-full.txt){target="_self"} holds
   the full language pages (syntax, panels, themes, examples, API) as one file.
 - **HTTP.** `POST /check` on the render service returns the same JSON

@@ -1,5 +1,5 @@
 /** Hover: what a name, prop, setting, arrow or style span is. */
-import { serializeProps, PANELS, KNOWN_SETTINGS, SETTING_HELP, PANEL_PROPS, THEME_KEYS } from '../index.ts';
+import { serializeProps, PANELS, panelTitle, KNOWN_SETTINGS, SETTING_HELP, PANEL_PROPS, THEME_KEYS } from '../index.ts';
 import type { Hover, Position } from 'vscode-languageserver-types';
 import { isThemeColorLine } from '../core/theme.ts';
 import { SPAN_KEYS } from '../core/inline.ts';
@@ -83,7 +83,7 @@ export function hover(analysis: Analysis, position: Position): Hover | null {
   if (panelKind && toks[toks.length - 1].value === '{') {
     const about = [panelKind.description, panelKind.syntax && `\`${panelKind.syntax}\``].filter(Boolean);
     return md(
-      `**${panelKind.title ?? panelKind.name}** · \`${panelKind.name}\` panel${about.length ? '\n\n' + about.join('\n\n') : ''}\n\n\`yuhwa guide ${panelKind.name}\` prints it in full.`,
+      `**${panelTitle(panelKind)}** · \`${panelKind.name}\` panel${about.length ? '\n\n' + about.join('\n\n') : ''}\n\n\`yuhwa guide ${panelKind.name}\` prints it in full.`,
       tok,
     );
   }

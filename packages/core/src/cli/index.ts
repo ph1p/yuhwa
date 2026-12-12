@@ -730,6 +730,8 @@ function cmdEdit(args: Args) {
 
 /** the commands that take diagram source on the command line */
 const TAKES_INLINE = new Set(['render', 'check', 'convert', 'url']);
+/** commands that only encode or print text: they skip the plugin lookup */
+const NO_DIAGRAMS = new Set(['url']);
 
 /** `yuhwa help [command|all]` */
 function cmdHelp(topic: string | undefined, json: boolean) {
@@ -791,7 +793,9 @@ function main(argv = process.argv.slice(2)) {
       throw new UsageError(problem, cmd);
     }
     checkFlags(cmd, flags);
-    loadPlugins(process.cwd(), list(args.plugin));
+    if (!NO_DIAGRAMS.has(cmd)) {
+      loadPlugins(process.cwd(), list(args.plugin));
+    }
     takeShared(args);
     if (TAKES_INLINE.has(cmd)) {
       takeInline(args);

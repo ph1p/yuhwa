@@ -23,6 +23,8 @@ import {
   TABLE_KINDS,
   type TableKind,
   registry,
+  panelTitle,
+  panelExample,
   svgToCanvas,
   loadFonts,
   type PanelHandle,
@@ -1541,7 +1543,7 @@ function fillInsert() {
   // panel kinds without a snippet here, such as a plugin's: their own title and example
   for (const kind of registry.panels.values()) {
     if (!SNIPPETS.some((snippet) => snippet.text.startsWith(kind.name + ' '))) {
-      opt('Panels', kind.title ?? kind.name, `k${kind.name}`);
+      opt('Panels', panelTitle(kind), `k${kind.name}`);
     }
   }
   for (const file of Object.keys(S.files)) {
@@ -1579,11 +1581,11 @@ insertSel.onchange = () => {
   } else if (value.startsWith('k')) {
     const panelKind = registry.panels.get(value.slice(1))!;
     const id = freeId(panelKind.name);
-    const example = panelKind.example?.trim().replace(/^(\S+\s+)[\w-]+/, `$1${id}`);
+    const title = panelTitle(panelKind);
     insertBlock(
-      example ?? `${panelKind.name} ${id} "${panelKind.title ?? panelKind.name}" {\n  // ${panelKind.syntax ?? ''}\n}`,
+      panelExample(panelKind, id) ?? `${panelKind.name} ${id} "${title}" {\n  // ${panelKind.syntax ?? ''}\n}`,
     );
-    status(`${(panelKind.title ?? panelKind.name).toLowerCase()} added`);
+    status(`${title.toLowerCase()} added`);
   } else if (value.startsWith('f')) {
     const line = `import "${importPath(value.slice(1))}"`;
     if (S.source.includes(line)) {

@@ -112,9 +112,10 @@ web "Web" -> api "API" -> db "DB" [cylinder]
 
 ## Loading plugins
 
-The CLI and the language server load the plugins the nearest
+The CLI, the language server and the docs integrations (Vite, Markdown,
+Astro, VuePress) load the plugins the nearest
 `yuhwa.config.json` names, or `"yuhwa": { "plugins": [...] }` in
-`package.json`. Each entry is a package name or a path from that folder; its
+`package.json`, looking up from the diagram. Each entry is a package name or a path from that folder; its
 default export is a plugin or a list of them. `--plugin <module>` adds one for
 a single command, and `yuhwa plugins` lists what is loaded.
 

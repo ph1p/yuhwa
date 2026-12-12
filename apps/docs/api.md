@@ -402,7 +402,7 @@ render('theme: forest\na -> b [shape: cylinder]');
 ```
 
 Anything that needs a missing plugin is reported, never thrown: `Unknown shape
-"cylinder" (none registered: use the shapes plugin)`. `GUIDE` describes every
+"cylinder" (none registered: use the shapes plugin)`. `guide()` describes every
 built-in, so it is only exported from `yuhwa`.
 
 ## Text measuring
@@ -452,6 +452,6 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 | `KNOWN_SETTINGS`                                   | setting keys                                                                                                               |
 | `SETTING_HELP`                                     | what a setting does and which prop overrides it                                                                            |
 | `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                                                               |
-| `guide()`, `GUIDE`                                 | the language reference (same as `yuhwa guide`), with plugins `use`d so far; `GUIDE` has the built-ins only                 |
-| `guideKinds()`, `GUIDE_KINDS`, `guideFor(kind)`    | panel kinds, and one kind's page (same as `yuhwa guide <kind>`)                                                            |
+| `guide()`                                          | the language reference (same as `yuhwa guide`), with plugins `use`d so far; `GUIDE` is its deprecated load-time copy       |
+| `guideKinds()`, `guideFor(kind)`                   | panel kinds, and one kind's page (same as `yuhwa guide <kind>`)                                                            |
 | `verifyPanel(kind)`                                | what a registered panel kind lacks, for a plugin's tests; see [Testing a panel](./guide/plugins#testing-a-panel)           |
