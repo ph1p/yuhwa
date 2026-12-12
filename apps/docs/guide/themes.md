@@ -15,8 +15,7 @@ integrations, `render()` with a `scheme` option), it draws `paper, midnight`.
 yuhwa render diagram.yu --theme 'sepia, ocean' -o diagram.svg
 ```
 
-yuhwa ships twelve themes, shown below. You can
-[define your own](#your-own-theme).
+yuhwa ships twelve themes, or [define your own](#your-own-theme).
 
 A theme belongs to the file that sets it; importing a file does not take its
 theme. For one theme across many files, put `theme: midnight` in a
@@ -24,9 +23,16 @@ theme. For one theme across many files, put `theme: midnight` in a
 shared file that each one imports. See
 [settings across files](./panels#settings-across-files).
 
-### paper
+Every theme draws the same diagram:
 
-The default. Warm off-white with soft tones.
+```yuhwa no-render
+.svc [#3b82f6]
+user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59e0b]
+api -> queue "Events" [hexagon, #ec4899]: [flow]
+```
+
+<div class="home-gallery">
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: paper
@@ -35,9 +41,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### midnight
+**paper**: the default, warm off-white with soft tones
 
-Dark, close to GitHub's dark mode.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: midnight
@@ -46,9 +53,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### blueprint
+**midnight**: dark, close to GitHub's dark mode
 
-White lines on blueprint blue, monospace text, a grid.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: blueprint
@@ -57,9 +65,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### mono
+**blueprint**: white lines on blue, monospace, a grid
 
-Black and white. Good for print and for slides with their own colors.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: mono
@@ -68,9 +77,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### pastel
+**mono**: black and white, for print and colorful slides
 
-Soft fills, borderless boxes, round corners.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: pastel
@@ -79,9 +89,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### sepia
+**pastel**: soft fills, borderless boxes, round corners
 
-Warm paper and a serif face, like a printed book.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: sepia
@@ -90,9 +101,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### frost
+**sepia**: warm paper and a serif face
 
-Cool blue-grey and flat boxes with no shadow.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: frost
@@ -101,9 +113,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### contrast
+**frost**: cool blue-grey, flat boxes without shadow
 
-Black on white with heavier lines. Easy to read on a projector or in print.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: contrast
@@ -112,9 +125,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### ocean
+**contrast**: black on white, heavier lines, for projectors and print
 
-Dark navy with cyan lines.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: ocean
@@ -123,9 +137,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### ember
+**ocean**: dark navy with cyan lines
 
-Warm charcoal with orange lines.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: ember
@@ -134,9 +149,10 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### dusk
+**ember**: warm charcoal with orange lines
 
-Deep violet with pink lines.
+</div>
+<div class="home-gallery-card">
 
 ```yuhwa no-code
 theme: dusk
@@ -145,95 +161,22 @@ user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59
 api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
 
-### terminal
+**dusk**: deep violet with pink lines
 
-Monospace on near-black with violet edges. Made for [cards](./syntax#cards)
-and infographics.
+</div>
+<div class="home-gallery-card">
 
-```yuhwa
-title: >landfall
-subtitle: bare server to HTTPS in two commands
+```yuhwa no-code
 theme: terminal
-direction: right
-rank-gap: 120
-
-laptop "~/shop" [meta: your laptop] {
-  $ `lf setup vps --host <server-ip>`
-  {#10b981 | ✓} docker · ufw · fail2ban · traefik
-  $ `lf server domain vps example.com`
-  {#10b981 | ✓} new sites get *<site>.example.com*
-  $ `lf deploy`
-  *→ compose.yaml: web, db*
-  {#10b981 | ✓} built web · health check passed
-  {#10b981 | ✓} live → **https://shop.example.com**
-}
-
-group vps "vps" [caps] {
-  meta: Ubuntu 24.04 · no agent installed
-  traefik "Traefik" [meta: $ lf certs] {
-    Let's Encrypt · HTTP/3 · :443
-  }
-  shop "shop.example.com" [meta: compose] {
-    {chip | web :3000} {chip | db postgres} || `$ lf volume backup`
-    backup **daily** → nas
-  }
-  blog "blog.example.com" [meta: static] {
-    {chip | nginx:alpine} login in front || `$ lf auth`
-  }
-  api "api.example.com" [meta: Dockerfile] {
-    {chip | app :8080} releases {#10b981 | ●●●●} || `$ lf rollback`
-  }
-  journal "journal" [meta: every change recorded, caps] {
-    *#5 14:41* env shop STRIPE_KEY=… || {#10b981 | ↺}
-    *#4 14:38* domains shop +www   || {#10b981 | ↺}
-    *#3 14:30* deploy shop        || {#10b981 | ↺}
-    ---
-    `$ lf history · lf undo`
-  }
-}
-
-group net "the internet" [caps] {
-  d1 "🔒 shop.example.com"
-    sub: your shop, live
-  d2 "🔒 blog.example.com"
-    sub: static files, nginx
-  d3 "🔒 api.example.com/health"
-    sub: {ok: true}
-}
-
-dns "dns at your registrar" [caps, dashed] {
-  A  example.com   → <server-ip>
-  A  *.example.com → <server-ip>
-  ---
-  `$ lf domains · lf check`
-}
-
-traffic "last 24h" [meta: $ lf traffic, caps] {
-  | site | requests | 5xx | p95   |
-  |------|----------|-----|-------|
-  | shop | 12.4k    | 0   | 84 ms |
-  | blog | 3.1k     | 0   | 12 ms |
-  | api  | 48.0k    | 2   | 41 ms |
-  bars: 2, 3, 2, 4, 6, 8, 9, 8, 7, 9, 10, 9, 8, 7, 6, 5
-  cpu **12%** · mem **41%** · disk **38%**
-}
-
-stop "what you stop doing" [shape: plain, caps] {
-  ~~hand-writing nginx configs and certbot cron jobs~~
-  ~~paying a PaaS for a side project~~
-  ~~running a daemon you can't read~~
-}
-
-laptop -> traefik: ssh
-  caption: one bash script per command
-laptop -> journal: [dotted, head: dot]
-traefik -> shop, blog, api
-shop -> d1: HTTPS
-blog -> d2
-api -> d3
-d3 -> dns: [dotted, head: none]
-d1 -> traffic: [dotted, head: none]
+.svc [#3b82f6]
+user "User" [circle, #8b5cf6] -> api "API" .svc -> db "Postgres" [cylinder, #f59e0b]
+api -> queue "Events" [hexagon, #ec4899]: [flow]
 ```
+
+**terminal**: monospace on near-black, violet edges; made for [cards](./syntax#cards)
+
+</div>
+</div>
 
 ## Hand-drawn look
 
