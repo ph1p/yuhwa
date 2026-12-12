@@ -29,7 +29,6 @@ import {
   labelOf,
   numberField,
   dateField,
-  partsList,
   resetButton,
   scope,
   section,
@@ -39,6 +38,7 @@ import {
   toggle,
   toneField,
 } from './inspector/fields.ts';
+import { partsList } from './inspector/parts.ts';
 
 const LINE_STYLES = ['', ...ENUMS.style];
 const CURVES = ['', ...SETTING_VALUES.curve];

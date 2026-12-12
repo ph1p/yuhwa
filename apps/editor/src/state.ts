@@ -1,6 +1,7 @@
 /** The editor's shared state and the selection helpers that read it. */
 import { type Box, type Diagram, type Layout, type Point, type Target } from 'yuhwa';
 import { type BoxDragFeedback, type Move } from './drag.ts';
+import { type HostMessage } from './host.ts';
 import { type Spacing } from './spacing.ts';
 
 /** k: which of the declarations sharing the id (0 when unset) */
@@ -83,6 +84,8 @@ export const app: {
   deleteSelection(): void;
   groupSelection(): void;
   addNodeAt(opts: { from?: string; group?: string }, at?: Point): void;
+  /** a message from the host after the project */
+  receive(message: Exclude<HostMessage, { type: 'project' }>): void;
 } = {
   rebuild: unset,
   commit: unset,
@@ -90,6 +93,7 @@ export const app: {
   deleteSelection: unset,
   groupSelection: unset,
   addNodeAt: unset,
+  receive: unset,
 };
 
 function unset(): never {

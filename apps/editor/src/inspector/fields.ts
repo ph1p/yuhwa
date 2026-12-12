@@ -1,7 +1,6 @@
-/** The inspector's building blocks: rows, inputs, color and font fields, panel parts. */
+/** The inspector's building blocks: rows, inputs, color and font fields. */
 import {
   setLabel,
-  editPart,
   colorNames,
   resolveColor,
   fontStack,
@@ -9,16 +8,12 @@ import {
   getTheme,
   SETTING_HELP,
   groupProp,
-  bool,
-  optionKind,
-  type PanelPart,
-  type PartEdit,
   type Target,
   type Theme,
 } from 'yuhwa';
 import { FONT_SUGGESTIONS, available, shownFont } from '../fonts.ts';
 import { type Spacing } from '../spacing.ts';
-import { inspector, status, svgEl } from '../dom.ts';
+import { inspector, svgEl } from '../dom.ts';
 import { app, panelDecl, S } from '../state.ts';
 import { drawOverlay } from '../overlay.ts';
 
@@ -266,7 +261,7 @@ const hex6 = (color: string | undefined) => {
     : color.toLowerCase();
 };
 
-function swatch(color: string) {
+export function swatch(color: string): HTMLElement {
   const icon = document.createElement('i');
   icon.className = color ? 'swatch' : 'swatch none';
   if (color) {
@@ -276,7 +271,7 @@ function swatch(color: string) {
 }
 
 /** every palette color as a dot, "default", and a custom color that writes #hex */
-function palette(value: string, onChange: (value: string) => void): HTMLElement {
+export function palette(value: string, onChange: (value: string) => void): HTMLElement {
   const box = document.createElement('div');
   box.className = 'palette';
   const palette = themeColors();
@@ -515,134 +510,4 @@ export function hint(html: string): HTMLElement {
   paragraph.className = 'hint';
   paragraph.innerHTML = html;
   return paragraph;
-}
-
-/** the panel part whose palette is open, kept across re-renders */
-let openPart: string | null = null;
-
-const ACTION_ICON = { up: '↑', down: '↓', remove: '✕' } as const;
-
-/** an open part row: its palette, fields and moves */
-function partEditor(
-  part: PanelPart,
-  apply: (edit: PartEdit) => void,
-  can: (edit: PartEdit) => boolean = () => true,
-): HTMLElement[] {
-  const set = (key: string) => (value: string) => apply({ op: 'set', id: part.id, key, value: value || null });
-  const out: HTMLElement[] = part.color === false ? [] : [palette(part.tone ?? '', set('color'))];
-  const values = part.values ?? {};
-  const fields = Object.entries(part.fields ?? {}).map(([key, opt]) => {
-    const option = optionKind(opt);
-    const value = values[key] ?? '';
-    switch (option.kind) {
-      case 'select':
-        // older plugins: an empty list is a text field, `['', 'true']` a switch
-        if (!option.values.length) {
-          return textField(key, value, set(key));
-        }
-        return option.values.length === 2 && option.values[0] === '' && option.values[1] === 'true'
-          ? toggle(key, bool(values[key] || undefined, false), (on) => set(key)(on ? 'true' : ''))
-          : select(key, [...option.values], value, set(key));
-      case 'flag':
-        return toggle(key, bool(values[key] || undefined, false), (on) => set(key)(on ? 'true' : ''));
-      case 'text':
-        return textField(key, value, set(key));
-      case 'date':
-        return dateField(key, value, set(key));
-      case 'number':
-        return numberField(key, value, set(key));
-      case 'color':
-        return colorField(key, value, set(key));
-      default:
-        return option satisfies never;
-    }
-  });
-  if (fields.length) {
-    const rows = document.createElement('div');
-    rows.className = 'rows';
-    rows.append(...fields);
-    out.push(rows);
-  }
-  if (part.actions?.length) {
-    const bar = document.createElement('div');
-    bar.className = 'part-actions';
-    for (const op of part.actions) {
-      const actionButton = document.createElement('button');
-      actionButton.type = 'button';
-      actionButton.textContent = op === 'add' ? `+ ${part.adds ?? 'add'}` : ACTION_ICON[op];
-      actionButton.title = op === 'add' ? `add to ${part.label}` : `${op} ${part.id}`;
-      actionButton.onclick = () => apply({ op, id: part.id });
-      // a move past the end of its list changes nothing: show it, greyed out
-      actionButton.disabled = !can({ op, id: part.id });
-      bar.append(actionButton);
-    }
-    out.push(bar);
-  }
-  return out;
-}
-
-/** one row per part: click to open its palette, fields and moves */
-export function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElement {
-  const list = document.createElement('div');
-  list.className = 'parts';
-  /** apply one edit; `keep` leaves the edited part (wherever it is now) open */
-  const apply = (edit: PartEdit, keep = true) => {
-    const result = editPart(S.source, panelId, edit, S.diagram);
-    if (result.source === S.source) {
-      return status('this part cannot be changed here');
-    }
-    openPart = keep && result.id ? `${panelId}:${result.id}` : null;
-    app.commit(result.source);
-  };
-  /** whether an edit would change the source (a dry run) */
-  const can = (edit: PartEdit) => editPart(S.source, panelId, edit, S.diagram).source !== S.source;
-  let kind = '';
-  for (const part of parts) {
-    if (part.kind !== kind) {
-      kind = part.kind;
-      const heading = document.createElement('div');
-      heading.className = 'parts-kind';
-      heading.textContent = kind;
-      list.append(heading);
-    }
-    const key = `${panelId}:${part.id}`;
-    const item = document.createElement('div');
-    item.className = 'part';
-    // tree-shaped parts (files entries) are indented by how deep they nest
-    if (part.depth) {
-      item.style.marginLeft = `${Math.min(part.depth, 8) * 12}px`;
-    }
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.title = `edit ${part.id}`;
-    const label = document.createElement('span');
-    label.textContent = part.label;
-    const id = document.createElement('code');
-    id.textContent = part.tone ?? '';
-    head.append(...(part.color === false ? [] : [swatch(part.tone ?? '')]), label, id);
-    // open in place: only this row's palette, fields and moves get built
-    const open = (on: boolean) => {
-      item.classList.toggle('open', on);
-      item.replaceChildren(head, ...(on ? partEditor(part, apply, can) : []));
-    };
-    head.onclick = () => {
-      const on = openPart !== key;
-      list.querySelector<HTMLElement>('.part.open')?.dispatchEvent(new Event('close'));
-      openPart = on ? key : null;
-      open(on);
-    };
-    item.addEventListener('close', () => open(false));
-    open(openPart === key);
-    list.append(item);
-  }
-  if (adds) {
-    const addButton = document.createElement('button');
-    addButton.type = 'button';
-    addButton.className = 'part-add';
-    addButton.textContent = `+ ${adds}`;
-    addButton.onclick = () => apply({ op: 'add' });
-    addButton.disabled = !can({ op: 'add' });
-    list.append(addButton);
-  }
-  return list;
 }

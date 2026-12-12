@@ -124,3 +124,9 @@ export function exists(selection: NonNullable<Sel>): boolean {
   }
   return S.L.edges.some((edge) => edge.key === selection.id);
 }
+
+/** the svg's on-screen scale: 1 is its natural size */
+export function currentScale(): number {
+  const svg = svgEl();
+  return svg ? svg.width.baseVal.value / S.L.bounds.w : 1;
+}
