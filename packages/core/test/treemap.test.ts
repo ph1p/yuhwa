@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, renderText, fromMermaid, setPartTone } from '../src/index.ts';
-import { treemapKind, formatValue } from '../src/plugins/treemap.ts';
+import { treemapEditing, formatValue } from '../src/plugins/treemap.ts';
 
 const SRC = `treemap disk "Disk" {
   unit: " GB"
@@ -76,7 +76,7 @@ test('treemap: value formats', () => {
 });
 
 test('treemap: parts and recolor', () => {
-  const parts = treemapKind.parts!(data(SRC));
+  const parts = treemapEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind, p.depth]),
     [
@@ -153,7 +153,7 @@ const tset = (id: string, key: string, value: string | null, src = SRC) =>
 
 test('treemap: parts list names, values and moves', () => {
   const d = parse(SRC);
-  const parts = treemapKind.parts!(d.panels[0].data as any);
+  const parts = treemapEditing.parts!(d.panels[0].data as any);
   const by = Object.fromEntries(parts.map((p) => [p.id, p]));
   assert.deepEqual(by.code.fields, { text: 'text' });
   assert.deepEqual(by.code.actions, ['down', 'remove', 'add']);
@@ -162,7 +162,7 @@ test('treemap: parts list names, values and moves', () => {
   assert.deepEqual(by.src.values, { text: 'src', value: '120' });
   assert.deepEqual(by.src.actions, ['down', 'remove']);
   assert.deepEqual(by.other.actions, ['up', 'remove']);
-  assert.equal(treemapKind.adds, 'item');
+  assert.equal(treemapEditing.adds, 'item');
 });
 
 test('treemap: sets names, values and colors in place', () => {

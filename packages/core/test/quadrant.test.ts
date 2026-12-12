@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { parse, render, renderText, setPartTone, writePanelDrag } from '../src/index.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
-import { quadrant, quadrantKind } from '../src/plugins/quadrant.ts';
+import { quadrantEditing, quadrant, quadrantKind } from '../src/plugins/quadrant.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(quadrant);
 
@@ -54,7 +55,7 @@ test('quadrant: percent scale and out-of-range warning', () => {
 });
 
 test('quadrant: parts and restyle', () => {
-  const parts = quadrantKind.parts!(data(SRC));
+  const parts = quadrantEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => p.id),
     ['axes', 'q1', 'q2', 'q3', 'q4', 'search', 'billing', 'p3'],
@@ -79,7 +80,7 @@ test('quadrant: renders end to end and drags points', () => {
 function dragPart(src: string, part: string, x: number, y: number): string {
   const { diagram, layout } = render(src);
   const panel = layout.panels[0];
-  const handle = panel.handles.find((h) => h.part === part)!;
+  const handle = panelHandles(panel).find((h) => h.part === part)!;
   const parts = (((diagram.layout.panels ??= {})[panel.decl.id] ??= {}).parts ??= {});
   parts[part] = { x, y };
   return writePanelDrag(src, diagram, panel.decl.id, handle);
@@ -113,7 +114,7 @@ test('dropping the last large percentage at zero preserves other points', () => 
 
 test('moving a point on a resized plot reproduces the preview after reloading', () => {
   const preview = SRC + 'layout {\n  prio search by 32 -18\n  prio size by 90 30\n}\n';
-  const position = (src: string) => render(src).layout.panels[0].handles.find((h) => h.part === 'search')!;
+  const position = (src: string) => panelHandles(render(src).layout.panels[0]).find((h) => h.part === 'search')!;
   const edited = dragPart(preview, 'search', 32, -18);
   const before = position(preview);
   const after = position(edited);
@@ -156,7 +157,7 @@ const set = (id: string, key: string, value: string | null, src = SRC) => ed({ o
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
 
 test('quadrant: parts carry fields, values and actions', () => {
-  const parts = quadrantKind.parts!(data(SRC));
+  const parts = quadrantEditing.parts!(data(SRC));
   assert.deepEqual(parts[0].values, {
     'x-left': 'Low effort',
     'x-right': 'High effort',
@@ -168,7 +169,7 @@ test('quadrant: parts carry fields, values and actions', () => {
   assert.deepEqual(search.values, { text: 'Search', x: '0.25', y: '0.8' });
   assert.deepEqual(search.actions, ['down', 'remove']);
   assert.deepEqual(parts.find((p) => p.id === 'p3')!.actions, ['up', 'remove']);
-  assert.equal(quadrantKind.adds, 'point');
+  assert.equal(quadrantEditing.adds, 'point');
   assert.ok(Object.keys(quadrantKind.options!).every((k) => quadrantKind.help![k]));
 });
 

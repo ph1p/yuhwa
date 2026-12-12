@@ -35,7 +35,7 @@
  * `end-N` moves its last day; both rewrite the date. `size DX DY` grows the
  * days.
  */
-import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
+import type { PanelEditing, PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { isoDay, plainText } from '../plugin.ts';
 import { calendarParts, editCalendar } from './calendar/edit.ts';
 import { type Calendar, parseCalendar } from './calendar/parse.ts';
@@ -122,6 +122,10 @@ export const calendarKind: PanelKind<Calendar> = {
     return { w: geo.W, h: geo.H };
   },
   render: renderCalendar,
+};
+
+/** The editor's half of {@link calendarKind}: drag handles and part edits. */
+export const calendarEditing: PanelEditing<Calendar> = {
   parts: calendarParts,
   editPart: editCalendar,
   adds: 'event',

@@ -32,6 +32,7 @@ export type {
   PanelCtx,
   PanelOption,
   PanelKind,
+  PanelEditing,
   StatementKind,
   YuhwaPlugin,
   Registry,

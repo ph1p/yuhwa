@@ -26,7 +26,7 @@
  * the drop position;
  * dropping it elsewhere in its own block reorders the block's items.
  */
-import type { PanelHandle, PanelKind, PanelPart, YuhwaPlugin } from '../plugin.ts';
+import type { PanelHandle, PanelEditing, PanelKind, PanelPart, YuhwaPlugin } from '../plugin.ts';
 import { moveActions } from './shared.ts';
 import { editCanvas, moveItem } from './canvas/edit.ts';
 import { type Canvas, HINTS, parseCanvas, TYPES } from './canvas/parse.ts';
@@ -69,6 +69,24 @@ export const canvasKind: PanelKind<Canvas> = {
     return { w: geo.w, h: geo.h };
   },
   render: renderCanvas,
+  example: EXAMPLE,
+  text(cv, { ascii }) {
+    const out: string[] = [];
+    for (const block of cv.blocks) {
+      if (!block.items.length && block.line === undefined) {
+        continue;
+      }
+      out.push(`${block.name}${block.text ? `: ${block.text}` : ''}`);
+      for (const item of block.items) {
+        out.push(`  ${ascii ? '-' : '•'} ${item.text}`);
+      }
+    }
+    return out;
+  },
+};
+
+/** The editor's half of {@link canvasKind}: drag handles and part edits. */
+export const canvasEditing: PanelEditing<Canvas> = {
   parts(cv) {
     const keys = cv.blocks.map((block) => block.key);
     return cv.blocks.flatMap((block): PanelPart[] => [
@@ -124,20 +142,6 @@ export const canvasKind: PanelKind<Canvas> = {
       })),
     );
     return [...notes, { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'resize' }];
-  },
-  example: EXAMPLE,
-  text(cv, { ascii }) {
-    const out: string[] = [];
-    for (const block of cv.blocks) {
-      if (!block.items.length && block.line === undefined) {
-        continue;
-      }
-      out.push(`${block.name}${block.text ? `: ${block.text}` : ''}`);
-      for (const item of block.items) {
-        out.push(`  ${ascii ? '-' : '•'} ${item.text}`);
-      }
-    }
-    return out;
   },
 };
 

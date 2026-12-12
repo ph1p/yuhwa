@@ -22,6 +22,7 @@ export type {
   FrameKind,
   Decoration,
   PanelKind,
+  PanelEditing,
   PanelCtx,
   PanelOption,
   StatementKind,

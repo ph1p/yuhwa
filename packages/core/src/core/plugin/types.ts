@@ -185,6 +185,13 @@ export interface PanelKind<P = any> {
 }
 
 /**
+ * The part of a panel kind that only editors use. A plugin may put these on
+ * its kind; the built-in kinds keep them apart (`plugins/editing.ts`), so a
+ * page that only renders does not bundle them. Read them with `editingOf`.
+ */
+export type PanelEditing<P = any> = Pick<PanelKind<P>, 'handles' | 'parts' | 'editPart' | 'adds'>;
+
+/**
  * A top-level statement starting with a keyword: `legend .svc Service`.
  * `parse` gets the rest of the line and may change the diagram; keep your own
  * data under `diagram.data[pluginName]`. A keyword followed by `->`, `:` or `,` is

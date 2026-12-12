@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, fromMermaid, parse, render, renderText, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { wardley } from '../src/plugins/wardley.ts';
+import { wardley, wardleyEditing } from '../src/plugins/wardley.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(wardley);
 
@@ -177,7 +178,7 @@ test('wardley: names that repeat or clash get numbered ids', () => {
 function dragPart(src: string, part: string, x: number, y: number): string {
   const { diagram, layout } = render(src);
   const panel = layout.panels[0];
-  const handle = panel.handles.find((h) => h.part === part)!;
+  const handle = panelHandles(panel).find((h) => h.part === part)!;
   const parts = (((diagram.layout.panels ??= {})[panel.decl.id] ??= {}).parts ??= {});
   parts[part] = { x, y };
   return writePanelDrag(src, diagram, panel.decl.id, handle);
@@ -193,7 +194,7 @@ test('wardley: dragging a component writes its coordinates', () => {
 
 test('wardley: a drag reproduces the preview after reloading', () => {
   const preview = SRC + 'layout {\n  tea power by 32 -18\n  tea size by 90 30\n}\n';
-  const position = (src: string) => render(src).layout.panels[0].handles.find((h) => h.part === 'power')!;
+  const position = (src: string) => panelHandles(render(src).layout.panels[0]).find((h) => h.part === 'power')!;
   const edited = dragPart(preview, 'power', 32, -18);
   const before = position(preview);
   const after = position(edited);
@@ -272,7 +273,7 @@ test('wardley: header props restyle the map', () => {
 
 test('wardley: parts list components, links, notes, forces and annotations', () => {
   const kinds = new Map<string, string[]>();
-  const list = (wardley.panels![0].parts!(data(SRC)) as any[]).map((p) => [p.kind, p.id]);
+  const list = (wardleyEditing.parts!(data(SRC)) as any[]).map((p) => [p.kind, p.id]);
   for (const [k, id] of list) {
     kinds.set(k, [...(kinds.get(k) ?? []), id]);
   }

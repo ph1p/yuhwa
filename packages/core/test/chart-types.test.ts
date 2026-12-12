@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, writePanelDrag } from '../src/index.ts';
-import { chartKind } from '../src/plugins/chart.ts';
+import { chartEditing } from '../src/plugins/chart.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 const data = (src: string) => parse(src).panels[0].data as any;
 const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 const clean = (src: string) => assert.deepEqual(warnings(src), []);
-const parts = (src: string) => chartKind.parts!(data(src));
+const parts = (src: string) => chartEditing.parts!(data(src));
 const set = (src: string, id: string, key: string, value: string | null) =>
   editPart(src, 'c', { op: 'set', id, key, value }).source;
 
@@ -189,11 +190,11 @@ test('chart types: a waterfall total edits as `=`', () => {
 });
 
 /** the chart's handle ids, in order */
-const handles = (src: string) => render(src).layout.panels[0].handles.map((h) => h.part);
+const handles = (src: string) => panelHandles(render(src).layout.panels[0]).map((h) => h.part);
 
 /** the body after dragging handle `part` by `o` */
 const drag = (src: string, part: string, o: { x: number; y: number }) =>
-  render(src).layout.panels[0].handles.find((h) => h.part === part)!.editPosition!(parse(src).panels[0].body, o);
+  panelHandles(render(src).layout.panels[0]).find((h) => h.part === part)!.editPosition!(parse(src).panels[0].body, o);
 
 test('chart types: gauge and bullet draw a value and an optional target', () => {
   for (const type of ['gauge', 'bullet']) {
@@ -270,14 +271,14 @@ test('chart types: the histogram bins handle widens the bins', () => {
     // the x axis' edge labels, one per bin edge
     return { r, edges: (r.svg.match(/text-anchor="middle"[^>]*>\d+</g) ?? []).length };
   };
-  const h = render(LATENCY).layout.panels[0].handles.find((x) => x.part === 'bins')!;
+  const h = panelHandles(render(LATENCY).layout.panels[0]).find((x) => x.part === 'bins')!;
   assert.equal(h.axis, 'x');
   // the handle sits on the first bin's top edge, and writes the header's `bins`
   assert.equal(h.editPosition, undefined);
   assert.ok(at(60).edges < at(0).edges);
   assert.ok(at(-60).edges > at(0).edges);
   // the handle follows its drag
-  assert.ok(at(40).r.layout.panels[0].handles[0].x > h.x);
+  assert.ok(panelHandles(at(40).r.layout.panels[0])[0].x > h.x);
   // never fewer than one bin
   assert.ok(at(5000).edges >= 2);
   assert.deepEqual(at(5000).r.diagnostics, []);
@@ -286,7 +287,7 @@ test('chart types: the histogram bins handle widens the bins', () => {
 test('chart types: dropping the bins handle writes bins', () => {
   const drop = (d: number) => {
     const src = `${LATENCY}\nlayout {\n  c bins by ${d}\n}\n`;
-    const h = render(LATENCY).layout.panels[0].handles.find((x) => x.part === 'bins')!;
+    const h = panelHandles(render(LATENCY).layout.panels[0]).find((x) => x.part === 'bins')!;
     return writePanelDrag(src, parse(src), 'c', h);
   };
   const out = drop(60);
@@ -324,7 +325,7 @@ test('chart types: box plot draws quartiles, whiskers and outliers', async () =>
 test('chart types: dragging a box plot median moves every sample', () => {
   const src = LATENCY.replace('histogram', 'boxplot').replace('22, 25, 29, 41', '22.5, 25, 29, 41');
   assert.deepEqual(handles(src), ['i1', 'i2', 'size']);
-  const h = render(src).layout.panels[0].handles.find((x) => x.part === 'i2')!;
+  const h = panelHandles(render(src).layout.panels[0]).find((x) => x.part === 'i2')!;
   assert.equal(h.axis, 'x');
   assert.equal(h.title, 'move app');
   // one step for all samples; each keeps its own decimals

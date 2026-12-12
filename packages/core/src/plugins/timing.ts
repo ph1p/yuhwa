@@ -24,7 +24,7 @@
  * steps and spaces the lanes. Dragging a marker sideways rewrites its step,
  * dragging a lane's name up or down moves the lane.
  */
-import type { PanelHandle, PanelKind, PanelPart, YuhwaPlugin } from '../plugin.ts';
+import type { PanelHandle, PanelEditing, PanelKind, PanelPart, YuhwaPlugin } from '../plugin.ts';
 import { moveActions } from './shared.ts';
 import { TICKS, type Timing, parseTiming } from './timing/parse.ts';
 import { dragLane, dragStep, geometry, renderTiming } from './timing/render.ts';
@@ -65,6 +65,27 @@ export const timingKind: PanelKind<Timing> = {
     return { w: geo.w, h: geo.h };
   },
   render: (diagram, box, ctx) => (diagram.lanes.length ? renderTiming(diagram, box, ctx) : ''),
+  example: TIMING_EXAMPLE,
+  text(diagram) {
+    const nameW = Math.max(0, ...diagram.lanes.map((lane) => lane.name.length));
+    const out: string[] = [];
+    const seps = (count: number) => out.push(...Array<string>(count).fill('---'));
+    for (const lane of diagram.lanes) {
+      seps(lane.seps);
+      out.push(
+        `${lane.name.padEnd(nameW)}  ${lane.wave}${lane.labels.length ? `  ${lane.labels.join(', ')}` : ''}`.trimEnd(),
+      );
+    }
+    seps(diagram.seps);
+    for (const marker of diagram.markers) {
+      out.push(`${' '.repeat(nameW + 2 + Math.floor(marker.at))}^ ${marker.label || `marker ${marker.at}`}`.trimEnd());
+    }
+    return out;
+  },
+};
+
+/** The editor's half of {@link timingKind}: drag handles and part edits. */
+export const timingEditing: PanelEditing<Timing> = {
   parts: (diagram) => [
     ...diagram.lanes.map((lane, k): PanelPart => ({
       id: lane.id,
@@ -113,23 +134,6 @@ export const timingKind: PanelKind<Timing> = {
       })),
       { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'resize' },
     ];
-  },
-  example: TIMING_EXAMPLE,
-  text(diagram) {
-    const nameW = Math.max(0, ...diagram.lanes.map((lane) => lane.name.length));
-    const out: string[] = [];
-    const seps = (count: number) => out.push(...Array<string>(count).fill('---'));
-    for (const lane of diagram.lanes) {
-      seps(lane.seps);
-      out.push(
-        `${lane.name.padEnd(nameW)}  ${lane.wave}${lane.labels.length ? `  ${lane.labels.join(', ')}` : ''}`.trimEnd(),
-      );
-    }
-    seps(diagram.seps);
-    for (const marker of diagram.markers) {
-      out.push(`${' '.repeat(nameW + 2 + Math.floor(marker.at))}^ ${marker.label || `marker ${marker.at}`}`.trimEnd());
-    }
-    return out;
   },
 };
 

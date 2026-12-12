@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, fromMermaid, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { journey, journeyKind } from '../src/plugins/journey.ts';
+import { journeyEditing, journey, journeyKind } from '../src/plugins/journey.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(journey);
 
@@ -140,7 +141,7 @@ test('journey: Mermaid converts to a journey panel', () => {
 });
 
 test('journey: parts list sections with their tasks', () => {
-  const parts = journeyKind.parts!(data(SRC));
+  const parts = journeyEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind]),
     [
@@ -221,7 +222,7 @@ test('journey: editPart moves, removes and adds', () => {
 function dragPart(src: string, part: string, x: number, y: number) {
   const { diagram, layout } = render(src);
   const panel = layout.panels[0];
-  const handle = panel.handles.find((h) => h.part === part)!;
+  const handle = panelHandles(panel).find((h) => h.part === part)!;
   const parts = (((diagram.layout.panels ??= {})[panel.decl.id] ??= {}).parts ??= {});
   parts[part] = { x, y };
   return writePanelDrag(src, diagram, panel.decl.id, handle);
@@ -229,7 +230,7 @@ function dragPart(src: string, part: string, x: number, y: number) {
 
 test('journey: dragging a task writes its score', () => {
   const { layout } = render(SRC);
-  const handles = layout.panels[0].handles;
+  const handles = panelHandles(layout.panels[0]);
   assert.deepEqual(
     handles.map((h) => h.part),
     ['t1', 't2', 't3', 'size'],
@@ -278,7 +279,7 @@ test('journey: repeated adds pick fresh names', () => {
 });
 
 test('journey: move actions stop at the ends', () => {
-  const parts = journeyKind.parts!(data(SRC));
+  const parts = journeyEditing.parts!(data(SRC));
   const acts = (id: string) => parts.find((p) => p.id === id)!.actions;
   assert.deepEqual(acts('s1'), ['down', 'remove', 'add']);
   assert.deepEqual(acts('s2'), ['up', 'remove', 'add']);

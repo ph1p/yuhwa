@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { editPart, parse, render, writePanelDrag, type PartEdit, renderText } from '../src/index.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 const SRC = `storymap shop "Online shop" {
   release First
@@ -146,7 +147,7 @@ test('storymap editor edits release notes and ideas', () => {
 function dragStory(source: string, part: string, dx: number, dy: number) {
   const { diagram, layout } = render(source);
   const panel = layout.panels[0];
-  const handle = panel.handles.find((candidate) => candidate.part === part);
+  const handle = panelHandles(panel).find((candidate) => candidate.part === part);
   assert.ok(handle?.areas?.length, `no grab area for ${part}`);
   (diagram.layout.panels ??= {})[panel.decl.id] = { parts: { [part]: { x: dx, y: dy } } };
   return writePanelDrag(source, diagram, panel.decl.id, handle);
@@ -154,7 +155,7 @@ function dragStory(source: string, part: string, dx: number, dy: number) {
 
 test('storymap: a dragged story moves into the step and release it is dropped on', () => {
   const panel = render(RICH).layout.panels[0];
-  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const area = (part: string) => panelHandles(panel).find((handle) => handle.part === part)!.areas![0];
   const card = area('k1');
   const later = area('k2');
   const search = area('k3');
@@ -178,7 +179,7 @@ test('storymap: a dragged story moves into the step and release it is dropped on
 
 test('storymap: rows, activities and steps drag into a new order', () => {
   const panel = render(RICH).layout.panels[0];
-  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const area = (part: string) => panelHandles(panel).find((handle) => handle.part === part)!.areas![0];
   // the Later row dragged above MVP: its line block moves first
   const mvp = area('r1');
   const later = area('r2');
@@ -206,7 +207,7 @@ test('storymap: rows, activities and steps drag into a new order', () => {
 
 test('storymap: an idea dropped in a cell becomes a story, a story dropped on the ideas row an idea', () => {
   const panel = render(RICH).layout.panels[0];
-  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const area = (part: string) => panelHandles(panel).find((handle) => handle.part === part)!.areas![0];
   const idea = area('i1');
   const pay = area('k4');
   const toStory = dragStory(RICH, 'i1', pay.x - idea.x, pay.y - idea.y + pay.h);
@@ -257,7 +258,7 @@ test('storymap: lane rows hold stories that name them and edit like releases', (
   assert.match(kept.source, /Cache the catalog \[lane: Tech debt\]/);
   // a story dragged into the lane row takes the lane in place of its release
   const panel = render(LANES).layout.panels[0];
-  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const area = (part: string) => panelHandles(panel).find((handle) => handle.part === part)!.areas![0];
   const browse = area('k1');
   const cache = area('k2');
   assert.match(
@@ -282,7 +283,7 @@ test('storymap: lane rows hold stories that name them and edit like releases', (
 test('storymap: a moved story whose name starts with "idea" keeps it', () => {
   const source = RICH.replace('Browse categories', 'idea board');
   const panel = render(source).layout.panels[0];
-  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const area = (part: string) => panelHandles(panel).find((handle) => handle.part === part)!.areas![0];
   const card = area('k1');
   const search = area('k3');
   assert.match(dragStory(source, 'k1', search.x - card.x, 0), /Search\n {6}idea board \[release: MVP\]/);
@@ -302,7 +303,7 @@ test('storymap: a story drops on the backlog or ideas row even while they are em
   assert.doesNotMatch(still.svg, />Backlog</);
   assert.doesNotMatch(still.svg, />Ideas</);
   const panel = still.layout.panels[0];
-  const card = panel.handles.find((handle) => handle.part === 'k1')!.areas![0];
+  const card = panelHandles(panel).find((handle) => handle.part === 'k1')!.areas![0];
   const below = panel.box.h - card.y;
   // just under the last row: the backlog, which drops the release
   assert.match(dragStory(NO_BACKLOG, 'k1', 0, below - card.h / 2), /Filter \[release: MVP\]\n {6}Browse categories\n/);

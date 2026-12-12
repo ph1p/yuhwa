@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fromMermaid, parse, render, renderText, setPartTone } from '../src/index.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
-import { cynefin, cynefinKind } from '../src/plugins/cynefin.ts';
+import { cynefinEditing, cynefin } from '../src/plugins/cynefin.ts';
 
 use(cynefin);
 
@@ -206,7 +206,7 @@ const ed = (edit: Parameters<typeof editPart>[2], src = E) => editPart(src, 'c',
 const set = (id: string, key: string, value: string | null, src = E) => ed({ op: 'set', id, key, value }, src).source;
 
 test('cynefin: parts carry descriptions, names and domains', () => {
-  const parts = cynefinKind.parts!(data(E));
+  const parts = cynefinEditing.parts!(data(E));
   const clear = parts.find((p) => p.id === 'clear')!;
   assert.deepEqual(clear.values, { description: 'Best practice' });
   assert.deepEqual(clear.actions, ['add']);

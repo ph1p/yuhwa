@@ -24,7 +24,7 @@
  * way, newest first, and `up` reads like `git log --graph`. Lanes follow the order branches were created in; `order`
  * moves one. Commits, lanes and bends can be dragged: see `commitParts`.
  */
-import type { YuhwaPlugin, PanelKind } from '../plugin.ts';
+import type { YuhwaPlugin, PanelEditing, PanelKind } from '../plugin.ts';
 import { editGit, gitParts } from './git/edit.ts';
 import { geometry } from './git/layout.ts';
 import { parseGit, type Branch, type Graph } from './git/parse.ts';
@@ -64,9 +64,6 @@ export const gitKind: PanelKind<Graph> = {
     direction:
       'run left to right (default) or top to bottom, or the other way with left and up: newest first, up like git log --graph',
   },
-  parts: gitParts,
-  editPart: editGit,
-  adds: 'commit',
   measure(graph, ctx) {
     if (!graph.commits.length) {
       return { w: 0, h: 0 };
@@ -75,6 +72,13 @@ export const gitKind: PanelKind<Graph> = {
     return { w: geo.w, h: geo.h };
   },
   render: renderGit,
+};
+
+/** The editor's half of {@link gitKind}: drag handles and part edits. */
+export const gitEditing: PanelEditing<Graph> = {
+  parts: gitParts,
+  editPart: editGit,
+  adds: 'commit',
   handles(graph, box, ctx) {
     if (!graph.commits.length) {
       return [];

@@ -26,6 +26,7 @@
 import type {
   YuhwaPlugin,
   PanelCtx,
+  PanelEditing,
   PanelKind,
   Box,
   PanelHandle,
@@ -422,6 +423,10 @@ export const kanbanKind: PanelKind<Column[]> = {
     return { w: layout.w, h: layout.h };
   },
   render: renderKanban,
+};
+
+/** The editor's half of {@link kanbanKind}: drag handles and part edits. */
+export const kanbanEditing: PanelEditing<Column[]> = {
   parts(cols) {
     const colIds = cols.map((column) => column.id);
     return cols.flatMap((column, columnIndex): PanelPart[] => [

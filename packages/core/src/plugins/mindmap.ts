@@ -35,7 +35,7 @@
  * moves up or down among its siblings, or goes, with its subtree, and takes
  * new children (`mindmap/edit.ts`).
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Theme } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box, PanelHandle, Theme } from '../plugin.ts';
 import {
   perPass,
   f,
@@ -438,6 +438,10 @@ export const mindmapKind: PanelKind<MNode | null> = {
     return { w: layout.w, h: layout.h };
   },
   render: renderMindmap,
+};
+
+/** The editor's half of {@link mindmapKind}: drag handles and part edits. */
+export const mindmapEditing: PanelEditing<MNode | null> = {
   parts: mindmapParts,
   editPart: editMindmap,
   adds: 'branch',

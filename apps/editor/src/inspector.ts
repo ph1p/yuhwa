@@ -1,5 +1,6 @@
 /** The sidebar: the diagram's settings, or the selected element's props. */
 import {
+  editingOf,
   setProp,
   setSetting,
   addEdge,
@@ -222,6 +223,7 @@ export function renderInspector(): void {
   if (selection.kind === 'panel') {
     const panel = panelDecl(selection)!;
     const panelKind = registry.panels.get(panel.kind);
+    const editing = panelKind && editingOf(panelKind);
     kind.textContent = panel.kind;
     const opts = panelKind?.options ?? {};
     const editable = !!panel.ref && !panel.ref.generated;
@@ -275,13 +277,13 @@ export function renderInspector(): void {
         toggle('frame', bool(panel.props.frame, true), (on) => set('frame')(on ? '' : 'false')),
       );
     }
-    const parts = (!panel.failed && panelKind?.parts?.(panel.data as never)) || [];
-    const canStyle = editable && !!panelKind?.editPart && panel.bodyAt !== undefined;
+    const parts = (!panel.failed && editing?.parts?.(panel.data as never)) || [];
+    const canStyle = editable && !!editing?.editPart && panel.bodyAt !== undefined;
     if (parts.length) {
       section(
         'Parts',
         canStyle
-          ? partsList(selection.id, parts, panelKind?.adds)
+          ? partsList(selection.id, parts, editing?.adds)
           : hint('Write the panel body on its own lines to color its parts here.'),
       );
     }

@@ -28,7 +28,7 @@
  * Draggable parts (`layout { ops size by 80 40 }`): only `size DX DY`, which makes
  * the panel larger.
  */
-import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
+import type { PanelEditing, PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { cynefinParts, editCynefin } from './cynefin/edit.ts';
 import { type Cynefin, type DomainKey, type End, DOMAIN_INFO, DOMAIN_WORDS, parseCynefin } from './cynefin/parse.ts';
 import { geometry, renderCynefin } from './cynefin/render.ts';
@@ -96,6 +96,10 @@ export const cynefinKind: PanelKind<Cynefin> = {
     return { w: size.w, h: size.h };
   },
   render: renderCynefin,
+};
+
+/** The editor's half of {@link cynefinKind}: drag handles and part edits. */
+export const cynefinEditing: PanelEditing<Cynefin> = {
   parts: cynefinParts,
   editPart: editCynefin,
   handles(cynefin, box, ctx) {

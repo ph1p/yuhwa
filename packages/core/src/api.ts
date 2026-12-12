@@ -430,6 +430,9 @@ export {
   addNode,
   groupNodes,
   removeElement,
+  editingOf,
+  editingFor,
+  panelHandles,
   type Target,
 } from './core/edit.ts';
 export { approxMeasure, canvasMeasure } from './core/measure.ts';

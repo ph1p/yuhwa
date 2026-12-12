@@ -15,7 +15,17 @@
  * Draggable parts (`layout { roadmap e3 by 40 }`): an event, by its `when` when
  * that is one word and unique, else `e<n>`, adds room before it along the axis.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, PanelPart, PartChange, PartEdit } from '../plugin.ts';
+import type {
+  YuhwaPlugin,
+  PanelCtx,
+  PanelEditing,
+  PanelKind,
+  Box,
+  PanelHandle,
+  PanelPart,
+  PartChange,
+  PartEdit,
+} from '../plugin.ts';
 import {
   perPass,
   esc,
@@ -356,6 +366,10 @@ export const timelineKind: PanelKind<Event[]> = {
     return { w: geo.w, h: geo.h };
   },
   render: renderTimeline,
+};
+
+/** The editor's half of {@link timelineKind}: drag handles and part edits. */
+export const timelineEditing: PanelEditing<Event[]> = {
   parts: timelineParts,
   editPart: editTimeline,
   adds: 'event',

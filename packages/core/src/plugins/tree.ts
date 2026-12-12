@@ -41,7 +41,7 @@
  * drop. The drop is written into the body, and a drop that changes nothing
  * leaves the body as it was, so no layout entry stays behind.
  */
-import type { PanelHandle, PanelKind, Point, YuhwaPlugin } from '../plugin.ts';
+import type { PanelEditing, PanelHandle, PanelKind, Point, YuhwaPlugin } from '../plugin.ts';
 import { moveActions } from './shared.ts';
 import { dropOf } from './tree/drop.ts';
 import { editTree, ITEM_FIELDS, reorder, reparent, reparse, siblingsOf } from './tree/edit.ts';
@@ -86,44 +86,6 @@ function treePanel({ avatars, ...about }: TreePanelSpec): PanelKind<Tree> {
       return { w: geo.w, h: geo.h };
     },
     render: renderTree,
-    parts: (tree) =>
-      tree.all.map((item) => {
-        const list = siblingsOf(tree, item);
-        return {
-          id: item.id,
-          label: item.name,
-          kind: 'item',
-          depth: item.depth,
-          tone: item.tone,
-          fields: ITEM_FIELDS,
-          values: {
-            text: item.name,
-            sub: item.sub ?? '',
-            aside: item.aside ? 'true' : '',
-            dashed: item.dashed ? 'true' : '',
-          },
-          actions: [...moveActions(list.indexOf(item), list.length), 'remove', 'add'],
-          adds: 'child',
-        };
-      }),
-    editPart: editTree,
-    adds: 'item',
-    handles(tree, box, ctx) {
-      const geo = geometry(tree, ctx);
-      const right = tree.direction === 'right';
-      const items = tree.all.map((item): PanelHandle => {
-        const card = geo.cards.get(item)!;
-        const [x, y] = right ? [card.v, card.u] : [card.u, card.v];
-        return {
-          part: item.id,
-          x: box.x + x,
-          y: box.y + y,
-          title: `move ${item.name}`,
-          editPosition: (body, offset) => drop(body, tree, geo, item, offset),
-        };
-      });
-      return [...items, { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'spread' }];
-    },
     text: treeText,
   };
 }
@@ -146,6 +108,48 @@ function drop(body: string[], tree: Tree, geo: Geometry, item: TreeItem, offset:
       : reorder(body, now, item.id, to.k);
   return out ?? body;
 }
+
+/** The editor's half of the tree and org chart kinds: drag handles and part edits. */
+export const treeEditing: PanelEditing<Tree> = {
+  parts: (tree) =>
+    tree.all.map((item) => {
+      const list = siblingsOf(tree, item);
+      return {
+        id: item.id,
+        label: item.name,
+        kind: 'item',
+        depth: item.depth,
+        tone: item.tone,
+        fields: ITEM_FIELDS,
+        values: {
+          text: item.name,
+          sub: item.sub ?? '',
+          aside: item.aside ? 'true' : '',
+          dashed: item.dashed ? 'true' : '',
+        },
+        actions: [...moveActions(list.indexOf(item), list.length), 'remove', 'add'],
+        adds: 'child',
+      };
+    }),
+  editPart: editTree,
+  adds: 'item',
+  handles(tree, box, ctx) {
+    const geo = geometry(tree, ctx);
+    const right = tree.direction === 'right';
+    const items = tree.all.map((item): PanelHandle => {
+      const card = geo.cards.get(item)!;
+      const [x, y] = right ? [card.v, card.u] : [card.u, card.v];
+      return {
+        part: item.id,
+        x: box.x + x,
+        y: box.y + y,
+        title: `move ${item.name}`,
+        editPosition: (body, offset) => drop(body, tree, geo, item, offset),
+      };
+    });
+    return [...items, { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'spread' }];
+  },
+};
 
 const TREE_EXAMPLE = `tree animals "Animals" {
   Animals

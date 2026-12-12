@@ -27,7 +27,7 @@
  * Draggable part (`layout { energy size by 80 40 }`): the bottom right corner
  * makes the plot wider and taller.
  */
-import type { YuhwaPlugin, PanelKind } from '../plugin.ts';
+import type { YuhwaPlugin, PanelEditing, PanelKind } from '../plugin.ts';
 import { plainText } from '../plugin.ts';
 import { editSankey, sankeyParts } from './sankey-edit.ts';
 import { maxOf, formatNumber } from './shared.ts';
@@ -108,6 +108,10 @@ export const sankeyKind: PanelKind<Sankey> = {
     'node-width': 'width of the node bars in px',
     gap: 'space between nodes in one column in px',
   },
+};
+
+/** The editor's half of {@link sankeyKind}: drag handles and part edits. */
+export const sankeyEditing: PanelEditing<Sankey> = {
   parts: sankeyParts,
   editPart: editSankey,
   adds: 'link',

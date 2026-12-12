@@ -32,7 +32,7 @@
  * or cause moves up or down, or goes, with what is under it, and takes new
  * children (`ishikawa/edit.ts`).
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, PanelHandle, Box } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, PanelHandle, Box } from '../plugin.ts';
 import { perPass, f, inkColor, nodeInk, parseInline, plainText, segsW, tspans } from '../plugin.ts';
 import { BRANCH_PALETTE as PALETTE, treeLines, walk, maxOf } from './shared.ts';
 import { editIshikawa, ishikawaParts } from './ishikawa/edit.ts';
@@ -384,6 +384,10 @@ export const ishikawaKind: PanelKind<Fish> = {
     return { w: geo.w, h: geo.h };
   },
   render: renderIshikawa,
+};
+
+/** The editor's half of {@link ishikawaKind}: drag handles and part edits. */
+export const ishikawaEditing: PanelEditing<Fish> = {
   parts: ishikawaParts,
   editPart: editIshikawa,
   adds: 'category',

@@ -19,7 +19,7 @@
  * Draggable part (`layout { teams size by 60 }`): the bottom right corner makes
  * the circles larger.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box } from '../plugin.ts';
 import { perPass, esc, f, inkColor, parseInline, plainText, segsW, tspans, nodeInk } from '../plugin.ts';
 import { maxOf } from './shared.ts';
 import { editVenn, vennParts } from './venn/edit.ts';
@@ -432,6 +432,10 @@ export const vennKind: PanelKind<Venn> = {
   render: (data, box, ctx) => (data.sets.length ? renderVenn(data, box, ctx) : ''),
   options: { opacity: 'number' },
   help: { opacity: 'fill opacity of the sets, from 0 to 1' },
+};
+
+/** The editor's half of {@link vennKind}: drag handles and part edits. */
+export const vennEditing: PanelEditing<Venn> = {
   parts: vennParts,
   editPart: editVenn,
   adds: 'set',

@@ -1,5 +1,5 @@
 /** The gantt panel kind: guide, parse, render and draggable parts. */
-import type { PanelKind, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
+import type { PanelEditing, PanelKind, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isoDay, parseProps, plainText, quote, serializeProps, setLineProp, splitTrailingProps } from '../../plugin.ts';
 import { lengthLabel } from './axis.ts';
 import { formatSchedule, type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
@@ -113,6 +113,10 @@ export const ganttKind: PanelKind<Gantt> = {
   parse: parseGantt,
   measure: measureGantt,
   render: renderGantt,
+};
+
+/** The editor's half of {@link ganttKind}: drag handles and part edits. */
+export const ganttEditing: PanelEditing<Gantt> = {
   parts: ganttParts,
   editPart: editGantt,
   adds: 'task',

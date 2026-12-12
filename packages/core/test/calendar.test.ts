@@ -6,6 +6,7 @@ import { calendar } from '../src/plugins/calendar.ts';
 import { heatLevel } from '../src/plugins/shared.ts';
 import { dayCells } from '../src/plugins/calendar/parse.ts';
 import { renderText } from '../src/index.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(calendar);
 
@@ -261,8 +262,8 @@ test('calendar: renders months, events and marked days', () => {
 function dragTo(src: string, part: string, target: string) {
   const { diagram, layout } = render(src);
   const panel = layout.panels[0];
-  const h = panel.handles.find((x) => x.part === part)!;
-  const t = panel.handles.find((x) => x.part === target)!;
+  const h = panelHandles(panel).find((x) => x.part === part)!;
+  const t = panelHandles(panel).find((x) => x.part === target)!;
   (((diagram.layout.panels ??= {})[panel.decl.id] ??= {}).parts ??= {})[part] = { x: t.x - h.x, y: t.y - h.y };
   return writePanelDrag(src, diagram, panel.decl.id, h);
 }
@@ -270,7 +271,7 @@ function dragTo(src: string, part: string, target: string) {
 test('calendar: dragging an event moves its days', () => {
   const { layout } = render(MONTH);
   assert.deepEqual(
-    layout.panels[0].handles.map((h) => h.part),
+    panelHandles(layout.panels[0]).map((h) => h.part),
     ['move-1', 'end-1', 'move-2', 'end-2', 'move-3', 'move-4', 'end-4', 'size'],
   );
   // the review onto the release day
@@ -294,7 +295,7 @@ test('calendar: dragging an event moves its days', () => {
 
 test('calendar: a drag in progress previews the move', () => {
   const plain = render(MONTH);
-  const handles = plain.layout.panels[0].handles;
+  const handles = panelHandles(plain.layout.panels[0]);
   const [a, b] = [handles.find((h) => h.part === 'move-1')!, handles.find((h) => h.part === 'move-4')!];
   const svg = render(MONTH + `layout {\n  team move-1 by ${b.x - a.x} ${b.y - a.y}\n}\n`).svg;
   assert.notEqual(svg, plain.svg);
@@ -328,7 +329,7 @@ test('calendar: an event is grabbed where it is drawn, and a drop on its own day
   const src = 'calendar team "Team" {\n  2026-03-20: [#f43f52]\n}\n';
   const { diagram, layout } = render(src);
   const panel = layout.panels[0];
-  const move = panel.handles.find((handle) => handle.part === 'move-1')!;
+  const move = panelHandles(panel).find((handle) => handle.part === 'move-1')!;
   assert.equal(move.areas?.length, 1);
   const [day] = move.areas!;
   assert.ok(day.x <= move.x && move.x <= day.x + day.w && day.y <= move.y && move.y <= day.y + day.h);

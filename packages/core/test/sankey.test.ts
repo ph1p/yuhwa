@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { editPart, parse, render, renderText, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
 import { use } from '../src/core/plugin.ts';
-import { sankey, sankeyKind, csvFields } from '../src/plugins/sankey.ts';
+import { sankeyEditing, sankey, csvFields } from '../src/plugins/sankey.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(sankey);
 
@@ -100,7 +101,7 @@ test('sankey: an empty panel renders nothing and does not fail', () => {
 
 test('sankey: parts and restyle', () => {
   const s = data(SRC);
-  const parts = sankeyKind.parts!(s);
+  const parts = sankeyEditing.parts!(s);
   assert.deepEqual(
     parts.filter((p) => p.kind === 'node').map((p) => p.id),
     ['coal', 'electricity', 'gas', 'heat', 'homes', 'industry'],
@@ -119,7 +120,7 @@ test('sankey: the size handle grows the panel', () => {
   const box = (r: typeof a) => r.layout.panels[0].box;
   assert.ok(box(b).w > box(a).w);
   assert.ok(box(b).h > box(a).h);
-  assert.ok(a.layout.panels[0].handles.some((h) => h.part === 'size'));
+  assert.ok(panelHandles(a.layout.panels[0]).some((h) => h.part === 'size'));
 });
 
 test('sankey: Mermaid conversion round trip', () => {
@@ -195,7 +196,7 @@ const set = (id: string, key: string, value: string | null, src = SRC) => ed({ o
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
 
 test('sankey: links are parts with ends, value and moves', () => {
-  const parts = sankeyKind.parts!(data(SRC));
+  const parts = sankeyEditing.parts!(data(SRC));
   const links = parts.filter((p) => p.kind === 'link');
   assert.equal(links.length, 6);
   assert.equal(links[0].id, 'Coal -> Electricity');
@@ -206,9 +207,9 @@ test('sankey: links are parts with ends, value and moves', () => {
   const node = parts.find((p) => p.id === 'gas')!;
   assert.deepEqual(node.fields, { text: 'text' });
   assert.equal(node.adds, 'link');
-  assert.equal(sankeyKind.adds, 'link');
+  assert.equal(sankeyEditing.adds, 'link');
   // a repeated pair is one link
-  const twice = sankeyKind.parts!(data('sankey s {\n  A -> B: 2\n  A -> B: 3\n}\n'));
+  const twice = sankeyEditing.parts!(data('sankey s {\n  A -> B: 2\n  A -> B: 3\n}\n'));
   assert.deepEqual(
     twice.map((p) => p.id),
     ['a', 'b', 'A -> B'],
@@ -298,7 +299,7 @@ test('sankey: add with no part appends a flow to a new node', () => {
   clean(r.source);
   const empty = editPart('sankey energy {\n}\n', 'energy', { op: 'add' });
   assert.equal(empty.source, 'sankey energy {\n  Source -> New node: 1\n}\n');
-  assert.ok(sankeyKind.parts!(data(empty.source)).some((p) => p.id === empty.id));
+  assert.ok(sankeyEditing.parts!(data(empty.source)).some((p) => p.id === empty.id));
 });
 
 test('sankey: a quoted node name with a comma reads as a node, so a rename to one keeps the node line', () => {

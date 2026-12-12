@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone, renderText } from '../src/index.ts';
-import { mindmapKind } from '../src/plugins/mindmap.ts';
+import { mindmapEditing, mindmapKind } from '../src/plugins/mindmap.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 type MNode = { text: string; tone?: string; children: MNode[] };
 
@@ -84,7 +85,7 @@ test('mindmap: vertical layouts grow branches above and below the root', () => {
   const v = ys('vertical');
   assert.ok(v.marketing < v.root && v.sales > v.root);
   // drag handles move branches sideways
-  const h = render(SRC.replace('"Plan" {', '"Plan" {\n  sides: vertical')).layout.panels[0].handles;
+  const h = panelHandles(render(SRC.replace('"Plan" {', '"Plan" {\n  sides: vertical')).layout.panels[0]);
   assert.ok(h.every((x) => x.axis === 'x'));
 });
 
@@ -102,7 +103,7 @@ test('mindmap: radial puts branches on a ring around the root', () => {
   assert.ok(dist('Newsletter') > dist('Marketing'));
   assert.ok(dist('Beta') > dist('Product'));
   // no drag handles: slices follow leaf counts
-  assert.deepEqual(r.layout.panels[0].handles, []);
+  assert.deepEqual(panelHandles(r.layout.panels[0]), []);
 });
 
 test('mindmap: parts, tones and drag handles', () => {
@@ -110,7 +111,7 @@ test('mindmap: parts, tones and drag handles', () => {
   const p = r.layout.panels[0];
   // a first child has nothing above it to make room from
   assert.deepEqual(
-    p.handles.map((h) => h.part),
+    panelHandles(p).map((h) => h.part),
     ['Newsletter', 'Sales'],
   );
   assert.match(setPartTone(SRC, 'm', 'Blog', 'red'), /Blog \[red\]/);
@@ -167,7 +168,7 @@ const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'm
 const lines = (src: string) => src.split('\n').slice(1, src.split('\n').indexOf('}'));
 
 test('mindmap: parts carry depth, fields, values and actions', () => {
-  const parts = mindmapKind.parts!(parse(SRC).panels[0].data as any);
+  const parts = mindmapEditing.parts!(parse(SRC).panels[0].data as any);
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind, p.depth]),
     [
@@ -185,14 +186,14 @@ test('mindmap: parts carry depth, fields, values and actions', () => {
   assert.deepEqual(parts[2].actions, ['up', 'down', 'remove', 'add']);
   assert.deepEqual(Object.keys(parts[0].fields!), ['text', 'shape', 'text-color', 'font-size', 'font-weight']);
   const styled = `mindmap m {\n  Root\n    Leaf [red, shape: pill, text-color: white, font-size: 18, font-weight: 300]\n}\n`;
-  assert.deepEqual(mindmapKind.parts!(parse(styled).panels[0].data as any)[1].values, {
+  assert.deepEqual(mindmapEditing.parts!(parse(styled).panels[0].data as any)[1].values, {
     text: 'Leaf',
     shape: 'pill',
     'text-color': 'white',
     'font-size': '18',
     'font-weight': '300',
   });
-  assert.equal(mindmapKind.adds, 'branch');
+  assert.equal(mindmapEditing.adds, 'branch');
   assert.ok(mindmapKind.help?.sides && mindmapKind.help.colors);
 });
 

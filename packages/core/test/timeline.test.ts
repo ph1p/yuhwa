@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, setPartTone, type PartEdit } from '../src/index.ts';
-import { timelineKind } from '../src/plugins/timeline.ts';
+import { timelineEditing, timelineKind } from '../src/plugins/timeline.ts';
 import { renderText } from '../src/index.ts';
 
 const SRC = `timeline roadmap "Roadmap" {
@@ -15,7 +15,7 @@ const SRC = `timeline roadmap "Roadmap" {
 
 const ed = (edit: PartEdit, src = SRC) => editPart(src, 'roadmap', edit);
 const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
-const parts = (src: string) => timelineKind.parts!(parse(src).panels[0].data as any);
+const parts = (src: string) => timelineEditing.parts!(parse(src).panels[0].data as any);
 
 test('timeline: parts carry when, text and moves', () => {
   const list = parts(SRC);
@@ -27,7 +27,7 @@ test('timeline: parts carry when, text and moves', () => {
   assert.deepEqual(list[0].actions, ['down', 'remove']);
   assert.deepEqual(list[1].actions, ['up', 'down', 'remove']);
   assert.deepEqual(list[2].actions, ['up', 'remove']);
-  assert.equal(timelineKind.adds, 'event');
+  assert.equal(timelineEditing.adds, 'event');
   assert.ok(Object.keys(timelineKind.options!).every((k) => timelineKind.help?.[k]));
 });
 

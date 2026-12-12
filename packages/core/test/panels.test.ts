@@ -2,6 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
+import { editingFor, editingOf, panelHandles } from '../src/core/edit/editing.ts';
+import { BUILTIN_EDITING } from '../src/plugins/editing.ts';
+import { PANELS } from '../src/core/registry.ts';
+import type { PanelKind } from '../src/core/plugin/types.ts';
 
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
@@ -88,7 +92,12 @@ test('sequence, timeline and chart: handles and layout offsets', () => {
   const src =
     'sequence s {\n  numbered: true\n  user -> api: hi\n  api -> api: think\n  note api: x\n  --- part ---\n}\ntimeline t {\n  Q1: a\n  Q2: b\n  2025 Q3: c\n}\nchart c {\n  type: column\n  a: 1\n  b: 2\n}\n';
   type L = ReturnType<typeof render>['layout'];
-  const parts = (L: L) => L.panels.map((p) => p.handles.map((h) => h.part).join(' '));
+  const parts = (L: L) =>
+    L.panels.map((p) =>
+      panelHandles(p)
+        .map((h) => h.part)
+        .join(' '),
+    );
   const base = render(src).layout;
   assert.deepEqual(parts(base), ['api m1 m2 note1 d1', 'Q2 e3', 'i1 i2 size']);
   const moved = render(src + 'layout {\n  s api by 40\n  s m2 by 30\n  t Q2 by 50\n  c size by 40 20\n}\n').layout;
@@ -189,4 +198,25 @@ test('panels skip #, %% and // comment lines alike', () => {
     const noLines = (d: unknown) => JSON.stringify(d, (k, v) => (k === 'line' || k === 'lines' ? undefined : v));
     assert.equal(noLines(commented.panels[0].data), noLines(plain.panels[0].data), kind);
   }
+});
+
+test('built-in panel kinds get their editing back through editingOf', () => {
+  for (const [kind, editing] of BUILTIN_EDITING) {
+    const registered = PANELS.get(kind.name)!;
+    assert.equal(registered.parts, undefined, `${kind.name}: editing left in the kind`);
+    const back = editingFor(kind.name)!;
+    for (const key of ['handles', 'parts', 'editPart'] as const) {
+      assert.equal(typeof back[key], typeof editing[key], `${kind.name}: ${key}`);
+    }
+    assert.equal(back.adds, editing.adds);
+  }
+  // a plugin's own kind keeps its editing on the kind
+  const own: PanelKind = {
+    name: 'own',
+    parse: () => null,
+    measure: () => ({ w: 0, h: 0 }),
+    render: () => '',
+    adds: 'x',
+  };
+  assert.equal(editingOf(own), own);
 });

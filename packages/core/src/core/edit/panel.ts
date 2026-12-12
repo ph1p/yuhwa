@@ -1,7 +1,8 @@
 import type { Diagram, PanelDecl, PanelHandle, PartEdit } from '../types.ts';
-import type { PanelKind } from '../plugin.ts';
+import type { PanelEditing } from '../plugin.ts';
 import { parse } from '../parse.ts';
 import { PANELS } from '../registry.ts';
+import { editingFor, editingOf } from './editing.ts';
 import { lex } from '../lex.ts';
 import { writeLayout } from './layout.ts';
 import { setProp } from './props.ts';
@@ -67,7 +68,7 @@ function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: stri
     id === undefined
       ? undefined
       : decl &&
-        PANELS.get(decl.kind)
+        editingFor(decl.kind)
           ?.parts?.(decl.data)
           .find((candidate) => candidate.id === id);
   return part?.values?.[edit.key] === edit.value!.trim();
@@ -159,7 +160,7 @@ function editBody(
   source: string,
   panelId: string,
   diagram: Diagram,
-  rewrite: (kind: PanelKind, decl: PanelDecl) => string[] | null,
+  rewrite: (kind: PanelEditing, decl: PanelDecl) => string[] | null,
 ) {
   const decl = diagram.panels.find((panel) => panel.id === panelId);
   const kind = decl && PANELS.get(decl.kind);
@@ -168,7 +169,7 @@ function editBody(
   if (!decl?.lines || at === undefined || !kind || decl.failed || decl.ref?.generated) {
     return source;
   }
-  const body = rewrite(kind, decl);
+  const body = rewrite(editingOf(kind), decl);
   // the body a plugin gets has its comments cut, so a comment in what it hands
   // back came from a value (`a // b`) and would cut that value short: refuse it
   if (!body || body.some((line) => lex(line).codeEnd < line.trimEnd().length)) {

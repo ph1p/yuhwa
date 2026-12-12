@@ -11,7 +11,8 @@ import {
   renderText,
 } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { kanban, kanbanKind } from '../src/plugins/kanban.ts';
+import { kanbanEditing, kanban, kanbanKind } from '../src/plugins/kanban.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(kanban);
 
@@ -64,7 +65,7 @@ test('kanban: warns on a card without a column and a bad priority', () => {
 });
 
 test('kanban: parts and restyle', () => {
-  const parts = kanbanKind.parts!(data(SRC));
+  const parts = kanbanEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind]),
     [
@@ -152,7 +153,7 @@ test('kanban: editPart sets fields, moves, adds and removes', () => {
   assert.equal(id({ op: 'remove', id: 'k1' }), undefined);
   assert.equal(id({ op: 'up', id: 'k1' }), undefined);
   // parts describe what an editor can set
-  const k1 = kanbanKind.parts!(parse(SRC).panels[0].data as never).find((p) => p.id === 'k1')!;
+  const k1 = kanbanEditing.parts!(parse(SRC).panels[0].data as never).find((p) => p.id === 'k1')!;
   assert.deepEqual(k1.values, { text: 'Write docs', column: 'todo', owner: 'ana', priority: 'high' });
   assert.deepEqual(k1.fields!.column, ['todo', 'doing', 'done']);
 });
@@ -206,15 +207,17 @@ test('kanban: a dragged card moves to the column and place it is dropped on', ()
     const { diagram, layout } = render(src);
     const panel = layout.panels[0];
     const areas = Object.fromEntries(
-      panel.handles.filter((handle) => handle.areas).map((handle) => [handle.part, handle.areas![0]]),
+      panelHandles(panel)
+        .filter((handle) => handle.areas)
+        .map((handle) => [handle.part, handle.areas![0]]),
     );
-    const handle = panel.handles.find((candidate) => candidate.part === part)!;
+    const handle = panelHandles(panel).find((candidate) => candidate.part === part)!;
     diagram.layout.panels = { sprint: { parts: { [part]: to(areas) } } };
     return writePanelDrag(src, diagram, 'sprint', handle);
   };
   assert.deepEqual(
-    render(src)
-      .layout.panels[0].handles.filter((handle) => handle.areas)
+    panelHandles(render(src).layout.panels[0])
+      .filter((handle) => handle.areas)
       .map((handle) => handle.part),
     ['k1', 'k2', 'k3'],
   );
@@ -241,7 +244,7 @@ test('kanban: a dragged card moves to the column and place it is dropped on', ()
 test('kanban: a dragged card keeps its own trailing comment', () => {
   const src = 'kanban sprint {\n  Todo\n    Write docs  // urgent\n    Fix login\n  Done // shipped\n}\n';
   const { diagram, layout } = render(src);
-  const handles = layout.panels[0].handles;
+  const handles = panelHandles(layout.panels[0]);
   const areaOf = (part: string) => handles.find((handle) => handle.part === part)!.areas![0];
   const [first, second] = [areaOf('k1'), areaOf('k2')];
   const handle = handles.find((candidate) => candidate.part === 'k1')!;

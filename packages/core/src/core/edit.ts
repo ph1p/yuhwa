@@ -9,3 +9,4 @@ export { setLabel, setProp, setSetting } from './edit/props.ts';
 export { editPart, setPartTone, writePanelDrag } from './edit/panel.ts';
 export { addEdge, addNode, groupNodes } from './edit/add.ts';
 export { removeElement } from './edit/remove.ts';
+export { editingOf, editingFor, panelHandles } from './edit/editing.ts';

@@ -301,10 +301,8 @@ export interface LaidPanel {
   inner: Box;
   /** this panel's part offsets from the layout block */
   offsets: Record<string, Point>;
-  /** what the plugin got in `measure`; `render` and `handles` get the same one */
+  /** what the plugin got in `measure`; `render` and `handles` get the same one (see `panelHandles`) */
   ctx: PanelCtx;
-  /** draggable points reported by the panel plugin, in diagram coordinates; computed on first read */
-  readonly handles: PanelHandle[];
 }
 
 /**

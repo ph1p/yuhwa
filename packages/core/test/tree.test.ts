@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, renderText, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { tree, orgchartKind } from '../src/plugins/tree.ts';
+import { treeEditing, tree, orgchartKind } from '../src/plugins/tree.ts';
 import { initials } from '../src/plugins/tree/parse.ts';
 import { geometry } from '../src/plugins/tree/render.ts';
 import { getTheme } from '../src/core/theme.ts';
@@ -159,7 +159,7 @@ test('orgchart: size spreads the cards apart', () => {
   assert.ok(Math.abs(b.w - a.w - 100) < 1);
   assert.ok(Math.abs(b.h - a.h - 60) < 1);
   assert.equal(b.cw, a.cw);
-  const h = orgchartKind.handles!(org, { x: 0, y: 0, w: a.w, h: a.h }, ctxOf()).at(-1)!;
+  const h = treeEditing.handles!(org, { x: 0, y: 0, w: a.w, h: a.h }, ctxOf()).at(-1)!;
   assert.equal(h.part, 'size');
   assert.equal(h.editPosition, undefined);
 });
@@ -181,10 +181,10 @@ test('orgchart: renders end to end', () => {
 test('orgchart: parts and editPart', () => {
   const body = bodyOf(SRC);
   const org = orgchartKind.parse(body, {}, quiet);
-  const parts = orgchartKind.parts!(org);
+  const parts = treeEditing.parts!(org);
   assert.equal(parts.length, 8);
   assert.deepEqual(parts[1].values, { text: 'Grace Hopper', sub: 'CTO', aside: '', dashed: '' });
-  const edit = (e: any) => orgchartKind.editPart!(body, e, org);
+  const edit = (e: any) => treeEditing.editPart!(body, e, org);
 
   let r = edit({ op: 'set', id: 'linus', key: 'sub', value: 'Kernel, lead' })!;
   assert.equal(r.body[2], '      Linus [sub: "Kernel, lead"]');
@@ -228,7 +228,7 @@ test('orgchart: parts and editPart', () => {
   assert.equal(orgchartKind.parse(r.body, {}, quiet).roots.length, 2);
   // a second new person gets a fresh name
   const more = orgchartKind.parse(r.body, {}, quiet);
-  r = orgchartKind.editPart!(r.body, { op: 'add', id: 'ada-lovelace' }, more)!;
+  r = treeEditing.editPart!(r.body, { op: 'add', id: 'ada-lovelace' }, more)!;
   assert.ok(r.body.includes('    New item 2'));
   // first and last offer no move past the end
   const acts = (id: string) => parts.find((p) => p.id === id)!.actions;
@@ -240,7 +240,7 @@ test('orgchart: parts and editPart', () => {
 test('orgchart: a new report keeps tab indentation', () => {
   const body = ['Ada', '\tGrace'];
   const org = orgchartKind.parse(body, {}, quiet);
-  const r = orgchartKind.editPart!(body, { op: 'add', id: 'grace' }, org)!;
+  const r = treeEditing.editPart!(body, { op: 'add', id: 'grace' }, org)!;
   assert.equal(r.body[2], '\t\tNew item');
 });
 
@@ -250,7 +250,7 @@ function dropOf(src: string, id: string) {
   const org = orgchartKind.parse(body, parse(src).panels[0].props ?? {}, quiet);
   const g = geometry(org, ctxOf());
   const box = { x: 0, y: 0, w: g.w, h: g.h };
-  const h = orgchartKind.handles!(org, box, ctxOf()).find((x) => x.part === id)!;
+  const h = treeEditing.handles!(org, box, ctxOf()).find((x) => x.part === id)!;
   const centre = (pid: string) => {
     const c = g.cards.get(org.all.find((p) => p.id === pid)!)!;
     return org.direction === 'right' ? { x: c.v, y: c.u } : { x: c.u, y: c.v };

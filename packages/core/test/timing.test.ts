@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { timing, timingKind } from '../src/plugins/timing.ts';
+import { timingEditing, timing, timingKind } from '../src/plugins/timing.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(timing);
 
@@ -144,7 +145,7 @@ test('timing: the size handle widens the steps', () => {
 });
 
 test('timing: parts list lanes and markers', () => {
-  const parts = timingKind.parts!(data(SRC));
+  const parts = timingEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind]),
     [
@@ -208,9 +209,9 @@ test('timing: editPart moves, removes and adds lanes', () => {
 test('timing: a marker drags sideways to another step', () => {
   const d = parse(SRC);
   const panel = render(SRC).layout.panels[0];
-  const h = panel.handles.find((x) => x.part === 'm1')!;
+  const h = panelHandles(panel).find((x) => x.part === 'm1')!;
   assert.equal(h.axis, 'x');
-  const size = panel.handles.find((x) => x.part === 'size')!;
+  const size = panelHandles(panel).find((x) => x.part === 'size')!;
   const stepW = (size.x - h.x) / 5;
   const body = d.panels[0].body;
   assert.equal(h.editPosition!(body, { x: stepW * 2.2, y: 0 })![6], 'marker 5: start');
@@ -232,8 +233,8 @@ test('timing: a marker drags sideways to another step', () => {
 test('timing: a lane drags up or down past the others, gaps stay', () => {
   const d = parse(SRC);
   const panel = render(SRC).layout.panels[0];
-  const clk = panel.handles.find((x) => x.part === 'clk')!;
-  const cs = panel.handles.find((x) => x.part === 'cs')!;
+  const clk = panelHandles(panel).find((x) => x.part === 'clk')!;
+  const cs = panelHandles(panel).find((x) => x.part === 'cs')!;
   assert.equal(clk.axis, 'y');
   const pitch = cs.y - clk.y;
   const body = d.panels[0].body;

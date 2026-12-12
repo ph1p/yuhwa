@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, renderText, fromMermaid, setPartTone, writePanelDrag } from '../src/index.ts';
-import { packetKind } from '../src/plugins/packet.ts';
+import { packetEditing } from '../src/plugins/packet.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 const SRC = `packet tcp "TCP" {
   0..15: Source port
@@ -73,7 +74,7 @@ test('packet: narrow fields turn their label on its side; long ones are cut', ()
 
 test('packet: parts and recolor', () => {
   assert.deepEqual(
-    packetKind.parts!(data(SRC)).map((p) => p.id),
+    packetEditing.parts!(data(SRC)).map((p) => p.id),
     ['source-port', 'destination-port', 'sequence-number', 'urg', 'data-raw'],
   );
   assert.match(setPartTone(SRC, 'tcp', 'source-port', 'blue'), /0..15 \[blue\]: Source port/);
@@ -124,12 +125,12 @@ const set = (id: string, key: string, value: string | null, src = SRC) => ed({ o
 const clean = (src: string) => assert.deepEqual(messages(src), []);
 
 test('packet: fields are parts with label, bits and moves', () => {
-  const parts = packetKind.parts!(data(SRC));
+  const parts = packetEditing.parts!(data(SRC));
   assert.deepEqual(parts[2].values, { text: 'Sequence number', start: '32', end: '63', bits: '32' });
   assert.deepEqual(Object.keys(parts[0].fields!), ['text', 'start', 'end', 'bits']);
   assert.deepEqual(parts[0].actions, ['down', 'remove']);
   assert.deepEqual(parts[4].actions, ['up', 'remove']);
-  assert.equal(packetKind.adds, 'field');
+  assert.equal(packetEditing.adds, 'field');
 });
 
 test('packet: sets label, bits and color', () => {
@@ -192,9 +193,9 @@ test('packet: dragging a field end resizes it in whole bits', () => {
   const src = 'packet p {\n  bits: 16\n  0..3: A\n  +4: B\n  12..15: C\n}\n';
   const d = parse(src);
   const laid = render(src).layout.panels[0];
-  const h = laid.handles.find((x) => x.part === 'a')!;
+  const h = panelHandles(laid).find((x) => x.part === 'a')!;
   assert.equal(h.axis, 'x');
-  const bw = laid.handles.find((x) => x.part === 'b')!.x - h.x;
+  const bw = panelHandles(laid).find((x) => x.part === 'b')!.x - h.x;
   assert.ok(bw > 0);
   const bit = bw / 4;
   // two bits wider: B follows, and is stopped by C at most
@@ -204,7 +205,7 @@ test('packet: dragging a field end resizes it in whole bits', () => {
   assert.equal(h.editPosition!(d.panels[0].body, { x: bit * 0.2, y: 0 }), null);
   // the preview draws the field wider
   const wide = render(src + 'layout {\n  p a by ' + bit * 2 + '\n}\n');
-  assert.ok(wide.layout.panels[0].handles.find((x) => x.part === 'a')!.x > h.x);
+  assert.ok(panelHandles(wide.layout.panels[0]).find((x) => x.part === 'a')!.x > h.x);
   const moved = { ...h, part: 'a' };
   const out = writePanelDrag(
     src + 'layout {\n  p a by ' + bit * 2 + '\n}\n',

@@ -33,7 +33,7 @@
  * rename the axis titles (`none` hides one), `components: filled` fills the
  * dots.
  */
-import type { PanelHandle, PanelKind, YuhwaPlugin } from '../plugin.ts';
+import type { PanelHandle, PanelEditing, PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { editWardley } from './wardley/edit.ts';
 import { extraHandles, moveNode } from './wardley/handles.ts';
 import { wardleyParts } from './wardley/parts.ts';
@@ -125,6 +125,10 @@ export const wardleyKind: PanelKind<Wardley> = {
     return { w: layout.w, h: layout.h };
   },
   render: renderWardley,
+};
+
+/** The editor's half of {@link wardleyKind}: drag handles and part edits. */
+export const wardleyEditing: PanelEditing<Wardley> = {
   parts: wardleyParts,
   editPart: editWardley,
   adds: 'component',

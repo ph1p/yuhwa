@@ -15,7 +15,7 @@
  * colors; `wrap: <px>` breaks a rule wider than that into rows (`0` never).
  * A panel `width` overrides `wrap`: rows fit the frame, so resizing reflows.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, PartChange, PartEdit, Theme } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, PartChange, PartEdit, Theme } from '../plugin.ts';
 import { perPass, posNum } from '../plugin.ts';
 import { type Expr, type Notation, type Rule, parseGrammar } from './railroad/grammar.ts';
 import { type Tone, drawRule, layoutRule } from './railroad/draw.ts';
@@ -177,16 +177,6 @@ export const railroadKind: PanelKind<Railroad> = {
     const notation = pick(props.notation?.toLowerCase(), NOTATIONS);
     return { notation, rules: parseGrammar(body, notation, warn) };
   },
-  parts(diagram) {
-    return diagram.rules.map((rule) => ({
-      id: rule.name,
-      label: rule.name,
-      kind: 'rule',
-      color: false,
-      actions: ['up', 'down', 'remove'],
-    }));
-  },
-  editPart: editRule,
   format(body, props) {
     // ABNF and PEG end a rule at the line break
     return String(props.notation ?? 'ebnf').toLowerCase() === 'ebnf' ? formatGrammar(body, 72) : null;
@@ -201,6 +191,20 @@ export const railroadKind: PanelKind<Railroad> = {
     geom.boxes.forEach((ruleBox, i) => drawRule(ruleBox, box.x, box.y + geom.ys[i], geom.drawContext, out));
     return out.join('');
   },
+};
+
+/** The editor's half of {@link railroadKind}: drag handles and part edits. */
+export const railroadEditing: PanelEditing<Railroad> = {
+  parts(diagram) {
+    return diagram.rules.map((rule) => ({
+      id: rule.name,
+      label: rule.name,
+      kind: 'rule',
+      color: false,
+      actions: ['up', 'down', 'remove'],
+    }));
+  },
+  editPart: editRule,
 };
 
 export const railroad: YuhwaPlugin = {

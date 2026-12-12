@@ -4,7 +4,8 @@ import { parse, render, renderText, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
-import { venn, vennKind } from '../src/plugins/venn.ts';
+import { vennEditing, venn } from '../src/plugins/venn.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(venn);
 
@@ -125,7 +126,7 @@ test('venn: opacity option and an empty panel', () => {
 });
 
 test('venn: parts and restyle', () => {
-  const parts = vennKind.parts!(data(SRC));
+  const parts = vennEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind]),
     [
@@ -153,7 +154,7 @@ test('venn: the size handle grows the panel', () => {
   const a = render(SRC);
   const b = render(SRC + 'layout {\n  skills size by 60 60\n}\n');
   assert.ok(b.layout.panels[0].box.w > a.layout.panels[0].box.w);
-  assert.ok(a.layout.panels[0].handles.some((h) => h.part === 'size'));
+  assert.ok(panelHandles(a.layout.panels[0]).some((h) => h.part === 'size'));
 });
 
 test('venn: Mermaid conversion round trip', () => {
@@ -234,12 +235,12 @@ const ed = (edit: Parameters<typeof editPart>[2], src = SRC, id = 'skills') => e
 const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
 
 test('venn: parts carry text, items and size', () => {
-  const parts = vennKind.parts!(data(SRC.replace('Maths: Statistics', 'Maths [size: 2]: Statistics')));
+  const parts = vennEditing.parts!(data(SRC.replace('Maths: Statistics', 'Maths [size: 2]: Statistics')));
   assert.deepEqual(parts[0].fields, { text: 'text', items: 'text', size: 'number' });
   assert.deepEqual(parts[0].values, { text: 'Maths', items: 'Statistics', size: '2' });
   assert.deepEqual(parts[3].values, { items: 'Machine learning' });
   assert.ok(parts.every((p) => p.actions?.includes('remove')));
-  assert.equal(vennKind.adds, 'set');
+  assert.equal(vennEditing.adds, 'set');
 });
 
 test('venn: renaming a set follows it into every overlap', () => {

@@ -23,7 +23,7 @@
  *
  * Header props: `labels: hide` drops the point names (they show on hover).
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box, PanelHandle } from '../plugin.ts';
 import { perPass, esc, f, inkColor, nodeInk, parseInline, plainText, segsW, tspans } from '../plugin.ts';
 import { editQuadrant, quadrantParts } from './quadrant/edit.ts';
 import { movePoint, parseQuadrant, Q_TONES, type Quadrant } from './quadrant/parse.ts';
@@ -286,6 +286,10 @@ export const quadrantKind: PanelKind<Quadrant> = {
   render: renderQuadrant,
   options: { labels: ['show', 'hide'] },
   help: { labels: 'the point names beside the points; hidden, they show on hover' },
+};
+
+/** The editor's half of {@link quadrantKind}: drag handles and part edits. */
+export const quadrantEditing: PanelEditing<Quadrant> = {
   parts: quadrantParts,
   editPart: editQuadrant,
   adds: 'point',

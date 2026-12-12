@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, optionKind, parse, PANELS, render, setPartTone, toSource } from '../src/index.ts';
+import { editingFor, editPart, optionKind, parse, PANELS, render, setPartTone, toSource } from '../src/index.ts';
 import { compileGlob, type TreeEntry } from '../src/plugins/files.ts';
 
 const SRC = `files t "app" {
@@ -310,7 +310,7 @@ test('files: entries move, go away and get children', () => {
   assert.equal(child.id, 'new-file');
   const top = ed({ op: 'add' });
   assert.match(top.source, /README\.md \[pink, highlight\]\n {2}new-file\n\}/);
-  const parts = PANELS.get('files')!.parts!(entries(SRC));
+  const parts = editingFor('files')!.parts!(entries(SRC));
   assert.equal(parts.find((p) => p.id === 'Button.tsx')!.depth, 2);
   assert.deepEqual(parts.find((p) => p.id === 'util.ts')!.values!.status, 'modified');
   assert.ok(parts.find((p) => p.id === 'src')!.actions!.includes('add'));

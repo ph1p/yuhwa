@@ -1,5 +1,5 @@
 /** Resetting and relabelling on the canvas: right-click and double-click. */
-import { setProp, type Target } from 'yuhwa';
+import { panelHandles, setProp, type Target } from 'yuhwa';
 import { addNodeAt } from './actions.ts';
 import { stage, toSvg } from './dom.ts';
 import { commit, commitLayout } from './edits.ts';
@@ -58,7 +58,8 @@ stage.addEventListener('dblclick', (event) => {
   const label = clicked.closest('[data-edge-label]');
   if (S.selection?.kind === 'panel' && handle?.getAttribute('data-handle') === 'part') {
     const id = S.selection.id;
-    const part = laidPanel(S.selection)?.handles[Number(handle.getAttribute('data-i'))]?.part;
+    const laid = laidPanel(S.selection);
+    const part = laid && panelHandles(laid)[Number(handle.getAttribute('data-i'))]?.part;
     const override = S.diagram.layout.panels?.[id];
     if (!part || !override?.parts?.[part]) {
       return;

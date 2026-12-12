@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { gantt, ganttKind, parseDate } from '../src/plugins/gantt.ts';
+import { ganttEditing } from '../src/plugins/gantt/kind.ts';
 import { renderText } from '../src/index.ts';
 
 use(gantt);
@@ -58,7 +59,7 @@ test('gantt: warns on cycles, unknown deps, duplicates, missing start', () => {
 
 test('gantt: parts and restyle', () => {
   const g = data(SRC);
-  const parts = ganttKind.parts!(g);
+  const parts = ganttEditing.parts!(g);
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind]),
     [
@@ -283,7 +284,7 @@ test('gantt: task fields edit dates, labels and props', () => {
       .source.split('\n')
       .find((l) => l.trim().startsWith(id))!
       .trim();
-  const part = ganttKind.parts!(data(src)).find((p) => p.id === 'a')!;
+  const part = ganttEditing.parts!(data(src)).find((p) => p.id === 'a')!;
   assert.equal(part.fields!.start, 'date');
   assert.deepEqual(part.values, { text: 'Alpha', start: '2026-01-05', after: '', end: '2026-01-10', length: '5d' });
   assert.equal(ed('a', 'start', '2026-02-01'), 'a "Alpha" [blue]: 5d from 2026-02-01');
@@ -330,7 +331,7 @@ test('gantt: tasks move, go and come; sections rename and take tasks', () => {
       .slice(1, -2)
       .map((l) => l.trim());
   const ed = (edit: Parameters<typeof editPart>[2]) => body(editPart(src, 'p', edit));
-  const parts = ganttKind.parts!(data(src));
+  const parts = ganttEditing.parts!(data(src));
   assert.deepEqual(
     parts.map((p) => [p.kind, p.id]),
     [

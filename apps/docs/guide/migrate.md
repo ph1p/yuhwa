@@ -140,6 +140,8 @@ Render options, the Markdown and site integrations, Vite, Slidev,
 | `dark: true` (Markdown)                            | on by default; `darkTheme: false` for one image | dark mode is the default            |
 | `yuhwa md --dark`                                  | on by default; `--no-dark` turns it off         | same                                |
 | `Yuhwa.setProp`, `Yuhwa.fromTable`, … (script tag) | `import { … } from 'yuhwa'`                     | the script build renders pages only |
+| `layout(d).panels[0].handles`                      | `panelHandles(layout(d).panels[0])`             | editing code stays out of renders   |
+| `PANELS.get('kanban').parts` (built-in kinds)      | `editingFor('kanban').parts`                    | same                                |
 
 ## Imports
 

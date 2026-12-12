@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, renderText, writePanelDrag } from '../src/index.ts';
-import { chartKind } from '../src/plugins/chart.ts';
+import { chartEditing, chartKind } from '../src/plugins/chart.ts';
 import { charts } from '../src/plugins/charts.ts';
 import { approxMeasure } from '../src/core/measure.ts';
 import { getTheme, seriesTone } from '../src/core/theme.ts';
 import type { PanelCtx, RowPaint } from '../src/core/plugin.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 const noNaN = (svg: string) => assert.ok(!/NaN|Infinity/.test(svg), 'svg has NaN or Infinity');
 
@@ -42,7 +43,7 @@ const ed = (edit: Parameters<typeof editPart>[2], src = BAR) =>
 const set = (id: string, key: string, value: string | null, src = BAR) => ed({ op: 'set', id, key, value }, src).source;
 const parts = (src: string) => {
   const d = parse(src);
-  return chartKind.parts!(d.panels[0].data as any);
+  return chartEditing.parts!(d.panels[0].data as any);
 };
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
 
@@ -57,7 +58,7 @@ test('chart: items list their label, value and moves', () => {
     ],
   );
   assert.deepEqual(p[0].fields, { text: 'text', value: 'number' });
-  assert.equal(chartKind.adds, 'item');
+  assert.equal(chartEditing.adds, 'item');
 });
 
 test('chart: sets the label, value and color in place', () => {
@@ -131,7 +132,7 @@ test('chart: edits radar series and axes', () => {
 });
 
 /** the chart's handles, by part */
-const handlesOf = (src: string) => new Map(render(src).layout.panels[0].handles.map((h) => [h.part, h]));
+const handlesOf = (src: string) => new Map(panelHandles(render(src).layout.panels[0]).map((h) => [h.part, h]));
 
 /** the body after dragging handle `part` by `o` */
 const drag = (src: string, part: string, o: { x: number; y: number }) =>

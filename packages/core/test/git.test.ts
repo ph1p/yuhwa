@@ -2,8 +2,9 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone, type PartEdit } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
-import { gitKind } from '../src/plugins/git.ts';
+import { gitEditing, gitKind } from '../src/plugins/git.ts';
 import { renderText } from '../src/index.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
@@ -26,7 +27,7 @@ const SRC = `git flow "Release flow" {
 
 const ed = (edit: PartEdit, src = SRC) => editPart(src, 'flow', edit);
 const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
-const parts = (src = SRC) => gitKind.parts!(parse(src).panels[0].data as any);
+const parts = (src = SRC) => gitEditing.parts!(parse(src).panels[0].data as any);
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
 
 type Git = {
@@ -53,7 +54,7 @@ test('git: parts list branches and commits with fields and safe moves', () => {
   assert.deepEqual(by.a1.actions, ['down']);
   assert.deepEqual(by.c3.actions, ['down', 'remove']);
   assert.deepEqual(by.c4.actions, ['up', 'remove']);
-  assert.equal(gitKind.adds, 'commit');
+  assert.equal(gitEditing.adds, 'commit');
   assert.ok(Object.keys(gitKind.options!).every((k) => gitKind.help?.[k]));
 });
 
@@ -184,7 +185,7 @@ test('git: layout offsets, handles, direction: down and a pinned panel', async (
   const { formatLayout, setProp } = await import('../src/core/edit.ts');
   const src = 'git flow {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
   const base = layout(parse(src)).panels[0];
-  const names = base.handles.map((h) => h.part);
+  const names = panelHandles(base).map((h) => h.part);
   assert.ok(names.includes('feat') && names.includes('v1') && names.includes('c2'), names.join(' '));
 
   // one-axis parts take one number, kept in x; a lane is named by its branch; `offset` is optional
@@ -197,7 +198,7 @@ test('git: layout offsets, handles, direction: down and a pinned panel', async (
   assert.match(formatLayout(moved.layout), /flow at 100 50\n {2}flow feat by 30\n {2}flow c2 by 40\n/);
   const L = layout(moved).panels[0];
   assert.deepEqual([L.box.x, L.box.y], [100, 50]);
-  const h = (p: typeof L, part: string) => p.handles.find((x) => x.part === part)!;
+  const h = (p: typeof L, part: string) => panelHandles(p).find((x) => x.part === part)!;
   // offsets are relative to the box, so compare inside it
   assert.equal(h(L, 'feat').y - L.box.y, h(base, 'feat').y - base.box.y + 30);
   assert.equal(h(L, 'c2').x - L.box.x, h(base, 'c2').x - base.box.x + 40);
@@ -221,7 +222,7 @@ test('git: left and up mirror the time axis', async () => {
     'git flow {\n  direction: DIR\n  commit "a"\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
   const laid = (direction: string) => layout(parse(src.replace('DIR', direction))).panels[0];
   const commitAt = (panel: ReturnType<typeof laid>, part: string, axis: 'x' | 'y') =>
-    panel.handles.find((handle) => handle.part === part)![axis] - panel.box[axis];
+    panelHandles(panel).find((handle) => handle.part === part)![axis] - panel.box[axis];
   for (const [forward, backward, axis] of [
     ['right', 'left', 'x'],
     ['down', 'up', 'y'],
@@ -245,7 +246,7 @@ test('git: part names and panel layout lines', async () => {
   const src =
     'git flow {\n  commit "a" [id: feat]\n  commit "b" [id: "x:1", red, highlight]\n  branch feat\n  commit c\n}\n';
   const d = parse(src);
-  const parts = layout(d).panels[0].handles.map((h) => h.part);
+  const parts = panelHandles(layout(d).panels[0]).map((h) => h.part);
   assert.ok(parts.includes('feat') && parts.includes('c1') && parts.includes('x:1'), parts.join(' '));
   // git reads props with the core reader: a bare tone and a commit type
   const g = d.panels[0].data as { commits: { tone?: string; type?: string }[] };
@@ -286,7 +287,7 @@ test('git: branch from, checkout -b, cherry-pick, commit types', () => {
 });
 
 describe('git: commit part ids', () => {
-  const ids = (src: string) => gitKind.parts!(parse(src).panels[0].data as any).map((p) => p.id);
+  const ids = (src: string) => gitEditing.parts!(parse(src).panels[0].data as any).map((p) => p.id);
 
   test('a c<n> fallback never repeats an explicit id', () => {
     const src = 'git g {\n  commit "x" [id: c2]\n  commit "y"\n}';

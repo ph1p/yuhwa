@@ -315,6 +315,8 @@ visual editor uses them.
 | `parseProps(text)` / `serializeProps(props)`                     | read and write `[key: value]` lists                                                                                                             |
 | `splitTrailingProps(text)` / `setTrailingProp(line, key, value)` | read and change the `[props]` that end a line                                                                                                   |
 | `setLineProp(line, head, key, value, accept?)`                   | change one prop on a panel line whose `[props]` sit before the colon or at the end; `onlyColor` is the `accept` for lines that end in free text |
+| `panelHandles(laidPanel)`                                        | a laid-out panel's drag handles, in diagram coordinates                                                                                         |
+| `editingFor(kind)` / `editingOf(panelKind)`                      | a panel kind's `handles`, `parts`, `editPart` and `adds`; built-in kinds keep these apart so renders skip them                                  |
 
 ## Markdown
 

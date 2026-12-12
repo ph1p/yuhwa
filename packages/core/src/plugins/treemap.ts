@@ -21,7 +21,7 @@
  * Draggable part (`layout { disk size by 80 40 }`): the bottom right corner
  * makes the map wider and taller.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box, Props } from '../plugin.ts';
 import {
   num,
   perPass,
@@ -409,6 +409,10 @@ export const treemapKind: PanelKind<Treemap> = {
     headers: 'show a branch name and total above its tiles, or hide them',
     depth: 'levels drawn; a branch at the last level is one tile with its total',
   },
+};
+
+/** The editor's half of {@link treemapKind}: drag handles and part edits. */
+export const treemapEditing: PanelEditing<Treemap> = {
   parts: treemapParts,
   editPart: editTreemap,
   adds: 'item',

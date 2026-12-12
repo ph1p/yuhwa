@@ -44,13 +44,13 @@
  * or point, `i2v3` for the third value of the second series. Dropped, it
  * writes the new value into the item's line.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box } from '../plugin.ts';
 import { chartParts, editChart } from './chart-edit.ts';
 import { labeler, LEGENDS } from './chart/common.ts';
 import { geometryOf, gripHandle, gripsOf, shown } from './chart/drag.ts';
 import { GRIDS } from './chart/plain.ts';
 import { parseChart } from './chart/parse.ts';
-import { applies, CHART_TYPES, helpWhere, isEmpty, kindOf, TYPES } from './chart/registry.ts';
+import { applies, helpWhere, isEmpty, kindOf, TYPES } from './chart/registry.ts';
 import { chartText } from './chart/text.ts';
 import type { ChartData } from './chart/types.ts';
 
@@ -121,6 +121,10 @@ export const chartKind: PanelKind<ChartData> = {
     bins: `${helpWhere('bins')}: about how many bars the samples are counted into (default: from the sample count)`,
     stack: `${helpWhere('stack')}: pile the series on top of each other`,
   },
+};
+
+/** The editor's half of {@link chartKind}: drag handles and part edits. */
+export const chartEditing: PanelEditing<ChartData> = {
   parts: chartParts,
   editPart: editChart,
   adds: 'item',

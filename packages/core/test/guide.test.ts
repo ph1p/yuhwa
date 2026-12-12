@@ -8,6 +8,7 @@ import { registry } from '../src/core/plugin.ts';
 import { KNOWN_SETTINGS } from '../src/core/parse.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS } from '../src/core/lint.ts';
 import { THEME_KEYS, THEME_NAMES } from '../src/core/theme.ts';
+import { editingOf } from '../src/core/edit/editing.ts';
 
 test('every yuhwa snippet in the AI guide parses cleanly', () => {
   const blocks = [...GUIDE.matchAll(/```yuhwa\n([\s\S]*?)```/g)].map((m) => m[1]);
@@ -33,7 +34,7 @@ test('every built-in panel describes its body and its layout parts', () => {
     assert.ok(p.guide, `${p.name}: no guide`);
     // the first letter is capitalised after the title and description
     assert.ok(GUIDE.includes(p.guide.slice(1)), p.name);
-    if (p.handles) {
+    if (editingOf(p).handles) {
       assert.ok(p.layoutParts && GUIDE.includes(p.layoutParts), `${p.name}: no layoutParts`);
     }
   }

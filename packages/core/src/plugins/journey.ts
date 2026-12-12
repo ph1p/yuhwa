@@ -17,7 +17,7 @@
  * Draggable parts (`layout { day size by 80 40 }`): `size DX DY` makes the panel
  * larger, and a task (`t1`, `t2`, …) drags up and down to set its score.
  */
-import type { PanelHandle, PanelKind, YuhwaPlugin } from '../plugin.ts';
+import type { PanelHandle, PanelEditing, PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { editJourney, journeyParts, setScore } from './journey/edit.ts';
 import { LEGENDS } from './chart/common.ts';
 import { FACES, type Journey, parseJourney } from './journey/parse.ts';
@@ -59,6 +59,10 @@ export const journeyKind: PanelKind<Journey> = {
   },
   render: renderJourney,
   text: journeyText,
+};
+
+/** The editor's half of {@link journeyKind}: drag handles and part edits. */
+export const journeyEditing: PanelEditing<Journey> = {
   parts: journeyParts,
   editPart: editJourney,
   adds: 'section',

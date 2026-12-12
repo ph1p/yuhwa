@@ -43,7 +43,7 @@
  * `radius` also rounds the highlight.
  */
 import { filesText } from './files/text.ts';
-import type { YuhwaPlugin, PanelKind } from '../plugin.ts';
+import type { YuhwaPlugin, PanelEditing, PanelKind } from '../plugin.ts';
 import { isFolder, parseFiles, readStatus, STATUSES, TREE_ICONS, type TreeEntry, walk } from './files/parse.ts';
 import { COUNTS, entryParts, ICONS, LINES, MARKS, measureFiles, renderFiles, SORTS } from './files/render.ts';
 import { editFiles, ENTRY_FIELDS } from './files/edit.ts';
@@ -126,6 +126,12 @@ export const filesKind: PanelKind<TreeEntry[]> = {
   parse: parseFiles,
   measure: measureFiles,
   render: renderFiles,
+  example: EXAMPLE,
+  text: filesText,
+};
+
+/** The editor's half of {@link filesKind}: drag handles and part edits. */
+export const filesEditing: PanelEditing<TreeEntry[]> = {
   parts(roots) {
     const all = walk(roots);
     return entryParts(all).map((id, index) => {
@@ -157,8 +163,6 @@ export const filesKind: PanelKind<TreeEntry[]> = {
   },
   editPart: editFiles,
   adds: 'entry',
-  example: EXAMPLE,
-  text: filesText,
 };
 
 export const files: YuhwaPlugin = {

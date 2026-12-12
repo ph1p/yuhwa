@@ -29,7 +29,7 @@
  * the ideas row becomes an idea. Rows drag up and down by their label,
  * activities and steps sideways by their heading.
  */
-import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
+import type { PanelEditing, PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { editStoryMap, storyMapParts } from './storymap/edit.ts';
 import { geometry } from './storymap/geometry.ts';
 import { storyMapHandles } from './storymap/handles.ts';
@@ -94,6 +94,10 @@ export const storymapKind: PanelKind<StoryMap> = {
   text: storyMapText,
   measure: (map, ctx) => (map.activities.length ? geometry(map, ctx) : { w: 0, h: 0 }),
   render: renderStoryMap,
+};
+
+/** The editor's half of {@link storymapKind}: drag handles and part edits. */
+export const storymapEditing: PanelEditing<StoryMap> = {
   handles: storyMapHandles,
   parts: storyMapParts,
   editPart: editStoryMap,

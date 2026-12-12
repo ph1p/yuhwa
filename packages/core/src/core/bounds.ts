@@ -9,7 +9,6 @@ import type {
   LaidNode,
   LaidPanel,
   Layout,
-  PanelHandle,
   Point,
 } from './types.ts';
 import { bool, seriesTone, type Theme } from './theme.ts';
@@ -366,18 +365,8 @@ export function placePanels(
       w: width - PANEL_PAD * 2,
       h: decl.props.height ? height - head - PANEL_PAD * 2 : content.h,
     };
-    // handles are only for the editor: ask the plugin on first read, after the box is placed
-    let handles: PanelHandle[] | undefined;
-    laid.push({
-      decl,
-      box: { x: 0, y: 0, w: width, h: height },
-      inner,
-      offsets,
-      ctx,
-      get handles() {
-        return (handles ??= (!decl.failed && kind.handles?.(decl.data, inner, ctx)) || []);
-      },
-    });
+    // drag handles are for editors: `panelHandles` asks the plugin once the box is placed
+    laid.push({ decl, box: { x: 0, y: 0, w: width, h: height }, inner, offsets, ctx });
   }
   if (!laid.length) {
     return laid;

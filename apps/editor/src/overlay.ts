@@ -1,4 +1,5 @@
 /** The canvas overlay: selection outline, handles and tips drawn over the svg. */
+import { panelHandles } from 'yuhwa';
 import { midHandles } from './drag.ts';
 import { spacingPaths, type Spacing } from './spacing.ts';
 import { laidPanel, S } from './state.ts';
@@ -154,7 +155,7 @@ export function drawOverlay(svg: SVGSVGElement): void {
     tip.textContent = 'drag to set the smallest frame size · double-click to reset';
     size.append(tip);
     // the plugin's handles: drag one to nudge that part, double-click to reset it
-    panel.handles.forEach((part, index) => {
+    panelHandles(panel).forEach((part, index) => {
       // a card or a day is its own grip
       if (part.areas) {
         return;

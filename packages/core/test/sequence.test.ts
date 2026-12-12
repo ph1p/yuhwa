@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
+import { sequenceEditing } from '../src/plugins/sequence.ts';
 
 const data = (src: string) => parse(src).panels[0].data as any;
 
@@ -45,7 +47,7 @@ test('sequence: long notes are measured on the left too and never start below 0'
   const life = [...svg.matchAll(/<path d="M(-?[\d.]+),[^"]*V/g)].map((m) => +m[1]);
   assert.ok(Math.abs(notes[1].x - (life[0] - 20)) < 0.01);
   // the handle sits where render draws the note
-  const handles = p.handles.filter((h) => h.part.startsWith('note'));
+  const handles = panelHandles(p).filter((h) => h.part.startsWith('note'));
   assert.deepEqual(
     handles.map((h) => Math.round(h.x + 9)),
     notes.map((n) => Math.round(n.x)),
@@ -56,8 +58,8 @@ test('sequence: a participant named like a row does not shadow that row', () => 
   const src = 'sequence s {\n  participant m1\n  m1 -> b: hi\n  note b: x\n}\n';
   // the first lifeline has no handle; m1 here is the message row
   assert.deepEqual(
-    render(src)
-      .layout.panels[0].handles.map((h) => h.part)
+    panelHandles(render(src).layout.panels[0])
+      .map((h) => h.part)
       .sort(),
     ['b', 'm1', 'note1'],
   );
@@ -101,7 +103,7 @@ const ok = (src: string) => assert.deepEqual(parse(src).diagnostics, [], src);
 
 test('sequence: parts carry fields, values and actions', async () => {
   const { sequenceKind } = await import('../src/plugins/sequence.ts');
-  const ps = sequenceKind.parts!(data(SEQ));
+  const ps = sequenceEditing.parts!(data(SEQ));
   const by = new Map(ps.map((p) => [p.id, p]));
   assert.deepEqual(
     ps.map((p) => p.id),
@@ -118,7 +120,7 @@ test('sequence: parts carry fields, values and actions', async () => {
   assert.deepEqual(by.get('note1')!.values, { text: 'checks', over: 'api', to: '' });
   assert.deepEqual(by.get('d1')!.actions, ['up', 'remove']);
   assert.equal(by.get('d1')!.color, false);
-  assert.equal(sequenceKind.adds, 'participant');
+  assert.equal(sequenceEditing.adds, 'participant');
   for (const k of Object.keys(sequenceKind.options!)) {
     assert.ok(sequenceKind.help?.[k], `help for ${k}`);
   }

@@ -1,5 +1,5 @@
 /** Pointer input on the canvas: pan, pinch zoom, wheel zoom and dragging elements. */
-import { GRID, setProp, writePanelDrag, type PanelHandle, type Target } from 'yuhwa';
+import { GRID, panelHandles, setProp, writePanelDrag, type PanelHandle, type Target } from 'yuhwa';
 import { drags, snapInput } from './canvas-options.ts';
 import { stage, svgEl, toSvg } from './dom.ts';
 import { commit, commitLayout } from './edits.ts';
@@ -100,7 +100,7 @@ stage.addEventListener('pointercancel', dropTouch, { capture: true });
 function grabAt(panel: ReturnType<typeof laidPanel>, point: { x: number; y: number }): PanelHandle | undefined {
   let best: PanelHandle | undefined;
   let bestSize = Infinity;
-  for (const handle of panel?.handles ?? []) {
+  for (const handle of panel ? panelHandles(panel) : []) {
     for (const area of handle.areas ?? []) {
       const inside = point.x >= area.x && point.x <= area.x + area.w && point.y >= area.y && point.y <= area.y + area.h;
       if (inside && area.w * area.h < bestSize) {
@@ -169,7 +169,7 @@ stage.addEventListener('pointerdown', (event) => {
     const index = Number(hit.getAttribute('data-i'));
     if (S.selection?.kind === 'panel' && kind === 'part') {
       const id = S.selection.id;
-      const handle = laidPanel(S.selection)!.handles[index];
+      const handle = panelHandles(laidPanel(S.selection)!)[index];
       finish = () => commit(writePanelDrag(S.source, S.diagram, id, handle));
       move = drag.part(id, handle);
     } else if (S.selection?.kind === 'panel' && kind === 'resize') {

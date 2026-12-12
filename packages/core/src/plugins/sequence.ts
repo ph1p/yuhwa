@@ -26,7 +26,7 @@
  * participant whose id looks like a row (`m1`, `note2`, `d3`) is `p-m1`, so
  * the two never share a name.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box, PanelHandle } from '../plugin.ts';
 import { editSeq, seqParts } from './sequence/edit.ts';
 import { parseSeq, stepParts, type Part, type Seq, type Step } from './sequence/parse.ts';
 import {
@@ -430,18 +430,22 @@ export const sequenceKind: PanelKind<Seq> = {
     return { w: geo.w, h: seq.parts.length ? geo.h : 0 };
   },
   render: renderSeq,
-  handles: seqHandles,
   options: { numbered: 'flag', lifeline: 'color', 'lifeline-style': ['dashed', 'dotted', 'solid'] },
   help: {
     numbered: 'number every message',
     lifeline: 'color of the lifelines',
     'lifeline-style': 'line style of the lifelines',
   },
+  text: seqText,
+  example: SEQUENCE_EXAMPLE,
+};
+
+/** The editor's half of {@link sequenceKind}: drag handles and part edits. */
+export const sequenceEditing: PanelEditing<Seq> = {
+  handles: seqHandles,
   parts: seqParts,
   editPart: editSeq,
   adds: 'participant',
-  text: seqText,
-  example: SEQUENCE_EXAMPLE,
 };
 
 export const sequence: YuhwaPlugin = {

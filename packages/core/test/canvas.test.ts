@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, renderText, setPartTone, writePanelDrag, type PartEdit } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { canvas, canvasKind } from '../src/plugins/canvas.ts';
+import { canvasEditing, canvas, canvasKind } from '../src/plugins/canvas.ts';
 import { itemsOf } from '../src/plugins/canvas/parse.ts';
 import { approxMeasure } from '../src/core/measure.ts';
 import { getTheme, seriesTone } from '../src/core/theme.ts';
 import type { PanelCtx } from '../src/core/plugin.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(canvas);
 
@@ -193,7 +194,7 @@ test('canvas: size handle grows the panel', () => {
   const b = canvasKind.measure(cv, ctx({ size: { x: 80, y: 40 } }));
   assert.ok(Math.abs(b.w - a.w - 80) < 0.01);
   assert.ok(Math.abs(b.h - a.h - 40) < 0.01);
-  const hd = canvasKind.handles!(cv, { x: 0, y: 0, w: 0, h: 0 }, ctx()).at(-1)!;
+  const hd = canvasEditing.handles!(cv, { x: 0, y: 0, w: 0, h: 0 }, ctx()).at(-1)!;
   assert.equal(hd.part, 'size');
   assert.ok(Math.abs(hd.x - a.w) < 0.01);
   const r = render(SRC + 'layout {\n  lean size by 80 40\n}\n');
@@ -201,7 +202,7 @@ test('canvas: size handle grows the panel', () => {
 });
 
 test('canvas: parts list blocks and items', () => {
-  const parts = canvasKind.parts!(data(SRC));
+  const parts = canvasEditing.parts!(data(SRC));
   const problem = parts.find((p) => p.id === 'problem')!;
   assert.equal(problem.kind, 'block');
   assert.deepEqual(problem.actions, ['add']);
@@ -279,7 +280,7 @@ test('canvas: dragging a note moves it to another block or reorders its block', 
   const d = parse(SRC);
   const panel = render(SRC).layout.panels[0];
   const body = d.panels[0].body;
-  const h = (id: string) => panel.handles.find((x) => x.part === id)!;
+  const h = (id: string) => panelHandles(panel).find((x) => x.part === id)!;
   const slow = h('slow-onboarding');
   const pricing = h('pricing-unclear');
   const guided = h('guided-setup');
@@ -358,7 +359,7 @@ test('canvas: text output lists blocks with bullet items', () => {
 
 test('canvas: a drag onto a block not written yet adds its line', () => {
   const panel = render(SRC).layout.panels[0];
-  const free = panel.handles.find((x) => x.part === 'freelancers')!;
+  const free = panelHandles(panel).find((x) => x.part === 'freelancers')!;
   const g = canvasKind.measure(parse(SRC).panels[0].data as any, panel.ctx);
   const dx = Math.round(panel.box.x + g.w * 0.75 - free.x);
   const dy = Math.round(panel.box.y + 60 - free.y);

@@ -18,7 +18,7 @@
  * Editors list the fields (label, bits, color, order) and give each one a
  * handle at its last bit that drags its end; see `packet-edit.ts`.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box, Props } from '../plugin.ts';
 import {
   perPass,
   esc,
@@ -316,10 +316,14 @@ export const packetKind: PanelKind<Packet> = {
     order: 'ascending puts bit 0 on the left; descending mirrors each row',
     colors: 'plain fields, or each field in the next series color',
   },
+  layoutParts: 'a field id with `DX` drags the end of that field: whole bits, written back into its range',
+};
+
+/** The editor's half of {@link packetKind}: drag handles and part edits. */
+export const packetEditing: PanelEditing<Packet> = {
   parts: packetParts,
   editPart: editPacket,
   adds: 'field',
-  layoutParts: 'a field id with `DX` drags the end of that field: whole bits, written back into its range',
   handles(data, box, ctx) {
     const layout = geometry(data, ctx);
     const { shown, bitWidth } = layout;
