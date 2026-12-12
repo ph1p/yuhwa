@@ -1,6 +1,6 @@
 /** The sidebar: the diagram's settings, or the selected element's props. */
 import {
-  editingOf,
+  editingFor,
   setProp,
   setSetting,
   addEdge,
@@ -223,7 +223,7 @@ export function renderInspector(): void {
   if (selection.kind === 'panel') {
     const panel = panelDecl(selection)!;
     const panelKind = registry.panels.get(panel.kind);
-    const editing = panelKind && editingOf(panelKind);
+    const editing = editingFor(panel.kind);
     kind.textContent = panel.kind;
     const opts = panelKind?.options ?? {};
     const editable = !!panel.ref && !panel.ref.generated;

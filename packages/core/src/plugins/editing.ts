@@ -29,7 +29,8 @@ import { treemapEditing, treemapKind } from './treemap.ts';
 import { vennEditing, vennKind } from './venn.ts';
 import { wardleyEditing, wardleyKind } from './wardley.ts';
 
-export const BUILTIN_EDITING: ReadonlyArray<readonly [PanelKind<any>, PanelEditing<any>]> = [
+/** each built-in kind's editing half, keyed by the kind object `use` copies */
+export const BUILTIN_EDITING: ReadonlyMap<PanelKind, PanelEditing> = new Map<PanelKind<any>, PanelEditing<any>>([
   [calendarKind, calendarEditing],
   [canvasKind, canvasEditing],
   [chartKind, chartEditing],
@@ -54,4 +55,4 @@ export const BUILTIN_EDITING: ReadonlyArray<readonly [PanelKind<any>, PanelEditi
   [wardleyKind, wardleyEditing],
   [treeKind, treeEditing],
   [orgchartKind, treeEditing],
-];
+]);

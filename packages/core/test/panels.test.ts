@@ -4,7 +4,7 @@ import { parse, render } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
 import { editingFor, editingOf, panelHandles } from '../src/core/edit/editing.ts';
 import { BUILTIN_EDITING } from '../src/plugins/editing.ts';
-import { PANELS } from '../src/core/registry.ts';
+import { builtins } from '../src/plugins/index.ts';
 import type { PanelKind } from '../src/core/plugin/types.ts';
 
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
@@ -200,15 +200,16 @@ test('panels skip #, %% and // comment lines alike', () => {
   }
 });
 
-test('built-in panel kinds get their editing back through editingOf', () => {
-  for (const [kind, editing] of BUILTIN_EDITING) {
-    const registered = PANELS.get(kind.name)!;
-    assert.equal(registered.parts, undefined, `${kind.name}: editing left in the kind`);
-    const back = editingFor(kind.name)!;
-    for (const key of ['handles', 'parts', 'editPart'] as const) {
-      assert.equal(typeof back[key], typeof editing[key], `${kind.name}: ${key}`);
+test('built-in panel kinds keep their editing apart and get it back through editingFor', () => {
+  for (const plugin of builtins) {
+    for (const kind of plugin.panels ?? []) {
+      assert.equal(kind.parts ?? kind.handles ?? kind.editPart, undefined, `${kind.name}: editing left in the kind`);
+      // a kind with layout parts has handles, so it needs an editing half
+      if (kind.layoutParts) {
+        assert.ok(BUILTIN_EDITING.has(kind), `${kind.name}: missing from BUILTIN_EDITING`);
+        assert.ok(editingFor(kind.name)?.handles, `${kind.name}: no handles`);
+      }
     }
-    assert.equal(back.adds, editing.adds);
   }
   // a plugin's own kind keeps its editing on the kind
   const own: PanelKind = {

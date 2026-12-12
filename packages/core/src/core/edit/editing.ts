@@ -4,26 +4,21 @@
  * kinds keep them in `plugins/editing.ts`, which only code that edits pulls in.
  */
 import { PANELS } from '../registry.ts';
-import { guarded } from '../plugin/guarded.ts';
+import { guardedPanel, originalOf } from '../plugin/guarded.ts';
 import type { PanelEditing, PanelKind } from '../plugin/types.ts';
 import type { LaidPanel, PanelHandle } from '../types.ts';
 import { BUILTIN_EDITING } from '../../plugins/editing.ts';
 
-const builtinByName = new Map(BUILTIN_EDITING.map(([kind, editing]) => [kind.name, { kind, editing }]));
 const editingCache = new WeakMap<PanelKind, PanelEditing>();
+// a LaidPanel lives until the next layout, so its handles are worked out once
 const handleCache = new WeakMap<LaidPanel, PanelHandle[]>();
 
-/** the editing half of a registered panel kind */
+/** the editing half of a registered panel kind: a built-in's from `BUILTIN_EDITING`, a plugin's own otherwise */
 export function editingOf(kind: PanelKind): PanelEditing {
   let editing = editingCache.get(kind);
   if (!editing) {
-    const builtin = builtinByName.get(kind.name);
-    // `use` registers a guarded copy of each kind but never wraps `parse`, so
-    // it tells a built-in kind apart from a plugin's replacement of it
-    editing =
-      builtin && builtin.kind.parse === kind.parse
-        ? guarded({ name: kind.name, panels: [{ ...builtin.kind, ...builtin.editing }] }).panels[0]
-        : kind;
+    const builtin = BUILTIN_EDITING.get(originalOf(kind));
+    editing = builtin ? guardedPanel(kind.name, { name: kind.name, ...builtin } as PanelKind) : kind;
     editingCache.set(kind, editing);
   }
   return editing;
@@ -35,8 +30,11 @@ export function editingFor(name: string): PanelEditing | undefined {
   return kind && editingOf(kind);
 }
 
-/** a laid-out panel's draggable points, in diagram coordinates */
-export function panelHandles(panel: LaidPanel): PanelHandle[] {
+/** a laid-out panel's draggable points, in diagram coordinates; none for no panel */
+export function panelHandles(panel: LaidPanel | undefined): PanelHandle[] {
+  if (!panel) {
+    return [];
+  }
   let handles = handleCache.get(panel);
   if (!handles) {
     const decl = panel.decl;

@@ -50,6 +50,24 @@ function wrap<K extends object>(plugin: string, what: (method: string) => string
   return out as K;
 }
 
+/** the kind each guarded panel copy was made from */
+const ORIGINAL = new WeakMap<PanelKind, PanelKind>();
+
+/** the kind `panel` was copied from by `guarded`, or `panel` itself */
+export const originalOf = (panel: PanelKind): PanelKind => ORIGINAL.get(panel) ?? panel;
+
+/** `panel` with its functions guarded; `parse` stays unwrapped: parse.ts reports a throw there and marks the panel failed */
+export function guardedPanel(plugin: string, panel: PanelKind): PanelKind {
+  const copy = wrap(
+    plugin,
+    (method) => `${panel.name} panel ${method === 'editPart' ? 'edit' : method}`,
+    panel,
+    FALLBACK.panel,
+  );
+  ORIGINAL.set(copy, panel);
+  return copy;
+}
+
 /** copies of a plugin's parts whose every function reports a throw instead of passing it on */
 export function guarded(plugin: YuhwaPlugin): GuardedPlugin {
   const name = plugin.name;
@@ -64,12 +82,7 @@ export function guarded(plugin: YuhwaPlugin): GuardedPlugin {
     decorations: kinds(plugin.decorations, (decoration) => `decoration "${decoration.name}"`, FALLBACK.decoration),
     shapes: kinds(plugin.shapes, (shape) => `shape "${shape.name}"`, FALLBACK.shape),
     markers: kinds(plugin.markers, (marker) => `marker "${marker.name}"`, FALLBACK.marker),
-    // `parse` stays unwrapped: parse.ts reports a throw there and marks the panel failed
-    panels: kinds(
-      plugin.panels,
-      (panel, method) => `${panel.name} panel ${method === 'editPart' ? 'edit' : method}`,
-      FALLBACK.panel,
-    ),
+    panels: (plugin.panels ?? []).map((panel) => guardedPanel(name, panel)),
     // reported on the statement's line, as the statement's own warnings are
     statements: (plugin.statements ?? []).map((statement): StatementKind => ({
       ...statement,

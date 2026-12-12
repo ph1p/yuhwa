@@ -430,7 +430,6 @@ export {
   addNode,
   groupNodes,
   removeElement,
-  editingOf,
   editingFor,
   panelHandles,
   type Target,

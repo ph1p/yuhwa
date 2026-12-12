@@ -58,8 +58,7 @@ stage.addEventListener('dblclick', (event) => {
   const label = clicked.closest('[data-edge-label]');
   if (S.selection?.kind === 'panel' && handle?.getAttribute('data-handle') === 'part') {
     const id = S.selection.id;
-    const laid = laidPanel(S.selection);
-    const part = laid && panelHandles(laid)[Number(handle.getAttribute('data-i'))]?.part;
+    const part = panelHandles(laidPanel(S.selection))[Number(handle.getAttribute('data-i'))]?.part;
     const override = S.diagram.layout.panels?.[id];
     if (!part || !override?.parts?.[part]) {
       return;
