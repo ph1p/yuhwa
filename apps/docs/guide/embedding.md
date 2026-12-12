@@ -14,10 +14,10 @@ web "Web" -> api "API" -> db "DB" [shape: cylinder]
 ```
 
 The script renders `pre > code.language-yuhwa` (and `language-yu`), `pre.yuhwa`
-and `div.yuhwa`. HTML generated from Markdown therefore works unchanged. Without
-a `theme:` setting, each diagram uses `paper` or `midnight` to match
-the reader's color scheme. Any [theme pair](./themes#dark-mode)
-redraws when the reader switches.
+and `div.yuhwa`, so HTML generated from Markdown works unchanged. Without a
+`theme:` setting, each diagram uses `paper` or `midnight` to match the reader's
+color scheme. Any [theme pair](./themes#dark-mode) redraws when the reader
+switches.
 
 Add `data-manual` to the script tag to render yourself. The global `Yuhwa`
 holds the whole API:
@@ -53,10 +53,10 @@ The same script defines `<yuhwa-diagram>`:
 - The diagram renders into light DOM, so page CSS can size it.
 - The element gets `role="img"` and an `aria-label` from the `title:` setting.
 - `zoom` makes it a pan and zoom viewer, see [Zoom and pan](#zoom-and-pan).
-- `output="img"` shows the diagram as an SVG image instead of an inline SVG.
-  `output="png"` or `output="canvas"` shows it as a PNG image or a canvas. The
-  SVG shows first. Then the drawing, with the page's web fonts embedded,
-  replaces it. Script-tag blocks take `data-output` in the same way.
+- `output="img"` shows an SVG image instead of an inline SVG. `output="png"` or
+  `output="canvas"` shows a PNG image or a canvas: the SVG shows first, then
+  the drawing, with the page's web fonts embedded, replaces it. Script-tag
+  blocks take `data-output` the same way.
 
 ```html
 <yuhwa-diagram output="canvas">a -> b</yuhwa-diagram>
@@ -84,8 +84,8 @@ keys.
 
 ### Imports
 
-With `src`, the element also fetches every `import "..."` in the file, and
-their imports, relative to the `src` URL. Then it renders once.
+With `src`, the element fetches every `import "..."` in the file, and their
+imports, relative to the `src` URL, then renders once.
 
 ```html
 <!-- docs/checkout.yu starts with: import "./shared/services.yu" -->
@@ -104,8 +104,8 @@ import 'yuhwa/browser';
 
 ## Zoom and pan
 
-A large diagram in a small column is hard to read. A viewer keeps it on the
-page at a fixed height and lets the reader look around:
+A viewer keeps a large diagram at a fixed height and lets the reader look
+around:
 
 - drag to pan;
 - pinch, or Ctrl/⌘ + scroll, to zoom (a plain scroll still scrolls the page);
@@ -176,9 +176,9 @@ a `zoom` option: `true` or a height. See
 
 ### On GitHub
 
-A README on GitHub cannot run scripts, so it cannot hold a viewer. It can link
-to one. `yuhwa md --view` links each rendered image to the hosted viewer, so a
-click opens the diagram full window:
+A GitHub README cannot run scripts, but it can link to a viewer.
+`yuhwa md --view` links each rendered image to the hosted viewer, so a click
+opens the diagram full window:
 
 ::: code-group
 
@@ -204,8 +204,7 @@ the links point at your own `yuhwa serve` instead.
 Blocks that import other files get no link, because the viewer only sees the
 link's text.
 
-`yuhwa render big.yu -o big.html` writes the same viewer as a single HTML
-file, for sharing or attaching.
+`yuhwa render big.yu -o big.html` writes the same viewer as one HTML file.
 
 ## JavaScript and TypeScript
 
@@ -216,14 +215,14 @@ const { svg, diagnostics } = render(source, { theme: 'blueprint' });
 ```
 
 The module has no DOM access and no dependencies. It runs in Node, Deno, Bun,
-Cloudflare Workers and browsers. `render` never throws on bad input. Problems
+Cloudflare Workers and browsers. `render` never throws on bad input: problems
 come back as diagnostics. See the [API reference](../api).
 
 ## Markdown pipelines
 
-The package ships ready-made plugins for markdown-it and remark, plus one-line
-setups for VitePress, VuePress, Astro, Starlight, Docusaurus, Vocs, Nextra and
-more. See [Docs sites and frameworks](./integrations).
+The package ships plugins for markdown-it and remark, with one-line setups for
+VitePress, VuePress, Astro, Starlight, Docusaurus, Vocs, Nextra and more. See
+[Docs sites and frameworks](./integrations).
 
 ```js
 import yuhwa from 'yuhwa/markdown-it'; // md.use(yuhwa)

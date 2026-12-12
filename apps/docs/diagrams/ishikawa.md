@@ -1,8 +1,8 @@
 # Ishikawa
 
 An Ishikawa (fishbone) diagram sorts the possible causes of a problem. The
-effect is the fish's head; each category is a bone that slants into the spine,
-and its causes sit along the bone.
+effect is the fish's head; each category is a bone slanting into the spine,
+with its causes along it.
 
 ```yuhwa
 ishikawa why "Blurry photo" {
@@ -50,8 +50,8 @@ along the spine, pushing the bones after it toward the head:
 `layout { why equipment by 40 }`. A part is named by the slug of its text when
 that is unique, else `n<k>` in reading order; the effect is `effect`.
 
-The visual editor lists the effect, the categories and their causes in the
-sidebar with their text and color. Up and down swap a category or cause with
+The visual editor lists the effect, categories and causes in the sidebar
+with their text and color. Up and down swap a category or cause with
 its neighbour and remove drops it, each with everything under it; `+ cause`
 and `+ sub-cause` add a last child. `+ category` under the list adds a
 category.

@@ -1,8 +1,7 @@
 # Treemap
 
-A treemap shows a hierarchy of sizes as nested rectangles: each rectangle's
-area is its share of the whole. Disk usage, budgets and bundle sizes read at a
-glance.
+A treemap shows a hierarchy of sizes as nested rectangles, each with an area
+proportional to its share of the whole: disk usage, budgets, bundle sizes.
 
 ```yuhwa
 treemap disk "Disk usage" {

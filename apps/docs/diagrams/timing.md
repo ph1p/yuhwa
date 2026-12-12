@@ -1,9 +1,9 @@
 # Timing
 
 A timing diagram shows digital signals over time: clocks, control lines and
-data buses, one lane per signal. A `timing` panel reads the wave characters
-of [WaveDrom](https://wavedrom.com), so you can paste a WaveDrom `wave`
-string as it is.
+data buses, one lane per signal. A `timing` panel reads
+[WaveDrom](https://wavedrom.com) wave characters, so you can paste a WaveDrom
+`wave` string as it is.
 
 ```yuhwa
 timing spi "SPI write" {
@@ -18,7 +18,7 @@ timing spi "SPI write" {
 ```
 
 Each lane is `name: wave`, one character per step. All lanes share one time
-grid, with a faint dashed line at every step and the step numbers on top.
+grid, with a faint dashed line and a step number at every step.
 
 ## Syntax
 
@@ -48,13 +48,12 @@ grid, with a faint dashed line at every step and the step numbers on top.
 | `.`        | the step before, again (a clock repeats its period)     |
 | `\|`       | the step before, again, with a break mark drawn over it |
 
-A wave that starts with `.` starts unknown. An unknown character gives a
-warning and repeats the step before. Two `=` in a row are two segments. Write
-`=.` for one segment two steps long. A label with a comma goes in quotes:
-`| "a, b", c`.
+A wave that starts with `.` starts unknown. An unknown character warns and
+repeats the step before. Two `=` in a row are two segments; write `=.` for one
+segment two steps long. A label with a comma goes in quotes: `| "a, b", c`.
 
-The labels follow the wave after a blank and a `|`. A `|` with no blank
-before it is part of the wave.
+Labels follow the wave after a blank and a `|`. A `|` with no blank before it
+is part of the wave.
 
 ## Examples
 
@@ -85,8 +84,8 @@ timing div "Clock divider" {
 }
 ```
 
-A `p` clock takes one step per period. A slower clock on the same grid is
-written with levels: `10101010` for half the speed, `1.0.1.0.` for a quarter.
+A `p` clock takes one step per period. Write a slower clock on the same grid
+with levels: `10101010` for half the speed, `1.0.1.0.` for a quarter.
 
 ### Bus states
 
@@ -110,14 +109,14 @@ timing bus "Bus states" {
 ## Editing
 
 A timing panel has a `size` handle at its bottom-right corner. `div size by 80
-40` makes the steps wider so that the panel grows by 80, and spaces the lanes
-by 40 in all.
+40` widens the steps so the panel grows by 80, and adds 40 of spacing between
+lanes in all.
 
-Each marker has a handle at the top of its line. Dragging it sideways moves
-the marker to the nearest whole step and writes that step into its `marker N`
-line. Each lane has a handle at its name: dragging it up or down moves the
-lane past the others. `---` gaps stay where they are.
+Each marker has a handle at the top of its line. Drag it sideways to move the
+marker to the nearest whole step, written into its `marker N` line. Each lane
+has a handle at its name: drag it up or down to move the lane past the others.
+`---` gaps stay where they are.
 
 The visual editor lists each lane with its name, wave and data labels, and
 each marker with its label and step. Lanes move up and down, and `+ lane` adds
-a new one after the last lane.
+one after the last lane.

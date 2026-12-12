@@ -38,21 +38,22 @@ wrong chart.
 | `owner: ana`              | a note after the bar        |
 | `arrows: hide`            | no `after` arrows into it   |
 
-Not every task depends on another. Give it a date and it stands alone. To
-draw an arrow without changing any dates, write a link line: `api -> mobile`,
-or `editor mobile -> ga` for several at once.
+A task with a date stands alone. To draw an arrow without changing any dates,
+write a link line: `api -> mobile`, or `editor mobile -> ga` for several at
+once.
 
-In the visual editor, select the chart to edit it in the sidebar. Tasks are
-listed under their sections. A task's start and end have date pickers. You can
-also set the tasks it waits for (`after`), its length, the flags, progress,
-owner and arrows. The arrow buttons move a task up or down, past a section
-line too. A section can be renamed, recolored or removed, and "+ task" adds a
-task to it or to the end of the chart. The header's `today` option has a date
-picker with a "now" toggle. Edits keep the comments in the body.
+In the visual editor, select the chart to edit it in the sidebar, where tasks
+are listed under their sections. A task's start and end have date pickers. You
+can also set the tasks it waits for (`after`), its length, the flags,
+progress, owner and arrows. The arrow buttons move a task up or down, past a
+section line too. A section can be renamed, recolored or removed, and
+"+ task" adds a task to it or to the end of the chart. The header's `today`
+option has a date picker with a "now" toggle. Edits keep the comments in the
+body.
 
 `--- Section ---` (or `section Name`) starts a group of rows, with a summary
-bar over its tasks when it has two or more. `--- Build [teal] ---` colors the section and every task
-in it that has no color of its own.
+bar over its tasks when it has two or more. `--- Build [teal] ---` colors the
+section and every task in it that has no color of its own.
 
 | header prop | values                                                        |
 | ----------- | ------------------------------------------------------------- |

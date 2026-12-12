@@ -29,7 +29,7 @@ For every other editor:
 
    :::
 
-2. Add the snippet for your editor from below. They all say the same three
+2. Add the snippet for your editor from below. Each sets the same three
    things:
 
    | what           | value                |
@@ -44,7 +44,7 @@ For every other editor:
 
 Without a global install, use `npx -y -p yuhwa yuhwa-lsp --stdio` (or
 `pnpm --package=yuhwa dlx yuhwa-lsp --stdio`) as the command. It starts
-slower, since the package is resolved on every launch.
+slower, as the package is resolved on every launch.
 
 ## VS Code
 
@@ -52,8 +52,8 @@ The extension adds highlighting (also inside ` ```yuhwa ` and ` ```yu `
 blocks in Markdown), brackets, comments and the bundled language server.
 
 Install it from the
-[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode), or from the
-command line:
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode)
+or the command line:
 
 ```sh
 code --install-extension ph1p.yuhwa-vscode
@@ -71,8 +71,7 @@ code --install-extension packages/vscode/yuhwa.vsix
 ```
 
 Use `cursor --install-extension` or `codium --install-extension` for the
-last line. Or open the Extensions view, choose **…** ›
-**Install from VSIX…** and pick the file.
+last line, or choose **…** › **Install from VSIX…** in the Extensions view.
 
 | setting              | what it does                                                           |
 | -------------------- | ---------------------------------------------------------------------- |
@@ -83,8 +82,8 @@ last line. Or open the Extensions view, choose **…** ›
 
 **Format Document** in a Markdown file formats its ` ```yuhwa ` blocks and
 `<!--yuhwa` comments and leaves the rest of the page alone. When another
-extension formats Markdown too, VS Code asks which one to use. Pick
-**Format Document With…** to choose, or set it per language:
+extension formats Markdown too, VS Code asks which to use. Pick
+**Format Document With…**, or set it per language:
 
 ```json
 {
@@ -107,8 +106,8 @@ vim.lsp.config('yuhwa', {
 vim.lsp.enable('yuhwa')
 ```
 
-Neovim colors the file from the server's semantic tokens, so you get
-highlighting without a Tree-sitter grammar. The default 0.11 keymaps work:
+Neovim colors the file from the server's semantic tokens, with no Tree-sitter
+grammar needed. The default 0.11 keymaps work:
 <kbd>K</kbd> hover, `grn` rename, `gra` code actions (quick fixes), `grr`
 references, <kbd>Ctrl-]</kbd> definition. Format with
 `vim.lsp.buf.format()`.
@@ -136,16 +135,14 @@ language-servers = ["yuhwa"]
 ```
 
 Run `hx --health yuhwa` to check that Helix finds the server. Helix does not
-color files from semantic tokens and has no yuhwa grammar, so `.yu`
-files show uncolored. Diagnostics, completion, hover, rename and formatting
-work.
+use semantic tokens and has no yuhwa grammar, so `.yu` files show uncolored.
+Diagnostics, completion, hover, rename and formatting work.
 
 ## Zed
 
 Zed only starts language servers that an extension registers, so settings
 alone are not enough. The repository has a minimal extension in
-`packages/zed`. It is not in the Zed extension registry yet. Install it
-as a dev extension:
+`packages/zed`, not yet in the Zed registry. Install it as a dev extension:
 
 1. Install Rust through [rustup](https://rustup.rs). Zed compiles the
    extension with it.
@@ -177,9 +174,9 @@ Zed reads a quoted string as one token, so it highlights
 card rows. Groups, themes, defs and panels show in the outline panel and the
 breadcrumbs.
 
-The extension also starts the server for Markdown, where it only formats the
-` ```yuhwa ` blocks. Zed formats Markdown with Prettier unless told otherwise,
-so pick the server in your settings:
+The extension also starts the server for Markdown, where it only formats
+` ```yuhwa ` blocks. Zed formats Markdown with Prettier by default, so pick the
+server in your settings. The rest of the page is then left as it is:
 
 ```json
 {
@@ -189,8 +186,6 @@ so pick the server in your settings:
 }
 ```
 
-The rest of the page is then left as it is.
-
 ### Visual editor
 
 Zed has no webviews, so the server offers the [visual editor](./editor) as a
@@ -198,13 +193,12 @@ code action: put the cursor in a `.yu` file, or in a ` ```yuhwa ` block of a
 Markdown page, and pick **Open in yuhwa visual editor** from the code actions
 (<kbd>⌘</kbd> <kbd>.</kbd> or <kbd>Ctrl</kbd> <kbd>.</kbd>). It runs
 [`yuhwa edit`](./cli#edit) for that file or block and opens it in your
-browser; saving there writes the file, and Zed reloads it. Asking again for the
-same file opens the running editor, and closing Zed stops it.
+browser. Saving there writes the file, and Zed reloads it. Asking again for the
+same file opens the running editor; closing Zed stops it.
 
 The action comes from `yuhwa-lsp`, so other editors get it too. It needs the
-`yuhwa` package's CLI next to the server, as an npm install has it. A client
-with its own editor turns it off with
-`initializationOptions: { "openEditor": false }`.
+`yuhwa` CLI next to the server, as an npm install provides. A client with its
+own editor turns it off with `initializationOptions: { "openEditor": false }`.
 
 ## Sublime Text
 
@@ -320,9 +314,8 @@ With [coc.nvim](https://github.com/neoclide/coc.nvim), in `coc-settings.json`
 
 ## Other editors
 
-Any client that can start a server over stdio works the same way: the
-command is `yuhwa-lsp --stdio`, the file extension is `.yu`, the
-language id is `yuhwa`.
+Any client that can start a server over stdio works: the command is
+`yuhwa-lsp --stdio`, the file extension `.yu`, the language id `yuhwa`.
 
 ## Features
 
@@ -344,20 +337,16 @@ language id is `yuhwa`.
 Files are matched by the `.yu` extension. Imports are read from disk
 relative to the importing file; open files win over what is on disk.
 
-Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting and the
-visual editor action: the server formats their diagram blocks and offers no
-other feature for them.
-Clients that do not open Markdown files with the server can send the page
-text with the `yuhwa/formatMarkdown` request (`{ text }`); it returns the
-text edits.
+Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting of their
+diagram blocks and the visual editor action. Clients that do not open Markdown
+files with the server can send the page text with the `yuhwa/formatMarkdown`
+request (`{ text }`), which returns the text edits.
 
-Formatting only changes whitespace. The lines inside a panel or node body
-(`timeline t { … }`, `api [card] { … }`) keep their own indentation, since
-a plugin may read it; the block moves as a whole.
+Formatting only changes whitespace. Lines inside a panel or node body
+(`timeline t { … }`, `api [card] { … }`) keep their own indentation, since a
+plugin may read it; the block moves as a whole.
 
 ### Protocol details
-
-The server works with simple and full clients alike:
 
 - **Transports**: `--stdio` (the default), `--node-ipc`, `--socket=<port>`,
   `--pipe=<name>`.
@@ -375,34 +364,32 @@ The server works with simple and full clients alike:
 
 **`yuhwa-lsp: command not found`.** npm's global folder is not on your
 `PATH`. `npm prefix -g` prints it; the binary is in its `bin` folder. GUI
-editors started from the Dock or a launcher often do not see your shell's
-`PATH` either. Use the absolute path from `which yuhwa-lsp` as the command.
+editors started from the Dock or a launcher often miss your shell's `PATH`
+too. Use the absolute path from `which yuhwa-lsp` as the command.
 
 **No diagnostics, no completion.** The editor has not mapped the file to the
-`yuhwa` language. Check the language shown in the status bar (`:set ft?` in
-Vim and Neovim). The file must end in `.yu`.
+`yuhwa` language. Check the language in the status bar (`:set ft?` in Vim and
+Neovim). The file must end in `.yu`.
 
 **The server starts and stops.** Run `yuhwa-lsp --stdio` in a terminal. It
 should wait silently for input; <kbd>Ctrl-C</kbd> quits. An error there is the
-error your editor sees. Check `node --version` too: 20 or later.
+one your editor sees. Check that `node --version` is 20 or later.
 
 **See the traffic.** VS Code: set `yuhwa.trace.server` to `verbose` and open
 the _yuhwa_ output channel. Neovim: `:checkhealth vim.lsp` shows the attached
 clients and the log file. Helix: `hx --health yuhwa`, then `:log-open`.
 
-**An import is not found.** Imports are read from disk relative to the
-importing file and must end in `.yu`. An open, unsaved file wins over the
-copy on disk.
+**An import is not found.** Imports are read relative to the importing file
+and must end in `.yu`. An open, unsaved file wins over the copy on disk.
 
 **A kit variable or component is unknown.** The server reads the nearest
 [`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram), from the file's folder
-up to the repository root. A kit in a parent folder of the repository is not
-found.
+up to the repository root. A kit above the repository is not found.
 
 ## In the browser
 
-The server also runs in a Web Worker, with a small client for the page. This is
-how the visual editor gets its diagnostics, completion and coloring.
+The server also runs in a Web Worker, with a small client for the page. The
+visual editor gets its diagnostics, completion and coloring this way.
 
 ```ts
 // yuhwa.worker.ts
@@ -442,9 +429,9 @@ const items = await lsp.request('textDocument/completion', {
 
 ## Without a protocol
 
-`YuhwaService` from `yuhwa/lsp` is the language service itself: plain
-methods that take the source text and a position and return LSP-shaped
-results. Use it to build editor features without a connection.
+`YuhwaService` from `yuhwa/lsp` is the language service itself: plain methods
+that take source text and a position and return LSP-shaped results. Use it to
+build editor features without a connection.
 
 ```ts
 import { YuhwaService } from 'yuhwa/lsp';

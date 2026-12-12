@@ -2,8 +2,8 @@
 
 One file can hold more than a flowchart. Sequence diagrams, timelines,
 charts, git histories and the other [diagram types](../diagrams/) are
-**panels**: blocks that sit next to the graph and share its title, theme and
-footer. And a diagram can be split over files with `import`.
+**panels**: blocks next to the graph that share its title, theme and footer.
+A diagram can also be split over files with `import`.
 
 ## Panels
 
@@ -31,13 +31,13 @@ sequence login "Sign in" {
 }
 ```
 
-The body belongs to the panel plugin: graph syntax does not apply inside it.
-The block ends at a line that is only `}`.
+Graph syntax does not apply inside a panel. The block ends at a line that is
+only `}`.
 
 ### Arranging
 
-`panels` sets how the graph and the panels line up. The graph comes first.
-`panel-gap` sets the space between them (default 48).
+`panels` sets how the graph and panels line up, graph first. `panel-gap` sets
+the space between them (default 48).
 
 | setting          | result                                            |
 | ---------------- | ------------------------------------------------- |
@@ -46,7 +46,7 @@ The block ends at a line that is only `}`.
 | `panels: grid`   | a near-square grid                                |
 | `panels: wrap`   | graph on top, panels in rows as wide as the graph |
 
-A file without nodes is fine. It is then just its panels:
+A file may have no nodes, only panels:
 
 ```yuhwa
 panels: grid
@@ -87,8 +87,8 @@ chart users "Users" {
 
 ### Connecting panels
 
-An edge may name a panel id instead of a node. It runs from or to the
-panel's border, like an edge between nodes:
+An edge may name a panel id instead of a node. It runs from or to the panel's
+border:
 
 ```yuhwa
 api "API" [#3b82f6]
@@ -109,8 +109,8 @@ plan -> sales: drives
 sales --> api: reports
 ```
 
-Panels are placed after the graph, so these edges do not move them. Set
-`exit` and `enter` on an edge to pick the sides it leaves and enters by.
+Panels are placed after the graph, so these edges do not move them. Set `exit`
+and `enter` on an edge to pick its sides.
 
 ### Panel style
 
@@ -157,12 +157,13 @@ chart draft "Draft numbers" {
 }
 ```
 
-A panel sits on the page with no box. `frame: true` draws the default box;
-`color`, `background`, `stroke`, `shadow` or a panel `theme` draw it too,
-styled. `frame: false` drops it again.
+A panel has no box by default. `frame: true` draws the default box. `color`,
+`background`, `stroke`, `shadow` or a panel `theme` draw a styled one.
+`frame: false` drops it again.
+
 Parts take a color too: a timeline event (`Q2 [#10b981]: Launch`), a chart item
 (`"Search" [teal]: 48`), a sequence participant, message or note, and a git
-branch or commit (`[pink]`). Any color may be a color name, `#hex`, `rgb()`, `hsl()` or a CSS name.
+branch or commit (`[pink]`). A color is a name, `#hex`, `rgb()` or `hsl()`.
 On timeline, chart, gantt and quadrant lines the bracket may also end the
 line: `Q2: Launch [#10b981]`, `"Search": 48 [#14b8a6]`. A bracket at the end of
 free text counts only when it is a color, so `Q2: Launch [beta]` keeps its
@@ -172,14 +173,14 @@ color picker.
 
 ### Panel kinds
 
-See the [diagram catalog](../diagrams/) for the keyword, syntax, props and
-examples for each built-in panel.
+The [diagram catalog](../diagrams/) lists the keyword, syntax, props and
+examples of each built-in panel.
 
 ## Imports
 
-`import` pulls another file into this one: its classes, nodes, groups, edges,
-and panels. Settings such as `theme:` stay in their own file unless the file
-exports them, see [settings across files](#settings-across-files).
+`import` pulls in another file's classes, nodes, groups, edges and panels.
+Settings such as `theme:` stay in their own file unless it exports them, see
+[settings across files](#settings-across-files).
 
 ```yuhwa no-render
 // shared/services.yu
@@ -204,13 +205,13 @@ api -> db: SQL
 
 - The importing file wins: its settings, class props and node props override
   the imported ones.
-- Paths are relative to the importing file. Imports may import other files.
-  A file imported twice is merged once; a cycle is an error.
+- Paths are relative to the importing file. Imports may nest. A file imported
+  twice is merged once; a cycle is an error.
 - An imported file's `layout { }` block is ignored; its `rank` lines are kept.
 - Errors inside an imported file are reported on the `import` line, with the
   file and line.
 
-Where the files come from depends on where you render:
+Files come from different places depending on where you render:
 
 | where                        | how                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------- |
@@ -222,8 +223,8 @@ Where the files come from depends on where you render:
 
 ### Exports and selective imports
 
-A file can say what it offers with `export`. Without any `export` line,
-everything is importable.
+`export` lists what a file offers. Without any `export` line, everything is
+importable.
 
 ```yuhwa no-render
 // shared/styles.yu
@@ -246,7 +247,7 @@ group orders "Orders" {
 payments "Payments" .svc
 ```
 
-For a large deck, keep one kit file with the shared look and building blocks:
+For a large deck, keep the shared look and building blocks in one kit file:
 
 ```yuhwa no-render
 // kit.yu
@@ -280,8 +281,8 @@ import .svc as .service from "./shared/styles.yu"
 
 - Classes carry their leading dot: `.svc`. Variables carry their `$`:
   `$brand`. Panels are picked by id, components by name.
-- A component brings the classes its body names and can still call the
-  components of its own file.
+- A component brings the classes its body names and can call the components
+  of its own file.
 - Picking a group brings its members. An edge comes along when both of its
   ends are picked. Classes come along when something picked uses them.
 - `as` renames a node, group, panel, class, variable or component. Edges
@@ -292,10 +293,9 @@ import .svc as .service from "./shared/styles.yu"
 
 ### Settings across files
 
-Settings (`theme`, `direction`, `title`, `curve`, ...) belong to the file
-that writes them. Importing a file takes its nodes and classes, never its
-`title:` or `theme:`. So every file can have its own theme, and it shows when
-that file is rendered on its own.
+Settings (`theme`, `direction`, `title`, `curve`, ...) belong to the file that
+writes them. Importing takes a file's nodes and classes, never its `title:` or
+`theme:`, so every file keeps its own theme.
 
 To share a setting, export it:
 
@@ -335,7 +335,7 @@ theme: paper                   // its own setting wins over the import
 ### Mixing kinds
 
 Imports and panels combine. Keep the architecture in one file, then build a
-release page from it: the graph, the branch history and the numbers.
+release page from it with the graph, branch history and numbers.
 
 ```yuhwa no-render
 // release.yu

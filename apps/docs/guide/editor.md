@@ -8,26 +8,26 @@ The editor shows the source and the diagram side by side. Changes in either
 one update the other.
 
 - **Online:** [open the editor](/editor/){target="_blank" rel="noopener"}. Diagrams are kept
-  in local storage. **Share** copies a link with the source in the URL, and
-  with every file when there are several.
+  in local storage. **Share** copies a link with the source (every file, when
+  there are several) in the URL.
 - **Local files:** `yuhwa edit diagram.yu` starts a local server, opens the
   editor and saves back into the file. `yuhwa edit README.md --block 1` edits
   the second diagram in a Markdown file.
-- **VS Code:** With the [Yuhwa extension](./lsp#vs-code) installed, right-click a
+- **VS Code:** With the [Yuhwa extension](./lsp#vs-code), right-click a
   `.yu` or `.yuhwa` file and choose **Open With… → Yuhwa Visual Editor**. Edits
-  apply to the open VS Code document, so the normal save command writes them to disk.
+  apply to the open document, so the normal save writes them to disk.
 
 Every diagram on this site has an **Open in editor** link in its corner.
 
-Use **Source** and **Inspector** above the canvas to fold either sidebar.
-On narrow screens, the canvas opens by itself and you can show one pane at a time.
+**Source** and **Inspector** above the canvas fold either sidebar. On narrow
+screens the canvas opens first and you show one pane at a time.
 
 ## Example project
 
 **Release readiness** pairs a diagram of the checks that gate a rollout with
-a workboard that tracks who is running those checks. Open the
-[browser editor](/editor/) and choose **New → Release readiness**. The
-template opens two tabs and prompts before replacing an existing project.
+a workboard that tracks who runs them. In the [browser editor](/editor/),
+choose **New → Release readiness**. The template opens two tabs and asks
+before replacing an existing project.
 
 - <a :href="withBase('/examples/release-readiness/main.yu')" download><strong>main.yu</strong></a> defines the
   release flow and imports the workboard.
@@ -42,27 +42,25 @@ import "../public/examples/release-readiness/main.yu"
 
 1. **Let auto-layout place the flow.** Start on the **main.yu** tab. Switch on
    **Auto-align** to put automatically placed boxes on the grid. Settle the
-   flow direction and connections before dragging individual nodes.
+   flow direction and connections before dragging nodes.
 2. **Group related checks.** Click **Smoke test**, then
    <kbd>Shift</kbd>-click **Rollback drill**. Click **Group** in the
    inspector and name it **Verification**. Both edges to the go/no-go
    decision stay connected.
 3. **Make final adjustments.** With **Snap** on, drag one check and use
    the guides to align it with the other. The dashed outline marks where
-   the drag started. Bring the box back to that outline before releasing
-   if you want to keep its starting position. The canvas grows as you
-   drag beyond its bounds. The first node drag pins the flow in the
-   `layout` block. Use **Reset layout** if you want it laid out again
-   automatically.
+   the drag started; drop the box back on it to keep its position. The canvas
+   grows as you drag past its bounds. The first node drag pins the flow in the
+   `layout` block. **Reset layout** lays it out automatically again.
 4. **Update the workboard and share.** In **workboard.yu**, select the board
    and use **Parts** to move **Run staging smoke tests** to **Done**.
-   Return to **main.yu** to see the updated board below the flow.
-   **Share** includes both files in the link.
+   **main.yu** now shows the updated board below the flow. **Share** includes
+   both files in the link.
 
-To work locally, download both files into the same folder and run
+To work locally, download both files into one folder and run
 `yuhwa edit main.yu` there. After saving, run `yuhwa check main.yu` to
-validate the project or `yuhwa render main.yu -o release-readiness.svg`
-to export the combined diagram.
+validate or `yuhwa render main.yu -o release-readiness.svg` to export the
+combined diagram.
 
 ## Files
 
@@ -71,10 +69,9 @@ The tabs above the source are files. One diagram can be split over them with
 
 - **+** adds a file. Double-click a tab to rename it. Imports in the other
   files follow the new name.
-- **×** on a tab deletes the file. The last file can not be deleted.
+- **×** on a tab deletes the file. The last file cannot be deleted.
 - Each file keeps its own undo history.
-- The canvas always shows the current tab, with its imports resolved from the
-  other tabs.
+- The canvas shows the current tab, with imports resolved from the other tabs.
 - Each tab renders with its own settings. A `theme:` in one file does not
   change the others; `export theme: ...` in a shared file does, for every file
   that imports it. The toolbar's theme picker edits the current file.
@@ -95,23 +92,23 @@ web "Web" .svc -> api
 
 ### The kit
 
-**Kit** in the toolbar opens `yuhwa.kit.yu`, and starts one when there is
-none. What it defines, themes, classes, variables, components and settings,
-applies to every tab in its folder and below, with no `import`; see
+**Kit** in the toolbar opens `yuhwa.kit.yu`, or starts one. Its themes,
+classes, variables, components and settings apply to every tab in its folder
+and below, with no `import`; see
 [One kit for every diagram](./themes#one-kit-for-every-diagram).
 
 **Customize…** at the end of the theme menu copies the current theme into the
 kit as a `theme` block with every key, built-in themes included. Change a key
-there and every diagram that uses the theme follows. `yuhwa edit` opens the
+there and every diagram using the theme follows. `yuhwa edit` opens the
 kit nearest to the file as a tab and saves it back.
 
 ## Insert
 
 The **Add** menu inserts a ready block with a free id: sequence, timeline,
 charts, git history, a node, a group, a class or a card. Panel kinds from your
-own [plugins](./plugins#panel-kinds) are listed too. Under **Import a file**
-it adds an `import` line for each other tab. The new block is selected, so
-typing replaces it.
+own [plugins](./plugins#panel-kinds) are listed too. **Import a file** adds an
+`import` line for each other tab. The new block is selected, so typing
+replaces it.
 
 Blocks go in before the `layout { }` block, imports at the top.
 
@@ -124,11 +121,10 @@ Blocks go in before the `layout { }` block, imports at the top.
   neighbour in the same group. **connect to** draws an edge to any other box.
 - Select a group and press **+ Node inside** to add a box to it.
 - **Delete** in the sidebar title, or <kbd>Delete</kbd> / <kbd>Backspace</kbd>,
-  removes the selection from the source. A box goes with its props, its body
-  and the lines of its edges. A group is unwrapped: its members stay. A
-  panel goes with its whole block. The editor refuses when the element shares
-  a line it can't be cut from, such as a chain `a -> b -> c`; edit the source
-  then.
+  removes the selection from the source. A box goes with its props, body and
+  edge lines. A group is unwrapped: its members stay. A panel goes with its
+  whole block. The editor refuses when the element shares a line it cannot be
+  cut from, such as a chain `a -> b -> c`; edit the source then.
 
 ## Import
 
@@ -146,17 +142,17 @@ anywhere on the editor. It reads:
 - TypeScript files, as a class diagram. Several files make one diagram.
 
 These are the importers of [`yuhwa from`](./real-data#in-the-editor). With
-**as a new file** checked, the result opens in a new tab. Otherwise it
-replaces the current file. The status bar names what was read and counts
-the warnings.
+**as a new file** checked, the result opens in a new tab; otherwise it
+replaces the current file. The status bar names what was read and counts the
+warnings.
 
 ## Moving things
 
 - **Drag a box, a group or a panel** to move it. With **Snap** on, moves
   snap to the 12-unit grid. Boxes and panels also snap to nearby edges
-  and centres, with guides showing their alignment. Hold <kbd>Alt</kbd>
-  to move freely. Arrow keys nudge a node or panel by one unit, or one
-  grid step with <kbd>Shift</kbd>.
+  and centres, with alignment guides. Hold <kbd>Alt</kbd> to move freely.
+  Arrow keys nudge a node or panel by one unit, or one grid step with
+  <kbd>Shift</kbd>.
 - **Shift-click nodes** to select several of them, then click **Group**
   in the inspector to put them in a source group.
 - **Drag the corner handle** of a selected box to resize it. A selected
@@ -168,13 +164,15 @@ the warnings.
 - **Drag an edge end** to another side of its box to change the port.
 - **Drag an edge label** to move it. **Reset route** in the sidebar puts it
   back.
-- **Select a panel** to see its handles, when its kind has any. A
+- **Select a panel** to see its handles, if its kind has any. A
   [git history](../diagrams/git#adjusting-the-layout) has one per lane, commit and
   branch line, a [sequence](../diagrams/sequence) one per participant and row, a
   timeline one per event and a chart one to resize it. Drag a handle to move
-  that part. Dragging a quadrant point edits its coordinates on the existing point line; Undo restores the previous values. Double-click a layout handle to reset its offset. The sidebar sets panel options
-  such as `direction`, `numbered` or `type`, plus `color` and `frame`, and
-  **Reset layout** there clears every nudge of that panel.
+  that part. Dragging a quadrant point edits its coordinates on the existing
+  point line; Undo restores them. Double-click a layout handle to reset its
+  offset. The sidebar sets panel options such as `direction`, `numbered` or
+  `type`, plus `color` and `frame`, and **Reset layout** there clears every
+  nudge of that panel.
 
 ## Editing text
 
@@ -199,10 +197,10 @@ arrow heads, sides and size. Nodes, edges, groups and panels share the same
 text fields: text color, font size, font weight and italic. They write the
 [text props](./syntax.md#text); for a panel, font size scales all its text.
 To style only part of a label, write a style span such as
-`{red, size: 18 | part}` in the label field. Every color has a picker: the palette dots, a
-striped dot for the default and a rainbow dot for any custom color, written
-as `#hex`. Fill, stroke and text colors also take typed values such as
-`blue-600` or `tomato`.
+`{red, size: 18 | part}` in the label field. Every color has a picker: the
+palette dots, a striped dot for the default and a rainbow dot for any custom
+color, written as `#hex`. Fill, stroke and text colors also take typed values
+such as `blue-600` or `tomato`.
 
 Select a panel to edit its title, options, size, color and frame. Hover or
 focus the **ⓘ** next to an option to read what it does. Click a section title
@@ -244,8 +242,8 @@ layout {
 ```
 
 The rest of the file stays as you wrote it. Delete the block, or press
-**Reset layout**, to go back to auto-layout. The
-[layout block reference](./syntax#the-layout-block) lists every option.
+**Reset layout**, to return to auto-layout. See the
+[layout block reference](./syntax#the-layout-block) for every option.
 
 ## Known limitations
 
@@ -255,6 +253,6 @@ The rest of the file stays as you wrote it. Delete the block, or press
   line, because they share one prop list.
 - Nodes made by a [component](./syntax#components) call or a variable come
   from one line. Styling one in the sidebar adds an `id [props]` line below
-  instead of editing the component.
+  and leaves the component alone.
 - The first drag pins every node, so the rest of the layout cannot shift.
   Press **Reset layout** to release them all.

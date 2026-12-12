@@ -1,8 +1,8 @@
 # Docs sites and frameworks
 
 Write diagrams as ` ```yuhwa ` fenced blocks in your Markdown. A build-time
-plugin turns each block into an SVG figure. Readers download no JavaScript, and
-a broken diagram fails the build instead of shipping.
+plugin turns each into an SVG figure. Readers download no JavaScript, and a
+broken diagram fails the build.
 
 | site generator                                                       | setup                                    |
 | -------------------------------------------------------------------- | ---------------------------------------- |
@@ -46,23 +46,23 @@ Each ` ```yuhwa ` block becomes:
 ```
 
 - **Light and dark.** Every diagram renders twice: with `paper` for light mode
-  and `midnight` for dark mode. `yuhwa/style.css` shows the one that
-  matches the site's color toggle. A block that sets `theme:` renders once.
+  and `midnight` for dark mode. `yuhwa/style.css` shows the one that matches
+  the site's color toggle. A block that sets `theme:` renders once.
 - **Images, not inline SVG.** Vue-based sites strip the `<style>` inside an
   SVG, MDX rejects raw HTML, and diagram text would clutter the search index.
   The `title:` setting becomes the `alt` text.
-- **Imports.** `import "./shared.yu"` resolves against the Markdown file,
-  so pages can share classes and nodes.
+- **Imports.** `import "./shared.yu"` resolves against the Markdown file, so
+  pages can share classes and nodes.
 - **Errors fail the build** with the file, line and message. Set
   `strict: false` to show them under the diagram instead.
 - **Opt out per block.** ` ```yuhwa no-render ` stays a highlighted code
-  block. Use it for syntax examples and fragments.
+  block, for syntax examples and fragments.
 
 ### Options
 
-All integrations take the same options. They are the options of
-[`render`](../api#render) plus the ones for the page, so the
-[Vite plugin](#vite), [`processMarkdown`](../api#markdown) and the browser's
+All integrations take the same options: those of [`render`](../api#render)
+plus the ones for the page. The [Vite plugin](#vite),
+[`processMarkdown`](../api#markdown) and the browser's
 [`mount`](../api#browser) take them too:
 
 | option                | default           | effect                                                                                                                                                                |
@@ -85,8 +85,8 @@ All integrations take the same options. They are the options of
 | `resolve`             | the disk          | reads `file=` and `import` targets: `(path) => string \| undefined`                                                                                                   |
 | `snapGrid`, `measure` |                   | passed to [`render`](../api#render)                                                                                                                                   |
 
-`themes`, `vars`, `settings` and `classes` are a kit written in JavaScript.
-They need no `.yu` file and no global lines in the diagrams:
+`themes`, `vars`, `settings` and `classes` are a kit written in JavaScript,
+with no `.yu` file and no global lines in the diagrams:
 
 ```ts
 remarkYuhwa({
@@ -122,8 +122,8 @@ Numbers and booleans become text, as in a `.yu` file. With a kit as well,
 these win over the kit, and a diagram's own definitions win over both.
 
 `style.css` switches to dark mode under `.dark`, `[data-theme="dark"]`,
-`[data-mode="dark"]` or `.theme-dark` on any ancestor. That covers the toggles
-of every generator on this page. On a page without a toggle it follows the OS.
+`[data-mode="dark"]` or `.theme-dark` on any ancestor, which covers the toggles
+of every generator here. Without a toggle it follows the OS.
 
 ### Output
 
@@ -153,13 +153,12 @@ remarkYuhwa({
   it stays sharp on high-density screens. `png.fonts` takes ttf, otf and ttc
   files or folders, relative to where the build runs. Set
   `png.systemFonts: false` for the same image on every machine. Builds with
-  many diagrams also run faster that way, since resvg then reads only
-  `png.fonts`, not every font installed.
+  many diagrams also run faster, since resvg then reads only `png.fonts`, not
+  every installed font.
 - **canvas** keeps the SVG `<img>` in the page, so the diagram shows without
-  JavaScript. `yuhwa/canvas` draws each one into a canvas, with the page's
-  web fonts embedded, and swaps it in as it comes near the viewport. Astro
-  and VuePress load the script for you. Elsewhere, import it once in the
-  site's client code:
+  JavaScript. `yuhwa/canvas` draws each one into a canvas, with the page's web
+  fonts embedded, and swaps it in as it nears the viewport. Astro and VuePress
+  load the script for you. Elsewhere, import it once in the site's client code:
 
   ```ts
   import 'yuhwa/canvas';
@@ -217,10 +216,10 @@ changes:
 
 ### Zoom and pan
 
-Large diagrams get small on a docs page. A `zoom` flag on a block turns it
-into a viewer: drag to pan, pinch or Ctrl/⌘ + scroll to zoom, double-click to
-zoom in, and buttons for zoom and full screen. The keys `+`, `-`, `0` and the
-arrows work once it has focus. A plain scroll still scrolls the page.
+A `zoom` flag on a block turns it into a viewer: drag to pan, pinch or
+Ctrl/⌘ + scroll to zoom, double-click to zoom in, and buttons for zoom and full
+screen. The keys `+`, `-`, `0` and the arrows work once it has focus. A plain
+scroll still scrolls the page.
 
 ````md
 ```yuhwa zoom
@@ -328,8 +327,8 @@ The plugin also loads `style.css`.
 ## Slidev
 
 [Slidev](https://sli.dev) decks render ` ```yuhwa ` blocks with a codeblock
-transformer. It runs before Slidev's own code blocks, so a yuhwa fence becomes
-a diagram instead of highlighted code. Two files in the deck folder set it up:
+transformer that runs before Slidev's own, so a yuhwa fence becomes a diagram
+instead of highlighted code. Two files in the deck folder set it up:
 
 ```ts
 // setup/transformers.ts
@@ -373,7 +372,7 @@ web -> api -> db
 Each diagram is drawn twice, in a light and a dark theme (`paper` and
 `midnight` by default), as two `<img>` elements. `yuhwa/style.css` shows the
 one that matches Slidev's dark mode toggle (`html.dark`) and keeps the image
-inside the slide's width. Without it, both images show.
+inside the slide's width. Without it, both show.
 
 You can skip the stylesheet when there is only one image:
 
@@ -383,8 +382,8 @@ You can skip the stylesheet when there is only one image:
 
 ### Slidev options
 
-`yuhwaCodeblock()` takes the [options](#options) every integration takes.
-The ones that matter most in a deck:
+`yuhwaCodeblock()` takes the [options](#options) every integration takes. The
+main ones in a deck:
 
 | option      | default           | effect                                                                                                    |
 | ----------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
@@ -401,8 +400,7 @@ The ones that matter most in a deck:
 | `zoom`      | `false`           | `true` makes every diagram a pan and zoom viewer; import `yuhwa/zoom` in `styles/index.ts`                |
 | `languages` | `['yuhwa', 'yu']` | fence languages to render                                                                                 |
 
-Themes, settings, classes and variables, all from JavaScript, with no kit
-file:
+Themes, settings, classes and variables from JavaScript, with no kit file:
 
 ```ts
 // setup/transformers.ts
@@ -442,9 +440,9 @@ export default defineTransformersSetup(() => ({
 }));
 ```
 
-`deck` is then the default theme, and any block can still pick one with
-`theme:`. Themes in a [kit](./themes#one-kit-for-every-diagram) file work
-too, and can be shared with the CLI and the editor.
+`deck` is then the default theme, and any block can still pick another with
+`theme:`. Themes in a [kit](./themes#one-kit-for-every-diagram) file work too,
+and can be shared with the CLI and the editor.
 
 ### Files and live reload
 
@@ -591,8 +589,8 @@ markdown-it in Node scripts. For Slidev, use [`yuhwa/slidev`](#slidev).
 ## ironmark
 
 [ironmark](https://github.com/ph1p/ironmark) compiles `.md` and `.mdx` files
-to components. Put the yuhwa plugin before ironmark's plugin. Both are `pre`
-plugins, so they run in the order you list them:
+to components. Both plugins are `pre` plugins and run in the order listed, so
+put yuhwa first:
 
 ```ts
 // vite.config.ts
@@ -614,9 +612,8 @@ import { renderFences } from 'yuhwa/ironmark';
 const html = ironmark.parse(renderFences(markdown, {}, 'docs/page.md')).html();
 ```
 
-The third argument is the file path. yuhwa resolves imports relative to it
-and uses it in error messages. In `.mdx` files, the figure uses `className`
-instead of `class`.
+The third argument is the file path, used to resolve imports and in error
+messages. In `.mdx` files, the figure uses `className` instead of `class`.
 
 ## Vite apps
 
@@ -702,8 +699,7 @@ base layout:
 ## Jekyll and plain HTML
 
 Markdown renderers turn ` ```yuhwa ` into `<pre><code class="language-yuhwa">`
-(and ` ```yu ` into `language-yu`).
-The script tag renders those in place:
+(and ` ```yu ` into `language-yu`). The script tag renders those in place:
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/yuhwa/dist/yuhwa.iife.js"></script>

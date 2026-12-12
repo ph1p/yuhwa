@@ -96,11 +96,11 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 Panel bodies hold one statement per line. A line's `[props]` go before its
 colon or at its end: `EU [#10b981]: 46` and `EU: 46 [#10b981]` are the same.
 Where the end is free text (timeline titles, quadrant labels), a bracket
-at the end counts only when it is a color, so `2025: Launch [beta]` keeps
-its text. Sequence messages take their props at the end only:
-`a -> b: hi [red]`.
+counts only when it is a color, so `2025: Launch [beta]` keeps its text.
+Sequence messages take props at the end only: `a -> b: hi [red]`.
+
 Every kind has its own page under [Diagram types](../diagrams/).
-`panels: row|column|grid|wrap` arranges them next to the graph. See
+`panels: row|column|grid|wrap` arranges them next to the graph, see
 [Combining diagrams](./panels).
 
 ## Common mistakes
@@ -119,5 +119,4 @@ Every kind has its own page under [Diagram types](../diagrams/).
 | `core -> db` (group)          | `api -> db`                 | edges connect nodes, not groups           |
 | `a -> x: [opacity: 0]`        | `x [right-of: a]`           | placement needs no invisible edge         |
 
-Every one of these gets a diagnostic that names the fix. Run
-`yuhwa check file.yu` and fix everything it reports.
+Each of these gets a diagnostic that names the fix. Run `yuhwa check file.yu`.

@@ -25,16 +25,16 @@ files app "my-app" {
 
 Indentation is the tree, and there may be several top-level entries. `- `
 bullets are optional, and so are the `├──`, `│` and `|--` prefixes the `tree`
-command prints, so its output pastes as is (the `N directories, M files`
-line is skipped). An entry is a folder when it has children, ends in `/` or
-says `[folder]`, and a `...` entry stands for "more files". Files get an icon
-and a color from their name: code, tests, scripts, documents, images, fonts,
-media, config, lockfiles, packages, git files and databases. Folders such as
-`node_modules/`, `dist/` and `.git/` get a grey one.
+command prints, so its output pastes as is (the `N directories, M files` line
+is skipped). An entry is a folder when it has children, ends in `/` or says
+`[folder]`. A `...` entry stands for "more files". Files get an icon and a
+color from their name: code, tests, scripts, documents, images, fonts, media,
+config, lockfiles, packages, git files and databases. Folders such as
+`node_modules/`, `dist/` and `.git/` get a grey icon.
 
 `name: note` adds a note. Quote a name that holds `: ` or ends in brackets,
-like `"a: b.txt"`. The props go at the end of the line, after a space, so a
-folder named `[id]` stays a name:
+like `"a: b.txt"`. Props go at the end of the line, after a space, so a folder
+named `[id]` stays a name:
 
 | entry prop                                           | result                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------- |
@@ -55,9 +55,9 @@ The icon names are `folder`, `folder-open`, `file`, `code`, `doc`, `image`,
 
 ### Rules
 
-`match <glob> [props]` gives every entry the glob matches the same props, so
-a tree can say once that tests are faded or that a folder starts closed. A
-rule may go anywhere in the body; the entry's own props win over a rule's.
+`match <glob> [props]` gives every entry the glob matches the same props, for
+example to fade all tests or start a folder closed. A rule may go anywhere in
+the body; an entry's own props win over a rule's.
 
 | glob          | matches                                          |
 | ------------- | ------------------------------------------------ |
@@ -89,12 +89,12 @@ A rule that matches nothing gets a warning.
 | `highlight-color`, `badge-color`                      | the default `highlight` band and badge pill                                                                                        |
 | `strike-width: 2`, `strike-color: red`                | the line through `deleted` entries                                                                                                 |
 
-The panel props work as on every panel: `radius`, `shadow`, `border`,
-`background` and `frame: true` draw and style the frame, which a panel
-does not have until one of them asks for it. `edge-color` and
-`edge-width` draw the guide lines (`line-color` wins over `edge-color`), and
-`radius` also rounds the `highlight` band. `width` makes the frame at least
-that wide; the notes, sizes and marks then line up at its right edge.
+The usual panel props work: `radius`, `shadow`, `border`, `background` and
+`frame: true` draw and style the frame, which a panel only has once one of
+them asks for it. `edge-color` and `edge-width` draw the guide lines
+(`line-color` wins over `edge-color`), and `radius` also rounds the
+`highlight` band. `width` makes the frame at least that wide; notes, sizes and
+marks then line up at its right edge.
 
 ## Examples
 

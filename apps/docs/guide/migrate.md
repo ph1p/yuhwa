@@ -10,9 +10,9 @@ Yuhwa 2.0 makes the syntax regular:
   name, a node's after the node, an edge's after its label.
 
 There is no compatibility mode, so every 1.x file needs one pass. Most old
-forms give an error or a warning, and many of the messages name the 2.0 form.
-The tables below list every change. The [syntax](./syntax) page describes
-the result.
+forms give an error or a warning, and many messages name the 2.0 form. The
+tables below list every change. The [syntax](./syntax) page describes the
+result.
 
 ## How to migrate
 
@@ -23,8 +23,8 @@ the result.
    ```
 
 2. Fix each reported line, using the tables below.
-3. Search for the old forms that give no diagnostic, because they still read
-   as text and render differently:
+3. Search for old forms that give no diagnostic, because they still read as
+   text and render differently:
    - `*text*`, which is now italic instead of muted;
    - spans in the old form, `{red: text}` and `{size: 18 | x}`;
    - chips written `[[chip]]`;
@@ -73,7 +73,7 @@ The [language server](./lsp) shows the same messages in your editor.
 | `[[chip]]`, `[[green: chip]]`  | `{chip \| x}`, `{chip, #10b981 \| x}`    | `[ ]` is props; spans do inline styles |
 | `*muted*`                      | `*italic*`; muted is `{muted \| x}`      | what Markdown means                    |
 
-None of these give a diagnostic. Search your files for them.
+None of these give a diagnostic.
 
 ## Edges and arrows
 

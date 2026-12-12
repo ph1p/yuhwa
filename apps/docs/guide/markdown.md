@@ -1,8 +1,8 @@
 # Markdown and GitHub
 
 GitHub, GitLab and most Markdown hosts do not run diagram plugins. `yuhwa md`
-renders the diagrams ahead of time and commits plain SVG files next to your
-Markdown, so they show up everywhere.
+renders the diagrams ahead of time into plain SVG files next to your Markdown,
+so they show up everywhere.
 
 ## Workflow
 
@@ -30,9 +30,9 @@ pnpm dlx yuhwa md README.md docs/*.md
 
 :::
 
-The block becomes an HTML comment, which is invisible on GitHub and in most
-renderers. A picture of the light and the dark image follows it, so the
-diagram matches the reader's color scheme:
+The block becomes an HTML comment, invisible on GitHub and in most renderers.
+A `<picture>` of the light and dark image follows it, so the diagram matches
+the reader's color scheme:
 
 ```md
 <!--yuhwa readme-1
@@ -44,8 +44,8 @@ a "Client" -> b "Server": HTTPS
 
 With `--no-dark` it is a plain image reference, `![readme-1](diagrams/readme-1.svg)`.
 
-To change the diagram, edit the source inside the comment and run `yuhwa md`
-again. Only the SVG and the image line change.
+To change the diagram, edit the comment and run `yuhwa md` again. Only the SVG
+and the image line change.
 
 ## Options
 
@@ -56,12 +56,10 @@ again. Only the SVG and the image line change.
 | `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                                                                                                                                           |
 | `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram                                                                                                                               |
 
-Name a block with `<!--yuhwa my-name` to get a stable file name. `<!--yu my-name`
-works too.
+Name a block with `<!--yuhwa my-name` (or `<!--yu my-name`) for a stable file name.
 
-A block can `import "./shared.yu"`. The path is relative to the Markdown
-file, so several documents can share one set of classes and nodes. See
-[Imports](./panels#imports).
+A block can `import "./shared.yu"`, relative to the Markdown file, so several
+documents can share classes and nodes. See [Imports](./panels#imports).
 
 ## Keep it in sync
 
@@ -83,10 +81,10 @@ git diff --exit-code   # fails when someone forgot to re-render
 
 ## Edit visually
 
-`yuhwa edit README.md --block 0` opens the first diagram of the file in the
+`yuhwa edit README.md --block 0` opens the first diagram in the
 [editor](./editor). Saving writes the source back into the comment.
 
 ## Sites that run plugins
 
-Static site generators can render fences at build time instead, with no
-generated files to commit. See [Docs sites and frameworks](./integrations).
+Static site generators can render fences at build time, with no generated
+files to commit. See [Docs sites and frameworks](./integrations).

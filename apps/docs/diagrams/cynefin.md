@@ -1,9 +1,9 @@
 # Cynefin
 
-The Cynefin framework sorts problems by how cause and effect relate. Each of
+The Cynefin framework sorts problems by how cause and effect relate; each of
 its five domains asks for a different way of acting. A `cynefin` panel draws
-the four outer domains with their curved boundaries, puts Confusion in the
-centre and places your items in their domains.
+the four outer domains with curved boundaries, Confusion in the centre, and
+your items in their domains.
 
 ```yuhwa
 cynefin ops "Incident response" {
@@ -116,9 +116,7 @@ cynefin backlog "Backlog triage" {
 
 ## Editing
 
-The `size` handle at the bottom-right corner resizes the diagram.
-
-The visual editor lists the five domains, then the items, in the sidebar:
+The `size` handle at the bottom-right corner resizes the diagram. The visual editor lists the five domains, then the items, in the sidebar:
 
 - a domain: its description and color. `+ item` adds an item under it,
   written like the items already there;

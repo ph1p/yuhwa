@@ -1,8 +1,8 @@
 # Wardley map
 
 A Wardley map lays out the value chain behind a user need. Height shows how
-visible a component is to the user. The left-to-right position shows how far
-it has evolved, from genesis to commodity.
+visible a component is to the user; left to right shows how far it has
+evolved, from genesis to commodity.
 
 ```yuhwa
 wardley tea "Tea shop" {
@@ -29,10 +29,10 @@ wardley tea "Tea shop" {
 }
 ```
 
-The body follows the model of [Online Wardley Maps](https://onlinewardleymaps.com)
-and Mermaid `wardley-beta`. Every place is `at visibility evolution`, with
-both values from 0 to 1. A visibility of 1 is at the top, where the user
-sees it. An evolution of 1 is on the right, at commodity.
+The body follows [Online Wardley Maps](https://onlinewardleymaps.com) and
+Mermaid `wardley-beta`. Every place is `at visibility evolution`, with both
+values from 0 to 1. A visibility of 1 is at the top, where the user sees it.
+An evolution of 1 is on the right, at commodity.
 
 ## Syntax
 
@@ -69,7 +69,7 @@ The default stages are Genesis, Custom built, Product (+rental) and Commodity
 
 ## Options
 
-Header props change how the map looks:
+Header props style the map:
 
 | prop         | values           | does                                             |
 | ------------ | ---------------- | ------------------------------------------------ |
@@ -97,8 +97,8 @@ wardley ops "Platform" {
 ## Editing
 
 A map has one handle per component and one `size` handle at its bottom-right
-corner. Dragging a component writes its new coordinates into the body, and so
-does dragging a note, an accelerator or deaccelerator, or the ghost an `evolve`
+corner. Dragging a component writes its new coordinates into the body, as does
+dragging a note, an accelerator or deaccelerator, or the ghost an `evolve`
 points at. `tea size by 80 40` makes the map 80 wider and 40 taller.
 
 The visual editor lists every part of the map in the sidebar:

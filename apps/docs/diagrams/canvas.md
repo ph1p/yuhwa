@@ -1,8 +1,8 @@
 # Canvas
 
-A `canvas` panel draws a one-page planning grid: a business model canvas, a
-lean canvas or a SWOT analysis. Each block of the grid holds your items as
-notes. A block you leave out is still drawn, empty, with its guiding question.
+A `canvas` panel draws a one-page planning grid: a business model canvas, lean
+canvas or SWOT analysis. Each block holds your items as notes. A block you
+leave out is still drawn, empty, with its guiding question.
 
 ```yuhwa
 canvas bmc "Coffee subscription" {
@@ -72,9 +72,9 @@ the `canvas` header to write instead.
 ## Hints
 
 Each block shows a guiding question under its name, such as _Who are our key
-partners and suppliers?_. By default (`hints: auto`) the hint shows on an
-empty block, or on a block with its own text (`value: …`). `hints: show`
-shows every hint, and `hints: hide` none.
+partners and suppliers?_. By default (`hints: auto`) it shows on an empty
+block or one with its own text (`value: …`). `hints: show` shows every hint,
+`hints: hide` none.
 
 ## Editing
 

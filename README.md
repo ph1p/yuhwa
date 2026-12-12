@@ -6,13 +6,12 @@
 
 **Beautiful text diagrams, styled your way, that stay where you put them.**
 
-A few lines of text become a clean SVG that looks great out of the box. Make
-it your own with themes, colors, shapes and icons, and drag things into place
-in a visual editor that writes your tweaks back into the source. Like Mermaid,
-only friendlier.
+A few lines of text become a clean SVG. Style it with themes, colors, shapes
+and icons, and drag things into place in a visual editor that writes your
+tweaks back into the source. Like Mermaid, only friendlier.
 
-Write a diagram yourself or ask your AI agent to draft one. The CLI gives it
-a syntax reference and diagnostics it can use to check and revise the draft.
+Write a diagram yourself or ask your AI agent. The CLI gives it a syntax
+reference and diagnostics to check its draft.
 
 [![npm](https://img.shields.io/npm/v/yuhwa?color=2563eb)](https://www.npmjs.com/package/yuhwa)
 [![license](https://img.shields.io/npm/l/yuhwa?color=9333ea)](LICENSE)
@@ -143,11 +142,10 @@ timeline ship "Ship it" {
 ## Get started
 
 **1. Try it without installing.** Open the
-[visual editor](https://ph1p.github.io/yuhwa/editor/), paste the source of the picture
-above and change something. Drag a box and watch the source update.
+[visual editor](https://ph1p.github.io/yuhwa/editor/), paste the source above
+and drag a box. The source updates.
 
-**2. Render your first diagram.** No install needed: `npx` or `pnpm dlx`
-fetch the CLI (Node.js 22+):
+**2. Render your first diagram.** `npx` or `pnpm dlx` fetch the CLI (Node.js 22+):
 
 ```bash
 echo 'web "Web app" -> api "API" -> db "Postgres" [cylinder]' > hello.yu
@@ -164,8 +162,7 @@ npx yuhwa check hello.yu   # diagnostics, exit 1 on errors
 # pnpm: pnpm dlx yuhwa edit hello.yu, pnpm dlx yuhwa check hello.yu
 ```
 
-**4. Keep it around.** Install globally to drop the `npx` or `pnpm dlx`, or add it to a
-project:
+**4. Keep it around.** Install globally, or add it to a project:
 
 ```bash
 npm install -g yuhwa     # adds the `yu` and `yuhwa` commands
@@ -199,23 +196,23 @@ Full reference: [syntax](https://ph1p.github.io/yuhwa/guide/syntax) ·
 - **Looks good with zero styling.** Clean auto-layout, curved routing, soft
   colors. Twelve built-in themes, a pair such as `theme: sepia, ocean` for
   dark mode, or your own with `theme brand extends paper`. Name your own
-  colors (`color brand: #0ea5e9`) and use any shade, from `brand-50` to
+  colors (`color brand: #0ea5e9`) and use any shade, `brand-50` to
   `brand-950`. Text on a fill stays readable.
 - **Layout you control.** Drag boxes and bend edges in the visual editor.
   Positions land in the source as a small `layout { }` block, so the diagram
   stays put on every re-render and in every diff.
-- **Combine diagram types.** Put a flowchart or swimlane alongside sequence
+- **Combine diagram types.** Mix a flowchart or swimlane with sequence
   diagrams, timelines, charts, story maps, trees and other panels in one file.
   [Browse the 25 diagram types](https://ph1p.github.io/yuhwa/diagrams/).
 - **Built for docs.** Plugins for VitePress, Astro, Docusaurus, VuePress, Slidev, MDX
-  and more. Light and dark variants, and a broken diagram fails the build.
+  and more. Light and dark variants. A broken diagram fails the build.
 - **Speaks Mermaid.** Render supported Mermaid diagrams directly or convert
   them to yuhwa source. [See which types convert](https://ph1p.github.io/yuhwa/guide/mermaid#what-converts).
 - **Draws what you already have.** `yuhwa from git`, `sql`, `deps`, `class`
-  and `data` turn a repository, a schema, a workspace or a CSV export into a
+  and `data` turn a repository, schema, workspace or CSV export into a
   diagram. [From real data](https://ph1p.github.io/yuhwa/guide/real-data).
 - **Small and deterministic.** TypeScript, no runtime dependencies, same
-  input gives the same SVG.
+  input and same SVG.
 
 <details>
 <summary><b>See everything in one file</b> (the editor's <i>Everything</i> template)</summary>
@@ -243,8 +240,8 @@ const { svg, diagnostics } = render('a -> b -> c', { theme: 'midnight' });
 `render()` never throws. Problems come back as `diagnostics` with line, message and severity.
 
 Share settings, classes and themes across diagrams without a kit file. The
-same options object works for `render()`, the docs plugins, Vite, Slidev,
-`yuhwa md` and `<yuhwa-diagram>`. The diagram's own lines win:
+same options work for `render()`, the docs plugins, Vite, Slidev, `yuhwa md`
+and `<yuhwa-diagram>`. The diagram's own lines win:
 
 ```js
 render(source, {
@@ -308,17 +305,17 @@ npx yuhwa render x.yu --text  # a text preview the agent can read
 # pnpm: pnpm dlx yuhwa guide, pnpm dlx yuhwa check x.yu --json
 ```
 
-Point your agent at `yuhwa guide` and have it check its draft with
-`check --strict --json`. Use `render --text` to preview graphs and panels with
-a text form before writing the SVG. The docs site also serves `llms.txt` and `llms-full.txt`.
-Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai).
+Have your agent read `yuhwa guide` and check its draft with
+`check --strict --json`. `render --text` previews graphs and panels as text
+before the SVG is written. The docs site also serves `llms.txt` and
+`llms-full.txt`. Rules-file and skill snippets: [AI guide](https://ph1p.github.io/yuhwa/guide/ai).
 
 ## Editor support
 
 `yuhwa-lsp` ships with the `yuhwa` package: diagnostics, quick fixes,
 completion, hover, rename, formatting and semantic coloring.
 
-- **VS Code, Cursor, VSCodium:** the [extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode) bundles the server and opens `.yu` files in the visual editor (**yuhwa: Open Visual Editor**), with edits saved to the file (source in [`packages/vscode`](packages/vscode)).
+- **VS Code, Cursor, VSCodium:** the [extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode) bundles the server and opens `.yu` files in the visual editor (**yuhwa: Open Visual Editor**), saving edits to the file (source in [`packages/vscode`](packages/vscode)).
 - **Zed:** extension in [`packages/zed`](packages/zed).
 - **Neovim, Helix, Sublime, Emacs, JetBrains, Vim, Kate:** point the editor at `yuhwa-lsp --stdio` for `.yu` files.
 

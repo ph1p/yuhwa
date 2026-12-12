@@ -1,8 +1,7 @@
 # Packet
 
-A packet diagram lays out the fields of a protocol header or a register as
-rows of bits: each field is a box as wide as the bits it takes, with the bit
-numbers above it.
+A packet diagram lays out a protocol header or register as rows of bits: each
+field is a box as wide as its bits, with bit numbers above it.
 
 ```yuhwa
 packet tcp "TCP header without options" {
@@ -31,7 +30,7 @@ words before the payload. [TCP header format in RFC 9293](https://www.rfc-editor
 
 A field is `start..end: label`, `bit: label` for a single bit, or `+N: label`
 for the next N bits after the field above. By default, a row holds 32 bits.
-A field that runs past the end of a row continues on the next one. Bits no field covers
+A field that runs past the end of a row continues on the next. Bits no field covers
 show as an empty dashed cell. Labels that do not fit shrink, then end in `…`;
 a label on a one-bit field stands on its side.
 

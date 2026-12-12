@@ -1,8 +1,8 @@
 # Flowchart
 
 The graph is the heart of yuhwa: nodes, edges between them and groups around
-them. The layout is automatic, so you write what is connected and yuhwa
-decides where it goes.
+them. The layout is automatic: you write what is connected and yuhwa places
+it.
 
 ```yuhwa
 direction: down
@@ -19,8 +19,7 @@ reference for nodes, edges, groups, classes and every prop.
 ## Nodes and edges
 
 A node is an id with an optional label and props. An edge is two ids and an
-arrow. Using an id in an edge creates the node, so the shortest diagram is one
-line:
+arrow. An id in an edge creates the node, so the shortest diagram is one line:
 
 ```yuhwa
 web -> api -> db
@@ -57,7 +56,7 @@ para "parallelogram" [parallelogram] -- document "document" [document] -- note "
 ```
 
 Each shape has one name. Other tools' names such as `rect`, `stadium` or `db`
-are not accepted: `yuhwa check` names the shape to write (`db` → `cylinder`).
+are rejected: `yuhwa check` names the shape to write (`db` → `cylinder`).
 
 ## Arrows
 

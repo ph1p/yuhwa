@@ -1,9 +1,9 @@
 # Diagram types
 
-A yuhwa file can contain a **graph**, a set of nodes and edges drawn as a
-flowchart or swimlane, and any number of **panels**. Each panel kind has its
-own syntax. Write a panel on its own or arrange it with a graph and other
-panels in the same file. See [Combining diagrams](../guide/panels).
+A yuhwa file can hold a **graph** (nodes and edges drawn as a flowchart or
+swimlane) and any number of **panels**, each kind with its own syntax. Use a
+panel alone or combine it with a graph and other panels. See
+[Combining diagrams](../guide/panels).
 
 | type                      | keyword            | good for                                                   |
 | ------------------------- | ------------------ | ---------------------------------------------------------- |
@@ -47,10 +47,9 @@ chart langs "Languages" {
 }
 ```
 
-Every panel takes the same [box props](../guide/panels#panel-style)
-(`color`, `theme`, `background`, `border`, `shadow`, `frame: true`, …) next
-to its own. The linked pages list each panel's own syntax and props, with
-examples to copy.
+Every panel also takes the same [box props](../guide/panels#panel-style)
+(`color`, `theme`, `background`, `border`, `shadow`, `frame: true`, …). The
+linked pages list each panel's own syntax and props, with examples to copy.
 
-Coming from Mermaid? Most Mermaid diagrams convert to one of these types, see
+Coming from Mermaid? Most diagrams convert to one of these types: see
 [From Mermaid or JSON](../guide/mermaid).

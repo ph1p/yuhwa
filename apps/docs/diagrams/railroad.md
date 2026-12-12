@@ -1,9 +1,9 @@
 # Railroad
 
-A railroad (syntax) diagram draws a grammar rule as a track: follow any path
-from the left mark to the right one and you spell a valid sentence. Terminals
-are pills, references to other rules are boxes, and each rule gets its own
-diagram, stacked in order.
+A railroad (syntax) diagram draws a grammar rule as a track: any path from the
+left mark to the right one spells a valid sentence. Terminals are pills,
+references to other rules are boxes, and each rule gets its own diagram,
+stacked in order.
 
 ```yuhwa
 railroad json "JSON" {
@@ -93,7 +93,6 @@ railroad calc "Calculator" {
 ### A long rule
 
 Rules wider than `wrap` break into rows; the track returns along the left.
-A rule may span several lines: it ends at its `;`.
 
 ```yuhwa
 railroad select "SELECT" {
@@ -111,12 +110,13 @@ railroad select "SELECT" {
 
 The formatter (`yuhwa lint --fix`, format on save in the editors) lays out an
 EBNF body: one rule per line, and a rule wider than the line broken at its
-top-level `,` and `|`, alternatives that hold a sequence on a line each. A rule you wrapped
-yourself stays as it is while its lines fit. ABNF and PEG bodies, where a line
-break ends a rule, and bodies with comments are left alone.
+top-level `,` and `|`, with alternatives that hold a sequence on a line each.
+A rule you wrapped yourself stays as it is while its lines fit. ABNF and PEG
+bodies, where a line break ends a rule, and bodies with comments are left
+alone.
 
-In the visual editor, resizing the panel sets its `width`, and the rows
-reflow to fit it. The panel's parts list moves rules up and down, or removes
+In the visual editor, resizing the panel sets its `width` and the rows
+reflow to fit. The panel's parts list moves rules up and down, or removes
 them.
 
 ## From Mermaid
@@ -125,8 +125,8 @@ them.
 `railroad-ebnf-beta`, `railroad-abnf-beta` and `railroad-peg-beta` keep their
 rules as written and set `notation`. The constructor calls of `railroad-beta`
 (`sequence(…)`, `choice(…)`, `terminal("…")`, …) become EBNF. A `title`
-becomes the panel title; `accTitle`, `accDescr` and styling are skipped with a
-warning.
+becomes the panel title; `accTitle`, `accDescr` and styling are skipped with
+a warning.
 
 ```text
 railroad-beta

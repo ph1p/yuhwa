@@ -23,12 +23,12 @@ sankey energy "Energy" {
 
 A flow is `Source -> Target: value`. Nodes come from the flows: a node with
 no incoming flow starts on the left, and each node sits one column right of
-the furthest node that flows into it. Nodes in a column stack from top to
-bottom, ordered so that links cross as little as possible. Each node shows its
-name and its total, the larger of what flows in and what flows out.
+the furthest node that flows into it. Nodes in a column are ordered to
+minimize crossing links. Each node shows its name and its total, the larger
+of what flows in and what flows out.
 
-Rows as in Mermaid, `Source,Target,value`, work too. A field in double quotes
-can hold commas, and `""` is a quote inside it.
+Mermaid rows, `Source,Target,value`, work too. A field in double quotes can
+hold commas, and `""` is a quote inside it.
 
 ```yuhwa no-code
 sankey budget "Budget" {
@@ -44,8 +44,8 @@ sankey budget "Budget" {
 }
 ```
 
-- `Name [color]` on a line of its own colors a node. Nodes cycle through the
-  theme's [`series`](../guide/themes#series-colors) otherwise.
+- `Name [color]` on its own line colors a node. Otherwise nodes cycle through
+  the theme's [`series`](../guide/themes#series-colors).
 - `A -> B: 5 [red]` colors just that link.
 - The same flow written twice adds up.
 - A flow that would make a loop is skipped with a warning.
@@ -69,14 +69,14 @@ a node with no incoming flow to the column just before its nearest target.
 A sankey has one handle, `size`, at its bottom-right corner. `energy size by 80
 40` makes the diagram 80 wider and 40 taller.
 
-The visual editor lists the nodes and then the links in the sidebar:
+The visual editor lists the nodes, then the links, in the sidebar:
 
 - a node: its name (every flow follows a rename) and its color. Removing a
-  node removes its flows too; `+ link` adds a flow from it to a new node;
-- a link, named `Source -> Target`: its source, target, value and color, and
-  up and down to change the order of the flows. A flow written on several
-  lines is one link: setting its value keeps the first line only. A change
-  that would close a loop is refused.
+  node removes its flows too; `+ link` adds a flow from it to a new node.
+- a link, named `Source -> Target`: its source, target, value and color, plus
+  up and down to reorder flows. A flow written on several lines is one link:
+  setting its value keeps the first line only. A change that would close a
+  loop is refused.
 
 `+ link` under the list adds a flow from the last target to a new node.
 
@@ -125,7 +125,7 @@ sankey team "Where the week goes" {
 
 `yuhwa convert` turns a Mermaid `sankey` (or `sankey-beta`) diagram into a
 sankey panel. Each CSV row becomes a flow, the front matter title becomes the
-panel title, and links use `gradient`, Mermaid's default.
+panel title, and links use Mermaid's default, `gradient`.
 
 ```text
 ---

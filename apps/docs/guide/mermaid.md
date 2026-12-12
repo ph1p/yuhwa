@@ -1,14 +1,13 @@
 # From Mermaid or JSON
 
-The renderer detects yuhwa, Mermaid and JSON from the input. Use
-`yuhwa convert` to save supported Mermaid or JSON diagrams as editable yuhwa
-source.
+The renderer detects yuhwa, Mermaid and JSON from the input. `yuhwa convert`
+saves a Mermaid or JSON diagram as editable yuhwa source.
 
 ## Mermaid
 
-Paste a supported Mermaid diagram directly into the renderer. yuhwa converts
-the source before drawing it. Flowcharts become a graph, and other supported
-types become a [panel](./panels) or nodes and groups.
+Paste a supported Mermaid diagram into the renderer and yuhwa converts it
+before drawing. Flowcharts become a graph, other types a [panel](./panels) or
+nodes and groups.
 
 ```yuhwa
 flowchart LR
@@ -20,7 +19,7 @@ flowchart LR
   end
 ```
 
-Convert one to yuhwa source to restyle it:
+Convert it to restyle it:
 
 ```sh
 yuhwa convert flow.mmd -o flow.yu
@@ -66,12 +65,12 @@ yuhwa convert flow.mmd -o flow.yu
 A `-beta` suffix is optional: `radar` converts like `radar-beta`, and
 `railroad-peg` like `railroad-peg-beta`.
 
-The standard `yuhwa` and `yuhwa/browser` builds register the built-in panels
-automatically. With the [slim build](../api#slim-build), register the panels you
-need with `use()` before rendering.
+The standard `yuhwa` and `yuhwa/browser` builds register the built-in panels.
+With the [slim build](../api#slim-build), register the ones you need with
+`use()` before rendering.
 
-The node-based types render like any other graph, so classes, groups and
-themes apply. A use case diagram:
+Node-based types render like any other graph, so classes, groups and themes
+apply. A use case diagram:
 
 ```yuhwa
 usecase-beta
@@ -100,11 +99,11 @@ Flowchart details:
 
 Mermaid `style` and `classDef` colors pass through: `fill` and `stroke` keep
 their hex or `rgb()` value. Mermaid's `color` is the text color, so it becomes
-`text-color`. yuhwa's own `color` prop sets the palette color of a node.
+`text-color`. yuhwa's `color` prop sets a node's palette color.
 
 ### What gives a warning
 
-The converter keeps going and lists what it skipped or changed:
+The converter keeps going and lists what it skipped or changed.
 
 - `click`, `linkStyle`, `accTitle` and `accDescr` are skipped.
 - A `direction` inside a subgraph or composite state is skipped.
@@ -151,8 +150,7 @@ The converter keeps going and lists what it skipped or changed:
 
 ### What gives an error
 
-`zenuml` has no yuhwa equivalent yet. Write it as a `sequenceDiagram`
-instead.
+`zenuml` has no yuhwa equivalent. Write a `sequenceDiagram` instead.
 
 ### What yuhwa does better
 
@@ -173,7 +171,7 @@ instead.
 ## JSON
 
 Programs and tool-calling models can send structured data instead of text. The
-object has optional `title`, `direction`, `theme`, `settings`, `classes`,
+object takes optional `title`, `direction`, `theme`, `settings`, `classes`,
 `groups`, `nodes` and `edges` keys. Any other key on a node, edge or group is a
 prop.
 
@@ -202,6 +200,6 @@ prints the equivalent yuhwa source.
 ## In the editor
 
 **Import** in the [visual editor](./editor#import) takes Mermaid, JSON or yuhwa:
-paste it, pick a file, or drop one on the window. The editor converts it and
-opens the result as a new file tab, or replaces the current one. A Markdown
-file works too: the first `yuhwa`, `mermaid` or `json` fence is imported.
+paste it, pick a file, or drop one on the window. The result opens as a new
+file tab or replaces the current one. From a Markdown file, the first `yuhwa`,
+`mermaid` or `json` fence is imported.

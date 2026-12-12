@@ -1,7 +1,6 @@
 # Timeline
 
-A timeline puts events on a line: quarters on a roadmap, versions in a
-release history, the hours of an incident.
+A timeline puts events on a line: a roadmap's quarters, release versions, the hours of an incident.
 
 ```yuhwa
 theme: midnight
@@ -35,9 +34,9 @@ Nudge an event to add space before it: `roadmap:Q2 40` names the event by its
 ## Editing
 
 In the [visual editor](../guide/editor#styling), select the timeline and open an
-event in the Parts list to change its `when`, its title or its color, move it
-(with its details) with ↑ ↓, or remove it with ✕. `+ event` adds one at the
-end, the year after the last one when that is a year.
+event in the Parts list to change its `when`, title or color, move it (with
+its details) with ↑ ↓, or remove it with ✕. `+ event` adds one at the end,
+the year after the last one when that is a year.
 
 ## Examples
 

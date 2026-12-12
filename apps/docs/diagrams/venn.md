@@ -1,7 +1,6 @@
 # Venn
 
-A Venn diagram shows how sets overlap: skills a role needs, features two
-products share, people in two teams.
+A Venn diagram shows how sets overlap: skills a role needs, features two products share.
 
 ```yuhwa
 venn skills "Data science" {
@@ -64,9 +63,7 @@ venn pets "Pet owners" {
 
 ## Editing
 
-The `size` handle at the bottom-right corner resizes the diagram.
-
-The visual editor lists the sets, then the overlaps, in the sidebar:
+The `size` handle at the bottom-right corner resizes the diagram. The visual editor lists the sets, then the overlaps, in the sidebar:
 
 - a set: its name (every overlap that names it follows), its texts, its size
   and color. Removing a set also removes every overlap it is in;

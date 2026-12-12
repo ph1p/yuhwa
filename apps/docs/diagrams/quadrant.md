@@ -1,7 +1,7 @@
 # Quadrant
 
 A quadrant chart places items on two axes and splits the plane into four
-named fields: effort against value, risk against impact.
+named fields, such as effort against value.
 
 ```yuhwa
 quadrant prio "Priorities" {
@@ -28,15 +28,14 @@ points or each other.
 | -------- | -------------- | ------- |
 | `labels` | `show`, `hide` | `show`  |
 
-With `labels: hide` the point names are left out of the chart and show as a
-tooltip when you hover a point.
+With `labels: hide` point names show only as a tooltip on hover.
 
 ## Editing
 
 Every point has a handle: dragging it writes the new `x y` into its line, on
 the scale the chart already uses.
 
-The visual editor lists every part of the chart in the sidebar:
+The visual editor lists the parts in the sidebar:
 
 - the axes: the four axis ends, written as `x-axis: left, right` and
   `y-axis: bottom, top`. Clearing both ends of an axis removes its line;

@@ -56,7 +56,7 @@ function render(input: string | DiagramJSON, opts?: Options): Result;
 
 Parses, lays out and renders a diagram. `input` can be yuhwa source, a
 [supported Mermaid diagram](./guide/mermaid#what-converts), a JSON string or a
-JSON object. `render` reports invalid input through `diagnostics`.
+JSON object. Invalid input is reported through `diagnostics`.
 
 ```ts
 type OptionValue = string | number | boolean; // numbers and booleans become text
@@ -107,17 +107,17 @@ problem without matching the message text, which may change:
 `yuhwa lint` adds its own codes, such as `unused-class`. The type is exported as
 `DiagnosticCode`.
 
-`import "./shared.yu"` needs `resolve`. It gets the path joined to
-`file` and returns the source, or `undefined` when it does not exist. In Node:
+`import "./shared.yu"` needs `resolve`. It gets the path joined to `file` and
+returns the source, or `undefined` when the file does not exist. In Node:
 
 ```ts
 const resolve = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : undefined);
 render(readFileSync('docs/checkout.yu', 'utf8'), { file: 'docs/checkout.yu', resolve });
 ```
 
-In the browser, look the path up in a map you filled earlier.
-`fetchImports` from `yuhwa/browser` fills one: it fetches every
-import, and their imports, before the synchronous `render`.
+In the browser, look the path up in a map you filled earlier. `fetchImports`
+from `yuhwa/browser` fills one: it fetches every import, and their imports,
+before the synchronous `render`.
 
 ```ts
 import { fetchImports, render } from 'yuhwa/browser';
@@ -135,8 +135,8 @@ also serve prefetched remote files.
 `load(path)` that reads from wherever the files live, such as a disk or an
 editor's open documents.
 
-Ids inside the SVG get a prefix derived from the source. Several diagrams
-can therefore share a page.
+Ids inside the SVG get a prefix derived from the source, so several diagrams
+can share a page.
 
 ### One image per color scheme
 
@@ -146,10 +146,10 @@ function renderSides(input: string | DiagramJSON, opts?: Omit<Options, 'scheme'>
 
 Draws the light and the dark side of a diagram as two SVGs, for pages that
 swap two images. It gives what `render` gives with `scheme: 'light'` and
-`scheme: 'dark'`, but parses once. When only the colors differ, the dark
-image also reuses the light layout. No theme draws `paper, midnight`. `dark` is
-left out for a single theme, because it looks the same in both.
-Problems that only the dark pass hits are in `dark.diagnostics`.
+`scheme: 'dark'`, but parses once, and reuses the light layout when only the
+colors differ. No theme draws `paper, midnight`. `dark` is left out for a
+single theme, which looks the same in both. Problems that only the dark pass
+hits are in `dark.diagnostics`.
 
 ### Text render
 
@@ -197,9 +197,10 @@ ones), and `destroy()` empties the element.
 that apply to a page: the `render` options plus `output: 'svg' | 'img' | 'png' | 'canvas'`,
 `zoom` (`true`, a height, or the [viewer's options](./guide/embedding#zoom-and-pan))
 and `darkTheme`. With no theme set, or a pair, the diagram follows the
-reader's light or dark mode as it changes; an update to a fixed theme stops
-that, and so does `darkTheme: false`, which draws one SVG that follows it by itself. Web fonts are
-looked for again only when an update changes the theme's font.
+reader's light or dark mode as it changes. An update to a fixed theme stops
+that, and so does `darkTheme: false`, which draws one SVG that follows the mode
+by itself. Web fonts are looked up again only when an update changes the
+theme's font.
 
 ```ts
 import { mount } from 'yuhwa/browser';
@@ -213,9 +214,9 @@ textarea.addEventListener('input', () => {
 
 ### Canvas and image
 
-`renderCanvas` from `yuhwa/browser` renders a diagram and draws it into a
-canvas. It returns the usual `Result` plus `canvas`. To save an image, use
-the canvas's own `toBlob` or `toDataURL`:
+`renderCanvas` from `yuhwa/browser` renders a diagram into a canvas. It returns
+the usual `Result` plus `canvas`. To save an image, use the canvas's own
+`toBlob` or `toDataURL`:
 
 ```ts
 import { renderCanvas } from 'yuhwa/browser';
@@ -232,9 +233,9 @@ canvas.toBlob((png) => upload(png), 'image/png');
 | `background` | none               | fill behind the diagram, e.g. for JPEG                         |
 | `fonts`      | `'page'`           | fonts to embed: `'page'`, a list of `{ family, url }`, `false` |
 
-`svgToCanvas(svg, opts)` does the same for an SVG string you already have.
-It is exported from `yuhwa` too, which has no side effects on import, so an
-app can use it without the script-tag runtime:
+`svgToCanvas(svg, opts)` does the same for an SVG string you already have. It
+is also exported from `yuhwa`, which has no import side effects, so an app can
+use it without the script-tag runtime:
 
 ```ts
 import { render, svgToCanvas } from 'yuhwa';
@@ -242,8 +243,8 @@ import { render, svgToCanvas } from 'yuhwa';
 const canvas = await svgToCanvas(render(source).svg, { scale: 2 });
 ```
 
-The SVG is drawn as an image, which cannot reach the page's web fonts. By
-default yuhwa embeds the page's `@font-face` fonts that the diagram names.
+An SVG drawn as an image cannot reach the page's web fonts, so by default
+yuhwa embeds the page's `@font-face` fonts that the diagram names.
 `embedFonts(svg, fonts?)` does only that step and returns the SVG.
 `loadFonts(svg)` loads the page's web fonts the SVG names and resolves `true`
 when one arrived, so a diagram measured with a fallback can be rendered again.
@@ -287,8 +288,8 @@ yuhwa source without rendering. It returns `{ source, format, diagnostics }`.
 
 These importers turn project data into yuhwa source. Each returns
 `{ source, warnings }`, where a warning is `{ line, message }`. None reads the
-disk or runs a process: the [`yuhwa from`](./guide/real-data) command does
-that and passes them the text.
+disk or runs a process: the [`yuhwa from`](./guide/real-data) command does that
+and passes them the text.
 
 | function                       | input                                                                                                                                                   |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -416,12 +417,12 @@ specific font:
 type Measure = (text: string, fontSize: number, weight: number, mono: boolean) => number;
 ```
 
-The table is tuned for Inter. An SVG shown as `<img>` cannot load web fonts
-and falls back to a system face up to 8% wider. So with `approxMeasure`,
+The table is tuned for Inter. An SVG shown as `<img>` cannot load web fonts and
+falls back to a system face up to 8% wider, so with `approxMeasure`,
 left-aligned text that sizes its own box (the title, kanban cards, the wardley
 annotation list) reserves that extra width. A plugin does the same with
-`startMeasure(ctx.measure)` from `yuhwa/plugin`; with any other measure it
-returns that measure unchanged.
+`startMeasure(ctx.measure)` from `yuhwa/plugin`; any other measure comes back
+unchanged.
 
 The font usually comes from the theme, which is only known after parsing.
 `measureFor` builds the measure from the resolved theme, with custom themes

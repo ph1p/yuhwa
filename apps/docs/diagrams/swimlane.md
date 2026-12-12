@@ -1,6 +1,6 @@
 # Swimlane
 
-A flowchart split into lanes: truee band per team, system or role, running
+A flowchart split into lanes: one band per team, system or role, running
 across the whole diagram. The flow keeps its ranks, so a step in one lane
 lines up with the steps beside it in the others.
 
@@ -35,10 +35,9 @@ lead -> check -> offer -> won -> pick -> ship -> invoice
 check -> lead: rejected [dashed]
 ```
 
-`[lane]` on a top-level group makes it a lane. Lanes keep the order they
-were written in, touch their neighbours and span every rank, so an edge from
-one lane to another only ever crosses lane borders. Each lane carries its
-label in a header strip.
+`[lane]` on a top-level group makes it a lane. Lanes keep their written order,
+touch their neighbours and span every rank, so an edge between lanes only
+crosses lane borders. Each lane carries its label in a header strip.
 
 ## Direction
 
@@ -67,10 +66,9 @@ order -> pay -> pack -> deliver -> receive
 
 ## Every group at once
 
-`lanes: true` turns every top-level group into a lane, as above. A single group
-opts out with `[lane: false]`; it then sits after the lanes like any node
-outside them. Nodes outside every lane get a warning, since they have no
-band of their own.
+`lanes: true` turns every top-level group into a lane, as above. A group opts
+out with `[lane: false]` and sits after the lanes like any node outside them.
+Nodes outside every lane get a warning, since they have no band of their own.
 
 ## Groups inside a lane
 
@@ -100,8 +98,8 @@ triage -> answer: known issue
 triage -> investigate -> fix -> answer
 ```
 
-A lane with no members, like Billing here, keeps its slot, so the lanes do
-not shift while a process is still being drawn.
+A lane with no members, like Billing here, keeps its slot, so lanes do not
+shift while you draw the process.
 
 ## Styling
 
@@ -131,10 +129,10 @@ swimlane-beta LR
 Mermaid's `eventmodeling` diagram maps onto lanes too. Its time frames run
 left to right in number order, in three lanes: UI and processors, commands
 and read models, and events. A namespaced entity such as
-`External.InventoryChanged` gets a lane of its own. Each kind keeps its
+`External.InventoryChanged` gets its own lane. Each kind keeps its
 event-modeling color, data blocks show under the label, and `->> 03` adds a
-link to frame 03. A reset frame (`rf`) keeps its place on the timeline without
-a link from the frame before it.
+link to frame 03. A reset frame (`rf`) keeps its place on the timeline with no
+link from the frame before it.
 
 ```mermaid
 eventmodeling

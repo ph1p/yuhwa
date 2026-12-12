@@ -2,9 +2,8 @@
 
 A user journey maps how someone feels at each step of a task. A `journey`
 panel runs the tasks left to right under colored section bands. Each task
-gets a score from 1 (unhappy) to 5 (happy), drawn as a face on a 1–5 scale,
-and a line joins the faces. The people taking part are dots under each task,
-with a legend.
+gets a score from 1 (unhappy) to 5 (happy), drawn as a face with a line
+joining the faces. The actors are dots under each task, with a legend.
 
 ```yuhwa
 journey day "My working day" {

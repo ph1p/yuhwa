@@ -1,9 +1,8 @@
 # Plugins
 
-Everything beyond plain boxes and arrows is a plugin: the extra themes, chart
-and table rows in cards, window frames, the legend and footer strips and the
-sequence, timeline, chart and git panels. The core stays
-small, and you can add your own pieces the same way.
+Everything beyond plain boxes and arrows is a plugin: extra themes, chart and
+table rows in cards, window frames, the legend and footer strips, and panels
+such as sequence, timeline, chart and git. You can add your own the same way.
 
 `yuhwa` registers the built-in plugins on import. Nothing to set up.
 
@@ -58,8 +57,8 @@ api -> ci
 
 ## Frames
 
-`frame` wraps a card in window chrome. The word after the kind is shown in
-the bar: a URL for `browser`, a title for `window`, a path for `terminal`.
+`frame` wraps a card in window chrome. The word after the kind shows in the
+bar: a URL for `browser`, a title for `window`, a path for `terminal`.
 
 ```yuhwa
 app "Storefront" [frame: browser shop.example.com, #3b82f6] {
@@ -80,7 +79,7 @@ app -> cli -> prefs
 ## Legend
 
 `legend` adds a key under the diagram, above the footer. Split items with
-`|`. Each item starts with what it explains:
+`|`. Each item starts with its swatch:
 
 | item             | swatch                                                     |
 | ---------------- | ---------------------------------------------------------- |
@@ -113,15 +112,14 @@ web "Web" -> api "API" -> db "DB" [cylinder]
 ## Loading plugins
 
 The CLI, the language server and the docs integrations (Vite, Markdown,
-Astro, VuePress) load the plugins the nearest
-`yuhwa.config.ts` (or `.js`), `yuhwa.config.json` or
-`"yuhwa": { "plugins": [...] }` in `package.json` names, looking up from the
-diagram. Each entry is a package name or a path from that folder; its
-default export is a plugin or a list of them. `--plugin <module>` adds one for
-a single command, and `yuhwa plugins` lists what is loaded. The language
-server, `yuhwa edit` and the docs dev servers pick up an edited config; restart
-them after editing a plugin's own code or an ES-module config (`.ts`, `.mjs`
-or `export default`), which Node keeps loaded.
+Astro, VuePress) load the plugins named by the nearest `yuhwa.config.ts` (or
+`.js`), `yuhwa.config.json` or `"yuhwa": { "plugins": [...] }` in
+`package.json`, looking up from the diagram. Each entry is a package name or a
+path from that folder; its default export is a plugin or a list of them.
+`--plugin <module>` adds one for a single command, and `yuhwa plugins` lists
+what is loaded. The language server, `yuhwa edit` and the docs dev servers
+pick up an edited config. Restart them after editing a plugin's own code or an
+ES-module config (`.ts`, `.mjs` or `export default`), which Node keeps loaded.
 
 ```json
 { "plugins": ["yuhwa-plugin-pricing", "./plugins/checklist.js"] }
@@ -141,7 +139,7 @@ In code, pass plugins to `use`.
 ### Project defaults
 
 The same config can stand in for a
-[`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram): it sets what every
+[`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram) and sets what every
 diagram below it starts with. A diagram's own settings win, and so do `--var`
 and `--kit`.
 
@@ -162,22 +160,22 @@ and `--kit`.
 ## Writing a plugin
 
 A plugin is a plain object passed to `use`. Give it a `description`; `yuhwa
-plugins` shows it. Registering the same `name` twice
-does nothing, so `use` is safe to call from several modules. `unuse(name)`
-removes a plugin again and restores whatever it replaced.
+plugins` shows it. Registering the same `name` twice does nothing, so `use` is
+safe to call from several modules. `unuse(name)` removes a plugin and restores
+whatever it replaced.
 
 `render` never throws, and neither do your plugin's functions inside it: an
 exception becomes an error diagnostic (`plugin "dots": render failed: …`) and
-the call falls back to drawing nothing. When a panel's `parse` throws, the error
-sits on the panel's first line and the panel is drawn empty: its other
-functions are not called for it. A plugin that registers a panel, statement,
-shape, marker, frame, row kind or decoration another plugin already owns
-replaces it, with a `console.warn`.
+the call draws nothing. When a panel's `parse` throws, the error sits on the
+panel's first line and the panel is drawn empty; its other functions are not
+called. A plugin that registers a panel, statement, shape, marker, frame, row
+kind or decoration another plugin already owns replaces it, with a
+`console.warn`.
 
 `yuhwa/plugin` holds everything for writing one: the kind types, `definePlugin`
-(types a plugin object without annotations) and the helpers for text, colors,
-props and geometry. The built-in plugins import nothing else, so a plugin of
-your own can do whatever a built-in one does.
+(types a plugin object without annotations) and helpers for text, colors,
+props and geometry. The built-in plugins import nothing else, so your plugin
+can do whatever a built-in one does.
 
 ```ts
 import { use, render } from 'yuhwa';
@@ -233,8 +231,8 @@ the line, `true` when you merged it into the previous row (as tables do), or
 ### Panel kinds
 
 A panel kind owns a block `kind id "Title" { ... }`. The parser reads the
-`key: value` prop lines at the top of the body and hands it the rest verbatim
-(dedented); layout places the box; you draw inside it.
+`key: value` prop lines at the top of the body and hands the kind the rest
+dedented; layout places the box; you draw inside it.
 
 ```ts
 import { use } from 'yuhwa';
@@ -273,36 +271,35 @@ use({ name: 'checklist', panels: [checklist] });
 ```
 
 `warn(i, message)` reports a problem on body line `i` (or the header with
-`-1`); the diagnostic points at the right line of the file. `measure` and
-`render` get `{ theme, measure, fs, props, offsets, width? }`, where `props`
-are the header props and `width` is the room a `width` prop leaves inside the
-frame (the editor's resize writes it): a kind that flows its content can fit
-it. The frame and title are drawn for you.
+`-1`) at the right line of the file. `measure` and `render` get
+`{ theme, measure, fs, props, offsets, width? }`, where `props` are the header
+props and `width` is the room a `width` prop leaves inside the frame (the
+editor's resize writes it); a kind that flows its content can fit it. The
+frame and title are drawn for you.
 
 `format(body, props)`, when a kind has it, lays the body out for the
 formatter: it returns the new lines, changing only whitespace, or `null` to
 keep them as they are.
 
-`render` returns raw SVG, so pass every piece of user text through `esc`
-before you put it in. It escapes `& < > "`, which covers element text and
-quoted attribute values.
+`render` returns raw SVG, so pass all user text through `esc`. It escapes
+`& < > "`, which covers element text and quoted attribute values.
 
 A kind describes itself. `title` and `description` show in the guide, on
 hover in editors and in the visual editor's Insert menu. `example` is a whole
 panel: `yuhwa guide <kind>` prints it and the Insert menu adds it. `guide`
 describes the body lines in one sentence for [`yuhwa guide`](./ai) (the header
-props come from `options`). A kind with `handles` also sets
-`layoutParts`, naming its parts for the `layout` block.
+props come from `options`). A kind with `handles` also sets `layoutParts`,
+naming its parts for the `layout` block.
 
 `aliases` maps other tools' names for the kind to the body line that makes
-one, such as `{ pie: 'type: pie', bar: '' }`. A header with an unknown
-keyword that matches an alias is told to write this kind instead. Only
-registered kinds suggest anything.
+one, such as `{ pie: 'type: pie', bar: '' }`. A header with an unknown keyword
+that matches an alias is told to write this kind instead. Only registered
+kinds suggest anything.
 
 #### Letting users adjust the drawing
 
-Automatic placement is never right for every case. A panel kind can name its
-parts and let the user nudge each one:
+Automatic placement never fits every case. A panel kind can name its parts and
+let the user nudge each one:
 
 - `ctx.offsets` holds the offsets the user set, by part name. They come from
   `panel:part D` (or `panel:part DX DY`) lines in the
@@ -313,13 +310,13 @@ parts and let the user nudge each one:
   diagram units. `axis: 'x'` or `'y'` limits a drag to one direction; the
   editor then writes a single number, which your code reads from `.x`. Name
   axes by meaning (along time, across lanes), not by screen direction, and the
-  user's nudges survive a layout switch. When a handle moves a value declared in
-  the panel body, provide `editPosition(body, offset)` to rewrite its existing line
-  on drop. Keep the line count when you can: then trailing comments stay on
-  their lines. A body that adds or drops lines is written too, unless one of
-  its lines has a trailing comment. A handle that shapes the panel instead
-  provides `editProps(offset)`, which returns header props to write (`null`
-  removes one); the drop then leaves no `layout` entry.
+  user's nudges survive a layout switch. When a handle moves a value declared
+  in the panel body, provide `editPosition(body, offset)` to rewrite its
+  existing line on drop. Keep the line count when you can: then trailing
+  comments stay on their lines. A body that adds or drops lines is written
+  too, unless one of its lines has a trailing comment. A handle that shapes
+  the panel instead provides `editProps(offset)`, which returns header props
+  to write (`null` removes one); the drop then leaves no `layout` entry.
   A handle with `areas` (boxes in the same units, such as a card or a day) is
   grabbed anywhere in them, without selecting the panel first, and draws no
   dot of its own. A drop its `editPosition` refuses is dropped too, never kept
@@ -335,8 +332,8 @@ parts and let the user nudge each one:
 - `keywords` lists the words that start a statement in the body, such as
   `['release', 'activity']`. The language server highlights only these as
   keywords and the rest of the line as text. Give `[]` for a body of free
-  text, such as cards or tree items. Without it, the first word of every body
-  line is highlighted as a keyword.
+  text, such as cards or tree items. Without it, the first word of every line
+  is a keyword.
 
 ```ts
 const steps: PanelKind<string[]> = {
@@ -364,15 +361,15 @@ const steps: PanelKind<string[]> = {
 Keep part names stable when the data changes. Prefer names the user wrote
 (an id, a tag) over positions.
 
-SVG ids (patterns, gradients, clip paths) must be unique on the page, which may
-hold several diagrams. Start them with `ctx.idPrefix`, which is different for
-every panel of every diagram.
+SVG ids (patterns, gradients, clip paths) must be unique on a page that may
+hold several diagrams. Start them with `ctx.idPrefix`, which differs for every
+panel of every diagram.
 
 #### Working out the geometry once
 
 `measure`, `render` and `handles` usually need the same positions. Layout
-hands all three the same `ctx` object, so wrap the function that works them
-out in `perPass` and it runs (and measures text) once per panel per render:
+hands all three the same `ctx` object, so wrap the function that computes them
+in `perPass` and it runs (and measures text) once per panel per render:
 
 ```ts
 import { perPass, type PanelCtx } from 'yuhwa/plugin';
@@ -402,8 +399,8 @@ drive this:
   current ones. `actions` lists the moves it takes: `up`, `down`, `remove`
   and `add` (a child, named by `adds`, such as a card in a column).
 - `editPart(body, edit, data)` applies one edit to the body lines and returns
-  `{ body, id }`, where `id` is the edited part's id afterwards (it may change
-  when the part moves or is renamed), or `null` when the edit does not apply.
+  `{ body, id }`, where `id` is the edited part's new id (it may change when
+  the part moves or is renamed), or `null` when the edit does not apply.
   An edit is `{ op: 'set', id, key, value }`, `{ op: 'up' | 'down' | 'remove', id }`
   or `{ op: 'add', id? }`; `add` without an id adds a top-level part, named by
   the kind's own `adds`.
@@ -428,7 +425,7 @@ source, see [Editing source](../api#editing-source).
 
 #### Shared drawing helpers
 
-Panels draw lines and props the same way graph edges do with these, all from `yuhwa/plugin`:
+Panels draw lines and props like graph edges do with these, all from `yuhwa/plugin`:
 
 | helper                                               | does                                                                                                                                                        |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -468,8 +465,8 @@ assert.deepEqual(verifyPanel('checklist'), []);
 ### Statements, shapes and markers
 
 These three extend the language itself. A statement owns a keyword at the start
-of a line. A line whose keyword is followed by an arrow, `:` or `,` is still an
-edge, a setting or a node list, so a node named like a keyword keeps working.
+of a line. A keyword followed by an arrow, `:` or `,` is still an edge, a
+setting or a node list, so a node named like a keyword keeps working.
 
 ```ts
 import { use } from 'yuhwa';
@@ -580,5 +577,5 @@ use({
 linted. `afterLayout` runs after edges are routed: edges keep their path when
 a node moves there, so use it for extra marks, not for moving connected nodes.
 
-The exported helpers `parseInline`, `segsW`, `renderSegs` and `tspans` give a row the same
-inline markup as text lines. `registry` lists what is registered.
+The helpers `parseInline`, `segsW`, `renderSegs` and `tspans` give a row the
+same inline markup as text lines. `registry` lists what is registered.

@@ -29,8 +29,8 @@ git flow "Release flow" {
 | `cherry-pick X message [props]`       | copy commit `X` (id, tag or branch head) onto the current branch                                          |
 | `tag v1`                              | tag the current commit                                                                                    |
 
-A message is plain text and can be left out. Quote it only when it starts
-with a quote or holds `[`, `]` or ` //`.
+A message is plain text and optional. Quote it only when it starts with a
+quote or holds `[`, `]` or ` //`.
 
 Commit and merge props:
 
@@ -93,12 +93,12 @@ git log "git log --graph" {
 ## Adjusting the layout
 
 When a line lands in the wrong place, move it. Select the panel in the
-[visual editor](../guide/editor#moving-things) and drag its handles, or write the
-offsets into the `layout` block by hand. Each line nudges one part of the
-history by a distance along the axis that part moves on, so a nudge keeps
-its meaning when you switch `direction`. Positive moves right on the time
-axis (down with `direction: down`) and away from `main` across it. With `left`
-and `up` the time axis runs the other way, and so does a positive nudge on it:
+[visual editor](../guide/editor#moving-things) and drag its handles, or write
+the offsets into the `layout` block by hand. Each line nudges one part of the
+history along the axis that part moves on, so a nudge keeps its meaning when
+you switch `direction`. Positive moves right on the time axis (down with
+`direction: down`) and away from `main` across it. With `left` and `up` the
+time axis runs the other way, and so does a positive nudge on it:
 
 | part                | what moves                                                                                                                                                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,9 +126,8 @@ layout {
 }
 ```
 
-`flow at X Y` pins the whole panel, like a node. A panel takes no `size`:
-its content decides that. Delete the lines to go back to the automatic
-drawing.
+`flow at X Y` pins the whole panel, like a node. A panel takes no `size`: its
+content decides that. Delete the lines to return to the automatic drawing.
 
 ## Editing
 

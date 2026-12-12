@@ -1,18 +1,17 @@
 # Syntax
 
-A yuhwa file reads like notes: one thing per line, written the way you would
-say it. Start with arrows and add detail only where it helps.
+A yuhwa file reads like notes: one thing per line. Start with arrows and add
+detail where it helps.
 
 ```yuhwa
 web -> api -> db
 ```
 
-For a large diagram, name the look once with [classes](#classes) and
-[variables](#variables), stamp out repeated parts with
-[components](#components), and split the file with
-[imports](./panels#imports).
+For a large diagram, name a look once with [classes](#classes) and
+[variables](#variables), repeat parts with [components](#components), and split
+the file with [imports](./panels#imports).
 
-This page describes yuhwa 2.0. Coming from 1.x? See
+This page covers yuhwa 2.0. Coming from 1.x? See
 [Migrating from 1.x to 2.0](./migrate).
 
 ## The rules
@@ -47,17 +46,17 @@ Four habits follow from them:
 - **One name per thing.** There are no aliases. `yuhwa check` names the
   right word for a wrong one.
 
-`//` starts a comment at the start of a line or after a space, so the `//`
-in `https://example.com` stays text. There is no other comment syntax: a line
+`//` starts a comment at the start of a line or after a space, so
+`https://example.com` stays text. There is no other comment syntax: a line
 starting with `#` is an error. Flags are `true` and `false` everywhere.
 
 The grammar lines below use `?` for "optional" and `*` for "any number".
 
 ## Settings
 
-A setting is `key: value` on its own line, usually at the top. It holds for
-the whole diagram. Groups, nodes, edges and panels take props instead, and
-some props override a setting for that one element.
+A setting is `key: value` on its own line, usually at the top, and holds for
+the whole diagram. Groups, nodes, edges and panels take props instead, and some
+props override a setting for one element.
 
 ```yuhwa
 title: Shop
@@ -82,7 +81,7 @@ footer: v2.0 | updated 2026-12 | team shop
 - `legend` and `footer` take free text, so they split on `|`.
 - `direction` is `right`, `down`, `left` or `up`.
 - Quick look settings (`accent`, `background`, `font`, `edge-color` …) work
-  here. Everything else about colors goes in a [theme](#themes).
+  here. Other color keys go in a [theme](#themes).
 
 A **rank** is one step of the flow. In a `right` or `left` diagram the ranks
 are columns, so `rank-gap` is the space between columns and `gap` the space
@@ -144,8 +143,8 @@ a "Alpha", b "Beta", c "Gamma" [#10b981]
 ```
 
 - An id is letters, digits, `_` and `-`. Edges refer to it.
-- The label defaults to the id. Labels use `"double"` or `'single'` quotes.
-  `\n` in a label breaks the line.
+- The label defaults to the id. Quote it with `"double"` or `'single'` quotes.
+  `\n` breaks the line.
 - In a list, props style the node they follow: `[#10b981]` styles only `c`.
 - Declaring an id twice merges the props. The later value wins.
 - An id used in an edge creates the node.
@@ -177,9 +176,9 @@ c -> d, e
 ```
 
 An edge's props come after its label. `api -> cache [dashed]` styles the node
-`cache`, since props follow what they style. Without a label, write the
-colon: `api -> audit: [flow]`. An edge-only prop on a node, like `[thick]`,
-gives a warning that says so.
+`cache`, since props follow what they style. Without a label, write the colon:
+`api -> audit: [flow]`. An edge-only prop on a node, like `[thick]`, gives a
+warning.
 
 A label without quotes runs to the first class or `[`. Use quotes when the
 label contains `:`, `[`, `.` at the start of a word, or leading spaces:
@@ -221,8 +220,8 @@ can override every arrow: `style`, `stroke-width`, `head` and `tail`.
 
 ### Inline nodes
 
-A node can be declared inside an edge. Its label and props follow its id,
-exactly like a node statement:
+A node can be declared inside an edge. Its label and props follow its id, as in
+a node statement:
 
 ```yuhwa
 web "Storefront" -> api "Orders API": place order
@@ -254,8 +253,8 @@ second one is addressed as `a -> b edge 2`.
 
 ### Curves
 
-The `curve:` setting picks the default for the whole diagram. An edge's own
-`curve` overrides it, so one diagram can mix all three. A class works too:
+The `curve:` setting sets the default. An edge's own `curve` overrides it, so
+one diagram can mix all three. A class works too:
 
 ```yuhwa
 curve: smooth
@@ -272,11 +271,11 @@ Use `constraint: false` for feedback edges that would pull the layout apart.
 
 ### Merging edges
 
-When many edges leave or enter the same node, `merge` draws them as one
-line next to that node that splits (or joins) further out, with a single
-arrow head. `in` merges the edges arriving at a node, `out` those leaving
-it, `both` does both. Only edges on the same side with the same color,
-width, dash and heads merge, so a dashed edge stays its own line.
+When many edges leave or enter the same node, `merge` draws them as one line
+next to that node that splits (or joins) further out, with a single arrow head.
+`in` merges the edges arriving at a node, `out` those leaving it, `both` does
+both. Only edges on the same side with the same color, width, dash and heads
+merge, so a dashed edge stays its own line.
 
 ```yuhwa
 merge: both
@@ -310,12 +309,12 @@ db "Postgres"
 - Inside `[ ]`, a key alone means `true`: `[bold]`. On a line, write
   `bold: true`.
 - A list value inside `[ ]` needs quotes, since commas separate props:
-  `[font: "Lora, serif"]`. On a line it does not: `font: Lora, serif`.
+  `[font: "Lora, serif"]`. On a line it needs none: `font: Lora, serif`.
 - A `key: value` line indented deeper than a node, edge, class or group line
   belongs to that statement. The value runs to the end of the line.
 - Both styles can be mixed. A line below wins over the same key in `[ ]`.
-- The visual editor keeps the style: it edits the prop line, and adds new
-  props as lines too.
+- The visual editor keeps the style: it edits prop lines and adds new props as
+  lines.
 
 A bare value that fits only one key names it:
 
@@ -343,13 +342,13 @@ Any color prop accepts:
 - a color name the theme defines with `color NAME: VALUE`, with or without a
   shade: `brand`, `brand-200` (see [themes](#themes))
 
-`color` sets fill, border and text color together. It is the quickest way to
+`color` sets fill, border and text color together, and is the quickest way to
 color something: `[#e11d48]`, `[#e11d4880]`, `[hsl(350 80% 50%)]` or
-`[color: blue]`. Yuhwa derives the fill, border and text from it. A hex
-color adapts to the theme too: dark themes darken its fill.
+`[color: blue]`. yuhwa derives fill, border and text from it. A hex color
+adapts to the theme too: dark themes darken its fill.
 
-The examples on these pages use hex codes, so a color never reads like a
-keyword. Color names work in every place a hex code does.
+The examples use hex codes so a color never reads like a keyword. Color names
+work wherever a hex code does.
 
 ### Node props
 
@@ -421,19 +420,19 @@ border of a node and the line of an edge, `fill` a background.
 ### Text
 
 Every element takes the same five text props: `text-color`, `font`,
-`font-size`, `font-weight` and `italic`. They style a node's label, an edge's
-label, a group's title and a panel's title. On a panel, `font-size` also
-scales the text inside it. Nodes also take `bold`.
+`font-size`, `font-weight` and `italic`. They style a node's or edge's label
+and a group's or panel's title. On a panel, `font-size` also scales the text
+inside. Nodes also take `bold`.
 
 `font` takes the same values as the [`font` setting](./fonts.md): `sans`,
 `serif`, `mono` or font names.
 
-To style part of a text, wrap it in a span: `{props | text}`. The part
-before `|` is written like `[ ]`, with the text props as keys plus the flags
-`bold`, `muted` and `chip`. A bare color sets the text color, and a bare
-flag turns it on. A span's `font` takes one name: `{font: mono | code}`.
-Spans work in every text: labels, `sub`, edge labels and captions, group and
-panel titles, card bodies and panel items.
+To style part of a text, wrap it in a span: `{props | text}`. The part before
+`|` is written like `[ ]`, with the text props as keys plus the flags `bold`,
+`muted` and `chip`. A bare color sets the text color, a bare flag turns it on.
+A span's `font` takes one name: `{font: mono | code}`. Spans work in every
+text: labels, `sub`, edge labels and captions, group and panel titles, card
+bodies and panel items.
 
 | span                                  | result                |
 | ------------------------------------- | --------------------- |
@@ -475,8 +474,8 @@ api -> db: **writes**, *async* [font-size: 13, text-color: #f97316]
 
 ## Classes
 
-A class is a named set of props. It is written like a node, with a `.` in
-front, and builds on another class with `extends`:
+A class is a named set of props. Write it like a node with a leading `.`;
+`extends` builds on another class:
 
 ```yuhwa
 .svc [#3b82f6, rounded]
@@ -502,9 +501,8 @@ orders -> queue: publish .async
 
 ## Variables
 
-A variable holds a value you use in many places. Define it with
-`$name: value`, then write `$name` in labels, props, settings and panel
-bodies.
+A variable holds a value used in many places. Define it with `$name: value`,
+then write `$name` in labels, props, settings and panel bodies.
 
 ```yuhwa
 $brand: #8b5cf6
@@ -524,7 +522,7 @@ api "API" .svc -> orders-db "$db" [cylinder]
 
 ### Global variables
 
-Variables can also come from outside the file. They work like a definition at
+Variables can also come from outside the file. They act like a definition at
 its top, so the file's own `$name: value` wins:
 
 - A [`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram) shares its variables
@@ -543,8 +541,8 @@ app -> db "$env database"
 
 ## Components
 
-A component stamps out lines. `( )` is used only here. A default and a
-named argument are both written `name: value`:
+A component stamps out lines. `( )` is used only here. A default and a named
+argument are both written `name: value`:
 
 ```yuhwa
 .svc [#3b82f6, rounded]
@@ -606,8 +604,8 @@ group edge "Edge" { cdn, waf }
   `order-service`.
 - Nodes declared or referenced inside the braces become members. Groups
   nest.
-- Edges can be written inside or outside a group. Where an edge is written
-  does not change the membership of nodes that are already in a group.
+- Edges can be written inside or outside a group. That does not change the
+  membership of nodes already in a group.
 - Edges can not point at a group.
 - `lane: true` on a top-level group, or the `lanes: true` setting, makes it a
   [swimlane](../diagrams/swimlane): a band across the whole diagram.
@@ -636,14 +634,13 @@ group edge "Edge" { cdn, waf }
 A group is as wide as its label and `meta` need. When other nodes leave too
 little room beside the group, the label wraps onto more lines instead.
 
-The defaults fit most diagrams. `gap` and `padding` change one group without
-touching the rest. `gap` is the space between members side by side and,
-where only the group's own edges cross, between its ranks too. An edge keeps
-at least 20px for its arrow. `padding` takes one to four numbers in CSS
-order: one value for every side, two for top and bottom then left and right,
-three for top, left and right, bottom, and four for top, right, bottom, left.
-The top padding is measured below the title. Nested groups take their
-parent's `gap` unless they set their own.
+`gap` and `padding` change one group without touching the rest. `gap` is the
+space between members side by side and, where only the group's own edges cross,
+between its ranks too. An edge keeps at least 20px for its arrow. `padding`
+takes one to four numbers in CSS order: one for every side, two for top and
+bottom then left and right, three for top, left and right, bottom, and four
+for top, right, bottom, left. The top padding is measured below the title.
+Nested groups take their parent's `gap` unless they set their own.
 
 ```yuhwa
 group renderers "Renderers" {
@@ -661,9 +658,9 @@ core "Core" -> svg, png, pdf
 ## Cards
 
 A node with a `{ }` body is a card: a header, a divider and text lines. The
-body opens with `{` at the end of the node line and closes with a line that
-is only `}`. The body is only text. A card's props go in `[ ]` on the head
-line, or in a class when there are many:
+body opens with `{` at the end of the node line and closes with a line that is
+only `}`, and holds only text. A card's props go in `[ ]` on the head line, or
+in a class when there are many:
 
 ```yuhwa
 .terminal
@@ -714,7 +711,7 @@ line.
 `meta` puts muted text at the top right, `caps` turns the header into small
 caps. With `shape: plain` the card has no frame.
 
-The header and the body are styled apart. `font-size`, `font-weight` and
+Header and body are styled apart. `font-size`, `font-weight` and
 `text-color` set the header label. `body-size`, `body-weight`, `body-color`
 and `line-height` set the body lines; inline colors still win over
 `body-color`.
@@ -795,10 +792,9 @@ To line a node up with another one, use [`align`](#aligning-nodes).
 
 ## Fitting a narrow column
 
-The `max-width` setting keeps a wide diagram inside a column. When the
-diagram is wider than the limit, its ranks wrap into rows, like words in a
-paragraph. Each row starts at the left. Edges to the next row run through the
-gap between the rows.
+The `max-width` setting keeps a wide diagram inside a column. A diagram wider
+than the limit wraps its ranks into rows, like words in a paragraph. Each row
+starts at the left, and edges to the next row run through the gap between rows.
 
 ```yuhwa
 max-width: 640
@@ -814,8 +810,8 @@ commit -> lint -> test -> build -> scan -> stage -> e2e -> prod
 
 ## The `layout` block
 
-The visual editor writes positions here, at the end of the file. It can also
-be written by hand. Every line starts with what it moves, then keywords with
+The visual editor writes positions here, at the end of the file. You can also
+write it by hand. Every line starts with what it moves, then keywords with
 their parts:
 
 ```yuhwa
@@ -848,17 +844,16 @@ layout {
 Nodes without a position are still laid out automatically around the pinned
 ones. Delete the block to return to full auto-layout.
 
-`rank` lines are layout hints, not positions: the nodes still get placed
-automatically, but share one rank. Nothing in a rank set is pinned.
+`rank` lines are hints, not positions: the nodes are still placed
+automatically but share one rank.
 
 ### Aligning nodes
 
 `align` lines are hints too. They line up nodes or whole groups on a shared
-edge or centre line, and the rest of the layout follows. Across ranks
-(stacked in a `down` diagram), `center`, `left` and `right` line up the boxes
-and `top` or `bottom` puts them in one rank, aligned on that edge. In a
-`right` diagram the roles swap. A group lines up by the box around its
-members.
+edge or center line, and the rest of the layout follows. Across ranks (stacked
+in a `down` diagram), `center`, `left` and `right` line up the boxes and `top`
+or `bottom` puts them in one rank, aligned on that edge. In a `right` diagram
+the roles swap. A group lines up by the box around its members.
 
 ```yuhwa
 direction: down
@@ -893,9 +888,9 @@ Members joined by edges stay in their ranks. Members side by side line up as
 one row, like a line of text, so `align: left` in a `down` diagram starts
 every row at the left side of the group.
 
-A group's `gap` and `align` also hold for members you dragged into place in
-the editor (`a at x y` in the layout block). The members of each rank keep
-the first one's place, restack with the group's gap and line up on the side.
+A group's `gap` and `align` also hold for members dragged into place in the
+editor (`a at x y` in the layout block). The members of each rank keep the
+first one's place, restack with the group's gap and line up on the side.
 
 ```yuhwa
 group renderers "Renderers" [align: left] {
@@ -1226,13 +1221,13 @@ See [Combining diagrams](./panels#imports).
 ## Other input formats
 
 The renderer also accepts JSON and supported Mermaid diagrams. See
-[From Mermaid or JSON](./mermaid). For the look of each theme, see
+[From Mermaid or JSON](./mermaid). For each theme's look, see
 [Themes and styling](./themes).
 
 ## Limits
 
-Some inputs are capped, so that a mistyped number or a generated file cannot
-stall a render:
+Some inputs are capped so a mistyped number or a generated file cannot stall a
+render:
 
 | limit                                        | when it is passed                                   |
 | -------------------------------------------- | --------------------------------------------------- |

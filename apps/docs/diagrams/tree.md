@@ -1,8 +1,8 @@
 # Tree
 
 A `tree` panel draws a hierarchy: a taxonomy, a decision breakdown, a site
-map, a team. Write one item per line and indent the items that sit under it.
-yuhwa lays the tree out top-down and joins each parent to its children with
+map, a team. Write one item per line and indent the items under it. yuhwa
+lays the tree out top-down and joins each parent to its children with
 straight connectors.
 
 ```yuhwa
@@ -21,8 +21,8 @@ tree animals "Animals" {
 
 ## Org charts
 
-`orgchart` is the same panel for people. The only difference is that every
-card shows the person's initials in an avatar (`avatars: show` by default).
+`orgchart` is the same panel for people, except every card shows the person's
+initials in an avatar (`avatars: show` by default).
 
 ```yuhwa
 orgchart eng "Engineering" {
@@ -37,8 +37,7 @@ orgchart eng "Engineering" {
 }
 ```
 
-Alan is an aside, so he sits beside Ada's stem instead of in the level below
-her: the place for an assistant.
+Alan is an aside: he sits beside Ada's stem, not in the level below her.
 
 ## Syntax
 
@@ -55,15 +54,15 @@ her: the place for an assistant.
 Props combine: `Grace [sub: CTO, blue, dashed]`. Quote a `sub` that holds a
 comma: `[sub: "Head of Sales, EMEA"]`.
 
-Several items at the top level draw a forest, side by side. Indent with
-spaces or tabs, but stay consistent: a line whose dedent lands between two
-levels is still placed, under the closest line above it that is indented
-less, and yuhwa warns about it. An aside needs a parent, and an aside with
-children of its own is drawn as a regular child.
+Several top-level items draw a forest, side by side. Indent with spaces or
+tabs, but stay consistent: a line whose dedent lands between two levels is
+still placed, under the closest line above it that is indented less, and
+yuhwa warns about it. An aside needs a parent, and an aside with children of
+its own is drawn as a regular child.
 
 A parent whose children are all leaves, and who has more than `wrap` of them
-(4 by default), stacks them in a column on a side rail. Wide levels stay
-compact that way.
+(4 by default), stacks them in a column on a side rail to keep wide levels
+compact.
 
 ## Editing
 
@@ -75,21 +74,19 @@ Every card is also a handle. Drag a card:
 
 - onto another card, and that item becomes its parent. The card moves with
   everything under it, indented one level in from the new parent, after the
-  parent's other children. A card can't go onto itself or onto anything under
-  it.
-- between its siblings in the same row (or the same stacked column), and it
-  moves to that place, again with everything under it.
+  parent's other children. A card can't go onto itself or anything under it.
+- between its siblings in the same row (or stacked column), and it moves to
+  that place, again with everything under it.
 
 Asides move the same way, with one difference. Drop an aside onto another
-aside of the same parent, and it takes that place in the list. Drop it onto
-any other card, and it becomes that item's aside. It keeps `[aside]`.
+aside of the same parent to take that place in the list. Drop it onto any
+other card to make it that item's aside. It keeps `[aside]`.
 
-While you drag, the chart shows where the card will land. A ghost of the card
-follows the pointer. The new parent gets a ring, or a bar marks the slot among
-the siblings.
+While you drag, a ghost of the card follows the pointer. The new parent gets
+a ring, or a bar marks the slot among the siblings.
 
 The drop is written into the text, so no layout entry stays behind. A drop
-anywhere else changes nothing and leaves the text as it was.
+anywhere else changes nothing.
 
 The panel also has a `size` handle at its bottom-right corner.
 `eng size by 80 40` spreads the cards 80 wider and 40 taller.
@@ -141,10 +138,10 @@ to right and the children of a parent always run down a column.
 
 ### Other trees
 
-Other trees have their own panels: a [mind map](./mindmap) grows outward from
-one topic, and a [files panel](./files) draws files and folders. For a tree
-whose nodes need shapes or extra edges, write plain nodes and edges and let
-the [flowchart](./flowchart) layout place them.
+A [mind map](./mindmap) grows outward from one topic, and a
+[files panel](./files) draws files and folders. For a tree whose nodes need
+shapes or extra edges, write plain nodes and edges and let the
+[flowchart](./flowchart) layout place them.
 
 ## Header props
 

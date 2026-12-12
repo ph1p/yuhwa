@@ -1,7 +1,6 @@
 # Mind map
 
-A mind map grows an outline into branches: ideas, notes from a meeting, a
-team's structure.
+A mind map grows an outline into branches: ideas, meeting notes, a team's structure.
 
 ```yuhwa
 mindmap ideas "Launch plan" {

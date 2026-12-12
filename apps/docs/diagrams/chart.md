@@ -17,9 +17,9 @@ chart latency "Latency p95" {
 ## Syntax
 
 Each line is `label [color]: number`. Bar, column, line and area charts can
-also plot [several series](#several-series), and radar, heatmap and scatter
-charts always take a list of values per line. Gauges and bullets take a value
-and an optional target, and histograms and box plots a list of samples.
+also plot [several series](#several-series). Radar, heatmap and scatter charts
+always take a list of values per line, gauges and bullets a value and an
+optional target, histograms and box plots a list of samples.
 
 | prop     | values                                                                                                                                                                |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,9 +36,10 @@ and an optional target, and histograms and box plots a list of samples.
 A prop on a type it does nothing for gets a warning.
 
 Bars, columns, lines and areas use the theme accent unless a line sets a color.
-Pie, donut, funnel and pyramid slices, and series without a color, cycle through the
-theme's [`series`](../guide/themes#series-colors). For small charts inside a node, use the
-[card rows](../guide/syntax#cards) `bars`, `spark` and `progress` instead.
+Pie, donut, funnel and pyramid slices, and series without a color, cycle
+through the theme's [`series`](../guide/themes#series-colors). For small charts
+inside a node, use the [card rows](../guide/syntax#cards) `bars`, `spark` and
+`progress`.
 
 The `size` handle sits at a chart's bottom-right corner. `stats size by 80 40`
 makes the plot 80 wider and 40 taller.
@@ -48,31 +49,31 @@ charts:
 
 - a bar's end, a column's top, or a point of a line or area;
 - a funnel stage's right edge, or a pyramid level's bottom edge;
-- a waterfall bar's end (totals follow from the changes before them);
+- a waterfall bar's end (totals follow the changes before them);
 - a radar dot, which moves along its spoke;
 - a scatter point, which moves in both directions;
 - a gauge's or bullet's value and target;
 - a box plot's median, which moves the whole box: dropping it shifts every
   sample of that line by the same amount.
 
-Dragging one previews the new value, and dropping it writes the number into
-the item's line. Only that number changes: the label, color and comments
-stay. The handle of item 2 is `i2`, and the handle of the third value of
-series 2 is `i2v3`.
+Dragging a handle previews the new value, and dropping it writes the number
+into the item's line. Only the number changes: label, color and comments stay.
+The handle of item 2 is `i2`, and of the third value of series 2 `i2v3`.
 
 A histogram has a `bins` handle on the right edge of its first bar. Dragging
-it right widens the bins, so there are fewer bars; dragging it left narrows
-them. The drop writes the `bins` setting into the chart's header.
+it right widens the bins (fewer bars), left narrows them. The drop writes
+`bins` into the chart's header.
 
 ## Editing
 
-The visual editor lists every item in the sidebar, with its label, value and
-color. Items move up and down, and `+ item` adds one at the end. In a
-series, radar, heatmap or scatter chart the first entry is the `axes:` line,
-and each series has one number per axis; a scatter point has `x`, `y` and an
-optional `size`, and a gauge or bullet a `value` and an optional `target`. A
-histogram or box plot line edits its samples as one list, `values`. Renaming, reordering or adding axes there keeps each series' values with
-their axis, and a new axis starts at 0.
+The visual editor lists every item in the sidebar with its label, value and
+color. Items move up and down, and `+ item` adds one at the end. In a series,
+radar, heatmap or scatter chart the first entry is the `axes:` line, and each
+series has one number per axis. A scatter point has `x`, `y` and an optional
+`size`; a gauge or bullet a `value` and an optional `target`; a histogram or
+box plot line its samples as one list, `values`. Renaming, reordering or
+adding axes keeps each series' values with their axis, and a new axis starts
+at 0.
 
 ## Every type
 
@@ -135,7 +136,7 @@ chart donut "donut" {
 Bar, column, line and area charts plot several series when an `axes:` line
 names the categories. Each series line then gives one value per category,
 `label [color]: 1, 2, 3`, and a legend names the series. Series sit side by
-side; `stack` piles them up instead.
+side, or piled up with `stack`.
 
 ```yuhwa
 panels: row
@@ -357,8 +358,9 @@ chart skills "Team skills" {
 | `legend` | `right` (default), `bottom` or `none`                    |
 
 `grid` only applies to radar charts; `min`, `max`, `ticks` and `legend` also
-work for [several series](#several-series). A series with fewer values than axes gets 0 for the rest, with a warning.
-Series without a color cycle through the theme's [`series`](../guide/themes#series-colors).
+work for [several series](#several-series). A series with fewer values than
+axes gets 0 for the rest, with a warning. Series without a color cycle through
+the theme's [`series`](../guide/themes#series-colors).
 
 ```yuhwa
 theme: dusk

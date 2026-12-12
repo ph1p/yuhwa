@@ -1,9 +1,8 @@
 # Calendar
 
 A `calendar` panel draws days. By default it is a month calendar: one grid per
-month, with each event as a chip across the days it covers. With
-`type: heatmap` it becomes a contribution heatmap, the grid GitHub shows for
-commits.
+month, with each event as a chip across the days it covers. `type: heatmap`
+makes it a contribution heatmap, like the grid GitHub shows for commits.
 
 ```yuhwa
 calendar team "Team" {
@@ -17,9 +16,9 @@ calendar team "Team" {
 }
 ```
 
-Each line is a day or a range of days, then a colon and the event's text. A bare day with no text is marked.
-Weekends are tinted. Events that overlap stack in lanes. A day holds up to
-four lanes, and the rest show as `+N`.
+Each line is a day or a range of days, then a colon and the event's text. A
+bare day with no text is marked. Weekends are tinted. Overlapping events stack
+in lanes. A day holds up to four lanes, and the rest show as `+N`.
 
 ## Syntax
 
@@ -58,9 +57,9 @@ calendar q2 "Q2" {
 
 ## Heatmap
 
-`type: heatmap` reads the text after the colon as a number and draws a
-value per day. Weeks are columns and weekdays are rows. The more a day holds,
-the stronger its cell.
+`type: heatmap` reads the text after the colon as a number and draws a value
+per day. Weeks are columns and weekdays are rows. The higher the value, the
+stronger the cell.
 
 ```yuhwa
 calendar commits "Commits" {
@@ -95,7 +94,7 @@ skipped with a warning.
 
 Values are shaded in five steps of the theme's accent, from faint to full.
 The largest value in the range is full, unless `max` pins the top of the
-scale. Every value at or above `max` is full then. The `color` header prop
+scale: then every value at or above `max` is full. The `color` header prop
 shades the whole calendar in another color, and `[color]` on a line shades
 that day.
 
@@ -175,9 +174,9 @@ Every entry also has two handles:
   there; it never ends before it starts.
 
 Grab an entry anywhere on its days, or on its chip in the month view, and drag
-it: the date in its line changes. A drop on the day it already has changes
+it to change the date in its line. A drop on the day it already has changes
 nothing, and no `layout` block is written. A calendar that is alone in the
 diagram stays put when dragged by its background.
 
-Both rewrite the date in the source. The `size` handle at the bottom-right
-corner grows the days: `team size by 80 40` in the `layout` block.
+The `size` handle at the bottom-right corner grows the days: `team size by 80
+40` in the `layout` block.

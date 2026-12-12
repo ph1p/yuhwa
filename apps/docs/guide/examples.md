@@ -1,6 +1,6 @@
 # Examples
 
-Expand a recipe, copy its source, and replace the labels, connections or data. **Edit** opens single-file recipes in the browser.
+Expand a recipe, copy its source, and replace the labels, connections or data. **Edit** opens a single-file recipe in the browser.
 
 | In your project               | What to do                                                                        |
 | ----------------------------- | --------------------------------------------------------------------------------- |
@@ -297,7 +297,7 @@ chart conversion "Conversion" {
 <details id="shared-services" class="details custom-block">
 <summary>Shared services · Reuse the same nodes across files</summary>
 
-Save the following as `shared/services.yu` relative to your diagram.
+Save this as `shared/services.yu` next to your diagram.
 
 ```yuhwa no-render
 .svc [blue-500]

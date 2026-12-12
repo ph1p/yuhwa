@@ -1,6 +1,6 @@
 # Story map
 
-Map the steps a user takes from left to right, then use release rows to plan which stories to ship together, and lanes for any other grouping.
+Map a user's steps from left to right, then plan which stories ship together in release rows, or group them in lanes.
 
 ```yuhwa
 storymap shop "Online shop" {
@@ -38,9 +38,9 @@ backbone, their steps, then one row of stories per release or lane, a Backlog
 row for stories without one, and a row of ideas.
 
 - Start an activity with `activity Name`. Indent its steps one level and each step's stories another level. Indent details beneath a story.
-- Declare each row with `release Name` or `lane Name` in the order you want it to appear. A release is a slice to ship; a lane is any other grouping, such as a team, a theme or tech debt. Both draw alike. Indented lines under a row describe it beside the row. Assign a story with `[release: Name]` or `[lane: Name]` using the exact name. Stories without either go into Backlog. An unknown name shows a warning and sends the story to Backlog. Row names must be unique across releases and lanes.
+- Declare each row with `release Name` or `lane Name`, in display order. A release is a slice to ship; a lane is any other grouping, such as a team, a theme or tech debt. Both draw alike. Indented lines under a row describe it. Assign a story with `[release: Name]` or `[lane: Name]` using the exact name. Stories without either go into Backlog. An unknown name shows a warning and sends the story to Backlog. Row names must be unique across releases and lanes.
 - `idea Name` adds a card to the ideas row for future opportunities. Ideas take the same props and details as stories.
-- Stories take their row's color unless they set their own. Use colors on activities, steps, releases, lanes and stories. Story cards also support inline markup and the same metadata as [Kanban cards](./kanban).
+- Stories take their row's color unless they set their own. Activities, steps, releases, lanes and stories all take colors. Story cards support inline markup and the same metadata as [Kanban cards](./kanban).
 
 ## Options
 
@@ -57,7 +57,7 @@ Set these at the top of the panel:
 
 ## Editing
 
-In the [visual editor](../guide/editor#styling), insert a **Story map** from the panel snippets. Then drag parts of the map to rewrite the source:
+In the [visual editor](../guide/editor#styling), insert a **Story map** from the panel snippets, then drag parts to rewrite the source:
 
 - Drag a story to another step or row: its line moves under that step and its `release` or `lane` changes (Backlog removes it).
 - Drop a story on the ideas row to turn it into an idea, or an idea into a cell to turn it into a story.

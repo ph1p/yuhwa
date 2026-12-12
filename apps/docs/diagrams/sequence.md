@@ -42,23 +42,23 @@ sequence id "Title" {
 }
 ```
 
-Participants appear in order of first use unless declared. `numbered` puts a
-number in front of every message. A color in brackets at the end of a message
-or note colors it: `a -> b: retry [#f43f5e]`, `note api: slow [#f59e0b]`, or
-`a -> b: [red]` without text. Messages take the edge props `stroke-width`,
+Participants appear in order of first use unless declared. `numbered` numbers
+every message. A color in brackets at the end of a message or note colors it:
+`a -> b: retry [#f43f5e]`, `note api: slow [#f59e0b]`, or `a -> b: [red]`
+without text. Messages take the edge props `stroke-width`,
 `style: solid | dashed | dotted` (or `dashed`, `dotted`), `thick` and
 `head: arrow | open | none` next to the color:
-`a -> b: audit [red, dotted, head: open]`. Message text takes the inline
-markup: `**bold**`, `*italic*`, `` `code` `` and style spans like
-`{red, bold | text}` ([text](../guide/syntax.md#text)).
+`a -> b: audit [red, dotted, head: open]`. Message text takes inline markup:
+`**bold**`, `*italic*`, `` `code` `` and style spans like `{red, bold | text}`
+([text](../guide/syntax.md#text)).
 
 The header styles the lifelines: `lifeline: <color>` and
 `lifeline-style: dashed | dotted | solid` (`dashed` by default).
 `edge-color` and `edge-width` set the ink of every message.
 
 To make room, nudge a part in the `layout` block or drag its handle in the
-[visual editor](../guide/editor#moving-things). A participant name widens the gap to
-its left; `m3`, `note1` and `d1` (the third message, first note, first
+[visual editor](../guide/editor#moving-things). A participant name widens the
+gap to its left; `m3`, `note1` and `d1` (the third message, first note, first
 `---` divider) add space above that row:
 
 ```yuhwa no-render
@@ -76,9 +76,8 @@ and divider of the panel in its sidebar and writes changes back into the text:
 - a participant takes its label, its type (`participant` or `actor`), a
   color and a place in the order. Moving one writes or moves a
   `participant` line in front of the one it passes. `+` adds a message from
-  it, and the panel's own `+` adds a participant. A participant is removed
-  only once no message or note names it, so removing it never drops
-  messages: remove or re-point those first.
+  it, and the panel's own `+` adds a participant. A participant can be removed
+  only once no message or note names it: remove or re-point those first.
 - a message takes its text, arrow (`->`, `-->`, `..>`, `=>`), the
   participants it goes from and to, and a color. `+` adds a message after it.
 - a note takes its text, the participant it sits over and, for a note
