@@ -408,7 +408,18 @@ function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: stri
 /** Finish a panel drag. Prefer the declaration; a purely visual handle uses layout. */
 export function writePanelDrag(source: string, diagram: Diagram, id: string, handle: PanelHandle): string {
   const decl = diagram.panels.find((panel) => panel.id === id);
-  const offset = diagram.layout.panels?.[id]?.parts?.[handle.part];
+  const override = diagram.layout.panels?.[id];
+  const offset = override?.parts?.[handle.part];
+  // a refused drop: a handle with `areas` moves data only, so its offset is forgotten
+  const keep = () => {
+    if (handle.editPosition && handle.areas && override?.parts) {
+      delete override.parts[handle.part];
+      if (!Object.keys(override.parts).length) {
+        delete override.parts;
+      }
+    }
+    return writeLayout(source, diagram.layout, diagram);
+  };
   if (offset && handle.editProps && decl?.ref && !decl.ref.generated) {
     const props = handle.editProps(offset);
     if (!props) {
@@ -423,7 +434,7 @@ export function writePanelDrag(source: string, diagram: Diagram, id: string, han
     return joinLines(lines, out);
   }
   if (!offset || !handle.editPosition || !decl?.lines || decl.ref?.generated) {
-    return writeLayout(source, diagram.layout, diagram);
+    return keep();
   }
   const [start, end] = decl.lines;
   const lines = splitLines(source);
@@ -432,14 +443,14 @@ export function writePanelDrag(source: string, diagram: Diagram, id: string, han
   // the body starts after the panel's prop lines
   const first = decl.bodyAt !== undefined ? decl.bodyAt - start - 1 : code.findIndex((line) => line.trim());
   if (first < 0) {
-    return writeLayout(source, diagram.layout, diagram);
+    return keep();
   }
   const editable = code.slice(first, first + decl.body.length);
   const edited = handle.editPosition(editable, offset);
   // a body that grew or shrank can't keep trailing comments on their lines
   const commented = editable.some((line, i) => body[first + i].length !== line.length);
   if (!edited || (edited.length !== editable.length && commented)) {
-    return writeLayout(source, diagram.layout, diagram);
+    return keep();
   }
   if (edited.length === editable.length) {
     edited.forEach((line, i) => {

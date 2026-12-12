@@ -395,6 +395,40 @@ function anchors(geo: Geometry, k: number): { move?: Point & { t: number }; end?
   };
 }
 
+/**
+ * where each entry is drawn, `shift`ed onto the page: its chips, else its
+ * days. One pass over the chips and a binary search into the days, so a
+ * heatmap of a year of entries stays cheap.
+ */
+function entryAreas(geo: Geometry, shift: Point): Box[][] {
+  const place = ({ x, y, w, h }: Box): Box => ({ x: x + shift.x, y: y + shift.y, w, h });
+  const chips = geo.entries.map((): Box[] => []);
+  for (const chip of geo.type === 'month' ? geo.chips : []) {
+    chips[chip.entry]?.push(place(chip));
+  }
+  const days = [...geo.days].sort((a, b) => a.t - b.t);
+  return geo.entries.map((entry, k) => {
+    if (geo.type === 'month' && entry.text) {
+      return chips[k];
+    }
+    let low = 0;
+    let high = days.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (days[middle].t < entry.from) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    const out: Box[] = [];
+    for (let i = low; i < days.length && days[i].t <= entry.to; i++) {
+      out.push(place(days[i]));
+    }
+    return out;
+  });
+}
+
 /** `entry` with its days moved by a drag of `what` from `anchor` to `day` */
 function moved(entry: Entry, what: 'move' | 'end', anchor: number, day: number): { from: number; to: number } {
   if (what === 'end') {
@@ -609,6 +643,7 @@ export function calendarHandles(cal: Calendar, box: Box, ctx: PanelCtx): PanelHa
   const out: PanelHandle[] = [];
   // the handles sit where the entries are drawn without a drag, so they keep their anchor
   const base = baseOf(cal, ctx);
+  const areas = entryAreas(base, box);
   cal.entries.forEach((entry, k) => {
     const at = anchors(base, k);
     for (const what of ['move', 'end'] as const) {
@@ -621,6 +656,10 @@ export function calendarHandles(cal: Calendar, box: Box, ctx: PanelCtx): PanelHa
         x: box.x + anchor.x,
         y: box.y + anchor.y,
         title: what === 'move' ? `move ${entry.date}` : `change the end of ${entry.date}`,
+        // the entry's chips or filled days are the grip that moves it
+        ...(what === 'move' && {
+          areas: areas[k],
+        }),
         editPosition(body, offset) {
           const day = dayAt(base.days, anchor.x + offset.x, anchor.y + offset.y);
           const line = body[entry.line];

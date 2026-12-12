@@ -20,7 +20,8 @@
  *
  * Parts: a column by its title in lower case with `-` for spaces when that is
  * unique, else `c<n>`; cards are `k<n>`, counted over the whole board. Dragging
- * a column (`layout { sprint doing by 30 }`) adds room before it.
+ * a column (`layout { sprint doing by 30 }`) adds room before it; dragging a
+ * card moves its lines to the column and place it is dropped in.
  */
 import type {
   YuhwaPlugin,
@@ -31,19 +32,25 @@ import type {
   PanelPart,
   PartChange,
   PartEdit,
+  Point,
   Props,
 } from '../plugin.ts';
 import { perPass, esc, f, inkColor } from '../plugin.ts';
 import {
+  blockMove,
   boardCardStyle,
   boardHeading,
   cardFields,
+  cardInFlight,
   childIndent,
+  dragFaded,
+  dropSlot,
   moveBlock,
   readCard,
   renderBoardCard,
   rewriteBoardLine,
   setBoardProp,
+  spanDistance,
   splitBoardLine,
 } from './board.ts';
 import type { Block, Card } from './board.ts';
@@ -143,13 +150,7 @@ function editKanban(body: string[], edit: PartEdit, cols: Column[]): PartChange 
         if (!to || to === owner) {
           return null;
         }
-        const pad = childIndent(body, to, to.cards[0]);
-        const from = indentOf(body[part.start]);
-        const add = body
-          .slice(part.start, part.end)
-          .map((line) => (line.trim() ? pad + line.slice(Math.min(from, indentOf(line))) : line));
-        const moved = moveBlock(body, part, to.end, add);
-        return done(moved.body, moved.start);
+        return moveCard(body, cols, part as Card, to, to.cards.length);
       }
       const ok = key === 'text' || key === 'color' || (owner ? Object.hasOwn(cardFields, key) : key === 'limit');
       if (!ok) {
@@ -242,8 +243,68 @@ const geometry = perPass(function geometry(cols: Column[], ctx: PanelCtx) {
     fs * 7,
     ...sizes.map((columnSizes) => headH + columnSizes.reduce((sum, size) => sum + size.h + cardGap, 0) + cpad),
   );
-  return { ...style, headH, sizes, badge, colW, at, w: x, h: colH, counts };
+  // where each card is drawn, relative to the panel, by column
+  const cards = cols.map((column, i) => {
+    let cardY = headH;
+    return column.cards.map((card, j): Box => {
+      const box = { x: at[i] + cpad, y: cardY, w: colW - cpad * 2, h: sizes[i][j].h };
+      cardY += box.h + cardGap;
+      return box;
+    });
+  });
+  return { ...style, headH, badge, colW, at, cards, w: x, h: colH, counts };
 });
+
+type KanbanGeometry = ReturnType<typeof geometry>;
+
+/** where a dragged card lands: column `column`, at place `k` among its other cards */
+interface CardDrop {
+  column: number;
+  k: number;
+  /** the slot's top edge, relative to the panel */
+  y: number;
+}
+
+/**
+ * the drop of the card at `from` (column, place) moved `offset` away: into
+ * the column under its centre (or the nearest one), before the first card
+ * whose centre is below it. Null when that is where it already is.
+ */
+function cardDrop(cols: Column[], layout: KanbanGeometry, from: [number, number], offset: Point): CardDrop | null {
+  const [fromColumn, fromIndex] = from;
+  const box = layout.cards[fromColumn]?.[fromIndex];
+  if (!box) {
+    return null;
+  }
+  const x = box.x + box.w / 2 + offset.x;
+  const y = box.y + box.h / 2 + offset.y;
+  let column = 0;
+  layout.at.forEach((left, i) => {
+    if (spanDistance(x, left, layout.colW) < spanDistance(x, layout.at[column], layout.colW)) {
+      column = i;
+    }
+  });
+  const others = layout.cards[column].filter((_, j) => column !== fromColumn || j !== fromIndex);
+  const slot = dropSlot(others, y, layout.cardGap, layout.headH);
+  return column === fromColumn && slot.k === fromIndex ? null : { column, ...slot };
+}
+
+/** the body with `card` moved to place `k` among the other cards of `to`, indented as its cards are */
+function moveCard(body: string[], cols: Column[], card: Card, to: Column, k: number): PartChange | null {
+  const owner = cols.find((column) => column.cards.includes(card));
+  if (!owner) {
+    return null;
+  }
+  const others = to.cards.filter((other) => other !== card);
+  const pad = childIndent(body, to, others[0] ?? (to === owner ? card : undefined));
+  const { add, at } = blockMove(body, card, pad, others, k, to.start + 1);
+  const moved = moveBlock(body, card, at, add);
+  const next = parseKanban(moved.body, {}, () => {});
+  return {
+    body: moved.body,
+    id: next.flatMap((column) => column.cards).find((found) => found.start === moved.start)?.id,
+  };
+}
 
 function renderKanban(cols: Column[], box: Box, ctx: PanelCtx) {
   if (!cols.length) {
@@ -277,20 +338,41 @@ function renderKanban(cols: Column[], box: Box, ctx: PanelCtx) {
         `<text x="${f(badgeX + badgeWidth / 2)}" y="${f(headY)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.8)}" font-weight="600" fill="${over ? (theme.dark ? '#000' : '#fff') : theme.node.sub}">${esc(badgeText)}</text>`,
       );
     }
-    let cardY = y + layout.headH;
     column.cards.forEach((card, j) => {
-      const size = layout.sizes[i][j];
-      const cardX = x + layout.cpad;
-      const cardWidth = layout.colW - layout.cpad * 2;
-      out.push(renderBoardCard(card, { x: cardX, y: cardY, w: cardWidth, h: size.h }, layout, ctx));
-      cardY += size.h + layout.cardGap;
+      const cardBox = layout.cards[i][j];
+      const drawn = renderBoardCard(card, { ...cardBox, x: box.x + cardBox.x, y: box.y + cardBox.y }, layout, ctx);
+      out.push(dragFaded(drawn, ctx, card.id));
     });
   });
+  out.push(...dragPreview(cols, layout, box, ctx));
   return out.join('');
+}
+
+/** the card in flight and the slot it drops into, for a drag in progress in an editor */
+function dragPreview(cols: Column[], layout: KanbanGeometry, box: Box, ctx: PanelCtx): string[] {
+  const out: string[] = [];
+  cols.forEach((column, i) =>
+    column.cards.forEach((card, j) => {
+      const offset = ctx.offsets[card.id];
+      if (!offset) {
+        return;
+      }
+      const drop = cardDrop(cols, layout, [i, j], offset);
+      const slot = drop && {
+        x: box.x + layout.at[drop.column] + layout.cpad,
+        y: box.y + drop.y,
+        w: layout.colW - layout.cpad * 2,
+      };
+      const from = layout.cards[i][j];
+      out.push(cardInFlight(card, { ...from, x: box.x + from.x, y: box.y + from.y }, offset, slot, layout, ctx));
+    }),
+  );
+  return out;
 }
 
 export const kanbanKind: PanelKind<Column[]> = {
   name: 'kanban',
+  keywords: [],
   aliases: { board: '' },
   guide:
     'a line at the outer indent is a column `Todo [color, limit: 3]`, an indented line `text [owner: ana, ticket: X-1, priority: low|medium|high, color]` a card, deeper lines its details.',
@@ -345,13 +427,31 @@ export const kanbanKind: PanelKind<Column[]> = {
       return [];
     }
     const layout = geometry(cols, ctx);
-    return cols.slice(1).map((column, index): PanelHandle => ({
+    const gaps = cols.slice(1).map((column, index): PanelHandle => ({
       part: column.id,
       x: box.x + layout.at[index + 1],
       y: box.y + layout.headH / 2,
       axis: 'x',
       title: `move ${column.title}`,
     }));
+    // each card is a grip: dropped in a column it moves there, before the card below the drop
+    const cards = cols.flatMap((column, i) =>
+      column.cards.map((card, j): PanelHandle => {
+        const at = layout.cards[i][j];
+        return {
+          part: card.id,
+          x: box.x + at.x + at.w / 2,
+          y: box.y + at.y + at.h / 2,
+          title: `move ${card.text}`,
+          areas: [{ ...at, x: box.x + at.x, y: box.y + at.y }],
+          editPosition(body, offset) {
+            const drop = cardDrop(cols, layout, [i, j], offset);
+            return drop && (moveCard(body, cols, card, cols[drop.column], drop.k)?.body ?? null);
+          },
+        };
+      }),
+    );
+    return [...gaps, ...cards];
   },
 };
 

@@ -37,6 +37,8 @@ export interface Analysis {
   toks: Tok[][];
   /** lines inside panel and card bodies: free text, not statements */
   opaque: boolean[];
+  /** a panel body line → the words its kind starts a statement with, when the kind lists them */
+  bodyKeywords: Map<number, ReadonlySet<string>>;
   /** the prop lines at the top of a panel body: line → the panel's kind */
   panelProps: Map<number, string>;
   /** `{` nesting depth at the start of each line */
@@ -82,6 +84,18 @@ export const isKeywordHead = (toks: Tok[]): boolean =>
   toks[1].value !== ':' &&
   toks[1].value !== ',';
 
+const KEYWORD_SETS = new WeakMap<readonly string[], ReadonlySet<string>>();
+
+/** a panel kind's `keywords` as a set, built once per kind */
+function keywordSet(keywords: readonly string[]): ReadonlySet<string> {
+  let words = KEYWORD_SETS.get(keywords);
+  if (!words) {
+    words = new Set(keywords);
+    KEYWORD_SETS.set(keywords, words);
+  }
+  return words;
+}
+
 /** Parse `text` and index every name it mentions. */
 export function analyze(
   text: string,
@@ -100,9 +114,17 @@ export function analyze(
     }
   };
   const panelProps = new Map<number, string>();
+  const bodyKeywords = new Map<number, ReadonlySet<string>>();
   for (const panel of diagram.panels) {
     if (!panel.lines) {
       continue;
+    }
+    const keywords = PANELS.get(panel.kind)?.keywords;
+    if (keywords) {
+      const words = keywordSet(keywords);
+      for (let i = panel.lines[0] + 1; i < panel.lines[1]; i++) {
+        bodyKeywords.set(i, words);
+      }
     }
     // the body is free text only after its prop lines
     const bodyAt = panel.bodyAt ?? panel.lines[0] + 1;
@@ -243,7 +265,7 @@ export function analyze(
     declare('.' + cls, line);
   }
 
-  return { diagram, file, lines, toks, opaque, panelProps, depth, open, blocks, kinds, occ, decl };
+  return { diagram, file, lines, toks, opaque, bodyKeywords, panelProps, depth, open, blocks, kinds, occ, decl };
 }
 
 export function occAt(analysis: Analysis, position: Position): Occ | undefined {

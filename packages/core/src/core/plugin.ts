@@ -175,6 +175,13 @@ export interface PanelKind<P = any> {
   /** names what `editPart({ op: 'add' })` adds at the top level, e.g. `column` */
   adds?: string;
   /**
+   * the words that start a statement in the body (`release`, `activity`).
+   * Given, the language server highlights only these as keywords at the start
+   * of a body line, and the rest as text; `[]` for a body of free text.
+   * Without it, the first word of every body line reads as a keyword.
+   */
+  keywords?: readonly string[];
+  /**
    * the panel as lines of text, for `yuhwa render --format text|ascii`;
    * `ascii` asks for ASCII characters only. Kinds without it get a placeholder line.
    */

@@ -25,6 +25,7 @@ import {
   registry,
   svgToCanvas,
   loadFonts,
+  type PanelHandle,
   type Point,
   type Target,
 } from 'yuhwa';
@@ -582,6 +583,36 @@ function collapseNodeSelection() {
   }
 }
 
+/** the panel handle whose `areas` hold `point`, the one with the smallest area when they nest */
+function grabAt(panel: ReturnType<typeof laidPanel>, point: { x: number; y: number }): PanelHandle | undefined {
+  let best: PanelHandle | undefined;
+  let bestSize = Infinity;
+  for (const handle of panel?.handles ?? []) {
+    for (const area of handle.areas ?? []) {
+      const inside = point.x >= area.x && point.x <= area.x + area.w && point.y >= area.y && point.y <= area.y + area.h;
+      if (inside && area.w * area.h < bestSize) {
+        best = handle;
+        bestSize = area.w * area.h;
+      }
+    }
+  }
+  return best;
+}
+
+/** the diagram is one panel and nothing else */
+const alone = () => S.L.panels.length === 1 && !S.L.nodes.size && !S.L.groups.length;
+
+// a panel on its own does not move: only its cards and days show a grab cursor
+stage.addEventListener('pointermove', (event) => {
+  if (S.drag || pan || !svgEl()) {
+    return;
+  }
+  const panel = (event.target as Element).closest?.('[data-panel]');
+  const id = panel?.getAttribute('data-panel');
+  const still = !!id && alone() && !grabAt(laidPanel({ id, k: panelIndex(panel!, id) }), toSvg(event));
+  stage.classList.toggle('still', still);
+});
+
 stage.addEventListener('pointerdown', (event) => {
   if (!svgEl() || pinch) {
     return;
@@ -660,7 +691,15 @@ stage.addEventListener('pointerdown', (event) => {
   } else if (hit.hasAttribute('data-panel')) {
     const id = hit.getAttribute('data-panel')!;
     S.selection = { kind: 'panel', id, k: panelIndex(hit, id) };
-    move = drag.centre(id, false, snapDistance);
+    const grabbed = grabAt(laidPanel(S.selection), start);
+    if (grabbed) {
+      // a card or a day: the drop rewrites the panel body
+      finish = () => commit(writePanelDrag(S.source, S.diagram, id, grabbed));
+      move = drag.part(id, grabbed);
+    } else if (!alone()) {
+      // a panel on its own is drawn the same wherever it sits: nothing to move
+      move = drag.centre(id, false, snapDistance);
+    }
   } else if (hit.hasAttribute('data-group')) {
     const id = hit.getAttribute('data-group')!;
     S.selection = { kind: 'group', id };

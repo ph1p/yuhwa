@@ -93,7 +93,7 @@ function renderSettings() {
   );
   section(
     'Style',
-    select('theme', ['', ...themeNames(S.diagram.themes)], settings.theme ?? '', set('theme')),
+    select('theme', ['', ...themeNames(S.diagram.themes)], settings.theme ?? '', set('theme'), 'paper'),
     colorField('accent', settings.accent ?? '', set('accent'), 'theme'),
     colorField('background', settings.background ?? '', set('background'), 'theme'),
     numberField('radius', settings.radius ?? '', set('radius'), 'theme'),
@@ -101,8 +101,8 @@ function renderSettings() {
     colorField('edge color', settings['edge-color'] ?? '', set('edge-color'), 'theme'),
     numberField('edge width', settings['edge-width'] ?? '', set('edge-width'), 'theme'),
     toggle('shadow', !!settings.shadow && settings.shadow !== 'false', (on) => set('shadow')(on ? 'true' : '')),
-    select('shape', ['', ...SHAPES], settings.shape ?? '', set('shape')),
-    help('look', select('look', ['', ...SETTING_VALUES.look], settings.look ?? '', set('look'))),
+    select('shape', ['', ...SHAPES], settings.shape ?? '', set('shape'), 'rounded'),
+    help('look', select('look', ['', ...SETTING_VALUES.look], settings.look ?? '', set('look'), 'clean')),
   );
   section(
     'Extras',
@@ -117,9 +117,9 @@ function renderSettings() {
   );
   section(
     'Layout',
-    select('direction', ['', ...SETTING_VALUES.direction], settings.direction ?? '', set('direction')),
-    select('curve', CURVES, settings.curve ?? '', set('curve')),
-    select('merge', ['', ...SETTING_VALUES.merge], settings.merge ?? '', set('merge')),
+    select('direction', ['', ...SETTING_VALUES.direction], settings.direction ?? '', set('direction'), 'right'),
+    select('curve', CURVES, settings.curve ?? '', set('curve'), 'smooth'),
+    select('merge', ['', ...SETTING_VALUES.merge], settings.merge ?? '', set('merge'), 'none'),
     shades(help('gap', numberField('node gap', settings.gap ?? '', set('gap'), '36')), { kind: 'gap' }),
     // a rank is a column when the flow runs sideways, a row when it runs down or up
     shades(
@@ -131,7 +131,7 @@ function renderSettings() {
     ),
     shades(help('padding', numberField('padding', settings.padding ?? '', set('padding'), '24')), { kind: 'padding' }),
     help('wrap', numberField('wrap', settings.wrap ?? '', set('wrap'), 'off')),
-    help('panels', select('panels', ['', ...SETTING_VALUES.panels], settings.panels ?? '', set('panels'))),
+    help('panels', select('panels', ['', ...SETTING_VALUES.panels], settings.panels ?? '', set('panels'), 'row')),
     shades(help('panel-gap', numberField('panel gap', settings['panel-gap'] ?? '', set('panel-gap'), '48')), {
       kind: 'panel-gap',
     }),
@@ -233,7 +233,7 @@ export function renderInspector(): void {
           const field = (() => {
             switch (option.kind) {
               case 'select':
-                return select(key, ['', ...option.values], value, set(key));
+                return select(key, ['', ...option.values], value, set(key), option.values[0]);
               case 'flag':
                 return flag(key, panel.props);
               case 'color':
@@ -264,7 +264,7 @@ export function renderInspector(): void {
         select('theme', ['', ...themeNames(S.diagram.themes)], panel.props.theme ?? '', set('theme')),
         colorField('background', panel.props.background ?? panel.props.fill ?? '', set('background'), 'theme'),
         colorField('border', panel.props.stroke ?? '', set('stroke'), 'theme'),
-        select('border style', LINE_STYLES, lineStyle(panel.props) ?? '', set('style')),
+        select('border style', LINE_STYLES, lineStyle(panel.props) ?? '', set('style'), 'solid'),
         numberField('border width', panel.props['stroke-width'] ?? '', set('stroke-width'), '1'),
         colorField('edge color', panel.props['edge-color'] ?? '', set('edge-color'), 'theme'),
         numberField('edge width', panel.props['edge-width'] ?? '', set('edge-width'), 'theme'),
@@ -332,7 +332,7 @@ export function renderInspector(): void {
     section(
       'Shape',
       select('shape', ['', ...SHAPES], prop('shape'), set('shape')),
-      select('border', LINE_STYLES, lineStyle(node.props) ?? '', set('style')),
+      select('border', LINE_STYLES, lineStyle(node.props) ?? '', set('style'), 'solid'),
       numberField('border width', prop('stroke-width'), set('stroke-width'), fromClass['stroke-width'] ?? 'theme'),
       numberField('radius', prop('radius'), set('radius'), fromClass.radius ?? 'theme'),
       numberField('opacity', prop('opacity'), set('opacity'), '1'),
@@ -392,12 +392,12 @@ export function renderInspector(): void {
       'Ends',
       select('head', heads, prop('head'), set('head')),
       select('tail', heads, prop('tail'), set('tail')),
-      select('exit', sides, prop('exit'), set('exit')),
-      select('enter', sides, prop('enter'), set('enter')),
+      select('exit', sides, prop('exit'), set('exit'), 'auto'),
+      select('enter', sides, prop('enter'), set('enter'), 'auto'),
     );
     section(
       'Route',
-      select('curve', CURVES, prop('curve'), set('curve')),
+      select('curve', CURVES, prop('curve'), set('curve'), S.diagram.settings.curve || 'smooth'),
       flag('constraint', edge.props),
       explained(numberField('length', prop('length'), set('length'), '1'), 'How many ranks the edge spans, 1 to 12.'),
       select('merge', ['', ...ENUMS.merge], prop('merge'), set('merge')),

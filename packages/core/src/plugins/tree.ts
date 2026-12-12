@@ -66,6 +66,7 @@ interface TreePanelSpec {
 function treePanel({ name, avatars, guide, syntax, aliases }: TreePanelSpec): PanelKind<Tree> {
   return {
     name,
+    keywords: [],
     aliases,
     guide,
     layoutParts:

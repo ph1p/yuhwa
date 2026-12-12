@@ -322,3 +322,19 @@ test('calendar: month parts and edits', () => {
     id: '2026-04-02',
   });
 });
+
+test('calendar: an event is grabbed where it is drawn, and a drop on its own day writes nothing', () => {
+  const src = 'calendar team "Team" {\n  2026-03-20: [#f43f52]\n}\n';
+  const { diagram, layout } = render(src);
+  const panel = layout.panels[0];
+  const move = panel.handles.find((handle) => handle.part === 'move-1')!;
+  assert.equal(move.areas?.length, 1);
+  const [day] = move.areas!;
+  assert.ok(day.x <= move.x && move.x <= day.x + day.w && day.y <= move.y && move.y <= day.y + day.h);
+  // a small nudge stays on the day: neither the body nor a layout block changes
+  diagram.layout.panels = { team: { parts: { 'move-1': { x: 2, y: 1 } } } };
+  assert.equal(writePanelDrag(src, diagram, 'team', move), src);
+  // one day to the right
+  diagram.layout.panels = { team: { parts: { 'move-1': { x: day.w + 2, y: 0 } } } };
+  assert.equal(writePanelDrag(src, diagram, 'team', move), src.replace('2026-03-20', '2026-03-21'));
+});

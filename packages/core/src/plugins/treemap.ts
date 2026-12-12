@@ -335,6 +335,7 @@ function renderTreemap(data: Treemap, box: Box, ctx: PanelCtx): string {
 
 export const treemapKind: PanelKind<Treemap> = {
   name: 'treemap',
+  keywords: [],
   guide:
     'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next series color; `[color]` recolors a subtree.',
   layoutParts: '`size DX DY` grows the map',

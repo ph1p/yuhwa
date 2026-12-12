@@ -325,6 +325,7 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
 
 export const ishikawaKind: PanelKind<Fish> = {
   name: 'ishikawa',
+  keywords: [],
   aliases: { fishbone: '' },
   guide:
     'indentation is the tree: the first line is the effect (the head), lines one level in are categories (bones above and below the spine), deeper lines causes and sub-causes; `-` / `*` bullets are optional. A trailing `[color]` tints a category or cause and everything under it.',

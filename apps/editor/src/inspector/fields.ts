@@ -37,10 +37,13 @@ export function select(
   options: string[],
   value: string,
   onChange: (value: string) => void,
+  fallback?: string,
 ): HTMLElement {
   const menu = document.createElement('select');
+  // the empty choice names what the diagram draws without the prop
+  const unset = fallback ? `default (${fallback})` : 'default';
   for (const option of options) {
-    menu.append(new Option(option || 'default', option));
+    menu.append(new Option(option || unset, option));
   }
   // keep a value the list does not know (from a newer syntax, or a typo) visible
   if (value && !options.includes(value)) {

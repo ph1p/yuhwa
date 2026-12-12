@@ -53,6 +53,7 @@ export type { TreeEntry } from './files/parse.ts';
 
 export const filesKind: PanelKind<TreeEntry[]> = {
   name: 'files',
+  keywords: [],
   aliases: { treeview: '', filetree: '' },
   guide:
     'indentation is the tree (several top-level entries are fine); `-` bullets and the `├──` / `│` prefixes of the `tree` command are optional; `...` stands for more files. A folder has children, ends in `/` or says `[folder]`. `name: note` adds a note; quote a name that holds `: `. Trailing props: a color, `icon: ' +

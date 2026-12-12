@@ -67,7 +67,18 @@ export {
 export { approxMeasure, startMeasure } from './core/measure.ts';
 
 // colors: color names with a shade (`blue-500`) or any CSS color
-export { resolveColor, isColor, cssHex, COLOR_TOKEN, ramp, RAMPS, SANS, MONO, createTheme } from './core/theme.ts';
+export {
+  resolveColor,
+  isColor,
+  cssHex,
+  COLOR_TOKEN,
+  ramp,
+  RAMPS,
+  SANS,
+  MONO,
+  createTheme,
+  readableOn,
+} from './core/theme.ts';
 
 // output guards: a CSS value that cannot leave its attribute, a safe link
 export { isSafeCss, isSafeLink } from './core/theme.ts';

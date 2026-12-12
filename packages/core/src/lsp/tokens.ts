@@ -47,7 +47,7 @@ export function semanticTokens(analysis: Analysis): SemanticTokens {
   const [layoutStart, layoutEnd] = analysis.diagram.layoutBlock ?? [-1, -1];
   for (let li = 0; li < analysis.lines.length; li++) {
     if (analysis.opaque[li]) {
-      bodyTokens(li, analysis.lines[li], push);
+      bodyTokens(li, analysis.lines[li], push, analysis.bodyKeywords.get(li));
       continue;
     }
     const toks = analysis.toks[li];
@@ -137,7 +137,7 @@ export function semanticTokens(analysis: Analysis): SemanticTokens {
  * Colors a line of a panel or node body. Plugins own that syntax, so this
  * reads the shapes they share: `keyword args`, `a -> b: text`, `key: value`.
  */
-function bodyTokens(li: number, line: string, push: Push) {
+function bodyTokens(li: number, line: string, push: Push, keywords?: ReadonlySet<string>) {
   const end = lex(line).codeEnd;
   if (line.slice(end).trim()) {
     push(li, end, line.length, 'comment');
@@ -173,9 +173,13 @@ function bodyTokens(li: number, line: string, push: Push) {
       push(li, tok.start, tok.end, tok.kind === 'number' ? 'number' : 'string');
     } else if (tok.kind === 'number') {
       push(li, tok.start, tok.end, 'number');
-    } else if (first && !arrow) {
-      push(li, tok.start, tok.end, colon >= 0 && head === 1 ? 'property' : 'keyword');
-    } else {
+    } else if (first && !arrow && colon >= 0 && head === 1) {
+      push(li, tok.start, tok.end, 'property');
+    } else if (first && !arrow && (!keywords || keywords.has(tok.value))) {
+      push(li, tok.start, tok.end, 'keyword');
+    }
+    // a panel that lists its keywords: the rest of the line is its text
+    else if (!keywords || arrow) {
       push(li, tok.start, tok.end, TONES.includes(tok.value) ? 'enumMember' : 'variable');
     }
     if (tok.kind !== 'punct') {

@@ -1,4 +1,4 @@
-import type { Box, Measure, PanelCtx, PanelPart, Props, Theme } from '../plugin.ts';
+import type { Box, Measure, PanelCtx, PanelPart, Point, Props, Theme } from '../plugin.ts';
 import {
   esc,
   f,
@@ -113,9 +113,69 @@ export function moveBlock(
   return { body: out, start: at };
 }
 
+/** how far `value` lies outside the span `size` long from `start`: 0 inside it */
+export function spanDistance(value: number, start: number, size: number): number {
+  return value < start ? start - value : value > start + size ? value - start - size : 0;
+}
+
+/**
+ * where a card dropped with its centre at `y` lands among `boxes` (the other
+ * cards of its cell, top to bottom): before the first whose centre is below
+ * it, and the top edge of that slot; `emptyY` when the cell is empty
+ */
+export function dropSlot(boxes: Box[], y: number, gap: number, emptyY: number): { k: number; y: number } {
+  const k = boxes.filter((box) => box.y + box.h / 2 < y).length;
+  const slotY =
+    k < boxes.length ? boxes[k].y - gap / 2 : boxes.length ? boxes[k - 1].y + boxes[k - 1].h + gap / 2 : emptyY;
+  return { k, y: slotY };
+}
+
+/**
+ * the lines of `block` indented to `pad`, and the body index to put them at:
+ * before the `k`-th of `others`, after the last of them, else at `fallback`
+ */
+export function blockMove(
+  body: string[],
+  block: Block,
+  pad: string,
+  others: Block[],
+  k: number,
+  fallback: number,
+): { add: string[]; at: number } {
+  const from = indentOf(body[block.start]);
+  const add = body
+    .slice(block.start, block.end)
+    .map((line) => (line.trim() ? pad + line.slice(Math.min(from, indentOf(line))) : line));
+  const at = k < others.length ? others[k].start : others.length ? others[others.length - 1].end : fallback;
+  return { add, at };
+}
+
+/** a card being dragged in an editor stays behind, faded, while a copy follows the pointer */
+export function dragFaded(drawn: string, ctx: PanelCtx, id: string): string {
+  return ctx.offsets[id] ? `<g opacity="0.35">${drawn}</g>` : drawn;
+}
+
+/** the card in flight, `offset` away from `from`, and the bar of the slot it drops into */
+export function cardInFlight(
+  card: Card,
+  from: Box,
+  offset: Point,
+  slot: { x: number; y: number; w: number } | null,
+  style: BoardCardStyle,
+  ctx: PanelCtx,
+): string {
+  const bar = slot
+    ? `<rect x="${f(slot.x)}" y="${f(slot.y - 1.5)}" width="${f(slot.w)}" height="3" rx="1.5" fill="${ctx.theme.accent}"/>`
+    : '';
+  const moved = { ...from, x: from.x + offset.x, y: from.y + offset.y };
+  return `${bar}<g opacity="0.92">${renderBoardCard(card, moved, style, ctx)}</g>`;
+}
+
 interface BoardCardStyle {
   fs: number;
   pad: number;
+  /** the room above a card's text, and below it */
+  inset: number;
   cpad: number;
   cardGap: number;
   chipFs: number;
@@ -135,6 +195,7 @@ export function boardCardStyle(ctx: PanelCtx): BoardCardStyle {
   const pad = fs * 0.7;
   const cpad = fs * 0.6;
   const cardGap = fs * 0.55;
+  const inset = pad * 0.85;
   const chipFs = fs * 0.76;
   const compact = ctx.props.cards === 'compact';
   const chipW = (chip: Card['chips'][number]) =>
@@ -143,7 +204,7 @@ export function boardCardStyle(ctx: PanelCtx): BoardCardStyle {
   const textMeasure = startMeasure(measure);
   const cardSize = (card: Card) => {
     if (compact) {
-      return { w: segsW(parseInline(card.text), fs, theme.mono, textMeasure, 500), h: pad * 1.7 + fs * 1.2 };
+      return { w: segsW(parseInline(card.text), fs, theme.mono, textMeasure, 500), h: inset * 2 + fs * 1.2 };
     }
     const chipsWidth = card.chips.reduce((sum, chip) => sum + chipW(chip) + fs * 0.35, 0);
     const width = Math.max(
@@ -151,17 +212,41 @@ export function boardCardStyle(ctx: PanelCtx): BoardCardStyle {
       chipsWidth,
       ...card.details.map((detail) => segsW(parseInline(detail), fs * 0.88, theme.mono, textMeasure)),
     );
-    const height = pad * 1.7 + fs * 1.2 + (card.chips.length ? fs * 1.5 : 0) + card.details.length * fs * 1.25;
+    const height = inset * 2 + fs * 1.2 + (card.chips.length ? fs * 1.5 : 0) + card.details.length * fs * 1.25;
     return { w: width, h: height };
   };
   const radius = Math.min(theme.radius, fs * 0.6);
   const headingW = (text: string, size: number) => segsW(parseInline(text), size, theme.mono, textMeasure, 700);
-  return { fs, pad, cpad, cardGap, chipFs, chipW, compact, radius, textMeasure, headingW, cardSize };
+  return { fs, pad, inset, cpad, cardGap, chipFs, chipW, compact, radius, textMeasure, headingW, cardSize };
 }
 
 /** a column or lane title: bold, start-anchored at `x` and centred on `y` */
 export function boardHeading(text: string, x: number, y: number, size: number, color: string, theme: Theme): string {
   return `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(size)}" font-weight="700" xml:space="preserve">${tspans(parseInline(text), { ...nodeInk(theme), text: color }, theme)}</text>`;
+}
+
+/**
+ * the card's left edge as a strip that follows its rounded corners, so the
+ * color sits in the outline instead of on top of it: it covers the stroke too
+ */
+export function accentEdge(box: Box, radius: number, width = 4): string {
+  const x = box.x - 0.5;
+  const top = box.y - 0.5;
+  const bottom = box.y + box.h + 0.5;
+  const corner = radius + 0.5;
+  const arc = `A${f(corner)},${f(corner)} 0 0 0`;
+  if (width >= corner) {
+    return `M${f(x + width)},${f(top)} H${f(x + corner)} ${arc} ${f(x)},${f(top + corner)} V${f(bottom - corner)} ${arc} ${f(x + corner)},${f(bottom)} H${f(x + width)}Z`;
+  }
+  // where the strip's inner side meets the corner's arc
+  const rise = corner - Math.sqrt(corner * corner - (corner - width) * (corner - width));
+  return [
+    `M${f(x + width)},${f(top + rise)}`,
+    `${arc} ${f(x)},${f(top + corner)}`,
+    `V${f(bottom - corner)}`,
+    `${arc} ${f(x + width)},${f(bottom - rise)}`,
+    `V${f(top + rise)}Z`,
+  ].join(' ');
 }
 
 export function renderBoardCard(card: Card, box: Box, style: BoardCardStyle, ctx: PanelCtx): string {
@@ -174,12 +259,10 @@ export function renderBoardCard(card: Card, box: Box, style: BoardCardStyle, ctx
     `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="${f(radius)}" fill="${theme.node.fill}" stroke="${cardTone?.stroke ?? theme.node.stroke}"/>`,
   );
   if (card.tone) {
-    out.push(
-      `<rect x="${f(box.x)}" y="${f(box.y + radius / 2)}" width="3.5" height="${f(box.h - radius)}" rx="1.75" fill="${inkColor(card.tone, theme, theme.accent)}"/>`,
-    );
+    out.push(`<path d="${accentEdge(box, radius)}" fill="${inkColor(card.tone, theme, theme.accent)}"/>`);
   }
   const textX = box.x + style.pad;
-  let textY = box.y + style.pad + fs * 0.6;
+  let textY = box.y + style.inset + fs * 0.6;
   out.push(
     `<text x="${f(textX)}" y="${f(textY)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="500" xml:space="preserve">${tspans(parseInline(card.text), ink, theme)}</text>`,
   );

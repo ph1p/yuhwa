@@ -25,6 +25,7 @@ import { dragScore, geometry, journeyText, renderJourney, scoreY, taskX } from '
 
 export const journeyKind: PanelKind<Journey> = {
   name: 'journey',
+  keywords: [],
   guide:
     'A user journey. `--- Name [color] ---` opens a section; each task under it is `label [color]: score by actor, actor`, a score from 1 (unhappy) to 5 (happy) and optional actors. Tasks run left to right under colored section bands, each score a face on a 1–5 scale joined by a line, with one dot per actor under the label and an actor legend.',
   layoutParts: '`size DX DY` grows the panel; a task id (`t1`, `t2`, …) with `DY` previews a new score',

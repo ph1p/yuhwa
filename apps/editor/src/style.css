@@ -922,6 +922,9 @@ dialog .check {
 #stage [data-edge] {
   cursor: pointer;
 }
+#stage.still [data-panel] {
+  cursor: default;
+}
 #stage.dragging,
 #stage.dragging *,
 #stage.panning,

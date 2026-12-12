@@ -149,6 +149,10 @@ export function drawOverlay(svg: SVGSVGElement): void {
     size.append(tip);
     // the plugin's handles: drag one to nudge that part, double-click to reset it
     panel.handles.forEach((part, i) => {
+      // a card or a day is its own grip
+      if (part.areas) {
+        return;
+      }
       const moved = !!S.diagram.layout.panels?.[panel.decl.id]?.parts?.[part.part];
       handle(part.x, part.y, 'part', i, moved ? 'circle' : 'ring');
       const last = layer.lastElementChild!;

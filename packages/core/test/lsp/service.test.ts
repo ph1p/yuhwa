@@ -286,6 +286,18 @@ test('semantic tokens color panel bodies', () => {
   }
 });
 
+test('semantic tokens: a panel with listed keywords keeps free text as text', () => {
+  const got = tokens(
+    'kanban b {\n  Doing\n    API v2 [ticket: MER-12]\n      needs the new auth flow\n}\nstorymap m {\n  release MVP\n  activity Sign up\n}\n',
+  );
+  for (const word of ['needs', 'Doing', 'API']) {
+    assert.ok(!got.includes(`${word}:keyword`), `${word} is a keyword in ${got.join(' ')}`);
+  }
+  assert.ok(got.includes('ticket:property'), got.join(' '));
+  assert.ok(got.includes('release:keyword'), got.join(' '));
+  assert.ok(got.includes('activity:keyword'), got.join(' '));
+});
+
 test('class definitions: extends and the classes to build on', () => {
   const src = '.svc [bold]\n.store [red]\n.primary extends ';
   const bases = labels(svc().completion(src, { line: 2, character: 17 }));

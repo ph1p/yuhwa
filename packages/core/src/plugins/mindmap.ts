@@ -382,6 +382,7 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx) {
 
 export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
+  keywords: [],
   aliases: { mindMap: '' },
   guide:
     'indentation is the tree, the first line the root; `-` / `*` bullets are optional. A trailing `[color]` tints a subtree, `[shape: box|pill|plain|circle]` changes one node, `[text-color: red, font-size: 18, font-weight: 700]` styles its text.',

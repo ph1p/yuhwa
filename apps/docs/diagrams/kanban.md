@@ -43,7 +43,9 @@ kanban glance "At a glance" {
 In the [visual editor](../guide/editor#styling), select the board to edit it: open a
 column or a card in the Parts list to set its color, text, WIP limit, owner,
 ticket or priority, move a card to another column, reorder with ↑ ↓, remove
-it with ✕, or add cards and columns.
+it with ✕, or add cards and columns. Drag a card on the board to move it: drop
+it into another column or between two cards, and its line (with its details)
+moves in the source. A bar shows where it lands.
 
 ## Examples
 

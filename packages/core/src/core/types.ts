@@ -327,6 +327,13 @@ export interface PanelHandle {
   editProps?(offset: Point): Record<string, string | null> | null;
   /** tooltip, e.g. "move commit" */
   title?: string;
+  /**
+   * where the thing the handle moves is drawn (a card, a day), in the same
+   * coordinates as `x`/`y`: an editor starts this handle's drag from a press
+   * anywhere in them, without selecting the panel first. A drop that
+   * `editPosition` refuses is dropped too, never kept as a layout offset.
+   */
+  areas?: Box[];
 }
 
 export type ShapeName =

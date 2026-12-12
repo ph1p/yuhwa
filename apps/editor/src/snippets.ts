@@ -305,7 +305,9 @@ export const SNIPPETS: Snippet[] = [
     group: 'Panels',
     id: 'storymap',
     text: `storymap {id} "Online shop" {
+  persona: Busy parent
   release MVP [#10b981]
+    The essential flow
   release Next [#3b82f6]
   activity Find a product [#3b82f6]
     Browse
@@ -317,6 +319,7 @@ export const SNIPPETS: Snippet[] = [
     Checkout
       Pay by card [release: MVP]
       Pay with a digital wallet [release: Next]
+  idea Voice search
 }`,
   },
   {

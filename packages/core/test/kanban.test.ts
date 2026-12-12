@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone, type PartEdit } from '../src/index.ts';
+import { editPart, parse, render, setPartTone, writePanelDrag, type Box, type PartEdit } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { kanban, kanbanKind } from '../src/plugins/kanban.ts';
 
@@ -188,4 +188,43 @@ test('kanban: cards: compact and counts: hide header options', () => {
   assert.doesNotMatch(bare.svg, />2\/1</);
   assert.match(bare.svg, /stroke-width="2"/, 'a column over its limit still turns red');
   assert.ok(Object.keys(kanbanKind.options!).every((k) => kanbanKind.help?.[k]));
+});
+
+test('kanban: a dragged card moves to the column and place it is dropped on', () => {
+  const src =
+    'kanban sprint "Sprint" {\n  Todo\n    Write docs [owner: ana]\n      a detail\n    Fix login\n  Doing\n    API v2\n  Done\n}\n';
+  const drag = (part: string, to: (areas: Record<string, Box>) => { x: number; y: number }) => {
+    const { diagram, layout } = render(src);
+    const panel = layout.panels[0];
+    const areas = Object.fromEntries(
+      panel.handles.filter((handle) => handle.areas).map((handle) => [handle.part, handle.areas![0]]),
+    );
+    const handle = panel.handles.find((candidate) => candidate.part === part)!;
+    diagram.layout.panels = { sprint: { parts: { [part]: to(areas) } } };
+    return writePanelDrag(src, diagram, 'sprint', handle);
+  };
+  assert.deepEqual(
+    render(src)
+      .layout.panels[0].handles.filter((handle) => handle.areas)
+      .map((handle) => handle.part),
+    ['k1', 'k2', 'k3'],
+  );
+  // Write docs, with its detail, to the empty Done column
+  const done = drag('k1', ({ k1, k3 }) => ({ x: 2 * (k3.x - k1.x), y: 0 }));
+  assert.equal(
+    done,
+    src
+      .replace('    Write docs [owner: ana]\n      a detail\n', '')
+      .replace('  Done\n', '  Done\n    Write docs [owner: ana]\n      a detail\n'),
+  );
+  // API v2 to the top of Todo
+  assert.match(
+    drag('k3', ({ k1, k3 }) => ({ x: k1.x - k3.x, y: k1.y - k3.y - 4 })),
+    /Todo\n {4}API v2\n {4}Write docs/,
+  );
+  // a nudge changes nothing and writes no layout block
+  assert.equal(
+    drag('k1', () => ({ x: 0, y: 3 })),
+    src,
+  );
 });

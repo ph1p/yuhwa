@@ -174,5 +174,10 @@ Every entry also has two handles:
 - `end-N` sits on its last day. Drop it on another day and the range ends
   there; it never ends before it starts.
 
+Grab an entry anywhere on its days, or on its chip in the month view, and drag
+it: the date in its line changes. A drop on the day it already has changes
+nothing, and no `layout` block is written. A calendar that is alone in the
+diagram stays put when dragged by its background.
+
 Both rewrite the date in the source. The `size` handle at the bottom-right
 corner grows the days: `team size by 80 40` in the `layout` block.

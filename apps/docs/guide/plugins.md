@@ -264,6 +264,10 @@ parts and let the user nudge each one:
   its lines has a trailing comment. A handle that shapes the panel instead
   provides `editProps(offset)`, which returns header props to write (`null`
   removes one); the drop then leaves no `layout` entry.
+  A handle with `areas` (boxes in the same units, such as a card or a day) is
+  grabbed anywhere in them, without selecting the panel first, and draws no
+  dot of its own. A drop its `editPosition` refuses is dropped too, never kept
+  as a layout offset.
 - `options` lists the header props and their type. The editor, the language
   server and `yuhwa guide` read it. A list of values is a select. `'color'`
   shows a color picker, `'number'` a number field, `'text'` a text field.
@@ -272,6 +276,11 @@ parts and let the user nudge each one:
 - `help` maps an option to one line saying what it does. The editor shows it
   under the field and the language server in its hover:
   `help: { gap: 'space between the steps, px' }`.
+- `keywords` lists the words that start a statement in the body, such as
+  `['release', 'activity']`. The language server highlights only these as
+  keywords and the rest of the line as text. Give `[]` for a body of free
+  text, such as cards or tree items. Without it, the first word of every body
+  line is highlighted as a keyword.
 
 ```ts
 const steps: PanelKind<string[]> = {
