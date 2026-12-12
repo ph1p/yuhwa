@@ -4,7 +4,8 @@ name: Release
 # of yuhwa (npm) and the VS Code extension (Marketplace), tag it, write a GitHub
 # release with the .vsix and commit the version back to both package.json files.
 # A push that only touches the docs skips all of this: pages.yml deploys it alone.
-# Pushes to beta or alpha release prereleases (npm dist-tag beta/alpha, GitHub prerelease, no Marketplace, no docs).
+# Pushes to beta or alpha release prereleases (npm dist-tag beta/alpha, GitHub prerelease, no Marketplace).
+# A beta release redeploys the docs too: pages.yml serves the beta docs under /yuhwa/beta/.
 
 on:
   push:
@@ -59,7 +60,7 @@ jobs:
   docs:
     name: Docs
     needs: release
-    if: needs.release.outputs.published == 'true' && github.ref_name == 'main'
+    if: needs.release.outputs.published == 'true' && (github.ref_name == 'main' || github.ref_name == 'beta')
     uses: ./.github/workflows/pages.yml
     permissions:
       contents: read

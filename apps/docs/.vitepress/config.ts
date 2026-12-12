@@ -56,8 +56,13 @@ const llmsFull = () =>
       .trim(),
   ).join('\n\n') + '\n';
 
-// GitHub Pages serves the site from /<repo>/
-const base = process.env.DOCS_BASE ?? '/yuhwa/';
+// DOCS_CHANNEL=beta builds the prerelease docs from the beta branch; pages.yml serves them under beta/ next to
+// the stable docs. They show the newest beta tag and write every install command as yuhwa@beta.
+const beta = process.env.DOCS_CHANNEL === 'beta';
+// GitHub Pages serves the site from /<repo>/, the beta docs from /<repo>/beta/
+const base = process.env.DOCS_BASE ?? (beta ? '/yuhwa/beta/' : '/yuhwa/');
+const stableBase = beta ? base.replace(/beta\/$/, '') : base;
+const origin = process.env.DOCS_ORIGIN ?? 'https://ph1p.github.io';
 const description =
   'Beautiful diagrams from just a few lines of text. Written by you or your AI agent, beautiful by default and yours to restyle.';
 const socialImageAlt = 'yuhwa. Text in. Diagrams out. A line of source becomes a diagram connecting Web, API and DB.';
@@ -80,19 +85,34 @@ const newer = (a: string, b: string) => {
   const index = first.findIndex((part, position) => part !== second[position]);
   return index >= 0 && first[index] > second[index];
 };
-const latestVersion = () => {
-  const pkg: string = nodeRequire('yuhwa/package.json').version;
+// the newest tag that matches, without its v
+const newestTag = (pattern: RegExp) => {
   try {
-    const tag = execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' })
+    return execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' })
       .split('\n')
-      .find((name) => /^v\d+\.\d+\.\d+$/.test(name))
+      .find((name) => pattern.test(name))
       ?.slice(1);
-    return tag && newer(tag, pkg) ? tag : pkg;
   } catch {
-    return pkg;
+    return undefined;
   }
 };
-const version = latestVersion();
+const latestVersion = () => {
+  const pkg: string = nodeRequire('yuhwa/package.json').version;
+  const tag = newestTag(/^v\d+\.\d+\.\d+$/);
+  // on the beta branch the package holds the prerelease: the stable version is the tag
+  return tag && (pkg.includes('-') || newer(tag, pkg)) ? tag : pkg;
+};
+const stableVersion = latestVersion();
+// the newest beta, listed only while it is ahead of the stable release
+const betaTag = newestTag(/^v\d+\.\d+\.\d+-beta\.\d+$/);
+const betaVersion = beta ? (betaTag ?? nodeRequire('yuhwa/package.json').version) : betaTag;
+const showBeta = beta || (betaVersion !== undefined && newer(betaVersion, stableVersion));
+const version = beta ? betaVersion! : stableVersion;
+// install commands and CDN links in the beta docs name the beta: npx yuhwa@beta, …/npm/yuhwa@beta/dist/…
+const INSTALL =
+  /\b((?:npx|bunx|pnpm dlx|yarn dlx|npm (?:install|i|add)|pnpm (?:add|install|i)|yarn (?:global )?add|bun add)(?: +-{1,2}[a-zA-Z-]+)* +)yuhwa(?![\w@/.-])/g;
+const CDN = /((?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/)yuhwa(?=\/)/g;
+const pinBeta = (text: string) => (beta ? text.replace(INSTALL, '$1yuhwa@beta').replace(CDN, '$1yuhwa@beta') : text);
 const overview = resolve(import.meta.dirname, 'theme/overview.yu');
 const MIME: Record<string, string> = {
   '.html': 'text/html',
@@ -110,16 +130,17 @@ export default defineConfig({
   ignoreDeadLinks: [(url: string) => /(^|\/)((editor|view)\/|llms(-full)?\.txt$)/.test(url)],
   lastUpdated: true,
   head: [
+    ...(beta ? [['meta', { name: 'robots', content: 'noindex' }] as [string, Record<string, string>]] : []),
     ['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'yuhwa' }],
     ['meta', { property: 'og:description', content: description }],
-    ['meta', { property: 'og:image', content: `https://ph1p.github.io${base}og.png` }],
+    ['meta', { property: 'og:image', content: `${origin}${base}og.png` }],
     ['meta', { property: 'og:image:width', content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
     ['meta', { property: 'og:image:alt', content: socialImageAlt }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:image', content: `https://ph1p.github.io${base}og.png` }],
+    ['meta', { name: 'twitter:image', content: `${origin}${base}og.png` }],
     ['meta', { name: 'twitter:image:alt', content: socialImageAlt }],
   ],
   vite: {
@@ -145,8 +166,8 @@ export default defineConfig({
         name: 'yuhwa-editor-dev',
         configureServer(server) {
           for (const [file, text] of [
-            ['llms.txt', () => GUIDE],
-            ['llms-full.txt', llmsFull],
+            ['llms.txt', () => pinBeta(GUIDE)],
+            ['llms-full.txt', () => pinBeta(llmsFull())],
           ] as const) {
             server.middlewares.use(`${base}${file}`, (_req, res) => {
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -179,6 +200,21 @@ export default defineConfig({
     languages: [yuhwaGrammar as never],
     config: (md) => {
       yuhwaFence(md, base);
+      // the beta docs: yuhwa@beta in shell blocks and inline code (diagram sources stay as written)
+      if (beta) {
+        md.core.ruler.push('yuhwa-beta', (state) => {
+          for (const token of state.tokens) {
+            if ((token.type === 'fence' && !/^yu(hwa)?\b/.test(token.info)) || token.type === 'code_block') {
+              token.content = pinBeta(token.content);
+            }
+            for (const child of token.children ?? []) {
+              if (child.type === 'code_inline') {
+                child.content = pinBeta(child.content);
+              }
+            }
+          }
+        });
+      }
       // links with a target bypass the router, so they need the base themselves
       const open =
         md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
@@ -203,9 +239,24 @@ export default defineConfig({
       {
         text: `v${version}`,
         items: [
-          { text: 'npm package', link: 'https://www.npmjs.com/package/yuhwa' },
-          { text: 'Release notes', link: `${repo}/releases/tag/v${version}` },
-          { text: 'All versions', link: 'https://www.npmjs.com/package/yuhwa?activeTab=versions' },
+          ...(showBeta
+            ? [
+                {
+                  text: 'Docs',
+                  items: [
+                    { text: `v${stableVersion} (latest)`, link: `${origin}${stableBase}`, target: '_self' },
+                    { text: `v${betaVersion} (beta)`, link: `${origin}${stableBase}beta/`, target: '_self' },
+                  ],
+                },
+              ]
+            : []),
+          {
+            items: [
+              { text: 'npm package', link: `https://www.npmjs.com/package/yuhwa${beta ? `/v/${version}` : ''}` },
+              { text: 'Release notes', link: `${repo}/releases/tag/v${version}` },
+              { text: 'All versions', link: 'https://www.npmjs.com/package/yuhwa?activeTab=versions' },
+            ],
+          },
         ],
       },
     ],
@@ -273,14 +324,14 @@ export default defineConfig({
     ],
     socialLinks: [{ icon: 'github', link: repo }],
     search: { provider: 'local' },
-    editLink: { pattern: `${repo}/edit/main/apps/docs/:path` },
+    editLink: { pattern: `${repo}/edit/${beta ? 'beta' : 'main'}/apps/docs/:path` },
     outline: [2, 3],
     footer: { message: 'Released under the MIT License.' },
   },
   // the editor is a separate Vite app (pnpm build); ship it, the viewer and the llms files with the site
   buildEnd({ outDir }) {
-    writeFileSync(join(outDir, 'llms.txt'), GUIDE);
-    writeFileSync(join(outDir, 'llms-full.txt'), llmsFull());
+    writeFileSync(join(outDir, 'llms.txt'), pinBeta(GUIDE));
+    writeFileSync(join(outDir, 'llms-full.txt'), pinBeta(llmsFull()));
     if (!existsSync(editorDist)) {
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');
     }
