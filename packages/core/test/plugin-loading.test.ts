@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { runCli } from '../src/cli/index.ts';
 import { guide, guideFor, guideKinds, render, use, verifyPanel } from '../src/index.ts';
 import { unuse } from '../src/core/plugin.ts';
-import { findPluginConfig, loadPlugins, usePluginsNear } from '../src/integrations/plugins.ts';
+import { findProjectConfig, forgetProjectConfigs, loadPlugins, useProjectNear } from '../src/integrations/plugins.ts';
 
 const PLUGIN = `
 const badge = {
@@ -37,7 +37,7 @@ function withProject(config: object, fn: (dir: string) => void) {
 
 test('plugins: the nearest yuhwa.config.json names them, paths against its folder', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
-    assert.deepEqual(findPluginConfig(join(dir, 'sub')), { dir, specs: ['./badge.mjs'] });
+    assert.deepEqual(findProjectConfig(join(dir, 'sub')), { dir, specs: ['./badge.mjs'], defaults: {} });
     const loaded = loadPlugins(join(dir, 'sub'));
     assert.deepEqual(
       loaded.map((plugin) => plugin.name),
@@ -105,7 +105,37 @@ test('use: the guide is live and lists plugin statements', () => {
 
 test('plugins: the docs integrations load the config nearest a page', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
-    usePluginsNear(join(dir, 'sub', 'page.md'));
+    useProjectNear(join(dir, 'sub', 'page.md'));
     assert.ok(guideKinds().includes('badge'));
+  });
+});
+
+test('config: settings, vars, classes and themes are what every diagram starts with', () => {
+  const config = {
+    settings: { title: 'From config', bogus: 'x' },
+    vars: { who: 'Ada' },
+    classes: { svc: { fill: 'blue' } },
+    themes: { brand: { base: 'midnight' } },
+  };
+  withProject(config, (dir) => {
+    forgetProjectConfigs();
+    assert.deepEqual(useProjectNear(join(dir, 'sub', 'page.md')), config);
+    writeFileSync(join(dir, 'a.yu'), 'theme: brand\na "$who" .svc\n');
+    writeFileSync(join(dir, 'b.yu'), 'title: Own\nb\n');
+    const checked = runCli(['check', 'a.yu', '--json'], { cwd: dir });
+    assert.match(checked.stdout, /unknown setting \\"bogus\\"/);
+    assert.doesNotMatch(checked.stdout, /theme|\$who|svc/);
+    const own = runCli(['render', 'b.yu'], { cwd: dir });
+    assert.match(own.stdout, />Own</);
+    assert.doesNotMatch(own.stdout, /From config/);
+    const given = runCli(['render', 'a.yu', '--var', 'who=Grace'], { cwd: dir });
+    assert.match(given.stdout, /From config/);
+    assert.match(given.stdout, />Grace</);
+  });
+});
+
+test('config: a setting that is not an object is an error naming the file', () => {
+  withProject({ settings: ['dark'] }, (dir) => {
+    assert.throws(() => findProjectConfig(dir), /yuhwa\.config\.json: "settings" must be an object/);
   });
 });

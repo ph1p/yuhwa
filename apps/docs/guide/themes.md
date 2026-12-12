@@ -563,6 +563,8 @@ picks a kit, and `--no-kit` renders without one. The
 [editor](./editor#the-kit) opens the kit with **Kit**. From JavaScript, pass
 `kit: '/path/to/kit.yu'` with a `resolve`. A kit only shares definitions, so
 yuhwa warns about nodes, edges or panels in it and does not draw them.
+Settings, themes, classes and variables can also live in
+[`yuhwa.config.json`](./plugins#project-defaults).
 
 ### Sharing a theme by import
 

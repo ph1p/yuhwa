@@ -21,7 +21,7 @@ import {
   type Connection,
   type Diagnostic,
 } from 'vscode-languageserver';
-import { YuhwaService, SEMANTIC_LEGEND } from './service.ts';
+import { YuhwaService, SEMANTIC_LEGEND, type ServiceOptions } from './service.ts';
 import { applyChange } from './format.ts';
 import { findBlocks, isMarkdown } from '../markdown.ts';
 import { nearestKit } from '../core/path.ts';
@@ -38,6 +38,8 @@ export interface ServerOptions {
    * Default: the nearest `yuhwa.kit.yu` among the open documents.
    */
   kit?: (file: string | undefined) => string | undefined;
+  /** What a file starts with, such as the nearest `yuhwa.config.*`'s settings; see `ServiceOptions.defaults`. */
+  defaults?: ServiceOptions['defaults'];
   /**
    * Opens a file in the visual editor; `block` picks a Markdown page's yuhwa
    * block by its index. Set, the server offers it as a code action, unless the
@@ -78,6 +80,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     resolve: (path) => docs.get(path) ?? opts.readFile?.(path),
     files: () => [...docs.keys()],
     kit: opts.kit ?? ((file) => nearestKit(file, (path) => docs.has(path))),
+    defaults: opts.defaults,
   });
 
   const pages = new Map<string, string>(); // path → text of open Markdown documents

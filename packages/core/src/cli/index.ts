@@ -10,7 +10,7 @@ import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
 import { guide, guideKinds, guideFor } from '../core/guide.ts';
-import { loadPlugins } from '../integrations/plugins.ts';
+import { loadPlugins, projectDefaults, withDefaults } from '../integrations/plugins.ts';
 import { registry } from '../core/plugin.ts';
 import { tidy } from '../core/tidy.ts';
 import { format, formatPage } from '../lsp/format.ts';
@@ -207,12 +207,11 @@ function takeShared(args: Args) {
 
 const fileOpts = (file: string) => {
   const path = file === '-' || inline.has(file) ? undefined : file;
-  return {
-    resolve: diskResolve,
-    file: path,
-    kit: kitFor(shared.kit, path),
-    vars: shared.vars,
-  };
+  // --var wins over the config's vars
+  return withDefaults(
+    { resolve: diskResolve, file: path, kit: kitFor(shared.kit, path), vars: shared.vars },
+    projectDefaults(path),
+  );
 };
 
 /**

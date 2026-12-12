@@ -1,16 +1,19 @@
 /**
- * Node-only: finds and registers third-party plugins for the CLI and the
- * language server. A project names them in `yuhwa.config.js` (or `.mjs`),
- * whose default export may also hold plugin objects, in `yuhwa.config.json`
- * (`{ "plugins": ["yuhwa-plugin-x", "./my-plugin.ts"] }`) or under
- * `"yuhwa": { "plugins": [...] }` in `package.json`; the nearest of these,
- * walking up from the start folder, wins. `--plugin` adds more.
+ * Node-only: reads the project config for the CLI, the language server and
+ * the docs integrations. A project writes it as `yuhwa.config.js` (or
+ * `.mjs`), whose default export may also hold plugin objects, as
+ * `yuhwa.config.json` (`{ "plugins": ["yuhwa-plugin-x", "./my-plugin.ts"],
+ * "settings": { "theme": "midnight" } }`) or under `"yuhwa"` in
+ * `package.json`; the nearest of these, walking up from the start folder,
+ * wins. Besides `plugins` it may set `settings`, `vars`, `classes` and
+ * `themes`, which every diagram starts with. `--plugin` adds more plugins.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve as resolvePath, sep } from 'node:path';
 import { findUp } from '../core/path.ts';
 import { use, type YuhwaPlugin } from '../core/plugin.ts';
+import type { ParseOptions } from '../core/state.ts';
 
 const isPlugin = (value: unknown): value is YuhwaPlugin =>
   typeof value === 'object' && value !== null && typeof (value as YuhwaPlugin).name === 'string';
@@ -18,26 +21,54 @@ const isPlugin = (value: unknown): value is YuhwaPlugin =>
 /** a module name, a path to a module, or (from a JS config) the plugin itself */
 export type PluginSpec = string | YuhwaPlugin;
 
+/** what a project config gives every diagram; the diagram's own settings and definitions win */
+export type ProjectDefaults = Pick<ParseOptions, 'settings' | 'vars' | 'classes' | 'themes'>;
+
+const DEFAULT_KEYS = ['settings', 'vars', 'classes', 'themes'] as const;
+
+export interface ProjectConfig {
+  /** the folder of the config file, which plugin paths are relative to */
+  dir: string;
+  specs: PluginSpec[];
+  defaults: ProjectDefaults;
+}
+
 const JS_CONFIGS = ['yuhwa.config.js', 'yuhwa.config.mjs'];
 
-/** the plugin specs a folder's config names, or undefined when it has none */
-function configIn(dir: string): PluginSpec[] | undefined {
+/** a folder's config, or undefined when it has none */
+function configIn(dir: string): Omit<ProjectConfig, 'dir'> | undefined {
   for (const name of JS_CONFIGS) {
     const config = join(dir, name);
     if (existsSync(config)) {
-      return specsOf(readModule(config), config);
+      return readConfig(readModule(config), config);
     }
   }
   const config = join(dir, 'yuhwa.config.json');
   if (existsSync(config)) {
-    return specsOf(readJson(config), config);
+    return readConfig(readJson(config), config);
   }
   const pkg = join(dir, 'package.json');
   if (existsSync(pkg)) {
     const yuhwa = (readJson(pkg) as { yuhwa?: unknown } | null)?.yuhwa;
-    return yuhwa === undefined ? undefined : specsOf(yuhwa, `${pkg} "yuhwa"`);
+    return yuhwa === undefined ? undefined : readConfig(yuhwa, `${pkg} "yuhwa"`);
   }
   return undefined;
+}
+
+function readConfig(config: unknown, where: string): Omit<ProjectConfig, 'dir'> {
+  const fields = (config ?? {}) as Record<string, unknown>;
+  const defaults: ProjectDefaults = {};
+  for (const key of DEFAULT_KEYS) {
+    const value = fields[key];
+    if (value === undefined) {
+      continue;
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      throw new Error(`${where}: "${key}" must be an object`);
+    }
+    defaults[key] = value as never;
+  }
+  return { specs: specsOf(fields.plugins ?? [], where), defaults };
 }
 
 function readJson(path: string): unknown {
@@ -60,23 +91,22 @@ function readModule(path: string): unknown {
   }
 }
 
-function specsOf(config: unknown, where: string): PluginSpec[] {
-  const plugins = (config as { plugins?: unknown } | null)?.plugins ?? [];
+function specsOf(plugins: unknown, where: string): PluginSpec[] {
   if (!Array.isArray(plugins) || !plugins.every((spec) => typeof spec === 'string' || isPlugin(spec))) {
     throw new Error(`${where}: "plugins" must be a list of module names, paths or plugins`);
   }
   return plugins;
 }
 
-/** the nearest config's folder and plugin specs, walking up from `start` */
-export function findPluginConfig(start: string): { dir: string; specs: PluginSpec[] } | undefined {
+/** the nearest config, walking up from `start` */
+export function findProjectConfig(start: string): ProjectConfig | undefined {
   // the walk uses `/`, which Node's file functions take on every platform
   const from = resolvePath(start).split(sep).join('/').replace(/\/?$/, '/');
   return findUp(
     from,
     (dir) => {
-      const specs = configIn(dir);
-      return specs && { dir: resolvePath(dir), specs };
+      const config = configIn(dir);
+      return config && { dir: resolvePath(dir), ...config };
     },
     (dir) => existsSync(dir + '.git'),
   );
@@ -99,7 +129,10 @@ function pluginsOf(module: Record<string, unknown>, spec: string): YuhwaPlugin[]
  * Returns the registered plugins; throws when one cannot be loaded.
  */
 export function loadPlugins(start: string, extra: string[] = []): YuhwaPlugin[] {
-  const config = findPluginConfig(start);
+  return loadSpecs(findProjectConfig(start), start, extra);
+}
+
+function loadSpecs(config: ProjectConfig | undefined, start: string, extra: string[] = []): YuhwaPlugin[] {
   const specs = [
     ...(config?.specs ?? []).map((spec) => ({ spec, from: config!.dir })),
     ...extra.map((spec) => ({ spec, from: resolvePath(start) })),
@@ -126,19 +159,55 @@ export function loadPlugins(start: string, extra: string[] = []): YuhwaPlugin[] 
   return loaded;
 }
 
-/** the config plugins found from each folder, so a docs build walks up once per folder */
-const nearFolders = new Map<string, YuhwaPlugin[]>();
+const folderOf = (file: string | undefined) => (file ? dirname(resolvePath(file)) : process.cwd());
+
+/** the defaults of the config nearest each folder, so a file's are looked up once */
+const defaultsNear = new Map<string, ProjectDefaults>();
+
+/** the `settings`, `vars`, `classes` and `themes` of the config nearest `file` (or the current folder) */
+export function projectDefaults(file: string | undefined): ProjectDefaults {
+  const dir = folderOf(file);
+  let defaults = defaultsNear.get(dir);
+  if (!defaults) {
+    defaultsNear.set(dir, (defaults = findProjectConfig(dir)?.defaults ?? {}));
+  }
+  return defaults;
+}
+
+/** the config plugins and defaults found from each folder, so a docs build walks up once per folder */
+const nearFolders = new Map<string, { plugins: YuhwaPlugin[]; defaults: ProjectDefaults }>();
 
 /**
- * `loadPlugins` for the docs integrations, which render many blocks: the
- * plugins of the config nearest to `file`'s folder, looked up once per folder.
+ * For the docs integrations, which render many blocks: registers the plugins
+ * of the config nearest `file` and returns its defaults, looked up once per folder.
  */
-export function usePluginsNear(file: string | undefined): void {
-  const dir = file ? dirname(resolvePath(file)) : process.cwd();
+export function useProjectNear(file: string | undefined): ProjectDefaults {
+  const dir = folderOf(file);
   const known = nearFolders.get(dir);
   if (known) {
     // registered again in case `unuse` dropped them; a no-op otherwise
-    return use(...known);
+    use(...known.plugins);
+    return known.defaults;
   }
-  nearFolders.set(dir, loadPlugins(dir));
+  const config = findProjectConfig(dir);
+  const defaults = config?.defaults ?? {};
+  nearFolders.set(dir, { plugins: loadSpecs(config, dir), defaults });
+  return defaults;
+}
+
+/** drops what was looked up, for a config that changed */
+export function forgetProjectConfigs(): void {
+  defaultsNear.clear();
+  nearFolders.clear();
+}
+
+/** `opts` with a config's defaults under it: per key, what `opts` sets wins */
+export function withDefaults<T extends ProjectDefaults>(opts: T, defaults: ProjectDefaults): T {
+  const merged: ProjectDefaults = { ...opts };
+  for (const key of DEFAULT_KEYS) {
+    if (defaults[key]) {
+      merged[key] = { ...defaults[key], ...opts[key] } as never;
+    }
+  }
+  return merged as T;
 }

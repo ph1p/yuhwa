@@ -529,6 +529,8 @@ its top, so the file's own `$name: value` wins:
 
 - A [`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram) shares its variables
   with every diagram in its folder and below, and with the files they import.
+- `"vars"` in a [`yuhwa.config.json`](./plugins#project-defaults) does the
+  same.
 - `--var name=value` (repeatable) sets one on the command line:
   `yuhwa render diagram.yu --var env=staging`. It wins over the kit.
 - `render(source, { vars: { env: 'staging' } })` does the same from

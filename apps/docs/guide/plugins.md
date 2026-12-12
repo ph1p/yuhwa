@@ -135,6 +135,25 @@ export default { plugins: ['yuhwa-plugin-pricing', checklist] };
 
 In code, pass plugins to `use`.
 
+### Project defaults
+
+The same config can set what every diagram below it starts with: `settings`,
+`vars`, `classes` and `themes`. A diagram's own settings win, and so does
+`--var`.
+
+```json
+{
+  "plugins": ["yuhwa-plugin-pricing"],
+  "settings": { "theme": "brand", "direction": "right" },
+  "themes": { "brand": { "base": "midnight", "accent": "#f97316" } },
+  "classes": { "db": { "shape": "cylinder" } },
+  "vars": { "env": "staging" }
+}
+```
+
+For anything more, such as components, use a
+[kit](./themes#one-kit-for-every-diagram).
+
 ## Writing a plugin
 
 A plugin is a plain object passed to `use`. Give it a `description`; `yuhwa
