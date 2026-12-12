@@ -12,8 +12,13 @@ import { startServer } from './server.ts';
 import { VERSION } from '../version.ts';
 import { diskResolve, findKit } from '../integrations/node.ts';
 import { loadPlugins } from '../integrations/plugins.ts';
+import { unuse, type YuhwaPlugin } from '../core/plugin.ts';
+
 import { pathToUri, uriToPath } from './uri.ts';
 import { openBrowser } from '../cli/open.ts';
+
+/** the config plugins registered now, dropped when the config changes */
+let loaded: YuhwaPlugin[] = [];
 
 const args = process.argv.slice(2);
 if (args.includes('--version') || args.includes('-v')) {
@@ -93,5 +98,10 @@ startServer(createConnection(ProposedFeatures.all), {
   toPath: (uri) => uriToPath(uri),
   toUri: (path) => pathToUri(path),
   openEditor: existsSync(cli) ? openEditor : undefined,
-  loadPlugins: (root) => void loadPlugins(root ?? process.cwd()),
+  loadPlugins: (root) => {
+    // a changed config replaces the plugins it named; a changed module needs a restart (Node caches it)
+    loaded.forEach((plugin) => unuse(plugin.name));
+    loaded = [];
+    loaded = loadPlugins(root ?? process.cwd());
+  },
 });

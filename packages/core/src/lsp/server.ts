@@ -48,6 +48,7 @@ export interface ServerOptions {
   /**
    * Registers the workspace's plugins, given the workspace folder (undefined
    * without one); a throw is shown to the user and the server goes on without.
+   * Called again when a `yuhwa.config.json` or `package.json` changes.
    */
   loadPlugins?: (root: string | undefined) => void;
 }
@@ -159,19 +160,25 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     };
   });
 
-  // imports read files that are not open: ask the client to report their changes
-  connection.onInitialized(() => {
-    // after the handshake, so a plugin with a large module tree does not hold it up
+  const loadPlugins = () => {
     try {
       opts.loadPlugins?.(root);
     } catch (thrown) {
       void connection.window.showErrorMessage(`yuhwa: ${(thrown as Error).message}`);
     }
+  };
+  // imports read files that are not open, and configs name plugins: ask the client to report their changes
+  connection.onInitialized(() => {
+    // after the handshake, so a plugin with a large module tree does not hold it up
+    loadPlugins();
     service.invalidate();
     validate();
     if (watch) {
+      const watchers = ['**/*.{yu,yuhwa}', ...(opts.loadPlugins ? ['**/{yuhwa.config,package}.json'] : [])];
       void connection.client
-        .register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{yu,yuhwa}' }] })
+        .register(DidChangeWatchedFilesNotification.type, {
+          watchers: watchers.map((globPattern) => ({ globPattern })),
+        })
         .catch(() => {});
     }
   });
@@ -190,7 +197,10 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   });
   connection.onDidCloseTextDocument((params) => changed(params.textDocument.uri, undefined));
   // a file on disk changed that some open document may import
-  connection.onDidChangeWatchedFiles(() => {
+  connection.onDidChangeWatchedFiles(({ changes }) => {
+    if (changes.some((change) => /\/(yuhwa\.config|package)\.json$/.test(change.uri))) {
+      loadPlugins();
+    }
     service.invalidate();
     validate();
   });

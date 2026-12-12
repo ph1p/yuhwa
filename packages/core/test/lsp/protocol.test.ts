@@ -212,6 +212,38 @@ test('watches yuhwa files and rechecks importers when one changes on disk', asyn
   assert.equal(await s.stop(), 0);
 });
 
+test('a changed yuhwa.config.json loads its plugins', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-lsp-'));
+  const s = start();
+  await s.request('initialize', {
+    processId: null,
+    rootUri: pathToFileURL(dir).href,
+    capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } },
+  });
+  s.notify('initialized', {});
+  const reg = await s.next('client/registerCapability');
+  assert.equal(reg.params.registrations[0].registerOptions.watchers[1].globPattern, '**/{yuhwa.config,package}.json');
+
+  const main = pathToFileURL(join(dir, 'main.yu')).href;
+  s.notify('textDocument/didOpen', {
+    textDocument: { uri: main, languageId: 'yuhwa', version: 1, text: 'badge b {\n  ok\n}\n' },
+  });
+  const before = await s.next('textDocument/publishDiagnostics');
+  assert.ok(before.params.diagnostics.length > 0);
+  s.notes.length = 0;
+  writeFileSync(
+    join(dir, 'badge.mjs'),
+    `export default { name: 'badge-plugin', panels: [{ name: 'badge', parse: (body) => body.join(' '),
+      measure: () => ({ w: 60, h: 20 }), render: () => '' }] };`,
+  );
+  const config = join(dir, 'yuhwa.config.json');
+  writeFileSync(config, JSON.stringify({ plugins: ['./badge.mjs'] }));
+  s.notify('workspace/didChangeWatchedFiles', { changes: [{ uri: pathToFileURL(config).href, type: 1 }] });
+  const after = await s.next('textDocument/publishDiagnostics');
+  assert.deepEqual(after.params.diagnostics, []);
+  assert.equal(await s.stop(), 0);
+});
+
 test('a burst of edits is checked once it settles', async () => {
   const s = start();
   await s.request('initialize', { processId: null, rootUri: null, capabilities: {} });
