@@ -19,21 +19,21 @@ In a project that has `yuhwa` installed, `npx yuhwa` runs that installed
 version. With pnpm, use `pnpm exec yuhwa` for the project's installed version
 or `pnpm dlx yuhwa` to run a temporary copy.
 
-| command                                                   | does                             |
-| --------------------------------------------------------- | -------------------------------- |
-| `yuhwa <file>`                                            | same as `yuhwa render <file>`    |
-| `yuhwa render <file\|-\|source> [-e source] [-o out.svg]` | render to SVG, HTML, PNG or text |
-| `yuhwa check <file\|source...> [--json] [--strict]`       | report diagnostics               |
-| `yuhwa lint <file...> [--fix] [--json]`                   | check plus hygiene and format    |
-| `yuhwa convert <file\|-\|source> [-o out.yu]`             | Mermaid, JSON, SQL or git log    |
-| `yuhwa from <git\|tree\|sql\|class\|data\|deps> [path]`   | draw a repo, schema or table     |
-| `yuhwa md <file.md...>`                                   | render blocks in Markdown        |
-| `yuhwa edit <file> [--block n]`                           | open the visual editor           |
-| `yuhwa serve`, `yuhwa url <file\|source>`                 | HTTP render service and its URLs |
-| `yuhwa guide` (alias `llms`)                              | language reference for AI agents |
-| `yuhwa themes [name]`                                     | list themes, or print one        |
-| `yuhwa help [command\|all] [--json]`                      | help, or every option as JSON    |
-| `yuhwa -v`, `yuhwa -h`                                    | version, help                    |
+| command                                                     | does                             |
+| ----------------------------------------------------------- | -------------------------------- |
+| `yuhwa <file>`                                              | same as `yuhwa render <file>`    |
+| `yuhwa render <file\|-\|source> [-e source] [-o out.svg]`   | render to SVG, HTML, PNG or text |
+| `yuhwa check <file\|source...> [--json] [--strict] [--fit]` | report diagnostics               |
+| `yuhwa lint <file...> [--fix] [--json]`                     | check plus hygiene and format    |
+| `yuhwa convert <file\|-\|source> [-o out.yu]`               | Mermaid, JSON, SQL or git log    |
+| `yuhwa from <git\|tree\|sql\|class\|data\|deps> [path]`     | draw a repo, schema or table     |
+| `yuhwa md <file.md...>`                                     | render blocks in Markdown        |
+| `yuhwa edit <file> [--block n]`                             | open the visual editor           |
+| `yuhwa serve`, `yuhwa url <file\|source>`                   | HTTP render service and its URLs |
+| `yuhwa guide [kind]` (alias `llms`)                         | language reference for AI agents |
+| `yuhwa themes [name]`                                       | list themes, or print one        |
+| `yuhwa help [command\|all] [--json]`                        | help, or every option as JSON    |
+| `yuhwa -v`, `yuhwa -h`                                      | version, help                    |
 
 `render`, `check` and `convert` detect yuhwa, JSON, SQL schemas, git logs and
 supported Mermaid diagrams from the input. `url` accepts the same input and encodes it for the
@@ -159,8 +159,8 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 box-drawing characters instead: for a terminal, a commit message or a code
 comment. `--ascii` uses plain ASCII only. Nodes, groups, edges, labels and
 arrowheads carry over. The text renderer omits colors, icons and shapes.
-Sequence, files panel, timing, user journey, org chart and canvas panels have
-text forms. Other panels leave a `[kind id: no text form]` line.
+Every built-in panel has a text form. A plugin panel without one leaves a
+`[kind id: no text form]` line.
 
 ```sh
 yuhwa render -e "user -> api: calls" --text
@@ -270,6 +270,16 @@ node renamed by an edge, a node moved between groups, a `layout` line for a
 node that no longer exists, an edge to a misspelled node id. Fix them too.
 `check --strict` fails on warnings as well: exit status 1 and `ok: false`.
 Use it in CI and in agent loops.
+
+### Layout check
+
+```sh
+yuhwa check diagram.yu --fit
+```
+
+`--fit` warns where text likely runs past its box or the canvas (`overflow`)
+or covers other text (`overlap`). Widths are estimated, so treat findings as
+hints. `lint --fit` does the same.
 
 ## lint
 
@@ -387,7 +397,8 @@ zoom viewer instead: the hosted one, or `/yuhwa/view/…` on your server with
 ## guide and themes
 
 ```sh
-yuhwa guide    # the language reference, written for AI agents (alias: llms)
+yuhwa guide            # the language reference, written for AI agents (alias: llms)
+yuhwa guide kanban     # one panel kind: example and options
 yuhwa themes            # list the themes, the kit's own included
 yuhwa themes midnight   # midnight as a theme with every key, to copy and change
 ```

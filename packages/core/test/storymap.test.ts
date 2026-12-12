@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { editPart, parse, render, writePanelDrag, type PartEdit } from '../src/index.ts';
+import { editPart, parse, render, writePanelDrag, type PartEdit, renderText } from '../src/index.ts';
 
 const SRC = `storymap shop "Online shop" {
   release First
@@ -115,15 +115,16 @@ test('storymap draws the journey, section labels, release notes, counts and an i
   ]) {
     assert.ok(svg.includes(`>${text}<`), `missing ${text}`);
   }
-  assert.match(svg, /Persona: Busy parent {2}· {2}Goal: Order in two minutes/);
+  assert.match(svg, />PERSONA<\/text><text[^>]*>Busy parent</);
+  assert.match(svg, />GOAL<\/text><text[^>]*>Order in two minutes</);
 
   const plain = render(
     RICH.replace('  persona: Busy parent\n', '  journey: hide\n  labels: hide\n  counts: hide\n'),
   ).svg;
-  for (const text of ['USER JOURNEY', 'ACTIVITIES', '3 stories', 'Persona:']) {
+  for (const text of ['USER JOURNEY', 'ACTIVITIES', '3 stories', 'PERSONA']) {
     assert.ok(!plain.includes(text), `still drawn: ${text}`);
   }
-  assert.match(plain, /Goal: Order in two minutes/);
+  assert.match(plain, />GOAL<\/text><text[^>]*>Order in two minutes</);
 });
 
 test('storymap editor edits release notes and ideas', () => {
@@ -285,4 +286,67 @@ test('storymap: a moved story whose name starts with "idea" keeps it', () => {
   const card = area('k1');
   const search = area('k3');
   assert.match(dragStory(source, 'k1', search.x - card.x, 0), /Search\n {6}idea board \[release: MVP\]/);
+});
+
+const NO_BACKLOG = `storymap shop {
+  release MVP
+  activity Find
+    Browse
+      Browse categories [release: MVP]
+      Filter [release: MVP]
+}
+`;
+
+test('storymap: a story drops on the backlog or ideas row even while they are empty and hidden', () => {
+  const still = render(NO_BACKLOG);
+  assert.doesNotMatch(still.svg, />Backlog</);
+  assert.doesNotMatch(still.svg, />Ideas</);
+  const panel = still.layout.panels[0];
+  const card = panel.handles.find((handle) => handle.part === 'k1')!.areas![0];
+  const below = panel.box.h - card.y;
+  // just under the last row: the backlog, which drops the release
+  assert.match(dragStory(NO_BACKLOG, 'k1', 0, below - card.h / 2), /Filter \[release: MVP\]\n {6}Browse categories\n/);
+  // further down: the ideas row
+  assert.match(
+    dragStory(NO_BACKLOG, 'k1', 0, below + 3 * card.h),
+    /Filter \[release: MVP\]\n {2}idea Browse categories\n/,
+  );
+  // while a story is dragged, both rows are drawn to drop on
+  const dragging = render(`${NO_BACKLOG}layout {\n  shop k1 by 0 ${below}\n}\n`);
+  assert.match(dragging.svg, />Backlog</);
+  assert.match(dragging.svg, />Ideas</);
+  assert.ok(dragging.layout.panels[0].box.h > panel.box.h);
+});
+
+test('storymap: text form shows persona, backbone, rows by step, backlog and ideas', () => {
+  const src = `storymap shop "Shop" {
+  persona: Parent
+  goal: Order fast
+  release MVP
+    The flow
+  activity Find
+    Browse
+      Browse by category [release: MVP, owner: ana]
+      Save favorites
+  idea Voice search
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Shop',
+    'Persona: Parent',
+    'Goal: Order fast',
+    '',
+    'Find › Browse',
+    '',
+    'MVP (The flow)',
+    '  Browse: Browse by category [@ana]',
+    '',
+    'Backlog',
+    '  Browse: Save favorites',
+    '',
+    'Ideas',
+    '  Voice search',
+  ]);
+  const ascii = renderText(src, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /Find > Browse/);
 });

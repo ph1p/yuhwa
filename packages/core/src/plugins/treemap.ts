@@ -37,7 +37,7 @@ import {
   parseProps,
   splitTrailingProps,
 } from '../plugin.ts';
-import { ellipsize, partId, unquote, isComment, formatNumber, pick, indentOf, indentTree } from './shared.ts';
+import { ellipsize, maxOf, partId, unquote, isComment, formatNumber, pick, indentOf, indentTree } from './shared.ts';
 import { editTreemap, treemapParts } from './treemap-edit.ts';
 
 export interface TNode {
@@ -333,6 +333,38 @@ function renderTreemap(data: Treemap, box: Box, ctx: PanelCtx): string {
   return out.join('');
 }
 
+const TREEMAP_EXAMPLE = `treemap disk "Disk usage" {
+  unit: " GB"
+
+  Code
+    src: 120
+    tests: 40
+    docs: 18
+  Media
+    Photos: 300
+    Video
+      Raw: 380
+      Edited: 140
+  System [#64748b]: 60
+}`;
+
+function treemapText(data: Treemap): string[] {
+  const rows: string[][] = [];
+  const walk = (node: TNode, depth: number) => {
+    const share = data.total ? Math.round((node.value / data.total) * 100) : 0;
+    rows.push([`${'  '.repeat(depth)}${plainText(node.name)}`, formatNumber(node.value), `${share}%`]);
+    node.children.forEach((child) => walk(child, depth + 1));
+  };
+  data.roots.forEach((root) => walk(root, 0));
+  const widths = [0, 1].map((column) =>
+    maxOf(
+      rows.map((row) => row[column].length),
+      0,
+    ),
+  );
+  return rows.map((row) => `${row[0].padEnd(widths[0])}  ${row[1].padStart(widths[1])}  ${row[2].padStart(4)}`);
+}
+
 export const treemapKind: PanelKind<Treemap> = {
   name: 'treemap',
   keywords: [],
@@ -341,6 +373,8 @@ export const treemapKind: PanelKind<Treemap> = {
   layoutParts: '`size DX DY` grows the map',
   syntax: 'treemap id "Title" { unit: " GB"; format: thousands; Code [blue] / (indented) src: 120 }',
   parse: parseTreemap,
+  example: TREEMAP_EXAMPLE,
+  text: treemapText,
   measure(data, ctx) {
     if (!data.roots.length) {
       return { w: 0, h: 0 };

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone, type PartEdit } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
 import { gitKind } from '../src/plugins/git.ts';
+import { renderText } from '../src/index.ts';
 
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
@@ -294,5 +295,34 @@ describe('git: commit part ids', () => {
     assert.match(setPartTone(src, 'g', 'c2', 'red'), /commit "x" \[id: c2, red\]/);
     // an explicit id later in the list keeps its name too
     assert.deepEqual(ids('git g {\n  commit "x"\n  commit "y" [id: c1]\n}'), ['c1-2', 'c1']);
+  });
+});
+
+describe('git text form', () => {
+  const source = [
+    'git g {',
+    '  commit init [tag: v1]',
+    '  branch feat',
+    '  commit work',
+    '  checkout main',
+    '  commit fix',
+    '  merge feat [tag: v2]',
+    '}',
+  ].join('\n');
+
+  test('draws the history oldest first with lanes', () => {
+    assert.deepEqual(renderText(source).text.trimEnd().split('\n'), [
+      '●    init (tag: v1)',
+      '├─╮  branch feat',
+      '│ ●  work',
+      '● │  fix',
+      '●─╯  Merge feat (tag: v2)',
+    ]);
+  });
+
+  test('ascii uses plain characters only', () => {
+    const ascii = renderText(source, { ascii: true }).text;
+    assert.match(ascii, /^[\x20-\x7e\n]*$/);
+    assert.match(ascii, /^\*-\/ {2}Merge feat/m);
   });
 });

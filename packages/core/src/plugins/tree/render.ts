@@ -5,7 +5,7 @@
  */
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, tspans } from '../../plugin.ts';
-import { chipColors, ellipsize, maxOf } from '../shared.ts';
+import { chipColors, ellipsize, maxOf, treeLines } from '../shared.ts';
 import { type Drop, droppedAt, dropOf } from './drop.ts';
 import { initials, type Tree, type TreeItem } from './parse.ts';
 
@@ -411,20 +411,7 @@ function preview(tree: Tree, geo: Geometry, item: TreeItem, to: Drop, offset: Po
 
 /** the tree as an indented outline, for text output */
 export function treeText(tree: Tree, opts: { ascii: boolean }): string[] {
-  const [branch, last, pipe] = opts.ascii ? ['|-- ', '`-- ', '|   '] : ['├── ', '└── ', '│   '];
-  const rows: string[] = [];
   const label = (item: TreeItem) =>
     item.name + (item.sub ? ` (${item.sub})` : '') + (item.aside ? ' [aside]' : '') + (item.dashed ? ' [open]' : '');
-  const walk = (list: TreeItem[], lead: string) => {
-    list.forEach((item, i) => {
-      const end = i === list.length - 1;
-      rows.push(lead + (end ? last : branch) + label(item));
-      walk(item.children, lead + (end ? '    ' : pipe));
-    });
-  };
-  for (const root of tree.roots) {
-    rows.push(label(root));
-    walk(root.children, '');
-  }
-  return rows;
+  return tree.roots.flatMap((root) => [label(root), ...treeLines(root.children, label, opts.ascii)]);
 }

@@ -23,7 +23,7 @@ const MONTH_NAMES = [
   'November',
   'December',
 ];
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const DAY_NAMES: string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** the weekdays a heatmap labels on the left, by `getUTCDay` */
 const HEAT_WEEKDAYS = [1, 3, 5];
 const WEEK = 7 * DAY;

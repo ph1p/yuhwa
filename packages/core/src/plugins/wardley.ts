@@ -38,6 +38,61 @@ import { editWardley, extraHandles, moveNode, wardleyParts } from './wardley/edi
 import { parseWardley, type Wardley } from './wardley/parse.ts';
 import { geometry, renderWardley } from './wardley/render.ts';
 
+const EXAMPLE = `wardley tea "Tea shop" {
+  anchor Business at 0.95 0.63
+  component Cup of Tea at 0.79 0.61
+  component Kettle at 0.43 0.35 [build]
+  component Power at 0.1 0.7 [#f59e0b]
+  Business -> Cup of Tea
+  Cup of Tea -> Kettle
+  Kettle -> Power
+  evolve Kettle to 0.62
+  note Standardising power allows kettles to evolve faster at 0.3 0.49
+}`;
+
+function stageAt(data: Wardley, evolution: number) {
+  return (data.stages.find((stage) => evolution <= stage.end) ?? data.stages[data.stages.length - 1])?.label ?? '';
+}
+
+function wardleyText(data: Wardley, opts: { ascii: boolean }): string[] {
+  const arrow = opts.ascii ? '->' : '→';
+  const flows = { none: arrow, to: '+>', from: '+<', both: '+<>' };
+  const place = (visibility: number, evolution: number) => `${visibility} ${evolution}`;
+  const lines: string[] = [];
+  const nameWidth = Math.max(0, ...data.nodes.map((node) => node.name.length));
+  for (const node of data.nodes) {
+    const tags = [...node.decorators, ...(node.tone ? [node.tone] : [])];
+    const pipeline = node.pipeline ? ` in pipeline ${node.pipeline}` : '';
+    const suffix = `${tags.length ? ` [${tags.join(', ')}]` : ''}${pipeline}`;
+    lines.push(
+      `${node.kind.padEnd(9)} ${node.name.padEnd(nameWidth)}  vis ${String(node.vis).padEnd(4)}  evo ${String(node.evo).padEnd(4)}  ${stageAt(data, node.evo)}${suffix}`,
+    );
+  }
+  for (const pipeline of data.pipelines) {
+    const span = pipeline.span ? ` ${pipeline.span[0]}..${pipeline.span[1]}` : '';
+    lines.push(`pipeline ${pipeline.parent}${span}`);
+  }
+  for (const link of data.links) {
+    const label = link.label ? `: ${link.label}` : '';
+    lines.push(
+      `${link.from} ${link.arrow === 'none' ? arrow : flows[link.arrow]} ${link.to}${link.dashed ? ' [dashed]' : ''}${label}`,
+    );
+  }
+  for (const evolve of data.evolves) {
+    lines.push(`evolve ${evolve.name} ${arrow} evo ${evolve.evo}`);
+  }
+  for (const note of data.notes) {
+    lines.push(`note (${place(note.vis, note.evo)}): ${note.text}`);
+  }
+  for (const force of data.forces) {
+    lines.push(`${force.kind} (${place(force.vis, force.evo)}): ${force.text}`);
+  }
+  for (const annotation of data.annotations) {
+    lines.push(`annotation ${annotation.n}: ${annotation.text}`);
+  }
+  return lines;
+}
+
 export const wardleyKind: PanelKind<Wardley> = {
   name: 'wardley',
   guide:
@@ -58,6 +113,8 @@ export const wardleyKind: PanelKind<Wardley> = {
     'x-label': 'the evolution axis title (default Evolution; none hides it)',
     'y-label': 'the value chain axis title (default Value chain; none hides it)',
   },
+  example: EXAMPLE,
+  text: wardleyText,
   parse: (body, props, warn) => parseWardley(body, warn, props),
   measure(data, ctx) {
     const layout = geometry(data, ctx);

@@ -20,7 +20,7 @@
  * the circles larger.
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
-import { perPass, esc, f, inkColor, parseInline, segsW, tspans, nodeInk } from '../plugin.ts';
+import { perPass, esc, f, inkColor, parseInline, plainText, segsW, tspans, nodeInk } from '../plugin.ts';
 import { maxOf } from './shared.ts';
 import { editVenn, vennParts } from './venn/edit.ts';
 import { parseVenn, type Venn } from './venn/parse.ts';
@@ -387,6 +387,30 @@ function renderVenn(data: Venn, box: Box, ctx: PanelCtx): string {
   return out.join('');
 }
 
+const VENN_EXAMPLE = `venn skills "Data science" {
+  Maths: Statistics
+  Code [#3b82f6]: Hacking
+  Domain: Expertise
+  Maths, Code: Machine learning
+  Code, Domain: Danger zone
+  Maths, Domain: Research
+  Maths, Code, Domain [#f59e0b]: **Data science**
+}`;
+
+function vennText(data: Venn, opts: { ascii: boolean }): string[] {
+  const join = opts.ascii ? ' & ' : ' ∩ ';
+  const label = (region: Venn['regions'][number]) =>
+    region.sets.map((index) => plainText(data.sets[index].name)).join(join);
+  const size = (region: Venn['regions'][number]) => {
+    const own = region.sets.length === 1 ? data.sets[region.sets[0]].size : region.size;
+    return own === undefined ? '' : ` (size ${own})`;
+  };
+  return data.regions.map((region) => {
+    const texts = region.texts.map(plainText).join('; ');
+    return `${label(region)}${size(region)}${texts ? `: ${texts}` : ''}`;
+  });
+}
+
 export const vennKind: PanelKind<Venn> = {
   name: 'venn',
   guide:
@@ -394,6 +418,8 @@ export const vennKind: PanelKind<Venn> = {
   layoutParts: '`size DX DY` makes the circles larger',
   syntax: 'venn id "Title" { Frontend: React; Backend: Postgres; Frontend, Backend: APIs }',
   parse: parseVenn,
+  example: VENN_EXAMPLE,
+  text: vennText,
   measure(data, ctx) {
     if (!data.sets.length) {
       return { w: 0, h: 0 };

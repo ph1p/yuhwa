@@ -17,7 +17,7 @@
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, PartChange, PartEdit, Theme } from '../plugin.ts';
 import { perPass, posNum } from '../plugin.ts';
-import { type Notation, type Rule, parseGrammar } from './railroad/grammar.ts';
+import { type Expr, type Notation, type Rule, parseGrammar } from './railroad/grammar.ts';
 import { type Tone, drawRule, layoutRule } from './railroad/draw.ts';
 import { formatGrammar } from './railroad/format.ts';
 import { contentEnd, pick } from './shared.ts';
@@ -28,6 +28,51 @@ export interface Railroad {
 }
 
 const NOTATIONS: Notation[] = ['ebnf', 'abnf', 'peg'];
+
+const EXAMPLE = `railroad json "JSON" {
+  value = object | array | string | number | "true" | "false" | "null" ;
+  object = "{" , [ member , { "," , member } ] , "}" ;
+  member = string , ":" , value ;
+  array = "[" , [ value , { "," , value } ] , "]" ;
+}`;
+
+const asciiOnly = (text: string) =>
+  text
+    .replace(/×/g, 'x')
+    .replace(/–/g, '-')
+    .replace(/[^\x20-\x7e]/g, '?');
+
+function exprText(expr: Expr): string {
+  const operand = (inner: Expr) =>
+    inner.k === 'seq' || inner.k === 'choice' ? `( ${exprText(inner)} )` : exprText(inner);
+  switch (expr.k) {
+    case 'term':
+      return expr.text.includes('"') ? `'${expr.text}'` : `"${expr.text}"`;
+    case 'nt':
+      return expr.text;
+    case 'special':
+      return `? ${expr.text} ?`;
+    case 'skip':
+      return '( )';
+    case 'seq':
+      return expr.items.map((item) => (item.k === 'choice' ? `( ${exprText(item)} )` : exprText(item))).join(' , ');
+    case 'choice':
+      return expr.items.map(exprText).join(' | ');
+    case 'opt':
+      return expr.item.k === 'many' && !expr.item.label
+        ? `{ ${exprText(expr.item.item)} }`
+        : `[ ${exprText(expr.item)} ]`;
+    case 'many':
+      return expr.label ? `${operand(expr.item)} (${expr.label})` : `${operand(expr.item)}+`;
+    case 'group':
+      return `${expr.label} ${operand(expr.item)}`;
+  }
+}
+
+function railroadText(diagram: Railroad, opts: { ascii: boolean }): string[] {
+  const lines = diagram.rules.map((rule) => `${rule.name} ::= ${exprText(rule.expr)} ;`);
+  return opts.ascii ? lines.map(asciiOnly) : lines;
+}
 
 /** a color option as box colors: a color name or any CSS color */
 function tone(theme: Theme, color: string | undefined, fallback: Tone): Tone {
@@ -117,6 +162,8 @@ export const railroadKind: PanelKind<Railroad> = {
   guide:
     'one grammar rule per statement, `name = definition ;`, drawn as a railroad diagram each. EBNF (default): `"x"` terminals, names for rules, `,` or a space in sequence, `|` alternatives, `[a]` or `a?` optional, `{a}` or `a*` zero or more, `a+` one or more, `( )` groups, `? text ?` a special sequence, `(* comments *)`. `notation: abnf` reads RFC 5234 (`/`, `*a`, `1*a`, `%x41`, `; comment`), `notation: peg` reads `Name <- a / b` with `&a`, `!a` and `.`. Keep a lone `}` off its own line: it ends the panel.',
   syntax: 'railroad id "Title" { notation: ebnf\\n  rule = "a" , ( b | c ) , { d } , [ e ] ; }',
+  example: EXAMPLE,
+  text: railroadText,
   options: { notation: NOTATIONS, terminal: 'color', nonterminal: 'color', wrap: 'number' },
   help: {
     notation: 'grammar notation of the body: ebnf (default), abnf or peg',

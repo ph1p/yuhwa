@@ -16,7 +16,7 @@ export function filesText(entries: TreeEntry[], opts: { ascii: boolean }): strin
         name += '/';
       }
       if (entry.collapsed && entry.children.length) {
-        name += ' …';
+        name += opts.ascii ? ' ...' : ' …';
       }
       const note = [entry.size, entry.badge && `[${entry.badge}]`, entry.note].filter(Boolean).join('  ');
       rows.push({ name, note });

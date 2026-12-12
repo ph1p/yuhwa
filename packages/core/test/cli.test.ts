@@ -177,6 +177,25 @@ test('cli: render -o writes the file; guide and version print', () => {
   assert.match(run(['-v']).stdout, /^\d+\.\d+\.\d+/);
 });
 
+test('cli: guide <kind> prints one panel kind; an unknown kind is a usage error', () => {
+  const page = run(['guide', 'kanban']);
+  assert.equal(page.status, 0);
+  assert.match(page.stdout, /^# yuhwa `kanban` panel/);
+  assert.match(page.stdout, /```yuhwa\nkanban /);
+  const unknown = run(['guide', 'nope']);
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /unknown panel kind "nope"/);
+});
+
+test('cli: check --fit adds layout warnings, which fail only with --strict', () => {
+  const source = 'b "A very very long label that is long" [width: 40]\n';
+  assert.equal(run(['check', '-', '--json'], source).stdout.includes('overflow'), false);
+  const fit = run(['check', '-', '--fit', '--json'], source);
+  assert.equal(fit.status, 0);
+  assert.equal(JSON.parse(fit.stdout).diagnostics[0].code, 'overflow');
+  assert.equal(run(['check', '-', '--fit', '--strict'], source).status, 1);
+});
+
 test('cli: render -o x.html writes a viewer page; url --view prints a viewer link', () => {
   withDir((dir) => {
     const out = join(dir, 'x.html');

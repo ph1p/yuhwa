@@ -31,6 +31,8 @@ export interface Box {
  * - `convert`: Mermaid or JSON input that did not carry over
  * - `unsupported-diagram`: a Mermaid diagram type yuhwa cannot draw
  * - `unformatted`: `yuhwa lint` found the file unformatted
+ * - `overflow`, `overlap`: text past its box, or over other text, in the
+ *   drawn SVG (`checkFit`, `yuhwa check --fit`)
  *
  * `yuhwa lint` findings (`tidy`) carry their own codes, such as `unused-class`.
  */
@@ -42,7 +44,9 @@ export type DiagnosticCode =
   | 'limit'
   | 'convert'
   | 'unsupported-diagram'
-  | 'unformatted';
+  | 'unformatted'
+  | 'overflow'
+  | 'overlap';
 
 export interface Diagnostic {
   line: number; // 1-based

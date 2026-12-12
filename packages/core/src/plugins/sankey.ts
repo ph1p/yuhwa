@@ -38,6 +38,7 @@ import {
   num,
   onlyColor,
   parseInline,
+  plainText,
   segsW,
   tspans,
   nodeInk,
@@ -440,6 +441,40 @@ function renderSankey(chart: Sankey, box: Box, ctx: PanelCtx): string {
   return (defs.length ? `<defs>${defs.join('')}</defs>` : '') + out.join('');
 }
 
+const SANKEY_EXAMPLE = `sankey energy "Energy" {
+  unit: " TWh"
+
+  Coal -> Electricity: 40
+  Gas -> Electricity: 25
+  Gas -> Heat: 18
+  Solar -> Electricity: 12
+  Electricity -> Homes: 30
+  Electricity -> Industry: 32
+  Electricity -> Losses: 15
+  Heat -> Homes: 18
+  Solar [#f59e0b]
+}`;
+
+function sankeyText(chart: Sankey, opts: { ascii: boolean }): string[] {
+  const arrow = opts.ascii ? '->' : '→';
+  const nodeName = (index: number) => plainText(chart.nodes[index].name);
+  const out: string[] = [];
+  chart.nodes.forEach((_, index) => {
+    const inflow = chart.links.filter((link) => link.t === index).reduce((acc, link) => acc + link.value, 0);
+    const flows = chart.links.filter((link) => link.s === index);
+    const outflow = flows.reduce((acc, link) => acc + link.value, 0);
+    out.push(`${nodeName(index)}  ${formatNumber(Math.max(inflow, outflow))}`);
+    const width = maxOf(
+      flows.map((link) => nodeName(link.t).length),
+      0,
+    );
+    for (const link of flows) {
+      out.push(`  ${arrow} ${nodeName(link.t).padEnd(width)}  ${formatNumber(link.value)}`);
+    }
+  });
+  return out;
+}
+
 export const sankeyKind: PanelKind<Sankey> = {
   name: 'sankey',
   guide:
@@ -447,6 +482,8 @@ export const sankeyKind: PanelKind<Sankey> = {
   layoutParts: '`size DX DY` makes the plot wider and taller',
   syntax: 'sankey id "Title" { links: gradient; Coal -> Power: 40; Power -> Homes: 30 }',
   parse: parseSankey,
+  example: SANKEY_EXAMPLE,
+  text: sankeyText,
   measure(chart, ctx) {
     if (!chart.nodes.length) {
       return { w: 0, h: 0 };

@@ -178,6 +178,23 @@ export function extent(values: number[], empty: [number, number] = [0, 1]): [num
 }
 
 /** the largest value, or `init` when none is larger; a loop, since a spread overflows the stack on long lists */
+/** children as `tree`-style lines (`├── name`), nested by `children` */
+export function treeLines<Item extends { children: Item[] }>(
+  children: Item[],
+  label: (item: Item) => string,
+  ascii: boolean,
+  lead = '',
+): string[] {
+  const [branch, last, pipe] = ascii ? ['|-- ', '`-- ', '|   '] : ['├── ', '└── ', '│   '];
+  return children.flatMap((child, index) => {
+    const isLast = index === children.length - 1;
+    return [
+      lead + (isLast ? last : branch) + label(child),
+      ...treeLines(child.children, label, ascii, lead + (isLast ? '    ' : pipe)),
+    ];
+  });
+}
+
 export function maxOf(values: Iterable<number>, init: number = -Infinity): number {
   let max = init;
   for (const value of values) {

@@ -38,9 +38,10 @@ import type {
   PartChange,
   PartEdit,
   Point,
+  Props,
   YuhwaPlugin,
 } from '../plugin.ts';
-import { esc, f, inkColor, perPass, readableOn } from '../plugin.ts';
+import { esc, f, inkColor, perPass, plainText, readableOn } from '../plugin.ts';
 import {
   accentEdge,
   blockMove,
@@ -91,6 +92,8 @@ interface Activity extends Heading {
 }
 
 interface StoryMap {
+  persona?: string;
+  goal?: string;
   rows: Row[];
   activities: Activity[];
   ideas: Card[];
@@ -119,7 +122,7 @@ function withRow(line: string, row: Row | undefined): string {
   return ROW_KINDS.reduce((out, kind) => setBoardProp(out, kind, row?.kind === kind ? row.text : null), line);
 }
 
-function parseStoryMap(body: string[], warn: (i: number, message: string) => void): StoryMap {
+function parseStoryMap(body: string[], props: Props, warn: (i: number, message: string) => void): StoryMap {
   const rows: Row[] = [];
   const activities: Activity[] = [];
   const ideas: Card[] = [];
@@ -202,7 +205,7 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
     step.stories.push(story);
   });
 
-  const map = { rows, activities, ideas };
+  const map = { persona: props.persona, goal: props.goal, rows, activities, ideas };
   for (const story of allStories(map)) {
     const kinds = ROW_KINDS.filter((kind) => story.props[kind]);
     if (kinds.length > 1) {
@@ -246,14 +249,24 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const labels = props.labels !== 'hide';
   const counts = props.counts !== 'hide';
   const journey = props.journey !== 'hide' && map.activities.length > 0;
-  const info = [props.persona && `Persona: ${props.persona}`, props.goal && `Goal: ${props.goal}`].filter(
-    (part): part is string => !!part,
-  );
-  const infoH = info.length ? fs * 1.8 : 0;
   const journeyH = journey ? fs * 1.8 : 0;
   const titleW = (title: string) => style.headingW(title, fs) + 2 * cpad;
   const smallW = (text: string) => style.textMeasure(text, smallFs, 400, theme.mono) + labelX + cpad;
   const capsW = (text: string) => measure(text.toUpperCase(), smallFs * 0.9, 700, theme.mono) + 2 * cpad + text.length;
+  // persona and goal: a labelled box each, side by side above the journey
+  const infoBoxH = 2 * cpad + smallFs * 1.3 + fs * 1.3;
+  let infoX = 0;
+  const info = (['persona', 'goal'] as const).flatMap((key) => {
+    const text = props[key];
+    if (!text) {
+      return [];
+    }
+    const w = Math.max(capsW(key), style.textMeasure(text, fs, 600, theme.mono) + 2 * cpad);
+    const item = { label: key, text, x: infoX, w };
+    infoX += w + gap;
+    return [item];
+  });
+  const infoH = info.length ? infoBoxH + gap * 1.5 : 0;
   const columns = map.activities.flatMap((activity) => (activity.steps.length ? activity.steps : [undefined]));
   const spans: Span[] = [];
   let nextColumn = 0;
@@ -302,12 +315,11 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   map.ideas.forEach((card, k) => place(ideas, k % Math.max(1, columns.length), card));
 
   const bands = [...rowBands.values()];
-  if (!bands.length || backlog.count) {
-    bands.push(backlog);
-  }
-  if (map.ideas.length) {
-    bands.push(ideas);
-  }
+  // an empty backlog or ideas row is hidden: it sits below the others as a drop target, shown while a card is dragged
+  const hidden: Band[] = [];
+  (!bands.length || backlog.count ? bands : hidden).push(backlog);
+  (map.ideas.length ? bands : hidden).push(ideas);
+  const targets = [...bands, ...hidden];
 
   let labelW = Math.max(6 * fs, journey ? capsW('User journey') : 0, labels ? capsW('Activities') : 0);
   const top = infoH + journeyH;
@@ -315,7 +327,8 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const placed = new Map<Card, Box>();
   const bandOf = new Map<Card, Band>();
   const xAt = (column: number) => labelW + gap + column * (colW + gap);
-  for (const lane of bands) {
+  let bottom = y;
+  for (const lane of targets) {
     const notes = lane.row?.notes ?? [];
     labelW = Math.max(
       labelW,
@@ -331,6 +344,13 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
     lane.y = y;
     lane.h = Math.max(headH, labelH, cellsH);
     y += lane.h + gap;
+    if (bands.includes(lane)) {
+      bottom = y;
+    }
+  }
+  const cardDragged = [...sizes.keys()].some((card) => ctx.offsets[card.id]);
+  if (!cardDragged) {
+    y = bottom;
   }
   for (const lane of bands) {
     for (const [column, cell] of lane.cells) {
@@ -355,6 +375,7 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
     journey,
     info,
     infoH,
+    infoBoxH,
     journeyH,
     activityY: top,
     stepY: top + headH + gap,
@@ -362,12 +383,13 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
     spans,
     colW,
     labelW,
-    bands,
+    bands: cardDragged ? targets : bands,
+    targets,
     placed,
     bandOf,
     xAt,
     spanW: (count: number) => count * (colW + gap) - gap,
-    w: Math.max(w, info.length ? measure(info.join('  ·  '), smallFs, 400, theme.mono) + cpad : 0),
+    w: Math.max(w, infoX - gap),
     h: y - gap,
   };
 });
@@ -406,7 +428,7 @@ function cardDrop(layout: StoryMapGeometry, card: Card, offset: Point): CardDrop
   });
   let band: Band | undefined;
   let bestBand = Infinity;
-  for (const lane of layout.bands) {
+  for (const lane of layout.targets) {
     const away = spanDistance(y, lane.y, lane.h);
     if (!(isIdea && lane.kind === 'ideas') && away < bestBand) {
       bestBand = away;
@@ -541,8 +563,14 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
   const caps = (text: string, y: number) =>
     `<text x="${f(left + cpad)}" y="${f(y)}" dominant-baseline="central" font-size="${f(layout.smallFs * 0.9)}" font-weight="700" letter-spacing="1" fill="${sub}">${esc(text.toUpperCase())}</text>`;
 
-  if (layout.info.length) {
-    out.push(small(layout.info.join('  ·  '), left, box.y + layout.infoH / 2 - fs * 0.15));
+  for (const item of layout.info) {
+    const x = left + item.x;
+    const labelY = box.y + cpad + layout.smallFs * 0.65;
+    out.push(
+      rect(x, box.y, item.w, layout.infoBoxH, theme.node.fill, theme.node.stroke),
+      `<text x="${f(x + cpad)}" y="${f(labelY)}" dominant-baseline="central" font-size="${f(layout.smallFs * 0.9)}" font-weight="700" letter-spacing="1" fill="${sub}">${esc(item.label.toUpperCase())}</text>`,
+      `<text x="${f(x + cpad)}" y="${f(labelY + layout.smallFs * 0.65 + fs * 0.65)}" dominant-baseline="central" font-size="${f(fs)}" font-weight="600" fill="${theme.node.text}">${esc(item.text)}</text>`,
+    );
   }
   if (layout.journey) {
     const y = box.y + layout.infoH + layout.journeyH / 2 - fs * 0.15;
@@ -814,7 +842,7 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   const out = [...body];
   // ids follow position, so the edited part is found again by its start line
   const done = (start: number, lines = out) => {
-    const next = parseStoryMap(lines, () => {});
+    const next = parseStoryMap(lines, {}, () => {});
     const all = [
       ...next.rows,
       ...next.activities,
@@ -915,6 +943,76 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   }
 }
 
+const EXAMPLE = `storymap shop "Online shop" {
+  persona: Busy parent
+  goal: Order groceries in two minutes
+  release MVP [yellow]
+    The essential end-to-end flow
+  release Release 2 [green]
+  lane Tech debt [red]
+
+  activity Find a product
+    Browse
+      Browse by category [release: MVP, owner: ana]
+      Filter by price [release: Release 2]
+      Cache the catalog [lane: Tech debt]
+    Search
+      Search by name [release: MVP]
+      Save favorites
+  activity Place an order
+    Checkout
+      Pay by card [release: MVP, ticket: SHOP-12]
+        Support saved cards
+
+  idea Voice search
+}`;
+
+const storyLine = (story: Card) => {
+  const chips = story.chips.length ? ` [${story.chips.map((chip) => chip.text).join(', ')}]` : '';
+  const details = story.details.length ? ` (${story.details.map(plainText).join('; ')})` : '';
+  return `${plainText(story.text)}${chips}${details}`;
+};
+
+/** persona and goal, the backbone, then each row's stories grouped by step */
+function storyMapText(map: StoryMap, opts: { ascii: boolean }): string[] {
+  const arrow = opts.ascii ? '>' : '›';
+  const lines: string[] = [];
+  if (map.persona) {
+    lines.push(`Persona: ${map.persona}`);
+  }
+  if (map.goal) {
+    lines.push(`Goal: ${map.goal}`);
+  }
+  if (lines.length) {
+    lines.push('');
+  }
+  for (const activity of map.activities) {
+    const steps = activity.steps.map((step) => plainText(step.text)).join(', ');
+    lines.push(`${plainText(activity.text)}${steps ? ` ${arrow} ${steps}` : ''}`);
+  }
+  const sections = [
+    ...map.rows.map((row) => ({
+      title: plainText(row.text) + (row.notes.length ? ` (${row.notes.map(plainText).join('; ')})` : ''),
+      owns: (story: Card) => rowOf(map, story) === row,
+    })),
+    { title: 'Backlog', owns: (story: Card) => !rowOf(map, story) },
+  ];
+  for (const section of sections) {
+    const steps = map.activities.flatMap((activity) => activity.steps);
+    const grouped = steps.flatMap((step) => {
+      const stories = step.stories.filter(section.owns);
+      return stories.length ? [`  ${plainText(step.text)}: ${stories.map(storyLine).join('; ')}`] : [];
+    });
+    if (grouped.length || section.title !== 'Backlog') {
+      lines.push('', section.title, ...grouped);
+    }
+  }
+  if (map.ideas.length) {
+    lines.push('', 'Ideas', ...map.ideas.map((idea) => `  ${storyLine(idea)}`));
+  }
+  return lines;
+}
+
 export const storymapKind: PanelKind<StoryMap> = {
   name: 'storymap',
   keywords: STATEMENTS,
@@ -940,7 +1038,9 @@ export const storymapKind: PanelKind<StoryMap> = {
     labels: 'the Activities and Steps labels beside the backbone',
     counts: 'the number of stories in each row',
   },
-  parse: (body, _props, warn) => parseStoryMap(body, warn),
+  parse: parseStoryMap,
+  example: EXAMPLE,
+  text: storyMapText,
   measure: (map, ctx) => (map.activities.length ? geometry(map, ctx) : { w: 0, h: 0 }),
   render: renderStoryMap,
   handles: storyMapHandles,

@@ -24,10 +24,10 @@
  * Header props: `labels: hide` drops the point names (they show on hover).
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
-import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../plugin.ts';
+import { perPass, esc, f, inkColor, nodeInk, parseInline, plainText, segsW, tspans } from '../plugin.ts';
 import { editQuadrant, quadrantParts } from './quadrant/edit.ts';
 import { movePoint, parseQuadrant, Q_TONES, type Quadrant } from './quadrant/parse.ts';
-import { paper, softFill } from './shared.ts';
+import { formatNumber, paper, softFill } from './shared.ts';
 
 const geometry = perPass(function geometry(chart: Quadrant, ctx: PanelCtx) {
   const { theme, measure } = ctx;
@@ -225,6 +225,47 @@ function renderQuadrant(chart: Quadrant, box: Box, ctx: PanelCtx): string {
   return out.join('');
 }
 
+const QUADRANT_EXAMPLE = `quadrant prio "Priorities" {
+  x-axis: Low effort, High effort
+  y-axis: Low value, High value
+  q1 [#10b981]: Quick wins
+  q2: Big bets
+  q3: Fill-ins
+  q4 [#f43f5e]: Money pit
+  Search [#14b8a6] at 0.25 0.8
+  Billing at 0.7 0.65
+  Exports at 0.3 0.3
+}`;
+
+/** quadrant numbers 1..4 in reading order: top left, top right, bottom left, bottom right */
+const READING_ORDER = [2, 1, 3, 4];
+const CORNERS = ['top right', 'top left', 'bottom left', 'bottom right'];
+
+function quadrantText(chart: Quadrant, opts: { ascii: boolean }): string[] {
+  const arrow = opts.ascii ? '->' : '→';
+  const dash = opts.ascii ? '-' : '—';
+  const axis = (names: [string, string]) =>
+    names[0] || names[1] ? `${plainText(names[0])} ${arrow} ${plainText(names[1])}` : '';
+  const quadrantOf = (point: Quadrant['points'][number]) =>
+    point.y >= 0.5 ? (point.x >= 0.5 ? 0 : 1) : point.x >= 0.5 ? 3 : 2;
+  const number = (value: number) => formatNumber(Math.round(value * chart.scale * 100) / 100);
+  const out = [...(axis(chart.x) ? [`x: ${axis(chart.x)}`] : []), ...(axis(chart.y) ? [`y: ${axis(chart.y)}`] : [])];
+  for (const quadrantNumber of READING_ORDER) {
+    const index = quadrantNumber - 1;
+    const name = plainText(chart.q[index].text);
+    const points = chart.points.filter((candidate) => quadrantOf(candidate) === index);
+    // a quadrant with no name and no points says nothing
+    if (!name && !points.length) {
+      continue;
+    }
+    out.push(`q${quadrantNumber} ${CORNERS[index]}${name ? ` ${dash} ${name}` : ''}`);
+    for (const point of points) {
+      out.push(`  ${plainText(point.name)} (${number(point.x)}, ${number(point.y)})`);
+    }
+  }
+  return out;
+}
+
 export const quadrantKind: PanelKind<Quadrant> = {
   name: 'quadrant',
   aliases: { quadrantChart: '' },
@@ -234,6 +275,8 @@ export const quadrantKind: PanelKind<Quadrant> = {
     'a point by its name (lower case, `-` for spaces), else `p<n>`, moves by `DX DY`; `size DX DY` grows the plot',
   syntax: 'quadrant id "Title" { x-axis: Low, High; q1: Quick wins; Search at 0.3 0.8 }',
   parse: parseQuadrant,
+  example: QUADRANT_EXAMPLE,
+  text: quadrantText,
   measure(chart, ctx) {
     const geom = geometry(chart, ctx);
     return { w: geom.w, h: geom.h };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
+import { parse, render, renderText, setPartTone, writePanelDrag } from '../src/index.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
 import { quadrant, quadrantKind } from '../src/plugins/quadrant.ts';
@@ -232,4 +232,25 @@ test('quadrant: labels: hide keeps the names as tooltips', () => {
   assert.match(svg, /<title>Billing<\/title>/);
   assert.doesNotMatch(svg, /<text[^>]*>[^<]*Billing/);
   assert.deepEqual(render(SRC.replace('"Priorities" {', '"Priorities" {\n  labels: hide')).diagnostics, []);
+});
+
+test('quadrant: a third axis label warns instead of vanishing', () => {
+  const diagram = parse('quadrant q {\n  x-axis: Low -> Mid -> High\n  y-axis: Low, High\n  A at 0.2 0.3\n}\n');
+  const warnings = diagram.diagnostics.map((diagnostic) => diagnostic.message);
+  assert.equal(warnings.length, 1, warnings.join('\n'));
+  assert.match(warnings[0], /x-axis takes two labels.*"High" is ignored/);
+});
+
+test('quadrant: text form lists each quadrant with a name or points', () => {
+  const source =
+    'quadrant q {\n  x-axis: Low, High\n  y-axis: Cheap, Dear\n  q1: Win\n  q2: Bet\n  Search at 0.25 0.8\n  Billing at 0.7 0.65\n}';
+  assert.deepEqual(renderText(source).text.trimEnd().split('\n'), [
+    'x: Low → High',
+    'y: Cheap → Dear',
+    'q2 top left — Bet',
+    '  Search (0.25, 0.8)',
+    'q1 top right — Win',
+    '  Billing (0.7, 0.65)',
+  ]);
+  assert.match(renderText(source, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, fromMermaid, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, renderText, fromMermaid, setPartTone } from '../src/index.ts';
 import { treemapKind, formatValue } from '../src/plugins/treemap.ts';
 
 const SRC = `treemap disk "Disk" {
@@ -209,4 +209,16 @@ test('treemap: removes subtrees and adds children and top-level items', () => {
   assert.match(ted({ op: 'add' }, top.source).source, /New item 2: 10/);
   assert.equal(ted({ op: 'add', id: 'src' }).source, SRC, 'leaves take no children');
   assert.match(ted({ op: 'add' }, 'treemap disk {\n}\n').source, /^ {2}New item: 10$/m);
+});
+
+test('treemap: text form indents the tree with values and shares', () => {
+  const source = 'treemap t {\n  Code\n    src: 30\n    tests: 10\n  Media: 60\n}';
+  assert.deepEqual(renderText(source).text.split('\n').slice(0, 5), [
+    'Code     40   40%',
+    '  src    30   30%',
+    '  tests  10   10%',
+    'Media    60   60%',
+    '',
+  ]);
+  assert.match(renderText(source, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

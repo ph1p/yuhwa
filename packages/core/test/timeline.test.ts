@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, setPartTone, type PartEdit } from '../src/index.ts';
 import { timelineKind } from '../src/plugins/timeline.ts';
+import { renderText } from '../src/index.ts';
 
 const SRC = `timeline roadmap "Roadmap" {
   2025: Private beta
@@ -88,4 +89,16 @@ test('timeline recolor skips a line that only looks like an event before props c
   assert.match(out, /\n  a: \[red\]\n/);
   assert.match(out, /\n  b \[green\]: Launch\n/);
   assert.match(out, /\n  c: Ship\n/);
+});
+
+test('timeline: text form lists events with their details', () => {
+  const source = 'timeline t {\n  2025 Q1: Beta\n    40 **partners**\n  Q2 [green]: Launch\n}';
+  assert.deepEqual(renderText(source).text.trimEnd().split('\n'), [
+    '2025 Q1  ● Beta',
+    '           · 40 partners',
+    'Q2       ● Launch',
+  ]);
+  const ascii = renderText(source, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /Q2 {7}\* Launch/);
 });

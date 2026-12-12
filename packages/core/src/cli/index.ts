@@ -5,11 +5,11 @@ import { themeFilePath } from '../core/path.ts';
 import { createServer } from 'node:http';
 import { dirname, join, relative, resolve, basename, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse, render, renderText, toSource, themeNames, themeSource, type ColorScheme } from '../index.ts';
+import { checkFit, parse, render, renderText, toSource, themeNames, themeSource, type ColorScheme } from '../index.ts';
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
-import { GUIDE } from '../core/guide.ts';
+import { GUIDE, GUIDE_KINDS, guideFor } from '../core/guide.ts';
 import { tidy } from '../core/tidy.ts';
 import { format, formatPage } from '../lsp/format.ts';
 import { serve, encodeSource, readBody, viewUrl } from './server.ts';
@@ -293,6 +293,14 @@ const schemeOf = (args: Args): ColorScheme | undefined => {
 const renderAs = (args: Args, file: string, source: string) =>
   render(source, { theme: themeOf(args), scheme: schemeOf(args), ...fileOpts(file) });
 
+/** `renderAs`, with the layout lint's findings added under `--fit` */
+function checkAs(args: Args, file: string, source: string) {
+  const result = renderAs(args, file, source);
+  return args.fit
+    ? { ...result, diagnostics: [...result.diagnostics, ...checkFit(result.svg, result.diagram)] }
+    : result;
+}
+
 /** the yuhwa blocks of a Markdown page, honouring `--lang` */
 const blocksOf = (args: Args, file: string, source = readInput(file)) => pageBlocks(source, parseLanguages(args.lang));
 
@@ -302,7 +310,7 @@ function checkPage(file: string, args: Args) {
   const diagnostics: { line: number; message: string; severity: string; block: number }[] = [];
   const counts = { nodes: 0, edges: 0, groups: 0, panels: 0 };
   const entries = blocks.map((block) => {
-    const result = renderAs(args, file, block.source);
+    const result = checkAs(args, file, block.source);
     for (const diagnostic of offsetLines(result.diagnostics, block.line)) {
       diagnostics.push({ ...diagnostic, block: block.index });
     }
@@ -348,12 +356,26 @@ function perFile(args: Args, command: string, one: (file: string) => object) {
   }
 }
 
+/** `guide` prints the whole reference, `guide <kind>` one panel kind in full */
+function cmdGuide(args: Args) {
+  const kind = args._[1];
+  if (kind === undefined) {
+    process.stdout.write(GUIDE);
+    return;
+  }
+  const page = guideFor(String(kind));
+  if (!page) {
+    throw new UsageError(`unknown panel kind "${kind}" (one of: ${GUIDE_KINDS.join(', ')})`, 'guide');
+  }
+  process.stdout.write(page);
+}
+
 function cmdCheck(args: Args) {
   perFile(args, 'check', (file) => {
     if (isMarkdown(file)) {
       return checkPage(file, args);
     }
-    const result = renderAs(args, file, readInput(file));
+    const result = checkAs(args, file, readInput(file));
     const ok = passes(result.diagnostics, !!args.strict);
     if (!ok) {
       process.exitCode = 1;
@@ -377,7 +399,7 @@ function cmdCheck(args: Args) {
 /** `check` plus hygiene and formatting; exit code 1 on any finding */
 function cmdLint(args: Args) {
   const lintOne = (source: string, file: string, at = 0) => {
-    const result = renderAs(args, file, source);
+    const result = checkAs(args, file, source);
     return offsetLines([...result.diagnostics, ...(result.format === 'yuhwa' ? tidy(source, result.diagram) : [])], at);
   };
   perFile(args, 'lint', (file) => {
@@ -764,7 +786,7 @@ function main(argv = process.argv.slice(2)) {
     } else if (cmd === 'serve') {
       serve(wholeNumber(args, 'port', 4749, 'serve'), str(args.host) ?? '127.0.0.1');
     } else if (cmd === 'guide') {
-      process.stdout.write(GUIDE);
+      cmdGuide(args);
     } else if (cmd === 'themes') {
       cmdThemes(args);
     } else {

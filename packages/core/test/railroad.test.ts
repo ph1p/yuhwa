@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, fromMermaid, parse, render } from '../src/index.ts';
+import { editPart, fromMermaid, parse, render, renderText } from '../src/index.ts';
 import { format } from '../src/lsp/format.ts';
 import { use } from '../src/core/plugin.ts';
 import { railroad } from '../src/plugins/railroad.ts';
@@ -275,4 +275,11 @@ test('railroad: converts Mermaid constructor calls to EBNF', () => {
   assert.match(source, /\n {2}digit = "0" \| ";" \| \? other digit \? \| \[ x \] ;\n/);
   assert.match(source, /\n {2}more = "a"\+ ;\n/);
   assert.equal(data(source).rules.length, 3);
+});
+
+test('railroad: text form writes each rule as EBNF', () => {
+  const src = 'railroad g {\n  list = "[" , [ item , { "," , item } ] , "]" ;\n  item = "a" | "b"+ ;\n}\n';
+  const lines = renderText(src).text.split('\n').filter(Boolean);
+  assert.deepEqual(lines, ['list ::= "[" , [ item , { "," , item } ] , "]" ;', 'item ::= "a" | "b"+ ;']);
+  assert.match(renderText(src, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

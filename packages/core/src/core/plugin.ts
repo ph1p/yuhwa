@@ -138,6 +138,11 @@ export interface PanelKind<P = any> {
   syntax?: string;
   /** the body lines in one short paragraph, for the AI guide (`yuhwa guide`); header props come from `options` */
   guide?: string;
+  /**
+   * a whole panel in yuhwa source (`kind id [props] { … }`) that shows most of
+   * the body syntax; `yuhwa guide <kind>` prints it, and it must render clean
+   */
+  example?: string;
   /** how `layout { id part by D }` names and moves this kind's parts, for the AI guide */
   layoutParts?: string;
   parse(body: string[], props: Props, warn: (line: number, msg: string) => void): P;

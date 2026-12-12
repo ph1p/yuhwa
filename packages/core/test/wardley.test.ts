@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, fromMermaid, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
+import { editPart, fromMermaid, parse, render, renderText, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { wardley } from '../src/plugins/wardley.ts';
 
@@ -368,4 +368,18 @@ test('wardley: dragging notes, forces and evolve ghosts writes their places', ()
   assert.match(dragPart(MAP, 'note1', 10000, -10000), /note Some note at 1 1/);
   assert.match(dragPart(MAP, 'force1', -10000, 10000), /accelerator Push at 0 0/);
   assert.match(dragPart(MAP, 'evolve-kettle', 10000, 0), /evolve Kettle to 1/);
+});
+
+test('wardley: text form lists components, links and moves', () => {
+  const src =
+    'wardley w {\n  component Kettle at 0.43 0.35 [build]\n  component Power at 0.1 0.9\n  Kettle -> Power\n  evolve Kettle to 0.62\n}\n';
+  assert.deepEqual(renderText(src).text.split('\n').filter(Boolean), [
+    'component Kettle  vis 0.43  evo 0.35  Custom built [build]',
+    'component Power   vis 0.1   evo 0.9   Commodity (+utility)',
+    'Kettle → Power',
+    'evolve Kettle → evo 0.62',
+  ]);
+  const ascii = renderText(src, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /Kettle -> Power/);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, setPartTone, renderText } from '../src/index.ts';
 import { mindmapKind } from '../src/plugins/mindmap.ts';
 
 type MNode = { text: string; tone?: string; children: MNode[] };
@@ -273,4 +273,26 @@ test('mindmap: moves, removes and adds nodes with their subtrees', () => {
   assert.equal(render(r.source).diagnostics.length, 0);
   r = editPart('mindmap m {\n}\n', 'm', { op: 'add' });
   assert.match(r.source, /Central idea/);
+});
+
+test('mindmap: text form is an indented tree', () => {
+  const src = `mindmap m "Plan" {
+  **Launch**
+    Marketing [pink]
+      Blog
+    Sales
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Plan',
+    'Launch',
+    '├── Marketing',
+    '│   └── Blog',
+    '└── Sales',
+  ]);
+  assert.deepEqual(renderText(src, { ascii: true }).text.trimEnd().split('\n').slice(1), [
+    'Launch',
+    '|-- Marketing',
+    '|   `-- Blog',
+    '`-- Sales',
+  ]);
 });

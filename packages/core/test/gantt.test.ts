@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { gantt, ganttKind, parseDate } from '../src/plugins/gantt.ts';
+import { renderText } from '../src/index.ts';
 
 use(gantt);
 
@@ -381,4 +382,21 @@ test('gantt: edits keep the comments in the body', () => {
     editPart(src, 'p', { op: 'set', id: 'a', key: 'length', value: '1w' }).source,
     `gantt p {\n  // the plan\n  a: 1w from 2026-01-05 // first\n  b: 3d\n}\n`,
   );
+});
+
+test('gantt: text form shows sections, dates, bars and notes', () => {
+  const source = [
+    'gantt g {',
+    '  --- Build ---',
+    '  api "Build API" [done]: 5d from 2025-01-06',
+    '  ship [milestone]: after api',
+    '}',
+  ].join('\n');
+  const rows = renderText(source).text.trimEnd().split('\n');
+  assert.equal(rows[0], 'Build');
+  assert.match(rows[1], /^ {2}Build API {2}2025-01-06 \.\. 2025-01-11 {2}█+ +done$/);
+  assert.match(rows[2], /^ {2}ship {7}2025-01-11 {20,}◆ +after api$/);
+  const ascii = renderText(source, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /#+/);
 });

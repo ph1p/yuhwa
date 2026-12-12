@@ -33,8 +33,8 @@
  * children (`ishikawa/edit.ts`).
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, PanelHandle, Box } from '../plugin.ts';
-import { perPass, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../plugin.ts';
-import { BRANCH_PALETTE as PALETTE, walk } from './shared.ts';
+import { perPass, f, inkColor, nodeInk, parseInline, plainText, segsW, tspans } from '../plugin.ts';
+import { BRANCH_PALETTE as PALETTE, treeLines, walk } from './shared.ts';
 import { editIshikawa, ishikawaParts } from './ishikawa/edit.ts';
 import { nodeParts, parseIshikawa, type Fish, type FNode } from './ishikawa/parse.ts';
 
@@ -332,6 +332,32 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
   return out.join('');
 }
 
+const EXAMPLE = `ishikawa why "Blurry photo" {
+  Blurry photo
+    Process
+      Out of focus
+      Shutter speed too slow
+    User
+      Shaky hands
+    Equipment
+      Lens
+        Dirty lens
+        Damaged lens
+    Environment [amber]
+      Too dark
+}`;
+
+/** the effect, then each category with its causes as an indented tree */
+function ishikawaText(effect: Fish, opts: { ascii: boolean }): string[] {
+  if (!effect) {
+    return [];
+  }
+  return [
+    `Effect: ${plainText(effect.text)}`,
+    ...treeLines(effect.children, (child) => plainText(child.text), opts.ascii),
+  ];
+}
+
 export const ishikawaKind: PanelKind<Fish> = {
   name: 'ishikawa',
   keywords: [],
@@ -346,6 +372,8 @@ export const ishikawaKind: PanelKind<Fish> = {
     colors: 'categories: a series color per bone (default); mono: none',
   },
   parse: parseIshikawa,
+  example: EXAMPLE,
+  text: ishikawaText,
   measure(root, ctx) {
     if (!root) {
       return { w: 0, h: 0 };

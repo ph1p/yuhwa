@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderText } from '../src/index.ts';
+import { renderText, use } from '../src/index.ts';
 import { runCli } from '../src/cli/index.ts';
 
 const lines = (s: string) => s.trimEnd().split('\n');
@@ -40,13 +40,18 @@ test('text: edges sharing a node side get their own cells, and go round other no
 
 test('text: panels with a text form draw themselves, others leave a placeholder', () => {
   const t = renderText(
-    'files repo {\n  src/\n    index.ts\n  package.json\n}\nsequence s {\n  a -> b: hi\n}\nquadrant q {\n  x: low .. high\n}\n',
+    'files repo {\n  src/\n    index.ts\n  package.json\n}\nsequence s {\n  a -> b: hi\n}\nquadrant q {\n  x-axis: low, high\n}\n',
   ).text;
   assert.match(t, /^src\/\n└── index\.ts$/m);
   assert.match(t, /^package\.json$/m);
   assert.match(t, /hi/);
   assert.match(t, /▶/);
-  assert.match(t, /\[quadrant q: no text form\]/);
+  assert.match(t, /^x: low → high$/m);
+  use({
+    name: 't-plain-panel',
+    panels: [{ name: 'plainpanel', parse: () => ({}), measure: () => ({ w: 1, h: 1 }), render: () => '' }],
+  });
+  assert.match(renderText('plainpanel p {\n}\n').text, /\[plainpanel p: no text form\]/);
   const a = renderText('files repo {\n  src/\n    index.ts\n}\n', { ascii: true }).text;
   assert.match(a, /`-- index\.ts/);
 });

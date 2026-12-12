@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, renderText, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
 import { use } from '../src/core/plugin.ts';
 import { sankey, sankeyKind, csvFields } from '../src/plugins/sankey.ts';
@@ -308,4 +308,20 @@ test('sankey: a quoted node name with a comma reads as a node, so a rename to on
   const d = parse(out.source);
   assert.deepEqual(d.diagnostics, []);
   assert.equal(out.id, 'a-b-c');
+});
+
+test('sankey: text form groups flows by source with node totals', () => {
+  const source = 'sankey s {\n  A -> B: 40\n  A -> C: 10\n  B -> C: 40\n}';
+  assert.deepEqual(renderText(source).text.split('\n').slice(0, 8), [
+    'A  50',
+    '  → B  40',
+    '  → C  10',
+    'B  40',
+    '  → C  40',
+    'C  50',
+    '',
+  ]);
+  const ascii = renderText(source, { ascii: true }).text;
+  assert.match(ascii, /^ {2}-> B {2}40$/m);
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
 });

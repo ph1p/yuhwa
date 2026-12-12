@@ -1,6 +1,7 @@
 /** Files panel rows: their geometry and the SVG drawn for them. */
 import type { PanelCtx, Box } from '../../plugin.ts';
 import {
+  startMeasure,
   isSafeCss,
   dashFor,
   perPass,
@@ -99,6 +100,8 @@ export const MARKS = ['letter', 'dot', 'none'] as const;
 
 const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const { theme, measure, props } = ctx;
+  // names and notes are start-anchored, so they take the fallback slack
+  const textMeasure = startMeasure(measure);
   const fs = ctx.fs * 0.92;
   const icons = pick(props.icons, ICONS, ICONS[0]);
   const sort = pick(props.sort, SORTS, SORTS[0]);
@@ -207,7 +210,7 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
         iconTone:
           entry.tone ?? (entry.status ? STATUS_TONE[entry.status] : undefined) ?? (entry.icon ? undefined : autoTone),
         iconText: glyphName ? undefined : entry.icon,
-        textW: segsW(parseInline(label), fs, theme.mono, measure, weight),
+        textW: segsW(parseInline(label), fs, theme.mono, textMeasure, weight),
         badgeW: entry.badge ? measure(entry.badge, fs * 0.72, 600, theme.mono) + fs * 0.9 : 0,
         count,
         countW: count ? pillW(count) : 0,
@@ -237,7 +240,8 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   }
   const noteCol = widest + fs * 1.6;
   const noteX = (row: Row) => (inline ? nameEnd(row) + fs * 0.9 : noteCol);
-  const noteW = (row: Row) => (row.node.note ? segsW(parseInline(row.node.note), noteFs, theme.mono, measure, 400) : 0);
+  const noteW = (row: Row) =>
+    row.node.note ? segsW(parseInline(row.node.note), noteFs, theme.mono, textMeasure, 400) : 0;
   const mark = (row: Row) =>
     marks !== 'none' && ((row.node.status && STATUS_MARK[row.node.status] !== '') || row.rollup !== undefined);
   const anyMark = rows.some(mark);

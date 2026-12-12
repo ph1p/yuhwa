@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone, writePanelDrag } from '../src/index.ts';
+import { editPart, parse, render, renderText, setPartTone, writePanelDrag } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { tree, orgchartKind } from '../src/plugins/tree.ts';
 import { initials } from '../src/plugins/tree/parse.ts';
@@ -430,4 +430,21 @@ test('tree: warnings name the panel, and the 1.x words are unknown props', () =>
   assert.ok(w.some((m) => m.startsWith('tree: unknown prop "role"')));
   assert.ok(w.some((m) => m.startsWith('tree: unknown prop "assistant"')));
   assert.ok(!warnings('tree t "Zoo" {\n  Animals\n    Dog [sub: pet]\n    Cat [aside]\n}\n').length);
+});
+
+test('tree: text form is an indented tree, asides and vacancies marked', () => {
+  const src = `orgchart eng "Eng" {
+  Ada [sub: CEO]
+    Grace [sub: CTO]
+    Alan [aside]
+    Open role [dashed]
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Eng',
+    'Ada (CEO)',
+    '├── Grace (CTO)',
+    '├── Alan [aside]',
+    '└── Open role [open]',
+  ]);
+  assert.match(renderText(src, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

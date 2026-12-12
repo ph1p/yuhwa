@@ -7,7 +7,8 @@ import './setup.ts';
 
 export * from './api.ts';
 // the AI reference describes every built-in, so it needs them registered
-export { GUIDE } from './core/guide.ts';
+export { GUIDE, GUIDE_KINDS, guideFor } from './core/guide.ts';
+export { checkFit } from './core/fit.ts';
 export {
   builtins,
   shapes,

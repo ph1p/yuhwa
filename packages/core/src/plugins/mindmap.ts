@@ -36,8 +36,19 @@
  * new children (`mindmap/edit.ts`).
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle, Theme } from '../plugin.ts';
-import { perPass, f, inkColor, nodeInk, parseInline, segsW, tspans, resolveColor, posNum } from '../plugin.ts';
-import { BRANCH_PALETTE as PALETTE, maxOf, minOf, pick, walk } from './shared.ts';
+import {
+  perPass,
+  f,
+  inkColor,
+  nodeInk,
+  parseInline,
+  plainText,
+  segsW,
+  tspans,
+  resolveColor,
+  posNum,
+} from '../plugin.ts';
+import { BRANCH_PALETTE as PALETTE, maxOf, minOf, pick, treeLines, walk } from './shared.ts';
 import { editMindmap, mindmapParts } from './mindmap/edit.ts';
 import { nodeParts, parseMindmap, SHAPES, type MNode, type Shape } from './mindmap/parse.ts';
 
@@ -380,6 +391,27 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx) {
   return links.join('') + shapes.join('');
 }
 
+const EXAMPLE = `mindmap ideas "Launch plan" {
+  sides: both
+
+  **Launch**
+    Marketing [#ec4899]
+      Blog posts
+      Newsletter
+    Product
+      Beta [#16a34a]
+      - Pricing page
+    Sales [shape: pill]
+}`;
+
+/** the map as an indented tree, the root first */
+function mindmapText(root: MNode | null, opts: { ascii: boolean }): string[] {
+  if (!root) {
+    return [];
+  }
+  return [plainText(root.text), ...treeLines(root.children, (child) => plainText(child.text), opts.ascii)];
+}
+
 export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
   keywords: [],
@@ -394,6 +426,8 @@ export const mindmapKind: PanelKind<MNode | null> = {
     colors: 'branches: a series color per branch (default); mono: none',
   },
   parse: parseMindmap,
+  example: EXAMPLE,
+  text: mindmapText,
   measure(root, ctx) {
     if (!root) {
       return { w: 0, h: 0 };

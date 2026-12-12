@@ -46,6 +46,7 @@ const LANG: Option = {
   text: 'the fence languages read in Markdown files (default yuhwa,yu)',
 };
 const JSON_OUT: Option = { name: 'json', text: 'print a machine-readable report on stdout' };
+const FIT: Option = { name: 'fit', text: 'also warn where text likely overflows its box or covers other text' };
 
 /** the options of `render` that pick and shape the output; `from` takes them too when it renders */
 const OUTPUT: Option[] = [
@@ -107,10 +108,17 @@ a Markdown file it renders one yuhwa block (--block).`,
     about: `Parses and lays out each diagram without writing anything. Exits 1 on
 errors; warnings pass unless --strict. A Markdown file is checked block by
 block (every \`\`\`yuhwa and \`\`\`yu fence and <!--yuhwa --> comment), with
-line numbers in the Markdown file.`,
-    options: [SOURCE, JSON_OUT, { name: 'strict', text: 'fail on warnings too' }, LANG, THEME, SCHEME],
+line numbers in the Markdown file. --fit also looks at the drawn SVG and warns
+where text likely runs past its box or covers other text; widths are
+estimated, so treat its warnings as hints.`,
+    options: [SOURCE, JSON_OUT, { name: 'strict', text: 'fail on warnings too' }, FIT, LANG, THEME, SCHEME],
     diagrams: true,
-    examples: ['yuhwa check flow.yu', 'yuhwa check docs/*.md --strict', 'yuhwa check --json -e "a -> b"'],
+    examples: [
+      'yuhwa check flow.yu',
+      'yuhwa check docs/*.md --strict',
+      'yuhwa check flow.yu --fit --json',
+      'yuhwa check --json -e "a -> b"',
+    ],
   },
   lint: {
     summary: 'check, plus unused definitions and formatting',
@@ -120,6 +128,7 @@ edges drawn twice and unformatted files or Markdown blocks. Fails on any
 finding, warnings included.`,
     options: [
       { name: 'fix', text: 'format .yu files and the blocks of Markdown files in place' },
+      FIT,
       JSON_OUT,
       LANG,
       THEME,
@@ -269,11 +278,14 @@ kit and change.`,
   },
   guide: {
     summary: 'Print the language reference for AI tools',
-    usage: ['guide'],
+    usage: ['guide', 'guide <kind>'],
     about: `Prints the language reference (the same as llms.txt). AI agents: read
 this first, then write source and run \`check --json\` until it is clean,
-and \`render --text\` to look at the layout.`,
+and \`render --text\` to look at the layout. With a panel kind (\`storymap\`,
+\`gantt\`, …), prints that kind in full: a whole example, every header option
+and the parts \`layout { }\` can move.`,
     options: [],
+    examples: ['yuhwa guide', 'yuhwa guide storymap'],
     aliases: ['llms'],
   },
 };
@@ -399,9 +411,9 @@ as data.
 
 Exit status: 0 success, 1 diagram errors or a failed command, 2 usage error.
 
-AI agents: read yuhwa guide (the language), write the file, then loop on
-yuhwa check file.yu --strict --json until it is clean; yuhwa render file.yu
---text shows the layout as text. With --json, a failure is JSON on stdout too.
+AI agents: read yuhwa guide (the language) and yuhwa guide <kind> for a
+panel, write the file, then loop on yuhwa check file.yu --strict --fit --json
+until it is clean; yuhwa render file.yu --text shows the layout as text. With --json, a failure is JSON on stdout too.
 `;
 }
 

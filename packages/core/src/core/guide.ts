@@ -21,17 +21,24 @@ const settings = list(
   [...KNOWN_SETTINGS].map((key) => (SETTING_VALUES[key] ? `${key} (${SETTING_VALUES[key].join('|')})` : key)),
 );
 
+/** a panel's header options as `key: a|b` hints */
+/** each header option with its value form, such as `cards: full|compact` */
+const headerHints = (panel: (typeof panels)[number]): [key: string, hint: string][] =>
+  Object.entries(panel.options ?? {}).map(([key, value]) => {
+    const option = optionKind(value);
+    if (option.kind === 'select') {
+      return [key, `${key}: ${option.values.join('|')}`];
+    }
+    return [key, option.kind === 'flag' ? key : `${key}: ${PLACEHOLDER[option.kind]}`];
+  });
+
+const panelBody = (panel: (typeof panels)[number]): string =>
+  panel.guide ?? (panel.syntax ? '`' + panel.syntax + '`' : '');
+
 const panelLines = panels
   .map((panel) => {
-    const header = Object.entries(panel.options ?? {}).map(([key, value]) => {
-      const option = optionKind(value);
-      if (option.kind === 'select') {
-        return `${key}: ${option.values.join('|')}`;
-      }
-      return option.kind === 'flag' ? key : `${key}: ${PLACEHOLDER[option.kind]}`;
-    });
-    const body = panel.guide ?? (panel.syntax ? '`' + panel.syntax + '`' : '');
-    return `- \`${panel.name}\`: ${body}${header.length ? ` Header: ${code(header)}.` : ''}`;
+    const header = headerHints(panel).map(([, hint]) => hint);
+    return `- \`${panel.name}\`: ${panelBody(panel)}${header.length ? ` Header: ${code(header)}.` : ''}`;
   })
   .join('\n');
 
@@ -277,7 +284,8 @@ chart p95 "Latency p95" {
 
 Every panel takes ${code(PANEL_PROPS)}. A panel has no box until \`frame: true\`,
 \`color\`, \`background\`, \`stroke\`, \`shadow\` or its own \`theme\` asks for one. Body
-lines take \`[props]\` before the colon or at the end of the line.
+lines take \`[props]\` before the colon or at the end of the line. \`yuhwa guide <kind>\`
+prints one kind in full: a whole example, every header option and its parts.
 
 ${panelLines}
 
@@ -384,3 +392,45 @@ panel. \`yuhwa convert file.mmd\` prints the yuhwa source.
 Keep labels short and put detail in \`sub\`. One color per kind of thing,
 defined once as a class. 5 to 20 nodes read best; split larger systems.
 `;
+
+/** the panel kinds `guideFor` knows */
+export const GUIDE_KINDS: string[] = panels.map((panel) => panel.name);
+
+/**
+ * one panel kind in full, for `yuhwa guide <kind>`: what its body takes, a
+ * whole example, every header option with what it does, and its draggable
+ * parts. Undefined for a name that is no panel kind.
+ */
+export function guideFor(name: string): string | undefined {
+  const panel = registry.panels.get(name);
+  if (!panel) {
+    return undefined;
+  }
+  const out = [`# yuhwa \`${panel.name}\` panel`, ''];
+  const body = panelBody(panel);
+  if (body) {
+    out.push(body, '');
+  }
+  if (panel.example) {
+    out.push('```yuhwa', panel.example.trimEnd(), '```', '');
+  }
+  const hints = headerHints(panel);
+  if (hints.length) {
+    out.push('## Header options', '');
+    for (const [key, hint] of hints) {
+      const help = panel.help?.[key];
+      out.push(`- \`${hint}\`${help ? `: ${help}` : ''}`);
+    }
+    out.push('');
+  }
+  out.push(`Every panel also takes ${code(PANEL_PROPS)}.`, '');
+  if (panel.layoutParts) {
+    out.push('## Layout parts', '', `${panel.layoutParts}.`, '');
+  }
+  out.push(
+    panel.text
+      ? '`yuhwa render file.yu --text` prints this panel as text.'
+      : '`yuhwa render file.yu --text` shows no text form for this panel.',
+  );
+  return out.join('\n') + '\n';
+}

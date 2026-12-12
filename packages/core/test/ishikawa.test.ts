@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, fromMermaid, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, fromMermaid, parse, render, setPartTone, renderText } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { ishikawa, ishikawaKind } from '../src/plugins/ishikawa.ts';
 
@@ -236,4 +236,25 @@ test('ishikawa: a category handle adds room before its bone', () => {
   const l0 = render(left).layout.panels[0];
   const l1 = render(left + 'layout {\n  why equipment by -40\n}\n').layout.panels[0];
   assert.ok(Math.abs(l0.handles[1].x - l1.handles[1].x - 40) < 0.01);
+});
+
+test('ishikawa: text form lists the effect, categories and causes', () => {
+  const src = `ishikawa why "Blurry" {
+  Blurry photo
+    User
+      Shaky hands
+    Equipment [amber]
+      Lens
+        Dirty lens
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Blurry',
+    'Effect: Blurry photo',
+    '├── User',
+    '│   └── Shaky hands',
+    '└── Equipment',
+    '    └── Lens',
+    '        └── Dirty lens',
+  ]);
+  assert.match(renderText(src, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

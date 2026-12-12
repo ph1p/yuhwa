@@ -36,12 +36,45 @@
  * days.
  */
 import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
+import { isoDay, plainText } from '../plugin.ts';
 import { calendarParts, editCalendar } from './calendar/edit.ts';
 import { type Calendar, parseCalendar } from './calendar/parse.ts';
-import { calendarHandles, geometry, renderCalendar } from './calendar/render.ts';
+import { calendarHandles, DAY_NAMES, geometry, renderCalendar } from './calendar/render.ts';
 
 /** header props only the heatmap reads */
 const HEAT_ONLY = new Set(['legend', 'unit', 'max']);
+
+const CALENDAR_EXAMPLE = `calendar team "Team" {
+  from: 2026-03
+  2026-03-02: Sprint review
+  2026-03-09..2026-03-13 [green]: Offsite
+  2026-03-11: Board call
+  2026-03-20 [red]:
+  2026-04-06..2026-04-10 [blue]: Hack week
+}`;
+
+function calendarText(cal: Calendar): string[] {
+  const entries = [...cal.entries].sort((first, second) => first.from - second.from);
+  const heatmap = cal.type === 'heatmap';
+  const dateWidth = Math.max(0, ...entries.map((entry) => entry.date.length));
+  const rows: string[] = [];
+  let month = '';
+  for (const entry of entries) {
+    const entryMonth = isoDay(entry.from).slice(0, 7);
+    if (!heatmap && entryMonth !== month) {
+      month = entryMonth;
+      rows.push(month);
+    }
+    const weekday = DAY_NAMES[new Date(entry.from).getUTCDay()];
+    const detail = heatmap ? `${entry.value}${cal.unit ? ` ${cal.unit}` : ''}` : plainText(entry.text) || '(marked)';
+    rows.push(`${heatmap ? '' : '  '}${weekday} ${entry.date.padEnd(dateWidth)}  ${detail}`);
+  }
+  if (heatmap) {
+    const total = entries.reduce((sum, entry) => sum + entry.value, 0);
+    rows.push(`total ${total}${cal.unit ? ` ${cal.unit}` : ''}`);
+  }
+  return rows;
+}
 
 export const calendarKind: PanelKind<Calendar> = {
   name: 'calendar',
@@ -77,6 +110,8 @@ export const calendarKind: PanelKind<Calendar> = {
     }
     return key === 'columns' && cal.type !== 'month' ? 'type: month' : undefined;
   },
+  example: CALENDAR_EXAMPLE,
+  text: calendarText,
   parse: parseCalendar,
   measure(cal, ctx) {
     const geo = geometry(cal, ctx);

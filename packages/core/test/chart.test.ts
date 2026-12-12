@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, writePanelDrag } from '../src/index.ts';
+import { editPart, parse, render, renderText, writePanelDrag } from '../src/index.ts';
 import { chartKind } from '../src/plugins/chart.ts';
 import { charts } from '../src/plugins/charts.ts';
 import { approxMeasure } from '../src/core/measure.ts';
@@ -268,4 +268,24 @@ test('bar chart measure covers the last bar when dragged to its tightest pitch',
     );
     assert.ok(Math.max(...bottoms) <= m.h + 0.01, `y ${y}: bars end at ${Math.max(...bottoms)} past ${m.h}`);
   }
+});
+
+test('chart: text form lists bars, shares and steps', () => {
+  const bars = renderText('chart c {\n  type: pie\n  EU: 60\n  US: 40\n}').text.split('\n');
+  assert.deepEqual(bars.slice(0, 3), ['pie', 'EU  ████████████████████  60  60%', 'US  █████████████         40  40%']);
+  const waterfall = renderText('chart c {\n  type: waterfall\n  Start: 100\n  Costs: -30\n  Net: =\n}').text;
+  assert.match(waterfall, /Costs {2}-30 {3}→ 70/);
+  assert.match(waterfall, /Net {4}= {5}→ 70/);
+});
+
+test('chart: text form of series and ascii', () => {
+  const source = 'chart c {\n  type: column\n  axes: Q1, Q2\n  North: 12, 6\n}';
+  const text = renderText(source, { ascii: true }).text;
+  assert.match(text, /^ {2}Q1 {2}#{20} {2}12$/m);
+  assert.match(text, /^ {2}Q2 {2}#{10} {12}6$/m);
+  assert.match(text, /^[\x20-\x7e\n]*$/);
+  assert.match(
+    renderText('chart c {\n  type: boxplot\n  s: 1, 2, 3, 4, 40\n}').text,
+    /n=5 {2}1 \| 2 \[3\] 4 \| 4 {2}outliers 40/,
+  );
 });

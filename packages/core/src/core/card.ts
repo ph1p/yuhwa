@@ -213,20 +213,19 @@ export function cardBlock(card: CardInput, theme: Theme, measure: Measure): Card
   const spaced = (text: string, fontSize: number, fontWeight: number) =>
     richW(text, fontSize, fontWeight, theme.mono, measure, card.caps, letterSpacing);
 
-  let headW = 0;
-  label.forEach((line, lineIndex) => {
-    headW = Math.max(headW, spaced(line, labelSize, weight) + (lineIndex === 0 && card.icon ? iconSize + 8 : 0));
-  });
   const subW = (text: string) => richW(text, subSize, 400, theme.mono, measure);
-  for (const line of sub) {
-    headW = Math.max(headW, subW(line));
-  }
+  const metaW = card.meta ? subW(card.meta) : 0;
+  const rowWs = [
+    ...label.map(
+      (line, lineIndex) => spaced(line, labelSize, weight) + (lineIndex === 0 && card.icon ? iconSize + 8 : 0),
+    ),
+    ...sub.map(subW),
+  ];
+  // the meta text sits at the right end of the first row only
   if (card.meta) {
-    headW += subSize * 2.4 + subW(card.meta);
+    rowWs[0] = rowWs.length ? rowWs[0] + subSize * 2.4 + metaW : metaW;
   }
-  if (!label.length && card.meta) {
-    headW = subW(card.meta);
-  }
+  const headW = Math.max(0, ...rowWs);
   const headH =
     label.length || card.meta
       ? Math.max(label.length * labelLh, card.meta ? subLh : 0) + (sub.length ? sub.length * subLh + 2 : 0)
@@ -253,7 +252,7 @@ export function cardBlock(card: CardInput, theme: Theme, measure: Measure): Card
     pad,
     frameless: card.frameless,
     labelWeight: weight,
-    metaW: card.meta ? subW(card.meta) : 0,
+    metaW,
     label,
     sub,
     icon: card.icon,

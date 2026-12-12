@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone, writePanelDrag, type Box, type PartEdit } from '../src/index.ts';
+import {
+  editPart,
+  parse,
+  render,
+  setPartTone,
+  writePanelDrag,
+  type Box,
+  type PartEdit,
+  renderText,
+} from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
 import { kanban, kanbanKind } from '../src/plugins/kanban.ts';
 
@@ -241,4 +250,25 @@ test('kanban: a dragged card keeps its own trailing comment', () => {
     writePanelDrag(src, diagram, 'sprint', handle),
     'kanban sprint {\n  Todo\n    Fix login\n    Write docs  // urgent\n  Done // shipped\n}\n',
   );
+});
+
+test('kanban: text form lists columns with counts, cards with chips and details', () => {
+  const src = `kanban sprint "Sprint 12" {
+  Todo
+    Write **docs** [owner: ana, priority: high]
+  Doing [limit: 1]
+    API v2 [ticket: MER-12]
+      needs the new auth flow
+    Cache
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Sprint 12',
+    'Todo (1)',
+    '  • Write docs [@ana, high]',
+    'Doing (2/1) OVER LIMIT',
+    '  • API v2 [MER-12]',
+    '      needs the new auth flow',
+    '  • Cache',
+  ]);
+  assert.match(renderText(src, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

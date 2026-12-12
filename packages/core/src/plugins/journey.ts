@@ -23,6 +23,16 @@ import { LEGENDS } from './chart/common.ts';
 import { FACES, type Journey, parseJourney } from './journey/parse.ts';
 import { dragScore, geometry, journeyText, renderJourney, scoreY, taskX } from './journey/render.ts';
 
+const JOURNEY_EXAMPLE = `journey day "My working day" {
+  --- Go to work ---
+  Make tea: 5 by Me
+  Go upstairs: 3 by Me
+  Do work [#f43f5e]: 1 by Me, Cat
+  --- Go home [#10b981] ---
+  Go downstairs: 5 by Me
+  Sit down: 5 by Me
+}`;
+
 export const journeyKind: PanelKind<Journey> = {
   name: 'journey',
   keywords: [],
@@ -37,6 +47,7 @@ export const journeyKind: PanelKind<Journey> = {
     faces: 'a face per score, or a plain dot',
   },
   parse: parseJourney,
+  example: JOURNEY_EXAMPLE,
   measure(journey, ctx) {
     if (!journey.tasks.length) {
       return { w: 0, h: 0 };

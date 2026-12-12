@@ -32,6 +32,22 @@ import { editCanvas, moveItem } from './canvas/edit.ts';
 import { type Canvas, HINTS, parseCanvas, TYPES } from './canvas/parse.ts';
 import { dropAt, geometry, renderCanvas } from './canvas/render.ts';
 
+const EXAMPLE = `canvas bmc "Coffee subscription" {
+  partners
+    - Roasters
+  activities
+    - Sourcing beans
+  value [#f59e0b]
+    - Fresh coffee every week
+    - Curated by baristas
+  segments
+    - Remote workers
+  costs
+    - Beans and packaging
+  revenue
+    - Monthly subscription
+}`;
+
 export const canvasKind: PanelKind<Canvas> = {
   name: 'canvas',
   aliases: { bmc: '', swot: 'type: swot' },
@@ -107,6 +123,7 @@ export const canvasKind: PanelKind<Canvas> = {
     );
     return [...notes, { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'resize' }];
   },
+  example: EXAMPLE,
   text(cv, { ascii }) {
     const out: string[] = [];
     for (const block of cv.blocks) {

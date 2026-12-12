@@ -51,6 +51,17 @@ import { editFiles, ENTRY_FIELDS } from './files/edit.ts';
 export { compileGlob, type Glob } from './files/glob.ts';
 export type { TreeEntry } from './files/parse.ts';
 
+const EXAMPLE = `files app "my-app" {
+  src/
+    index.ts: entry point
+    components/ [collapsed]
+      Button.tsx
+    util.ts [modified]
+    legacy.js [deleted]
+  package.json
+  README.md [highlight]
+}`;
+
 export const filesKind: PanelKind<TreeEntry[]> = {
   name: 'files',
   keywords: [],
@@ -144,6 +155,7 @@ export const filesKind: PanelKind<TreeEntry[]> = {
   },
   editPart: editFiles,
   adds: 'entry',
+  example: EXAMPLE,
   text: filesText,
 };
 

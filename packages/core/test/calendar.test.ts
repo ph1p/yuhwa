@@ -5,6 +5,7 @@ import { use } from '../src/core/plugin.ts';
 import { calendar } from '../src/plugins/calendar.ts';
 import { heatLevel } from '../src/plugins/shared.ts';
 import { dayCells } from '../src/plugins/calendar/parse.ts';
+import { renderText } from '../src/index.ts';
 
 use(calendar);
 
@@ -342,4 +343,25 @@ test('calendar: an event is grabbed where it is drawn, and a drop on its own day
 test('calendar: a bare day with no color or colon moves too', () => {
   const src = 'calendar team "Team" {\n  2026-03-02: Review\n  2026-03-20\n}\n';
   assert.equal(dragTo(src, 'move-2', 'move-1'), src.replace('2026-03-20', '2026-03-02'));
+});
+
+test('calendar: text form groups entries by month', () => {
+  const source =
+    'calendar c {\n  2026-03-02: Review\n  2026-03-09..2026-03-13: **Offsite**\n  2026-03-20 [red]:\n  2026-04-06: Retro\n}';
+  assert.deepEqual(renderText(source).text.trimEnd().split('\n'), [
+    '2026-03',
+    '  Mon 2026-03-02              Review',
+    '  Mon 2026-03-09..2026-03-13  Offsite',
+    '  Fri 2026-03-20              (marked)',
+    '2026-04',
+    '  Mon 2026-04-06              Retro',
+  ]);
+  assert.match(renderText(source, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
+});
+
+test('calendar: text form of a heatmap lists values and the total', () => {
+  const rows = renderText(
+    'calendar c {\n  type: heatmap\n  unit: commits\n  2026-01-03: 4\n  2026-01-05: 2\n}',
+  ).text.split('\n');
+  assert.deepEqual(rows.filter(Boolean), ['Sat 2026-01-03  4 commits', 'Mon 2026-01-05  2 commits', 'total 6 commits']);
 });

@@ -52,6 +52,9 @@ export function startMeasure(measure: Measure): Measure {
 let canvasCtx: CanvasRenderingContext2D | null | undefined;
 
 /** Accurate measurement using a canvas when running in a browser. */
+/** whether a font family is monospace */
+export const isMonoFamily = (family: string): boolean => /mono|courier|consolas|menlo/i.test(family);
+
 export function canvasMeasure(fontFamily: string): Measure {
   return (text, fontSize, weight, mono) => {
     if (canvasCtx === undefined) {
@@ -65,7 +68,7 @@ export function canvasMeasure(fontFamily: string): Measure {
       return approxMeasure(text, fontSize, weight, mono);
     }
     // card bodies are always set in a monospace face, whatever the theme font
-    const family = mono && !/mono|courier|consolas|menlo/i.test(fontFamily) ? MONO : fontFamily;
+    const family = mono && !isMonoFamily(fontFamily) ? MONO : fontFamily;
     canvasCtx.font = `${weight} ${fontSize}px ${family}`;
     return canvasCtx.measureText(text).width;
   };

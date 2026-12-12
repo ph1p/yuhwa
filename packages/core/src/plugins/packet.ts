@@ -142,6 +142,27 @@ function cells(data: Packet) {
   return out;
 }
 
+const EXAMPLE = `packet udp "UDP header" {
+  bits: 32
+  0..15: Source port
+  16..31: Destination port
+  +16: Length
+  +16 [#f59e0b]: Checksum
+  64..95: Data
+}`;
+
+function packetText(data: Packet, opts: { ascii: boolean }): string[] {
+  const bar = opts.ascii ? '|' : '│';
+  const gap = 'unused';
+  const rows: string[][] = [];
+  for (const cell of cells(data)) {
+    const label = cell.field === undefined ? gap : plainText(data.fields[cell.field].label) || gap;
+    const span = cell.from === cell.to ? `${cell.from}` : `${cell.from}-${cell.to}`;
+    (rows[cell.row] ??= []).push(`${span} ${label}`);
+  }
+  return rows.filter(Boolean).map((row) => `${bar} ${row.join(` ${bar} `)} ${bar}`);
+}
+
 const geometry = perPass(function geometry(data: Packet, ctx: PanelCtx) {
   const fs = ctx.fs * 0.88;
   const bitWidth = Math.max(6, Number(ctx.props['bit-width']) || Math.round(fs * 1.55));
@@ -271,7 +292,9 @@ export const packetKind: PanelKind<Packet> = {
   guide:
     'one field per line: `start..end: label`, `bit: label` for a single bit, or `+N: label` for N bits after the field above; a trailing `[color]` tints a field. Fields wrap at `bits` per row (32 by default); uncovered bits show as an empty dashed cell.',
   syntax: 'packet id "Title" { bits: 32; 0..15: Source port; +16: Destination port; 32 [red]: Flag }',
+  example: EXAMPLE,
   parse: parsePacket,
+  text: packetText,
   measure(data, ctx) {
     const layout = geometry(data, ctx);
     return { w: layout.w, h: layout.h };

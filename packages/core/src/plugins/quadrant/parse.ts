@@ -52,8 +52,11 @@ export function parseQuadrant(body: string[], props: Props, warn: (i: number, ms
     }
     const axisMatch = line.match(AXIS_RE);
     if (axisMatch) {
-      const [low, high = ''] = axisMatch[2].split(/\s*(?:,|-+>)\s*/);
+      const [low, high = '', ...extra] = axisMatch[2].split(/\s*(?:,|-+>)\s*/);
       const axis = axisMatch[1].toLowerCase() as 'x' | 'y';
+      if (extra.length) {
+        warn(i, `quadrant: ${axis}-axis takes two labels, low and high ("${extra.join(', ')}" is ignored)`);
+      }
       out[axis] = [low.trim(), high.trim()];
       out.axisLine[axis] = i;
       return;

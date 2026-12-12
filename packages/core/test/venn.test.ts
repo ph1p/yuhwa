@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, setPartTone } from '../src/index.ts';
+import { parse, render, renderText, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
@@ -306,4 +306,12 @@ test('venn: a set renamed to "#…" is quoted, so it does not read as a comment'
   const out = editPart(src, 'p', { op: 'set', id: 'a', key: 'text', value: '#tag' });
   assert.match(out.source, /"#tag", B: x/);
   assert.deepEqual(parse(out.source).diagnostics, []);
+});
+
+test('venn: text form names sets and overlaps', () => {
+  const source = 'venn v {\n  A [size: 3]: one\n  B: two\n  A, B: both **bold**\n}';
+  assert.deepEqual(renderText(source).text.split('\n').slice(0, 3), ['A (size 3): one', 'B: two', 'A ∩ B: both bold']);
+  const ascii = renderText(source, { ascii: true }).text;
+  assert.match(ascii, /^A & B: both bold$/m);
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromMermaid, parse, render, setPartTone } from '../src/index.ts';
+import { fromMermaid, parse, render, renderText, setPartTone } from '../src/index.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
 import { cynefin, cynefinKind } from '../src/plugins/cynefin.ts';
@@ -257,4 +257,18 @@ test('cynefin: items move between domains, up and down, and go with their arrows
   assert.equal(ed({ op: 'up', id: 'spike' }).source, E);
   const gone = ed({ op: 'remove', id: 'runbook' }).source;
   assert.doesNotMatch(gone, /Runbook|codify/);
+});
+
+test('cynefin: text form lists domains with items and transitions', () => {
+  const src = 'cynefin c {\n  complex\n    Probe it\n  clear\n    Restart\n  complex --> clear: Codified\n}\n';
+  assert.deepEqual(renderText(src).text.split('\n').filter(Boolean), [
+    'Complex: Probe – Sense – Respond',
+    '  • Probe it',
+    'Clear: Sense – Categorize – Respond',
+    '  • Restart',
+    'Complex ⇢ Clear: Codified',
+  ]);
+  const ascii = renderText(src, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /Complex --> Clear: Codified/);
 });

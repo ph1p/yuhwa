@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, fromMermaid, setPartTone, writePanelDrag } from '../src/index.ts';
+import { editPart, parse, render, renderText, fromMermaid, setPartTone, writePanelDrag } from '../src/index.ts';
 import { packetKind } from '../src/plugins/packet.ts';
 
 const SRC = `packet tcp "TCP" {
@@ -213,4 +213,15 @@ test('packet: dragging a field end resizes it in whole bits', () => {
     moved,
   );
   assert.equal(out, 'packet p {\n  bits: 16\n  0..5: A\n  +4: B\n  12..15: C\n}\n');
+});
+
+test('packet: text form lists the rows of fields, in ASCII too', () => {
+  const src = 'packet p {\n  0..15: Source port\n  16..31: Destination port\n  40..47: Flags\n}\n';
+  assert.deepEqual(renderText(src).text.split('\n').filter(Boolean), [
+    '│ 0-15 Source port │ 16-31 Destination port │',
+    '│ 32-39 unused │ 40-47 Flags │',
+  ]);
+  const ascii = renderText(src, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /\| 0-15 Source port \|/);
 });

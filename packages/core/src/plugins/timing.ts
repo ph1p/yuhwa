@@ -30,6 +30,17 @@ import { TICKS, type Timing, parseTiming } from './timing/parse.ts';
 import { dragLane, dragStep, geometry, renderTiming } from './timing/render.ts';
 import { editTiming, moveLane, setMarkerAt } from './timing/edit.ts';
 
+const TIMING_EXAMPLE = `timing spi "SPI write" {
+  step: 1
+  clk: p.......
+  cs [red]: 10.....1
+  mosi: x.==.=x. | A0, A1, CRC
+  miso: z.......
+  ---
+  ready: 0...1...
+  marker 3: start
+}`;
+
 export const timingKind: PanelKind<Timing> = {
   name: 'timing',
   aliases: { wavedrom: '', waveform: '' },
@@ -101,6 +112,7 @@ export const timingKind: PanelKind<Timing> = {
       { part: 'size', x: box.x + geo.w, y: box.y + geo.h, title: 'resize' },
     ];
   },
+  example: TIMING_EXAMPLE,
   text(diagram) {
     const nameW = Math.max(0, ...diagram.lanes.map((lane) => lane.name.length));
     const out: string[] = [];

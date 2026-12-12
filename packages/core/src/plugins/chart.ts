@@ -69,6 +69,7 @@ import { heatmapGeometry, renderHeatmap } from './chart/heatmap.ts';
 import { renderScatter, scatterGeometry, scatterGrips } from './chart/scatter.ts';
 import { BULLET, GAUGE } from './chart/gauge.ts';
 import { BOXPLOT, HISTOGRAM } from './chart/spread.ts';
+import { chartText } from './chart/text.ts';
 
 export interface Item {
   label: string;
@@ -963,6 +964,16 @@ function gripHandle(chart: ChartData, box: Box, ctx: PanelCtx, grip: Grip): Pane
   };
 }
 
+const CHART_EXAMPLE = `chart sales "Sales by region" {
+  type: column
+  unit: k
+  legend: right
+
+  axes: Q1, Q2, Q3, Q4
+  North [#3b82f6]: 12, 15, 18, 21
+  South: 8, 9, 14, 11
+}`;
+
 export const chartKind: PanelKind<ChartData> = {
   name: 'chart',
   aliases: { pie: 'type: pie', donut: 'type: donut', bar: '', line: 'type: line', xychart: '' },
@@ -972,6 +983,8 @@ export const chartKind: PanelKind<ChartData> = {
     "`size DX DY` grows the plot; `i2 D` (one axis) or `i2 DX DY` (a scatter point) and `i2v3 D` (a series value) drag a value, written into its line when dropped (a box plot's `i2` moves all its samples); `bins D` widens a histogram's bins",
   syntax: `chart id "Title" { type: ${TYPES.join('|')}; unit: %; label: 42 }`,
   parse: parseChart,
+  example: CHART_EXAMPLE,
+  text: chartText,
   measure(chart, ctx) {
     if (isEmpty(chart)) {
       return { w: 0, h: 0 };

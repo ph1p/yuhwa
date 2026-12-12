@@ -166,6 +166,18 @@ import { renderText } from 'yuhwa';
 console.log(renderText('a -> b: calls').text);
 ```
 
+### Layout check
+
+`checkFit(svg, diagram)` warns where text likely overflows its box (`overflow`)
+or covers other text (`overlap`). Same as `yuhwa check --fit`.
+
+```ts
+import { checkFit, render } from 'yuhwa';
+
+const result = render(source);
+const hints = checkFit(result.svg, result.diagram);
+```
+
 ### Browser render
 
 `render` from `yuhwa/browser` (and `Yuhwa.render` in the script build)
@@ -441,3 +453,4 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 | `SETTING_HELP`                                     | what a setting does and which prop overrides it                                                                            |
 | `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                                                               |
 | `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                                                             |
+| `GUIDE_KINDS`, `guideFor(kind)`                    | panel kinds, and one kind's page (same as `yuhwa guide <kind>`)                                                            |

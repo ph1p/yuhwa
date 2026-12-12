@@ -23,6 +23,7 @@ import {
   inkColor,
   nodeInk,
   parseInline,
+  plainText,
   segsW,
   tspans,
   onlyColor,
@@ -308,6 +309,32 @@ function renderTimeline(events: Event[], box: Box, ctx: PanelCtx) {
   return out.join('');
 }
 
+const TIMELINE_EXAMPLE = `timeline roadmap "Roadmap" {
+  direction: right
+  2025 Q1: Private beta
+    40 design partners
+  2025 Q2 [green]: **Launch**
+    public docs
+    pricing
+  2025 Q4 [amber]: EU region
+}`;
+
+function timelineText(events: Event[], opts: { ascii: boolean }): string[] {
+  const [bullet, detailBullet] = opts.ascii ? ['*', '-'] : ['●', '·'];
+  const whenWidth = maxOf(
+    events.map((event) => plainText(event.when).length),
+    0,
+  );
+  const rows: string[] = [];
+  for (const event of events) {
+    rows.push(`${plainText(event.when).padEnd(whenWidth)}  ${bullet} ${plainText(event.title)}`);
+    for (const detail of event.details) {
+      rows.push(`${' '.repeat(whenWidth + 2)}  ${detailBullet} ${plainText(detail)}`);
+    }
+  }
+  return rows;
+}
+
 export const timelineKind: PanelKind<Event[]> = {
   name: 'timeline',
   guide:
@@ -316,6 +343,8 @@ export const timelineKind: PanelKind<Event[]> = {
   syntax: 'timeline id "Title" { direction: down; 2025 Q1: Launch }',
   options: { direction: ['right', 'down'] },
   help: { direction: 'run left to right (default) or top to bottom' },
+  example: TIMELINE_EXAMPLE,
+  text: timelineText,
   parse: parseTimeline,
   measure(events, ctx) {
     if (!events.length) {

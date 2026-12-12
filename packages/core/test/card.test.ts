@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/core/parse.ts';
-import { parseInline, parseBody } from '../src/core/card.ts';
+import { cardBlock, parseInline, parseBody } from '../src/core/card.ts';
 import { render, getTheme } from '../src/index.ts';
 import { fromJSON } from '../src/convert/json.ts';
 
@@ -103,4 +103,26 @@ test('card body props are known to the linter', () => {
   const { diagnostics } = render('a [body-size: big, body-color: blue] {\n  x\n}');
   assert.ok(diagnostics.some((d) => /body-size/.test(d.message)));
   assert.ok(!diagnostics.some((d) => /unknown/i.test(d.message) && /body-color/.test(d.message)));
+});
+
+test('card: the meta text widens only the first row it sits on', () => {
+  const theme = getTheme('default');
+  const measure = (text: string, size: number) => text.length * size * 0.6;
+  const base = {
+    caps: false,
+    mono: false,
+    frameless: true,
+    fontSize: 14,
+    weight: 600,
+    bodySize: 13,
+    bodyWeight: 400,
+    lineHeight: 1.4,
+  };
+  const longSub = 'a much longer second line under it';
+  const plain = cardBlock({ ...base, label: 'A', sub: longSub }, theme, measure);
+  const withMeta = cardBlock({ ...base, label: 'A', sub: longSub, meta: '3' }, theme, measure);
+  assert.equal(withMeta.w, plain.w);
+  // without a label the sub lines still count
+  const noLabel = cardBlock({ ...base, label: '', sub: longSub, meta: '3' }, theme, measure);
+  assert.ok(noLabel.w >= measure(longSub, noLabel.subSize));
 });

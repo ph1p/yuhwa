@@ -1,9 +1,76 @@
 /** The gantt panel kind: guide, parse, render and draggable parts. */
 import type { PanelKind, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
-import { isoDay, parseProps, quote, serializeProps, setLineProp, splitTrailingProps } from '../../plugin.ts';
+import { isoDay, parseProps, plainText, quote, serializeProps, setLineProp, splitTrailingProps } from '../../plugin.ts';
 import { lengthLabel } from './axis.ts';
 import { formatSchedule, type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
 import { ganttHandles, measureGantt, renderGantt } from './render.ts';
+
+const GANTT_EXAMPLE = `gantt plan "Q1 plan" {
+  today: 2025-01-20
+  --- Design ---
+  research "User research": 5d from 2025-01-06
+  wireframes [blue, done]: 4d after research
+  review [milestone]: after wireframes
+  --- Build ---
+  api "Build API" [green, active, progress: 40%]: 2w from 2025-01-15
+  ui [crit, owner: ana]: 10d after wireframes, api
+  launch [milestone]: 2025-02-14
+}`;
+
+const TEXT_BAR_WIDTH = 30;
+
+function ganttText(gantt: Gantt, opts: { ascii: boolean }): string[] {
+  const [filled, open, diamond] = opts.ascii ? ['#', '=', '*'] : ['█', '░', '◆'];
+  const span = gantt.max - gantt.min;
+  const column = (time: number) => (span > 0 ? Math.round(((time - gantt.min) / span) * (TEXT_BAR_WIDTH - 1)) : 0);
+  const names = gantt.tasks.map((task) => plainText(task.label));
+  const nameWidth = Math.max(0, ...names.map((name) => name.length));
+  const dates = gantt.tasks.map((task) =>
+    task.milestone ? isoDay(task.start) : `${isoDay(task.start)} .. ${isoDay(task.end)}`,
+  );
+  const dateWidth = Math.max(0, ...dates.map((date) => date.length));
+  const rows: string[] = [];
+  let section = -1;
+  const sectionRow = (index: number) => rows.push(plainText(gantt.sections[index] || '(untitled)'));
+  gantt.tasks.forEach((task, index) => {
+    while (section < task.section) {
+      sectionRow(++section);
+    }
+    const first = column(task.start);
+    const bar = Array<string>(TEXT_BAR_WIDTH).fill(' ');
+    if (task.milestone) {
+      bar[first] = diamond;
+    } else {
+      const last = Math.max(first, column(task.end) - 1);
+      const doneUntil = task.done
+        ? last + 1
+        : Number.isNaN(task.progress)
+          ? first
+          : first + Math.round(task.progress * (last - first + 1));
+      for (let at = first; at <= last; at++) {
+        bar[at] = at < doneUntil ? filled : open;
+      }
+    }
+    const notes = [
+      task.done && 'done',
+      task.active && 'active',
+      task.crit && 'crit',
+      !task.done && !Number.isNaN(task.progress) && `${Math.round(task.progress * 100)}%`,
+      task.after.length > 0 && `after ${task.after.join(', ')}`,
+      task.owner && `@${task.owner}`,
+    ].filter(Boolean);
+    const indent = task.section < 0 ? '' : '  ';
+    const head = `${indent}${names[index].padEnd(nameWidth)}  ${dates[index].padEnd(dateWidth)}  ${bar.join('')}`;
+    rows.push((notes.length ? `${head}  ${notes.join(' ')}` : head).trimEnd());
+  });
+  while (section < gantt.sections.length - 1) {
+    sectionRow(++section);
+  }
+  for (const link of gantt.links) {
+    rows.push(`${link.from} -> ${link.to}`);
+  }
+  return rows;
+}
 
 export const ganttKind: PanelKind<Gantt> = {
   name: 'gantt',
@@ -38,6 +105,8 @@ export const ganttKind: PanelKind<Gantt> = {
     weekends: 'shade Saturdays and Sundays',
     arrows: 'the dependency lines; hide keeps only `a -> b` links',
   },
+  example: GANTT_EXAMPLE,
+  text: ganttText,
   parse: parseGantt,
   measure: measureGantt,
   render: renderGantt,

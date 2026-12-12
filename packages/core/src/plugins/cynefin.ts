@@ -30,8 +30,49 @@
  */
 import type { PanelKind, YuhwaPlugin } from '../plugin.ts';
 import { cynefinParts, editCynefin } from './cynefin/edit.ts';
-import { type Cynefin, DOMAIN_WORDS, parseCynefin } from './cynefin/parse.ts';
+import { type Cynefin, type DomainKey, type End, DOMAIN_INFO, DOMAIN_WORDS, parseCynefin } from './cynefin/parse.ts';
 import { geometry, renderCynefin } from './cynefin/render.ts';
+
+const EXAMPLE = `cynefin ops "Incident response" {
+  complex
+    Investigate root cause
+  complicated
+    Analyze performance data
+  clear
+    Restart service
+  chaotic
+    Page on-call
+  confusion
+    Unknown failure mode
+  chaotic -> complex: Stabilised
+  complex -> complicated: Pattern identified
+}`;
+
+const READING_ORDER: DomainKey[] = ['complex', 'complicated', 'clear', 'chaotic', 'confused'];
+
+function cynefinText(data: Cynefin, opts: { ascii: boolean }): string[] {
+  const [bullet, arrow, dashedArrow, dash] = opts.ascii ? ['-', '->', '-->', '-'] : ['•', '→', '⇢', '–'];
+  const lines: string[] = [];
+  for (const key of READING_ORDER) {
+    const domain = data.domains[key];
+    if (domain.line === undefined && !domain.items.length) {
+      continue;
+    }
+    const info = DOMAIN_INFO[key];
+    const approach = domain.text ?? (data.descriptions ? info.text : '');
+    lines.push(approach ? `${info.name}: ${approach.replaceAll('–', dash)}` : info.name);
+    for (const item of domain.items) {
+      lines.push(`  ${bullet} ${item.name}`);
+    }
+  }
+  const endName = (end: End) =>
+    end.kind === 'domain' ? DOMAIN_INFO[end.key].name : (data.items.find((item) => item.id === end.id)?.name ?? end.id);
+  for (const link of data.arrows) {
+    const label = link.label ? `: ${link.label}` : '';
+    lines.push(`${endName(link.from)} ${link.dashed ? dashedArrow : arrow} ${endName(link.to)}${label}`);
+  }
+  return lines;
+}
 
 export const cynefinKind: PanelKind<Cynefin> = {
   name: 'cynefin',
@@ -45,6 +86,8 @@ export const cynefinKind: PanelKind<Cynefin> = {
     descriptions: 'show each domain’s approach, such as Probe – Sense – Respond',
     boundary: 'wavy boundaries between the domains, or straight ones',
   },
+  example: EXAMPLE,
+  text: cynefinText,
   parse: parseCynefin,
   measure(cynefin, ctx) {
     const size = geometry(cynefin, ctx);

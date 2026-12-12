@@ -60,10 +60,11 @@ interface TreePanelSpec {
   guide: string;
   syntax: string;
   aliases?: Record<string, string>;
+  example: string;
 }
 
 /** the tree panel under `name`, with avatars shown or hidden unless the body says otherwise */
-function treePanel({ name, avatars, guide, syntax, aliases }: TreePanelSpec): PanelKind<Tree> {
+function treePanel({ name, avatars, guide, syntax, aliases, example }: TreePanelSpec): PanelKind<Tree> {
   return {
     name,
     keywords: [],
@@ -72,6 +73,7 @@ function treePanel({ name, avatars, guide, syntax, aliases }: TreePanelSpec): Pa
     layoutParts:
       '`size DX DY` spreads the cards apart; each item (`ada-lovelace`) is a handle: dropped on another card it becomes its child, dropped among its siblings it moves to that place; an aside dropped on a sibling aside takes its place',
     syntax,
+    example,
     // the first value is the default, which the guide and the editor read
     options: {
       wrap: 'number',
@@ -150,8 +152,30 @@ function drop(body: string[], tree: Tree, geo: Geometry, item: TreeItem, offset:
   return out ?? body;
 }
 
+const TREE_EXAMPLE = `tree animals "Animals" {
+  Animals
+    Mammals [sub: warm-blooded]
+      Cats
+      Dogs
+    Birds [sub: feathers, #f59e0b]
+      Owls
+    Reptiles [dashed]
+    Notes [aside]
+}`;
+
+const ORGCHART_EXAMPLE = `orgchart eng "Engineering" {
+  Ada Lovelace [sub: CEO]
+    Grace Hopper [sub: CTO, #3b82f6]
+      Linus [sub: Platform lead]
+        Ken
+      Margaret [sub: Apollo lead]
+    Alan [sub: Chief of staff, aside]
+    Barbara [sub: CFO]
+}`;
+
 export const treeKind: PanelKind<Tree> = treePanel({
   name: 'tree',
+  example: TREE_EXAMPLE,
   avatars: 'hide',
   guide: GUIDE,
   syntax: 'tree id "Title" { Animals\\n  Mammals [sub: warm-blooded]\\n    Dog\\n  Birds [amber] }',
@@ -160,6 +184,7 @@ export const treeKind: PanelKind<Tree> = treePanel({
 /** the same panel for people: avatars with initials by default */
 export const orgchartKind: PanelKind<Tree> = treePanel({
   name: 'orgchart',
+  example: ORGCHART_EXAMPLE,
   avatars: 'show',
   guide: `${GUIDE} The same panel as \`tree\`, with avatars shown by default.`,
   syntax:

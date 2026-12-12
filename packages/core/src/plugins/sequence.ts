@@ -400,6 +400,20 @@ function seqText(seq: Seq, opts: { ascii: boolean }): string[] {
   return rows.map((row) => row.join('').replace(/\s+$/, ''));
 }
 
+const SEQUENCE_EXAMPLE = `sequence login "Sign in" {
+  numbered: true
+  actor user "Customer" [purple]
+  participant web, api, db
+  user -> web: open /login
+  web -> api: POST /login
+  api -> db: find user
+  db --> api: row
+  note api: compares the **bcrypt** hash
+  --- session ---
+  api --> web: 200 + cookie
+  web -> web: store token
+}`;
+
 export const sequenceKind: PanelKind<Seq> = {
   name: 'sequence',
   aliases: { sequenceDiagram: '' },
@@ -425,6 +439,7 @@ export const sequenceKind: PanelKind<Seq> = {
   editPart: editSeq,
   adds: 'participant',
   text: seqText,
+  example: SEQUENCE_EXAMPLE,
 };
 
 export const sequence: YuhwaPlugin = {

@@ -7,6 +7,7 @@
  * `data:` URLs in an `@font-face` rule inside the SVG, before drawing it.
  */
 
+import { unesc } from './core/inline.ts';
 import { unquote } from './core/lex.ts';
 
 /** a font file to embed, as `@font-face` would name it */
@@ -52,19 +53,10 @@ export function svgSize(svg: string): { width: number; height: number } {
   return { width, height };
 }
 
-const decode = (text: string) =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&amp;/g, '&');
-
 /** the values of a presentation attribute or CSS property across the SVG, decoded and trimmed */
 function svgProp(svg: string, name: string) {
   return [...svg.matchAll(new RegExp(`${name}(?:="([^"]*)"|\\s*:\\s*([^;"}]+))`, 'g'))].map((match) =>
-    decode(match[1] ?? match[2]).trim(),
+    unesc(match[1] ?? match[2]).trim(),
   );
 }
 
@@ -95,7 +87,7 @@ function fontUsage(svg: string, families: Set<string> = svgFamilies(svg)): FontU
   const chars = new Set<number>();
   const text = svg.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '').match(/>[^<]+</g) ?? [];
   for (const chunk of text) {
-    for (const char of decode(chunk.slice(1, -1))) {
+    for (const char of unesc(chunk.slice(1, -1))) {
       chars.add(char.codePointAt(0)!);
     }
   }

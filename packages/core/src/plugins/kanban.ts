@@ -35,7 +35,7 @@ import type {
   Point,
   Props,
 } from '../plugin.ts';
-import { perPass, esc, f, inkColor } from '../plugin.ts';
+import { perPass, esc, f, inkColor, plainText } from '../plugin.ts';
 import {
   blockMove,
   boardCardStyle,
@@ -369,6 +369,33 @@ function dragPreview(cols: Column[], layout: KanbanGeometry, box: Box, ctx: Pane
   return out;
 }
 
+const EXAMPLE = `kanban sprint "Sprint 12" {
+  Todo [gray]
+    Write docs [owner: ana, priority: high]
+    **Fix** login [red]
+  Doing [blue, limit: 2]
+    API v2 [ticket: MER-12]
+      needs the new auth flow
+  Done [green]
+    Ship 1.0
+}`;
+
+/** each column as a heading with its count, each card a bullet with its chips and details */
+function kanbanText(columns: Column[], opts: { ascii: boolean }): string[] {
+  const bullet = opts.ascii ? '-' : '•';
+  return columns.flatMap((column) => {
+    const count = column.limit === undefined ? `${column.cards.length}` : `${column.cards.length}/${column.limit}`;
+    const over = column.limit !== undefined && column.cards.length > column.limit ? ' OVER LIMIT' : '';
+    const lines = [`${plainText(column.title)} (${count})${over}`];
+    for (const card of column.cards) {
+      const chips = card.chips.length ? ` [${card.chips.map((chip) => chip.text).join(', ')}]` : '';
+      lines.push(`  ${bullet} ${plainText(card.text)}${chips}`);
+      lines.push(...card.details.map((detail) => `      ${plainText(detail)}`));
+    }
+    return lines;
+  });
+}
+
 export const kanbanKind: PanelKind<Column[]> = {
   name: 'kanban',
   keywords: [],
@@ -383,6 +410,8 @@ export const kanbanKind: PanelKind<Column[]> = {
     counts: 'the card count (and WIP limit) badge on each column',
   },
   parse: parseKanban,
+  example: EXAMPLE,
+  text: kanbanText,
   measure(cols, ctx) {
     if (!cols.length) {
       return { w: 0, h: 0 };
