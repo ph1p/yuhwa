@@ -47,6 +47,24 @@ test('plugins: the nearest yuhwa.config.json names them, paths against its folde
   });
 });
 
+test('plugins: a yuhwa.config.mjs names paths and holds plugins itself', () => {
+  withProject({}, (dir) => {
+    writeFileSync(
+      join(dir, 'yuhwa.config.mjs'),
+      "export default { plugins: ['./badge.mjs', { name: 'inline-plugin' }] };",
+    );
+    try {
+      assert.deepEqual(
+        loadPlugins(join(dir, 'sub')).map((plugin) => plugin.name),
+        ['badge-plugin', 'inline-plugin'],
+      );
+      assert.deepEqual(render('badge b {\n  ok\n}').diagnostics, []);
+    } finally {
+      unuse('inline-plugin');
+    }
+  });
+});
+
 test('plugins: a use()d panel is in the guide, guideFor and guideKinds, and verifies', () => {
   withProject({ plugins: ['./badge.mjs'] }, (dir) => {
     assert.ok(!guide().includes('`badge`'));

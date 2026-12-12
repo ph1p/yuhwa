@@ -1,8 +1,9 @@
 /**
  * Node-only: finds and registers third-party plugins for the CLI and the
- * language server. A project names them in `yuhwa.config.json`
+ * language server. A project names them in `yuhwa.config.js` (or `.mjs`),
+ * whose default export may also hold plugin objects, in `yuhwa.config.json`
  * (`{ "plugins": ["yuhwa-plugin-x", "./my-plugin.ts"] }`) or under
- * `"yuhwa": { "plugins": [...] }` in `package.json`; the nearest of either,
+ * `"yuhwa": { "plugins": [...] }` in `package.json`; the nearest of these,
  * walking up from the start folder, wins. `--plugin` adds more.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,8 +12,22 @@ import { dirname, join, resolve as resolvePath, sep } from 'node:path';
 import { findUp } from '../core/path.ts';
 import { use, type YuhwaPlugin } from '../core/plugin.ts';
 
+const isPlugin = (value: unknown): value is YuhwaPlugin =>
+  typeof value === 'object' && value !== null && typeof (value as YuhwaPlugin).name === 'string';
+
+/** a module name, a path to a module, or (from a JS config) the plugin itself */
+export type PluginSpec = string | YuhwaPlugin;
+
+const JS_CONFIGS = ['yuhwa.config.js', 'yuhwa.config.mjs'];
+
 /** the plugin specs a folder's config names, or undefined when it has none */
-function configIn(dir: string): string[] | undefined {
+function configIn(dir: string): PluginSpec[] | undefined {
+  for (const name of JS_CONFIGS) {
+    const config = join(dir, name);
+    if (existsSync(config)) {
+      return specsOf(readModule(config), config);
+    }
+  }
   const config = join(dir, 'yuhwa.config.json');
   if (existsSync(config)) {
     return specsOf(readJson(config), config);
@@ -33,16 +48,28 @@ function readJson(path: string): unknown {
   }
 }
 
-function specsOf(config: unknown, where: string): string[] {
+function readModule(path: string): unknown {
+  const require = createRequire(path);
+  // a changed CommonJS config loads afresh; Node keeps an ES module until restart
+  delete require.cache[path];
+  try {
+    const module = require(path) as { default?: unknown };
+    return module.default ?? module;
+  } catch (thrown) {
+    throw new Error(`${path}: ${(thrown as Error).message.split('\n')[0]}`);
+  }
+}
+
+function specsOf(config: unknown, where: string): PluginSpec[] {
   const plugins = (config as { plugins?: unknown } | null)?.plugins ?? [];
-  if (!Array.isArray(plugins) || plugins.some((spec) => typeof spec !== 'string')) {
-    throw new Error(`${where}: "plugins" must be a list of module names or paths`);
+  if (!Array.isArray(plugins) || !plugins.every((spec) => typeof spec === 'string' || isPlugin(spec))) {
+    throw new Error(`${where}: "plugins" must be a list of module names, paths or plugins`);
   }
   return plugins;
 }
 
 /** the nearest config's folder and plugin specs, walking up from `start` */
-export function findPluginConfig(start: string): { dir: string; specs: string[] } | undefined {
+export function findPluginConfig(start: string): { dir: string; specs: PluginSpec[] } | undefined {
   // the walk uses `/`, which Node's file functions take on every platform
   const from = resolvePath(start).split(sep).join('/').replace(/\/?$/, '/');
   return findUp(
@@ -54,9 +81,6 @@ export function findPluginConfig(start: string): { dir: string; specs: string[] 
     (dir) => existsSync(dir + '.git'),
   );
 }
-
-const isPlugin = (value: unknown): value is YuhwaPlugin =>
-  typeof value === 'object' && value !== null && typeof (value as YuhwaPlugin).name === 'string';
 
 /** the plugins a module exports: its default export or `plugin`, each a plugin or a list of them */
 function pluginsOf(module: Record<string, unknown>, spec: string): YuhwaPlugin[] {
@@ -83,6 +107,10 @@ export function loadPlugins(start: string, extra: string[] = []): YuhwaPlugin[] 
   const loaded: YuhwaPlugin[] = [];
   const requires = new Map<string, NodeJS.Require>();
   for (const { spec, from } of specs) {
+    if (typeof spec !== 'string') {
+      loaded.push(spec);
+      continue;
+    }
     // require() loads ES modules too (Node 22.12+), so loading stays synchronous
     const require = requires.get(from) ?? createRequire(join(from, 'noop.js'));
     requires.set(from, require);

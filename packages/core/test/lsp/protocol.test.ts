@@ -222,7 +222,7 @@ test('a changed yuhwa.config.json loads its plugins', async () => {
   });
   s.notify('initialized', {});
   const reg = await s.next('client/registerCapability');
-  assert.equal(reg.params.registrations[0].registerOptions.watchers[1].globPattern, '**/{yuhwa.config,package}.json');
+  assert.equal(reg.params.registrations[0].registerOptions.watchers[1].globPattern, '**/yuhwa.config.{js,mjs,json}');
 
   const main = pathToFileURL(join(dir, 'main.yu')).href;
   s.notify('textDocument/didOpen', {

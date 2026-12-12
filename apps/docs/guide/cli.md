@@ -406,7 +406,7 @@ yuhwa themes midnight   # midnight as a theme with every key, to copy and change
 
 ## plugins
 
-Every command loads the plugins of the nearest `yuhwa.config.json` (see
+Every command loads the plugins of the nearest `yuhwa.config.js` or `.json` (see
 [Loading plugins](./plugins#loading-plugins)) and those `--plugin <module>`
 names. Their panel kinds are in `yuhwa guide`. `yuhwa plugins` lists each plugin
 with what it adds.

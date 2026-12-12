@@ -114,15 +114,23 @@ web "Web" -> api "API" -> db "DB" [cylinder]
 
 The CLI, the language server and the docs integrations (Vite, Markdown,
 Astro, VuePress) load the plugins the nearest
-`yuhwa.config.json` names, or `"yuhwa": { "plugins": [...] }` in
+`yuhwa.config.js`, `yuhwa.config.json` or `"yuhwa": { "plugins": [...] }` in
 `package.json`, looking up from the diagram. Each entry is a package name or a path from that folder; its
 default export is a plugin or a list of them. `--plugin <module>` adds one for
 a single command, and `yuhwa plugins` lists what is loaded. The language
 server reloads when the config changes; restart it after editing a plugin's
-own code.
+own code or an ES-module config.
 
 ```json
 { "plugins": ["yuhwa-plugin-pricing", "./plugins/checklist.js"] }
+```
+
+A `yuhwa.config.js` (or `.mjs`) can also hold plugins inline:
+
+```js
+import checklist from './plugins/checklist.js';
+
+export default { plugins: ['yuhwa-plugin-pricing', checklist] };
 ```
 
 In code, pass plugins to `use`.

@@ -70,7 +70,7 @@ export const GLOBAL: Option[] = [
     name: 'plugin',
     value: 'module',
     repeat: true,
-    text: 'load a plugin, as well as those yuhwa.config.json names (repeatable)',
+    text: 'load a plugin, as well as those the yuhwa config names (repeatable)',
   },
 ];
 
@@ -299,7 +299,7 @@ and the parts \`layout { }\` can move.`,
     usage: ['plugins'],
     about: `Lists every plugin with its description and the panel kinds, statements
 and themes it adds. Plugins load from \`--plugin\` and from the nearest
-\`yuhwa.config.json\` (or \`"yuhwa"\` in package.json): \`{ "plugins": ["name", "./file.js"] }\`.`,
+\`yuhwa.config.js\`, \`yuhwa.config.json\` (or \`"yuhwa"\` in package.json): \`{ "plugins": ["name", "./file.js"] }\`.`,
     options: [{ name: 'json', text: 'print JSON' }],
     examples: ['yuhwa plugins', 'yuhwa plugins --plugin ./my-plugin.js'],
   },

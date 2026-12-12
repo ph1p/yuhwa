@@ -48,7 +48,7 @@ export interface ServerOptions {
   /**
    * Registers the workspace's plugins, given the workspace folder (undefined
    * without one); a throw is shown to the user and the server goes on without.
-   * Called again when a `yuhwa.config.json` or `package.json` changes.
+   * Called again when a `yuhwa.config.*` or `package.json` changes.
    */
   loadPlugins?: (root: string | undefined) => void;
 }
@@ -174,7 +174,10 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     service.invalidate();
     validate();
     if (watch) {
-      const watchers = ['**/*.{yu,yuhwa}', ...(opts.loadPlugins ? ['**/{yuhwa.config,package}.json'] : [])];
+      const watchers = [
+        '**/*.{yu,yuhwa}',
+        ...(opts.loadPlugins ? ['**/yuhwa.config.{js,mjs,json}', '**/package.json'] : []),
+      ];
       void connection.client
         .register(DidChangeWatchedFilesNotification.type, {
           watchers: watchers.map((globPattern) => ({ globPattern })),
@@ -198,7 +201,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
   connection.onDidCloseTextDocument((params) => changed(params.textDocument.uri, undefined));
   // a file on disk changed that some open document may import
   connection.onDidChangeWatchedFiles(({ changes }) => {
-    if (changes.some((change) => /\/(yuhwa\.config|package)\.json$/.test(change.uri))) {
+    if (changes.some((change) => /\/(yuhwa\.config\.(js|mjs|json)|package\.json)$/.test(change.uri))) {
       loadPlugins();
     }
     service.invalidate();
