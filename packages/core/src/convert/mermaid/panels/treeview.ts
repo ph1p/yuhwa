@@ -40,11 +40,11 @@ export const treeView: Converter = (lines, ctx) => {
       note = noteMatch[1].trim();
       rest = rest.slice(0, noteMatch.index);
     }
-    rest = rest.replace(CLASS_RE, (_, cls: string) => {
-      if (cls === 'highlight') {
+    rest = rest.replace(CLASS_RE, (_, className: string) => {
+      if (className === 'highlight') {
         props.push('highlight');
       } else {
-        ctx.warnOnce(`class:${cls}`, statement.line, `treeView class :::${cls} is skipped`);
+        ctx.warnOnce(`class:${className}`, statement.line, `treeView class :::${className} is skipped`);
       }
       return '';
     });

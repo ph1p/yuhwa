@@ -8,9 +8,8 @@ import { ALIGN_SIDES_HINT, alignProps } from './align.ts';
 import { parseDate } from './date.ts';
 import type { PanelKind, PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
-import { parsePadding } from './style.ts';
+import { LINE_STYLES, effectiveProps, parsePadding } from './style.ts';
 import { TONES, colorNames, isColor, isNamedColor, isSafeLink, themeColorNames, themeNames } from './theme.ts';
-import { LINE_STYLES, effectiveProps } from './style.ts';
 import { table } from './guard.ts';
 import { SPAN_KEYS, isColorName, parseSpanStyle } from './inline.ts';
 import { SIDES as BOX_SIDES } from './route/geometry.ts';
@@ -223,13 +222,17 @@ export const NUMBERS: string[] = [
 ];
 
 function distance(source: string, target: string) {
-  const costs = Array.from({ length: target.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= source.length; i++) {
+  const costs = Array.from({ length: target.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= source.length; row++) {
     let diagonal = costs[0];
-    costs[0] = i;
-    for (let j = 1; j <= target.length; j++) {
-      const above = costs[j];
-      costs[j] = Math.min(costs[j] + 1, costs[j - 1] + 1, diagonal + (source[i - 1] === target[j - 1] ? 0 : 1));
+    costs[0] = row;
+    for (let col = 1; col <= target.length; col++) {
+      const above = costs[col];
+      costs[col] = Math.min(
+        costs[col] + 1,
+        costs[col - 1] + 1,
+        diagonal + (source[row - 1] === target[col - 1] ? 0 : 1),
+      );
       diagonal = above;
     }
   }
@@ -339,6 +342,7 @@ function checkPanelOptions(
   options: Record<string, PanelOption> | undefined,
   line: number,
   warn: (line: number, message: string) => void,
+  ownColors: Set<string>,
 ) {
   if (!options) {
     return;
@@ -349,7 +353,7 @@ function checkPanelOptions(
       continue;
     }
     if (option === 'color') {
-      if (!isColor(value)) {
+      if (!isColor(value) && !isNamedColor(value, ownColors)) {
         warn(
           line,
           `Unknown ${key} "${value}"${didYouMean(value, TONES) || ': use a color name, #hex, rgb(), hsl() or a CSS color name'}`,
@@ -512,11 +516,11 @@ function checkNodeTypos(diagram: Diagram, warn: (line: number, message: string) 
     const options = declared.filter(
       (option) => option.series !== ownSeries && Math.abs(option.id.length - node.id.length) <= max,
     );
-    const [best, bestD] = closest(
+    const [best, bestDistance] = closest(
       node.id,
       options.map((option) => option.id),
     );
-    if (bestD <= max) {
+    if (bestDistance <= max) {
       warn(
         line,
         `Node "${node.id}" is only used in edges (did you mean "${best}"?). If it is a separate node, declare it: ${node.id} "Label"`,
@@ -568,9 +572,10 @@ export function lint(diagram: Diagram, panelKinds?: PanelKinds): void {
   checkAlign(diagram, warn);
   const seen = new Set<number>();
   for (const edge of diagram.edges) {
+    // imported: checked in its own file
     if (!edge.ref) {
       continue;
-    } // imported: checked in its own file
+    }
     const line = edge.ref.line;
     if (seen.has(line)) {
       continue;
@@ -605,7 +610,7 @@ export function lint(diagram: Diagram, panelKinds?: PanelKinds): void {
       }
     }
     const kind = panelKinds?.(panel.kind);
-    checkPanelOptions(panelProps, kind?.options, line, warn);
+    checkPanelOptions(panelProps, kind?.options, line, warn, ownColors);
     if (kind?.applies && !panel.failed) {
       for (const key of Object.keys(panelProps)) {
         const where = kind.applies(panel.data, key);

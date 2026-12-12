@@ -4,7 +4,7 @@
  * keeps each node in its first lane) and `lanes: true` turns its top-level
  * groups into lanes.
  */
-import { DIRECTIONS, type Converter } from './util.ts';
+import { DIRECTIONS, type Converter, settingValue } from './util.ts';
 import { fromFlowchart } from './flowchart/write.ts';
 
 export const swimlane: Converter = (lines, ctx) => {
@@ -25,7 +25,7 @@ export const swimlane: Converter = (lines, ctx) => {
   }
   const head = ['lanes: true'];
   if (ctx.title !== undefined) {
-    head.unshift(`title: ${ctx.title}`);
+    head.unshift(`title: ${settingValue(ctx.title)}`);
   }
   return [...head, ...flow.source.replace(/\n+$/, '').split('\n')];
 };

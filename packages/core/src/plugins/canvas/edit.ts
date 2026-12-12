@@ -17,20 +17,20 @@ function headLine(line: string, cv: Canvas, color: string | null | undefined, te
 }
 
 /**
- * the body with `item` moved to index `k` among its block's items; null when
+ * the body with `item` moved to index `to` among its block's items; null when
  * it stays. The items shift through the block's item lines, so comments and
  * blank lines between them keep their place.
  */
-export function moveItem(body: string[], cv: Canvas, item: CItem, k: number): string[] | null {
+export function moveItem(body: string[], cv: Canvas, item: CItem, to: number): string[] | null {
   const list = cv.blocks.find((block) => block.key === item.block)?.items ?? [];
   const from = list.indexOf(item);
-  if (from < 0 || k === from || k < 0 || k >= list.length) {
+  if (from < 0 || to === from || to < 0 || to >= list.length) {
     return null;
   }
   const texts = list.map((other) => body[other.line]);
-  texts.splice(k, 0, ...texts.splice(from, 1));
+  texts.splice(to, 0, ...texts.splice(from, 1));
   const out = [...body];
-  list.forEach((other, i) => (out[other.line] = texts[i]));
+  list.forEach((other, index) => (out[other.line] = texts[index]));
   return out;
 }
 
@@ -46,7 +46,7 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
       ? padOf(body[target.items[0].line])
       : (target.line !== undefined ? padOf(body[target.line]) : blockPad) + '  ';
   /**
-   * the body with a new line at index `k` among the items of block `target` (at its
+   * the body with a new line at index `slot` among the items of block `target` (at its
    * end by default; its head added first when missing), and that line's index
    */
   const append = (
@@ -54,14 +54,16 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
     target: CBlock,
     text: string,
     pad = itemPad(target),
-    k = target.items.length,
+    slot = target.items.length,
   ): [string[], number] => {
     if (target.line === undefined) {
       out.push(blockPad + target.key, pad + text);
       return [out, out.length - 1];
     }
     const at =
-      k < target.items.length ? target.items[Math.max(0, k)].line : (target.items.at(-1)?.line ?? target.line) + 1;
+      slot < target.items.length
+        ? target.items[Math.max(0, slot)].line
+        : (target.items.at(-1)?.line ?? target.line) + 1;
     out.splice(at, 0, pad + text);
     return [out, at];
   };
@@ -139,9 +141,9 @@ export function editCanvas(body: string[], edit: PartEdit, cv: Canvas, index?: n
         return null;
       }
       const list = cv.blocks.find((other) => other.key === item.block)!.items;
-      const k = list.indexOf(item) + (edit.op === 'up' ? -1 : 1);
-      const out = moveItem(body, cv, item, k);
-      return out && at(out, list[k].line);
+      const to = list.indexOf(item) + (edit.op === 'up' ? -1 : 1);
+      const out = moveItem(body, cv, item, to);
+      return out && at(out, list[to].line);
     }
     case 'remove': {
       if (!item) {

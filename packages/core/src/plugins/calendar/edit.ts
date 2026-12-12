@@ -99,6 +99,6 @@ export function editCalendar(body: string[], edit: PartEdit, cal: Calendar): Par
   }
   next[lineAt] = out;
   // the id follows the date; a repeat keeps its number among the same dates
-  const same = cal.entries.filter((other, j) => j !== index && other.date === date && other.line < lineAt).length;
+  const same = cal.entries.filter((other) => other.date === date && other.line < lineAt).length;
   return { body: next, id: same ? `${date}#${same + 1}` : date };
 }

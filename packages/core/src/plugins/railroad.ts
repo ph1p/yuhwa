@@ -20,7 +20,7 @@ import { perPass, posNum } from '../plugin.ts';
 import { type Notation, type Rule, parseGrammar } from './railroad/grammar.ts';
 import { type Tone, drawRule, layoutRule } from './railroad/draw.ts';
 import { formatGrammar } from './railroad/format.ts';
-import { contentEnd } from './shared.ts';
+import { contentEnd, pick } from './shared.ts';
 
 export interface Railroad {
   notation: Notation;
@@ -41,7 +41,7 @@ function drawCtx(ctx: PanelCtx, names: Set<string>) {
   // a panel `width` (the editor's resize) sets the row width; `wrap: 0` still never breaks
   const wrap = props.wrap === '0' ? 0 : (ctx.width ?? posNum(props.wrap) ?? fs * 48);
   return {
-    T: theme,
+    theme,
     fs,
     measure: ctx.measure,
     terminal: tone(
@@ -71,7 +71,7 @@ const geometry = perPass(function geometry(diagram: Railroad, ctx: PanelCtx) {
     y += ruleBox.h + drawContext.gap;
   }
   return {
-    c: drawContext,
+    drawContext,
     boxes,
     ys,
     w: Math.max(0, ...boxes.map((ruleBox) => ruleBox.w)),
@@ -84,24 +84,24 @@ const geometry = perPass(function geometry(diagram: Railroad, ctx: PanelCtx) {
  * rule, blank lines after it left in place. Rules that share a line do not move.
  */
 function editRule(body: string[], edit: PartEdit, diagram: Railroad): PartChange | null {
-  const i = diagram.rules.findIndex((rule) => rule.name === ('id' in edit ? edit.id : undefined));
+  const index = diagram.rules.findIndex((rule) => rule.name === ('id' in edit ? edit.id : undefined));
   const starts = diagram.rules.map((rule) => rule.line);
-  if (i < 0 || edit.op === 'set' || edit.op === 'add' || starts.some((start, k) => k && start <= starts[k - 1])) {
+  if (index < 0 || edit.op === 'set' || edit.op === 'add' || starts.some((start, k) => k && start <= starts[k - 1])) {
     return null;
   }
   const block = (k: number): [number, number] => {
     return [starts[k], contentEnd(body, starts[k + 1] ?? body.length, starts[k] + 1)];
   };
-  const [start, end] = block(i);
+  const [start, end] = block(index);
   if (edit.op === 'remove') {
     return { body: [...body.slice(0, start), ...body.slice(end)] };
   }
-  const j = edit.op === 'up' ? i - 1 : i + 1;
-  if (j < 0 || j >= starts.length) {
+  const other = edit.op === 'up' ? index - 1 : index + 1;
+  if (other < 0 || other >= starts.length) {
     return null;
   }
   // swap the two blocks, the lines between them staying where they are
-  const [upper, lower] = j < i ? [block(j), [start, end]] : [[start, end], block(j)];
+  const [upper, lower] = other < index ? [block(other), [start, end]] : [[start, end], block(other)];
   const out = [
     ...body.slice(0, upper[0]),
     ...body.slice(lower[0], lower[1]),
@@ -109,7 +109,7 @@ function editRule(body: string[], edit: PartEdit, diagram: Railroad): PartChange
     ...body.slice(upper[0], upper[1]),
     ...body.slice(lower[1]),
   ];
-  return { body: out, id: diagram.rules[i].name };
+  return { body: out, id: diagram.rules[index].name };
 }
 
 export const railroadKind: PanelKind<Railroad> = {
@@ -125,8 +125,7 @@ export const railroadKind: PanelKind<Railroad> = {
     wrap: 'break a rule wider than this many px into rows; 0 never. A panel width sets it',
   },
   parse(body, props, warn) {
-    const raw = String(props.notation ?? 'ebnf').toLowerCase();
-    const notation = (NOTATIONS as string[]).includes(raw) ? (raw as Notation) : 'ebnf';
+    const notation = pick(props.notation?.toLowerCase(), NOTATIONS);
     return { notation, rules: parseGrammar(body, notation, warn) };
   },
   parts(diagram) {
@@ -150,7 +149,7 @@ export const railroadKind: PanelKind<Railroad> = {
   render(diagram, box, ctx) {
     const geom = geometry(diagram, ctx);
     const out: string[] = [];
-    geom.boxes.forEach((ruleBox, i) => drawRule(ruleBox, box.x, box.y + geom.ys[i], geom.c, out));
+    geom.boxes.forEach((ruleBox, i) => drawRule(ruleBox, box.x, box.y + geom.ys[i], geom.drawContext, out));
     return out.join('');
   },
 };

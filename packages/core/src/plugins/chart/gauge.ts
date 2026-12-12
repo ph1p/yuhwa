@@ -78,8 +78,8 @@ function arc(cx: number, cy: number, radius: number, t0: number, t1: number) {
 }
 
 /** the dial's centre, from the chart's top left corner */
-const dialCentre = (geometry: GaugeGeometry, k: number): [number, number] => [
-  geometry.cw * (k + 0.5),
+const dialCentre = (geometry: GaugeGeometry, index: number): [number, number] => [
+  geometry.cw * (index + 0.5),
   geometry.top + geometry.r,
 ];
 
@@ -88,18 +88,18 @@ const trackW = (geometry: GaugeGeometry) => geometry.r * 0.22;
 
 /** the value's end and the target mark drag along the dial, across its width */
 const gaugeGrips = (chart: SeriesChart, geometry: GaugeGeometry): Grip[] =>
-  chart.items.flatMap((item, k) => {
-    const [cx, cy] = dialCentre(geometry, k);
+  chart.items.flatMap((item, index) => {
+    const [cx, cy] = dialCentre(geometry, index);
     const radius = geometry.r - trackW(geometry) / 2;
-    return item.values.slice(0, 2).map((value, j) => {
+    return item.values.slice(0, 2).map((value, valueIndex) => {
       const [x, y] = arcAt(cx, cy, radius, share(value, geometry.lo, geometry.hi));
       return {
-        part: gripId(k, j),
-        k,
+        part: gripId(index, valueIndex),
+        k: index,
         x,
         y,
         axis: 'x' as const,
-        moves: [{ j, ax: (geometry.hi - geometry.lo) / (2 * radius), ay: 0 }],
+        moves: [{ j: valueIndex, ax: (geometry.hi - geometry.lo) / (2 * radius), ay: 0 }],
       };
     });
   });
@@ -110,12 +110,12 @@ function renderGauge(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Gaug
   const out: string[] = [];
   const trackWidth = trackW(geometry);
   const radius = geometry.r - trackWidth / 2;
-  chart.items.forEach((item, k) => {
-    const [dx, dy] = dialCentre(geometry, k);
+  chart.items.forEach((item, index) => {
+    const [dx, dy] = dialCentre(geometry, index);
     const cx = box.x + dx;
     const cy = box.y + dy;
     const [value, target] = item.values;
-    const color = colorOf(item, k, ctx, false);
+    const color = colorOf(item, index, ctx, false);
     out.push(
       `<path d="${arc(cx, cy, radius, 0, 1)}" fill="none" stroke="${theme.node.sub}" stroke-opacity="0.18" stroke-width="${f(trackWidth)}"/>`,
     );
@@ -200,14 +200,14 @@ const bandH = (geometry: BulletGeometry) => Math.min(geometry.pitch * 0.7, geome
 
 /** the bar's end and the target mark drag across the row */
 const bulletGrips = (chart: SeriesChart, geometry: BulletGeometry): Grip[] =>
-  chart.items.flatMap((item, k) =>
-    item.values.slice(0, 2).map((value, j) => ({
-      part: gripId(k, j),
-      k,
+  chart.items.flatMap((item, index) =>
+    item.values.slice(0, 2).map((value, valueIndex) => ({
+      part: gripId(index, valueIndex),
+      k: index,
       x: bulletX(geometry, value),
-      y: k * geometry.pitch + bandH(geometry) / 2,
+      y: index * geometry.pitch + bandH(geometry) / 2,
       axis: 'x' as const,
-      moves: [{ j, ax: (geometry.scale.hi - geometry.scale.lo) / geometry.pw, ay: 0 }],
+      moves: [{ j: valueIndex, ax: (geometry.scale.hi - geometry.scale.lo) / geometry.pw, ay: 0 }],
     })),
   );
 
@@ -225,8 +225,8 @@ function renderBullet(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Bul
   const x0 = box.x + geometry.lw + ROW_GAP;
   const xAt = (value: number) => box.x + bulletX(geometry, value);
   const bandHeight = bandH(geometry);
-  chart.items.forEach((item, k) => {
-    const y = box.y + k * geometry.pitch;
+  chart.items.forEach((item, index) => {
+    const y = box.y + index * geometry.pitch;
     const cy = y + bandHeight / 2;
     for (const [from, to, opacity] of BANDS) {
       out.push(
@@ -238,7 +238,7 @@ function renderBullet(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Bul
     const end = xAt(value);
     const markH = bandHeight * 0.36;
     out.push(
-      `<rect x="${f(Math.min(base, end))}" y="${f(cy - markH / 2)}" width="${f(Math.abs(end - base))}" height="${f(markH)}" fill="${colorOf(item, k, ctx, false)}"/>`,
+      `<rect x="${f(Math.min(base, end))}" y="${f(cy - markH / 2)}" width="${f(Math.abs(end - base))}" height="${f(markH)}" fill="${colorOf(item, index, ctx, false)}"/>`,
     );
     if (target !== undefined) {
       const targetX = xAt(target);

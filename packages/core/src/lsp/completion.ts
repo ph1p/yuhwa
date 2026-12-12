@@ -35,12 +35,12 @@ const ITEM = { Function: 3, Variable: 6, Class: 7, Module: 9, Property: 10, Valu
 function relPath(from: string | undefined, to: string) {
   const fromDirs = (from ?? '').split('/').slice(0, -1);
   const toParts = to.split('/');
-  let i = 0;
-  while (i < fromDirs.length && i < toParts.length - 1 && fromDirs[i] === toParts[i]) {
-    i++;
+  let shared = 0;
+  while (shared < fromDirs.length && shared < toParts.length - 1 && fromDirs[shared] === toParts[shared]) {
+    shared++;
   }
-  const up = fromDirs.slice(i).map(() => '..');
-  return (up.length ? up.join('/') + '/' : './') + toParts.slice(i).join('/');
+  const up = fromDirs.slice(shared).map(() => '..');
+  return (up.length ? up.join('/') + '/' : './') + toParts.slice(shared).join('/');
 }
 
 /** `files` lists the `.yu` files an import may name. */
@@ -213,25 +213,24 @@ export function completion(
 
   // `theme brand extends |`: the theme to start from; `theme brand |`: the keyword
   const head = toks.filter((tok) => tok.end <= wordStart);
-  const themeAt = head[0]?.value === 'export' ? 1 : 0;
-  if (head[themeAt]?.value === 'theme' && head[themeAt + 1]?.kind === 'ident') {
-    if (head.length === themeAt + 3 && head[themeAt + 2].value === 'extends') {
-      return values(themeNames(diagram.themes).filter((name) => name !== head[themeAt + 1].value));
+  const headAt = head[0]?.value === 'export' ? 1 : 0;
+  if (head[headAt]?.value === 'theme' && head[headAt + 1]?.kind === 'ident') {
+    if (head.length === headAt + 3 && head[headAt + 2].value === 'extends') {
+      return values(themeNames(diagram.themes).filter((name) => name !== head[headAt + 1].value));
     }
-    if (head.length === themeAt + 2) {
+    if (head.length === headAt + 2) {
       return [item('extends', ITEM.Keyword, 'start from another theme: theme brand extends paper')];
     }
   }
   // `.primary extends |`: the classes to build on; `.primary |`: the keyword
-  const classAt = themeAt;
-  if (head[classAt]?.kind === 'class' && head.length === classAt + 2 && head[classAt + 1].value === 'extends') {
+  if (head[headAt]?.kind === 'class' && head.length === headAt + 2 && head[headAt + 1].value === 'extends') {
     return Object.entries(diagram.classes)
-      .filter(([name]) => name !== head[classAt].value)
+      .filter(([name]) => name !== head[headAt].value)
       .map(([name, props]) => item('.' + name, ITEM.Class, serializeProps(props) || undefined));
   }
   if (
-    head[classAt]?.kind === 'class' &&
-    head.length === classAt + 1 &&
+    head[headAt]?.kind === 'class' &&
+    head.length === headAt + 1 &&
     /^\s*(?:export\s+)?\.[\w-]+\s+$/.test(before.slice(0, wordStart))
   ) {
     return [item('extends', ITEM.Keyword, 'build on other classes: .primary extends .svc [bold]')];

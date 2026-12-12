@@ -72,7 +72,7 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const mono = props.colors === 'mono';
   const nodes = walk(root);
   const parts = nodeParts(nodes);
-  const partOf = new Map(nodes.map((node, i) => [node, parts[i]]));
+  const partOf = new Map(nodes.map((node, index) => [node, parts[index]]));
 
   // sizes first, parents before children
   const placed = new Map<MNode, Placed>();
@@ -110,11 +110,11 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   size(root, 0, root.tone);
   for (const node of nodes) {
     const entry = placed.get(node)!;
-    node.children.forEach((child, k) =>
+    node.children.forEach((child, index) =>
       size(
         child,
         entry.depth + 1,
-        child.tone ?? (entry.depth === 0 ? (mono ? undefined : PALETTE[k % PALETTE.length]) : entry.color),
+        child.tone ?? (entry.depth === 0 ? (mono ? undefined : PALETTE[index % PALETTE.length]) : entry.color),
         entry,
       ),
     );
@@ -129,8 +129,8 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
 
   // room a drag added before a node among its siblings
   const gapOf = (depth: number) => (vert ? fs * 0.8 : depth <= 1 ? fs * 0.9 : fs * 0.35);
-  const extra = (node: MNode, k: number, depth: number) =>
-    k ? Math.max(-gapOf(depth) * 0.75, ctx.offsets[partOf.get(node)!]?.x ?? 0) : 0;
+  const extra = (node: MNode, index: number, depth: number) =>
+    index ? Math.max(-gapOf(depth) * 0.75, ctx.offsets[partOf.get(node)!]?.x ?? 0) : 0;
   // extent of a subtree across the stacking axis
   const across = (entry: Placed) => (vert ? entry.w : entry.h);
   const extents = new Map<MNode, number>();
@@ -138,14 +138,14 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
   const extent = (node: MNode, list: MNode[]) => {
     const entry = placed.get(node)!;
     let sum = 0;
-    list.forEach((child, k) => {
-      sum += extents.get(child)! + (k ? gapOf(entry.depth) : 0) + extra(child, k, entry.depth);
+    list.forEach((child, index) => {
+      sum += extents.get(child)! + (index ? gapOf(entry.depth) : 0) + extra(child, index, entry.depth);
     });
     return Math.max(across(entry), sum);
   };
   // children before parents
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    extents.set(nodes[i], extent(nodes[i], nodes[i].children));
+  for (let index = nodes.length - 1; index >= 0; index--) {
+    extents.set(nodes[index], extent(nodes[index], nodes[index].children));
   }
 
   // root children: split between the sides by extent so both halves balance
@@ -157,11 +157,11 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     let acc = 0;
     let cut = 1;
     let best = Infinity;
-    for (let k = 1; k < kids.length; k++) {
-      acc += extents.get(kids[k - 1])!;
+    for (let split = 1; split < kids.length; split++) {
+      acc += extents.get(kids[split - 1])!;
       const diff = Math.abs(total - 2 * acc);
       if (diff < best) {
-        [best, cut] = [diff, k];
+        [best, cut] = [diff, split];
       }
     }
     first = kids.slice(0, cut);
@@ -177,8 +177,8 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
     const total = extent(parentEntry.node, list);
     const mid = vert ? parentEntry.x + parentEntry.w / 2 : parentEntry.y + parentEntry.h / 2;
     let at = mid - total / 2;
-    list.forEach((child, k) => {
-      at += (k ? gapOf(parentEntry.depth) : 0) + extra(child, k, parentEntry.depth);
+    list.forEach((child, index) => {
+      at += (index ? gapOf(parentEntry.depth) : 0) + extra(child, index, parentEntry.depth);
       const entry = placed.get(child)!;
       const childExtent = extents.get(child)!;
       entry.side = side;
@@ -229,9 +229,9 @@ const geometry = perPass(function geometry(root: MNode, ctx: PanelCtx) {
 function rings(all: Placed[], kids: (entry: Placed) => Placed[], fs: number) {
   const root = all[0];
   const leaves = new Map<Placed, number>();
-  for (let i = all.length - 1; i >= 0; i--) {
-    const list = kids(all[i]);
-    leaves.set(all[i], list.length ? list.reduce((sum, child) => sum + leaves.get(child)!, 0) : 1);
+  for (let index = all.length - 1; index >= 0; index--) {
+    const list = kids(all[index]);
+    leaves.set(all[index], list.length ? list.reduce((sum, child) => sum + leaves.get(child)!, 0) : 1);
   }
   // slices: the first branch starts at the top, going clockwise
   const span = new Map<Placed, number>([[root, Math.PI * 2]]);
@@ -312,7 +312,7 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx) {
     }
     return [dir > 0 ? entry.x + entry.w : entry.x, entry.shape === 'plain' ? entry.y + entry.h : entry.y + entry.h / 2];
   };
-  /** where the line from a node's middle towards (tx, ty) leaves it; a plain node's underline end */
+  /** where the line from a node's middle towards (targetX, targetY) leaves it; a plain node's underline end */
   const rim = (entry: Placed, targetX: number, targetY: number): [number, number] => {
     const centerX = entry.x + entry.w / 2;
     const centerY = entry.y + entry.h / 2;
@@ -331,21 +331,21 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx) {
   const mid = (entry: Placed): [number, number] => [entry.x + entry.w / 2, entry.y + entry.h / 2];
   for (const entry of layout.all) {
     const color = ink(theme, entry.color);
+    const width = Math.max(1.4, 3.6 - entry.depth * 0.7);
     if (entry.parent && layout.radial) {
       // out along the parent's ray, then bending onto the child's
       const [ax, ay] = rim(entry.parent, ...mid(entry));
       const [bx, by] = rim(entry, ...mid(entry.parent));
       const len = Math.hypot(bx - ax, by - ay) * 0.45;
-      const out = entry.parent.depth ? entry.parent.angle! : entry.angle!;
-      const path = `M${f(X(ax))},${f(Y(ay))}C${f(X(ax + Math.cos(out) * len))},${f(Y(ay + Math.sin(out) * len))} ${f(X(bx - Math.cos(entry.angle!) * len))},${f(Y(by - Math.sin(entry.angle!) * len))} ${f(X(bx))},${f(Y(by))}`;
+      const outAngle = entry.parent.depth ? entry.parent.angle! : entry.angle!;
+      const path = `M${f(X(ax))},${f(Y(ay))}C${f(X(ax + Math.cos(outAngle) * len))},${f(Y(ay + Math.sin(outAngle) * len))} ${f(X(bx - Math.cos(entry.angle!) * len))},${f(Y(by - Math.sin(entry.angle!) * len))} ${f(X(bx))},${f(Y(by))}`;
       links.push(
-        `<path d="${path}" fill="none" stroke="${color}" stroke-width="${f(Math.max(1.4, 3.6 - entry.depth * 0.7))}" stroke-linecap="round" opacity="0.9"/>`,
+        `<path d="${path}" fill="none" stroke="${color}" stroke-width="${f(width)}" stroke-linecap="round" opacity="0.9"/>`,
       );
     } else if (entry.parent) {
       // a link leaves its parent on the side the child sits on
       const [ax, ay] = anchor(entry.parent, entry.side);
       const [bx, by] = anchor(entry, -entry.side);
-      const width = Math.max(1.4, 3.6 - entry.depth * 0.7);
       const path = layout.vert
         ? `M${f(X(ax))},${f(Y(ay))}C${f(X(ax))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y((ay + by) / 2))} ${f(X(bx))},${f(Y(by))}`
         : `M${f(X(ax))},${f(Y(ay))}C${f(X((ax + bx) / 2))},${f(Y(ay))} ${f(X((ax + bx) / 2))},${f(Y(by))} ${f(X(bx))},${f(Y(by))}`;
@@ -363,7 +363,7 @@ function renderMindmap(root: MNode | null, box: Box, ctx: PanelCtx) {
     const y = Y(entry.y);
     if (entry.shape === 'plain') {
       shapes.push(
-        `<path d="M${f(x)},${f(y + entry.h)}H${f(x + entry.w)}" stroke="${color}" stroke-width="${f(Math.max(1.4, 3.6 - entry.depth * 0.7))}" stroke-linecap="round"/>`,
+        `<path d="M${f(x)},${f(y + entry.h)}H${f(x + entry.w)}" stroke="${color}" stroke-width="${f(width)}" stroke-linecap="round"/>`,
       );
     } else {
       const rx =
@@ -410,23 +410,22 @@ export const mindmapKind: PanelKind<MNode | null> = {
       return [];
     }
     const layout = geometry(root, ctx);
-    const out: PanelHandle[] = [];
     // ring slices follow leaf counts; there is no stacking axis to drag along
     if (layout.radial) {
-      return out;
+      return [];
     }
+    const out: PanelHandle[] = [];
     for (const entry of layout.all) {
+      const siblings = entry.parent?.node.children;
       // the first child of each parent has nothing above it to make room from
-      if (!entry.parent || entry.parent.node.children[0] === entry.node) {
+      if (!entry.parent || !siblings || siblings[0] === entry.node) {
         continue;
       }
-      if (entry.parent.depth === 0 && entry.parent.node.children.indexOf(entry.node) > 0) {
-        const prev = layout.all.find(
-          (candidate) =>
-            candidate.node === entry.parent!.node.children[entry.parent!.node.children.indexOf(entry.node) - 1],
-        );
+      if (entry.parent.depth === 0) {
+        const previousNode = siblings[siblings.indexOf(entry.node) - 1];
+        const previous = layout.all.find((candidate) => candidate.node === previousNode);
         // first node on the second side of a two-sided map
-        if (prev && prev.side !== entry.side) {
+        if (previous && previous.side !== entry.side) {
           continue;
         }
       }

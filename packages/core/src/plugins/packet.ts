@@ -154,9 +154,9 @@ const geometry = perPass(function geometry(data: Packet, ctx: PanelCtx) {
   const all = cells(shown);
   const rows = all.length ? all[all.length - 1].row + 1 : 0;
   return {
-    p: shown,
+    shown,
     fs,
-    bw: bitWidth,
+    bitWidth,
     numbers,
     numH,
     rowH,
@@ -187,8 +187,7 @@ function fitLabel(label: string, maxWidth: number, fs: number, ctx: PanelCtx) {
 function renderPacket(data: Packet, box: Box, ctx: PanelCtx) {
   const theme = ctx.theme;
   const layout = geometry(data, ctx);
-  const shown = layout.p;
-  const { fs, bw: bitWidth } = layout;
+  const { shown, fs, bitWidth } = layout;
   const descending = ctx.props.order === 'descending';
   const cycle = ctx.props.colors === 'cycle';
   const ink = nodeInk(theme);
@@ -247,10 +246,10 @@ function renderPacket(data: Packet, box: Box, ctx: PanelCtx) {
       if (cell.from === cell.to) {
         out.push(num(x0 + bitWidth / 2, numberY, cell.from, 'middle'));
       } else {
-        const [lo, hi] = descending ? [cell.to, cell.from] : [cell.from, cell.to];
+        const [left, right] = descending ? [cell.to, cell.from] : [cell.from, cell.to];
         out.push(
-          num(x0 + gap + 1, numberY, lo, 'start'),
-          num(x0 + (cell.to - cell.from + 1) * bitWidth - gap - 1, numberY, hi, 'end'),
+          num(x0 + gap + 1, numberY, left, 'start'),
+          num(x0 + (cell.to - cell.from + 1) * bitWidth - gap - 1, numberY, right, 'end'),
         );
       }
     }
@@ -298,7 +297,7 @@ export const packetKind: PanelKind<Packet> = {
   layoutParts: 'a field id with `DX` drags the end of that field: whole bits, written back into its range',
   handles(data, box, ctx) {
     const layout = geometry(data, ctx);
-    const { p: shown, bw: bitWidth } = layout;
+    const { shown, bitWidth } = layout;
     const descending = ctx.props.order === 'descending';
     return data.fields.map((field, k) => {
       const end = shown.fields[k].end;

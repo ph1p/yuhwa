@@ -11,7 +11,7 @@ function contrast(color: string): string {
   if (!hex) {
     return '#fff';
   }
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [r, g, b] = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#fff';
 }
 
@@ -59,14 +59,14 @@ const geometry = perPass(function geometry(gantt: Gantt, ctx: PanelCtx) {
   const rows: { y: number; task?: number; section?: number }[] = [];
   let y = axisH;
   let sectionIndex = -1;
-  gantt.tasks.forEach((task, i) => {
+  gantt.tasks.forEach((task, taskIndex) => {
     while (sectionIndex < task.section) {
       sectionIndex++;
       rows.push({ y, section: sectionIndex });
       y += secH;
     }
     y += Math.max(-rowH * 0.4, ctx.offsets[task.id]?.x ?? 0);
-    rows.push({ y, task: i });
+    rows.push({ y, task: taskIndex });
     y += rowH;
   });
   // sections with no tasks after the last task
@@ -138,11 +138,11 @@ const geometry = perPass(function geometry(gantt: Gantt, ctx: PanelCtx) {
 /** a polyline with rounded corners */
 function rounded(points: [number, number][], radius: number): string {
   const kept = points.filter(
-    (point, i) => !i || Math.hypot(point[0] - points[i - 1][0], point[1] - points[i - 1][1]) > 0.5,
+    (point, index) => !index || Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) > 0.5,
   );
   let path = `M${f(kept[0][0])},${f(kept[0][1])}`;
-  for (let i = 1; i < kept.length - 1; i++) {
-    const [prev, corner, next] = [kept[i - 1], kept[i], kept[i + 1]];
+  for (let index = 1; index < kept.length - 1; index++) {
+    const [prev, corner, next] = [kept[index - 1], kept[index], kept[index + 1]];
     const lengthIn = Math.hypot(corner[0] - prev[0], corner[1] - prev[1]);
     const lengthOut = Math.hypot(next[0] - corner[0], next[1] - corner[1]);
     const cornerRadius = Math.min(radius, lengthIn / 2, lengthOut / 2);
@@ -226,8 +226,8 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
       rowOf.set(row.task, row.y);
     }
   }
-  const top = (i: number) => box.y + rowOf.get(i)!;
-  const cy = (i: number) => top(i) + layout.rowH / 2;
+  const top = (taskIndex: number) => box.y + rowOf.get(taskIndex)!;
+  const cy = (taskIndex: number) => top(taskIndex) + layout.rowH / 2;
 
   const toneOf = (task: Task) => task.tone ?? gantt.sectionTones[task.section] ?? (task.crit ? 'red' : undefined);
   const rowW = layout.labelW + layout.plotW;
@@ -280,27 +280,27 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
   // sits on a row's centre. The line stops where the head starts.
   // `after` deps draw unless the header or the task hides them; `a -> b`
   // lines always draw.
-  const ids = new Map(gantt.tasks.map((task, i) => [task.id, i]));
+  const ids = new Map(gantt.tasks.map((task, taskIndex) => [task.id, taskIndex]));
   const pairs: [number, number][] = [];
   const seen = new Set<string>();
-  const pair = (afterId: string, i: number) => {
-    const j = ids.get(afterId);
-    if (j !== undefined && j !== i && !seen.has(`${j}>${i}`)) {
-      seen.add(`${j}>${i}`);
-      pairs.push([j, i]);
+  const pair = (afterId: string, taskIndex: number) => {
+    const sourceIndex = ids.get(afterId);
+    if (sourceIndex !== undefined && sourceIndex !== taskIndex && !seen.has(`${sourceIndex}>${taskIndex}`)) {
+      seen.add(`${sourceIndex}>${taskIndex}`);
+      pairs.push([sourceIndex, taskIndex]);
     }
   };
   if (props.arrows !== 'hide') {
-    gantt.tasks.forEach((task, i) => {
+    gantt.tasks.forEach((task, taskIndex) => {
       if (!task.noArrows) {
-        task.after.forEach((afterId) => pair(afterId, i));
+        task.after.forEach((afterId) => pair(afterId, taskIndex));
       }
     });
   }
   for (const link of gantt.links) {
-    const i = ids.get(link.to);
-    if (i !== undefined) {
-      pair(link.from, i);
+    const taskIndex = ids.get(link.to);
+    if (taskIndex !== undefined) {
+      pair(link.from, taskIndex);
     }
   }
   if (pairs.length) {
@@ -308,13 +308,13 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
     const arrowInk = theme.edge.stroke;
     const strokeWidth = Math.min(theme.edgeWidth, 1.5);
     const headLength = 4 + strokeWidth * 2;
-    for (const [j, i] of pairs) {
-      const target = gantt.tasks[i];
-      const from = gantt.tasks[j];
+    for (const [sourceIndex, taskIndex] of pairs) {
+      const target = gantt.tasks[taskIndex];
+      const from = gantt.tasks[sourceIndex];
       const sx = from.milestone ? toX(from.start) + layout.ms : toX(from.end);
-      const sy = cy(j);
+      const sy = cy(sourceIndex);
       const tx = target.milestone ? toX(target.start) - layout.ms : toX(target.start);
-      const ty = cy(i);
+      const ty = cy(taskIndex);
       const end = tx - headLength * 0.78;
       let path: string;
       if (props.arrows === 'curved') {
@@ -332,7 +332,7 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
           fs * 0.35,
         );
       } else {
-        const lane = ty > sy ? top(i) : top(i) + layout.rowH;
+        const lane = ty > sy ? top(taskIndex) : top(taskIndex) + layout.rowH;
         path = rounded(
           [
             [sx, sy],
@@ -367,8 +367,8 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
     }
     return id;
   };
-  gantt.tasks.forEach((task, i) => {
-    const y = cy(i);
+  gantt.tasks.forEach((task, taskIndex) => {
+    const y = cy(taskIndex);
     const base = toneOf(task);
     const toneColors = base ? theme.tone(base) : undefined;
     const solid = inkColor(base, theme, theme.accent);
@@ -376,7 +376,7 @@ export function renderGantt(gantt: Gantt, box: Box, ctx: PanelCtx): string {
       out.push(text(box.x, y, layout.name(task), 400, task.done ? theme.node.sub : undefined));
     }
     const fade = task.done ? ' opacity="0.55"' : '';
-    const { inner, after } = layout.texts[i];
+    const { inner, after } = layout.texts[taskIndex];
     for (const item of after) {
       out.push(
         item.kind === 'label'

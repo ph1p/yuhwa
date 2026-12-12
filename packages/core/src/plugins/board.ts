@@ -42,12 +42,13 @@ export function readCard(
   line: string,
   start: number,
   warn: (message: string) => void,
-  hiddenProp?: string,
+  /** props the card keeps but shows no chip for */
+  hidden: readonly string[] = [],
 ): Card {
   const { text, props } = splitBoardLine(line);
   const chips: Card['chips'] = [];
   for (const [key, value] of Object.entries(props)) {
-    if (key === 'color' || key === hiddenProp) {
+    if (key === 'color' || hidden.includes(key)) {
       continue;
     }
     if (key === 'owner') {
@@ -124,11 +125,39 @@ export function spanDistance(value: number, start: number, size: number): number
  * it, and the top edge of that slot; `emptyY` when the cell is empty
  */
 export function dropSlot(boxes: Box[], y: number, gap: number, emptyY: number): { k: number; y: number } {
-  const k = boxes.filter((box) => box.y + box.h / 2 < y).length;
-  const slotY =
-    k < boxes.length ? boxes[k].y - gap / 2 : boxes.length ? boxes[k - 1].y + boxes[k - 1].h + gap / 2 : emptyY;
-  return { k, y: slotY };
+  const { k, at } = slotAmong(
+    boxes.map((box) => ({ start: box.y, size: box.h })),
+    y,
+    gap,
+    emptyY,
+  );
+  return { k, y: at };
 }
+
+/**
+ * the place among `others`, spans along one axis in order, for a part centred
+ * at `centre`: before the `k`-th, with the gap between them at `at` (`empty`
+ * when there are none)
+ */
+export function slotAmong(
+  others: { start: number; size: number }[],
+  centre: number,
+  gap: number,
+  empty: number,
+): { k: number; at: number } {
+  const k = others.filter((other) => other.start + other.size / 2 < centre).length;
+  const last = others[others.length - 1];
+  const at = k < others.length ? others[k].start - gap / 2 : last ? last.start + last.size + gap / 2 : empty;
+  return { k, at };
+}
+
+/** the accent bar that marks where a dragged part drops */
+export function dropBar(box: Box, ctx: PanelCtx): string {
+  return `<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" rx="1.5" fill="${ctx.theme.accent}"/>`;
+}
+
+/** a dragged part drawn over the rest */
+export const inFlight = (drawn: string) => `<g opacity="0.92">${drawn}</g>`;
 
 /**
  * the lines of `block` indented to `pad`, and the body index to put them at:
@@ -164,11 +193,9 @@ export function cardInFlight(
   style: BoardCardStyle,
   ctx: PanelCtx,
 ): string {
-  const bar = slot
-    ? `<rect x="${f(slot.x)}" y="${f(slot.y - 1.5)}" width="${f(slot.w)}" height="3" rx="1.5" fill="${ctx.theme.accent}"/>`
-    : '';
+  const bar = slot ? dropBar({ ...slot, y: slot.y - 1.5, h: 3 }, ctx) : '';
   const moved = { ...from, x: from.x + offset.x, y: from.y + offset.y };
-  return `${bar}<g opacity="0.92">${renderBoardCard(card, moved, style, ctx)}</g>`;
+  return bar + inFlight(renderBoardCard(card, moved, style, ctx));
 }
 
 interface BoardCardStyle {
@@ -226,27 +253,27 @@ export function boardHeading(text: string, x: number, y: number, size: number, c
 }
 
 /**
- * the card's left edge as a strip that follows its rounded corners, so the
- * color sits in the outline instead of on top of it: it covers the stroke too
+ * the left side of a 1px outline drawn thick, as CSS draws a wide
+ * `border-left` on a rounded box: the strip covers the outline's corners and
+ * tapers into the top and bottom edges, so color and outline read as one line
  */
 export function accentEdge(box: Box, radius: number, width = 4): string {
-  const x = box.x - 0.5;
-  const top = box.y - 0.5;
-  const bottom = box.y + box.h + 0.5;
-  const corner = radius + 0.5;
-  const arc = `A${f(corner)},${f(corner)} 0 0 0`;
-  if (width >= corner) {
-    return `M${f(x + width)},${f(top)} H${f(x + corner)} ${arc} ${f(x)},${f(top + corner)} V${f(bottom - corner)} ${arc} ${f(x + corner)},${f(bottom)} H${f(x + width)}Z`;
+  const outerX = box.x - 0.5;
+  const outerTop = box.y - 0.5;
+  const outerBottom = box.y + box.h + 0.5;
+  const outerRadius = radius + 0.5;
+  const innerX = box.x + width - 0.5;
+  const innerTop = box.y + 0.5;
+  const innerBottom = box.y + box.h - 0.5;
+  const cornerEnd = box.x + radius;
+  const outer = `A${f(outerRadius)},${f(outerRadius)} 0 0 0`;
+  const start = `M${f(Math.max(cornerEnd, innerX))},${f(outerTop)} H${f(cornerEnd)} ${outer} ${f(outerX)},${f(outerTop + outerRadius)} V${f(outerBottom - outerRadius)} ${outer} ${f(cornerEnd)},${f(outerBottom)}`;
+  if (innerX >= cornerEnd) {
+    return `${start} H${f(innerX)} Z`;
   }
-  // where the strip's inner side meets the corner's arc
-  const rise = corner - Math.sqrt(corner * corner - (corner - width) * (corner - width));
-  return [
-    `M${f(x + width)},${f(top + rise)}`,
-    `${arc} ${f(x)},${f(top + corner)}`,
-    `V${f(bottom - corner)}`,
-    `${arc} ${f(x + width)},${f(bottom - rise)}`,
-    `V${f(top + rise)}Z`,
-  ].join(' ');
+  // the inside of the corner: an ellipse from the strip's width to the outline's
+  const inner = `A${f(cornerEnd - innerX)},${f(radius - 0.5)} 0 0 1`;
+  return `${start} V${f(innerBottom)} ${inner} ${f(innerX)},${f(box.y + box.h - radius)} V${f(box.y + radius)} ${inner} ${f(cornerEnd)},${f(innerTop)} Z`;
 }
 
 export function renderBoardCard(card: Card, box: Box, style: BoardCardStyle, ctx: PanelCtx): string {

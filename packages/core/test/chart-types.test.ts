@@ -367,3 +367,10 @@ test('chart types: pyramid stacks levels from the apex', () => {
   assert.ok(Number(drag(src, 'i2', { x: 20, y: 0 })![1].split(': ')[1]) > 20);
   assert.equal(drag(src, 'i2', { x: -1000, y: 0 })![1], 'Strategy: 0');
 });
+
+test('chart types: a bubble with a negative size draws under the smaller ones, as its size reads', () => {
+  const svg = render('chart c {\n  type: scatter\n  small: 1, 1, 1\n  big: 2, 2, -100\n}\n').svg;
+  const radii = [...svg.matchAll(/<circle [^>]*r="([\d.]+)"/g)].map((match) => Number(match[1]));
+  assert.equal(radii.length, 2);
+  assert.ok(radii[0] > radii[1], `the big bubble first, got radii ${radii}`);
+});

@@ -8,7 +8,7 @@
  * cardinality. Every other statement is skipped.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { edgeLabel, q, toId } from './mermaid/util.ts';
+import { edgeLabel, q, settingValue, toId } from './mermaid/util.ts';
 
 interface Token {
   /** id: bare word, qid: quoted identifier, str: string literal, num, p: punctuation */
@@ -573,7 +573,10 @@ export function fromSql(text: string, opts: { title?: string; direction?: string
     }
   }
 
-  const head = [opts.title ? `title: ${opts.title}` : '', `direction: ${opts.direction ?? 'right'}`].filter(Boolean);
+  const head = [
+    opts.title ? `title: ${settingValue(opts.title)}` : '',
+    `direction: ${opts.direction ?? 'right'}`,
+  ].filter(Boolean);
   const cards = tables.flatMap((table) => cardLines(table, ids.get(table.name.key)!));
   const out = [...head, '', ...cards];
   if (edges.length) {

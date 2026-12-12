@@ -17,8 +17,8 @@
  * `l`/`h` the same with a vertical edge, `x` unknown (hatched), `z` high
  * impedance, `=` and `2`-`9` a bus segment, `.` the previous state again and
  * `|` the same with a break drawn over it. `| a, b` after the wave labels
- * the bus segments in order. `---` leaves a gap between lanes, `marker N
- * "label"` a dashed line at step N.
+ * the bus segments in order. `---` leaves a gap between lanes, `marker N:
+ * label` a dashed line at step N.
  *
  * Draggable parts (`layout { spi size by 80 40 }`): `size DX DY` widens the
  * steps and spaces the lanes. Dragging a marker sideways rewrites its step,

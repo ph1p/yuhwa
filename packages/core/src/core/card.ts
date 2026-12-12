@@ -116,7 +116,7 @@ export function measureBody(
 ): BodyMetrics {
   const { weight } = opts;
   const lineHeight = fontSize * (opts.lineHeight ?? 1.75);
-  const ctx: RowCtx = { fs: fontSize, lh: lineHeight, mono, measure: measure, theme };
+  const ctx: RowCtx = { fs: fontSize, lh: lineHeight, mono, measure, theme };
   const ys: number[] = [];
   const hs: number[] = [];
   let width = 0;
@@ -214,8 +214,8 @@ export function cardBlock(card: CardInput, theme: Theme, measure: Measure): Card
     richW(text, fontSize, fontWeight, theme.mono, measure, card.caps, letterSpacing);
 
   let headW = 0;
-  label.forEach((line, i) => {
-    headW = Math.max(headW, spaced(line, labelSize, weight) + (i === 0 && card.icon ? iconSize + 8 : 0));
+  label.forEach((line, lineIndex) => {
+    headW = Math.max(headW, spaced(line, labelSize, weight) + (lineIndex === 0 && card.icon ? iconSize + 8 : 0));
   });
   const subW = (text: string) => richW(text, subSize, 400, theme.mono, measure);
   for (const line of sub) {
@@ -309,11 +309,11 @@ export function renderCard(
       labelX += card.iconSize + 8;
     }
     const spacing = card.letterSpacing ? ` letter-spacing="${f(card.letterSpacing)}"` : '';
-    card.label.forEach((line, i) =>
+    card.label.forEach((line, lineIndex) =>
       out.push(
         textEl(
-          i ? left : labelX,
-          first + i * card.labelLh,
+          lineIndex ? left : labelX,
+          first + lineIndex * card.labelLh,
           card.labelSize,
           card.caps ? col.sub : col.text,
           richText(line, card.caps ? subInk(col) : col, theme, card.caps),
@@ -369,9 +369,9 @@ function renderBody(
   const out: string[] = [];
   const fontSize = body.fs;
   const ctx: RowPaint = { fs: fontSize, lh: body.lh, mono: body.mono, measure: () => 0, theme, col };
-  body.rows.forEach((row, i) => {
-    const rowY = top + body.ys[i];
-    const rowHeight = body.hs[i];
+  body.rows.forEach((row, rowIndex) => {
+    const rowY = top + body.ys[rowIndex];
+    const rowHeight = body.hs[rowIndex];
     if (row.kind === 'text') {
       const textRow = row as Extract<Row, { kind: 'text'; left: Seg[] }>;
       const cy = rowY + rowHeight / 2;

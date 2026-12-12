@@ -130,7 +130,10 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
         ...(name ? { name } : {}),
         line: i + 1,
         end: j + 1,
-        source: lines.slice(i + 1, j).join('\n'),
+        source: lines
+          .slice(i + 1, j)
+          .map((sourceLine) => sourceLine.replace(/\r$/, ''))
+          .join('\n'),
       });
     }
     i = j;
@@ -188,7 +191,12 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
 
 const inDir = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') + '/' + file : file);
 
-export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
+const usesCrlf = (md: string) => md.includes('\r\n');
+const toLf = (md: string) => md.replace(/\r\n/g, '\n');
+
+export function processMarkdown(rawMd: string, opts: MdOptions = {}): MdResult {
+  const crlf = usesCrlf(rawMd);
+  const md = toLf(rawMd);
   const { outDir = 'diagrams', baseName, darkTheme, keepFences, view, ...diagramOpts } = opts;
   const blocks = findBlocks(md, baseName, outDir);
   const lines = md.split('\n');
@@ -227,16 +235,20 @@ export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
     lines.splice(block.start, end - block.start + 1, ...replacement);
   }
   files.reverse();
-  return { markdown: lines.join('\n'), files, blocks, diagnostics };
+  const markdown = lines.join('\n');
+  return { markdown: crlf ? markdown.replace(/\n/g, '\r\n') : markdown, files, blocks, diagnostics };
 }
 
 /** Replace the source of block `index` in a markdown document. */
-export function replaceBlockSource(md: string, index: number, source: string): string {
+export function replaceBlockSource(rawMd: string, index: number, source: string): string {
+  const crlf = usesCrlf(rawMd);
+  const md = toLf(rawMd);
   const block = findBlocks(md)[index];
   if (!block) {
     throw new Error(`No yuhwa block #${index}`);
   }
   const lines = md.split('\n');
-  lines.splice(block.start + 1, block.end - block.start - 1, ...source.split('\n'));
-  return lines.join('\n');
+  lines.splice(block.start + 1, block.end - block.start - 1, ...toLf(source).split('\n'));
+  const markdown = lines.join('\n');
+  return crlf ? markdown.replace(/\n/g, '\r\n') : markdown;
 }

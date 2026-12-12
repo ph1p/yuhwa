@@ -4,7 +4,7 @@
  * agentflow). It keeps declaration order, nests groups and writes the edges
  * and an optional `layout { }` block after them.
  */
-import { type Ctx, type Line, classDefLines, cleanLabel, edgeLabel, q, styleOf, toId } from './util.ts';
+import { type Ctx, type Line, classDefLines, cleanLabel, edgeLabel, q, styleOf, toId, uniqueId } from './util.ts';
 
 export interface GNode {
   id: string;
@@ -45,16 +45,7 @@ export class Graph {
 
   /** the yuhwa id for a Mermaid name; the same name always gives the same id */
   id(raw: string): string {
-    let id = this.ids.get(raw);
-    if (id === undefined) {
-      id = toId(raw);
-      const taken = new Set(this.ids.values());
-      for (let suffix = 2; taken.has(id); suffix++) {
-        id = `${toId(raw)}_${suffix}`;
-      }
-      this.ids.set(raw, id);
-    }
-    return id;
+    return uniqueId(raw, this.ids);
   }
 
   /** the node for a Mermaid name, created on first use */

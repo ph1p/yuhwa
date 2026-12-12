@@ -56,14 +56,13 @@ interface Row {
 }
 
 export function entryParts(nodes: TreeEntry[]): string[] {
+  const names = nodes.map((entry) => bare(entry.text));
   const counts = new Map<string, number>();
-  for (const entry of nodes) {
-    counts.set(bare(entry.text), (counts.get(bare(entry.text)) ?? 0) + 1);
+  for (const name of names) {
+    counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  return nodes.map((entry, i) =>
-    /^[\w.-]+$/.test(bare(entry.text)) && counts.get(bare(entry.text)) === 1 && !/^n\d+$/.test(bare(entry.text))
-      ? bare(entry.text)
-      : `n${i + 1}`,
+  return names.map((name, index) =>
+    /^[\w.-]+$/.test(name) && counts.get(name) === 1 && !/^n\d+$/.test(name) ? name : `n${index + 1}`,
   );
 }
 
@@ -119,7 +118,7 @@ const geometry = perPass(function geometry(roots: TreeEntry[], ctx: PanelCtx) {
   const indent = num(props.indent) ?? anchor + fs * 0.75;
   const all = walk(roots);
   const parts = entryParts(all);
-  const partOf = new Map(all.map((entry, i) => [entry, parts[i]]));
+  const partOf = new Map(all.map((entry, index) => [entry, parts[index]]));
   const memo = new Map<TreeEntry, Set<Status>>();
   const sizes = new Map<TreeEntry, number>();
   const descendants = (entry: TreeEntry): number => {

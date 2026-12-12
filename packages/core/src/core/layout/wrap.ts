@@ -43,9 +43,7 @@ export function wrapRows(
     }
   }
   for (const [first, last] of span.values()) {
-    for (let r = first; r < last; r++) {
-      joined[r] = true;
-    }
+    joined.fill(true, first, last);
   }
   const byRank: Box[][] = Array.from({ length: maxRank + 1 }, () => []);
   for (const node of nodes.values()) {
@@ -115,10 +113,11 @@ export function wrapRows(
     node.y += offset.y;
   }
   // the room between ranks, after the shift: where edges between rows turn
-  const rankBox = byRank.map((_, rankIndex) => {
-    const rankNodes = [...nodes.values()].filter((node) => rank.get(node.id) === rankIndex);
-    return rankNodes.length ? extentOf(rankNodes) : undefined;
-  });
+  const shiftedByRank: Box[][] = byRank.map(() => []);
+  for (const node of nodes.values()) {
+    shiftedByRank[rank.get(node.id)!].push(node);
+  }
+  const rankBox = shiftedByRank.map((rankNodes) => (rankNodes.length ? extentOf(rankNodes) : undefined));
   const forward = options.dir === 'left' ? -1 : 1;
   /** the x of the channel after (side 1) or before (side -1) rank `rankIndex`, in flow order */
   const channel = (rankIndex: number, side: number) => {

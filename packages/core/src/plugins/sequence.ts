@@ -146,16 +146,16 @@ function renderSeq(seq: Seq, box: Box, ctx: PanelCtx): string {
   if (!seq.parts.length) {
     return '';
   }
-  const T = ctx.theme;
+  const theme = ctx.theme;
   const geo = geometry(seq, ctx);
   const { fs, boxH, xs } = geo;
   const lifelineX = (i: number) => box.x + xs[i];
   // messages carry their own text, so they take the label ink, not the
   // lighter graph-edge grey, unless `edge-color` set one
-  const edgeStroke = T.edge.ink;
-  const inkBase = nodeInk(T);
+  const edgeStroke = theme.edge.ink;
+  const inkBase = nodeInk(theme);
   const panelProps = ctx.props;
-  const lifeStroke = resolveColor(panelProps.lifeline, T, T.dark ? 600 : 300) ?? T.node.stroke;
+  const lifeStroke = resolveColor(panelProps.lifeline, theme, theme.dark ? 600 : 300) ?? theme.node.stroke;
   const lifeDash = dashArray(lineStyle(panelProps, 'lifeline-style') ?? 'dashed', 1);
   const out: string[] = [];
   const top = box.y;
@@ -169,12 +169,12 @@ function renderSeq(seq: Seq, box: Box, ctx: PanelCtx): string {
   const participantBoxes = (y: number) =>
     seq.parts
       .map((part, i) => {
-        const tone = part.tone ? T.tone(part.tone) : undefined;
+        const tone = part.tone ? theme.tone(part.tone) : undefined;
         const width = geo.widths[i];
-        const rx = part.actor ? boxH / 2 : Math.min(10, T.radius + 2);
+        const rx = part.actor ? boxH / 2 : Math.min(10, theme.radius + 2);
         return (
-          `<rect x="${f(lifelineX(i) - width / 2)}" y="${f(y)}" width="${f(width)}" height="${f(boxH)}" rx="${f(rx)}" fill="${tone?.fill ?? T.node.fill}" stroke="${tone?.stroke ?? T.node.stroke}" stroke-width="${f(T.strokeWidth)}"/>` +
-          `<text x="${f(lifelineX(i))}" y="${f(y + boxH / 2)}" dominant-baseline="central" text-anchor="middle" font-size="${f(ctx.fs)}" font-weight="600" fill="${tone?.text ?? T.node.text}">${esc(part.label)}</text>`
+          `<rect x="${f(lifelineX(i) - width / 2)}" y="${f(y)}" width="${f(width)}" height="${f(boxH)}" rx="${f(rx)}" fill="${tone?.fill ?? theme.node.fill}" stroke="${tone?.stroke ?? theme.node.stroke}" stroke-width="${f(theme.strokeWidth)}"/>` +
+          `<text x="${f(lifelineX(i))}" y="${f(y + boxH / 2)}" dominant-baseline="central" text-anchor="middle" font-size="${f(ctx.fs)}" font-weight="600" fill="${tone?.text ?? theme.node.text}">${esc(part.label)}</text>`
         );
       })
       .join('');
@@ -190,12 +190,12 @@ function renderSeq(seq: Seq, box: Box, ctx: PanelCtx): string {
       const style = lineStyle(msgProps, 'style') ?? (step.line === 'thick' ? 'solid' : step.line);
       const strokeWidth = num(
         msgProps['stroke-width'],
-        step.line === 'thick' || bool(msgProps.thick, false) ? T.edgeWidth * 2 : T.edgeWidth,
+        step.line === 'thick' || bool(msgProps.thick, false) ? theme.edgeWidth * 2 : theme.edgeWidth,
       );
       const dash = dashArray(style, strokeWidth);
       const head = msgProps.head ?? (step.line === 'dashed' ? 'open' : 'arrow');
       const label = parseInline(geo.num(step) + step.text);
-      const stroke = inkColor(step.tone, T, edgeStroke);
+      const stroke = inkColor(step.tone, theme, edgeStroke);
       const ink = step.tone ? { ...inkBase, text: stroke } : inkBase;
       if (fromIdx === toIdx) {
         const x = lifelineX(fromIdx);
@@ -207,7 +207,7 @@ function renderSeq(seq: Seq, box: Box, ctx: PanelCtx): string {
         );
         out.push(renderHead({ x: x + 1, y: y1 }, Math.PI, head, stroke, strokeWidth, 5 + strokeWidth * 1.4));
         out.push(
-          `<text x="${f(x + 34)}" y="${f((y0 + y1) / 2)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, T)}</text>`,
+          `<text x="${f(x + 34)}" y="${f((y0 + y1) / 2)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, theme)}</text>`,
         );
       } else {
         const dir = Math.sign(toIdx - fromIdx);
@@ -227,7 +227,7 @@ function renderSeq(seq: Seq, box: Box, ctx: PanelCtx): string {
         );
         if (step.text || geo.num(step)) {
           out.push(
-            `<text x="${f((lifelineX(fromIdx) + lifelineX(toIdx)) / 2)}" y="${f(lineY - fs * 0.85)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, T)}</text>`,
+            `<text x="${f((lifelineX(fromIdx) + lifelineX(toIdx)) / 2)}" y="${f(lineY - fs * 0.85)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" xml:space="preserve">${tspans(label, ink, theme)}</text>`,
           );
         }
       }
@@ -236,28 +236,28 @@ function renderSeq(seq: Seq, box: Box, ctx: PanelCtx): string {
       const noteWidth = geo.textW(step.text) + 24;
       const x0 = box.x + geo.noteX(step);
       const x1 = over.length > 1 ? Math.max(lifelineX(over[over.length - 1]) + 20, x0 + noteWidth) : x0 + noteWidth;
-      const tone = (step.tone && T.tone(step.tone)) || T.tone('amber')!;
+      const tone = (step.tone && theme.tone(step.tone)) || theme.tone('amber')!;
       const noteHeight = fs * 1.9;
       const noteY = y + (rowHeight - noteHeight) / 2;
       out.push(
         `<rect x="${f(x0)}" y="${f(noteY)}" width="${f(x1 - x0)}" height="${f(noteHeight)}" rx="4" fill="${tone.fill}" stroke="${tone.stroke}" stroke-width="1"/>`,
       );
       out.push(
-        `<text x="${f((x0 + x1) / 2)}" y="${f(noteY + noteHeight / 2)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(step.text), { text: tone.text, sub: tone.text, stroke: tone.stroke }, T)}</text>`,
+        `<text x="${f((x0 + x1) / 2)}" y="${f(noteY + noteHeight / 2)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(step.text), { text: tone.text, sub: tone.text, stroke: tone.stroke }, theme)}</text>`,
       );
     } else {
       const cy = y + rowHeight / 2;
       const pillWidth = step.text ? geo.textW(step.text) + 20 : 0;
       const cx = box.x + box.w / 2;
       out.push(
-        `<path d="M${f(box.x)},${f(cy)}H${f(box.x + box.w)}" stroke="${T.group.stroke}" stroke-width="1" stroke-dasharray="4 4"/>`,
+        `<path d="M${f(box.x)},${f(cy)}H${f(box.x + box.w)}" stroke="${theme.group.stroke}" stroke-width="1" stroke-dasharray="4 4"/>`,
       );
       if (pillWidth) {
         out.push(
-          `<rect x="${f(cx - pillWidth / 2)}" y="${f(cy - fs * 0.85)}" width="${f(pillWidth)}" height="${f(fs * 1.7)}" rx="${f(fs * 0.85)}" fill="${paper(T)}" stroke="${T.group.stroke}" stroke-width="1"/>`,
+          `<rect x="${f(cx - pillWidth / 2)}" y="${f(cy - fs * 0.85)}" width="${f(pillWidth)}" height="${f(fs * 1.7)}" rx="${f(fs * 0.85)}" fill="${paper(theme)}" stroke="${theme.group.stroke}" stroke-width="1"/>`,
         );
         out.push(
-          `<text x="${f(cx)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.92)}" font-weight="600" fill="${T.node.sub}">${esc(step.text)}</text>`,
+          `<text x="${f(cx)}" y="${f(cy)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.92)}" font-weight="600" fill="${theme.node.sub}">${esc(step.text)}</text>`,
         );
       }
     }

@@ -34,6 +34,12 @@ export const q = (text: string): string => JSON.stringify(text);
  */
 export const quoteIf = (text: string, special: RegExp): string => (special.test(text) ? quote(text) : text);
 
+/**
+ * A setting value (`key: value`), quoted only when it would not read back bare:
+ * quotes, braces, line breaks, edge spaces or ` //`, which starts a comment.
+ */
+export const settingValue = (value: string): string => quoteIf(value, /[\n\r"'{}]|\s\/\/|^\s|\s$/);
+
 /** a prop value, quoted unless it is one plain word */
 export const pv = (value: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(value) ? value : q(value));
 
@@ -73,6 +79,24 @@ export function toId(raw: string, reserved: Set<string> = RESERVED): string {
   }
   if (reserved.has(id)) {
     id += '_';
+  }
+  return id;
+}
+
+/**
+ * The yuhwa id for a Mermaid name, remembered in `ids`. Names that sanitize to
+ * the same id (`a.b`, `a_b`) get `_2`, `_3`, ... so they stay separate nodes.
+ */
+export function uniqueId(raw: string, ids: Map<string, string>): string {
+  let id = ids.get(raw);
+  if (id === undefined) {
+    const base = toId(raw);
+    const taken = new Set(ids.values());
+    id = base;
+    for (let suffix = 2; taken.has(id); suffix++) {
+      id = `${base}_${suffix}`;
+    }
+    ids.set(raw, id);
   }
   return id;
 }

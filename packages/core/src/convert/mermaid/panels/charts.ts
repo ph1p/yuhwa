@@ -1,6 +1,6 @@
 /** Mermaid pie, xychart and quadrantChart to yuhwa chart and quadrant panels. */
-import { type Converter, type Ctx, type Line, oneLine, panel, panelId, quoteIf, splitList, titleOf } from '../util.ts';
-import { attrs, chartLabel, readStatements, type TitleState } from './common.ts';
+import { type Converter, type Ctx, type Line, oneLine, panel, panelId, splitList, titleOf } from '../util.ts';
+import { attrs, axisLabel, chartLabel, readStatements, type TitleState } from './common.ts';
 
 const PIE_SLICE_RE = /^("[^"]*"|'[^']*'|[^:]+?)\s*:\s*(-?\d+(?:\.\d+)?)\s*$/;
 
@@ -34,8 +34,6 @@ interface Series {
   line: number;
 }
 
-const axisLabel = (label: string) => quoteIf(label, /[,[\]:"]/);
-
 /**
  * Series of one type become one multi-series chart under an `axes:` line;
  * a mix of bars and lines becomes one chart per series, since a yuhwa
@@ -47,19 +45,19 @@ function seriesCharts(series: Series[], categories: string[], horizontal: boolea
     return panel('chart', base, title, ['type: column'], []);
   }
   const typeOf = (entry: Series) => (entry.type === 'line' ? 'line' : horizontal ? 'bar' : 'column');
-  const category = (i: number) => categories[i] ?? String(i + 1);
+  const category = (index: number) => categories[index] ?? String(index + 1);
   if (series.length > 1 && series.every((entry) => entry.type === series[0].type)) {
     const count = Math.max(...series.map((entry) => entry.values.length));
-    const body = [`axes: ${Array.from({ length: count }, (_, i) => axisLabel(category(i))).join(', ')}`];
+    const body = [`axes: ${Array.from({ length: count }, (_, column) => axisLabel(category(column))).join(', ')}`];
     series.forEach((entry, index) => {
-      const values = Array.from({ length: count }, (_, i) => entry.values[i] ?? '0');
+      const values = Array.from({ length: count }, (_, column) => entry.values[column] ?? '0');
       body.push(`${chartLabel(entry.name || `Series ${index + 1}`)}: ${values.join(', ')}`);
     });
     return panel('chart', base, title, [`type: ${typeOf(series[0])}`], body);
   }
   const out: string[] = [];
   series.forEach((entry, index) => {
-    const body = entry.values.map((value, i) => `${chartLabel(category(i))}: ${value}`);
+    const body = entry.values.map((value, column) => `${chartLabel(category(column))}: ${value}`);
     if (index) {
       out.push('');
     }

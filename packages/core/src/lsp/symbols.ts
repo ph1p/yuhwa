@@ -136,13 +136,13 @@ export function folding(analysis: Analysis): FoldingRange[] {
     .map(([start, end]) => ({ startLine: start, endLine: end - 1, kind: 'region' }));
   // runs of comment lines
   let run = -1;
-  for (let i = 0; i <= analysis.lines.length; i++) {
-    const comment = i < analysis.lines.length && !analysis.opaque[i] && /^\s*\/\//.test(analysis.lines[i]);
+  for (let line = 0; line <= analysis.lines.length; line++) {
+    const comment = line < analysis.lines.length && !analysis.opaque[line] && /^\s*\/\//.test(analysis.lines[line]);
     if (comment && run < 0) {
-      run = i;
+      run = line;
     } else if (!comment && run >= 0) {
-      if (i - 1 > run) {
-        out.push({ startLine: run, endLine: i - 1, kind: 'comment' });
+      if (line - 1 > run) {
+        out.push({ startLine: run, endLine: line - 1, kind: 'comment' });
       }
       run = -1;
     }

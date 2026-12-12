@@ -123,3 +123,23 @@ test('findBlocks skips no-render fences and fences inside other code blocks', ()
     [['checkout', 'c']],
   );
 });
+
+test('a CRLF page keeps only CRLF endings after processMarkdown', () => {
+  const result = plain(MD.replace(/\n/g, '\r\n'));
+  assert.doesNotMatch(result.markdown, /(?<!\r)\n/);
+  assert.match(result.markdown, /<!--yuhwa checkout\r\na -> b\r\n-->\r\n!\[checkout\]/);
+  assert.equal(result.files.length, 1);
+  assert.equal(result.blocks[0].source, 'a -> b');
+  assert.equal(result.diagnostics.length, 0);
+});
+
+test('replaceBlockSource keeps CRLF endings', () => {
+  const next = replaceBlockSource(MD.replace(/\n/g, '\r\n'), 0, 'a -> c\nc -> d');
+  assert.equal(next, '# Doc\r\n\r\n```yuhwa checkout\r\na -> c\r\nc -> d\r\n```\r\n\r\ntext\r\n');
+});
+
+test('replaceBlockSource replaces a fence indented inside a list item', () => {
+  const md = '- item\n\n   ```yuhwa x\n   a -> b\n   ```\n';
+  assert.equal(findBlocks(md).length, 1);
+  assert.equal(replaceBlockSource(md, 0, '   a -> c'), '- item\n\n   ```yuhwa x\n   a -> c\n   ```\n');
+});

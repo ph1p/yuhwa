@@ -62,10 +62,12 @@ function swatch(item: Item, x: number, y: number, theme: Theme, diagram: Diagram
   const { sw, sh } = metrics(theme);
   if (item.kind === 'arrow') {
     const color = theme.edge.stroke;
-    const width = item.key.startsWith('=') ? theme.edgeWidth * 2 : theme.edgeWidth;
-    const dash = item.key.startsWith('-->')
+    // a start head (`<-->`, `<=>`) does not change the line style
+    const line = item.key.replace(/^</, '');
+    const width = line.startsWith('=') ? theme.edgeWidth * 2 : theme.edgeWidth;
+    const dash = line.startsWith('-->')
       ? ` stroke-dasharray="${f(width * 3)} ${f(width * 2.5)}"`
-      : item.key.startsWith('..')
+      : line.startsWith('..')
         ? ` stroke-dasharray="${f(width)} ${f(width * 2)}"`
         : '';
     const head = item.key.endsWith('>');
@@ -100,13 +102,13 @@ function swatch(item: Item, x: number, y: number, theme: Theme, diagram: Diagram
 function rows(itemWidths: number[], max: number, space: number) {
   const out: number[][] = [[]];
   let rowWidth = 0;
-  itemWidths.forEach((itemWidth, i) => {
+  itemWidths.forEach((itemWidth, index) => {
     const row = out[out.length - 1];
     if (row.length && rowWidth + space + itemWidth > max) {
-      out.push([i]);
+      out.push([index]);
       rowWidth = itemWidth;
     } else {
-      row.push(i);
+      row.push(index);
       rowWidth += (row.length > 1 ? space : 0) + itemWidth;
     }
   });
@@ -140,15 +142,15 @@ const legendDec: Decoration = {
     rows(itemWidths, Math.min(MAX_W, area.w - pad * 2), space).forEach((row, rowIndex) => {
       let x = area.x + pad;
       const y = area.y + fs * 1.4 + rowIndex * fs * 1.9;
-      for (const i of row) {
-        const item = list[i];
+      for (const index of row) {
+        const item = list[index];
         out.push(swatch(item, x, y, theme, diagram));
         if (item.label) {
           out.push(
             `<text x="${f(x + sw + gap)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fs)}" xml:space="preserve">${tspans(parseInline(item.label), ink, theme, true)}</text>`,
           );
         }
-        x += itemWidths[i] + space;
+        x += itemWidths[index] + space;
       }
     });
     return `<g class="legend">${out.join('')}</g>`;

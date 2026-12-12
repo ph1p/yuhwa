@@ -17,9 +17,10 @@ import {
   oneLine,
   q,
   readLines,
+  settingValue,
   styleOf,
   titleOf,
-  toId,
+  uniqueId,
 } from './util.ts';
 import { table } from '../../core/guard.ts';
 
@@ -56,6 +57,8 @@ interface DiagramState {
   /** index of the line being read; block readers advance it past their body */
   index: number;
   cards: Map<string, Card>;
+  /** Mermaid name to yuhwa id, so names that sanitize alike stay apart */
+  ids: Map<string, string>;
   root: Scope;
   rels: Rel[];
   direction: string;
@@ -77,6 +80,7 @@ function newState(lines: Line[], ctx: Ctx): DiagramState {
     lines,
     index: 0,
     cards: new Map(),
+    ids: new Map(),
     root: { id: '', label: '', items: [] },
     rels: [],
     direction: 'down',
@@ -181,7 +185,9 @@ function emit(state: DiagramState, classDefs: string[], scopes: Scope[]) {
     out.push('');
   }
   out.push(...state.rels.map(relLine));
-  const head = [state.title ? `title: ${state.title}` : '', `direction: ${state.direction}`].filter(Boolean);
+  const head = [state.title ? `title: ${settingValue(state.title)}` : '', `direction: ${state.direction}`].filter(
+    Boolean,
+  );
   return [...head, ...(classDefs.length ? ['', ...classDefs] : []), '', ...out];
 }
 
@@ -226,7 +232,7 @@ interface ClassState extends DiagramState {
 
 /** the card for a class name, created in the current namespace on first use */
 function classCard(state: ClassState, raw: string) {
-  const id = toId(bare(raw));
+  const id = uniqueId(bare(raw), state.ids);
   let card = state.cards.get(id);
   if (!card) {
     card = newCard(id);
@@ -263,7 +269,7 @@ function addNote(state: ClassState, label: string) {
 const readNamespace: Statement<ClassState> = (text, state) => {
   const match = text.match(NAMESPACE_RE);
   if (match) {
-    state.scope = { id: toId(match[1]), label: match[1], items: [] };
+    state.scope = { id: uniqueId(match[1], state.ids), label: match[1], items: [] };
     state.scopes.push(state.scope);
   }
   return !!match;
@@ -438,7 +444,7 @@ const ER_NAME = /^("[^"]*"|[\w-]+)$/;
 /** the card for an entity name, created on first use */
 function entity(state: DiagramState, raw: string) {
   const name = raw.replace(QUOTED_RE, '$1');
-  const id = toId(name);
+  const id = uniqueId(name, state.ids);
   let card = state.cards.get(id);
   if (!card) {
     card = newCard(id);

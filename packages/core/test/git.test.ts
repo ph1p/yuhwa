@@ -86,6 +86,22 @@ test('git: renaming an id or tag follows the refs to it', () => {
   assert.equal(ed({ op: 'set', id: 'c3', key: 'id', value: 'x9' }).id, 'x9');
 });
 
+test('git: renaming an id follows a merge that names it', () => {
+  const src = `git flow {
+  commit one [id: a1]
+  branch f
+  commit two
+  checkout main
+  commit three
+  merge a1
+}
+`;
+  clean(src);
+  const renamed = ed({ op: 'set', id: 'a1', key: 'id', value: 'b2' }, src);
+  assert.equal(renamed.source, src.replaceAll('a1', 'b2'));
+  clean(renamed.source);
+});
+
 test('git: moves, removes and adds commits', () => {
   const down = ed({ op: 'down', id: 'c3' });
   assert.equal(

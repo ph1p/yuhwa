@@ -239,7 +239,7 @@ function hasSeries(body: string[]) {
 function parsePlain(body: string[], type: PlainType, warn: Warn): PlainChart {
   const items: Item[] = [];
   let run = 0;
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
@@ -249,9 +249,9 @@ function parsePlain(body: string[], type: PlainType, warn: Warn): PlainChart {
     const total = match?.[3] === '=';
     const value = total ? run : match ? Number(match[3]) : NaN;
     if (total && !CHART_TYPES[type].totals) {
-      warn(i, `chart: "${line}" — "=" (the running total) only works in a waterfall chart`);
+      warn(lineIndex, `chart: "${line}" — "=" (the running total) only works in a waterfall chart`);
     } else if (match && !(Math.abs(value) <= MAX_VALUE)) {
-      warn(i, `chart: "${match[3].slice(0, 24)}…" is too large a number`);
+      warn(lineIndex, `chart: "${match[3].slice(0, 24)}…" is too large a number`);
     } else if (match) {
       if (!total) {
         run += value;
@@ -260,11 +260,11 @@ function parsePlain(body: string[], type: PlainType, warn: Warn): PlainChart {
         label: unquote(match[1]),
         tone: tail.color ?? parseProps(match[2]).color,
         value,
-        line: i,
+        line: lineIndex,
         ...(total ? { total } : {}),
       });
     } else {
-      warn(i, `chart: cannot read "${line}" (expected "label: number")`);
+      warn(lineIndex, `chart: cannot read "${line}" (expected "label: number")`);
     }
   });
   return { type, items };
@@ -276,7 +276,7 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
   const info = CHART_TYPES[type];
   const valueSpec = info.values;
   const example = valueSpec ? `${info.part}: ${[3, 4].slice(0, valueSpec.min).join(', ')}` : 'series: 1, 2, 3';
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
@@ -290,21 +290,24 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
     const match = core.match(SERIES_RE);
     const values = match ? match[3].split(',').map(Number) : [];
     if (!match) {
-      warn(i, `chart: cannot read "${line}" (expected "axes: a, b, c" or "${example}")`);
+      warn(lineIndex, `chart: cannot read "${line}" (expected "axes: a, b, c" or "${example}")`);
     } else if (values.some((value) => !(Math.abs(value) <= MAX_VALUE))) {
-      warn(i, `chart: "${line.slice(0, 24)}…" has too large a number`);
+      warn(lineIndex, `chart: "${line.slice(0, 24)}…" has too large a number`);
     } else if (valueSpec && values.length < valueSpec.min) {
-      warn(i, `chart: "${line}" needs ${valueSpec.keys.slice(0, valueSpec.min).join(' and ')} ("${example}")`);
+      warn(lineIndex, `chart: "${line}" needs ${valueSpec.keys.slice(0, valueSpec.min).join(' and ')} ("${example}")`);
     } else {
       if (valueSpec && values.length > valueSpec.keys.length) {
-        warn(i, `chart: "${line}" has ${values.length} values; a ${info.part} takes ${valueSpec.keys.join(', ')}`);
+        warn(
+          lineIndex,
+          `chart: "${line}" has ${values.length} values; a ${info.part} takes ${valueSpec.keys.join(', ')}`,
+        );
         values.length = valueSpec.keys.length;
       }
       items.push({
         label: unquote(match[1]),
         tone: tail.color ?? parseProps(match[2]).color,
         values,
-        line: i,
+        line: lineIndex,
       });
     }
   });
@@ -341,9 +344,9 @@ function parseSeries(body: string[], type: SeriesType, warn: Warn): SeriesChart 
     if (axes && item.values.length !== count) {
       warn(item.line, `chart: "${item.label}" has ${item.values.length} values for ${count} ${what}`);
     }
-    item.values = Array.from({ length: count }, (_, j) => item.values[j] ?? 0);
+    item.values = Array.from({ length: count }, (_, position) => item.values[position] ?? 0);
   }
-  return { type, items, axes: axes ?? Array.from({ length: count }, (_, j) => String(j + 1)) };
+  return { type, items, axes: axes ?? Array.from({ length: count }, (_, position) => String(position + 1)) };
 }
 
 /** radar layout: centre, radius, scale and the legend's place */
@@ -436,14 +439,14 @@ function renderPie(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: PieGeom
   const innerRadius = chart.type === 'donut' ? geometry.r * 0.6 : 0;
   const background = paper(theme);
   let angle = 0;
-  chart.items.forEach((item, i) => {
+  chart.items.forEach((item, index) => {
     const value = Math.max(0, item.value);
     if (!value || !geometry.total) {
       return;
     }
     const next = angle + (value / geometry.total) * Math.PI * 2;
     out.push(
-      `<path d="${arc(cx, cy, geometry.r, angle, next, innerRadius)}" fill="${colorOf(item, i, ctx, true)}" stroke="${background}" stroke-width="2" stroke-linejoin="round"/>`,
+      `<path d="${arc(cx, cy, geometry.r, angle, next, innerRadius)}" fill="${colorOf(item, index, ctx, true)}" stroke="${background}" stroke-width="2" stroke-linejoin="round"/>`,
     );
     angle = next;
   });
@@ -456,9 +459,9 @@ function renderPie(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: PieGeom
   const legendX = box.x + geometry.r * 2 + 28;
   const rowsHeight = chart.items.length * fs * 1.75;
   let y = box.y + (geometry.h - rowsHeight) / 2 + fs * 0.875;
-  chart.items.forEach((item, i) => {
+  chart.items.forEach((item, index) => {
     out.push(
-      `<rect x="${f(legendX)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(item, i, ctx, true)}"/>`,
+      `<rect x="${f(legendX)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(item, index, ctx, true)}"/>`,
     );
     out.push(label(legendX + fs * 1.6, y, item.label));
     out.push(
@@ -529,14 +532,14 @@ function renderBar(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: BarGeom
   const { fs } = geometry;
   const out: string[] = [];
   const barX = box.x + geometry.lw + 12;
-  chart.items.forEach((item, i) => {
-    const cy = box.y + i * geometry.pitch + fs * 0.7;
+  chart.items.forEach((item, index) => {
+    const cy = box.y + index * geometry.pitch + fs * 0.7;
     out.push(label(barX - 12, cy, item.label, 'end', theme.node.sub));
     out.push(
       `<rect x="${f(barX)}" y="${f(cy - fs * 0.55)}" width="${f(geometry.barMax)}" height="${f(fs * 1.1)}" rx="3" fill="${theme.group.fill}"/>`,
     );
     out.push(
-      `<rect x="${f(barX)}" y="${f(cy - fs * 0.55)}" width="${f(barLen(item.value, geometry))}" height="${f(fs * 1.1)}" rx="3" fill="${colorOf(item, i, ctx, false)}"/>`,
+      `<rect x="${f(barX)}" y="${f(cy - fs * 0.55)}" width="${f(barLen(item.value, geometry))}" height="${f(fs * 1.1)}" rx="3" fill="${colorOf(item, index, ctx, false)}"/>`,
     );
     out.push(
       label(
@@ -577,9 +580,9 @@ function columnGeometry(chart: PlainChart, ctx: PanelCtx, fs: number, size: Poin
   return { fs, unit, max: plainMax(chart), colW, plotH, w: colW * chart.items.length, h: plotH + fs * 3.2 };
 }
 
-/** where a column chart puts item `i` with value `value`, from the chart's top left corner */
-const columnAt = (geometry: ColumnGeometry, i: number, value: number): Point => ({
-  x: geometry.colW * (i + 0.5),
+/** where a column chart puts item `index` with value `value`, from the chart's top left corner */
+const columnAt = (geometry: ColumnGeometry, index: number, value: number): Point => ({
+  x: geometry.colW * (index + 0.5),
   y: geometry.fs * 1.6 + geometry.plotH * (1 - Math.max(0, value) / geometry.max),
 });
 
@@ -589,8 +592,8 @@ function renderColumns(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: Col
   const { fs, unit } = geometry;
   const out: string[] = [];
   const base = box.y + fs * 1.6 + geometry.plotH;
-  const at = (i: number, value: number) => {
-    const point = columnAt(geometry, i, value);
+  const at = (index: number, value: number) => {
+    const point = columnAt(geometry, index, value);
     return { x: box.x + point.x, y: box.y + point.y };
   };
   for (let quarter = 1; quarter <= 3; quarter++) {
@@ -599,15 +602,15 @@ function renderColumns(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: Col
   }
   if (chart.type === 'column') {
     const barWidth = Math.min(geometry.colW * 0.62, fs * 3.2);
-    chart.items.forEach((item, i) => {
-      const { x, y } = at(i, item.value);
+    chart.items.forEach((item, index) => {
+      const { x, y } = at(index, item.value);
       out.push(
-        `<rect x="${f(x - barWidth / 2)}" y="${f(y)}" width="${f(barWidth)}" height="${f(Math.max(2, base - y))}" rx="3" fill="${colorOf(item, i, ctx, false)}"/>`,
+        `<rect x="${f(x - barWidth / 2)}" y="${f(y)}" width="${f(barWidth)}" height="${f(Math.max(2, base - y))}" rx="3" fill="${colorOf(item, index, ctx, false)}"/>`,
       );
       out.push(label(x, y - fs * 0.8, formatNumber(item.value, { unit }), 'middle', theme.node.text, 600));
     });
   } else {
-    const points = chart.items.map((item, i) => at(i, item.value));
+    const points = chart.items.map((item, index) => at(index, item.value));
     const path = points.map((point) => `${f(point.x)},${f(point.y)}`).join('L');
     out.push(
       `<path d="M${f(points[0].x)},${f(base)}L${path}L${f(points.at(-1)!.x)},${f(base)}Z" fill="${theme.accent}" opacity="${chart.type === 'area' ? 0.3 : 0.12}"/>`,
@@ -616,16 +619,18 @@ function renderColumns(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: Col
       `<path d="M${path}" fill="none" stroke="${theme.accent}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`,
     );
     const background = paper(theme);
-    chart.items.forEach((item, i) => {
-      const { x, y } = points[i];
+    chart.items.forEach((item, index) => {
+      const { x, y } = points[index];
       out.push(
-        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.32)}" fill="${background}" stroke="${colorOf(item, i, ctx, false)}" stroke-width="2"/>`,
+        `<circle cx="${f(x)}" cy="${f(y)}" r="${f(fs * 0.32)}" fill="${background}" stroke="${colorOf(item, index, ctx, false)}" stroke-width="2"/>`,
       );
       out.push(label(x, y - fs * 0.95, formatNumber(item.value, { unit }), 'middle', theme.node.text, 600));
     });
   }
   out.push(`<path d="M${f(box.x)},${f(base)}H${f(box.x + box.w)}" stroke="${theme.node.stroke}" stroke-width="1"/>`);
-  chart.items.forEach((item, i) => out.push(label(at(i, 0).x, base + fs * 1.1, item.label, 'middle', theme.node.sub)));
+  chart.items.forEach((item, index) =>
+    out.push(label(at(index, 0).x, base + fs * 1.1, item.label, 'middle', theme.node.sub)),
+  );
   return out.join('');
 }
 
@@ -639,8 +644,8 @@ const columnGrips = (chart: PlainChart, geometry: ColumnGeometry): Grip[] =>
     moves: [{ j: 0, ax: 0, ay: -geometry.max / geometry.plotH, min: 0 }],
   }));
 
-/** the angle of radar spoke `j` of `count`, clockwise from the top */
-const spoke = (count: number, j: number) => -Math.PI / 2 + (Math.PI * 2 * j) / Math.max(1, count);
+/** the angle of radar spoke `axisIndex` of `count`, clockwise from the top */
+const spoke = (count: number, axisIndex: number) => -Math.PI / 2 + (Math.PI * 2 * axisIndex) / Math.max(1, count);
 
 type RadarGeometry = ReturnType<typeof radarGeometry>;
 
@@ -653,16 +658,16 @@ function radarGrips(chart: SeriesChart, geometry: RadarGeometry) {
   const count = chart.axes.length;
   const perPixel = (geometry.hi - geometry.lo) / geometry.r;
   return chart.items.flatMap((item, index) =>
-    item.values.map((value, j): Grip => {
-      const cos = Math.cos(spoke(count, j));
-      const sin = Math.sin(spoke(count, j));
+    item.values.map((value, axisIndex): Grip => {
+      const cos = Math.cos(spoke(count, axisIndex));
+      const sin = Math.sin(spoke(count, axisIndex));
       return {
-        part: gripId(index, j),
+        part: gripId(index, axisIndex),
         k: index,
         x: geometry.cx + reach(geometry, value) * cos,
         y: geometry.cy + reach(geometry, value) * sin,
         axis: 'xy',
-        moves: [{ j, ax: cos * perPixel, ay: sin * perPixel, min: geometry.lo }],
+        moves: [{ j: axisIndex, ax: cos * perPixel, ay: sin * perPixel, min: geometry.lo }],
       };
     }),
   );
@@ -676,15 +681,15 @@ function renderRadar(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Rada
   const cx = box.x + geometry.cx;
   const cy = box.y + geometry.cy;
   const out: string[] = [];
-  const angle = (j: number) => spoke(count, j);
-  const at = (j: number, distance: number): [number, number] => [
-    cx + distance * Math.cos(angle(j)),
-    cy + distance * Math.sin(angle(j)),
+  const angle = (axisIndex: number) => spoke(count, axisIndex);
+  const at = (axisIndex: number, distance: number): [number, number] => [
+    cx + distance * Math.cos(angle(axisIndex)),
+    cy + distance * Math.sin(angle(axisIndex)),
   ];
   const scale = (value: number) => reach(geometry, value);
   const ring = (distance: number) =>
     geometry.grid === 'polygon' && count >= 3
-      ? `<path d="M${axes.map((_, j) => at(j, distance).map(f).join(',')).join('L')}Z"`
+      ? `<path d="M${axes.map((_, axisIndex) => at(axisIndex, distance).map(f).join(',')).join('L')}Z"`
       : `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(distance)}"`;
   const background = paper(theme);
   // grid lines in the muted text color, faint, so they show on light and dark themes alike
@@ -696,18 +701,18 @@ function renderRadar(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Rada
     );
   }
   out.push(
-    `<path d="${axes.map((_, j) => `M${f(cx)},${f(cy)}L${at(j, radius).map(f).join(',')}`).join('')}" stroke="${grid}" stroke-width="1" stroke-opacity="0.3"/>`,
+    `<path d="${axes.map((_, axisIndex) => `M${f(cx)},${f(cy)}L${at(axisIndex, radius).map(f).join(',')}`).join('')}" stroke="${grid}" stroke-width="1" stroke-opacity="0.3"/>`,
   );
-  axes.forEach((axis, j) => {
-    const [x, y] = at(j, radius + fs * 0.7);
-    const cos = Math.cos(angle(j));
-    const sin = Math.sin(angle(j));
+  axes.forEach((axis, axisIndex) => {
+    const [x, y] = at(axisIndex, radius + fs * 0.7);
+    const cos = Math.cos(angle(axisIndex));
+    const sin = Math.sin(angle(axisIndex));
     const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end';
     out.push(label(x, y + sin * fs * 0.35, axis, anchor, theme.node.text, 600));
   });
-  chart.items.forEach((item, i) => {
-    const color = colorOf(item, i, ctx, true);
-    const points = item.values.map((value, j) => at(j, scale(value)));
+  chart.items.forEach((item, index) => {
+    const color = colorOf(item, index, ctx, true);
+    const points = item.values.map((value, axisIndex) => at(axisIndex, scale(value)));
     if (!points.length) {
       return;
     }

@@ -366,7 +366,7 @@ function guarded(plugin: YuhwaPlugin) {
     })),
     hooks: wrap(
       name,
-      (m) => m,
+      (hook) => hook,
       { transform: plugin.transform, afterLayout: plugin.afterLayout, postRender: plugin.postRender },
       FALLBACK.hook,
     ),

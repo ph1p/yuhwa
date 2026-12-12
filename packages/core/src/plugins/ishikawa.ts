@@ -52,9 +52,9 @@ interface Row {
   /** underline from `left` to `end`, relative to the bone's foot on the spine */
   left: number;
   end: number;
-  tw: number;
+  textW: number;
   /** where its text ends */
-  tx: number;
+  textX: number;
   /** x of the stem its children hang from, when it has any */
   stem?: number;
   /** distance of its last child, for the stem */
@@ -69,25 +69,25 @@ interface Bone {
   /** x of its foot on the spine */
   x: number;
   rows: Row[];
-  lw: number;
-  tw: number;
+  labelW: number;
+  textW: number;
 }
 
 const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
-  const { theme: T, measure } = ctx;
+  const { theme, measure } = ctx;
   const fs = ctx.fs * 0.9;
   const mono = ctx.props.colors === 'mono';
-  // room a drag added before a bone, along the spine toward the head
   const flip = ctx.props.direction === 'left';
   const nodes = walk(root);
-  const partOf = new Map(nodeParts(nodes).map((id, i) => [nodes[i], id]));
+  const partOf = new Map(nodeParts(nodes).map((id, index) => [nodes[index], id]));
+  // room a drag added before a bone, along the spine toward the head
   const room = (part: string) => Math.max(0, (flip ? -1 : 1) * (ctx.offsets[part]?.x ?? 0));
-  const cfs = fs;
   const lineHeight = (font: number) => font * 1.75;
-  const labelH = cfs * 1.9;
+  const labelH = fs * 1.9;
   const labelGap = fs * 0.7;
   const pad = fs * 0.35;
-  const width = (text: string, font: number, weight = 400) => segsW(parseInline(text), font, T.mono, measure, weight);
+  const width = (text: string, font: number, weight = 400) =>
+    segsW(parseInline(text), font, theme.mono, measure, weight);
 
   // rows of each bone, top to bottom, with their size
   const bones: Bone[] = root.children.map((category, index) => {
@@ -96,7 +96,17 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
     const add = (node: FNode, depth: number, inherited: string | undefined) => {
       const font = depth ? fs * 0.8 : fs * 0.88;
       const rowColor = node.tone ?? inherited;
-      rows.push({ node, depth, font, color: rowColor, dist: 0, left: 0, end: 0, tx: 0, tw: width(node.text, font) });
+      rows.push({
+        node,
+        depth,
+        font,
+        color: rowColor,
+        dist: 0,
+        left: 0,
+        end: 0,
+        textX: 0,
+        textW: width(node.text, font),
+      });
       for (const child of node.children) {
         add(child, depth + 1, rowColor);
       }
@@ -104,7 +114,7 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
     for (const child of category.children) {
       add(child, 0, color);
     }
-    const tw = width(category.text, cfs, 700);
+    const textW = width(category.text, fs, 700);
     return {
       node: category,
       part: partOf.get(category)!,
@@ -112,14 +122,14 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
       color,
       x: 0,
       rows,
-      lw: tw + cfs * 1.6,
-      tw,
+      labelW: textW + fs * 1.6,
+      textW,
     };
   });
 
   // every bone on a side reaches as far as the longest one there
   const need = (bone: Bone) => labelGap + bone.rows.reduce((sum, row) => sum + lineHeight(row.font), 0) + fs * 0.9;
-  const reach = { [-1]: fs * 3, [1]: fs * 3 } as Record<number, number>;
+  const reach: Record<number, number> = { [-1]: fs * 3, [1]: fs * 3 };
   for (const bone of bones) {
     reach[bone.side] = Math.max(reach[bone.side], need(bone));
   }
@@ -152,21 +162,21 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
         row.end = -row.dist * SLANT;
       }
       // text above a cause's line on a top bone sits where the bone has leaned further back
-      row.tx = row.end - pad - (!row.depth && bone.side < 0 ? row.font * 0.9 * SLANT : 0);
-      row.left = row.tx - row.tw - fs * 0.15;
+      row.textX = row.end - pad - (!row.depth && bone.side < 0 ? row.font * 0.9 * SLANT : 0);
+      row.left = row.textX - row.textW - fs * 0.15;
       parents[row.depth] = row;
     }
   }
 
   // feet along the spine: each bone clears the one before it on its side
   const gap = fs * 1.2;
-  const labelLeft = (bone: Bone) => -reach[bone.side] * SLANT - bone.lw / 2;
-  const labelRight = (bone: Bone) => -reach[bone.side] * SLANT + bone.lw / 2;
-  let x = 0;
+  const labelLeft = (bone: Bone) => -reach[bone.side] * SLANT - bone.labelW / 2;
+  const labelRight = (bone: Bone) => -reach[bone.side] * SLANT + bone.labelW / 2;
+  let lastX = 0;
   bones.forEach((bone, index) => {
     let at = index ? bones[index - 1].x + fs * 2.2 : 0;
-    for (let j = index - 1; j >= 0; j--) {
-      const previous = bones[j];
+    for (let earlier = index - 1; earlier >= 0; earlier--) {
+      const previous = bones[earlier];
       if (previous.side !== bone.side) {
         continue;
       }
@@ -178,7 +188,7 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
       break;
     }
     bone.x = at + room(bone.part);
-    x = bone.x;
+    lastX = bone.x;
   });
 
   // the head, its text wrapped to a few words a line
@@ -196,7 +206,7 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
   const headW = Math.max(...lines.map((line) => width(line, headFont, 700))) + headFont * 2;
   const headH = lines.length * headFont * 1.3 + headFont * 1.3;
   const lastRight = bones.length ? Math.max(...bones.map((bone) => bone.x + Math.max(0, labelRight(bone)))) : fs * 6;
-  const headX = Math.max(x, lastRight) + fs * 1.6;
+  const headX = Math.max(lastX, lastRight) + fs * 1.6;
 
   const above = bones.some((bone) => bone.side < 0) ? reach[-1] + labelH : 0;
   const below = bones.some((bone) => bone.side > 0) ? reach[1] + labelH : 0;
@@ -224,8 +234,7 @@ const geometry = perPass(function geometry(root: FNode, ctx: PanelCtx) {
   }
   return {
     fs,
-    cfs,
-    hfs: headFont,
+    headFont,
     labelH,
     reach,
     bones,
@@ -241,7 +250,7 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
   if (!root) {
     return '';
   }
-  const T = ctx.theme;
+  const theme = ctx.theme;
   const geo = geometry(root, ctx);
   const flip = ctx.props.direction === 'left';
   // drawn with the head on the right; `left` mirrors every x
@@ -249,7 +258,7 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
   const Y = (value: number) => f(box.y + value);
   const anchor = (align: 'start' | 'end' | 'middle') =>
     flip && align !== 'middle' ? (align === 'start' ? 'end' : 'start') : align;
-  const ink = (color: string | undefined, fallback = T.edge.ink) => inkColor(color, T, fallback);
+  const ink = (color: string | undefined, fallback = theme.edge.ink) => inkColor(color, theme, fallback);
   const text = (
     x: number,
     y: number,
@@ -259,15 +268,15 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
     weight = 400,
     color?: string,
   ) =>
-    `<text x="${X(x)}" y="${Y(y)}" dominant-baseline="central" text-anchor="${anchor(align)}" font-size="${f(font)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(content), nodeInk(T, color ?? T.node.text), T)}</text>`;
+    `<text x="${X(x)}" y="${Y(y)}" dominant-baseline="central" text-anchor="${anchor(align)}" font-size="${f(font)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} xml:space="preserve">${tspans(parseInline(content), nodeInk(theme, color ?? theme.node.text), theme)}</text>`;
   const out: string[] = [];
   const { spineY, fs } = geo;
 
   // spine and tail
   const head = geo.head;
   out.push(
-    `<path d="M${X(geo.tailX)},${Y(spineY)}H${X(head.x)}" stroke="${T.edge.ink}" stroke-width="3" stroke-linecap="round"/>`,
-    `<path d="M${X(geo.tailX - fs * 0.9)},${Y(spineY - fs * 0.9)}L${X(geo.tailX)},${Y(spineY)}L${X(geo.tailX - fs * 0.9)},${Y(spineY + fs * 0.9)}" fill="none" stroke="${T.edge.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+    `<path d="M${X(geo.tailX)},${Y(spineY)}H${X(head.x)}" stroke="${theme.edge.ink}" stroke-width="3" stroke-linecap="round"/>`,
+    `<path d="M${X(geo.tailX - fs * 0.9)},${Y(spineY - fs * 0.9)}L${X(geo.tailX)},${Y(spineY)}L${X(geo.tailX - fs * 0.9)},${Y(spineY + fs * 0.9)}" fill="none" stroke="${theme.edge.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
   );
 
   for (const bone of geo.bones) {
@@ -279,12 +288,12 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
       `<path d="M${X(topX)},${Y(topY)}L${X(bone.x)},${Y(spineY)}" stroke="${boneInk}" stroke-width="2.2" stroke-linecap="round"/>`,
     );
     // the category label at the far end of the bone
-    const tone = bone.color ? T.tone(bone.color) : undefined;
+    const tone = bone.color ? theme.tone(bone.color) : undefined;
     const labelY = bone.side < 0 ? topY - geo.labelH : topY;
-    const labelX = flip ? geo.w - (topX + bone.lw / 2) : topX - bone.lw / 2;
+    const labelX = flip ? geo.w - (topX + bone.labelW / 2) : topX - bone.labelW / 2;
     out.push(
-      `<rect x="${f(box.x + labelX)}" y="${Y(labelY)}" width="${f(bone.lw)}" height="${f(geo.labelH)}" rx="${f(Math.min(T.radius + 2, geo.labelH / 2))}" fill="${tone?.fill ?? T.node.fill}" stroke="${tone?.stroke ?? T.node.stroke}" stroke-width="1.5"/>`,
-      text(topX, labelY + geo.labelH / 2, bone.node.text, geo.cfs, 'middle', 700, tone?.text),
+      `<rect x="${f(box.x + labelX)}" y="${Y(labelY)}" width="${f(bone.labelW)}" height="${f(geo.labelH)}" rx="${f(Math.min(theme.radius + 2, geo.labelH / 2))}" fill="${tone?.fill ?? theme.node.fill}" stroke="${tone?.stroke ?? theme.node.stroke}" stroke-width="1.5"/>`,
+      text(topX, labelY + geo.labelH / 2, bone.node.text, fs, 'middle', 700, tone?.text),
     );
     // causes: text on an underline that runs into the bone (or a stem)
     for (const row of bone.rows) {
@@ -293,13 +302,13 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
       out.push(
         `<path d="M${X(bone.x + row.left)},${Y(y)}H${X(bone.x + row.end)}" stroke="${rowInk}" stroke-width="${row.depth ? 1 : 1.4}" stroke-linecap="round" opacity="0.75"/>`,
         text(
-          bone.x + row.tx,
+          bone.x + row.textX,
           y - row.font * 0.62,
           row.node.text,
           row.font,
           'end',
           400,
-          row.depth ? T.node.sub : undefined,
+          row.depth ? theme.node.sub : undefined,
         ),
       );
       if (row.stem !== undefined && row.stemTo !== undefined) {
@@ -311,14 +320,14 @@ function renderIshikawa(root: Fish, box: Box, ctx: PanelCtx): string {
   }
 
   // the head: the effect
-  const tone = root.tone ? T.tone(root.tone) : undefined;
+  const tone = root.tone ? theme.tone(root.tone) : undefined;
   const headX = flip ? geo.w - head.x - head.w : head.x;
   out.push(
-    `<rect x="${f(box.x + headX)}" y="${Y(head.y)}" width="${f(head.w)}" height="${f(head.h)}" rx="${f(Math.min(head.h / 2, geo.hfs * 1.4))}" fill="${tone?.fill ?? T.node.fill}" stroke="${tone?.stroke ?? T.accent}" stroke-width="2.5"/>`,
+    `<rect x="${f(box.x + headX)}" y="${Y(head.y)}" width="${f(head.w)}" height="${f(head.h)}" rx="${f(Math.min(head.h / 2, geo.headFont * 1.4))}" fill="${tone?.fill ?? theme.node.fill}" stroke="${tone?.stroke ?? theme.accent}" stroke-width="2.5"/>`,
   );
   head.lines.forEach((line, index) => {
-    const y = head.y + geo.hfs * 0.65 + geo.hfs * 1.3 * (index + 0.5);
-    out.push(text(head.x + head.w / 2, y, line, geo.hfs, 'middle', 700, tone?.text));
+    const y = head.y + geo.headFont * 0.65 + geo.headFont * 1.3 * (index + 0.5);
+    out.push(text(head.x + head.w / 2, y, line, geo.headFont, 'middle', 700, tone?.text));
   });
   return out.join('');
 }

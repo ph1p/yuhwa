@@ -34,11 +34,11 @@ export const isTail = (props: Record<string, string>): boolean => {
 };
 export const splitNode = (line: string): [string, Record<string, string>] => splitTrailingProps(line, isTail);
 
-export function parseMindmap(body: string[], _props: unknown, warn: (i: number, msg: string) => void): MNode | null {
+export function parseMindmap(body: string[], _props: unknown, warn: (line: number, msg: string) => void): MNode | null {
   let root: MNode | null = null;
   let rootIndent = 0;
   const tree = indentTree<MNode>(1);
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line) {
       return;
@@ -46,7 +46,7 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
     let indent = indentOf(raw);
     const [text, props] = splitNode(line.replace(BULLET, ''));
     if (props.shape && !SHAPES.includes(props.shape)) {
-      warn(i, `mindmap: unknown shape "${props.shape}" (use one of: ${SHAPES.join(', ')})`);
+      warn(lineIndex, `mindmap: unknown shape "${props.shape}" (use one of: ${SHAPES.join(', ')})`);
     }
     const node: MNode = {
       text: text.trim(),
@@ -55,11 +55,11 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
       ink: props['text-color'],
       size: posNum(props['font-size']),
       weight: posNum(props['font-weight']),
-      line: i,
+      line: lineIndex,
       children: [],
     };
     if (!node.text) {
-      return warn(i, 'mindmap: a node needs some text');
+      return warn(lineIndex, 'mindmap: a node needs some text');
     }
     if (!root) {
       root = node;
@@ -71,7 +71,7 @@ export function parseMindmap(body: string[], _props: unknown, warn: (i: number, 
       // `layout: both` read as the root: the 1.x name of the `sides` setting
       const setting = /^layout:\s*(\S+)$/.exec(root.text);
       warn(
-        i,
+        lineIndex,
         setting
           ? `mindmap: "layout" is now "sides": write sides: ${setting[1]}`
           : `mindmap: "${node.text}" is not indented under the root "${root.text}"; a map has one root`,
@@ -89,7 +89,9 @@ export function nodeParts(nodes: MNode[]): string[] {
   for (const node of nodes) {
     counts.set(node.text, (counts.get(node.text) ?? 0) + 1);
   }
-  return nodes.map((node, i) =>
-    /^[\w-]+$/.test(node.text) && counts.get(node.text) === 1 && !/^n\d+$/.test(node.text) ? node.text : `n${i + 1}`,
+  return nodes.map((node, index) =>
+    /^[\w-]+$/.test(node.text) && counts.get(node.text) === 1 && !/^n\d+$/.test(node.text)
+      ? node.text
+      : `n${index + 1}`,
   );
 }

@@ -25,7 +25,7 @@ export function tidy(source: string, diagram: Diagram, lineTokens?: Tok[][]): Di
             .split(/\r?\n/)
             .flatMap((lineText, lineIndex) =>
               (lineTokens?.[lineIndex]?.length ? lineTokens[lineIndex] : lex(lineText).tokens)
-                .filter((token, i) => i && token.kind === 'class')
+                .filter((token, index) => index && token.kind === 'class')
                 .map((token) => token.value),
             )
         : [],

@@ -354,3 +354,9 @@ test('mermaid treeView-beta converts to a files panel', () => {
   );
   assert.deepEqual(render('treeView-beta\n  a/\n    b.ts').diagnostics, []);
 });
+
+test('a color option takes a color the theme defines', () => {
+  const src =
+    'theme: brand\ntheme brand extends paper\n  color brand: #f97316\nfiles repo {\n  folder-color: brand\n  src/\n}';
+  assert.deepEqual(parse(src).diagnostics, []);
+});

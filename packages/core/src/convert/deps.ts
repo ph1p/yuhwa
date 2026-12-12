@@ -11,7 +11,7 @@
  * dependencies dotted. Pure: give it the files, it does no I/O.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { q, toId } from './mermaid/util.ts';
+import { q, settingValue, toId } from './mermaid/util.ts';
 
 export interface PackageFile {
   /** where the file is, such as packages/core/package.json; shown on warnings */
@@ -126,7 +126,7 @@ export function fromPackages(files: PackageFile[], opts: DepsOptions = {}): Conv
   }
 
   const head = [
-    opts.title ? `title: ${opts.title}` : '',
+    opts.title ? `title: ${settingValue(opts.title)}` : '',
     `direction: ${opts.direction ?? (drawn.length === 1 ? 'right' : 'down')}`,
   ].filter(Boolean);
   const lines = [...head, '', ...nodes];

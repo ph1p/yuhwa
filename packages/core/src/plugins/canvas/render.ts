@@ -4,7 +4,7 @@ import { esc, f, inkColor, nodeInk, parseInline, perPass, ramp, segsW, startMeas
 import { chipColors, softFill, wrapWords } from '../shared.ts';
 import { type CBlock, type CItem, type Canvas, GRID } from './parse.ts';
 
-export interface Note {
+interface Note {
   x: number;
   y: number;
   w: number;
@@ -13,7 +13,7 @@ export interface Note {
   item: CItem;
 }
 
-export interface CellBox {
+interface CellBox {
   block: CBlock;
   x: number;
   y: number;
@@ -36,8 +36,10 @@ export interface Geometry {
 }
 
 /** the hint shows when asked to, or by default on an empty block or one with its own text */
-export const showsHint = (cv: Canvas, block: CBlock): boolean =>
+const showsHint = (cv: Canvas, block: CBlock): boolean =>
   cv.hints === 'show' || (cv.hints === 'auto' && (!block.items.length || block.text !== undefined));
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 export const geometry: (cv: Canvas, ctx: PanelCtx) => Geometry = perPass(function geometry(
   cv: Canvas,
@@ -76,26 +78,26 @@ export const geometry: (cv: Canvas, ctx: PanelCtx) => Geometry = perPass(functio
     const noteW = (inner - gap * (perRow - 1)) / perRow;
     const notes: Note[] = [];
     let rowH = 0;
-    block.items.forEach((item, k) => {
-      if (k % perRow === 0) {
-        y += rowH + (k ? gap : gap * 1.2);
+    block.items.forEach((item, index) => {
+      if (index % perRow === 0) {
+        y += rowH + (index ? gap : gap * 1.2);
         rowH = 0;
       }
       const lines = wrapWords(item.text, noteW - npad * 2, (text) => width(text, nfs));
       const noteH = lines.length * nfs * lineHeight + npad * 2 - nfs * (lineHeight - 1);
-      notes.push({ x: pad + (k % perRow) * (noteW + gap), y, w: noteW, h: noteH, lines, item });
+      notes.push({ x: pad + (index % perRow) * (noteW + gap), y, w: noteW, h: noteH, lines, item });
       rowH = Math.max(rowH, noteH);
     });
     // every note in a row is as tall as the tallest one
-    for (let k = 0; k < notes.length; k += perRow) {
-      const row = notes.slice(k, k + perRow);
+    for (let first = 0; first < notes.length; first += perRow) {
+      const row = notes.slice(first, first + perRow);
       const tallest = Math.max(...row.map((note) => note.h));
       for (const note of row) {
         note.h = tallest;
       }
     }
     const need = y + rowH + pad;
-    return { slot, cell: { block, x: slot.x * unit, y: 0, w: cellW, h: 0, head, hint, notes } as CellBox, need };
+    return { slot, cell: { block, x: slot.x * unit, y: 0, w: cellW, h: 0, head, hint, notes }, need };
   });
 
   // row heights: each row fits its one-row cells, then a tall cell spreads what it lacks over its rows
@@ -109,7 +111,7 @@ export const geometry: (cv: Canvas, ctx: PanelCtx) => Geometry = perPass(functio
   }
   for (const { slot, need } of cells) {
     if (slot.h > 1) {
-      const have = rowHeights.slice(slot.y, slot.y + slot.h).reduce((a, b) => a + b, 0);
+      const have = sum(rowHeights.slice(slot.y, slot.y + slot.h));
       if (need > have) {
         for (let row = slot.y; row < slot.y + slot.h; row++) {
           rowHeights[row] += (need - have) / slot.h;
@@ -121,10 +123,10 @@ export const geometry: (cv: Canvas, ctx: PanelCtx) => Geometry = perPass(functio
   for (let row = 0; row < rows; row++) {
     rowHeights[row] += extra;
   }
-  const rowTops = rowHeights.map((_, row) => rowHeights.slice(0, row).reduce((a, b) => a + b, 0));
+  const rowTops = rowHeights.map((_, row) => sum(rowHeights.slice(0, row)));
   const out = cells.map(({ slot, cell }) => {
     cell.y = rowTops[slot.y];
-    cell.h = rowHeights.slice(slot.y, slot.y + slot.h).reduce((a, b) => a + b, 0);
+    cell.h = sum(rowHeights.slice(slot.y, slot.y + slot.h));
     return cell;
   });
   return { fs, hfs, tfs, nfs, pad, cells: out, w: W, h: rowTops[rows - 1] + rowHeights[rows - 1] };

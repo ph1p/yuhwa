@@ -10,12 +10,12 @@
  */
 
 interface Atom {
-  t: string;
+  text: string;
   kind: 'str' | 'word' | 'open' | 'close' | 'sep' | 'def' | 'end';
   /** whitespace before it in the source */
-  sp: boolean;
+  spaced: boolean;
   /** newlines before it */
-  nl: number;
+  newlines: number;
   start: number;
   end: number;
 }
@@ -29,7 +29,7 @@ function atoms(text: string) {
   let spaced = false;
   let newlines = 0;
   const push = (kind: Atom['kind'], len: number) => {
-    out.push({ t: text.slice(i, i + len), kind, sp: spaced, nl: newlines, start: i, end: i + len });
+    out.push({ text: text.slice(i, i + len), kind, spaced, newlines, start: i, end: i + len });
     i += len;
     spaced = false;
     newlines = 0;
@@ -90,7 +90,7 @@ function atoms(text: string) {
 }
 
 /** the atoms as one line, spaced the way they were */
-const join = (list: Atom[]) => list.map((atom, i) => (i && atom.sp ? ' ' : '') + atom.t).join('');
+const join = (list: Atom[]) => list.map((atom, i) => (i && atom.spaced ? ' ' : '') + atom.text).join('');
 
 /** splits atoms at the top-level separators `separator` */
 function split(list: Atom[], separator: string) {
@@ -98,7 +98,7 @@ function split(list: Atom[], separator: string) {
   let depth = 0;
   for (const atom of list) {
     depth += atom.kind === 'open' ? 1 : atom.kind === 'close' ? -1 : 0;
-    if (depth === 0 && atom.kind === 'sep' && atom.t === separator) {
+    if (depth === 0 && atom.kind === 'sep' && atom.text === separator) {
       out.push([]);
     } else {
       out[out.length - 1].push(atom);
@@ -131,7 +131,7 @@ function rule(name: string, def: string, rhs: Atom[], end: string, width: number
     return [one];
   }
   // the author's comma spacing: `a , b` or `a, b`
-  const comma = rhs.some((atom, i) => atom.kind === 'sep' && atom.t === ',' && atom.sp && i) ? ' , ' : ', ';
+  const comma = rhs.some((atom, i) => atom.kind === 'sep' && atom.text === ',' && atom.spaced && i) ? ' , ' : ', ';
   const alts = split(rhs, '|');
   // plain alternatives fill lines too; sequences get a line each
   if (alts.length > 1 && alts.every((alt) => split(alt, ',').length === 1)) {
@@ -182,13 +182,13 @@ export function formatGrammar(body: string[], width: number): string[] | null {
     if (name?.kind !== 'word' || def?.kind !== 'def' || !rhs.length || rhs.some((atom) => atom.kind === 'def')) {
       return null;
     }
-    if (out.length && name.nl > 1) {
+    if (out.length && name.newlines > 1) {
       out.push('');
     }
     const last = statement[statement.length - 1];
     const raw = text.slice(name.start, last.end).split('\n');
     const kept = raw.length > 1 && raw.every((line) => line.trimEnd().length <= width);
-    out.push(...(kept ? raw.map((line) => line.trimEnd()) : rule(name.t, def.t, rhs, last.t, width)));
+    out.push(...(kept ? raw.map((line) => line.trimEnd()) : rule(name.text, def.text, rhs, last.text, width)));
   }
   return out;
 }

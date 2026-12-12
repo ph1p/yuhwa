@@ -24,10 +24,10 @@
  * Header props: `labels: hide` drops the point names (they show on hover).
  */
 import type { YuhwaPlugin, PanelCtx, PanelKind, Box, PanelHandle } from '../plugin.ts';
-import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans, ramp } from '../plugin.ts';
+import { perPass, esc, f, inkColor, nodeInk, parseInline, segsW, tspans } from '../plugin.ts';
 import { editQuadrant, quadrantParts } from './quadrant/edit.ts';
 import { movePoint, parseQuadrant, Q_TONES, type Quadrant } from './quadrant/parse.ts';
-import { paper } from './shared.ts';
+import { paper, softFill } from './shared.ts';
 
 const geometry = perPass(function geometry(chart: Quadrant, ctx: PanelCtx) {
   const { theme, measure } = ctx;
@@ -149,12 +149,12 @@ const geometry = perPass(function geometry(chart: Quadrant, ctx: PanelCtx) {
   }
   return {
     fs,
-    lfs: labelFs,
-    S: plotSize,
+    labelFs,
+    plotSize,
     left,
     bottom,
-    r: radius,
-    pts: points,
+    radius,
+    points,
     labels,
     w: left + plotSize,
     h: plotSize + bottom,
@@ -164,7 +164,7 @@ const geometry = perPass(function geometry(chart: Quadrant, ctx: PanelCtx) {
 function renderQuadrant(chart: Quadrant, box: Box, ctx: PanelCtx): string {
   const theme = ctx.theme;
   const geom = geometry(chart, ctx);
-  const { fs, S: plotSize } = geom;
+  const { fs, plotSize } = geom;
   const px = box.x + geom.left;
   const py = box.y;
   const out: string[] = [];
@@ -179,8 +179,7 @@ function renderQuadrant(chart: Quadrant, box: Box, ctx: PanelCtx): string {
   ];
   chart.q.forEach((title, k) => {
     const tone = title.tone ?? Q_TONES[k];
-    const toneColors = theme.tone(tone);
-    const fill = toneColors?.fill ?? ramp(tone, theme.dark ? 900 : 50) ?? theme.node.fill;
+    const fill = softFill(tone, theme);
     out.push(
       `<rect x="${f(px + at[k][0])}" y="${f(py + at[k][1])}" width="${f(half)}" height="${f(half)}" fill="${fill}"/>`,
     );
@@ -209,18 +208,18 @@ function renderQuadrant(chart: Quadrant, box: Box, ctx: PanelCtx): string {
   out.push(axisText(yAxisX, py + half * 1.5, chart.y[0], true), axisText(yAxisX, py + half / 2, chart.y[1], true));
   chart.points.forEach((point, i) => {
     const color = inkColor(point.tone, theme, theme.accent);
-    const { x, y } = geom.pts[i];
+    const { x, y } = geom.points[i];
     const label = geom.labels[i];
     const stroke = paper(theme);
     if (!chart.labels) {
       out.push(
-        `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(geom.r)}" fill="${color}" stroke="${stroke}" stroke-width="1.5"><title>${esc(point.name)}</title></circle>`,
+        `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(geom.radius)}" fill="${color}" stroke="${stroke}" stroke-width="1.5"><title>${esc(point.name)}</title></circle>`,
       );
       return;
     }
     out.push(
-      `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(geom.r)}" fill="${color}" stroke="${stroke}" stroke-width="1.5"/>`,
-      `<text x="${f(px + label.x)}" y="${f(py + label.y + label.h / 2)}" dominant-baseline="central" font-size="${f(geom.lfs)}" xml:space="preserve">${tspans(parseInline(point.name), ink, theme)}</text>`,
+      `<circle cx="${f(px + x)}" cy="${f(py + y)}" r="${f(geom.radius)}" fill="${color}" stroke="${stroke}" stroke-width="1.5"/>`,
+      `<text x="${f(px + label.x)}" y="${f(py + label.y + label.h / 2)}" dominant-baseline="central" font-size="${f(geom.labelFs)}" xml:space="preserve">${tspans(parseInline(point.name), ink, theme)}</text>`,
     );
   });
   return out.join('');
@@ -251,19 +250,19 @@ export const quadrantKind: PanelKind<Quadrant> = {
     return [
       ...chart.points.map((point, i): PanelHandle => ({
         part: point.id,
-        x: px + geom.pts[i].x,
-        y: box.y + geom.pts[i].y,
+        x: px + geom.points[i].x,
+        y: box.y + geom.points[i].y,
         title: `move ${point.name}`,
         editPosition: (body, offset) =>
           movePoint(
             body,
             chart,
             point,
-            Math.min(1, Math.max(0, point.x + offset.x / geom.S)),
-            Math.min(1, Math.max(0, point.y - offset.y / geom.S)),
+            Math.min(1, Math.max(0, point.x + offset.x / geom.plotSize)),
+            Math.min(1, Math.max(0, point.y - offset.y / geom.plotSize)),
           ),
       })),
-      { part: 'size', x: px + geom.S, y: box.y + geom.S, title: 'resize' },
+      { part: 'size', x: px + geom.plotSize, y: box.y + geom.plotSize, title: 'resize' },
     ];
   },
 };

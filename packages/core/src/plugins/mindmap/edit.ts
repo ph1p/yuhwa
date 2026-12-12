@@ -2,7 +2,7 @@
 import type { PanelOption, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isColor, posNum, serializeProps } from '../../plugin.ts';
 import { walk } from '../shared.ts';
-import { addChild, freshText, leadOf, moveBlock, parentOf, removeBlock } from './outline.ts';
+import { addChild, depthsOf, freshText, leadOf, moveBlock, parentOf, removeBlock } from './outline.ts';
 import { nodeParts, parseMindmap, SHAPES, splitNode, type MNode } from './parse.ts';
 
 /** the fields a node offers, each but `text` a key of its props tail */
@@ -14,14 +14,8 @@ const NODE_FIELDS: Record<string, PanelOption> = {
   'font-weight': 'number',
 };
 
-/** field key to tail key */
-const TAIL_KEY: Record<string, string> = {
-  color: 'color',
-  shape: 'shape',
-  'text-color': 'text-color',
-  'font-size': 'font-size',
-  'font-weight': 'font-weight',
-};
+/** the fields kept in the props tail, under the same key */
+const TAIL_KEYS = new Set(['color', 'shape', 'text-color', 'font-size', 'font-weight']);
 
 /** whether `value` is a value the tail key takes */
 const fits = (key: string, value: string) =>
@@ -31,26 +25,15 @@ const fits = (key: string, value: string) =>
       ? isColor(value)
       : posNum(value) !== undefined;
 
-/** the map's nodes in reading order with their depth, root first */
-function depths(root: MNode) {
-  const depth = new Map<MNode, number>([[root, 0]]);
-  for (const node of walk(root)) {
-    for (const child of node.children) {
-      depth.set(child, depth.get(node)! + 1);
-    }
-  }
-  return depth;
-}
-
 /** the parts: every node, its text and props tail as fields */
 export function mindmapParts(root: MNode | null): PanelPart[] {
   if (!root) {
     return [];
   }
   const nodes = walk(root);
-  const depth = depths(root);
-  return nodeParts(nodes).map((id, i): PanelPart => {
-    const node = nodes[i];
+  const depth = depthsOf(root);
+  return nodeParts(nodes).map((id, index): PanelPart => {
+    const node = nodes[index];
     const nodeDepth = depth.get(node)!;
     return {
       id,
@@ -100,15 +83,14 @@ function setField(body: string[], node: MNode, key: string, value: string | null
     // the tail stays exactly as written
     out = leadOf(head) + value + line.slice(head.length);
   } else {
-    const tailKey = TAIL_KEY[key];
-    if (!tailKey || (value && !fits(tailKey, value))) {
+    if (!TAIL_KEYS.has(key) || (value && !fits(key, value))) {
       return null;
     }
     const next = { ...props };
     if (value) {
-      next[tailKey] = value;
+      next[key] = value;
     } else {
-      delete next[tailKey];
+      delete next[key];
     }
     const serialized = serializeProps(next);
     out = head.trimEnd() + (serialized ? ` [${serialized}]` : '');
@@ -116,7 +98,7 @@ function setField(body: string[], node: MNode, key: string, value: string | null
   if (out === line) {
     return null;
   }
-  const edited = body.map((bodyLine, i) => (i === node.line ? out : bodyLine));
+  const edited = body.map((bodyLine, lineIndex) => (lineIndex === node.line ? out : bodyLine));
   const back = reread(edited, node.line);
   // text that reads back as something else (a bullet, a props tail) is refused
   if (back.node?.text !== text) {
@@ -133,11 +115,9 @@ function setField(body: string[], node: MNode, key: string, value: string | null
  * - `add` with no part: a new branch under the root (a root in an empty map).
  */
 export function editMindmap(body: string[], edit: PartEdit, root: MNode | null): PartChange | null {
-  if (edit.op === 'add' && edit.id === undefined) {
-    if (!root) {
-      const out = [...body, 'Central idea'];
-      return { body: out, id: reread(out, out.length - 1).id };
-    }
+  if (edit.op === 'add' && edit.id === undefined && !root) {
+    const out = [...body, 'Central idea'];
+    return { body: out, id: reread(out, out.length - 1).id };
   }
   if (!root) {
     return null;

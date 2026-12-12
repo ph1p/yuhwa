@@ -233,7 +233,7 @@ export function indentTree<T>(keep = 0) {
   };
 }
 
-/** `v` when it is one of `list` (an enum prop), else `fallback` */
+/** `value` when it is one of `list` (an enum prop), else `fallback` */
 export const pick = <T extends string>(value: string | undefined, list: readonly T[], fallback: T = list[0]): T =>
   list.includes(value as T) ? (value as T) : fallback;
 

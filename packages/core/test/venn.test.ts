@@ -67,6 +67,17 @@ test('venn: more than four sets, unknown props and bad lines warn', () => {
   assert.equal((d.panels[0].data as any).sets.length, 4);
 });
 
+test('venn: a line skipped for too many sets adds none of its new sets', () => {
+  const d = parse('venn v {\n  A\n  B\n  C\n  D, E: x\n}\n');
+  assert.ok(d.diagnostics.some((x) => /at most 4 sets/.test(x.message)));
+  const v = d.panels[0].data as any;
+  assert.deepEqual(
+    v.sets.map((s: any) => s.name),
+    ['A', 'B', 'C'],
+  );
+  assert.equal(v.regions.length, 3);
+});
+
 test('venn: one to four sets render as circles or ellipses', () => {
   const cases: [string, RegExp][] = [
     ['venn v {\n  A: only\n}\n', /<circle/],

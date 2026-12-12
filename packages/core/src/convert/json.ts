@@ -16,6 +16,7 @@
  * Any key that is not structural is a prop. Settings may also go in "settings".
  */
 import { quote, serializeProps } from '../core/lex.ts';
+import { settingValue } from './mermaid/util.ts';
 
 type Scalar = string | number | boolean;
 type PropBag = Record<string, unknown>;
@@ -104,7 +105,7 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     if (!Array.isArray(value)) {
       return (errors.push(`"${key}" must be an array`), []);
     }
-    return value.filter((item, i) => isObj(item) || (errors.push(`${key}[${i}] must be an object`), false));
+    return value.filter((item, index) => isObj(item) || (errors.push(`${key}[${index}] must be an object`), false));
   };
   const bag = (key: 'settings' | 'classes'): PropBag => {
     const value: unknown = json[key];
@@ -125,8 +126,10 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
   for (const [key, value] of Object.entries(settings)) {
     if (!KEY_RE.test(key)) {
       errors.push(`setting name ${JSON.stringify(key)} must use only letters, digits, "_" and "-"`);
+    } else if (typeof value === 'object' && value !== null) {
+      errors.push(`setting "${key}" must be a string, number or boolean`);
     } else {
-      out.push(`${key}: ${/[\n\r"'{}]|\s\/\/|^\s|\s$/.test(String(value)) ? quote(String(value)) : String(value)}`);
+      out.push(`${key}: ${settingValue(String(value))}`);
     }
   }
   if (out.length) {
@@ -176,8 +179,18 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     ].join('\n');
   };
 
-  const groups = items<Group>('groups').filter((group) => checkId(group.id, 'group'));
-  const groupIds = new Set(groups.map((group) => group.id));
+  const groupIds = new Set<string>();
+  const groups = items<Group>('groups').filter((group) => {
+    if (!checkId(group.id, 'group')) {
+      return false;
+    }
+    if (groupIds.has(group.id)) {
+      errors.push(`group "${group.id}" is declared twice; the second was skipped`);
+      return false;
+    }
+    groupIds.add(group.id);
+    return true;
+  });
   const nodes = items<Node>('nodes').filter((node) => checkId(node.id, 'node'));
   for (const node of nodes) {
     if (node.group && !groupIds.has(node.group) && checkId(node.group, 'group')) {
@@ -185,6 +198,7 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     }
   }
 
+  const emitted = new Set<string>();
   const emitGroup = (groupId: string | undefined, depth: number) => {
     const pad = '  '.repeat(depth);
     for (const node of nodes.filter((candidate) => (candidate.group || undefined) === groupId)) {
@@ -194,6 +208,7 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
       out.push(
         `${pad}group ${group.id}${group.label !== undefined ? ' ' + quote(String(group.label)) : ''}${classes(group.class, errors)}${props(group, ['id', 'label', 'parent', 'class'], errors)} {`,
       );
+      emitted.add(group.id);
       emitGroup(group.id, depth + 1);
       out.push(`${pad}}`);
     }
@@ -204,12 +219,25 @@ export function fromJSON(input: DiagramJSON | string): JsonResult {
     }
   }
   emitGroup(undefined, 0);
+  // a group whose parents loop back round is never reached from the top level
+  const parentOf = new Map(groups.map((group) => [group.id, group.parent || undefined]));
+  for (const group of groups.filter((candidate) => !emitted.has(candidate.id))) {
+    const seen = new Set<string>();
+    let current: string | undefined = group.id;
+    while (current !== undefined && groupIds.has(current) && !seen.has(current)) {
+      seen.add(current);
+      current = parentOf.get(current);
+    }
+    if (current !== undefined && seen.has(current)) {
+      errors.push(`group "${group.id}" is nested in itself through "parent"; it was skipped with its nodes`);
+    }
+  }
   if (nodes.length || groups.length) {
     out.push('');
   }
 
   for (const edge of items<Edge>('edges')) {
-    if (edge.from === undefined || edge.to === undefined) {
+    if (edge.from === undefined || edge.to === undefined || !list(edge.from).length || !list(edge.to).length) {
       errors.push(`edge ${JSON.stringify(edge)} needs "from" and "to"`);
       continue;
     }

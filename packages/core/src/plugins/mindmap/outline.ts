@@ -3,6 +3,7 @@
  * a node's block is its line and every line down to its last descendant, so
  * moving or removing a node takes its subtree along.
  */
+import { walk } from '../shared.ts';
 
 /** a node of an outline: its body line and the nodes nested under it */
 export interface OutlineNode {
@@ -32,9 +33,9 @@ export function moveBlock(
   node: OutlineNode,
   up: boolean,
 ): { body: string[]; line: number } | null {
-  const i = siblings.indexOf(node);
-  const other = siblings[up ? i - 1 : i + 1];
-  if (i < 0 || !other) {
+  const index = siblings.indexOf(node);
+  const other = siblings[up ? index - 1 : index + 1];
+  if (index < 0 || !other) {
     return null;
   }
   const [earlier, later] = up ? [other, node] : [node, other];
@@ -78,10 +79,21 @@ export const parentOf = <T extends OutlineNode>(all: T[], node: T): T | undefine
 
 /** `base`, else `base 2`, `base 3`, … whichever no node has yet */
 export function freshText(taken: string[], base: string): string {
-  const set = new Set(taken);
+  const used = new Set(taken);
   let text = base;
-  for (let k = 2; set.has(text); k++) {
-    text = `${base} ${k}`;
+  for (let suffix = 2; used.has(text); suffix++) {
+    text = `${base} ${suffix}`;
   }
   return text;
+}
+
+/** each node's depth below `root`, which is 0 */
+export function depthsOf<T extends { children: T[] }>(root: T): Map<T, number> {
+  const depth = new Map<T, number>([[root, 0]]);
+  for (const node of walk(root)) {
+    for (const child of node.children) {
+      depth.set(child, depth.get(node)! + 1);
+    }
+  }
+  return depth;
 }

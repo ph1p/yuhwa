@@ -235,6 +235,22 @@ test('sankey: a link value, ends and color', () => {
   assert.equal(set('Gas -> Heat', 'color', null, red), SRC);
 });
 
+test('sankey: an end named with an arrow reads back as written, or the edit is refused', () => {
+  const src = 'sankey s {\n  A -> B: 2\n  "a -> b",C,3\n}\n';
+  const flows = (source: string) => {
+    const chart = data(source);
+    return chart.links.map((link: any) => [chart.nodes[link.s].name, chart.nodes[link.t].name, link.value]);
+  };
+  const to = editPart(src, 's', { op: 'set', id: 'A -> B', key: 'to', value: 'a -> b' }).source;
+  assert.deepEqual(flows(to), [
+    ['A', 'a -> b', 2],
+    ['a -> b', 'C', 3],
+  ]);
+  clean(to);
+  const from = editPart(src, 's', { op: 'set', id: 'A -> B', key: 'from', value: 'a -> b' }).source;
+  assert.equal(from, src, 'an arrow in the source end would read back as another link');
+});
+
 test('sankey: links on several lines and CSV rows', () => {
   const src = 'sankey energy {\n  A -> B: 2 [red]\n  C,B,1\n  A -> B: 3\n}\n';
   assert.equal(set('A -> B', 'value', '9', src), 'sankey energy {\n  A -> B: 9 [red]\n  C,B,1\n}\n');

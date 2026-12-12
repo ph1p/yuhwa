@@ -2,7 +2,7 @@
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, recolor, setLineProp, splitTrailingProps } from '../../plugin.ts';
 import { HEAD_RE, movePoint, parseQuadrant, POINT_RE, Q_RE, type Point, type Quadrant } from './parse.ts';
-import { moveActions, padOf } from '../shared.ts';
+import { moveActions, padOf, withIndices } from '../shared.ts';
 
 const AXIS_FIELDS = {
   'x-left': ['x', 0],
@@ -11,13 +11,14 @@ const AXIS_FIELDS = {
   'y-top': ['y', 1],
 } as const;
 
-/** a copy of `body` with line `i` set */
-const withLine = (body: string[], i: number, line: string) => body.map((existing, k) => (k === i ? line : existing));
+/** a copy of `body` with line `lineIndex` set */
+const withLine = (body: string[], lineIndex: number, line: string) =>
+  body.map((existing, k) => (k === lineIndex ? line : existing));
 
-/** a copy of `body` with `drop` lines at `i` replaced by `add` */
-function spliced(body: string[], i: number, drop: number, ...add: string[]) {
+/** a copy of `body` with `drop` lines at `lineIndex` replaced by `add` */
+function spliced(body: string[], lineIndex: number, drop: number, ...add: string[]) {
   const out = [...body];
-  out.splice(i, drop, ...add);
+  out.splice(lineIndex, drop, ...add);
   return out;
 }
 
@@ -69,21 +70,21 @@ export function quadrantParts(chart: Quadrant): PanelPart[] {
 
 /** color a quadrant (adding its line when there is none) or a point */
 const recolorPart = recolor<Quadrant>((body, id, tone, chart) => {
-  let i: number | undefined;
+  let lineIndex: number | undefined;
   const quadrantMatch = id.match(/^q([1-4])$/);
   if (quadrantMatch) {
-    i = chart.qLine[+quadrantMatch[1] - 1];
-    if (i === undefined) {
+    lineIndex = chart.qLine[+quadrantMatch[1] - 1];
+    if (lineIndex === undefined) {
       // no line for that quadrant yet: add one
       return tone ? [...body, `q${quadrantMatch[1]} [${tone}]:`] : null;
     }
   } else {
-    i = chart.points.find((point) => point.id === id)?.line;
+    lineIndex = chart.points.find((point) => point.id === id)?.line;
   }
-  if (i === undefined) {
+  if (lineIndex === undefined) {
     return null;
   }
-  return withLine(body, i, setLineProp(body[i], HEAD_RE, 'color', tone, onlyColor));
+  return withLine(body, lineIndex, setLineProp(body[lineIndex], HEAD_RE, 'color', tone, onlyColor));
 });
 
 /** set one end of an axis; the line goes when both ends are empty and comes when there is none */
@@ -96,8 +97,8 @@ function editAxes(body: string[], key: string, value: string, chart: Quadrant): 
   const ends: [string, string] = [...chart[axis]];
   ends[side] = value;
   const text = ends[1] ? `${ends[0]}, ${ends[1]}`.trim() : ends[0];
-  const i = chart.axisLine[axis];
-  if (i === undefined) {
+  const lineIndex = chart.axisLine[axis];
+  if (lineIndex === undefined) {
     if (!text) {
       return null;
     }
@@ -106,19 +107,19 @@ function editAxes(body: string[], key: string, value: string, chart: Quadrant): 
     return { body: spliced(body, at, 0, `${axis}-axis: ${text}`), id: 'axes' };
   }
   if (!text) {
-    return { body: spliced(body, i, 1), id: 'axes' };
+    return { body: spliced(body, lineIndex, 1), id: 'axes' };
   }
-  const trimmed = body[i].trim();
+  const trimmed = body[lineIndex].trim();
   const head = trimmed.match(/^[xy]-axis/i)![0];
-  const out = `${padOf(body[i])}${head}: ${text}`;
-  return out === body[i] ? null : { body: withLine(body, i, out), id: 'axes' };
+  const out = `${padOf(body[lineIndex])}${head}: ${text}`;
+  return out === body[lineIndex] ? null : { body: withLine(body, lineIndex, out), id: 'axes' };
 }
 
 /** set a quadrant's label; clearing it drops a line that has nothing else */
 function editQuadrantText(body: string[], k: number, value: string, chart: Quadrant): PartChange | null {
   const id = `q${k + 1}`;
-  const i = chart.qLine[k];
-  if (i === undefined) {
+  const lineIndex = chart.qLine[k];
+  if (lineIndex === undefined) {
     if (!value) {
       return null;
     }
@@ -128,22 +129,22 @@ function editQuadrantText(body: string[], k: number, value: string, chart: Quadr
     const at = lines.length ? Math.max(...lines) + 1 : 0;
     return { body: spliced(body, at, 0, `${id}: ${value}`), id };
   }
-  const line = body[i];
+  const line = body[lineIndex];
   const trimmed = line.trim();
   const [core] = splitTrailingProps(trimmed, onlyColor);
   const tail = trimmed.slice(core.length);
-  const match = new RegExp(Q_RE.source, 'di').exec(core);
+  const match = withIndices(Q_RE).exec(core);
   if (!match?.indices?.[3]) {
     return null;
   }
   const [textStart, textEnd] = match.indices[3];
   if (!value && !match[2] && !tail) {
-    return { body: spliced(body, i, 1), id };
+    return { body: spliced(body, lineIndex, 1), id };
   }
   let head = core.slice(0, textStart);
   head = value ? head.replace(/:\s*$/, ': ') : head.trimEnd();
   const out = `${padOf(line)}${head}${value}${core.slice(textEnd)}${tail}`;
-  return out === line ? null : { body: withLine(body, i, out), id };
+  return out === line ? null : { body: withLine(body, lineIndex, out), id };
 }
 
 /** a fresh point name: `New point`, `New point 2`, … */
@@ -165,7 +166,7 @@ function renamePoint(body: string[], point: Point, value: string): PartChange | 
   const trimmed = line.trim();
   const [core] = splitTrailingProps(trimmed, onlyColor);
   const tail = trimmed.slice(core.length);
-  const match = new RegExp(POINT_RE.source, 'd').exec(core);
+  const match = withIndices(POINT_RE).exec(core);
   if (!match?.indices?.[1]) {
     return null;
   }

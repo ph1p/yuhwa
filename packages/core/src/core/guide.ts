@@ -160,7 +160,7 @@ failed -> idle: reset [dashed]
   \`\`\`
 - Card: a node line ending in \`{\` takes body lines until a line that is only
   \`}\`. It draws a header (label, \`meta\` right, \`caps\` small caps), a divider
-  and a monospace body. \`font-size\`/\`font-weight\`/\`text\` style the header;
+  and a monospace body. \`font-size\`/\`font-weight\`/\`text-color\` style the header;
   \`body-size\`, \`body-weight\`, \`body-color\` and \`line-height\` style the body.
 
 ## Values

@@ -148,7 +148,11 @@ export function parseSpanStyle(spec: string, own: ReadonlySet<string> = spanColo
       if (!(amount > 0 && amount <= 1000)) {
         return;
       }
-      key === 'font-size' ? (style.size = amount) : (style.weight = amount);
+      if (key === 'font-size') {
+        style.size = amount;
+      } else {
+        style.weight = amount;
+      }
     }
   }
   return style;
@@ -252,18 +256,18 @@ export function splitWords(para: string): string[] {
   const words: string[] = [];
   let word = '';
   let spanIndex = 0;
-  for (let i = 0; i < para.length; i++) {
-    while (spanIndex < keep.length && keep[spanIndex][1] <= i) {
+  for (let index = 0; index < para.length; index++) {
+    while (spanIndex < keep.length && keep[spanIndex][1] <= index) {
       spanIndex++;
     }
-    const inside = spanIndex < keep.length && keep[spanIndex][0] <= i;
-    if (para[i] === ' ' && !inside) {
+    const inside = spanIndex < keep.length && keep[spanIndex][0] <= index;
+    if (para[index] === ' ' && !inside) {
       if (word) {
         words.push(word);
       }
       word = '';
     } else {
-      word += para[i];
+      word += para[index];
     }
   }
   if (word) {
@@ -317,9 +321,13 @@ export const LINE_HEIGHT = 1.3;
 export const lineHeight = (lines: string[], fontSize: number, factor: number = LINE_HEIGHT): number =>
   linesSize(lines, fontSize) * factor;
 
-/** one `<tspan>` per line at `x`, line `i` at `y(i)` */
-export const textLines = (lines: string[], x: number, y: (i: number) => number, body: (l: string) => string): string =>
-  lines.map((line, i) => `<tspan x="${f(x)}" y="${f(y(i))}">${body(line)}</tspan>`).join('');
+/** one `<tspan>` per line at `x`, line `index` at `y(index)` */
+export const textLines = (
+  lines: string[],
+  x: number,
+  y: (index: number) => number,
+  body: (line: string) => string,
+): string => lines.map((line, index) => `<tspan x="${f(x)}" y="${f(y(index))}">${body(line)}</tspan>`).join('');
 
 /**
  * How far below a line's middle its alphabetic baseline sits, per em. Close to
@@ -521,7 +529,8 @@ export function tspans(segs: Seg[], col: InkColors, theme: Theme, muted = false)
       if (seg.kind === 'strike') {
         attrs.push('text-decoration="line-through"');
       }
-      if (seg.kind === 'chip') {
+      // a chip's own weight (`{chip, bold | x}`) is set above: a second font-weight breaks the SVG
+      if (seg.kind === 'chip' && !seg.weight) {
         attrs.push('font-weight="600"');
       }
       return `<tspan ${attrs.join(' ')}>${esc(seg.text)}</tspan>`;

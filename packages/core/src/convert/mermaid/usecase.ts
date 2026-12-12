@@ -300,7 +300,9 @@ function jsonCard(graph: Graph, match: RegExpMatchArray, line: Line, ctx: Ctx) {
   const rows: string[] = [];
   const walk = (value: unknown, path: string) => {
     if (value && typeof value === 'object') {
-      const entries = Array.isArray(value) ? value.map((item, i) => [`[${i}]`, item] as const) : Object.entries(value);
+      const entries = Array.isArray(value)
+        ? value.map((item, index) => [`[${index}]`, item] as const)
+        : Object.entries(value);
       if (!entries.length) {
         rows.push(`${path} || ${Array.isArray(value) ? '[]' : '{}'}`);
       }

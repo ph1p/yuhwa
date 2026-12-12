@@ -77,7 +77,7 @@ export const DOMAIN_RE: RegExp = new RegExp(
 );
 export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
 
-export function parseCynefin(body: string[], props: Props, warn: (i: number, msg: string) => void): Cynefin {
+export function parseCynefin(body: string[], props: Props, warn: (line: number, message: string) => void): Cynefin {
   const domains = Object.fromEntries(DOMAINS.map((key) => [key, { key, items: [] }])) as unknown as Record<
     DomainKey,
     CDomain
@@ -88,7 +88,7 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
   let current: DomainKey | undefined;
   /** under a domain line with another tool's word: its items are dropped with it */
   let lost = false;
-  body.forEach((rawLine, i) => {
+  body.forEach((rawLine, lineIndex) => {
     const line = rawLine.trim();
     if (!line || line.startsWith('%%')) {
       return;
@@ -101,13 +101,13 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
       const word = domainMatch[1].toLowerCase();
       const key = DOMAIN_WORDS[word];
       if (!key) {
-        warn(i, `cynefin: unknown domain "${domainMatch[1]}": write ${DOMAIN_HINTS[word]}`);
+        warn(lineIndex, `cynefin: unknown domain "${domainMatch[1]}": write ${DOMAIN_HINTS[word]}`);
         current = undefined;
         lost = true;
         return;
       }
       const domain = domains[key];
-      domain.line = i;
+      domain.line = lineIndex;
       const tone = tail.color ?? (domainMatch[2] ? colorOf(domainMatch[2]) : undefined);
       if (tone) {
         domain.tone = tone;
@@ -128,12 +128,12 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
         label: label ? unquote(label) : undefined,
         tone: tail.color,
         dashed: arrowMatch[2] === '-->',
-        line: i,
+        line: lineIndex,
       });
       return;
     }
     if (/^(title|acc(Title|Descr))\b/i.test(core)) {
-      return warn(i, 'cynefin: write the title in the panel header');
+      return warn(lineIndex, 'cynefin: write the title in the panel header');
     }
     const name = itemName(core);
     if (!name || lost) {
@@ -141,12 +141,12 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
     }
     if (!current) {
       return warn(
-        i,
+        lineIndex,
         `cynefin: "${name}" comes before any domain line (complex, complicated, clear, chaotic, confusion)`,
       );
     }
     const id = partId(name, seen, `i${items.length + 1}`, /^i\d+$/);
-    const item: CItem = { id, name, domain: current, tone: tail.color, line: i };
+    const item: CItem = { id, name, domain: current, tone: tail.color, line: lineIndex };
     items.push(item);
     domains[current].items.push(item);
   });

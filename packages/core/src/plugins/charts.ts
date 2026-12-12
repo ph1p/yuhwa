@@ -21,27 +21,13 @@ import {
   textEl,
   COLOR_TOKEN,
 } from '../plugin.ts';
+import { extent, maxOf } from './shared.ts';
 
 const nums = (text: string) =>
   text
     .split(/[\s,]+/)
     .map(Number)
     .filter((value) => Number.isFinite(value));
-
-/** smallest and largest value; loops, since spreading 100k+ values overflows the stack */
-function extent(values: number[]): [number, number] {
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const value of values) {
-    if (value < lo) {
-      lo = value;
-    }
-    if (value > hi) {
-      hi = value;
-    }
-  }
-  return [lo, hi];
-}
 
 const toneOf = (color: string | undefined, ctx: RowPaint) => inkColor(color, ctx.theme, ctx.theme.accent);
 
@@ -65,14 +51,14 @@ const bars: RowKind<BarsRow> = {
   measure: (row, { fs }) => ({ w: row.values.length * fs * 0.85, h: fs * 3.4 }),
   render(row, box, ctx) {
     const { fs } = ctx;
-    const max = Math.max(extent(row.values)[1], 0) || 1;
+    const max = maxOf(row.values, 0) || 1;
     const base = box.y + box.h - fs * 0.35;
     const full = box.h - fs * 0.7;
     const color = toneOf(row.color, ctx);
     return row.values
-      .map((value, i) => {
+      .map((value, index) => {
         const barHeight = Math.max(1.5, (Math.max(0, value) / max) * full);
-        return `<rect x="${f(box.x + i * fs * 0.85)}" y="${f(base - barHeight)}" width="${f(fs * 0.55)}" height="${f(barHeight)}" rx="1.5" fill="${color}"/>`;
+        return `<rect x="${f(box.x + index * fs * 0.85)}" y="${f(base - barHeight)}" width="${f(fs * 0.55)}" height="${f(barHeight)}" rx="1.5" fill="${color}"/>`;
       })
       .join('');
   },
@@ -104,11 +90,11 @@ const spark: RowKind<SparkRow> = {
     const span = hi / 2 - lo / 2;
     const top = box.y + fs * 0.45;
     const bottom = box.y + box.h - fs * 0.45;
-    const at = (y: number) => (span ? (y / 2 - lo / 2) / span : 0.5);
+    const at = (value: number) => (span ? (value / 2 - lo / 2) / span : 0.5);
     const points = values.map(
-      (y, i) => [box.x + (i / (values.length - 1)) * box.w, bottom - at(y) * (bottom - top)] as const,
+      (value, index) => [box.x + (index / (values.length - 1)) * box.w, bottom - at(value) * (bottom - top)] as const,
     );
-    const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)},${f(y)}`).join('');
+    const line = points.map(([x, y], index) => `${index ? 'L' : 'M'}${f(x)},${f(y)}`).join('');
     const color = toneOf(row.color, ctx);
     const [lastX, lastY] = points[points.length - 1];
     return (
@@ -215,8 +201,8 @@ const stat: RowKind<StatRow> = {
     const out: string[] = [];
     const valueColors = row.color ? { ...col, text: toneOf(row.color, ctx) } : col;
     let x = box.x;
-    row.items.forEach((item, i) => {
-      if (i > 0) {
+    row.items.forEach((item, index) => {
+      if (index > 0) {
         const dividerX = x - gap / 2;
         out.push(
           `<path d="M${f(dividerX)},${f(box.y + fs * 0.3)}V${f(box.y + box.h - fs * 0.3)}" stroke="${col.stroke}" stroke-width="1"/>`,
@@ -224,7 +210,7 @@ const stat: RowKind<StatRow> = {
       }
       out.push(renderSegs(item.value, x, box.y + big * 0.62, big, valueColors, theme, false, 700));
       out.push(renderSegs(item.label, x, box.y + big * 1.25 + fs * 0.6, fs * 0.9, col, theme, true));
-      x += widths[i] + gap;
+      x += widths[index] + gap;
     });
     return out.join('');
   },

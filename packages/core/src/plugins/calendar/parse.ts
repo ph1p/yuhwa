@@ -8,11 +8,11 @@ import { isComment } from '../shared.ts';
 
 export const DAY = 86_400_000;
 /** the longest range a heatmap draws */
-export const MAX_YEARS = 3;
+const MAX_YEARS = 3;
 /** the most months a month view draws */
-export const MAX_MONTHS = 12;
+const MAX_MONTHS = 12;
 
-export type CalendarType = 'month' | 'heatmap';
+type CalendarType = 'month' | 'heatmap';
 
 export interface Entry {
   /** part id: the date as written, `#2`, `#3` … on repeats */
@@ -60,7 +60,7 @@ const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?\s*(?:\[([^\]]*)\])?(?:\s*
 const NUMBER_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 
 /** UTC ms of a full `YYYY-MM-DD`, NaN otherwise */
-export const dayOf = (text: string): number => (DAY_RE.test(text) ? parseDate(text) : NaN);
+const dayOf = (text: string): number => (DAY_RE.test(text) ? parseDate(text) : NaN);
 
 /** the first day of the week `day` falls in */
 export const weekOf = (day: number, weekStart: number): number =>
@@ -78,12 +78,12 @@ function colorIn(group: string): string | undefined {
 }
 
 /** the last day `[from, from + 3 years)` holds */
-export const capOf = (from: number): number => {
+const capOf = (from: number): number => {
   const date = new Date(from);
   return utcDate(date.getUTCFullYear() + MAX_YEARS, date.getUTCMonth(), date.getUTCDate()) - DAY;
 };
 
-export interface Read {
+interface Read {
   date: string;
   from: number;
   to: number;
@@ -177,7 +177,7 @@ function heatRange(lo: number, hi: number, start: number, end: number, weekStart
   return [start, end];
 }
 
-export function parseCalendar(body: string[], props: Props, warn: (i: number, msg: string) => void): Calendar {
+export function parseCalendar(body: string[], props: Props, warn: (line: number, message: string) => void): Calendar {
   const type: CalendarType = /^(heat|contrib)/i.test(props.type ?? '') ? 'heatmap' : 'month';
   if (props.type !== undefined && !/^(month|heatmap|contributions)$/i.test(props.type.trim())) {
     warn(-1, `calendar: unknown type "${props.type}" (month, heatmap)`);
@@ -186,18 +186,18 @@ export function parseCalendar(body: string[], props: Props, warn: (i: number, ms
   const seen = new Map<string, number>();
   let lo = NaN;
   let hi = NaN;
-  body.forEach((rawLine, i) => {
+  body.forEach((rawLine, lineIndex) => {
     const line = rawLine.trim();
     if (!line || isComment(line)) {
       return;
     }
     const read = readEntry(line, type);
     if (!read.ok) {
-      return warn(i, read.error);
+      return warn(lineIndex, read.error);
     }
     let to = read.to;
     if (to > capOf(read.from)) {
-      warn(i, `calendar: a range covers at most ${MAX_YEARS} years`);
+      warn(lineIndex, `calendar: a range covers at most ${MAX_YEARS} years`);
       to = capOf(read.from);
     }
     const count = (seen.get(read.date) ?? 0) + 1;
@@ -211,7 +211,7 @@ export function parseCalendar(body: string[], props: Props, warn: (i: number, ms
       text: read.text,
       value: Number(read.text) || 0,
       tone: read.tone,
-      line: i,
+      line: lineIndex,
     });
     lo = Number.isNaN(lo) || read.from < lo ? read.from : lo;
     hi = Number.isNaN(hi) || to > hi ? to : hi;

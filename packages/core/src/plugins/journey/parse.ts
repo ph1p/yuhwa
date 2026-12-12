@@ -49,12 +49,12 @@ export const TASK_RE: RegExp = new RegExp(
   String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*(.*?)(?:\s+by\s+(.*?))?\s*$`,
 );
 
-export function parseJourney(body: string[], props: Props, warn: (i: number, msg: string) => void): Journey {
+export function parseJourney(body: string[], props: Props, warn: (line: number, msg: string) => void): Journey {
   const sections: JSection[] = [];
   const tasks: JTask[] = [];
   const actors: string[] = [];
   const seen = new Set<string>();
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
@@ -63,26 +63,29 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
     if (section) {
       const [name, tail] = splitTrailingProps((section[1] ?? '').trim(), onlyColor);
       if (!name) {
-        return warn(i, 'journey: a section needs a name, as in `--- Go to work ---`');
+        return warn(lineIndex, 'journey: a section needs a name, as in `--- Go to work ---`');
       }
-      sections.push({ id: `s${sections.length + 1}`, name: unquote(name), tone: tail.color, line: i });
+      sections.push({ id: `s${sections.length + 1}`, name: unquote(name), tone: tail.color, line: lineIndex });
       return;
     }
     if (/^(title|acc(Title|Descr))\b/i.test(line) && !line.includes(':')) {
-      return warn(i, 'journey: write the title in the panel header');
+      return warn(lineIndex, 'journey: write the title in the panel header');
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
     const match = core.match(TASK_RE);
     if (!match) {
-      return warn(i, `journey: cannot read "${line}" (expected "task: score by actor, actor" or "--- Section ---")`);
+      return warn(
+        lineIndex,
+        `journey: cannot read "${line}" (expected "task: score by actor, actor" or "--- Section ---")`,
+      );
     }
     const label = unquote(match[1].trim());
     let score = match[3] === '' ? NaN : Number(match[3]);
     if (!Number.isFinite(score)) {
-      return warn(i, `journey: "${label}" needs a score from ${MIN_SCORE} to ${MAX_SCORE}`);
+      return warn(lineIndex, `journey: "${label}" needs a score from ${MIN_SCORE} to ${MAX_SCORE}`);
     }
     if (score < MIN_SCORE || score > MAX_SCORE) {
-      warn(i, `journey: score ${match[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
+      warn(lineIndex, `journey: score ${match[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
       score = clampScore(score);
     }
     const who = splitList(match[4] ?? '');
@@ -100,7 +103,7 @@ export function parseJourney(body: string[], props: Props, warn: (i: number, msg
       actors: who,
       tone: tail.color ?? (match[2] === undefined ? undefined : colorOf(match[2])),
       section: sections.length - 1,
-      line: i,
+      line: lineIndex,
     });
   });
   return {

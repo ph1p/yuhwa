@@ -141,8 +141,8 @@ export const afterIds = (start: string): string[] =>
     .filter(Boolean);
 
 /** the day a `today:` value marks: `now` is the current day; NaN when none */
-export const todayOf = (v: string | undefined): number =>
-  v === 'now' ? Math.floor(Date.now() / DAY) * DAY : parseDate(v ?? '');
+export const todayOf = (value: string | undefined): number =>
+  value === 'now' ? Math.floor(Date.now() / DAY) * DAY : parseDate(value ?? '');
 
 export function parseGantt(body: string[], props: Props, warn: (i: number, msg: string) => void): Gantt {
   const tasks: Task[] = [];
@@ -151,7 +151,7 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
   const sectionTones: (string | undefined)[] = [];
   const sectionLines: number[] = [];
   const links: Link[] = [];
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
@@ -162,15 +162,15 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
       const propsMatch = name.match(/^(.*?)\s*\[([^\]]*)\]$/);
       sections.push(propsMatch ? propsMatch[1] : name);
       sectionTones.push(propsMatch ? parseProps(propsMatch[2]).color : undefined);
-      sectionLines.push(i);
+      sectionLines.push(lineIndex);
       return;
     }
     if (LINK_RE.test(line)) {
       const hops = line.split('->').map((hop) => hop.trim().split(/\s+/));
-      for (let k = 1; k < hops.length; k++) {
-        for (const from of hops[k - 1]) {
-          for (const to of hops[k]) {
-            links.push({ from, to, line: i });
+      for (let hop = 1; hop < hops.length; hop++) {
+        for (const from of hops[hop - 1]) {
+          for (const to of hops[hop]) {
+            links.push({ from, to, line: lineIndex });
           }
         }
       }
@@ -179,15 +179,18 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     const [core, tail] = splitTrailingProps(line);
     const match = core.match(TASK_RE);
     if (!match) {
-      return warn(i, `gantt: cannot read "${line}" (expected "id: 5d from 2025-01-06", "a -> b" or "--- Section ---")`);
+      return warn(
+        lineIndex,
+        `gantt: cannot read "${line}" (expected "id: 5d from 2025-01-06", "a -> b" or "--- Section ---")`,
+      );
     }
     const [, id, label, rawProps, rest] = match;
     if (tasks.some((task) => task.id === id)) {
-      warn(i, `gantt: task "${id}" is defined twice`);
+      warn(lineIndex, `gantt: task "${id}" is defined twice`);
     }
     const taskProps = { ...parseProps(rawProps), ...tail };
     const milestone = taskProps.milestone === 'true';
-    const spec: Spec = { line: i, date: NaN, after: [], span: null, endDate: NaN };
+    const spec: Spec = { line: lineIndex, date: NaN, after: [], span: null, endDate: NaN };
     const { start: first, length: second } = splitSchedule(rest);
     if (/^after\s/i.test(first)) {
       spec.after = afterIds(first);
@@ -195,7 +198,7 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
       spec.date = parseDate(first);
       if (Number.isNaN(spec.date)) {
         warn(
-          i,
+          lineIndex,
           `gantt: cannot read "${rest.trim()}": write a length (3h, 5d, 2w, 3mo, 2q, 1y), then "from DATE" or "after a, b"`,
         );
       }
@@ -206,7 +209,7 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
         spec.endDate = parseDate(second);
         if (Number.isNaN(spec.endDate)) {
           warn(
-            i,
+            lineIndex,
             first
               ? `gantt: "${second}" is not an end date (YYYY-MM-DD)`
               : `gantt: "${second}" is not a date (YYYY-MM-DD)`,
@@ -214,14 +217,14 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
         }
       }
     } else if (!milestone && first) {
-      warn(i, `gantt: task "${id}" needs a length, e.g. "${formatSchedule(first, '3d')}"`);
+      warn(lineIndex, `gantt: task "${id}" needs a length, e.g. "${formatSchedule(first, '3d')}"`);
     }
     const progress =
       taskProps.progress === undefined
         ? NaN
         : parseFloat(taskProps.progress) / (taskProps.progress.endsWith('%') ? 100 : 1);
     if (taskProps.progress !== undefined && !(progress >= 0 && progress <= 1)) {
-      warn(i, `gantt: progress "${taskProps.progress}" must be 0% to 100%`);
+      warn(lineIndex, `gantt: progress "${taskProps.progress}" must be 0% to 100%`);
     }
     tasks.push({
       id,
@@ -238,7 +241,7 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
       after: spec.after,
       noArrows: taskProps.arrows === 'hide',
       span: spec.span && 'months' in spec.span ? second.replace(/\s+/g, '') : undefined,
-      line: i,
+      line: lineIndex,
       schedule: { start: first, length: second },
       section: sections.length - 1,
     });
@@ -249,23 +252,23 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
   const byId = new Map(tasks.map((task, index) => [task.id, index]));
   const state = tasks.map(() => 0); // 0 new, 1 visiting, 2 done
   const known = specs.map((spec) => spec.date).filter((date) => !Number.isNaN(date));
-  const fallback = known.length ? known.reduce((a, b) => Math.min(a, b)) : Date.UTC(2025, 0, 1);
+  const fallback = known.length ? known.reduce((earliest, date) => Math.min(earliest, date)) : Date.UTC(2025, 0, 1);
   // what a task waits for: its `after` ids, or the task above when it has no date
-  const depsOf = (i: number): (string | number)[] => {
-    const spec = specs[i];
+  const depsOf = (taskIndex: number): (string | number)[] => {
+    const spec = specs[taskIndex];
     if (spec.after.length) {
       return spec.after;
     }
-    return Number.isNaN(spec.date) && i > 0 ? [i - 1] : [];
+    return Number.isNaN(spec.date) && taskIndex > 0 ? [taskIndex - 1] : [];
   };
-  const finish = (i: number, ends: number[]): number => {
-    const task = tasks[i];
-    const spec = specs[i];
+  const finish = (taskIndex: number, ends: number[]): number => {
+    const task = tasks[taskIndex];
+    const spec = specs[taskIndex];
     let start = spec.date;
     if (spec.after.length) {
-      start = ends.length ? ends.reduce((a, b) => Math.max(a, b)) : fallback;
+      start = ends.length ? ends.reduce((latest, end) => Math.max(latest, end)) : fallback;
     } else if (Number.isNaN(start)) {
-      if (i > 0) {
+      if (taskIndex > 0) {
         start = ends[0];
       } else {
         warn(spec.line, `gantt: the first task needs a start date`);
@@ -286,14 +289,15 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
       warn(spec.line, `gantt: task "${task.id}" ends past the last date a chart can show`);
       task.end = start;
     }
-    state[i] = 2;
+    state[taskIndex] = 2;
     return task.end;
   };
   // an explicit stack, not recursion: a long `after` chain must not overflow
   interface Frame {
-    i: number;
+    task: number;
     deps: (string | number)[];
-    k: number;
+    /** the next dep to resolve */
+    next: number;
     ends: number[];
   }
   const resolve = (root: number) => {
@@ -301,33 +305,33 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
       return;
     }
     state[root] = 1;
-    const stack: Frame[] = [{ i: root, deps: depsOf(root), k: 0, ends: [] }];
+    const stack: Frame[] = [{ task: root, deps: depsOf(root), next: 0, ends: [] }];
     while (stack.length) {
       const frame = stack[stack.length - 1];
-      if (frame.k < frame.deps.length) {
-        const dep = frame.deps[frame.k++];
-        const j = typeof dep === 'number' ? dep : byId.get(dep);
-        if (j === undefined) {
-          warn(specs[frame.i].line, `gantt: "after ${dep}": no task "${dep}"`);
-        } else if (state[j] === 2) {
-          frame.ends.push(tasks[j].end);
-        } else if (state[j] === 1) {
-          warn(specs[j].line, `gantt: "${tasks[j].id}" depends on itself through "after"`);
+      if (frame.next < frame.deps.length) {
+        const dep = frame.deps[frame.next++];
+        const depIndex = typeof dep === 'number' ? dep : byId.get(dep);
+        if (depIndex === undefined) {
+          warn(specs[frame.task].line, `gantt: "after ${dep}": no task "${dep}"`);
+        } else if (state[depIndex] === 2) {
+          frame.ends.push(tasks[depIndex].end);
+        } else if (state[depIndex] === 1) {
+          warn(specs[depIndex].line, `gantt: "${tasks[depIndex].id}" depends on itself through "after"`);
           frame.ends.push(fallback);
         } else {
-          state[j] = 1;
-          stack.push({ i: j, deps: depsOf(j), k: 0, ends: [] });
+          state[depIndex] = 1;
+          stack.push({ task: depIndex, deps: depsOf(depIndex), next: 0, ends: [] });
         }
         continue;
       }
       stack.pop();
-      const end = finish(frame.i, frame.ends);
+      const end = finish(frame.task, frame.ends);
       if (stack.length) {
         stack[stack.length - 1].ends.push(end);
       }
     }
   };
-  tasks.forEach((_, i) => resolve(i));
+  tasks.forEach((_task, index) => resolve(index));
   links.forEach((link) => {
     for (const id of [link.from, link.to]) {
       if (!byId.has(id)) {

@@ -19,9 +19,10 @@ import {
   oneLine,
   q,
   readLines,
+  settingValue,
   styleOf,
   titleOf,
-  toId,
+  uniqueId,
 } from './util.ts';
 
 type Kind = 'state' | 'start' | 'end' | 'fork' | 'choice' | 'note';
@@ -75,6 +76,7 @@ const ENDPOINT_RE = /^(.+?)(?::::([\w-]+))?$/;
 /** Parses state diagram lines into nodes, composite boxes and edges, then writes yuhwa. */
 class StateDiagram {
   private readonly nodes = new Map<string, SNode>();
+  private readonly ids = new Map<string, string>();
   private readonly boxes = new Map<string, Box>();
   private readonly root: Box = { id: '', label: '', items: [] };
   private readonly stack: Box[] = [this.root];
@@ -132,7 +134,7 @@ class StateDiagram {
 
   /** The node for a state name, created in the current box on first mention. */
   private node(raw: string, kind: Kind = 'state') {
-    const id = toId(raw);
+    const id = uniqueId(raw, this.ids);
     const existing = this.nodes.get(id);
     if (existing) {
       if (kind !== 'state') {
@@ -170,8 +172,8 @@ class StateDiagram {
       return this.pseudo(isEnd);
     }
     const [, name, className] = raw.match(ENDPOINT_RE)!;
-    if (this.boxes.has(toId(name))) {
-      return toId(name);
+    if (this.boxes.has(uniqueId(name, this.ids))) {
+      return uniqueId(name, this.ids);
     }
     const target = this.node(name);
     if (className && !target.classes.includes(className)) {
@@ -231,7 +233,7 @@ class StateDiagram {
       return false;
     }
     const [, quotedLabel, name] = match;
-    const id = toId(name);
+    const id = uniqueId(name, this.ids);
     // a state used before its block: the block replaces it
     if (this.nodes.delete(id)) {
       for (const box of [this.root, ...this.boxes.values()]) {
@@ -385,7 +387,9 @@ class StateDiagram {
     for (const edge of this.edges) {
       out.push(writeEdge(edge));
     }
-    const head = [this.title ? `title: ${this.title}` : '', `direction: ${this.direction}`].filter(Boolean);
+    const head = [this.title ? `title: ${settingValue(this.title)}` : '', `direction: ${this.direction}`].filter(
+      Boolean,
+    );
     const defs = [...this.pseudoClassDefs(), ...this.classDefs];
     return [...head, ...(defs.length ? ['', ...defs] : []), '', ...out];
   }

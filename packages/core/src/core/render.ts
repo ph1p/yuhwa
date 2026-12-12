@@ -217,7 +217,7 @@ function draw(diagram: Diagram, layout: Layout, opts: RenderOptions) {
 
   const head = titleBlock(diagram, theme);
   if (head) {
-    const pad = parseFloat(diagram.settings.padding) || 24;
+    const pad = size(diagram.settings.padding, 24);
     let y = bounds.y + pad;
     // inline markup works in titles: **bold**, `accent`, {green | color}, {chip | x}
     const ink = nodeInk(theme, theme.title);
@@ -239,7 +239,7 @@ function draw(diagram: Diagram, layout: Layout, opts: RenderOptions) {
       out.push(
         decoration.render(entry.value, entry.area, theme, {
           pad: size(diagram.settings.padding, 24),
-          bounds: bounds,
+          bounds,
           d: diagram,
         }),
       );

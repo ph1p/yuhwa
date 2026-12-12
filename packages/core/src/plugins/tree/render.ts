@@ -60,13 +60,12 @@ export const geometry: (tree: Tree, ctx: PanelCtx) => Geometry = perPass(functio
   const { measure, theme } = ctx;
   const mono = theme.mono;
   const fs = ctx.fs * 0.85;
-  const nfs = fs;
   const subFs = fs * 0.85;
   const pad = fs * 0.75;
   const av = tree.avatars ? fs * 2.3 : 0;
   const avGap = tree.avatars ? fs * 0.6 : 0;
   const maxText = fs * MAX_CARD - pad * 2 - av - avGap;
-  const nameW = (text: string) => segsW(parseInline(text), nfs, mono, measure, 700);
+  const nameW = (text: string) => segsW(parseInline(text), fs, mono, measure, 700);
   const subW = (text: string) => segsW(parseInline(text), subFs, mono, measure);
   /** `text` cut to fit the card, and its width */
   const fit = (text: string, widthOf: (text: string) => number): [string, number] => {
@@ -90,7 +89,7 @@ export const geometry: (tree: Tree, ctx: PanelCtx) => Geometry = perPass(functio
   // a little slack, so fonts that render wider than the measure still fit
   const cw = pad * 2 + av + avGap + textW + fs * 0.4;
   const hasSub = tree.all.some((item) => item.sub);
-  const ch = Math.max(av, nfs * 1.3 + (hasSub ? subFs * 1.4 : 0)) + pad * 2;
+  const ch = Math.max(av, fs * 1.3 + (hasSub ? subFs * 1.4 : 0)) + pad * 2;
   const right = tree.direction === 'right';
   const [bu, bv] = right ? [ch, cw] : [cw, ch];
   // gaps between siblings, between levels, and from the stem to an aside

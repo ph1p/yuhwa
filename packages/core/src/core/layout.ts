@@ -78,8 +78,8 @@ function longEdgesOverBudget(edges: RankEdge[], rank: Map<string, number>) {
   }
   const spans = edges
     .map((edge) => ({ idx: edge.idx, n: span(edge) }))
-    .filter((e) => e.n > 0)
-    .sort((a, b) => b.n - a.n);
+    .filter((entry) => entry.n > 0)
+    .sort((left, right) => right.n - left.n);
   for (const entry of spans) {
     if (total <= MAX_DUMMIES) {
       break;
@@ -201,7 +201,7 @@ function place(diagram: Diagram, options: LayoutOptions) {
   const sameRank = [
     ...(diagram.layout.ranks ?? []),
     ...placed.same,
-    ...rankAligns.filter((align) => !align.within).map((a) => a.ids),
+    ...rankAligns.filter((align) => !align.within).map((align) => align.ids),
   ]
     .map((set) => set.filter((id) => nodes.has(id)))
     .filter((set) => set.length > 1);
@@ -210,7 +210,7 @@ function place(diagram: Diagram, options: LayoutOptions) {
   }
   // a node tied in only by constraint:false edges (a note, a legend) sits in
   // its partner's rank, next to it, instead of drifting to rank 0
-  const ranked = new Set(rankEdges.flatMap((e) => [e.from, e.to]));
+  const ranked = new Set(rankEdges.flatMap((edge) => [edge.from, edge.to]));
   const attach = new Map<string, [string, number]>();
   for (const edge of diagram.edges) {
     if (edge.props.constraint !== 'false' || !nodes.has(edge.from) || !nodes.has(edge.to)) {

@@ -63,7 +63,7 @@ export function saveEditorFiles(
  */
 function renderedPage(md: string, file: string, base: string): string | undefined {
   const lines = md.split('\n');
-  const blocks = findBlocks(md);
+  const blocks = findBlocks(md, basename(file, extname(file)).toLowerCase());
   const images = blocks.flatMap((block) => (block.image ? [lines[block.image[0]]] : []));
   if (!images.length && !blocks.some((block) => block.kind === 'comment')) {
     return undefined;

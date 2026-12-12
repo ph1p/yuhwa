@@ -2,17 +2,14 @@
 import type { PanelPart, PartChange, PartEdit } from '../plugin.ts';
 import { onlyColor, setLineProp, splitTrailingProps } from '../plugin.ts';
 import { HEAD_RE, LINE_RE, parseTreemap, type TNode, type Treemap } from './treemap.ts';
-import { moveActions, padOf } from './shared.ts';
+import { blockEnd, freshText, moveBlock, parentOf, removeBlock } from './mindmap/outline.ts';
+import { moveActions, padOf, withIndices } from './shared.ts';
 
 const VALUE_RE = /^\d*\.?\d+(?:e[+-]?\d+)?$/i;
 const quoted = (text: string) => `"${text.replace(/"/g, "'")}"`;
 
-/** the body line index just past `node` and everything nested under it */
-const blockEnd = (node: TNode): number => (node.children.length ? blockEnd(node.children.at(-1)!) : node.line + 1);
-
 /** the siblings `node` sits among */
-const siblingsOf = (map: Treemap, node: TNode): TNode[] =>
-  map.all.find((parent) => parent.children.includes(node))?.children ?? map.roots;
+const siblingsOf = (map: Treemap, node: TNode): TNode[] => parentOf(map.all, node)?.children ?? map.roots;
 
 /** every node: a branch takes a name and children, a leaf a name and a value */
 export function treemapParts(map: Treemap): PanelPart[] {
@@ -41,7 +38,7 @@ export function treemapParts(map: Treemap): PanelPart[] {
 function rewrite(raw: string, subs: { 1?: string; 3?: string }): string | null {
   const trimmed = raw.trim();
   const [core] = splitTrailingProps(trimmed, onlyColor);
-  const match = new RegExp(LINE_RE.source, `${LINE_RE.flags}d`).exec(core);
+  const match = withIndices(LINE_RE).exec(core);
   if (!match?.indices) {
     return null;
   }
@@ -104,16 +101,6 @@ function setField(body: string[], map: Treemap, node: TNode, key: string, raw: s
     : done(withLine(body, node.line, line), node.line, (now) => now.all[at]?.value === Number(value));
 }
 
-/** a new name not yet in the map */
-function freshName(map: Treemap): string {
-  const taken = new Set(map.all.map((node) => node.name));
-  let name = 'New item';
-  for (let k = 2; taken.has(name); k++) {
-    name = `New item ${k}`;
-  }
-  return name;
-}
-
 export function editTreemap(body: string[], edit: PartEdit, map: Treemap): PartChange | null {
   const node = edit.id === undefined ? undefined : map.all.find((candidate) => candidate.id === edit.id);
   if (edit.id !== undefined && !node) {
@@ -124,36 +111,25 @@ export function editTreemap(body: string[], edit: PartEdit, map: Treemap): PartC
       return setField(body, map, node!, edit.key, edit.value);
     case 'up':
     case 'down': {
-      const list = siblingsOf(map, node!);
-      const i = list.indexOf(node!);
-      const up = edit.op === 'up';
-      const other = list[up ? i - 1 : i + 1];
-      if (!other) {
-        return null;
-      }
-      const [a, b] = up ? [other, node!] : [node!, other];
-      // swap the two neighbouring blocks: [a..b) and [b..end of b)
-      const first = body.slice(a.line, b.line);
-      const second = body.slice(b.line, blockEnd(b));
-      const out = [...body];
-      out.splice(a.line, first.length + second.length, ...second, ...first);
-      return done(out, up ? a.line : a.line + second.length);
+      const moved = moveBlock(body, siblingsOf(map, node!), node!, edit.op === 'up');
+      return moved && done(moved.body, moved.line);
     }
-    case 'remove': {
-      const out = [...body];
-      out.splice(node!.line, blockEnd(node!) - node!.line);
-      return done(out);
-    }
+    case 'remove':
+      return done(removeBlock(body, node!));
     case 'add': {
       if (node && !node.children.length) {
         return null;
       }
-      const last = node ? node.children.at(-1) : map.roots.at(-1);
-      const where = node || last ? blockEnd((node ?? last)!) : body.length;
+      const after = node ?? map.roots.at(-1);
+      const where = after ? blockEnd(after) : body.length;
       const first = node ? node.children[0] : map.roots[0];
       const pad = first ? padOf(body[first.line]) : '';
+      const name = freshText(
+        map.all.map((item) => item.name),
+        'New item',
+      );
       const out = [...body];
-      out.splice(where, 0, `${pad}${freshName(map)}: 10`);
+      out.splice(where, 0, `${pad}${name}: 10`);
       return done(out, where);
     }
   }

@@ -175,20 +175,22 @@ function alignGroupOrder(layers: VNode[][], pinned?: Map<string, number>) {
   const rank = (group: string) => ranks.get(group)!;
   const reorder = (segment: VNode[], depth: number): VNode[] => {
     // split into entities: a run of nodes sharing path[depth], or one loose node
-    const entities: { g?: string; nodes: VNode[] }[] = [];
+    const entities: { group?: string; nodes: VNode[] }[] = [];
     for (const vnode of segment) {
       const group = vnode.path[depth];
       const last = entities[entities.length - 1];
-      if (group !== undefined && last?.g === group) {
+      if (group !== undefined && last?.group === group) {
         last.nodes.push(vnode);
       } else {
-        entities.push({ g: group, nodes: [vnode] });
+        entities.push({ group, nodes: [vnode] });
       }
     }
-    const slots = entities.map((entity, i) => (entity.g !== undefined ? i : -1)).filter((i) => i >= 0);
-    const sorted = slots.map((i) => entities[i]).sort((a, b) => rank(a.g!) - rank(b.g!));
-    slots.forEach((slot, k) => (entities[slot] = sorted[k]));
-    return entities.flatMap((entity) => (entity.g !== undefined ? reorder(entity.nodes, depth + 1) : entity.nodes));
+    const slots = entities
+      .map((entity, index) => (entity.group !== undefined ? index : -1))
+      .filter((index) => index >= 0);
+    const sorted = slots.map((slot) => entities[slot]).sort((left, right) => rank(left.group!) - rank(right.group!));
+    slots.forEach((slot, index) => (entities[slot] = sorted[index]));
+    return entities.flatMap((entity) => (entity.group !== undefined ? reorder(entity.nodes, depth + 1) : entity.nodes));
   };
   for (let r = 0; r < layers.length; r++) {
     layers[r] = reorder(layers[r], 0);
@@ -205,9 +207,9 @@ const LOOSE: SortKey = [1, 0];
 function sortLayer(layer: VNode[], bary: Float64Array, pinned?: Map<string, number>) {
   // decorate once so the comparator does no map lookups or allocation
   if (layer.every((vnode) => !vnode.path.length)) {
-    const keyed = layer.map((vnode, orig) => ({ v: vnode, orig, b: bary[vnode.u] }));
-    keyed.sort((ka, kb) => ka.b - kb.b || ka.orig - kb.orig);
-    keyed.forEach((entry, i) => (layer[i] = entry.v));
+    const keyed = layer.map((vnode, orig) => ({ vnode, orig, bary: bary[vnode.u] }));
+    keyed.sort((left, right) => left.bary - right.bary || left.orig - right.orig);
+    keyed.forEach((entry, index) => (layer[index] = entry.vnode));
     return;
   }
   const groupKey = new Map<string, SortKey>();

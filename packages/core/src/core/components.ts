@@ -24,13 +24,16 @@ export function splitList(text: string): string[] {
   let current = '';
   let quoteChar: string | null = null;
   let nest = 0;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
     if (quoteChar) {
       if (char === '\\') {
-        current += char + (text[++i] ?? '');
+        current += char + (text[++index] ?? '');
       } else {
-        ((current += char), char === quoteChar && (quoteChar = null));
+        current += char;
+        if (char === quoteChar) {
+          quoteChar = null;
+        }
       }
       continue;
     }

@@ -1,7 +1,8 @@
 /** Venn edits: the parts an editor lists and the body changes it asks for. */
 import type { PanelPart, PartChange, PartEdit, Props } from '../../plugin.ts';
 import { serializeProps, setLineProp } from '../../plugin.ts';
-import { padOf, unquote } from '../shared.ts';
+import { freshText } from '../mindmap/outline.ts';
+import { padOf, unquote, withIndices } from '../shared.ts';
 import {
   HEAD_RE,
   LINE_RE,
@@ -14,7 +15,6 @@ import {
   type Venn,
 } from './parse.ts';
 
-const LINE_D = new RegExp(LINE_RE.source, 'd');
 const never = () => false;
 
 /** a region's texts as one field: `;` ends a line in a panel body, so it joins them */
@@ -28,7 +28,7 @@ const ownRegion = (data: Venn, k: number) =>
 /** a line read as the parser reads it, with group offsets into its trimmed text */
 function readLine(line: string) {
   const trimmed = line.trim();
-  const match = LINE_D.exec(trimmed);
+  const match = withIndices(LINE_RE).exec(trimmed);
   return match?.indices?.[1] ? { pad: padOf(line), trimmed, match, names: match.indices[1] } : null;
 }
 
@@ -38,7 +38,8 @@ function withText(line: string, text: string): string | null {
   if (!read) {
     return null;
   }
-  const end = read.match.indices![2] ? read.match.indices![2][1] + 1 : read.names[1];
+  const props = read.match.indices?.[2];
+  const end = props ? props[1] + 1 : read.names[1];
   return `${read.pad}${read.trimmed.slice(0, end)}${text ? `: ${text}` : ''}`;
 }
 
@@ -134,16 +135,6 @@ function setProp(body: string[], lines: number[], head: string, key: string, val
   return out.every((line, i) => line === body[i]) ? null : out;
 }
 
-/** `New set`, `New set 2`, … */
-function freshName(data: Venn): string {
-  const names = new Set(data.sets.map((set) => set.name));
-  let name = 'New set';
-  for (let k = 2; names.has(name); k++) {
-    name = `New set ${k}`;
-  }
-  return name;
-}
-
 /**
  * One edit to the venn body:
  * - a set: rename it (every line naming it follows), its texts (`items`, one
@@ -157,7 +148,10 @@ export function editVenn(body: string[], edit: PartEdit, data: Venn): PartChange
     if (edit.id !== undefined || data.sets.length >= MAX_SETS) {
       return null;
     }
-    const name = freshName(data);
+    const name = freshText(
+      data.sets.map((set) => set.name),
+      'New set',
+    );
     const own = data.regions.filter((region) => region.sets.length === 1).flatMap((region) => region.lines);
     const at = own.length ? Math.max(...own) + 1 : body.length;
     const pad = own.length ? padOf(body[at - 1]) : '';

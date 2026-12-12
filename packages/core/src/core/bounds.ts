@@ -283,12 +283,12 @@ export function computeBounds(
       right = Math.max(right, left + pad * 2 + space.w);
     }
     if (space.bottom) {
-      decor.push({ name: decoration.name, value: value, area: { x: left, y: bottom, w: 0, h: space.bottom } });
+      decor.push({ name: decoration.name, value, area: { x: left, y: bottom, w: 0, h: space.bottom } });
       bottom += space.bottom;
     }
     if (space.top) {
       top -= space.top;
-      decor.push({ name: decoration.name, value: value, area: { x: left, y: top, w: 0, h: space.top } });
+      decor.push({ name: decoration.name, value, area: { x: left, y: top, w: 0, h: space.top } });
     }
   }
   const bounds = { x: Math.floor(left), y: Math.floor(top), w: Math.ceil(right - left), h: Math.ceil(bottom - top) };

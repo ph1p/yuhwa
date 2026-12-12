@@ -122,17 +122,17 @@ export function renderScatter(
       ),
     );
   }
-  // big bubbles first, so small ones stay on top
+  // big bubbles first, so small ones stay on top; the size's magnitude sets the radius
   const order = chart.items
-    .map((item, i) => ({ it: item, i }))
-    .sort((a, b) => (b.it.values[2] ?? 0) - (a.it.values[2] ?? 0));
-  for (const { it: item, i } of order) {
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => Math.abs(right.item.values[2] ?? 0) - Math.abs(left.item.values[2] ?? 0));
+  for (const { item, index } of order) {
     const [vx, vy, sizeValue] = item.values;
     const radius =
       sizeValue !== undefined && geometry.maxSize > 0
         ? fs * 0.35 + Math.sqrt(Math.abs(sizeValue) / geometry.maxSize) * fs * 1.5
         : fs * 0.38;
-    const color = colorOf(item, i, ctx, false);
+    const color = colorOf(item, index, ctx, false);
     const cx = xAt(vx);
     const cy = yAt(vy);
     out.push(
@@ -147,9 +147,9 @@ export function renderScatter(
 
 /** each point drags both its values: x across, y up and down */
 export const scatterGrips = (chart: SeriesChart, geometry: ScatterGeometry): Grip[] =>
-  chart.items.map((item, k) => ({
-    part: gripId(k),
-    k,
+  chart.items.map((item, index) => ({
+    part: gripId(index),
+    k: index,
     x: geometry.left + ((item.values[0] - geometry.x.lo) / (geometry.x.hi - geometry.x.lo)) * geometry.pw,
     y: geometry.top + (1 - (item.values[1] - geometry.y.lo) / (geometry.y.hi - geometry.y.lo)) * geometry.ph,
     axis: 'xy',

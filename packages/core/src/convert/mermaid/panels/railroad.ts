@@ -37,19 +37,19 @@ function notationOf(lines: string[]): 'ir' | 'ebnf' | 'abnf' | 'peg' {
 
 // -- railroad-beta: constructor calls ---------------------------------------
 
-interface IrTok {
-  v: string;
-  str?: boolean;
+interface IrToken {
+  value: string;
+  quoted?: boolean;
 }
 
-function irTokens(src: string): IrTok[] {
-  const out: IrTok[] = [];
+function irTokens(src: string): IrToken[] {
+  const out: IrToken[] = [];
   const tokenRe = /\s+|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([\p{L}_][\p{L}\p{N}_-]*)|(.)/gu;
   for (const match of src.matchAll(tokenRe)) {
     if (match[1] !== undefined || match[2] !== undefined) {
-      out.push({ v: (match[1] ?? match[2]).replace(/\\(.)/g, '$1'), str: true });
+      out.push({ value: (match[1] ?? match[2]).replace(/\\(.)/g, '$1'), quoted: true });
     } else if (match[3] ?? match[4]) {
-      out.push({ v: (match[3] ?? match[4])! });
+      out.push({ value: match[3] ?? match[4] });
     }
   }
   return out;
@@ -66,32 +66,32 @@ const TEXT: Record<string, 'term' | 'nt' | 'special'> = { terminal: 'term', nont
 /** one statement `name = call ;` as an EBNF rule line, or undefined */
 function irRule(src: string, line: number, ctx: Ctx): string | undefined {
   const tokens = irTokens(src);
-  let i = 0;
+  let position = 0;
   const fail = (message: string) => {
     ctx.warn(line, `railroad: ${message}`);
     return undefined;
   };
   const expr = (): Expr | undefined => {
-    const token = tokens[i++];
+    const token = tokens[position++];
     if (!token) {
       return fail('the rule ends early');
     }
-    if (token.str) {
-      return { k: 'term', text: token.v };
+    if (token.quoted) {
+      return { k: 'term', text: token.value };
     }
-    if (tokens[i]?.v !== '(') {
+    if (tokens[position]?.value !== '(') {
       // a bare name reads as a reference to that rule
-      return /^[\p{L}_]/u.test(token.v) ? { k: 'nt', text: token.v } : fail(`unexpected "${token.v}"`);
+      return /^[\p{L}_]/u.test(token.value) ? { k: 'nt', text: token.value } : fail(`unexpected "${token.value}"`);
     }
-    i++;
+    position++;
     const args: Expr[] = [];
-    while (i < tokens.length && tokens[i].v !== ')') {
-      if (tokens[i].v === ',') {
-        i++;
+    while (position < tokens.length && tokens[position].value !== ')') {
+      if (tokens[position].value === ',') {
+        position++;
         continue;
       }
-      if (TEXT[token.v] && tokens[i].str) {
-        args.push({ k: 'term', text: tokens[i++].v });
+      if (TEXT[token.value] && tokens[position].quoted) {
+        args.push({ k: 'term', text: tokens[position++].value });
         continue;
       }
       const arg = expr();
@@ -100,26 +100,26 @@ function irRule(src: string, line: number, ctx: Ctx): string | undefined {
       }
       args.push(arg);
     }
-    i++;
-    if (TEXT[token.v]) {
+    position++;
+    if (TEXT[token.value]) {
       const text = args[0]?.k === 'term' || args[0]?.k === 'nt' ? args[0].text : '';
-      return { k: TEXT[token.v], text };
+      return { k: TEXT[token.value], text };
     }
-    if (LIST[token.v]) {
-      return args.length === 1 ? args[0] : { k: LIST[token.v], items: args };
+    if (LIST[token.value]) {
+      return args.length === 1 ? args[0] : { k: LIST[token.value], items: args };
     }
-    if (ONE[token.v]) {
+    if (ONE[token.value]) {
       const item: Expr = args.length === 1 ? args[0] : { k: 'seq', items: args };
-      return ONE[token.v](item);
+      return ONE[token.value](item);
     }
-    return fail(`unknown constructor "${token.v}"`);
+    return fail(`unknown constructor "${token.value}"`);
   };
-  const name = tokens[i++];
-  if (!name || name.str || tokens[i++]?.v !== '=') {
+  const name = tokens[position++];
+  if (!name || name.quoted || tokens[position++]?.value !== '=') {
     return fail(`could not read "${src.trim().slice(0, 40)}"`);
   }
   const tree = expr();
-  return tree && `${name.v} = ${toEbnf(tree)} ;`;
+  return tree && `${name.value} = ${toEbnf(tree)} ;`;
 }
 
 /** statements end at a `;` outside strings; they may span lines */

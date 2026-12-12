@@ -65,10 +65,10 @@ export function drawOverlay(svg: SVGSVGElement): void {
     // a group's gap also spaces its ranks
     const kinds: Spacing[] =
       S.spacing.kind === 'gap' && S.spacing.group ? [S.spacing, { ...S.spacing, kind: 'rank-gap' }] : [S.spacing];
-    for (const d of kinds.flatMap((spacing) => spacingPaths(S.L, spacing, pad))) {
+    for (const path of kinds.flatMap((spacing) => spacingPaths(S.L, spacing, pad))) {
       layer.append(
         el('path', {
-          d,
+          d: path,
           'fill-rule': 'evenodd',
           fill: accent,
           'fill-opacity': 0.22,
@@ -102,10 +102,16 @@ export function drawOverlay(svg: SVGSVGElement): void {
     svg.append(layer);
     return;
   }
-  const handle = (x: number, y: number, kind: string, i: number, shape: 'circle' | 'square' | 'ring' = 'circle') => {
+  const handle = (
+    x: number,
+    y: number,
+    kind: string,
+    index: number,
+    shape: 'circle' | 'square' | 'ring' = 'circle',
+  ) => {
     const common = {
       'data-handle': kind,
-      'data-i': i,
+      'data-i': index,
       stroke: accent,
       'stroke-width': 1.5 * perPixel,
       style: 'cursor:move',
@@ -148,13 +154,13 @@ export function drawOverlay(svg: SVGSVGElement): void {
     tip.textContent = 'drag to set the smallest frame size · double-click to reset';
     size.append(tip);
     // the plugin's handles: drag one to nudge that part, double-click to reset it
-    panel.handles.forEach((part, i) => {
+    panel.handles.forEach((part, index) => {
       // a card or a day is its own grip
       if (part.areas) {
         return;
       }
       const moved = !!S.diagram.layout.panels?.[panel.decl.id]?.parts?.[part.part];
-      handle(part.x, part.y, 'part', i, moved ? 'circle' : 'ring');
+      handle(part.x, part.y, 'part', index, moved ? 'circle' : 'ring');
       const last = layer.lastElementChild!;
       const title = el('title', {});
       title.textContent = `${part.title ?? part.part}${moved ? ' · double-click to reset' : ''}`;
@@ -187,12 +193,12 @@ export function drawOverlay(svg: SVGSVGElement): void {
       title.textContent = text;
       layer.lastElementChild!.append(title);
     };
-    midHandles(edge).forEach((point, i) => {
-      handle(point.x, point.y, 'mid', i, 'ring');
+    midHandles(edge).forEach((point, index) => {
+      handle(point.x, point.y, 'mid', index, 'ring');
       tip('drag to add a bend');
     });
-    edge.via.forEach((point, i) => {
-      handle(point.x, point.y, 'via', i);
+    edge.via.forEach((point, index) => {
+      handle(point.x, point.y, 'via', index);
       tip('drag to move · right-click or double-click to remove');
     });
     handle(edge.start.x, edge.start.y, 'end', 0, 'square');

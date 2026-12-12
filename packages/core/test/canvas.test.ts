@@ -367,7 +367,7 @@ test('canvas: a drag onto a block not written yet adds its line', () => {
     return writePanelDrag(s, parse(s), 'lean', free);
   };
   assert.equal(drag(SRC), SRC.replace('    - Freelancers\n', '  advantage\n    - Freelancers\n'));
-  // a trailing comment can't follow its line when the count changes: the drag stays in layout
+  // a trailing comment stays with its line when the body grows
   const commented = SRC.replace('    "Guided setup"\n', '    "Guided setup" // keep\n');
-  assert.match(drag(commented), /layout \{\n {2}lean freelancers by /);
+  assert.equal(drag(commented), commented.replace('    - Freelancers\n', '  advantage\n    - Freelancers\n'));
 });

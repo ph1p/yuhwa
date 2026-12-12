@@ -318,6 +318,9 @@ test('theme definitions: keys, values and custom names', () => {
   // indented under a theme written without braces
   const indented = labels(svc().completion('theme brand extends paper\n  ', { line: 1, character: 2 }));
   assert.ok(indented.includes('node-fill') && !indented.includes('shape'), indented.join());
+  // `export theme: x` is the setting, not a theme definition
+  const setting = labels(svc().completion('export theme: sepia\n  ', { line: 1, character: 2 }));
+  assert.ok(!setting.includes('node-fill'), setting.join());
   const value = labels(svc().completion('export theme brand\n  mode: ', { line: 1, character: 8 }));
   assert.deepEqual(value.sort(), ['dark', 'light']);
   const inline = labels(svc().completion('theme brand [', { line: 0, character: 13 }));

@@ -39,14 +39,14 @@ export function mergeSchemes(light: string, dark: string, id: string): Merged {
 
   // light value per attribute → the dark values it takes
   const targets = new Map<string, Set<string>>();
-  let i = 0;
+  let pairIndex = 0;
   for (const match of light.matchAll(COLOR_ATTR_RE)) {
     const key = `${match[1]}|${match[2]}`;
     let set = targets.get(key);
     if (!set) {
       targets.set(key, (set = new Set()));
     }
-    set.add(pairs[i++]);
+    set.add(pairs[pairIndex++]);
   }
 
   const rules: string[] = [];
@@ -62,9 +62,9 @@ export function mergeSchemes(light: string, dark: string, id: string): Merged {
     }
   }
 
-  i = 0;
+  pairIndex = 0;
   let svg = light.replace(COLOR_ATTR_RE, (all, attr: string, value: string) => {
-    const to = pairs[i++];
+    const to = pairs[pairIndex++];
     const set = targets.get(`${attr}|${value}`)!;
     if (set.size === 1 || to === value) {
       return all;

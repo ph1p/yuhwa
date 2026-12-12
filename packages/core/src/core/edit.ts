@@ -394,7 +394,7 @@ function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: stri
   if (edit.op !== 'set' || edit.key === 'color' || !/[[\]]/.test(edit.value ?? '')) {
     return true;
   }
-  const decl = parse(out).panels.find((p) => p.id === panelId);
+  const decl = parse(out).panels.find((panel) => panel.id === panelId);
   const part =
     id === undefined
       ? undefined
@@ -447,18 +447,16 @@ export function writePanelDrag(source: string, diagram: Diagram, id: string, han
   }
   const editable = code.slice(first, first + decl.body.length);
   const edited = handle.editPosition(editable, offset);
-  // a body that grew or shrank can't keep trailing comments on their lines
-  const commented = editable.some((line, i) => body[first + i].length !== line.length);
-  if (!edited || (edited.length !== editable.length && commented)) {
+  if (!edited) {
     return keep();
   }
-  if (edited.length === editable.length) {
-    edited.forEach((line, i) => {
-      lines[start + 1 + first + i] = line + body[first + i].slice(editable[i].length);
-    });
-  } else {
-    lines.splice(start + 1 + first, editable.length, ...edited);
+  const original = body.slice(first, first + editable.length);
+  const written = keepComments(edited, editable, original, '');
+  // a comment whose line went away has nowhere to go: refuse the drop rather than lose it
+  if (written.filter(hasComment).length !== original.filter(hasComment).length) {
+    return keep();
   }
+  lines.splice(start + 1 + first, editable.length, ...written);
   // a layout block after the panel moved with the lines it gained or lost
   const layoutBlock = diagram.layoutBlock;
   const shift = layoutBlock && layoutBlock[0] > start ? edited.length - editable.length : 0;
@@ -540,6 +538,8 @@ function keepComments(next: string[], old: string[], src: string[], indent: stri
   });
 }
 
+const hasComment = (line: string) => lex(line).codeEnd < line.trimEnd().length;
+
 const indentOf = (line: string) => line.match(/^\s*/)![0];
 
 /** the indentation of the lines between `open` and `close`: the least of them, or one step in from `open` */
@@ -597,16 +597,26 @@ export function addNode(
 }
 
 /** Group existing nodes without moving their declarations, props or edges. */
-export function groupNodes(source: string, id: string, ids: Iterable<string>, d: Diagram = parse(source)): string {
-  const members = [...new Set(ids)].filter((key) => d.nodes.has(key));
-  if (members.length < 2 || d.groups.has(id) || d.nodes.has(id) || d.panels.some((p) => p.id === id)) {
+export function groupNodes(
+  source: string,
+  id: string,
+  ids: Iterable<string>,
+  diagram: Diagram = parse(source),
+): string {
+  const members = [...new Set(ids)].filter((key) => diagram.nodes.has(key));
+  if (
+    members.length < 2 ||
+    diagram.groups.has(id) ||
+    diagram.nodes.has(id) ||
+    diagram.panels.some((panel) => panel.id === id)
+  ) {
     return source;
   }
   const group = `group ${id} "Group" { ${members.join(', ')} }`;
   const lines = splitLines(source);
-  const parent = d.nodes.get(members[0])?.group;
-  if (parent && members.every((key) => d.nodes.get(key)?.group === parent)) {
-    const ref = d.groups.get(parent)?.ref;
+  const parent = diagram.nodes.get(members[0])?.group;
+  if (parent && members.every((key) => diagram.nodes.get(key)?.group === parent)) {
+    const ref = diagram.groups.get(parent)?.ref;
     if (ref && !ref.generated && ref.end !== undefined && ref.end > ref.line) {
       lines.splice(ref.end, 0, innerIndent(lines, ref.line, ref.end) + group);
       return joinLines(lines, source);
@@ -738,8 +748,8 @@ export function removeElement(source: string, target: Target, diagram: Diagram =
       for (const edgeLine of edgeLines) {
         const keep = diagram.edges
           .filter((edge) => edge.ref?.line === edgeLine)
-          .flatMap((e) => [e.from, e.to])
-          .filter((end, i, all) => end !== node.id && !probe.nodes.has(end) && all.indexOf(end) === i);
+          .flatMap((edge) => [edge.from, edge.to])
+          .filter((end, index, all) => end !== node.id && !probe.nodes.has(end) && all.indexOf(end) === index);
         if (keep.length) {
           replace.set(
             edgeLine,
@@ -792,7 +802,7 @@ export function removeElement(source: string, target: Target, diagram: Diagram =
       });
       ranges.push([ref.line, ref.line], [ref.end, ref.end]);
       props(ref);
-      return finish((o) => dropAlign(o, group.id));
+      return finish((overrides) => dropAlign(overrides, group.id));
     }
     case 'panel': {
       const panel = diagram.panels.find((candidate) => candidate.id === target.id);
@@ -800,7 +810,7 @@ export function removeElement(source: string, target: Target, diagram: Diagram =
         return source;
       }
       ranges.push(panel.lines);
-      return finish((o) => !!o.panels?.[panel.id] && delete o.panels[panel.id]);
+      return finish((overrides) => !!overrides.panels?.[panel.id] && delete overrides.panels[panel.id]);
     }
   }
 }

@@ -155,6 +155,18 @@ test('editor saves to a plain Markdown page change only the block, which stays a
   });
 });
 
+test('editor saves re-render an unnamed block under the page name yuhwa md gave it', () => {
+  withDir((dir) => {
+    const file = join(dir, 'Guide.md');
+    writeFileSync(file, ['```yuhwa', 'a -> b', '```', ''].join('\n'));
+    assert.equal(run(['md', file, '--keep-fences', '--no-dark']).status, 0);
+    const image = join(dir, 'diagrams/guide-1.svg');
+    assert.ok(existsSync(image));
+    saveEditorFiles(file, 'Guide.md #0', 0, new Set(), { source: 'a -> b "Edited"' });
+    assert.ok(readFileSync(image, 'utf8').includes('Edited'));
+  });
+});
+
 test('cli: render -o writes the file; guide and version print', () => {
   withDir((dir) => {
     const out = join(dir, 'x.svg');

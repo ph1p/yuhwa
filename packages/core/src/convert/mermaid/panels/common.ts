@@ -1,5 +1,5 @@
 /** Shared by the Mermaid panel converters: titles, sections, options and detail rows. */
-import { type Ctx, type Line, readLines, q, titleOf } from '../util.ts';
+import { type Ctx, type Line, readLines, q, quoteIf, titleOf } from '../util.ts';
 
 export interface TitleState {
   title?: string;
@@ -37,7 +37,7 @@ export function pushDetails(body: string[], details: string[]): void {
   }
 }
 
-const ATTR_RE = /(\w+)\s*:\s*("[^"]*"|\S+)/g;
+const ATTR_RE = /([\w-]+)\s*:\s*("[^"]*"|\S+)/g;
 
 /** `key: value` and `key: "quoted value"` pairs */
 export function attrs(text: string): Record<string, string> {
@@ -47,6 +47,9 @@ export function attrs(text: string): Record<string, string> {
   }
   return out;
 }
+
+/** an entry of an `axes:` list, quoted when it would split the list */
+export const axisLabel = (label: string): string => quoteIf(label, /[,[\]:"]/);
 
 /** a chart row label, quoted when it would confuse the row syntax */
 export const chartLabel = (label: string): string => (/[[\]:]|^"/.test(label) ? q(label) : label);

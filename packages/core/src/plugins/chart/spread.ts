@@ -82,18 +82,18 @@ function histogramGeometry(chart: SeriesChart, ctx: PanelCtx, fs: number, size: 
   const first = binning(lo, hi, num(props.bins) ?? Math.ceil(Math.sqrt(most)));
   // the bins handle: its edge dragged right widens the first bin, and the bins
   // follow at that width, as many as it leaves room for
-  const binWidth = pw / first.n;
+  const binWidth = pw / first.count;
   /** how many bins the edge dragged by `dx` asks for */
   const binsFor = (dx: number) => (hi - lo) / ((first.bin * Math.max(1, binWidth + dx)) / binWidth);
   const drag = ctx.offsets.bins?.x ?? 0;
-  const { bin, start, n: binCount } = drag ? binning(lo, hi, binsFor(drag)) : first;
+  const { bin, start, count: binCount } = drag ? binning(lo, hi, binsFor(drag)) : first;
   const counts = chart.items.map((item) => {
     const row = Array.from({ length: binCount }, () => 0);
     for (const value of item.values) {
-      const i = Math.floor((value - start) / bin + 1e-9);
+      const slot = Math.floor((value - start) / bin + 1e-9);
       // the top edge belongs to the last bin; samples outside `min`..`max` are left out
-      if (i >= 0 && i <= binCount && value <= start + binCount * bin + 1e-9) {
-        row[Math.min(i, binCount - 1)]++;
+      if (slot >= 0 && slot <= binCount && value <= start + binCount * bin + 1e-9) {
+        row[Math.min(slot, binCount - 1)]++;
       }
     }
     return row;
@@ -144,7 +144,7 @@ const MAX_BINS = 50;
 function binning(lo: number, hi: number, want: number) {
   const bin = niceCeil((hi - lo) / Math.min(MAX_BINS, Math.max(1, Math.round(want) || 1)));
   const start = Math.floor(lo / bin + 1e-9) * bin;
-  return { bin, start, n: Math.max(1, Math.ceil((hi - start) / bin - 1e-9)) };
+  return { bin, start, count: Math.max(1, Math.ceil((hi - start) / bin - 1e-9)) };
 }
 
 /** the first bin's top edge drags along the x axis; the drop writes `bins` */
@@ -178,12 +178,12 @@ function renderHistogram(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
   }
   // overlaid lines see through each other
   const opacity = chart.items.length > 1 ? 0.5 : 0.85;
-  geometry.counts.forEach((row, k) => {
-    const color = colorOf(chart.items[k], k, ctx, chart.items.length > 1);
-    row.forEach((value, i) => {
+  geometry.counts.forEach((row, index) => {
+    const color = colorOf(chart.items[index], index, ctx, chart.items.length > 1);
+    row.forEach((value, slot) => {
       if (value > 0) {
         out.push(
-          `<rect x="${f(x0 + i * binWidth + 0.5)}" y="${f(yAt(value))}" width="${f(Math.max(1, binWidth - 1))}" height="${f(y0 + geometry.ph - yAt(value))}" fill="${color}" fill-opacity="${opacity}"/>`,
+          `<rect x="${f(x0 + slot * binWidth + 0.5)}" y="${f(yAt(value))}" width="${f(Math.max(1, binWidth - 1))}" height="${f(y0 + geometry.ph - yAt(value))}" fill="${color}" fill-opacity="${opacity}"/>`,
         );
       }
     });
@@ -192,12 +192,12 @@ function renderHistogram(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
   const edgeLabelWidth =
     widest(ctx, [formatNumber(geometry.start + binCount * geometry.bin, { unit: geometry.unit })], tickFs) + fs;
   const every = [1, 2, 5, 10, 20, 50].find((step) => step * binWidth >= edgeLabelWidth) ?? binCount;
-  for (let i = 0; i <= binCount; i += every) {
+  for (let edge = 0; edge <= binCount; edge += every) {
     out.push(
       label(
-        x0 + i * binWidth,
+        x0 + edge * binWidth,
         y0 + geometry.ph + fs * 0.9,
-        formatNumber(geometry.start + i * geometry.bin, { unit: geometry.unit }),
+        formatNumber(geometry.start + edge * geometry.bin, { unit: geometry.unit }),
         'middle',
         theme.node.sub,
         400,
@@ -216,8 +216,8 @@ function renderHistogram(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
 /** the `fraction` quantile of `sorted`, between the samples either side */
 function quantile(sorted: number[], fraction: number) {
   const at = (sorted.length - 1) * fraction;
-  const i = Math.floor(at);
-  return sorted[i] + (sorted[Math.min(i + 1, sorted.length - 1)] - sorted[i]) * (at - i);
+  const below = Math.floor(at);
+  return sorted[below] + (sorted[Math.min(below + 1, sorted.length - 1)] - sorted[below]) * (at - below);
 }
 
 export interface BoxStats {
@@ -235,7 +235,7 @@ export function boxStats(values: number[]): BoxStats | null {
   if (!values.length) {
     return null;
   }
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = [...values].sort((left, right) => left - right);
   const q1 = quantile(sorted, 0.25);
   const q3 = quantile(sorted, 0.75);
   const reach = (q3 - q1) * 1.5;
@@ -318,14 +318,14 @@ function renderBoxplot(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Bo
     );
   }
   const boxHeight = Math.min(geometry.pitch * 0.62, fs * 1.6);
-  chart.items.forEach((item, k) => {
-    const cy = box.y + k * geometry.pitch + geometry.pitch / 2;
+  chart.items.forEach((item, index) => {
+    const cy = box.y + index * geometry.pitch + geometry.pitch / 2;
     out.push(label(x0 - ROW_GAP, cy, item.label, 'end', theme.node.sub));
-    const stat = geometry.stats[k];
+    const stat = geometry.stats[index];
     if (!stat) {
       return;
     }
-    const color = colorOf(item, k, ctx, false);
+    const color = colorOf(item, index, ctx, false);
     const stroke = `stroke="${color}" stroke-width="1.5"`;
     // whiskers with caps, the box over them, the median across it
     out.push(
@@ -357,21 +357,21 @@ function renderBoxplot(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: Bo
 
 /** each row's median drags along it, moving every sample of the line by the same amount */
 const boxplotGrips = (chart: SeriesChart, geometry: BoxplotGeometry): Grip[] =>
-  chart.items.flatMap((item, k): Grip[] => {
-    const stat = geometry.stats[k];
+  chart.items.flatMap((item, index): Grip[] => {
+    const stat = geometry.stats[index];
     const { lo, hi } = geometry.scale;
     if (!stat) {
       return [];
     }
     return [
       {
-        part: gripId(k),
-        k,
+        part: gripId(index),
+        k: index,
         x: geometry.lw + ROW_GAP + ((stat.median - lo) / (hi - lo)) * geometry.pw,
-        y: k * geometry.pitch + geometry.pitch / 2,
+        y: index * geometry.pitch + geometry.pitch / 2,
         axis: 'x',
         shift: true,
-        moves: item.values.map((_, j) => ({ j, ax: (hi - lo) / geometry.pw, ay: 0 })),
+        moves: item.values.map((_, valueIndex) => ({ j: valueIndex, ax: (hi - lo) / geometry.pw, ay: 0 })),
       },
     ];
   });

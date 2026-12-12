@@ -299,7 +299,7 @@ function drawGraph(diagram: Diagram, layout: Layout, glyphs: Glyphs): string {
     height = Math.max(height, cells.y1 + 2);
   }
   const groupCells = [...layout.groups]
-    .sort((a, b) => a.depth - b.depth)
+    .sort((outer, inner) => outer.depth - inner.depth)
     .map((group) => {
       const cells = { x0: col(group.x), y0: row(group.y), x1: col(group.x + group.w), y1: row(group.y + group.h) };
       // a group frames its nodes even where rounding made the nodes wider
@@ -348,7 +348,7 @@ function drawGraph(diagram: Diagram, layout: Layout, glyphs: Glyphs): string {
     }
     const sideVertical = vertical(side);
     // ordered like the far ends, so lines leaving one side do not cross
-    list.sort((a, b) => (sideVertical ? a.other.x - b.other.x : a.other.y - b.other.y));
+    list.sort((left, right) => (sideVertical ? left.other.x - right.other.x : left.other.y - right.other.y));
     list.forEach(({ edge, at }, i) => {
       const target = at ? edge.end : edge.start;
       let cell = port(cells, side, col(target.x), row(target.y));
@@ -572,8 +572,8 @@ function detour(points: Point[], sides: [Side, Side], boxes: Cells[]): Point[] {
   const exitEnd = { x: end.x + OUT[sides[1]].x, y: end.y + OUT[sides[1]].y };
   // lanes just outside the blocking node, nearest the straight line first
   const lanes = vertical(sides[0])
-    ? [hit.x1 + 2, hit.x0 - 2].sort((p, q) => Math.abs(p - start.x) - Math.abs(q - start.x))
-    : [hit.y1 + 1, hit.y0 - 1].sort((p, q) => Math.abs(p - start.y) - Math.abs(q - start.y));
+    ? [hit.x1 + 2, hit.x0 - 2].sort((first, second) => Math.abs(first - start.x) - Math.abs(second - start.x))
+    : [hit.y1 + 1, hit.y0 - 1].sort((first, second) => Math.abs(first - start.y) - Math.abs(second - start.y));
   for (const lane of lanes) {
     const route = vertical(sides[0])
       ? [start, exitStart, { x: lane, y: exitStart.y }, { x: lane, y: exitEnd.y }, exitEnd, end]
@@ -598,19 +598,19 @@ function placeLabel(grid: Grid, points: Point[], label: string) {
       at = i;
     }
   }
-  const a = points[at - 1];
-  const b = points[at];
-  const midX = Math.round((a.x + b.x) / 2);
-  const midY = Math.round((a.y + b.y) / 2);
+  const stretchStart = points[at - 1];
+  const stretchEnd = points[at];
+  const midX = Math.round((stretchStart.x + stretchEnd.x) / 2);
+  const midY = Math.round((stretchStart.y + stretchEnd.y) / 2);
   const width = [...label].length;
   // inline only with two line cells left on each side, so the edge still reads as one
-  if (a.y === b.y && Math.abs(b.x - a.x) >= width + 6) {
+  if (stretchStart.y === stretchEnd.y && Math.abs(stretchEnd.x - stretchStart.x) >= width + 6) {
     grid.put(midX - Math.floor(width / 2) - 1, midY, ` ${label} `);
     return;
   }
   // beside the line: the first free spot of above, below, right and left
   const spots =
-    a.y === b.y
+    stretchStart.y === stretchEnd.y
       ? [
           { x: midX - Math.floor(width / 2), y: midY - 1 },
           { x: midX - Math.floor(width / 2), y: midY + 1 },

@@ -29,7 +29,8 @@ export interface Branch {
   label?: string;
   /** lane position; lanes without one keep creation order */
   order?: number;
-  head: number; // last commit, -1 before the first
+  /** last commit, -1 before the first */
+  head: number;
   /** body index of its `branch` line; main has none */
   at?: number;
 }
@@ -71,7 +72,11 @@ export function readProps(raw: string | undefined): Record<string, string> {
   return props;
 }
 
-export function parseGit(body: string[], props: Record<string, string>, warn: (i: number, msg: string) => void): Graph {
+export function parseGit(
+  body: string[],
+  props: Record<string, string>,
+  warn: (line: number, msg: string) => void,
+): Graph {
   const branches: Branch[] = [{ name: props.main || 'main', lane: 0, head: -1 }];
   const commits: Commit[] = [];
   let current = branches[0];
@@ -82,17 +87,21 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
     if (branch) {
       return branch.head >= 0 ? branch.head : undefined;
     }
-    const i = commits.findIndex((commit) => commit.id === name || commit.tags.includes(name));
-    return i >= 0 ? i : undefined;
+    const index = commits.findIndex((commit) => commit.id === name || commit.tags.includes(name));
+    return index >= 0 ? index : undefined;
   };
-  const add = (commit: Omit<Commit, 'lane' | 'tags' | 'at'>, commitProps: Record<string, string>, i: number) => {
+  const add = (
+    commit: Omit<Commit, 'lane' | 'tags' | 'at'>,
+    commitProps: Record<string, string>,
+    lineIndex: number,
+  ) => {
     let type = commitProps.type as CommitType | undefined;
     if (type && !TYPES.includes(type)) {
-      warn(i, `git: unknown commit type "${type}" (use ${TYPES.join(', ')})`);
+      warn(lineIndex, `git: unknown commit type "${type}" (use ${TYPES.join(', ')})`);
       type = undefined;
     }
     if (commitProps.id && commits.some((other) => other.id === commitProps.id)) {
-      warn(i, `git: commit id "${commitProps.id}" is used twice`);
+      warn(lineIndex, `git: commit id "${commitProps.id}" is used twice`);
     }
     commits.push({
       ...commit,
@@ -101,11 +110,11 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
       id: commitProps.id,
       tone: commitProps.color,
       type,
-      at: i,
+      at: lineIndex,
     });
     current.head = commits.length - 1;
   };
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line) {
       return;
@@ -113,20 +122,20 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
     let match: RegExpMatchArray | null;
     if ((match = line.match(BRANCH_RE))) {
       if (find(match[1])) {
-        return warn(i, `git: branch "${match[1]}" already exists (use "checkout ${match[1]}")`);
+        return warn(lineIndex, `git: branch "${match[1]}" already exists (use "checkout ${match[1]}")`);
       }
       let head = current.head;
       if (match[2]) {
         const at = find(match[2])?.head ?? ref(match[2]);
         if (at === undefined) {
-          return warn(i, `git: unknown branch, commit or tag "${match[2]}"`);
+          return warn(lineIndex, `git: unknown branch, commit or tag "${match[2]}"`);
         }
         head = at;
       }
       const branchProps = readProps(match[3]);
       const order = branchProps.order !== undefined ? Number(branchProps.order) : undefined;
       if (order !== undefined && !Number.isFinite(order)) {
-        warn(i, `git: order must be a number, got "${branchProps.order}"`);
+        warn(lineIndex, `git: order must be a number, got "${branchProps.order}"`);
       }
       const branch: Branch = {
         name: match[1],
@@ -135,7 +144,7 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
         tone: branchProps.color,
         label: branchProps.label,
         order: Number.isFinite(order) ? order : undefined,
-        at: i,
+        at: lineIndex,
       };
       branches.push(branch);
       current = branch;
@@ -144,7 +153,7 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
       if (branch) {
         current = branch;
       } else {
-        warn(i, `git: unknown branch "${match[1]}" (create it with "branch ${match[1]}")`);
+        warn(lineIndex, `git: unknown branch "${match[1]}" (create it with "branch ${match[1]}")`);
       }
     } else if ((match = line.match(MERGE_RE))) {
       const branch = find(match[1]);
@@ -152,37 +161,37 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
         // a commit id or tag merges that commit, for a branch that has moved on since
         const at = ref(match[1]);
         if (at === undefined) {
-          return warn(i, `git: unknown branch, commit or tag "${match[1]}"`);
+          return warn(lineIndex, `git: unknown branch, commit or tag "${match[1]}"`);
         }
         if (at === current.head) {
-          return warn(i, `git: cannot merge "${match[1]}" into itself`);
+          return warn(lineIndex, `git: cannot merge "${match[1]}" into itself`);
         }
         const parents = [current.head, at].filter((parent) => parent >= 0);
         const msg = unquote(match[2] ?? '') || `Merge ${match[1]}`;
-        return add({ msg, parents, merge: true, cmd: 'merge' }, readProps(match[3]), i);
+        return add({ msg, parents, merge: true, cmd: 'merge' }, readProps(match[3]), lineIndex);
       }
       if (branch === current) {
-        return warn(i, `git: cannot merge "${match[1]}" into itself`);
+        return warn(lineIndex, `git: cannot merge "${match[1]}" into itself`);
       }
       if (branch.head < 0) {
-        return warn(i, `git: "${match[1]}" has no commits to merge`);
+        return warn(lineIndex, `git: "${match[1]}" has no commits to merge`);
       }
       const parents = [current.head, branch.head].filter((parent) => parent >= 0);
       add(
         { msg: unquote(match[2] ?? '') || `Merge ${branch.name}`, parents, merge: true, cmd: 'merge' },
         readProps(match[3]),
-        i,
+        lineIndex,
       );
     } else if ((match = line.match(PICK_RE))) {
       const source = ref(match[1]);
       if (source === undefined) {
         return warn(
-          i,
+          lineIndex,
           `git: cherry-pick: unknown commit, tag or branch "${match[1]}" (give the commit an id: commit msg [id: abc])`,
         );
       }
       if (commits[source].lane === current.lane) {
-        return warn(i, `git: cherry-pick: "${match[1]}" is already on ${current.name}`);
+        return warn(lineIndex, `git: cherry-pick: "${match[1]}" is already on ${current.name}`);
       }
       add(
         {
@@ -193,11 +202,11 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
           cmd: 'pick',
         },
         readProps(match[3]),
-        i,
+        lineIndex,
       );
     } else if ((match = line.match(TAG_RE))) {
       if (current.head < 0) {
-        warn(i, 'git: nothing to tag yet');
+        warn(lineIndex, 'git: nothing to tag yet');
       } else {
         commits[current.head].tags.push(match[1]);
       }
@@ -205,10 +214,10 @@ export function parseGit(body: string[], props: Record<string, string>, warn: (i
       add(
         { msg: unquote(match[1] ?? ''), parents: current.head >= 0 ? [current.head] : [], merge: false, cmd: 'commit' },
         readProps(match[2]),
-        i,
+        lineIndex,
       );
     } else {
-      warn(i, `git: cannot read "${line}" (expected commit, branch, checkout, merge, cherry-pick or tag)`);
+      warn(lineIndex, `git: cannot read "${line}" (expected commit, branch, checkout, merge, cherry-pick or tag)`);
     }
   });
   return { branches, commits, body, props };
@@ -231,13 +240,13 @@ export function commitParts(graph: Graph): string[] {
     seen.add(name);
     return name;
   });
-  return out.map((name, i) => {
+  return out.map((name, index) => {
     if (name) {
       return name;
     }
-    name = `c${i + 1}`;
+    name = `c${index + 1}`;
     for (let suffix = 2; seen.has(name); suffix++) {
-      name = `c${i + 1}-${suffix}`;
+      name = `c${index + 1}-${suffix}`;
     }
     seen.add(name);
     return name;

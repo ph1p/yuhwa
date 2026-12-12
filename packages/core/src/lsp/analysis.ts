@@ -284,10 +284,12 @@ export function tokAt(analysis: Analysis, position: Position): Tok | undefined {
  * `theme name extends paper`
  */
 export function inThemeBlock(analysis: Analysis, line: number): boolean {
-  const isTheme = (toks: Tok[]) =>
-    toks[toks[0]?.value === 'export' ? 1 : 0]?.value === 'theme' && toks[1]?.value !== ':';
   const decl = analysis.depth[line] === 0 ? declAbove(analysis, line) : -1;
-  return decl >= 0 && isTheme(analysis.toks[decl]);
+  if (decl < 0) {
+    return false;
+  }
+  const head = unexported(analysis.toks[decl]);
+  return head[0]?.value === 'theme' && head[1]?.value !== ':';
 }
 
 /**

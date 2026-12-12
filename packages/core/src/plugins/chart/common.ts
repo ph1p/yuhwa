@@ -122,18 +122,19 @@ export interface Grip {
   shift?: boolean;
 }
 
-/** the part id of item `k`, or of its value `j` */
-export const gripId = (k: number, j?: number): string => `i${k + 1}${j === undefined ? '' : `v${j + 1}`}`;
+/** the part id of item `itemIndex`, or of its value `valueIndex` */
+export const gripId = (itemIndex: number, valueIndex?: number): string =>
+  `i${itemIndex + 1}${valueIndex === undefined ? '' : `v${valueIndex + 1}`}`;
 
 /** the item's color: its own tone, the accent, or the series colors in turn when `multi` */
-export function colorOf(item: { tone?: string }, i: number, ctx: PanelCtx, multi: boolean): string {
+export function colorOf(item: { tone?: string }, index: number, ctx: PanelCtx, multi: boolean): string {
   if (item.tone) {
     return inkColor(item.tone, ctx.theme, ctx.theme.accent);
   }
   if (!multi) {
     return ctx.theme.accent;
   }
-  return ramp(ctx.series(i), ctx.theme.dark ? 400 : 500)!;
+  return ramp(ctx.series(index), ctx.theme.dark ? 400 : 500)!;
 }
 
 export interface Scale {
@@ -170,7 +171,7 @@ export function niceScale(lo: number, hi: number, count: number, min?: number, m
     }
   }
   const stepCount = Math.max(1, Math.round((end - start) / step));
-  const ticks = Array.from({ length: stepCount + 1 }, (_, j) => (j === stepCount ? end : start + j * step));
+  const ticks = Array.from({ length: stepCount + 1 }, (_, tick) => (tick === stepCount ? end : start + tick * step));
   return { lo: start, hi: end, ticks };
 }
 
@@ -237,13 +238,13 @@ export function drawLegend(
   const rowH = fs * 1.75;
   const top = right ? box.y + (layout.h - items.length * rowH) / 2 : box.y + plotH + fs * 0.6;
   const rowW = Math.min(items.length, layout.perRow) * layout.itemW;
-  items.forEach((item, i) => {
-    const col = right ? 0 : i % layout.perRow;
-    const row = right ? i : Math.floor(i / layout.perRow);
+  items.forEach((item, index) => {
+    const col = right ? 0 : index % layout.perRow;
+    const row = right ? index : Math.floor(index / layout.perRow);
     const x = right ? box.x + plotW + fs * 1.2 : box.x + (box.w - rowW) / 2 + col * layout.itemW;
     const y = top + row * rowH + rowH / 2;
     out.push(
-      `<rect x="${f(x)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(item, i, ctx, true)}"/>`,
+      `<rect x="${f(x)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(item, index, ctx, true)}"/>`,
     );
     out.push(label(x + fs * 1.6, y, item.label));
   });

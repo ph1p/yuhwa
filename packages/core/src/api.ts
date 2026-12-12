@@ -412,10 +412,11 @@ export {
   fontStack,
   fontFamilies,
   isGenericFont,
+  bool,
 } from './core/theme.ts';
 export { SHAPES, portOn } from './core/shapes.ts';
 export { ALIGN_SIDES } from './core/align.ts';
-export { dashFor, lineStyle, groupPath, groupProp, type LineStyle } from './core/style.ts';
+export { dashFor, lineStyle, groupPath, groupProp, isLane, type LineStyle } from './core/style.ts';
 export {
   formatLayout,
   writeLayout,

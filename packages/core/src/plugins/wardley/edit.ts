@@ -20,6 +20,7 @@ import {
   type WLink,
   type WNode,
 } from './parse.ts';
+import { freshText } from '../mindmap/outline.ts';
 import { padOf, replaceGroups } from '../shared.ts';
 
 /** a coordinate as written: clamped to 0..1, three decimals at most */
@@ -237,14 +238,11 @@ export function wardleyParts(data: Wardley): PanelPart[] {
 }
 
 /** a name no component has yet: `New component`, `New component 2`, … */
-function freshName(data: Wardley): string {
-  const names = new Set(data.nodes.map((node) => node.name));
-  let name = 'New component';
-  for (let k = 2; names.has(name); k++) {
-    name = `New component ${k}`;
-  }
-  return name;
-}
+const freshName = (data: Wardley) =>
+  freshText(
+    data.nodes.map((node) => node.name),
+    'New component',
+  );
 
 /** the part id `name` has once `body` is read again */
 const idIn = (body: string[], name: string) =>

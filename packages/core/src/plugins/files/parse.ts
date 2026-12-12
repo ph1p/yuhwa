@@ -144,21 +144,21 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
   const tree = indentTree<TreeEntry>();
   const rules: Rule[] = [];
   let tooDeep = false;
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     if (!raw.trim() || /^\s*#/.test(raw)) {
       return;
     }
     const rule = raw.trim().match(MATCH);
     if (rule) {
       const props = parseProps(rule[2]);
-      checkProps(props, (msg) => warn(i, msg));
+      checkProps(props, (msg) => warn(lineIndex, msg));
       const glob = rule[1];
       rules.push({
         re: compileGlob(bare(glob)),
         path: bare(glob).includes('/'),
         folders: glob.endsWith('/'),
         props,
-        line: i,
+        line: lineIndex,
         glob,
         hits: 0,
       });
@@ -200,13 +200,13 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
         rest = rest.slice(0, headProps.index).trimEnd();
       }
     }
-    checkProps(props, (msg) => warn(i, msg));
+    checkProps(props, (msg) => warn(lineIndex, msg));
     const node: TreeEntry = {
       text: quotedName && rest === quotedName ? unquote(rest) : rest,
       collapsed: false,
       highlight: false,
       dim: false,
-      line: i,
+      line: lineIndex,
       lead: raw.slice(0, base),
       depth: 0,
       own: { props, note: props.note ?? note },
@@ -219,7 +219,7 @@ export function parseFiles(body: string[], _props: unknown, warn: (i: number, ms
     // the tree is walked recursively: past MAX_DEPTH an entry stays at the deepest level
     if (tree.depth >= MAX_DEPTH) {
       if (!tooDeep) {
-        warn(i, `files: entries nest at most ${MAX_DEPTH} levels deep`);
+        warn(lineIndex, `files: entries nest at most ${MAX_DEPTH} levels deep`);
       }
       tooDeep = true;
       parent = tree.cut(MAX_DEPTH - 1);

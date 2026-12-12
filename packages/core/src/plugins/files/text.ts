@@ -7,8 +7,8 @@ export function filesText(entries: TreeEntry[], opts: { ascii: boolean }): strin
   const [branch, last, pipe] = opts.ascii ? ['|-- ', '`-- ', '|   '] : ['├── ', '└── ', '│   '];
   const rows: { name: string; note: string }[] = [];
   const walk = (list: TreeEntry[], lead: string, top: boolean) => {
-    list.forEach((entry, i) => {
-      const end = i === list.length - 1;
+    list.forEach((entry, index) => {
+      const end = index === list.length - 1;
       const folder = isFolder(entry);
       const status = entry.status ? `${STATUS_MARK[entry.status] ?? '*'} ` : '';
       let name = (top ? '' : lead + (end ? last : branch)) + status + entry.text;
@@ -25,12 +25,7 @@ export function filesText(entries: TreeEntry[], opts: { ascii: boolean }): strin
       }
     });
   };
-  // one top-level folder roots the tree; several are drawn as siblings
-  if (entries.length === 1) {
-    walk(entries, '', true);
-  } else {
-    entries.forEach((entry) => walk([entry], '', true));
-  }
+  walk(entries, '', true);
   const width = Math.max(...rows.map((row) => [...row.name].length));
   return rows.map((row) =>
     row.note ? row.name.padEnd(width + 2 + row.name.length - [...row.name].length) + '# ' + row.note : row.name,

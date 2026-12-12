@@ -69,23 +69,23 @@ export function groupRanks(layers: VNode[][], pinned?: Map<string, number>): Map
       }
     }
   }
-  const left = [...mean.keys()].sort((a, b) => mean.get(a)! - mean.get(b)!);
+  const left = [...mean.keys()].sort((first, second) => mean.get(first)! - mean.get(second)!);
   const voted: string[] = [];
   while (left.length) {
-    const i = Math.max(
+    const ready = Math.max(
       0,
       left.findIndex((group) => indeg.get(group) === 0),
     );
-    const next = left.splice(i, 1)[0];
+    const next = left.splice(ready, 1)[0];
     voted.push(next);
     for (const follower of after.get(next) ?? []) {
       indeg.set(follower, indeg.get(follower)! - 1);
     }
   }
   // pinned groups come first, in their pinned order; the rest follow the votes
-  const keyed = voted.map((group, i) => ({ g: group, key: keyOf(group, i, pinned) }));
-  keyed.sort((a, b) => byKey(a.key, b.key));
-  return new Map(keyed.map(({ g }, i) => [g, i]));
+  const keyed = voted.map((group, index) => ({ group, key: keyOf(group, index, pinned) }));
+  keyed.sort((first, second) => byKey(first.key, second.key));
+  return new Map(keyed.map(({ group }, index) => [group, index]));
 }
 
 /**
@@ -148,8 +148,8 @@ export function enforceGroupBands(
   const margin = gap * 0.5 + 6;
   const fixed = pinnedOrder(own);
   const rank = groupRanks(layers, fixed);
-  const bandLow = (g: string) => `\0L${g}`;
-  const bandHigh = (g: string) => `\0R${g}`;
+  const bandLow = (group: string) => `\0L${group}`;
+  const bandHigh = (group: string) => `\0R${group}`;
 
   const pos = new Map<string, number>(all.map((vnode) => [vnode.id, vnode.pos]));
   for (const group of groups) {

@@ -19,8 +19,8 @@ function bar(box: Box, fs: number, radius: number, stroke: string, dark: boolean
   const path = `M${f(box.x)},${f(box.y + height)}V${f(box.y + r)}A${f(r)},${f(r)} 0 0 1 ${f(box.x + r)},${f(box.y)}H${f(box.x + box.w - r)}A${f(r)},${f(r)} 0 0 1 ${f(box.x + box.w)},${f(box.y + r)}V${f(box.y + height)}Z`;
   const dotRadius = fs * 0.3;
   const dots = DOTS.map(
-    (color, i) =>
-      `<circle cx="${f(box.x + fs + i * dotRadius * 3.3)}" cy="${f(box.y + height / 2)}" r="${f(dotRadius)}" fill="${color}"/>`,
+    (color, index) =>
+      `<circle cx="${f(box.x + fs + index * dotRadius * 3.3)}" cy="${f(box.y + height / 2)}" r="${f(dotRadius)}" fill="${color}"/>`,
   ).join('');
   return (
     `<path d="${path}" fill="${stroke}" fill-opacity="${dark ? 0.35 : 0.3}"/>` +

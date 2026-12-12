@@ -30,17 +30,17 @@ export function compileGlob(glob: string): Glob {
     | { t: '**' }
     | { t: '**/' }
     | { t: 'alt'; alts: Item[][] };
-  let i = 0;
+  let cursor = 0;
   const seq = (inBraces: boolean): Item[][] => {
     const alts: Item[][] = [[]];
-    while (i < glob.length) {
-      const char = glob[i++];
+    while (cursor < glob.length) {
+      const char = glob[cursor++];
       const branch = alts[alts.length - 1];
       if (char === '*') {
-        if (glob[i] === '*') {
-          i++;
-          if (glob[i] === '/') {
-            i++;
+        if (glob[cursor] === '*') {
+          cursor++;
+          if (glob[cursor] === '/') {
+            cursor++;
             branch.push({ t: '**/' });
           } else {
             branch.push({ t: '**' });
@@ -71,16 +71,15 @@ export function compileGlob(glob: string): Glob {
       } else if (item.t === '?') {
         next = add({ k: 'seg', next });
       } else if (item.t === '*' || item.t === '**') {
-        const fork = add({ k: 'split', outs: [] });
-        const loop = add({ k: item.t === '*' ? 'seg' : 'any', next: fork });
-        (states[fork] as { outs: number[] }).outs.push(loop, next);
+        const outs: number[] = [];
+        const fork = add({ k: 'split', outs });
+        outs.push(add({ k: item.t === '*' ? 'seg' : 'any', next: fork }), next);
         next = fork;
       } else if (item.t === '**/') {
         // (.*/)?: skip, or any run that ends in `/`
-        const inner = add({ k: 'split', outs: [] });
-        const loop = add({ k: 'any', next: inner });
-        const slash = add({ k: 'char', c: '/', next });
-        (states[inner] as { outs: number[] }).outs.push(loop, slash);
+        const outs: number[] = [];
+        const inner = add({ k: 'split', outs });
+        outs.push(add({ k: 'any', next: inner }), add({ k: 'char', c: '/', next }));
         next = add({ k: 'split', outs: [inner, next] });
       } else {
         next = add({ k: 'split', outs: item.alts.map((alt) => build(alt, next)) });

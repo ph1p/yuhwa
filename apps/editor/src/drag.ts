@@ -91,7 +91,7 @@ export class Drags {
   }
 
   /** The layout entry of a node or panel, pinned where it is drawn now. */
-  pinned(id: string, isNode: boolean): { o: { x?: number; y?: number }; w: number; h: number } {
+  pinned(id: string, isNode: boolean): { entry: { x?: number; y?: number }; w: number; h: number } {
     if (isNode) {
       this.pinAll();
     }
@@ -101,12 +101,12 @@ export class Drags {
       : (((this.diagram.layout.panels ??= {})[id] ??= {}).at ??= { x: box.x, y: box.y });
     entry.x ??= box.x;
     entry.y ??= box.y;
-    return { o: entry, w: box.w, h: box.h };
+    return { entry, w: box.w, h: box.h };
   }
 
   /** Drag a box with its starting point and nearby boxes as additional snap targets. */
   centre(id: string, isNode: boolean, tolerance = 0): Move {
-    const { o: entry, w, h } = this.pinned(id, isNode);
+    const { entry, w, h } = this.pinned(id, isNode);
     const boxAtStart = isNode
       ? this.layout.nodes.get(id)!
       : this.layout.panels.find((panel) => panel.decl.id === id)!.box;
@@ -183,8 +183,8 @@ export class Drags {
     };
   }
 
-  /** waypoint `i` of an edge; `insert` adds one there first, at `start` (the midpoint handles) */
-  via(key: string, i: number, insert: Point | null): Move {
+  /** waypoint `index` of an edge; `insert` adds one there first, at that point (the midpoint handles) */
+  via(key: string, index: number, insert: Point | null): Move {
     const edge = this.layout.edges.find((candidate) => candidate.key === key)!;
     this.pinAll();
     const override = this.edgeOverride(key);
@@ -193,22 +193,22 @@ export class Drags {
     }
     const via = (override.via = edge.via.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) })));
     if (insert) {
-      via.splice(i, 0, { x: Math.round(insert.x), y: Math.round(insert.y) });
+      via.splice(index, 0, { x: Math.round(insert.x), y: Math.round(insert.y) });
     }
-    const start = { ...via[i] };
+    const start = { ...via[index] };
     return (_pointer, delta, keys) => {
-      via[i] = { x: this.snap(start.x + delta.x, keys), y: this.snap(start.y + delta.y, keys) };
+      via[index] = { x: this.snap(start.x + delta.x, keys), y: this.snap(start.y + delta.y, keys) };
     };
   }
 
   /** an edge end (0: from, 1: to): attaches to the side of its node nearest the pointer */
-  port(key: string, i: 0 | 1): Move {
+  port(key: string, end: 0 | 1): Move {
     const edge = this.layout.edges.find((candidate) => candidate.key === key)!;
     const override = this.edgeOverride(key);
-    const nodeId = i === 0 ? edge.decl.from : edge.decl.to;
+    const nodeId = end === 0 ? edge.decl.from : edge.decl.to;
     return (pointer) => {
       const ports: [Side | 'auto', Side | 'auto'] = override.ports ? [...override.ports] : ['auto', 'auto'];
-      ports[i] = this.nearestSide(nodeId, pointer);
+      ports[end] = this.nearestSide(nodeId, pointer);
       override.ports = ports;
     };
   }
@@ -252,16 +252,16 @@ export class Drags {
         const edge = diagram.edges.find((candidate) => candidate.key === key);
         return edge && members.includes(edge.from) && members.includes(edge.to);
       })
-      .map(([k, o]) => ({ o, via: (o.via ?? []).map((point) => ({ ...point })), k }));
+      .map(([, override]) => ({ override, via: (override.via ?? []).map((point) => ({ ...point })) }));
     return (_pointer, delta, keys) => {
       const dx = this.snap(delta.x, keys);
       const dy = this.snap(delta.y, keys);
-      members.forEach((member, i) => {
-        diagram.layout.nodes[member].x = starts[i].x! + dx;
-        diagram.layout.nodes[member].y = starts[i].y! + dy;
+      members.forEach((member, index) => {
+        diagram.layout.nodes[member].x = starts[index].x! + dx;
+        diagram.layout.nodes[member].y = starts[index].y! + dy;
       });
       for (const start of viaStarts) {
-        start.o.via = start.via.map((point) => ({ x: point.x + dx, y: point.y + dy }));
+        start.override.via = start.via.map((point) => ({ x: point.x + dx, y: point.y + dy }));
       }
     };
   }
@@ -330,16 +330,16 @@ function stops(edge: LaidEdge) {
 /** one point per segment between waypoints, halfway along the drawn curve, not the straight chord */
 export function midHandles(edge: LaidEdge): Point[] {
   const at = stops(edge);
-  return at.slice(1).map((end, i) => pointAlong(edge.samples, (at[i] + end) / 2));
+  return at.slice(1).map((end, index) => pointAlong(edge.samples, (at[index] + end) / 2));
 }
 
 /** which segment between waypoints the point `point` on the drawn path falls in */
 export function segmentAt(edge: LaidEdge, point: Point): number {
   const at = stops(edge);
   const distance = along(edge.samples, point);
-  let i = 0;
-  while (i < at.length - 2 && distance > at[i + 1]) {
-    i++;
+  let segment = 0;
+  while (segment < at.length - 2 && distance > at[segment + 1]) {
+    segment++;
   }
-  return i;
+  return segment;
 }

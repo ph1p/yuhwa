@@ -1,19 +1,24 @@
 /** Mermaid flowchart to yuhwa: nodes, edges, subgraphs, classes and styles. */
-import { DIRECTIONS, DIRECTION_RE, classDefLines, cleanLabel, q, styleOf, titleOf, toId } from '../util.ts';
+import {
+  DIRECTIONS,
+  DIRECTION_RE,
+  classDefLines,
+  cleanLabel,
+  edgeLabel,
+  q,
+  settingValue,
+  styleOf,
+  titleOf,
+  uniqueId,
+} from '../util.ts';
 import type { ConvertResult } from '../../mermaid.ts';
 import { frontMatterLines, frontMatterTitle, HEADER_RE, stripComment } from '../lines.ts';
 import { type FlowEdge, type FlowNode, FlowStatementReader, splitStatements } from './read.ts';
-
-// ---------------------------------------------------------------------------
-// Flowchart: writing yuhwa
-// ---------------------------------------------------------------------------
 
 const SUBGRAPH_RE = /^subgraph\s+(.*)$/;
 const SUBGRAPH_ID_TITLE_RE = /^([\w-]+)\s*\[(.*)\]$/;
 const CLASS_ASSIGN_RE = /^class\s+([\w,\s-]+?)\s+([\w-]+)$/;
 const UNSUPPORTED_STATEMENT_RE = /^(linkStyle|click|accTitle|accDescr|callback|interpolate)\b/;
-/** edge labels that read fine without quotes */
-const PLAIN_LABEL_RE = /^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u;
 
 /** an edge line; later edges with the same head and tail join its targets */
 interface OpenEdgeLine {
@@ -70,7 +75,7 @@ class FlowchartWriter {
   constructor(title: string | undefined, lanes: boolean) {
     this.lanes = lanes;
     if (title !== undefined) {
-      this.settings.push(`title: ${title}`);
+      this.settings.push(`title: ${settingValue(title)}`);
     }
   }
 
@@ -135,7 +140,7 @@ class FlowchartWriter {
     if (title === undefined || this.depth > 0) {
       return false;
     }
-    this.settings.push(`title: ${title}`);
+    this.settings.push(`title: ${settingValue(title)}`);
     return true;
   }
 
@@ -334,18 +339,13 @@ class FlowchartWriter {
 
   /** a valid yuhwa id for a Mermaid id; the same input gives the same id */
   private toId(raw: string) {
-    let id = this.ids.get(raw);
-    if (id === undefined) {
-      id = toId(raw);
-      this.ids.set(raw, id);
-    }
-    return id;
+    return uniqueId(raw, this.ids);
   }
 }
 
 /** what follows the colon of an edge: its label and props */
 function edgeTail(edge: FlowEdge) {
-  const label = edge.label ? (PLAIN_LABEL_RE.test(edge.label) ? edge.label : q(edge.label)) : '';
+  const label = edge.label ? edgeLabel(edge.label) : '';
   const props = edge.props.length ? `[${edge.props.join(', ')}]` : '';
   return [label, props].filter(Boolean).join(' ');
 }

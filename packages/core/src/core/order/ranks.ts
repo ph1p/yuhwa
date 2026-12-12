@@ -66,19 +66,18 @@ export function assignRanks(ids: string[], edges: RankEdge[]): Map<string, numbe
     indeg.set(target, indeg.get(target)! + 1);
   }
   const rank = new Map<string, number>();
-  const queue = ids.filter((id) => indeg.get(id) === 0);
-  const topo: string[] = [];
-  for (const id of queue) {
+  // Kahn's order: `topo` doubles as the queue, read from `head`
+  const topo = ids.filter((id) => indeg.get(id) === 0);
+  for (const id of topo) {
     rank.set(id, 0);
   }
-  while (queue.length) {
-    const node = queue.shift()!;
-    topo.push(node);
+  for (let head = 0; head < topo.length; head++) {
+    const node = topo[head];
     for (const [successor, len] of outgoing.get(node)!) {
       rank.set(successor, Math.max(rank.get(successor) ?? 0, rank.get(node)! + len));
       indeg.set(successor, indeg.get(successor)! - 1);
       if (indeg.get(successor) === 0) {
-        queue.push(successor);
+        topo.push(successor);
       }
     }
   }

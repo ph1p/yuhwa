@@ -12,7 +12,7 @@ const SPECIAL = /[[\]:]|^"|^(\/\/|#)|^$/;
 export const treemap: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const fills = new Map<string, string>();
-  const items: { l: Line; name: string; value?: string; cls?: string }[] = [];
+  const items: { statement: Line; name: string; value?: string; className?: string }[] = [];
   readStatements(lines, ctx, state, (statement) => {
     const def = statement.text.match(CLASS_DEF_RE);
     if (def) {
@@ -29,21 +29,21 @@ export const treemap: Converter = (lines, ctx) => {
     }
     const match = statement.text.match(ITEM_RE);
     if (match) {
-      items.push({ l: statement, name: oneLine(cleanLabel(match[1])), value: match[2], cls: match[3] });
+      items.push({ statement, name: oneLine(cleanLabel(match[1])), value: match[2], className: match[3] });
     }
     return !!match;
   });
   // indentation → depth: each line one deeper than the closest shallower line above
   const open = indentTree();
-  const body = items.map(({ l: statement, name, value, cls }) => {
+  const body = items.map(({ statement, name, value, className }) => {
     const depth = open.enter(statement.indent);
     let color = '';
-    if (cls) {
-      const fill = fills.get(cls);
+    if (className) {
+      const fill = fills.get(className);
       if (fill) {
         color = ` [${/^[\w#]+$/.test(fill) ? fill : q(fill)}]`;
       } else {
-        ctx.warnOnce(`class:${cls}`, statement.line, `class "${cls}" has no fill to carry over`);
+        ctx.warnOnce(`class:${className}`, statement.line, `class "${className}" has no fill to carry over`);
       }
     }
     return `${'  '.repeat(depth)}${quoteIf(name, SPECIAL)}${color}${value === undefined ? '' : `: ${value}`}`;

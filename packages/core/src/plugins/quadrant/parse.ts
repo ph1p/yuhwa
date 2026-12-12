@@ -1,7 +1,7 @@
 /** Quadrant body: axis lines, quadrant labels and points. */
 import type { Props } from '../../plugin.ts';
 import { onlyColor, parseProps, splitTrailingProps, unquote } from '../../plugin.ts';
-import { slug } from '../shared.ts';
+import { partId, withIndices } from '../shared.ts';
 
 export interface Point {
   name: string;
@@ -91,11 +91,7 @@ export function parseQuadrant(body: string[], props: Props, warn: (i: number, ms
       x = Math.min(1, Math.max(0, x));
       y = Math.min(1, Math.max(0, y));
     }
-    let id = slug(point.name);
-    if (!id || seen.has(id) || /^(p\d+|size|axes|q[1-4])$/.test(id)) {
-      id = `p${k + 1}`;
-    }
-    seen.add(id);
+    const id = partId(point.name, seen, `p${k + 1}`, /^(p\d+|size|axes|q[1-4])$/);
     out.points.push({ name: point.name, id, x, y, tone: point.tone, line: point.line });
   });
   return out;
@@ -117,7 +113,7 @@ export function movePoint(body: string[], chart: Quadrant, point: Point, x: numb
     }
     const line = body[other.line];
     const [core] = splitTrailingProps(line, onlyColor);
-    const match = new RegExp(POINT_RE, 'd').exec(core.trimEnd());
+    const match = withIndices(POINT_RE).exec(core.trimEnd());
     if (!match?.indices?.[3] || !match.indices[4]) {
       return null;
     }

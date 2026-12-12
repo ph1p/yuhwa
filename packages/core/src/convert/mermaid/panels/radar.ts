@@ -1,6 +1,6 @@
 /** Mermaid radar-beta to a yuhwa `chart` panel of type radar. */
-import { type Converter, oneLine, panel, panelId, q, splitList } from '../util.ts';
-import { chartLabel, readStatements, type TitleState } from './common.ts';
+import { type Converter, oneLine, panel, panelId, splitList } from '../util.ts';
+import { axisLabel, chartLabel, readStatements, type TitleState } from './common.ts';
 
 /** `id["Label"]` or `id`, then the rest of the line */
 const ENTRY_RE = /^\s*([\p{L}\p{N}_-]+)\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*/u;
@@ -87,20 +87,20 @@ export const radar: Converter = (lines, ctx) => {
   });
   const body: string[] = [];
   if (axes.length) {
-    body.push(`axes: ${axes.map((axis) => (/[,[\]:"]/.test(axis.label) ? q(axis.label) : axis.label)).join(', ')}`);
+    body.push(`axes: ${axes.map((axis) => axisLabel(axis.label)).join(', ')}`);
   }
-  const index = new Map(axes.map((axis, i) => [axis.id, i]));
+  const axisIndex = new Map(axes.map((axis, position) => [axis.id, position]));
   for (const curve of curves) {
     let values: string[];
     if (curve.values.some((value) => value.includes(':'))) {
       values = axes.map(() => '0');
       for (const pair of curve.values) {
         const [axisId, value = ''] = pair.split(':').map((part) => part.trim());
-        const i = index.get(axisId);
-        if (i === undefined) {
+        const position = axisIndex.get(axisId);
+        if (position === undefined) {
           ctx.warn(curve.line, `curve "${curve.label}": unknown axis "${axisId}" was skipped`);
         } else if (NUM_RE.test(value)) {
-          values[i] = value;
+          values[position] = value;
         }
       }
     } else {

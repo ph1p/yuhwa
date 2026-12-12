@@ -30,7 +30,7 @@ import {
   setLineProp,
   splitTrailingProps,
 } from '../plugin.ts';
-import { isComment, maxOf, moveActions, paper } from './shared.ts';
+import { isComment, maxOf, moveActions, padOf, paper, withIndices } from './shared.ts';
 
 interface Event {
   when: string;
@@ -52,10 +52,9 @@ function parseTimeline(body: string[], _props: unknown, warn: (i: number, msg: s
     if (!line || isComment(line)) {
       return;
     }
-    const detail = isDetail(raw) ? line : undefined;
-    if (detail !== undefined) {
+    if (isDetail(raw)) {
       if (events.length) {
-        events[events.length - 1].details.push(detail);
+        events[events.length - 1].details.push(line);
       } else {
         warn(i, 'timeline: a detail line needs an event above it');
       }
@@ -114,20 +113,17 @@ function eventBlocks(body: string[]) {
   });
 }
 
-const EVENT_D = new RegExp(EVENT_RE.source, 'd');
-
 /** the event line with its `when` (group 1) or title (group 3) replaced, keeping indent and props */
 function setEventText(line: string, group: 1 | 3, value: string) {
-  const pad = line.match(/^\s*/)![0];
   const trimmed = line.trim();
-  const match = splitTrailingProps(trimmed, onlyColor)[0].match(EVENT_D);
+  const match = withIndices(EVENT_RE).exec(splitTrailingProps(trimmed, onlyColor)[0]);
   const span = match?.indices?.[group];
   if (!span) {
     return null;
   }
   // `when` as matched keeps the blanks before `[props]`; write over the name only
-  const [start, end] = group === 1 ? [span[0], span[0] + match![1].trimEnd().length] : span;
-  return pad + trimmed.slice(0, start) + value + trimmed.slice(end);
+  const [start, end] = group === 1 ? [span[0], span[0] + match[1].trimEnd().length] : span;
+  return padOf(line) + trimmed.slice(0, start) + value + trimmed.slice(end);
 }
 
 const quiet = () => {};
@@ -165,7 +161,7 @@ function editTimeline(body: string[], edit: PartEdit, events: Event[]): PartChan
     }
     const last = blocks[blocks.length - 1];
     const at = last ? last.end : body.length;
-    const pad = last ? body[last.start].match(/^\s*/)![0] : '';
+    const pad = last ? padOf(body[last.start]) : '';
     const out = [...body];
     out.splice(at, 0, `${pad}${nextWhen(events)}: New event`);
     return idAfter(out, blocks.length);
@@ -245,14 +241,13 @@ const geometry = perPass(function geometry(events: Event[], ctx: PanelCtx) {
   const parts = eventParts(events);
   // each event's step along the axis, plus the room a drag added before it
   const steps = vertical
-    ? events.map((_, i) => lines[i] * fs * 1.45 + fs * 1.2)
+    ? lines.map((count) => count * fs * 1.45 + fs * 1.2)
     : events.map((_, i) => Math.max(whenW[i], bodyW[i], fs * 7) + fs * 1.6);
   const gap = fs * (vertical ? 1.2 : 1.6);
-  const at: number[] = [];
-  steps.forEach((_, i) => {
-    const extra = i ? Math.max(-gap * 0.75, ctx.offsets[parts[i]]?.x ?? 0) : 0;
-    at.push(i ? at[i - 1] + steps[i - 1] + extra : 0);
-  });
+  const at = [0];
+  for (let i = 1; i < steps.length; i++) {
+    at.push(at[i - 1] + steps[i - 1] + Math.max(-gap * 0.75, ctx.offsets[parts[i]]?.x ?? 0));
+  }
   const end = events.length ? at[at.length - 1] + steps[steps.length - 1] - gap : 0;
   if (vertical) {
     const left = maxOf(whenW, 0) + 18;

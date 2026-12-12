@@ -30,6 +30,7 @@ import {
   type Target,
 } from 'yuhwa';
 import { SourceTyping } from './editing.ts';
+import { rewriteImports } from './rename.ts';
 import { importFiles, importText } from './importers.ts';
 import { TEMPLATES } from './templates.ts';
 import releaseReadiness from '../../docs/public/examples/release-readiness/main.yu?raw';
@@ -64,7 +65,7 @@ import { createHost, readHash, type HostMessage, type Project } from './host.ts'
 
 const snapInput = $<HTMLInputElement>('#snap');
 const autoAlign = $<HTMLInputElement>('#auto-align');
-const snap: Snap = (v, e) => snapToGrid(v, e, snapInput.checked);
+const snap: Snap = (value, event) => snapToGrid(value, event, snapInput.checked);
 
 // function declarations are hoisted, so the hooks are in place before any module calls them
 Object.assign(app, { rebuild, commit, commitLayout, deleteSelection, groupSelection, addNodeAt });
@@ -115,7 +116,7 @@ function kitFile(): string | undefined {
 
 function layoutCanvas() {
   return layout(S.diagram, {
-    measureFor: (t) => canvasMeasure(t.font),
+    measureFor: (theme) => canvasMeasure(theme.font),
     alignToGrid: autoAlign.checked,
     roundPositions: true,
   });
@@ -313,9 +314,10 @@ function revealOnCanvas(selection: NonNullable<Sel>) {
 
 /** the caret moved in the source: select what it sits on */
 function selectFromCaret() {
+  // still typing: the parse is stale
   if (ta.value !== S.source) {
     return;
-  } // still typing: the parse is stale
+  }
   const next = elementAt(S.source.slice(0, ta.selectionStart).split('\n').length - 1);
   if (!S.selectedNodes.size && selKey(next) === selKey(S.selection)) {
     return;
@@ -331,9 +333,9 @@ function selectFromCaret() {
 function showDiagnostics() {
   diagBox.innerHTML = '';
   // the language server's diagnostics: exact ranges, and quick fixes
-  const diags = lsp.diagnostics(S.current);
-  const errors = diags.filter((diagnostic) => diagnostic.severity === 1).length;
-  const warnings = diags.length - errors;
+  const diagnostics = lsp.diagnostics(S.current);
+  const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 1).length;
+  const warnings = diagnostics.length - errors;
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
   summaryEl.textContent = `${plural(S.diagram.nodes.size, 'node')} · ${plural(S.diagram.edges.length, 'edge')}`;
   if (errors || warnings) {
@@ -342,12 +344,12 @@ function showDiagnostics() {
     bad.textContent = ` · ${errors ? plural(errors, 'error') : plural(warnings, 'warning')}`;
     summaryEl.append(bad);
   }
-  for (const diagnostic of diags) {
-    const div = document.createElement('div');
-    div.className = diagnostic.severity === 1 ? 'error' : 'warning';
+  for (const diagnostic of diagnostics) {
+    const entry = document.createElement('div');
+    entry.className = diagnostic.severity === 1 ? 'error' : 'warning';
     const message = typeof diagnostic.message === 'string' ? diagnostic.message : diagnostic.message.value;
-    div.textContent = `${diagnostic.range.start.line + 1}: ${message}`;
-    div.onclick = () => lsp.reveal(diagnostic.range);
+    entry.textContent = `${diagnostic.range.start.line + 1}: ${message}`;
+    entry.onclick = () => lsp.reveal(diagnostic.range);
     // the server offers a quick fix for every "did you mean" hint
     const hint = message.match(/did you mean "([^"\n]+)"/);
     if (hint) {
@@ -358,9 +360,9 @@ function showDiagnostics() {
         event.stopPropagation();
         void lsp.fix(diagnostic);
       };
-      div.append(fix);
+      entry.append(fix);
     }
-    diagBox.append(div);
+    diagBox.append(entry);
   }
 }
 
@@ -468,7 +470,7 @@ function addNodeAt(opts: { from?: string; group?: string }, at?: Point) {
   S.selection = { kind: 'node', id };
   commit(next);
   if (at && S.L.nodes.has(id)) {
-    const { o: override, w: width, h: height } = drags().pinned(id, true);
+    const { entry: override, w: width, h: height } = drags().pinned(id, true);
     override.x = Math.round(snap(at.x) - width / 2);
     override.y = Math.round(snap(at.y) - height / 2);
     // the same undo step as the insert
@@ -495,7 +497,7 @@ let pan: { x: number; y: number; left: number; top: number; moved: boolean; clea
 let spaceDown = false;
 /** touch points on the stage, for pinch zoom */
 const touches = new Map<number, { x: number; y: number }>();
-let pinch: { d: number; z: number; mid: { x: number; y: number } } | null = null;
+let pinch: { distance: number; scale: number; mid: { x: number; y: number } } | null = null;
 
 function startPan(event: PointerEvent, clear: boolean) {
   pan = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false, clear };
@@ -509,7 +511,7 @@ const touchMid = () => {
   return {
     x: (first.x + second.x) / 2,
     y: (first.y + second.y) / 2,
-    d: Math.hypot(first.x - second.x, first.y - second.y),
+    distance: Math.hypot(first.x - second.x, first.y - second.y),
   };
 };
 
@@ -541,7 +543,7 @@ stage.addEventListener(
     stopDrag();
     pan = null;
     const touch = touchMid();
-    pinch = { d: touch.d, z: currentScale(), mid: touch };
+    pinch = { distance: touch.distance, scale: currentScale(), mid: touch };
     event.stopImmediatePropagation();
   },
   { capture: true },
@@ -558,7 +560,7 @@ stage.addEventListener(
       return;
     }
     const touch = touchMid();
-    setZoom((pinch.z * touch.d) / Math.max(1, pinch.d), { clientX: touch.x, clientY: touch.y });
+    setZoom((pinch.scale * touch.distance) / Math.max(1, pinch.distance), { clientX: touch.x, clientY: touch.y });
     stage.scrollLeft -= touch.x - pinch.mid.x;
     stage.scrollTop -= touch.y - pinch.mid.y;
     pinch.mid = touch;
@@ -918,7 +920,7 @@ document.addEventListener('keydown', (event) => {
   if (arrows[event.key] && (S.selection?.kind === 'node' || S.selection?.kind === 'panel')) {
     event.preventDefault();
     const step = event.shiftKey ? GRID : 1;
-    const { o: override } = drags().pinned(S.selection.id, S.selection.kind === 'node');
+    const { entry: override } = drags().pinned(S.selection.id, S.selection.kind === 'node');
     override.x! += arrows[event.key].x * step;
     override.y! += arrows[event.key].y * step;
     commitLayout();
@@ -1215,9 +1217,8 @@ ta.addEventListener('keydown', (event) => {
   let edit: KeyEdit | undefined;
   if (event.key === 'Enter' && !event.shiftKey) {
     edit = enterEdit(value, from, to);
-  } else if (event.key === '}' && from === to && !value.slice(lineStart, from).trim())
-  // a `}` alone on its line lines up with its opener
-  {
+  } else if (event.key === '}' && from === to && !value.slice(lineStart, from).trim()) {
+    // a `}` alone on its line lines up with its opener
     edit = { start: lineStart, end: to, insert: closeIndent(value, from) + '}' };
   }
   if (!edit) {
@@ -1425,13 +1426,13 @@ function renameFile(old: string) {
   delete S.files[old];
   S.files[next] = text;
   // keep `import "./old.yu"` lines (and commented-out ones) working
-  const base = (filePath: string) => filePath.split('/').pop()!;
   for (const file of Object.keys(S.files)) {
-    S.files[file] = S.files[file].replace(
-      /^(\s*(?:\/\/\s*)?import\s+(?:\{[^}]*\}\s*from\s+)?")([^"]+)(")/gm,
-      (match, head, path: string, tail) =>
-        base(path) === base(old) ? head + path.slice(0, -base(old).length) + base(next) + tail : match,
-    );
+    S.files[file] = rewriteImports(S.files[file], file, old, next, file === next ? old : file);
+  }
+  const history = histories.get(old);
+  if (history) {
+    histories.delete(old);
+    histories.set(next, history);
   }
   if (S.current === old) {
     S.current = next;
@@ -1536,7 +1537,7 @@ function fillInsert() {
     }
     optgroup.append(new Option(label, value));
   };
-  SNIPPETS.forEach((snippet, i) => opt(snippet.group, snippet.label, `s${i}`));
+  SNIPPETS.forEach((snippet, index) => opt(snippet.group, snippet.label, `s${index}`));
   // panel kinds from other plugins
   for (const kind of registry.panels.keys()) {
     if (!SNIPPETS.some((snippet) => snippet.text.startsWith(kind + ' '))) {

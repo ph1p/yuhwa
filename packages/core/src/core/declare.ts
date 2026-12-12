@@ -67,13 +67,14 @@ export function groupStmt(parser: Parser, tokens: Tok[], raw: string, lineIndex:
   const close = tokens.findIndex((token, tokenIndex) => tokenIndex >= index && token.value === '}');
   if (close >= 0) {
     ref.end = lineIndex;
-    for (let j = index; j < close; j++) {
-      if (tokens[j].kind === 'ident') {
-        touchNode(parser, tokens[j].value).group = id;
-      } else if (tokens[j].value !== ',') {
+    for (let memberIndex = index; memberIndex < close; memberIndex++) {
+      const member = tokens[memberIndex];
+      if (member.kind === 'ident') {
+        touchNode(parser, member.value).group = id;
+      } else if (member.value !== ',') {
         parser.warn(
           lineIndex,
-          `A one-line group lists ids only ("${tokens[j].value}" is ignored): declare labels and props inside a multi-line { } body`,
+          `A one-line group lists ids only ("${member.value}" is ignored): declare labels and props inside a multi-line { } body`,
         );
         break;
       }

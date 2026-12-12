@@ -126,9 +126,9 @@ export function editFiles(body: string[], edit: PartEdit, roots: TreeEntry[]): P
         return null;
       }
       const list = siblings(entry);
-      const i = list.indexOf(entry);
+      const index = list.indexOf(entry);
       const up = edit.op === 'up';
-      const other = list[up ? i - 1 : i + 1];
+      const other = list[up ? index - 1 : index + 1];
       if (!other) {
         return null;
       }

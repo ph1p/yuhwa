@@ -20,7 +20,7 @@ export interface Tone {
 }
 
 export interface DrawCtx {
-  T: Theme;
+  theme: Theme;
   fs: number;
   measure: Measure;
   terminal: Tone;
@@ -60,7 +60,7 @@ const line = (x1: number, x2: number, y: number, theme: Theme) =>
 
 /** lays out one expression */
 export function build(expr: Expr, context: DrawCtx): El {
-  const { T: theme, fs, measure } = context;
+  const { theme, fs, measure } = context;
   const { R, H, gap, vs } = dims(fs);
 
   const box = (text: string, kind: 'term' | 'nt' | 'special'): El => {
@@ -297,7 +297,7 @@ export function layoutRule(rule: Rule, context: DrawCtx, wrap: number): RuleBox 
       rowW += add;
     }
   }
-  const rowEls = rows.map((row) => sequence(row, gap, context.T));
+  const rowEls = rows.map((row) => sequence(row, gap, context.theme));
   const ys: number[] = [];
   let y = nameH + Math.max(rowEls[0].up, fs * 0.6);
   rowEls.forEach((el, i) => {
@@ -314,7 +314,7 @@ export function layoutRule(rule: Rule, context: DrawCtx, wrap: number): RuleBox 
 }
 
 export function drawRule(ruleBox: RuleBox, x: number, y: number, context: DrawCtx, out: string[]): void {
-  const { T: theme, fs } = context;
+  const { theme, fs } = context;
   const { R, vs } = dims(fs);
   const lead = fs * 1.2;
   const multi = ruleBox.rows.length > 1;

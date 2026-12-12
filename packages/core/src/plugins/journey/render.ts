@@ -164,48 +164,48 @@ export const scoreY = (geo: Geometry, score: number): number =>
 /** the centre x of task `index` */
 export const taskX = (geo: Geometry, index: number): number => geo.gutter + geo.colW * (index + 0.5);
 
-const soft = (tone: string, T: Theme, light: 50 | 100) =>
-  T.tone(tone)?.fill ?? resolveColor(tone, T, T.dark ? 900 : light) ?? T.group.fill;
+const soft = (tone: string, theme: Theme, light: 50 | 100) =>
+  theme.tone(tone)?.fill ?? resolveColor(tone, theme, theme.dark ? 900 : light) ?? theme.group.fill;
 
 /** a face: a circle with eyes and a mouth that smiles at 5 and frowns at 1 */
-function face(x: number, y: number, r: number, score: number, tone: string | undefined, T: Theme): string {
+function face(x: number, y: number, radius: number, score: number, tone: string | undefined, theme: Theme): string {
   const scoreTone = tone ?? SCORE_TONES[Math.round(clampScore(score)) - 1];
-  const fill = resolveColor(scoreTone, T, T.dark ? 500 : 300) ?? T.accent;
-  const stroke = ramp(scoreTone, T.dark ? 300 : 700) ?? inkColor(scoreTone, T, T.node.stroke);
-  const ink = ramp(scoreTone, T.dark ? 950 : 900) ?? T.node.text;
+  const fill = resolveColor(scoreTone, theme, theme.dark ? 500 : 300) ?? theme.accent;
+  const stroke = ramp(scoreTone, theme.dark ? 300 : 700) ?? inkColor(scoreTone, theme, theme.node.stroke);
+  const ink = ramp(scoreTone, theme.dark ? 950 : 900) ?? theme.node.text;
   // -1 a full frown, 1 a full smile
   const smile = (score - 3) / 2;
-  const mouthY = y + r * 0.3;
-  const mouthHalfW = r * 0.42;
-  const eye = r * 0.11;
+  const mouthY = y + radius * 0.3;
+  const mouthHalfW = radius * 0.42;
+  const eye = radius * 0.11;
   return (
-    `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` +
-    `<circle cx="${f(x - r * 0.33)}" cy="${f(y - r * 0.22)}" r="${f(eye)}" fill="${ink}"/>` +
-    `<circle cx="${f(x + r * 0.33)}" cy="${f(y - r * 0.22)}" r="${f(eye)}" fill="${ink}"/>` +
-    `<path d="M${f(x - mouthHalfW)},${f(mouthY - smile * r * 0.12)}Q${f(x)},${f(mouthY + smile * r * 0.5)} ${f(x + mouthHalfW)},${f(mouthY - smile * r * 0.12)}" fill="none" stroke="${ink}" stroke-width="${f(Math.max(1.2, r * 0.12))}" stroke-linecap="round"/>`
+    `<circle cx="${f(x)}" cy="${f(y)}" r="${f(radius)}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>` +
+    `<circle cx="${f(x - radius * 0.33)}" cy="${f(y - radius * 0.22)}" r="${f(eye)}" fill="${ink}"/>` +
+    `<circle cx="${f(x + radius * 0.33)}" cy="${f(y - radius * 0.22)}" r="${f(eye)}" fill="${ink}"/>` +
+    `<path d="M${f(x - mouthHalfW)},${f(mouthY - smile * radius * 0.12)}Q${f(x)},${f(mouthY + smile * radius * 0.5)} ${f(x + mouthHalfW)},${f(mouthY - smile * radius * 0.12)}" fill="none" stroke="${ink}" stroke-width="${f(Math.max(1.2, radius * 0.12))}" stroke-linecap="round"/>`
   );
 }
 
-function plainDot(x: number, y: number, r: number, score: number, tone: string | undefined, T: Theme): string {
+function plainDot(x: number, y: number, radius: number, score: number, tone: string | undefined, theme: Theme): string {
   const scoreTone = tone ?? SCORE_TONES[Math.round(clampScore(score)) - 1];
-  const fill = resolveColor(scoreTone, T, T.dark ? 400 : 500) ?? T.accent;
-  return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${fill}" stroke="${paper(T)}" stroke-width="2"/>`;
+  const fill = resolveColor(scoreTone, theme, theme.dark ? 400 : 500) ?? theme.accent;
+  return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(radius)}" fill="${fill}" stroke="${paper(theme)}" stroke-width="2"/>`;
 }
 
 export function renderJourney(journey: Journey, box: Box, ctx: PanelCtx): string {
   if (!journey.tasks.length) {
     return '';
   }
-  const T = ctx.theme;
+  const theme = ctx.theme;
   const geo = geometry(journey, ctx);
   const { fs, colW, gutter } = geo;
-  const label = labeler(T, fs);
+  const label = labeler(theme, fs);
   const out: string[] = [`<g transform="translate(${f(box.x)},${f(box.y)})">`];
   const plotW = journey.tasks.length * colW;
-  const rx = Math.min(T.radius, fs * 0.6);
+  const rx = Math.min(theme.radius, fs * 0.6);
   // the paper behind the plot
   out.push(
-    `<rect x="${f(gutter)}" y="${f(geo.plotTop)}" width="${f(plotW)}" height="${f(geo.plotBottom - geo.plotTop)}" rx="${f(rx)}" fill="${T.node.fill}" stroke="${T.group.stroke}" stroke-width="1"/>`,
+    `<rect x="${f(gutter)}" y="${f(geo.plotTop)}" width="${f(plotW)}" height="${f(geo.plotBottom - geo.plotTop)}" rx="${f(rx)}" fill="${theme.node.fill}" stroke="${theme.group.stroke}" stroke-width="1"/>`,
   );
   // each section: a tinted span of columns under a colored band
   journey.sections.forEach((section, index) => {
@@ -218,11 +218,13 @@ export function renderJourney(journey: Journey, box: Box, ctx: PanelCtx): string
     const inset = 1.5;
     out.push(
       `<g data-part="${section.id}">`,
-      `<rect x="${f(x0 + inset)}" y="${f(geo.plotTop + inset)}" width="${f(x1 - x0 - inset * 2)}" height="${f(geo.plotBottom - geo.plotTop - inset * 2)}" rx="${f(Math.max(0, rx - inset))}" fill="${soft(tone, T, 50)}" fill-opacity="0.7"/>`,
-      `<rect x="${f(x0 + inset)}" y="0" width="${f(x1 - x0 - inset * 2)}" height="${f(geo.bandH)}" rx="${f(rx)}" fill="${resolveColor(tone, T, T.dark ? 700 : 200) ?? T.group.fill}"/>`,
+      `<rect x="${f(x0 + inset)}" y="${f(geo.plotTop + inset)}" width="${f(x1 - x0 - inset * 2)}" height="${f(geo.plotBottom - geo.plotTop - inset * 2)}" rx="${f(Math.max(0, rx - inset))}" fill="${soft(tone, theme, 50)}" fill-opacity="0.7"/>`,
+      `<rect x="${f(x0 + inset)}" y="0" width="${f(x1 - x0 - inset * 2)}" height="${f(geo.bandH)}" rx="${f(rx)}" fill="${resolveColor(tone, theme, theme.dark ? 700 : 200) ?? theme.group.fill}"/>`,
     );
     if (name) {
-      out.push(label((x0 + x1) / 2, geo.bandH / 2, name, 'middle', ramp(tone, T.dark ? 50 : 900) ?? T.node.text, 600));
+      out.push(
+        label((x0 + x1) / 2, geo.bandH / 2, name, 'middle', ramp(tone, theme.dark ? 50 : 900) ?? theme.node.text, 600),
+      );
     }
     out.push('</g>');
   });
@@ -230,25 +232,25 @@ export function renderJourney(journey: Journey, box: Box, ctx: PanelCtx): string
   for (let score = MIN_SCORE; score <= MAX_SCORE; score++) {
     const y = scoreY(geo, score);
     out.push(
-      gridLine(T, gutter, y, gutter + plotW, y),
-      label(gutter - fs * 0.5, y, String(score), 'end', T.node.sub, 400, fs * 0.8),
+      gridLine(theme, gutter, y, gutter + plotW, y),
+      label(gutter - fs * 0.5, y, String(score), 'end', theme.node.sub, 400, fs * 0.8),
     );
   }
   // the line through the scores: level at each point, so it never overshoots
   const points = geo.scores.map((score, index) => ({ x: taskX(geo, index), y: scoreY(geo, score) }));
   let path = `M${f(points[0].x)},${f(points[0].y)}`;
-  for (let i = 1; i < points.length; i++) {
-    const from = points[i - 1];
-    const to = points[i];
+  for (let index = 1; index < points.length; index++) {
+    const from = points[index - 1];
+    const to = points[index];
     const midX = (from.x + to.x) / 2;
     path += `C${f(midX)},${f(from.y)} ${f(midX)},${f(to.y)} ${f(to.x)},${f(to.y)}`;
   }
   if (points.length > 1) {
     out.push(
-      `<path d="${path}" fill="none" stroke="${T.edge.ink}" stroke-width="2" stroke-linecap="round" opacity="0.55"/>`,
+      `<path d="${path}" fill="none" stroke="${theme.edge.ink}" stroke-width="2" stroke-linecap="round" opacity="0.55"/>`,
     );
   }
-  journey.tasks.forEach((task, index) => out.push(drawTask(journey, task, index, geo, T, label)));
+  journey.tasks.forEach((task, index) => out.push(drawTask(journey, task, index, geo, theme, label)));
   // the swatches take the series colors in actor order, as the dots do
   out.push(
     drawLegend(
@@ -263,24 +265,26 @@ export function renderJourney(journey: Journey, box: Box, ctx: PanelCtx): string
   return out.join('');
 }
 
-function drawTask(journey: Journey, task: JTask, index: number, geo: Geometry, T: Theme, label: Label): string {
+function drawTask(journey: Journey, task: JTask, index: number, geo: Geometry, theme: Theme, label: Label): string {
   const { fs } = geo;
   const x = taskX(geo, index);
   const y = scoreY(geo, geo.scores[index]);
   const out = [`<g data-part="${task.id}">`];
   out.push(
     journey.faces
-      ? face(x, y, geo.faceR, geo.scores[index], task.tone, T)
-      : plainDot(x, y, geo.faceR, geo.scores[index], task.tone, T),
+      ? face(x, y, geo.faceR, geo.scores[index], task.tone, theme)
+      : plainDot(x, y, geo.faceR, geo.scores[index], task.tone, theme),
   );
-  geo.labels[index].forEach((line, i) => out.push(label(x, geo.labelTop + geo.lineH * (i + 0.5), line, 'middle')));
+  geo.labels[index].forEach((line, lineIndex) =>
+    out.push(label(x, geo.labelTop + geo.lineH * (lineIndex + 0.5), line, 'middle')),
+  );
   if (task.actors.length) {
     const radius = fs * 0.32;
     const pitch = radius * 2.8;
     let actorX = x - ((task.actors.length - 1) * pitch) / 2;
     for (const actor of task.actors) {
       out.push(
-        `<circle cx="${f(actorX)}" cy="${f(geo.actorY)}" r="${f(radius)}" fill="${ramp(geo.tones.get(actor)!, T.dark ? 400 : 500) ?? T.accent}"><title>${esc(actor)}</title></circle>`,
+        `<circle cx="${f(actorX)}" cy="${f(geo.actorY)}" r="${f(radius)}" fill="${ramp(geo.tones.get(actor)!, theme.dark ? 400 : 500) ?? theme.accent}"><title>${esc(actor)}</title></circle>`,
       );
       actorX += pitch;
     }

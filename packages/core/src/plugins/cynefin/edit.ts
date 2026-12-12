@@ -23,10 +23,10 @@ const DOMAIN_HEAD_RE = /^([A-Za-z]+\b\s*(?:\[[^\]]*\])?)\s*(?::.*)?$/;
 const wordOf = (key: DomainKey) => (key === 'confused' ? 'confusion' : key);
 const WORDS = DOMAINS.map(wordOf);
 
-/** a copy of `body` with `drop` lines at `i` replaced by `add` */
-function spliced(body: string[], i: number, drop: number, ...add: string[]): string[] {
+/** a copy of `body` with `drop` lines at `at` replaced by `add` */
+function spliced(body: string[], at: number, drop: number, ...add: string[]): string[] {
   const out = [...body];
-  out.splice(i, drop, ...add);
+  out.splice(at, drop, ...add);
   return out;
 }
 
@@ -110,8 +110,8 @@ function editDescription(body: string[], key: DomainKey, value: string, cynefin:
 function freshName(cynefin: Cynefin): string {
   const names = new Set(cynefin.items.map((entry) => entry.name.toLowerCase()));
   let name = 'New item';
-  for (let k = 2; names.has(name.toLowerCase()); k++) {
-    name = `New item ${k}`;
+  for (let suffix = 2; names.has(name.toLowerCase()); suffix++) {
+    name = `New item ${suffix}`;
   }
   return name;
 }
@@ -206,11 +206,11 @@ function moveItem(body: string[], item: CItem, value: string, cynefin: Cynefin):
   const text = body[item.line].trim();
   const slot = slotIn(body, cynefin, key, item);
   if (!slot) {
-    const next = [...body.filter((_, i) => i !== item.line), wordOf(key), `  ${text}`];
+    const next = [...body.filter((_, index) => index !== item.line), wordOf(key), `  ${text}`];
     return { body: next, id: idAt(next, next.length - 1) };
   }
   const out = spliced(body, slot.at, 0, `${slot.pad}${text}`);
-  const next = out.filter((_, i) => i !== (item.line < slot.at ? item.line : item.line + 1));
+  const next = out.filter((_, index) => index !== (item.line < slot.at ? item.line : item.line + 1));
   return { body: next, id: idAt(next, item.line < slot.at ? slot.at - 1 : slot.at) };
 }
 
@@ -218,7 +218,7 @@ function moveItem(body: string[], item: CItem, value: string, cynefin: Cynefin):
 function editItem(body: string[], edit: PartEdit, item: CItem, cynefin: Cynefin): PartChange | null {
   if (edit.op === 'remove') {
     const drop = new Set([item.line, ...arrowsAt(cynefin, item.id).map((arrow) => arrow.line)]);
-    return { body: body.filter((_, i) => !drop.has(i)) };
+    return { body: body.filter((_, index) => !drop.has(index)) };
   }
   if (edit.op === 'up' || edit.op === 'down') {
     const siblings = cynefin.domains[item.domain].items;

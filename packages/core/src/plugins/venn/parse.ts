@@ -64,14 +64,16 @@ export function parseVenn(
     if (names.some((name) => !name)) {
       return warn(i, `venn: a set name is missing in "${line}"`);
     }
+    // check before adding any, so a skipped line leaves no set behind
+    const fresh = [...new Set(names.filter((name) => !sets.some((set) => set.name === name)))];
+    if (sets.length + fresh.length > MAX_SETS) {
+      return warn(i, `venn: at most ${MAX_SETS} sets, "${fresh[MAX_SETS - sets.length]}" is skipped`);
+    }
     const props = parseProps(match[2]);
     const indexes: number[] = [];
     for (const name of names) {
       let k = sets.findIndex((set) => set.name === name);
       if (k < 0) {
-        if (sets.length >= MAX_SETS) {
-          return warn(i, `venn: at most ${MAX_SETS} sets, "${name}" is skipped`);
-        }
         k = sets.length;
         sets.push({ name, id: partId(name, seen, `s${k + 1}`, /^size$/) });
       }

@@ -2,7 +2,7 @@
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, setTrailingProp, splitTrailingProps } from '../../plugin.ts';
 import { walk } from '../shared.ts';
-import { addChild, freshText, leadOf, moveBlock, parentOf, removeBlock } from '../mindmap/outline.ts';
+import { addChild, depthsOf, freshText, leadOf, moveBlock, parentOf, removeBlock } from '../mindmap/outline.ts';
 import { nodeParts, parseIshikawa, type Fish, type FNode } from './parse.ts';
 
 /** what a node is at `depth`, and what its `add` adds */
@@ -16,14 +16,9 @@ export function ishikawaParts(root: Fish): PanelPart[] {
     return [];
   }
   const nodes = walk(root);
-  const depth = new Map<FNode, number>([[root, 0]]);
-  for (const node of nodes) {
-    for (const child of node.children) {
-      depth.set(child, depth.get(node)! + 1);
-    }
-  }
-  return nodeParts(nodes).map((id, i): PanelPart => {
-    const node = nodes[i];
+  const depth = depthsOf(root);
+  return nodeParts(nodes).map((id, index): PanelPart => {
+    const node = nodes[index];
     const nodeDepth = depth.get(node)!;
     return {
       id,
@@ -60,7 +55,7 @@ function setField(body: string[], node: FNode, key: string, value: string | null
     if (out === line) {
       return null;
     }
-    const edited = body.map((bodyLine, i) => (i === node.line ? out : bodyLine));
+    const edited = body.map((bodyLine, lineIndex) => (lineIndex === node.line ? out : bodyLine));
     const back = reread(edited, node.line);
     return back.node?.text === text ? { body: edited, id: back.id } : null;
   };

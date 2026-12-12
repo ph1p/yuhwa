@@ -9,7 +9,7 @@
  * anywhere, the browser included.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { edgeLabel, q, toId } from './mermaid/util.ts';
+import { edgeLabel, q, settingValue, toId } from './mermaid/util.ts';
 import { parseInline } from '../core/inline.ts';
 import { scan, type Decl, type SourceFile } from './typescript/scan.ts';
 
@@ -188,7 +188,10 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
     lines.push(id === name ? id : `${id} ${q(name)}`);
   }
 
-  const head = [opts.title ? `title: ${opts.title}` : '', `direction: ${opts.direction ?? 'down'}`].filter(Boolean);
+  const head = [
+    opts.title ? `title: ${settingValue(opts.title)}` : '',
+    `direction: ${opts.direction ?? 'down'}`,
+  ].filter(Boolean);
   const body = edges.length ? [...lines, '', ...edges] : lines;
   return { source: [...head, '', ...body].join('\n') + '\n', warnings };
 }

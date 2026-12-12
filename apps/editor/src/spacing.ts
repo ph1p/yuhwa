@@ -51,7 +51,10 @@ export function spacingPaths(layout: Layout, spacing: Spacing, diagramPadding: n
     }
     const graphBox = union(graph);
     return layout.panels.flatMap(({ box: panelBox }) => {
-      const between = (a0: number, a1: number, b0: number, b1: number) => [Math.max(a0, b0), Math.min(a1, b1)];
+      const between = (start: number, end: number, otherStart: number, otherEnd: number) => [
+        Math.max(start, otherStart),
+        Math.min(end, otherEnd),
+      ];
       const [y0, y1] = between(graphBox.y, graphBox.y + graphBox.h, panelBox.y, panelBox.y + panelBox.h);
       const [x0, x1] = between(graphBox.x, graphBox.x + graphBox.w, panelBox.x, panelBox.x + panelBox.w);
       if (panelBox.x >= graphBox.x + graphBox.w && y1 > y0) {
@@ -70,10 +73,10 @@ export function spacingPaths(layout: Layout, spacing: Spacing, diagramPadding: n
     // between neighbours in one rank
     const out: string[] = [];
     const sorted = [...members].sort((a, b) => a[orderPos] - b[orderPos]);
-    for (const [i, member] of sorted.entries()) {
+    for (const [index, member] of sorted.entries()) {
       // the nearest node after this one that shares its rank
       const next = sorted
-        .slice(i + 1)
+        .slice(index + 1)
         .find((other) => overlap(member, other) && other[orderPos] >= member[orderPos] + member[orderLen]);
       if (next) {
         const rankStart = Math.max(member[rankPos], next[rankPos]);
@@ -102,7 +105,7 @@ export function spacingPaths(layout: Layout, spacing: Spacing, diagramPadding: n
   }
   const orderStart = Math.min(...members.map((member) => member[orderPos]));
   const orderEnd = Math.max(...members.map((member) => member[orderPos] + member[orderLen]));
-  return ranks.slice(1).map((rank, i) => rect(box(ranks[i][1], rank[0], orderStart, orderEnd)));
+  return ranks.slice(1).map((rank, index) => rect(box(ranks[index][1], rank[0], orderStart, orderEnd)));
 }
 
 function union(boxes: Box[]): Box {

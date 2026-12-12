@@ -117,7 +117,7 @@ function rename(body: string[], from: string, to: string) {
 function read(body: string[]) {
   let warns = 0;
   const chart = parseSankey(body, {}, () => warns++);
-  return { s: chart, warns };
+  return { chart, warns };
 }
 
 /** a name no node has yet: `New node`, `New node 2`, … */
@@ -197,9 +197,15 @@ function editNode(body: string[], edit: PartEdit, chart: Sankey, k: number): Par
   if (!next) {
     return null;
   }
-  const id = read(next).s.nodes.find((renamed) => renamed.name === value)?.id;
+  const id = read(next).chart.nodes.find((renamed) => renamed.name === value)?.id;
   return { body: next, id };
 }
+
+/** whether a written line reads back as the flow `src -> dst` */
+const readsAs = (line: string, src: string | null, dst: string | null) => {
+  const row = readRow(line.trim());
+  return row?.kind === 'flow' && row.src === src && row.dst === dst;
+};
 
 /** an edit to a link: its ends, value or color, its place in the list, or removing it */
 function editLink(body: string[], edit: PartEdit, chart: Sankey, k: number): PartChange | null {
@@ -260,6 +266,11 @@ function editLink(body: string[], edit: PartEdit, chart: Sankey, k: number): Par
     id = `${src} -> ${dst}`;
     // a flow that would close a loop is dropped by the parser: refuse it
     if (next && read(next).warns > read(body).warns) {
+      return null;
+    }
+    // an arrow line splits at its first arrow, so an arrow in the source end reads back as another link
+    const moved = next;
+    if (moved && !link.lines.every((index) => readsAs(moved[index], src, dst))) {
       return null;
     }
   } else {

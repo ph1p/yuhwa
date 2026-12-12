@@ -13,6 +13,7 @@ import type { Box, Diagram, LaidGroup, LaidNode, Side } from '../types.ts';
 import type { GroupHeader, GroupLayout, VNode } from '../order.ts';
 import type { Theme } from '../theme.ts';
 import type { Measure } from '../measure.ts';
+import { OPPOSITE } from '../route/sides.ts';
 import { effectiveProps, groupPath, isLane, resolveGroupStyle, type Pad } from '../style.ts';
 import { wrapText } from '../metrics.ts';
 import { groupHeadText } from '../bounds.ts';
@@ -78,8 +79,6 @@ export function lanesOf(diagram: Diagram, horiz: boolean, theme: Theme, measure:
 }
 
 const headRow = (lines: number, lineHeight: number) => Math.ceil(lines * lineHeight + 2 * LANE_INSET - 4);
-
-const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 
 /**
  * Lane boxes from their members, the band each lane kept in the layout

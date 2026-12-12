@@ -1,10 +1,6 @@
 /** Mermaid flowchart statements: nodes, links and their yuhwa arrow styles. */
 import { cleanLabel } from '../util.ts';
 
-// ---------------------------------------------------------------------------
-// Flowchart: parsing
-// ---------------------------------------------------------------------------
-
 /** opening bracket, closing bracket and the yuhwa shape ('' for the default box) */
 const SHAPES: [open: string, close: string, shape: string][] = [
   ['(((', ')))', 'circle'],

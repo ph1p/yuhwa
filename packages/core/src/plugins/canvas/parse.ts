@@ -3,7 +3,7 @@ import type { Props } from '../../plugin.ts';
 import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
 import { colorOf, indentOf, isComment, isItemLine, itemName, partId, pick } from '../shared.ts';
 
-export type CanvasType = 'business' | 'lean' | 'swot';
+type CanvasType = 'business' | 'lean' | 'swot';
 
 export const TYPES: CanvasType[] = ['business', 'lean', 'swot'];
 
@@ -18,7 +18,7 @@ interface BlockDef {
 }
 
 /** a block's place on the grid: columns of a 10-wide grid, rows 0 and 1 on top, row 2 underneath */
-export interface Cell {
+interface Cell {
   key: string;
   x: number;
   w: number;
@@ -32,7 +32,7 @@ const COSTS = ['cost structure', 'cost'];
 const REVENUE = ['revenue streams', 'revenue stream', 'revenues'];
 
 /** each type's blocks, in reading order */
-export const BLOCKS: Record<CanvasType, BlockDef[]> = {
+const BLOCKS: Record<CanvasType, BlockDef[]> = {
   business: [
     {
       key: 'partners',
@@ -204,7 +204,7 @@ export interface CBlock {
 
 export const HINTS = ['auto', 'show', 'hide'] as const;
 
-export type Hints = (typeof HINTS)[number];
+type Hints = (typeof HINTS)[number];
 
 export interface Canvas {
   type: CanvasType;
@@ -221,7 +221,7 @@ const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 /** a block line: the block's word, an optional `[color]`, then `: hint` */
 function headRe(words: string[]): RegExp {
   const alternatives = [...words]
-    .sort((a, b) => b.length - a.length)
+    .sort((left, right) => right.length - left.length)
     .map((word) => escapeRegex(word).replace(/ /g, '[\\s_-]+'));
   return new RegExp(`^(${alternatives.join('|')})(?![\\w-])\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`, 'i');
 }
@@ -258,7 +258,7 @@ export function readHead(
   return { key: match[1].toLowerCase(), words: match[1], color: match[2], text: match[3] };
 }
 
-export function parseCanvas(body: string[], props: Props, warn: (i: number, msg: string) => void): Canvas {
+export function parseCanvas(body: string[], props: Props, warn: (line: number, message: string) => void): Canvas {
   const type = pick(props.type?.trim().toLowerCase(), TYPES);
   const blocks: CBlock[] = BLOCKS[type].map((def) => ({
     key: def.key,
@@ -271,15 +271,15 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
   let items = 0;
   const seen = new Set<string>([...blocks.map((block) => block.key), 'size']);
   const lines = body.map((line) => line.trim());
-  const indents = body.filter((_, i) => lines[i] && !isComment(lines[i])).map(indentOf);
+  const indents = body.filter((_, index) => lines[index] && !isComment(lines[index])).map(indentOf);
   const base = Math.min(...indents);
   /** some lines are indented deeper: a plain line at the outer indent is then a block line */
   const nested = indents.some((indent) => indent > base);
   let current: CBlock | undefined;
   /** under an unknown block line: its items are dropped with it */
   let lost = false;
-  body.forEach((raw, i) => {
-    const line = lines[i];
+  body.forEach((raw, lineIndex) => {
+    const line = lines[lineIndex];
     if (!line || isComment(line)) {
       return;
     }
@@ -288,7 +288,7 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
     const head = item ? null : readHead(core, type);
     if (head) {
       const block = byKey.get(head.key)!;
-      block.line ??= i;
+      block.line ??= lineIndex;
       const tone = tail.color ?? (head.color ? colorOf(head.color) : undefined);
       if (tone) {
         block.tone = tone;
@@ -305,7 +305,7 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
       const key = word && OTHERS[type].get(norm(word));
       const names = BLOCKS[type].map((def) => def.key).join(', ');
       warn(
-        i,
+        lineIndex,
         key
           ? `canvas: unknown block "${word}": write ${key}`
           : `canvas: "${core}" is not a ${type} canvas block (${names})`,
@@ -319,10 +319,10 @@ export function parseCanvas(body: string[], props: Props, warn: (i: number, msg:
       return;
     }
     if (!current) {
-      return warn(i, `canvas: "${text}" comes before any block line`);
+      return warn(lineIndex, `canvas: "${text}" comes before any block line`);
     }
     const id = partId(text, seen, `i${++items}`, /^i\d+$/);
-    current.items.push({ id, text, block: current.key, tone: tail.color, line: i });
+    current.items.push({ id, text, block: current.key, tone: tail.color, line: lineIndex });
   });
   return { type, blocks, hints: pick(props.hints?.trim().toLowerCase(), HINTS) };
 }

@@ -400,3 +400,11 @@ test('a loose note sits next to its anchor', () => {
   const dist = Math.hypot(d.x + d.w / 2 - (note.x + note.w / 2), d.y + d.h / 2 - (note.y + note.h / 2));
   assert.ok(dist < 200, `note is ${Math.round(dist)}px away`);
 });
+
+test('padding: 0 draws the title at the frame edge, not 24px in', () => {
+  const { svg } = render('title: Hello\npadding: 0\na -> b');
+  const [, top] = svg.match(/viewBox="[\d.-]+ ([\d.-]+)/)!;
+  const [, titleX, titleY] = svg.match(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*font-weight="650"/)!;
+  assert.equal(Number(titleX), 0);
+  assert.ok(Number(titleY) < 0, `title baseline ${titleY} must sit above the nodes (frame top ${top})`);
+});

@@ -16,19 +16,20 @@ import {
   LEGENDS,
   legendLayout,
   niceScale,
+  type Grip,
+  gripId,
   type Scale,
   TICK,
   widest,
 } from './common.ts';
-import { gripId, type Grip } from './common.ts';
 
 /** each category's stacked bottoms and tops per series, positives up and negatives down */
 function stackSpans(chart: SeriesChart) {
-  return chart.axes.map((_, j) => {
+  return chart.axes.map((_, column) => {
     let pos = 0;
     let neg = 0;
     return chart.items.map((series) => {
-      const value = series.values[j] ?? 0;
+      const value = series.values[column] ?? 0;
       if (value >= 0) {
         pos += value;
         return [pos - value, pos] as [number, number];
@@ -119,7 +120,7 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
   const shareOf = (value: number) => share(scale, value);
   const tick = (value: number) => formatNumber(value, { unit: geometry.unit });
   const background = paper(theme);
-  const colors = chart.items.map((series, i) => colorOf(series, i, ctx, true));
+  const colors = chart.items.map((series, seriesIndex) => colorOf(series, seriesIndex, ctx, true));
   const segment = (x: number, y: number, width: number, height: number, color: string, rx: number) =>
     `<rect x="${f(x)}" y="${f(y)}" width="${f(Math.max(1, width))}" height="${f(Math.max(1, height))}" rx="${rx}" fill="${color}"${geometry.stack ? ` stroke="${background}" stroke-width="1"` : ''}/>`;
 
@@ -131,24 +132,33 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
       out.push(gridLine(theme, xAt(value), box.y, xAt(value), bottom));
       out.push(label(xAt(value), bottom + fs * 0.9, tick(value), 'middle', theme.node.sub, 400, tickFs));
     }
-    chart.axes.forEach((category, j) => {
-      const cy = box.y + j * geometry.pitch + geometry.pitch / 2;
+    chart.axes.forEach((category, column) => {
+      const cy = box.y + column * geometry.pitch + geometry.pitch / 2;
       out.push(label(barX - 12, cy, category, 'end', theme.node.sub));
       if (geometry.stack) {
         const height = fs * 1.1;
-        chart.items.forEach((series, i) => {
-          const [v0, v1] = geometry.spans[j][i];
+        chart.items.forEach((series, seriesIndex) => {
+          const [v0, v1] = geometry.spans[column][seriesIndex];
           const x0 = Math.min(xAt(v0), xAt(v1));
-          out.push(segment(x0, cy - height / 2, Math.abs(xAt(v1) - xAt(v0)), height, colors[i], 1.5));
+          out.push(segment(x0, cy - height / 2, Math.abs(xAt(v1) - xAt(v0)), height, colors[seriesIndex], 1.5));
         });
         return;
       }
       const height = barH(chart, geometry);
       const top = cy - (height * chart.items.length) / 2;
-      chart.items.forEach((series, i) => {
-        const value = series.values[j] ?? 0;
+      chart.items.forEach((series, seriesIndex) => {
+        const value = series.values[column] ?? 0;
         const x0 = Math.min(xAt(0), xAt(value));
-        out.push(segment(x0, top + i * height + 0.5, Math.abs(xAt(value) - xAt(0)), height - 1, colors[i], 2));
+        out.push(
+          segment(
+            x0,
+            top + seriesIndex * height + 0.5,
+            Math.abs(xAt(value) - xAt(0)),
+            height - 1,
+            colors[seriesIndex],
+            2,
+          ),
+        );
       });
     });
     out.push(
@@ -162,35 +172,37 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
   const top = box.y + fs * 0.8;
   const plotH = innerH(geometry);
   const right = left + geometry.catW * chart.axes.length;
-  const xAt = (j: number) => left + geometry.catW * (j + 0.5);
+  const xAt = (column: number) => left + geometry.catW * (column + 0.5);
   const yAt = (value: number) => top + (1 - shareOf(value)) * plotH;
   for (const value of scale.ticks) {
     out.push(gridLine(theme, left, yAt(value), right, yAt(value)));
     out.push(label(left - 10, yAt(value), tick(value), 'end', theme.node.sub, 400, tickFs));
   }
   if (chart.type === 'column') {
-    chart.axes.forEach((_, j) => {
+    chart.axes.forEach((_, column) => {
       if (geometry.stack) {
         const barWidth = Math.min(geometry.catW * 0.62, fs * 3.2);
-        chart.items.forEach((series, i) => {
-          const [v0, v1] = geometry.spans[j][i];
+        chart.items.forEach((series, seriesIndex) => {
+          const [v0, v1] = geometry.spans[column][seriesIndex];
           const y0 = Math.min(yAt(v0), yAt(v1));
-          out.push(segment(xAt(j) - barWidth / 2, y0, barWidth, Math.abs(yAt(v1) - yAt(v0)), colors[i], 1.5));
+          out.push(
+            segment(xAt(column) - barWidth / 2, y0, barWidth, Math.abs(yAt(v1) - yAt(v0)), colors[seriesIndex], 1.5),
+          );
         });
         return;
       }
       const groupWidth = groupW(chart, geometry);
       const barWidth = groupWidth / chart.items.length;
-      chart.items.forEach((series, i) => {
-        const value = series.values[j] ?? 0;
+      chart.items.forEach((series, seriesIndex) => {
+        const value = series.values[column] ?? 0;
         const y0 = Math.min(yAt(0), yAt(value));
         out.push(
           segment(
-            xAt(j) - groupWidth / 2 + i * barWidth + 0.5,
+            xAt(column) - groupWidth / 2 + seriesIndex * barWidth + 0.5,
             y0,
             barWidth - 1,
             Math.abs(yAt(value) - yAt(0)),
-            colors[i],
+            colors[seriesIndex],
             2,
           ),
         );
@@ -198,12 +210,14 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
     });
   } else {
     // area and line: one path per series; stacked areas fill between running totals
-    const shapes = chart.items.map((series, i) => {
-      const color = colors[i];
-      const tops = chart.axes.map((_, j) => (geometry.stack ? geometry.spans[j][i][1] : (series.values[j] ?? 0)));
-      const bottoms = chart.axes.map((_, j) => (geometry.stack ? geometry.spans[j][i][0] : 0));
-      const points = tops.map((value, j) => `${f(xAt(j))},${f(yAt(value))}`);
-      const back = bottoms.map((value, j) => `${f(xAt(j))},${f(yAt(value))}`).reverse();
+    const shapes = chart.items.map((series, seriesIndex) => {
+      const color = colors[seriesIndex];
+      const tops = chart.axes.map((_, column) =>
+        geometry.stack ? geometry.spans[column][seriesIndex][1] : (series.values[column] ?? 0),
+      );
+      const bottoms = chart.axes.map((_, column) => (geometry.stack ? geometry.spans[column][seriesIndex][0] : 0));
+      const points = tops.map((value, column) => `${f(xAt(column))},${f(yAt(value))}`);
+      const back = bottoms.map((value, column) => `${f(xAt(column))},${f(yAt(value))}`).reverse();
       const fill =
         chart.type === 'area'
           ? `<path d="M${points.join('L')}L${back.join('L')}Z" fill="${color}" opacity="${geometry.stack ? 0.55 : 0.2}"/>`
@@ -213,8 +227,8 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
         chart.type === 'line'
           ? tops
               .map(
-                (value, j) =>
-                  `<circle cx="${f(xAt(j))}" cy="${f(yAt(value))}" r="${f(fs * 0.3)}" fill="${background}" stroke="${color}" stroke-width="2"/>`,
+                (value, column) =>
+                  `<circle cx="${f(xAt(column))}" cy="${f(yAt(value))}" r="${f(fs * 0.3)}" fill="${background}" stroke="${color}" stroke-width="2"/>`,
               )
               .join('')
           : '';
@@ -224,8 +238,8 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
     out.push(...shapes.map((shape) => shape.fill), ...shapes.map((shape) => shape.line));
   }
   out.push(`<path d="M${f(left)},${f(yAt(0))}H${f(right)}" stroke="${theme.node.stroke}" stroke-width="1"/>`);
-  chart.axes.forEach((category, j) =>
-    out.push(label(xAt(j), top + plotH + fs * 1.1, category, 'middle', theme.node.sub)),
+  chart.axes.forEach((category, column) =>
+    out.push(label(xAt(column), top + plotH + fs * 1.1, category, 'middle', theme.node.sub)),
   );
   out.push(drawLegend(chart.items, box, ctx, geometry, label));
   return out.join('');
@@ -238,36 +252,37 @@ export function renderXy(chart: SeriesChart, box: Box, ctx: PanelCtx, geometry: 
 export function xyGrips(chart: SeriesChart, geometry: XyGeometry): Grip[] {
   const { fs, scale } = geometry;
   const valueSpan = scale.hi - scale.lo;
-  const end = (k: number, j: number) => (geometry.stack ? geometry.spans[j][k][1] : (chart.items[k].values[j] ?? 0));
+  const end = (seriesIndex: number, column: number) =>
+    geometry.stack ? geometry.spans[column][seriesIndex][1] : (chart.items[seriesIndex].values[column] ?? 0);
   const out: Grip[] = [];
-  chart.items.forEach((series, k) =>
-    chart.axes.forEach((_, j) => {
-      if (series.values[j] === undefined) {
+  chart.items.forEach((series, seriesIndex) =>
+    chart.axes.forEach((_, column) => {
+      if (series.values[column] === undefined) {
         return;
       }
       const at =
         chart.type === 'bar'
           ? {
-              x: geometry.lw + 12 + share(scale, end(k, j)) * geometry.barMax,
+              x: geometry.lw + 12 + share(scale, end(seriesIndex, column)) * geometry.barMax,
               y:
-                (j + 0.5) * geometry.pitch +
-                (geometry.stack ? 0 : (k + 0.5 - chart.items.length / 2) * barH(chart, geometry)),
+                (column + 0.5) * geometry.pitch +
+                (geometry.stack ? 0 : (seriesIndex + 0.5 - chart.items.length / 2) * barH(chart, geometry)),
               axis: 'x' as const,
-              moves: [{ j, ax: valueSpan / geometry.barMax, ay: 0 }],
+              moves: [{ j: column, ax: valueSpan / geometry.barMax, ay: 0 }],
             }
           : {
               x:
                 geometry.tickW +
                 10 +
-                geometry.catW * (j + 0.5) +
+                geometry.catW * (column + 0.5) +
                 (chart.type === 'column' && !geometry.stack
-                  ? (k + 0.5 - chart.items.length / 2) * (groupW(chart, geometry) / chart.items.length)
+                  ? (seriesIndex + 0.5 - chart.items.length / 2) * (groupW(chart, geometry) / chart.items.length)
                   : 0),
-              y: fs * 0.8 + (1 - share(scale, end(k, j))) * innerH(geometry),
+              y: fs * 0.8 + (1 - share(scale, end(seriesIndex, column))) * innerH(geometry),
               axis: 'y' as const,
-              moves: [{ j, ax: 0, ay: -valueSpan / innerH(geometry) }],
+              moves: [{ j: column, ax: 0, ay: -valueSpan / innerH(geometry) }],
             };
-      out.push({ part: gripId(k, j), k, ...at });
+      out.push({ part: gripId(seriesIndex, column), k: seriesIndex, ...at });
     }),
   );
   return out;

@@ -33,7 +33,7 @@ export function ticks(min: number, max: number, dayW: number, minGap: number, sc
     let time = Math.ceil(min / DAY) * DAY;
     // weeks start on Monday
     if (step >= 7) {
-      for (let k = 0; k < 7 && new Date(time).getUTCDay() !== 1; k++) {
+      for (let tries = 0; tries < 7 && new Date(time).getUTCDay() !== 1; tries++) {
         time += DAY;
       }
     }

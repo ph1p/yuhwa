@@ -1,7 +1,7 @@
 /** Edge labels and ends: where the label sits, and trimming the line for arrow heads. */
 import type { Box, HeadKind, Point } from '../types.ts';
 import { MARKER_KINDS } from '../extend.ts';
-import { type Geo, type Item, type RouteCtx } from './types.ts';
+import { type Geo, type RouteCtx } from './types.ts';
 import { add, dist, hits, inside, norm, pointAt, sub } from './geometry.ts';
 
 const LABEL_TRIES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
@@ -9,7 +9,7 @@ const LABEL_TRIES = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
  * Where along the edge the label goes: the middle, unless that lands on a
  * node, a group header or straddles a group border; then the nearest clear spot.
  */
-export function labelSpot(samples: Point[], boxAt: (point: Point) => Box, it: Item, ctx: RouteCtx): Point {
+export function labelSpot(samples: Point[], boxAt: (point: Point) => Box, ctx: RouteCtx): Point {
   let best = pointAt(samples, 0.5);
   let bestCost = Infinity;
   for (const fraction of LABEL_TRIES) {

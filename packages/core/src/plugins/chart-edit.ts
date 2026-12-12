@@ -18,14 +18,17 @@ import {
 
 const itemId = (index: number) => `i${index + 1}`;
 
+/** `body` with line `at` swapped for `line` */
+const withLine = (body: string[], at: number, line: string) => body.map((text, index) => (index === at ? line : text));
+
 /** an axis label as an `axes:` line writes it */
 const axisTok = (label: string) => (/[,"]/.test(label) || label !== label.trim() ? quote(label) : label);
 
 /** the field key of each axis: its label, or `axis N` when that is taken */
 function axisKeys(axes: string[]): string[] {
   const seen = new Set(['text', 'color']);
-  return axes.map((axis, j) => {
-    const key = axis && !seen.has(axis) ? axis : `axis ${j + 1}`;
+  return axes.map((axis, index) => {
+    const key = axis && !seen.has(axis) ? axis : `axis ${index + 1}`;
     seen.add(key);
     return key;
   });
@@ -68,9 +71,9 @@ export function chartParts(chart: ChartData): PanelPart[] {
       fields.values = 'text';
       values.values = item.values.join(', ');
     } else if ('values' in item) {
-      keys.forEach((key, j) => {
+      keys.forEach((key, valueIndex) => {
         fields[key] = 'number';
-        values[key] = item.values[j] === undefined ? '' : String(item.values[j]);
+        values[key] = item.values[valueIndex] === undefined ? '' : String(item.values[valueIndex]);
       });
     } else if (CHART_TYPES[chart.type].totals) {
       // `=` draws the running total
@@ -185,12 +188,12 @@ function setAxes(body: string[], chart: ChartData, value: string | null): PartCh
       const from = at < 0 ? index : chart.axes.indexOf(axis);
       return series.values[from] ?? 0;
     });
-    const i = series.line + (series.line >= first ? shift : 0);
-    const next = rewrite(out[i], SERIES_RE, { 3: values.join(', ') });
+    const seriesAt = series.line + (series.line >= first ? shift : 0);
+    const next = rewrite(out[seriesAt], SERIES_RE, { 3: values.join(', ') });
     if (next === null) {
       return null;
     }
-    out[i] = next;
+    out[seriesAt] = next;
   }
   return done(body, out, chart, undefined, same);
 }
@@ -212,7 +215,7 @@ function setField(body: string[], chart: ChartData, index: number, key: string, 
     // the bare label first; quoted when it would read back as something else
     for (const token of [value, quote(value)]) {
       const line = rewrite(body[item.line], re, { 1: token });
-      const out = line === null ? null : body.map((text, i) => (i === item.line ? line : text));
+      const out = line === null ? null : withLine(body, item.line, line);
       const change = out && done(body, out, chart, item.line, (now) => now.items[index]?.label === value);
       if (change) {
         return change;
@@ -227,14 +230,7 @@ function setField(body: string[], chart: ChartData, index: number, key: string, 
       return null;
     }
     const line = rewrite(body[item.line], SERIES_RE, { 3: tokens.join(', ') });
-    return line === null
-      ? null
-      : done(
-          body,
-          body.map((text, i) => (i === item.line ? line : text)),
-          chart,
-          item.line,
-        );
+    return line === null ? null : done(body, withLine(body, item.line, line), chart, item.line);
   }
   // a value past the ones a line needs (a scatter point's size) drops when cleared
   const valueSpec = isSeries(chart) ? CHART_TYPES[chart.type].values : undefined;
@@ -261,14 +257,7 @@ function setField(body: string[], chart: ChartData, index: number, key: string, 
   } else {
     return null;
   }
-  return line === null
-    ? null
-    : done(
-        body,
-        body.map((text, i) => (i === item.line ? line : text)),
-        chart,
-        item.line,
-      );
+  return line === null ? null : done(body, withLine(body, item.line, line), chart, item.line);
 }
 
 /**
@@ -285,10 +274,10 @@ export function setValues(body: string[], chart: ChartData, index: number, value
       ? rewrite(body[item.line], SERIES_RE, (match) => ({
           3: match[3]
             .split(',')
-            .map((token, j) =>
-              values[j] === undefined || values[j] === item.values[j]
+            .map((token, valueIndex) =>
+              values[valueIndex] === undefined || values[valueIndex] === item.values[valueIndex]
                 ? token
-                : token.replace(/\S(?:.*\S)?/, String(values[j])),
+                : token.replace(/\S(?:.*\S)?/, String(values[valueIndex])),
             )
             .join(','),
         }))
@@ -298,7 +287,7 @@ export function setValues(body: string[], chart: ChartData, index: number, value
   if (line === null) {
     return null;
   }
-  const out = body.map((text, i) => (i === item.line ? line : text));
+  const out = withLine(body, item.line, line);
   return done(body, out, chart, item.line) ? out : null;
 }
 

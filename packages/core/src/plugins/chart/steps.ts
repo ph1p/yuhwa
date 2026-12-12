@@ -71,11 +71,11 @@ const stageGap = (geometry: FunnelGeometry) => Math.min(geometry.fs * 0.25, geom
 
 /** each stage's right edge drags its value: the stage widens on both sides, so twice as fast */
 const funnelGrips = (chart: PlainChart, geometry: FunnelGeometry): Grip[] =>
-  chart.items.map((item, k) => ({
-    part: gripId(k),
-    k,
+  chart.items.map((item, index) => ({
+    part: gripId(index),
+    k: index,
     x: geometry.lw + 12 + geometry.barMax / 2 + stageW(geometry, item.value) / 2,
-    y: k * geometry.pitch + (geometry.pitch - stageGap(geometry)) / 2,
+    y: index * geometry.pitch + (geometry.pitch - stageGap(geometry)) / 2,
     axis: 'x',
     moves: [{ j: 0, ax: (2 * geometry.max) / geometry.barMax, ay: 0, min: 0 }],
   }));
@@ -88,20 +88,20 @@ function renderFunnel(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: Funn
   const cx = box.x + geometry.lw + 12 + barMax / 2;
   const width = (value: number) => stageW(geometry, value);
   const gap = stageGap(geometry);
-  chart.items.forEach((item, i) => {
-    const y0 = box.y + i * pitch;
+  chart.items.forEach((item, index) => {
+    const y0 = box.y + index * pitch;
     const y1 = y0 + pitch - gap;
     const wTop = width(item.value);
     // each stage narrows to the next one's width; the last keeps a slight taper
-    const wBottom = Math.min(wTop, i + 1 < chart.items.length ? width(chart.items[i + 1].value) : wTop * 0.85);
+    const wBottom = Math.min(wTop, index + 1 < chart.items.length ? width(chart.items[index + 1].value) : wTop * 0.85);
     out.push(
-      `<path d="M${f(cx - wTop / 2)},${f(y0)}H${f(cx + wTop / 2)}L${f(cx + wBottom / 2)},${f(y1)}H${f(cx - wBottom / 2)}Z" fill="${colorOf(item, i, ctx, true)}" stroke-linejoin="round"/>`,
+      `<path d="M${f(cx - wTop / 2)},${f(y0)}H${f(cx + wTop / 2)}L${f(cx + wBottom / 2)},${f(y1)}H${f(cx - wBottom / 2)}Z" fill="${colorOf(item, index, ctx, true)}" stroke-linejoin="round"/>`,
     );
     const cy = (y0 + y1) / 2;
     out.push(label(cx - barMax / 2 - 12, cy, item.label, 'end', theme.node.sub));
     const valueX = cx + barMax / 2 + 12;
     out.push(label(valueX, cy, formatNumber(item.value, { unit: geometry.unit }), 'start', theme.node.text, 600));
-    if (i > 0 && first > 0) {
+    if (index > 0 && first > 0) {
       out.push(
         label(
           box.x + box.w,
@@ -171,15 +171,15 @@ const stepY = (geometry: WaterfallGeometry, value: number) =>
 
 /** each change's bar end drags its value up and down; totals follow from the rest */
 const waterfallGrips = (chart: PlainChart, geometry: WaterfallGeometry): Grip[] =>
-  chart.items.flatMap((item, k) =>
+  chart.items.flatMap((item, index) =>
     item.total
       ? []
       : [
           {
-            part: gripId(k),
-            k,
-            x: geometry.colW * (k + 0.5),
-            y: stepY(geometry, geometry.spans[k].to),
+            part: gripId(index),
+            k: index,
+            x: geometry.colW * (index + 0.5),
+            y: stepY(geometry, geometry.spans[index].to),
             axis: 'y' as const,
             moves: [{ j: 0, ax: 0, ay: -(geometry.scale.hi - geometry.scale.lo) / geometry.plotH }],
           },
@@ -192,7 +192,7 @@ function renderWaterfall(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: W
   const out: string[] = [];
   const top = box.y + fs * 1.6;
   const yAt = (value: number) => box.y + stepY(geometry, value);
-  const xAt = (i: number) => box.x + geometry.colW * (i + 0.5);
+  const xAt = (column: number) => box.x + geometry.colW * (column + 0.5);
   const barWidth = Math.min(geometry.colW * 0.62, fs * 3.2);
   const shade = theme.dark ? 400 : 500;
   const up = ramp('green', shade)!;
@@ -200,8 +200,8 @@ function renderWaterfall(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: W
   for (const value of scale.ticks.slice(1, -1)) {
     out.push(gridLine(theme, box.x, yAt(value), box.x + box.w, yAt(value)));
   }
-  chart.items.forEach((item, i) => {
-    const { from, to } = geometry.spans[i];
+  chart.items.forEach((item, index) => {
+    const { from, to } = geometry.spans[index];
     const y0 = Math.min(yAt(from), yAt(to));
     const y1 = Math.max(yAt(from), yAt(to));
     const color = item.tone
@@ -212,29 +212,29 @@ function renderWaterfall(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: W
           ? down
           : up;
     out.push(
-      `<rect x="${f(xAt(i) - barWidth / 2)}" y="${f(y0)}" width="${f(barWidth)}" height="${f(Math.max(2, y1 - y0))}" rx="2" fill="${color}"/>`,
+      `<rect x="${f(xAt(index) - barWidth / 2)}" y="${f(y0)}" width="${f(barWidth)}" height="${f(Math.max(2, y1 - y0))}" rx="2" fill="${color}"/>`,
     );
     // totals and an opening bar from zero read as amounts, the rest as changes
     const text =
-      item.total || (i === 0 && from === 0)
+      item.total || (index === 0 && from === 0)
         ? formatNumber(to, { unit: geometry.unit })
         : signed(item.value, geometry.unit);
     const below = !item.total && item.value < 0;
-    out.push(label(xAt(i), below ? y1 + fs * 0.8 : y0 - fs * 0.8, text, 'middle', theme.node.text, 600));
+    out.push(label(xAt(index), below ? y1 + fs * 0.8 : y0 - fs * 0.8, text, 'middle', theme.node.text, 600));
     // a dashed step to the next bar at the running total
-    if (i + 1 < chart.items.length) {
+    if (index + 1 < chart.items.length) {
       out.push(
-        `<path d="M${f(xAt(i) + barWidth / 2)},${f(yAt(to))}H${f(xAt(i + 1) - barWidth / 2)}" stroke="${theme.node.sub}" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>`,
+        `<path d="M${f(xAt(index) + barWidth / 2)},${f(yAt(to))}H${f(xAt(index + 1) - barWidth / 2)}" stroke="${theme.node.sub}" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>`,
       );
     }
   });
   const base = yAt(0);
   out.push(`<path d="M${f(box.x)},${f(base)}H${f(box.x + box.w)}" stroke="${theme.node.stroke}" stroke-width="1"/>`);
   const labelsY = top + geometry.plotH + fs * 2.2;
-  chart.items.forEach((item, i) =>
+  chart.items.forEach((item, index) =>
     out.push(
       label(
-        xAt(i),
+        xAt(index),
         labelsY,
         item.label,
         'middle',
@@ -285,11 +285,11 @@ function pyramidGeometry(chart: PlainChart, ctx: PanelCtx, fs: number, size: Poi
 
 /** each level's bottom edge drags its value up and down */
 const pyramidGrips = (chart: PlainChart, geometry: PyramidGeometry): Grip[] =>
-  chart.items.map((_, k) => ({
-    part: gripId(k),
-    k,
+  chart.items.map((_, index) => ({
+    part: gripId(index),
+    k: index,
     x: geometry.base / 2,
-    y: geometry.levels[k].y + geometry.levels[k].h,
+    y: geometry.levels[index].y + geometry.levels[index].h,
     axis: 'y',
     moves: [{ j: 0, ax: 0, ay: geometry.max / geometry.unitH, min: 0 }],
   }));
@@ -302,14 +302,14 @@ function renderPyramid(chart: PlainChart, box: Box, ctx: PanelCtx, geometry: Pyr
   const half = (y: number) => (geometry.h > 0 ? (y / geometry.h) * (geometry.base / 2) : 0);
   const gap = Math.min(geometry.fs * 0.2, 3);
   const labelX = box.x + geometry.base + 16;
-  chart.items.forEach((item, i) => {
-    const { y, h: height } = geometry.levels[i];
-    const y0 = y + (i > 0 ? gap / 2 : 0);
-    const y1 = y + height - (i + 1 < chart.items.length ? gap / 2 : 0);
+  chart.items.forEach((item, index) => {
+    const { y, h: height } = geometry.levels[index];
+    const y0 = y + (index > 0 ? gap / 2 : 0);
+    const y1 = y + height - (index + 1 < chart.items.length ? gap / 2 : 0);
     const halfTop = half(y0);
     const halfBottom = half(y1);
     out.push(
-      `<path d="M${f(cx - halfTop)},${f(box.y + y0)}H${f(cx + halfTop)}L${f(cx + halfBottom)},${f(box.y + y1)}H${f(cx - halfBottom)}Z" fill="${colorOf(item, i, ctx, true)}" stroke-linejoin="round"/>`,
+      `<path d="M${f(cx - halfTop)},${f(box.y + y0)}H${f(cx + halfTop)}L${f(cx + halfBottom)},${f(box.y + y1)}H${f(cx - halfBottom)}Z" fill="${colorOf(item, index, ctx, true)}" stroke-linejoin="round"/>`,
     );
     const cy = box.y + y + height / 2;
     out.push(label(labelX, cy, item.label, 'start', theme.node.sub));

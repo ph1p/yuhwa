@@ -53,10 +53,12 @@ export function routeEdges(diagram: Diagram, nodes: Map<string, EdgeEnd>, ctx: R
       continue;
     }
     const key = pairKey(edge.from, edge.to);
-    if (!bundles.has(key)) {
-      bundles.set(key, []);
+    const bundle = bundles.get(key);
+    if (bundle) {
+      bundle.push(edge.key);
+    } else {
+      bundles.set(key, [edge.key]);
     }
-    bundles.get(key)!.push(edge.key);
   }
   const fanGap = ctx.theme.fontSize * 2.1;
   const edgeByKey = new Map(diagram.edges.map((edge) => [edge.key, edge]));
@@ -83,7 +85,7 @@ export function routeEdges(diagram: Diagram, nodes: Map<string, EdgeEnd>, ctx: R
     const style = resolveEdgeStyle(diagram, edge, props, ctx.theme, ctx.defaultCurve);
     const saved = diagram.layout.edges[edge.key];
     const manualVia = !!saved?.via?.length;
-    const via = (manualVia ? saved!.via! : (ctx.dummyVia.get(edge.key) ?? [])).map((point) => ({ ...point }));
+    const via = (saved?.via?.length ? saved.via : (ctx.dummyVia.get(edge.key) ?? [])).map((point) => ({ ...point }));
     const bundle = source !== target && !via.length ? bundles.get(pairKey(edge.from, edge.to)) : undefined;
     if (bundle && bundle.length > 1) {
       // perpendicular of the canonical direction, so a->b and b->a fan the same way
@@ -203,7 +205,7 @@ export function routeEdges(diagram: Diagram, nodes: Map<string, EdgeEnd>, ctx: R
         order.get(left.it)! - order.get(right.it)!,
     );
     const count = list.length;
-    list.forEach((slot, i) => (slot.it.t[slot.end] = count === 1 ? 0 : ((i + 1) / (count + 1)) * 2 - 1));
+    list.forEach((slot, index) => (slot.it.t[slot.end] = count === 1 ? 0 : ((index + 1) / (count + 1)) * 2 - 1));
   }
   placeJunctions(trunks);
 
@@ -271,7 +273,7 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
       rotate
         ? { x: point.x + top, y: point.y - halfWidth, w: bottom - top, h: halfWidth * 2 }
         : { x: point.x - halfWidth, y: point.y + top, w: halfWidth * 2, h: bottom - top };
-    const anchor = it.labelOff ? add(pointAtHalf(branch), it.labelOff) : labelSpot(branch, boxAt, it, ctx);
+    const anchor = it.labelOff ? add(pointAtHalf(branch), it.labelOff) : labelSpot(branch, boxAt, ctx);
     const box = boxAt(anchor);
     label = {
       text: it.e.label ?? '',
@@ -280,7 +282,7 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
       anchor,
       pill: { w: pillWidth, h: pillHeight },
       lineHeight: labelLineHeight,
-      captionLineHeight: captionLineHeight,
+      captionLineHeight,
       rotate,
     };
   }

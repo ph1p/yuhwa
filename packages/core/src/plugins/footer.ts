@@ -45,11 +45,11 @@ const footerDec: Decoration = {
     const count = items.length;
     const gap = count > 1 ? (x1 - x0 - itemWidths.reduce((sum, width) => sum + width, 0)) / (count - 1) : 0;
     let x = x0;
-    items.forEach((item, i) => {
+    items.forEach((item, index) => {
       out.push(
         `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(fontSize)}" xml:space="preserve">${tspans(parseInline(item), ink, theme, true)}</text>`,
       );
-      x += itemWidths[i] + gap;
+      x += itemWidths[index] + gap;
     });
     return `<g class="footer">${out.join('')}</g>`;
   },

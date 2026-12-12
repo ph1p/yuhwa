@@ -75,13 +75,11 @@ export const geometry: (data: Wardley, ctx: PanelCtx) => Geometry = perPass(func
   for (const node of data.nodes) {
     const parent = node.pipeline ? byName.get(node.pipeline) : undefined;
     const offset = offsetOf(node);
-    let x = node.evo * W + offset.x;
-    let y = (1 - node.vis) * H + offset.y;
-    if (parent) {
-      const parentOffset = offsetOf(parent);
-      y = (1 - parent.vis) * H + parentOffset.y + r + fs * 0.3 + pipeH / 2;
-      x = node.evo * W + offset.x;
-    }
+    const x = node.evo * W + offset.x;
+    // a pipeline child sits in its parent's box, whatever its own vertical drag
+    const y = parent
+      ? (1 - parent.vis) * H + offsetOf(parent).y + r + fs * 0.3 + pipeH / 2
+      : (1 - node.vis) * H + offset.y;
     const lw = segsW(
       parseInline(node.name),
       node.kind === 'anchor' ? fs : lfs,
@@ -332,10 +330,10 @@ export function renderWardley(data: Wardley, box: Box, ctx: PanelCtx): string {
       continue;
     }
     const decoRadius = r * 2.1;
+    const soft =
+      (node.tone && theme.tone(node.tone)?.fill) || ramp('slate', theme.dark ? 800 : 200) || theme.group.stroke;
+    const deco = `fill="${soft}" stroke="${line}" stroke-width="1"`;
     for (const decorator of node.decorators) {
-      const soft =
-        (node.tone && theme.tone(node.tone)?.fill) || ramp('slate', theme.dark ? 800 : 200) || theme.group.stroke;
-      const deco = `fill="${soft}" stroke="${line}" stroke-width="1"`;
       if (decorator === 'build') {
         out.push(
           `<path d="M${f(cx)},${f(cy - decoRadius)}L${f(cx + decoRadius * 0.95)},${f(cy + decoRadius * 0.6)}H${f(cx - decoRadius * 0.95)}Z" ${deco}/>`,

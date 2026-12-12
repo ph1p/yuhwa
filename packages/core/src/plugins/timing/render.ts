@@ -172,31 +172,16 @@ function wave(
     const next = pieces[k + 1];
     if (twoLine(piece.kind)) {
       // the outline: a hexagon whose tips meet the neighbours' edges
-      const left = !prev
-        ? [`${f(startX)},${f(yM)}`]
-        : twoLine(prev.kind)
-          ? [`${f(startX)},${f(yM)}`]
-          : [`${f(startX - halfLeft)},${f(level(prev))}`];
-      const right = !next
-        ? [`${f(endX)},${f(yM)}`]
-        : twoLine(next.kind)
-          ? [`${f(endX)},${f(yM)}`]
-          : [`${f(endX + halfRight)},${f(level(next))}`];
+      const left = !prev || twoLine(prev.kind) ? `${f(startX)},${f(yM)}` : `${f(startX - halfLeft)},${f(level(prev))}`;
+      const right = !next || twoLine(next.kind) ? `${f(endX)},${f(yM)}` : `${f(endX + halfRight)},${f(level(next))}`;
       const lx = !prev ? startX + slope / 2 : startX + halfLeft;
       const rx = !next ? endX - slope / 2 : endX - halfRight;
-      const poly = [
-        ...left,
-        `${f(lx)},${f(yH)}`,
-        `${f(rx)},${f(yH)}`,
-        ...right,
-        `${f(rx)},${f(yL)}`,
-        `${f(lx)},${f(yL)}`,
-      ];
+      const poly = [left, `${f(lx)},${f(yH)}`, `${f(rx)},${f(yH)}`, right, `${f(rx)},${f(yL)}`, `${f(lx)},${f(yL)}`];
       const fill = piece.kind === 'x' ? `url(#${id}-hatch)` : chipColors(piece.tone ?? lane.tone, theme).fill;
       fills.push(
         `<polygon points="${poly.join(' ')}" fill="${fill}"${piece.kind === 'data' ? ' fill-opacity="0.85"' : ''}/>`,
       );
-      path.push(`M${left[0]}L${f(lx)},${f(yH)}H${f(rx)}L${right[0]}L${f(rx)},${f(yL)}H${f(lx)}Z`);
+      path.push(`M${left}L${f(lx)},${f(yH)}H${f(rx)}L${right}L${f(rx)},${f(yL)}H${f(lx)}Z`);
       if (piece.label) {
         const room = rx - lx - fs * 0.2;
         const lfs = fs * 0.75;
@@ -214,8 +199,8 @@ function wave(
       prev && !twoLine(prev.kind)
         ? `M${f(startX - halfLeft)},${f(level(prev))}L${f(startX + halfLeft)},${f(y)}`
         : `M${f(startX + halfLeft)},${f(y)}`;
-    const end = next && twoLine(next.kind) ? endX - halfRight : endX - (next ? halfRight : 0);
-    path.push(`${from}H${f(end)}`);
+    // half(k + 1) is 0 past the last piece
+    path.push(`${from}H${f(endX - halfRight)}`);
     if (piece.arrow && prev) {
       const ax = startX;
       const dir = piece.kind === 'hi' ? -1 : 1;

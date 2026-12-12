@@ -10,7 +10,6 @@ const GANTT_TASK_RE = /^([^:]+?)\s*:\s*(.*)$/;
 const GANTT_LENGTH_RE = /^(\d+(?:\.\d+)?)(ms|s|m|h|d|w)$/;
 
 interface GanttTask {
-  l: Line;
   label: string;
   items: string[];
 }
@@ -19,9 +18,9 @@ interface GanttTask {
  * Pass 1: every task line with its comma-separated fields, plus the ids
  * Mermaid gives, so generated ones do not collide.
  */
-function ganttTasks(lines: Line[]): { tasks: GanttTask[]; taken: Set<string> } {
+function ganttTasks(lines: Line[]): { tasks: Map<Line, GanttTask>; taken: Set<string> } {
   const taken = new Set<string>();
-  const tasks: GanttTask[] = [];
+  const tasks = new Map<Line, GanttTask>();
   for (const statement of lines) {
     const match = statement.text.match(GANTT_TASK_RE);
     if (
@@ -36,7 +35,7 @@ function ganttTasks(lines: Line[]): { tasks: GanttTask[]; taken: Set<string> } {
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
-    tasks.push({ l: statement, label: match[1], items });
+    tasks.set(statement, { label: match[1], items });
     const fields = items.filter((item) => !TAGS.has(item));
     if (fields.length === 3) {
       taken.add(toId(fields[0]));
@@ -86,7 +85,6 @@ export const gantt: Converter = (lines, ctx) => {
   const nextId = idGenerator(taken);
   const idMap = new Map<string, string>();
   const body: string[] = [];
-  let taskIndex = 0;
   let first = true;
 
   /** `id, start, end`, `start, end` or `end` (tags removed) */
@@ -151,11 +149,10 @@ export const gantt: Converter = (lines, ctx) => {
       body.push(`--- ${oneLine(section[1])} ---`);
       return true;
     }
-    const task = tasks[taskIndex];
-    if (!task || task.l !== statement) {
+    const task = tasks.get(statement);
+    if (!task) {
       return false;
     }
-    taskIndex++;
     readTask(statement, task);
     return true;
   });

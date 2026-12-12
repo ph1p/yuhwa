@@ -9,6 +9,7 @@ import {
   getTheme,
   SETTING_HELP,
   groupProp,
+  bool,
   optionKind,
   type PanelPart,
   type PartEdit,
@@ -133,7 +134,7 @@ function fontList() {
   const list = Object.assign(document.createElement('datalist'), { id });
   const fill = () => {
     const web = [...document.fonts].flatMap((face) => fontFamilies(face.family));
-    const names = new Set([...FONT_SUGGESTIONS.filter((name, i) => i < 3 || available(name)), ...web]);
+    const names = new Set([...FONT_SUGGESTIONS.filter((name, index) => index < 3 || available(name)), ...web]);
     list.replaceChildren(...[...names].map((name) => Object.assign(document.createElement('option'), { value: name })));
   };
   fill();
@@ -322,9 +323,9 @@ export function toneField(
   head.className = 'color-head';
   const name = document.createElement('span');
   name.textContent = label;
-  const cur = document.createElement('code');
-  cur.textContent = value || (inherited ? `${inherited} (class)` : 'default');
-  head.append(name, cur);
+  const current = document.createElement('code');
+  current.textContent = value || (inherited ? `${inherited} (class)` : 'default');
+  head.append(name, current);
   // the palette, plus a text box for any CSS color: #hex, rgb(), hsl(), names
   const text = input(value, onChange, 'text', inherited || '#hex, rgb(), hsl(), tomato');
   text.classList.add('color-text');
@@ -540,10 +541,10 @@ function partEditor(
           return textField(key, value, set(key));
         }
         return option.values.length === 2 && option.values[0] === '' && option.values[1] === 'true'
-          ? toggle(key, value === 'true', (on) => set(key)(on ? 'true' : ''))
+          ? toggle(key, bool(values[key] || undefined, false), (on) => set(key)(on ? 'true' : ''))
           : select(key, [...option.values], value, set(key));
       case 'flag':
-        return toggle(key, value === 'true', (on) => set(key)(on ? 'true' : ''));
+        return toggle(key, bool(values[key] || undefined, false), (on) => set(key)(on ? 'true' : ''));
       case 'text':
         return textField(key, value, set(key));
       case 'date':

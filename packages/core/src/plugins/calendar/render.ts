@@ -33,7 +33,7 @@ const TRACK = 0.13;
 const MAX_LANES = 4;
 
 /** a day's box, relative to the panel */
-export interface DayBox {
+interface DayBox {
   t: number;
   x: number;
   y: number;
@@ -83,7 +83,7 @@ interface Base {
   H: number;
 }
 
-export interface MonthGeometry extends Base {
+interface MonthGeometry extends Base {
   type: 'month';
   tiles: Tile[];
   cellW: number;
@@ -99,7 +99,7 @@ export interface MonthGeometry extends Base {
   marks: Map<number, number>;
 }
 
-export interface HeatGeometry extends Base {
+interface HeatGeometry extends Base {
   type: 'heatmap';
   cell: number;
   step: number;
@@ -112,10 +112,10 @@ export interface HeatGeometry extends Base {
   legendY?: number;
 }
 
-export type Geometry = MonthGeometry | HeatGeometry;
+type Geometry = MonthGeometry | HeatGeometry;
 
 /** the day at a point, else the nearest one */
-export function dayAt(days: DayBox[], x: number, y: number): number | undefined {
+function dayAt(days: DayBox[], x: number, y: number): number | undefined {
   let best: DayBox | undefined;
   let bestDistance = Infinity;
   for (const day of days) {
@@ -171,7 +171,7 @@ function monthLayout(cal: Calendar, entries: Entry[], ctx: PanelCtx): MonthGeome
       const segments = entries
         .map((entry, index) => ({ entry, index }))
         .filter(({ entry }) => entry.text && entry.from <= hi && entry.to >= lo)
-        .sort((a, b) => a.entry.from - b.entry.from || b.entry.to - a.entry.to);
+        .sort((left, right) => left.entry.from - right.entry.from || right.entry.to - left.entry.to);
       const ends: number[] = [];
       for (const { entry, index } of segments) {
         const from = Math.max(entry.from, lo);
@@ -193,10 +193,10 @@ function monthLayout(cal: Calendar, entries: Entry[], ctx: PanelCtx): MonthGeome
   }
 
   const rowsPerLine: number[] = [];
-  for (let i = 0; i < count; i += cols) {
-    rowsPerLine.push(Math.max(...months.slice(i, i + cols).map((month) => rowsOf(month, weekStart))));
+  for (let first = 0; first < count; first += cols) {
+    rowsPerLine.push(Math.max(...months.slice(first, first + cols).map((month) => rowsOf(month, weekStart))));
   }
-  const totalRows = rowsPerLine.reduce((a, b) => a + b, 0);
+  const totalRows = rowsPerLine.reduce((sum, rows) => sum + rows, 0);
   const rowH = Math.max(numH + laneH * 0.6, numH + lanes * laneH + lfs * 0.4 + size.y / Math.max(1, totalRows));
   // more rows than fit: the last lane shows how many are hidden
   const fit = Math.max(1, Math.floor((rowH - numH - lfs * 0.4) / laneH));
@@ -211,11 +211,11 @@ function monthLayout(cal: Calendar, entries: Entry[], ctx: PanelCtx): MonthGeome
       tiles.push({ t: month, x, y });
       const monthEnd = monthOf(month, 1) - DAY;
       const firstWeek = weekOf(month, weekStart);
-      for (let t = month; t <= monthEnd; t += DAY) {
+      for (let day = month; day <= monthEnd; day += DAY) {
         days.push({
-          t,
-          x: x + ((new Date(t).getUTCDay() - weekStart + 7) % 7) * cellW,
-          y: y + titleH + headH + Math.floor((t - firstWeek) / WEEK) * rowH,
+          t: day,
+          x: x + ((new Date(day).getUTCDay() - weekStart + 7) % 7) * cellW,
+          y: y + titleH + headH + Math.floor((day - firstWeek) / WEEK) * rowH,
           w: cellW,
           h: rowH,
         });
@@ -345,10 +345,10 @@ function heatLayout(cal: Calendar, entries: Entry[], ctx: PanelCtx): HeatGeometr
       const next = months[index + 1];
       return !next || next.x - month.x >= textW(month.text) + lfs * 0.5;
     });
-    for (let t = part.from; t <= part.to; t += DAY) {
-      const col = Math.floor((t - col0) / WEEK);
-      const row = (new Date(t).getUTCDay() - weekStart + 7) % 7;
-      days.push({ t, x: left + col * step, y: gridY + row * step, w: cell, h: cell });
+    for (let day = part.from; day <= part.to; day += DAY) {
+      const col = Math.floor((day - col0) / WEEK);
+      const row = (new Date(day).getUTCDay() - weekStart + 7) % 7;
+      days.push({ t: day, x: left + col * step, y: gridY + row * step, w: cell, h: cell });
     }
     y = gridY + 7 * step - gap + fs * 0.9;
     return { ...part, col0, top, gridY, months: shown };
@@ -368,12 +368,12 @@ function heatLayout(cal: Calendar, entries: Entry[], ctx: PanelCtx): HeatGeometr
 const layoutOf = (cal: Calendar, entries: Entry[], ctx: PanelCtx): Geometry =>
   cal.type === 'heatmap' ? heatLayout(cal, entries, ctx) : monthLayout(cal, entries, ctx);
 
-/** where entry `k`'s move and end handles sit, relative to the panel; the anchor day is what a drag shifts from */
-function anchors(geo: Geometry, k: number): { move?: Point & { t: number }; end?: Point & { t: number } } {
-  const entry = geo.entries[k];
+/** where entry `index`'s move and end handles sit, relative to the panel; the anchor day is what a drag shifts from */
+function anchors(geo: Geometry, index: number): { move?: Point & { t: number }; end?: Point & { t: number } } {
+  const entry = geo.entries[index];
   const dayBox = (day: number) => geo.days.find((box) => box.t === day);
   if (geo.type === 'month' && entry.text) {
-    const segments = geo.chips.filter((chip) => chip.entry === k);
+    const segments = geo.chips.filter((chip) => chip.entry === index);
     if (!segments.length) {
       return {};
     }
@@ -406,10 +406,10 @@ function entryAreas(geo: Geometry, shift: Point): Box[][] {
   for (const chip of geo.type === 'month' ? geo.chips : []) {
     chips[chip.entry]?.push(place(chip));
   }
-  const days = [...geo.days].sort((a, b) => a.t - b.t);
-  return geo.entries.map((entry, k) => {
+  const days = [...geo.days].sort((left, right) => left.t - right.t);
+  return geo.entries.map((entry, index) => {
     if (geo.type === 'month' && entry.text) {
-      return chips[k];
+      return chips[index];
     }
     let low = 0;
     let high = days.length;
@@ -422,8 +422,8 @@ function entryAreas(geo: Geometry, shift: Point): Box[][] {
       }
     }
     const out: Box[] = [];
-    for (let i = low; i < days.length && days[i].t <= entry.to; i++) {
-      out.push(place(days[i]));
+    for (let at = low; at < days.length && days[at].t <= entry.to; at++) {
+      out.push(place(days[at]));
     }
     return out;
   });
@@ -437,7 +437,7 @@ function moved(entry: Entry, what: 'move' | 'end', anchor: number, day: number):
   return { from: entry.from + (day - anchor), to: entry.to + (day - anchor) };
 }
 
-const handleName = (what: 'move' | 'end', k: number) => `${what}-${k + 1}`;
+const handleName = (what: 'move' | 'end', index: number) => `${what}-${index + 1}`;
 
 /** the layout with no drag applied: where the handles sit */
 const baseOf = perPass(function baseOf(cal: Calendar, ctx: PanelCtx): Geometry {
@@ -471,14 +471,14 @@ export const geometry: (cal: Calendar, ctx: PanelCtx) => Geometry = perPass(func
 ): Geometry {
   const base = baseOf(cal, ctx);
   let shifted: Entry[] | undefined;
-  cal.entries.forEach((_, k) => {
+  cal.entries.forEach((_, index) => {
     for (const what of ['move', 'end'] as const) {
-      const offset = ctx.offsets[handleName(what, k)];
-      const anchor = offset && anchors(base, k)[what];
+      const offset = ctx.offsets[handleName(what, index)];
+      const anchor = offset && anchors(base, index)[what];
       const day = anchor && dayAt(base.days, anchor.x + offset.x, anchor.y + offset.y);
       if (anchor && day !== undefined) {
         shifted ??= [...cal.entries];
-        shifted[k] = { ...shifted[k], ...moved(shifted[k], what, anchor.t, day) };
+        shifted[index] = { ...shifted[index], ...moved(shifted[index], what, anchor.t, day) };
       }
     }
   });
@@ -488,9 +488,9 @@ export const geometry: (cal: Calendar, ctx: PanelCtx) => Geometry = perPass(func
 /** the date as written for days `from`..`to` */
 const dateText = (from: number, to: number) => (to > from ? `${isoDay(from)}..${isoDay(to)}` : isoDay(from));
 
-/** the line with its date (or range) swapped for `date` */
-export const withDate = (line: string, date: string): string =>
-  line.replace(/^(\s*)[^\s[:]+?(?:\s*\.\.\s*[^\s[:]+)?(?=\s*[[:])/, (_, pad: string) => pad + date);
+/** the line with its date (or range) swapped for `date`; a bare day may have nothing after it */
+const withDate = (line: string, date: string): string =>
+  line.replace(/^(\s*)[^\s[:]+?(?:\s*\.\.\s*[^\s[:]+)?(?=\s*(?:[[:]|$))/, (_, pad: string) => pad + date);
 
 function renderMonth(cal: Calendar, geo: MonthGeometry, ctx: PanelCtx): string[] {
   const theme = ctx.theme;
@@ -644,22 +644,20 @@ export function calendarHandles(cal: Calendar, box: Box, ctx: PanelCtx): PanelHa
   // the handles sit where the entries are drawn without a drag, so they keep their anchor
   const base = baseOf(cal, ctx);
   const areas = entryAreas(base, box);
-  cal.entries.forEach((entry, k) => {
-    const at = anchors(base, k);
+  cal.entries.forEach((entry, index) => {
+    const at = anchors(base, index);
     for (const what of ['move', 'end'] as const) {
       const anchor = at[what];
       if (!anchor) {
         continue;
       }
       out.push({
-        part: handleName(what, k),
+        part: handleName(what, index),
         x: box.x + anchor.x,
         y: box.y + anchor.y,
         title: what === 'move' ? `move ${entry.date}` : `change the end of ${entry.date}`,
         // the entry's chips or filled days are the grip that moves it
-        ...(what === 'move' && {
-          areas: areas[k],
-        }),
+        ...(what === 'move' && { areas: areas[index] }),
         editPosition(body, offset) {
           const day = dayAt(base.days, anchor.x + offset.x, anchor.y + offset.y);
           const line = body[entry.line];

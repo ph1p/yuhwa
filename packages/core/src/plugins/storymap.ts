@@ -6,23 +6,28 @@
  *     goal: Order in under two minutes
  *     release MVP [#10b981]
  *       The essential end-to-end experience
+ *     lane Tech debt
  *     activity Find a product
  *       Browse
  *         Browse by category [release: MVP, owner: ana]
+ *         Cache the catalog [lane: Tech debt]
  *     idea Voice search
  *   }
  *
  * Activities run left to right as the backbone, each with its steps beneath;
- * stories sit under their step, in the row of their release (Backlog without
- * one). Indented lines under a release describe it. `idea` lines fill a row of
- * future opportunities. Header props: `persona` and `goal` print a line atop
- * the map, `journey: hide` drops the user journey arrow, `labels: hide` the
- * section labels, `counts: hide` the story count per release, and
- * `cards: compact` shows story titles only.
+ * stories sit under their step, in the row of their release or lane (Backlog
+ * without one). `release` and `lane` rows draw alike: a release is a slice to
+ * ship, a lane any other grouping. Indented lines under a row describe it.
+ * `idea` lines fill a row of future opportunities. Header props: `persona` and
+ * `goal` print a line atop the map, `journey: hide` drops the user journey
+ * arrow, `labels: hide` the section labels, `counts: hide` the story count per
+ * row, and `cards: compact` shows story titles only.
  *
- * Parts: releases `r<n>`, activities `a<n>`, steps `s<n>`, stories `k<n>` and
- * ideas `i<n>`. Dragging a story drops it into the step and release under the
- * pointer, before the story below it.
+ * Parts: rows `r<n>`, activities `a<n>`, steps `s<n>`, stories `k<n>` and
+ * ideas `i<n>`. In an editor, a story or idea dropped in a cell moves under
+ * that step and into that row, before the story below it; a story dropped on
+ * the ideas row becomes an idea. Rows drag up and down by their label,
+ * activities and steps sideways by their heading.
  */
 import type {
   Box,
@@ -45,12 +50,15 @@ import {
   cardInFlight,
   childIndent,
   dragFaded,
+  dropBar,
   dropSlot,
+  inFlight,
   moveBlock,
   readCard,
   renderBoardCard,
   rewriteBoardLine,
   setBoardProp,
+  slotAmong,
   spanDistance,
   splitBoardLine,
 } from './board.ts';
@@ -63,8 +71,13 @@ interface Heading extends Block {
   tone?: string;
 }
 
-interface Release extends Heading {
-  /** the indented lines under it: what the release is for */
+/** the kinds of row a story can sit in, named by the prop that puts it there */
+type RowKind = 'release' | 'lane';
+const ROW_KINDS: readonly RowKind[] = ['release', 'lane'];
+const isRowKind = (key: string): key is RowKind => (ROW_KINDS as readonly string[]).includes(key);
+
+interface Row extends Heading {
+  kind: RowKind;
   notes: string[];
 }
 
@@ -78,24 +91,39 @@ interface Activity extends Heading {
 }
 
 interface StoryMap {
-  releases: Release[];
+  rows: Row[];
   activities: Activity[];
   ideas: Card[];
 }
 
 /** the words that start a statement in a story map's body */
-const STATEMENTS = ['release', 'activity', 'idea'];
+const STATEMENTS = ['release', 'lane', 'activity', 'idea'];
 const STATEMENT_RE = new RegExp(`^(${STATEMENTS.join('|')})\\s+(.+)$`);
 
 const allStories = (map: StoryMap) =>
   map.activities.flatMap((activity) => activity.steps.flatMap((step) => step.stories));
 
+/** the row a story names with `[release: …]` or `[lane: …]`, if it exists */
+function rowOf(map: StoryMap, story: Card): Row | undefined {
+  for (const kind of ROW_KINDS) {
+    const name = story.props[kind];
+    if (name) {
+      return map.rows.find((row) => row.kind === kind && row.text === name);
+    }
+  }
+  return undefined;
+}
+
+/** `line` placed in `row`: its release or lane prop set, the other one cleared */
+function withRow(line: string, row: Row | undefined): string {
+  return ROW_KINDS.reduce((out, kind) => setBoardProp(out, kind, row?.kind === kind ? row.text : null), line);
+}
+
 function parseStoryMap(body: string[], warn: (i: number, message: string) => void): StoryMap {
-  const releases: Release[] = [];
+  const rows: Row[] = [];
   const activities: Activity[] = [];
   const ideas: Card[] = [];
-  const releaseNames = new Set<string>();
-  let release: Release | undefined;
+  let row: Row | undefined;
   let idea: Card | undefined;
   let activity: Activity | undefined;
   let step: Step | undefined;
@@ -111,10 +139,10 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
     }
     const indent = indentOf(raw);
     if (indent === 0) {
-      release = idea = activity = step = story = undefined;
+      row = idea = activity = step = story = undefined;
       const match = STATEMENT_RE.exec(line);
       if (!match) {
-        return warn(i, 'storymap: expected “activity Name”, “release Name” or “idea Name”');
+        return warn(i, 'storymap: expected “activity Name”, “release Name”, “lane Name” or “idea Name”');
       }
       const [, kind, label] = match;
       if (kind === 'idea') {
@@ -127,27 +155,30 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
       if (!text) {
         return warn(i, `storymap: ${kind} needs a name`);
       }
-      if (kind === 'release') {
-        if (releaseNames.has(text)) {
-          return warn(i, `storymap: duplicate release “${text}”`);
+      if (isRowKind(kind)) {
+        if (rows.some((other) => other.text === text)) {
+          return warn(i, `storymap: duplicate ${kind} “${text}”`);
         }
-        releaseNames.add(text);
-        release = { ...heading, id: `r${releases.length + 1}`, notes: [] };
-        releases.push(release);
+        row = { ...heading, kind, id: `r${rows.length + 1}`, notes: [] };
+        rows.push(row);
       } else {
         activity = { ...heading, id: `a${activities.length + 1}`, steps: [] };
         activities.push(activity);
       }
       return;
     }
-    if (release || idea) {
-      const owner = (release ?? idea)!;
-      (release ? release.notes : idea!.details).push(line);
-      owner.end = i + 1;
+    if (row) {
+      row.notes.push(line);
+      row.end = i + 1;
+      return;
+    }
+    if (idea) {
+      idea.details.push(line);
+      idea.end = i + 1;
       return;
     }
     if (!activity) {
-      return warn(i, 'storymap: indented lines need an activity, release or idea above them');
+      return warn(i, 'storymap: indented lines need an activity, release, lane or idea above them');
     }
     activity.end = i + 1;
     if (!step || indent === step.indent) {
@@ -166,33 +197,39 @@ function parseStoryMap(body: string[], warn: (i: number, message: string) => voi
       story.end = i + 1;
       return;
     }
-    story = readCard(`k${++storyCount}`, line, i, (message) => warn(i, `storymap: ${message}`), 'release');
+    story = readCard(`k${++storyCount}`, line, i, (message) => warn(i, `storymap: ${message}`), ROW_KINDS);
     storyIndent = indent;
     step.stories.push(story);
   });
 
-  const map = { releases, activities, ideas };
+  const map = { rows, activities, ideas };
   for (const story of allStories(map)) {
-    const name = story.props.release;
-    if (name && !releaseNames.has(name)) {
-      warn(story.start, `storymap: unknown release “${name}”`);
+    const kinds = ROW_KINDS.filter((kind) => story.props[kind]);
+    if (kinds.length > 1) {
+      warn(story.start, 'storymap: a story sits in one row: give it a release or a lane, not both');
+    } else if (kinds.length && !rowOf(map, story)) {
+      warn(story.start, `storymap: unknown ${kinds[0]} “${story.props[kinds[0]]}”`);
     }
   }
   return map;
 }
 
-/** a row of the map under the backbone: a release, the backlog or the ideas */
+/** a row of the map under the backbone: a release or lane, the backlog or the ideas */
 interface Band {
-  kind: 'release' | 'backlog' | 'ideas';
+  kind: 'row' | 'backlog' | 'ideas';
   label: string;
-  tone?: string;
-  notes: string[];
-  /** the release a story dropped here gets; null clears it */
-  release: string | null;
+  row?: Row;
   cells: Map<number, Card[]>;
   count: number;
   y: number;
   h: number;
+}
+
+/** an activity's heading, over the step columns from `column` on */
+interface Span {
+  activity: Activity;
+  column: number;
+  count: number;
 }
 
 const plural = (count: number) => `${count} ${count === 1 ? 'story' : 'stories'}`;
@@ -204,6 +241,8 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const gap = fs * 0.6;
   const headH = fs * 2.4;
   const smallFs = fs * 0.8;
+  // a row's label sits clear of the accent strip on its left edge
+  const labelX = cpad + fs * 0.4;
   const labels = props.labels !== 'hide';
   const counts = props.counts !== 'hide';
   const journey = props.journey !== 'hide' && map.activities.length > 0;
@@ -213,21 +252,33 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
   const infoH = info.length ? fs * 1.8 : 0;
   const journeyH = journey ? fs * 1.8 : 0;
   const titleW = (title: string) => style.headingW(title, fs) + 2 * cpad;
-  const smallW = (text: string) => style.textMeasure(text, smallFs, 400, theme.mono) + 2 * cpad;
+  const smallW = (text: string) => style.textMeasure(text, smallFs, 400, theme.mono) + labelX + cpad;
   const capsW = (text: string) => measure(text.toUpperCase(), smallFs * 0.9, 700, theme.mono) + 2 * cpad + text.length;
   const columns = map.activities.flatMap((activity) => (activity.steps.length ? activity.steps : [undefined]));
+  const spans: Span[] = [];
+  let nextColumn = 0;
+  for (const activity of map.activities) {
+    const count = Math.max(1, activity.steps.length);
+    spans.push({ activity, column: nextColumn, count });
+    nextColumn += count;
+  }
 
-  const band = (kind: Band['kind'], label: string, release: string | null, tone?: string, notes: string[] = []) =>
-    ({ kind, label, tone, notes, release, cells: new Map(), count: 0, y: 0, h: 0 }) as Band;
-  const rows = new Map(
-    map.releases.map((entry) => [entry.text, band('release', entry.text, entry.text, entry.tone, entry.notes)]),
-  );
-  const backlog = band('backlog', 'Backlog', null);
-  const ideas = band('ideas', 'Ideas', null);
+  const band = (kind: Band['kind'], label: string, row?: Row): Band => ({
+    kind,
+    label,
+    row,
+    cells: new Map(),
+    count: 0,
+    y: 0,
+    h: 0,
+  });
+  const rowBands = new Map(map.rows.map((row) => [row, band('row', row.text, row)]));
+  const backlog = band('backlog', 'Backlog');
+  const ideas = band('ideas', 'Ideas');
 
   let colW = 11 * fs;
-  for (const activity of map.activities) {
-    colW = Math.max(colW, titleW(activity.text) / Math.max(1, activity.steps.length));
+  for (const span of spans) {
+    colW = Math.max(colW, titleW(span.activity.text) / span.count);
   }
   const sizes = new Map<Card, { w: number; h: number }>();
   const place = (target: Band, column: number, card: Card) => {
@@ -243,31 +294,36 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
     if (step) {
       colW = Math.max(colW, titleW(step.text));
       for (const card of step.stories) {
-        place(rows.get(card.props.release) ?? backlog, column, card);
+        const row = rowOf(map, card);
+        place((row && rowBands.get(row)) ?? backlog, column, card);
       }
     }
   });
   map.ideas.forEach((card, k) => place(ideas, k % Math.max(1, columns.length), card));
 
-  const lanes = [...rows.values()];
-  if (!lanes.length || backlog.count) {
-    lanes.push(backlog);
+  const bands = [...rowBands.values()];
+  if (!bands.length || backlog.count) {
+    bands.push(backlog);
   }
   if (map.ideas.length) {
-    lanes.push(ideas);
+    bands.push(ideas);
   }
 
   let labelW = Math.max(6 * fs, journey ? capsW('User journey') : 0, labels ? capsW('Activities') : 0);
   const top = infoH + journeyH;
   let y = top + 2 * (headH + gap);
   const placed = new Map<Card, Box>();
-  /** the row each card sits in */
   const bandOf = new Map<Card, Band>();
   const xAt = (column: number) => labelW + gap + column * (colW + gap);
-  for (const lane of lanes) {
-    labelW = Math.max(labelW, titleW(lane.label), ...lane.notes.map(smallW), counts ? smallW(plural(lane.count)) : 0);
-    const labelH =
-      2 * cpad + fs * 1.2 + (lane.notes.length + (counts && lane.kind !== 'ideas' ? 1 : 0)) * smallFs * 1.35;
+  for (const lane of bands) {
+    const notes = lane.row?.notes ?? [];
+    labelW = Math.max(
+      labelW,
+      titleW(lane.label) + labelX - cpad,
+      ...notes.map(smallW),
+      counts ? smallW(plural(lane.count)) : 0,
+    );
+    const labelH = 2 * cpad + fs * 1.2 + (notes.length + (counts && lane.kind !== 'ideas' ? 1 : 0)) * smallFs * 1.35;
     let cellsH = 0;
     for (const cell of lane.cells.values()) {
       cellsH = Math.max(cellsH, 2 * cpad - cardGap + cell.reduce((sum, card) => sum + sizes.get(card)!.h + cardGap, 0));
@@ -276,8 +332,7 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
     lane.h = Math.max(headH, labelH, cellsH);
     y += lane.h + gap;
   }
-  // the cards go where they are drawn once the label column is as wide as it gets
-  for (const lane of lanes) {
+  for (const lane of bands) {
     for (const [column, cell] of lane.cells) {
       let cardY = lane.y + cpad;
       for (const card of cell) {
@@ -294,20 +349,24 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
     gap,
     headH,
     smallFs,
+    labelX,
     labels,
     counts,
     journey,
     info,
     infoH,
     journeyH,
-    top,
+    activityY: top,
+    stepY: top + headH + gap,
     columns,
+    spans,
     colW,
     labelW,
-    bands: lanes,
+    bands,
     placed,
     bandOf,
     xAt,
+    spanW: (count: number) => count * (colW + gap) - gap,
     w: Math.max(w, info.length ? measure(info.join('  ·  '), smallFs, 400, theme.mono) + cpad : 0),
     h: y - gap,
   };
@@ -315,25 +374,25 @@ const geometry = perPass(function geometry(map: StoryMap, ctx: PanelCtx) {
 
 type StoryMapGeometry = ReturnType<typeof geometry>;
 
-/** where a dragged story lands: the step in `column`, the row `band`, at place `k` among that cell's other stories */
-interface StoryDrop {
+/** where a dragged story or idea lands: the step in `column`, the row `band`, at place `k` among that cell's other cards */
+interface CardDrop {
   column: number;
   band: Band;
   k: number;
-  /** the slot's top edge, relative to the panel */
   y: number;
 }
 
 /**
- * the drop of `story` moved `offset` away: into the step column and release
- * row under its centre (or the nearest ones), before the story whose centre is
- * below it. Null when that is where it already is.
+ * the drop of `card` moved `offset` away: into the step column and row under
+ * its centre (or the nearest ones), before the card whose centre is below it.
+ * Only a story drops on the ideas row. Null when that is where it already is.
  */
-function storyDrop(layout: StoryMapGeometry, story: Card, offset: Point): StoryDrop | null {
-  const from = layout.placed.get(story);
+function cardDrop(layout: StoryMapGeometry, card: Card, offset: Point): CardDrop | null {
+  const from = layout.placed.get(card);
   if (!from) {
     return null;
   }
+  const isIdea = layout.bandOf.get(card)?.kind === 'ideas';
   const x = from.x + from.w / 2 + offset.x;
   const y = from.y + from.h / 2 + offset.y;
   let column = -1;
@@ -349,7 +408,7 @@ function storyDrop(layout: StoryMapGeometry, story: Card, offset: Point): StoryD
   let bestBand = Infinity;
   for (const lane of layout.bands) {
     const away = spanDistance(y, lane.y, lane.h);
-    if (lane.kind !== 'ideas' && away < bestBand) {
+    if (!(isIdea && lane.kind === 'ideas') && away < bestBand) {
       bestBand = away;
       band = lane;
     }
@@ -358,22 +417,108 @@ function storyDrop(layout: StoryMapGeometry, story: Card, offset: Point): StoryD
     return null;
   }
   const cell = band.cells.get(column) ?? [];
-  const boxes = cell.filter((card) => card !== story).map((card) => layout.placed.get(card)!);
+  const boxes = cell.filter((other) => other !== card).map((other) => layout.placed.get(other)!);
   const { cpad, cardGap } = layout.style;
   const slot = dropSlot(boxes, y, cardGap, band.y + cpad - cardGap / 2);
-  return cell.indexOf(story) === slot.k ? null : { column, band, ...slot };
+  return cell.indexOf(card) === slot.k ? null : { column, band, ...slot };
 }
 
-/** the body with `story` moved under the drop's step, in its release, before the cell's `k`-th other story */
-function moveStory(body: string[], layout: StoryMapGeometry, story: Card, drop: StoryDrop): string[] | null {
+/** the body with `card` moved by the drop: under the drop's step and in its row, or among the ideas */
+function moveCard(
+  body: string[],
+  map: StoryMap,
+  layout: StoryMapGeometry,
+  card: Card,
+  drop: CardDrop,
+): string[] | null {
+  if (drop.band.kind === 'ideas') {
+    const pad = ' '.repeat(indentOf(body[(map.ideas[0] ?? map.activities[0]).start]));
+    // ideas fill the columns in turn: this index puts it in the cell it was dropped in
+    const index = Math.min(drop.k * layout.columns.length + drop.column, map.ideas.length);
+    const { add, at } = blockMove(body, card, pad, map.ideas, index, body.length);
+    add[0] = `${pad}idea ${withRow(add[0].trimStart(), undefined)}`;
+    return moveBlock(body, card, at, add).body;
+  }
   const step = layout.columns[drop.column];
   if (!step) {
     return null;
   }
-  const others = (drop.band.cells.get(drop.column) ?? []).filter((card) => card !== story);
-  const { add, at } = blockMove(body, story, childIndent(body, step, step.stories[0]), others, drop.k, step.end);
-  add[0] = setBoardProp(add[0], 'release', drop.band.release);
-  return moveBlock(body, story, at, add).body;
+  const others = (drop.band.cells.get(drop.column) ?? []).filter((other) => other !== card);
+  const pad = childIndent(body, step, step.stories[0]);
+  const { add, at } = blockMove(body, card, pad, others, drop.k, step.end);
+  // an idea dropped in a cell becomes a story
+  const text = add[0].trimStart();
+  add[0] = withRow(pad + (map.ideas.includes(card) ? text.replace(/^idea\s+/, '') : text), drop.band.row);
+  return moveBlock(body, card, at, add).body;
+}
+
+/** where a dragged row, activity or step lands: before the `k`-th of the others, with the drop line at `at` */
+interface OrderDrop {
+  k: number;
+  at: number;
+  activity?: Activity;
+}
+
+/** the drop of row band `band` moved `distance` down; null when it stays in place */
+function rowDrop(layout: StoryMapGeometry, band: Band, distance: number): OrderDrop | null {
+  const rows = layout.bands.filter((lane) => lane.kind === 'row');
+  const others = rows.filter((lane) => lane !== band).map((lane) => ({ start: lane.y, size: lane.h }));
+  const centre = band.y + band.h / 2 + distance;
+  const slot = slotAmong(others, centre, layout.gap, centre);
+  return slot.k === rows.indexOf(band) ? null : slot;
+}
+
+/** the drop of activity `span` moved `distance` right; null when it stays in place */
+function activityDrop(layout: StoryMapGeometry, span: Span, distance: number): OrderDrop | null {
+  const others = layout.spans
+    .filter((other) => other !== span)
+    .map((other) => ({ start: layout.xAt(other.column), size: layout.spanW(other.count) }));
+  const centre = layout.xAt(span.column) + layout.spanW(span.count) / 2 + distance;
+  const slot = slotAmong(others, centre, layout.gap, centre);
+  return slot.k === layout.spans.indexOf(span) ? null : slot;
+}
+
+/** the drop of `step` moved `distance` right: among the steps of the activity nearest its centre; null when it stays */
+function stepDrop(layout: StoryMapGeometry, step: Step, distance: number): OrderDrop | null {
+  const column = layout.columns.indexOf(step);
+  const centre = layout.xAt(column) + layout.colW / 2 + distance;
+  let target: Span | undefined;
+  let best = Infinity;
+  for (const span of layout.spans) {
+    const away = spanDistance(centre, layout.xAt(span.column), layout.spanW(span.count));
+    if (away < best) {
+      best = away;
+      target = span;
+    }
+  }
+  if (!target) {
+    return null;
+  }
+  const activity = target.activity;
+  const others = activity.steps
+    .filter((other) => other !== step)
+    .map((other) => ({ start: layout.xAt(layout.columns.indexOf(other)), size: layout.colW }));
+  const slot = slotAmong(others, centre, layout.gap, layout.xAt(target.column) + layout.colW / 2);
+  return activity.steps.indexOf(step) === slot.k ? null : { ...slot, activity };
+}
+
+/** the body with `block` moved before the `k`-th of `others`, or after the last of them */
+function reorder(body: string[], block: Block, others: Block[], k: number): string[] | null {
+  if (!others.length) {
+    return null;
+  }
+  return moveBlock(body, block, k < others.length ? others[k].start : others[others.length - 1].end).body;
+}
+
+/** the body with `step` and its stories moved into the drop's activity, before its `k`-th other step */
+function moveStep(body: string[], step: Step, drop: OrderDrop): string[] | null {
+  const activity = drop.activity;
+  if (!activity) {
+    return null;
+  }
+  const others = activity.steps.filter((other) => other !== step);
+  const { add, at } = blockMove(body, step, childIndent(body, activity, others[0]), others, drop.k, activity.end);
+  return moveBlock(body, step, at, add).body;
 }
 
 function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
@@ -412,77 +557,126 @@ function renderStoryMap(map: StoryMap, box: Box, ctx: PanelCtx): string {
   }
 
   // the backbone: activities, dark, then their steps, light
-  const activityY = box.y + layout.top;
-  const stepY = activityY + layout.headH + layout.gap;
+  const activityY = box.y + layout.activityY;
+  const stepY = box.y + layout.stepY;
   if (layout.labels) {
     out.push(caps('Activities', activityY + layout.headH / 2), caps('Steps', stepY + layout.headH / 2));
   }
-  let column = 0;
-  for (const activity of map.activities) {
-    const span = Math.max(1, activity.steps.length);
-    const w = span * (layout.colW + layout.gap) - layout.gap;
-    const fill = inkColor(activity.tone, theme, theme.node.text);
-    out.push(rect(xAt(column), activityY, w, layout.headH, fill, fill));
-    out.push(heading(activity.text, xAt(column), activityY + layout.headH / 2, readableOn(fill, paper(theme))));
-    column += span;
-  }
-  layout.columns.forEach((step, i) => {
-    if (step) {
-      const tone = (step.tone && theme.tone(step.tone)) || theme.node;
-      out.push(rect(xAt(i), stepY, layout.colW, layout.headH, tone.fill, tone.stroke));
-      out.push(heading(step.text, xAt(i), stepY + layout.headH / 2, tone.text));
-    }
-  });
-
-  for (const band of layout.bands) {
-    const y = box.y + band.y;
-    const tone = (band.tone && theme.groupTone(band.tone)) || theme.group;
-    const dashed = band.kind === 'release' ? '' : ` stroke-dasharray="4 3"`;
-    out.push(rect(left, y, layout.w, band.h, tone.fill, tone.stroke, dashed));
-    if (band.tone) {
+  const drawActivity = (span: Span, shift = 0) => {
+    const x = xAt(span.column) + shift;
+    const fill = inkColor(span.activity.tone, theme, theme.node.text);
+    return (
+      rect(x, activityY, layout.spanW(span.count), layout.headH, fill, fill) +
+      heading(span.activity.text, x, activityY + layout.headH / 2, readableOn(fill, paper(theme)))
+    );
+  };
+  const drawStep = (step: Step, shift = 0) => {
+    const x = xAt(layout.columns.indexOf(step)) + shift;
+    const tone = (step.tone && theme.tone(step.tone)) || theme.node;
+    return (
+      rect(x, stepY, layout.colW, layout.headH, tone.fill, tone.stroke) +
+      heading(step.text, x, stepY + layout.headH / 2, tone.text)
+    );
+  };
+  const drawBand = (band: Band, shift = 0) => {
+    const parts: string[] = [];
+    const y = box.y + band.y + shift;
+    const color = band.row?.tone;
+    const tone = (color && theme.groupTone(color)) || theme.group;
+    const dashed = band.row ? '' : ` stroke-dasharray="4 3"`;
+    parts.push(rect(left, y, layout.w, band.h, tone.fill, tone.stroke, dashed));
+    if (color) {
       const edge = accentEdge({ x: left, y, w: layout.w, h: band.h }, radius);
-      out.push(`<path d="${edge}" fill="${inkColor(band.tone, theme, theme.accent)}"/>`);
+      parts.push(`<path d="${edge}" fill="${inkColor(color, theme, theme.accent)}"/>`);
     }
+    const labelX = left + layout.labelX;
     let lineY = y + cpad + fs * 0.6;
-    out.push(heading(band.label, left, lineY, tone.text ?? theme.node.text));
+    parts.push(heading(band.label, labelX - cpad, lineY, tone.text ?? theme.node.text));
     lineY += fs * 0.6 + layout.smallFs * 0.75;
-    for (const note of band.notes) {
-      out.push(small(note, left + cpad, lineY));
+    for (const note of band.row?.notes ?? []) {
+      parts.push(small(note, labelX, lineY));
       lineY += layout.smallFs * 1.35;
     }
     if (layout.counts && band.kind !== 'ideas') {
-      out.push(small(plural(band.count), left + cpad, lineY, sub, 600));
+      parts.push(small(plural(band.count), labelX, lineY, sub, 600));
     }
     for (const cell of band.cells.values()) {
       for (const card of cell) {
         const at = layout.placed.get(card)!;
-        // a story without a color of its own takes its release's
+        // a story without a color of its own takes its row's
         const drawn = renderBoardCard(
-          { ...card, tone: card.tone ?? band.tone },
-          { ...at, x: box.x + at.x, y: box.y + at.y },
+          { ...card, tone: card.tone ?? color },
+          { ...at, x: box.x + at.x, y: box.y + at.y + shift },
           layout.style,
           ctx,
         );
-        out.push(dragFaded(drawn, ctx, card.id));
+        parts.push(shift ? drawn : dragFaded(drawn, ctx, card.id));
       }
     }
+    return parts.join('');
+  };
+
+  for (const span of layout.spans) {
+    out.push(dragFaded(drawActivity(span), ctx, span.activity.id));
   }
-  out.push(...dragPreview(layout, box, ctx));
+  for (const { activity } of layout.spans) {
+    for (const step of activity.steps) {
+      // a step moves with its activity
+      out.push(dragFaded(drawStep(step), ctx, ctx.offsets[activity.id] ? activity.id : step.id));
+    }
+  }
+  for (const band of layout.bands) {
+    out.push(band.row ? dragFaded(drawBand(band), ctx, band.row.id) : drawBand(band));
+  }
+
+  // drags in progress in an editor: the moved part over the rest, and the line it drops at
+  const backboneH = stepY + layout.headH - activityY;
+  for (const span of layout.spans) {
+    const offset = ctx.offsets[span.activity.id];
+    if (offset) {
+      const drop = activityDrop(layout, span, offset.x);
+      out.push(
+        drop ? dropBar({ x: box.x + drop.at - 1.5, y: activityY, w: 3, h: backboneH }, ctx) : '',
+        inFlight(drawActivity(span, offset.x) + span.activity.steps.map((step) => drawStep(step, offset.x)).join('')),
+      );
+    }
+  }
+  for (const step of layout.columns) {
+    const offset = step && ctx.offsets[step.id];
+    if (step && offset) {
+      const drop = stepDrop(layout, step, offset.x);
+      out.push(
+        drop ? dropBar({ x: box.x + drop.at - 1.5, y: stepY, w: 3, h: layout.headH }, ctx) : '',
+        inFlight(drawStep(step, offset.x)),
+      );
+    }
+  }
+  for (const band of layout.bands) {
+    const offset = band.row && ctx.offsets[band.row.id];
+    if (offset) {
+      const drop = rowDrop(layout, band, offset.x);
+      out.push(
+        drop ? dropBar({ x: left, y: box.y + drop.at - 1.5, w: layout.w, h: 3 }, ctx) : '',
+        inFlight(drawBand(band, offset.x)),
+      );
+    }
+  }
+  out.push(...cardPreview(layout, box, ctx));
   return out.join('');
 }
 
-/** the story in flight and the slot it drops into, for a drag in progress in an editor */
-function dragPreview(layout: StoryMapGeometry, box: Box, ctx: PanelCtx): string[] {
+/** the story or idea in flight and the slot it drops into, for a drag in progress in an editor */
+function cardPreview(layout: StoryMapGeometry, box: Box, ctx: PanelCtx): string[] {
   const out: string[] = [];
-  for (const [story, from] of layout.placed) {
-    const offset = ctx.offsets[story.id];
+  for (const [card, from] of layout.placed) {
+    const offset = ctx.offsets[card.id];
     if (!offset) {
       continue;
     }
-    const drop = storyDrop(layout, story, offset);
+    const drop = cardDrop(layout, card, offset);
     const { cpad } = layout.style;
     const slot = drop && { x: box.x + layout.xAt(drop.column) + cpad, y: box.y + drop.y, w: layout.colW - cpad * 2 };
-    const drawn = { ...story, tone: story.tone ?? layout.bandOf.get(story)?.tone };
+    const drawn = { ...card, tone: card.tone ?? layout.bandOf.get(card)?.row?.tone };
     out.push(cardInFlight(drawn, { ...from, x: box.x + from.x, y: box.y + from.y }, offset, slot, layout.style, ctx));
   }
   return out;
@@ -493,36 +687,81 @@ function storyMapHandles(map: StoryMap, box: Box, ctx: PanelCtx): PanelHandle[] 
     return [];
   }
   const layout = geometry(map, ctx);
-  return allStories(map).flatMap((story): PanelHandle[] => {
-    const at = layout.placed.get(story);
-    if (!at) {
-      return [];
-    }
-    return [
-      {
-        part: story.id,
-        x: box.x + at.x + at.w / 2,
-        y: box.y + at.y + at.h / 2,
-        title: `move ${story.text}`,
-        areas: [{ ...at, x: box.x + at.x, y: box.y + at.y }],
-        editPosition(body, offset) {
-          const drop = storyDrop(layout, story, offset);
-          return drop && moveStory(body, layout, story, drop);
-        },
-      },
-    ];
+  /** a handle that drags `area`, the part drawn there, from anywhere in it */
+  const handle = (
+    part: string,
+    title: string,
+    area: Box,
+    axis: PanelHandle['axis'],
+    editPosition: PanelHandle['editPosition'],
+  ): PanelHandle => ({
+    part,
+    title,
+    axis,
+    x: box.x + area.x + area.w / 2,
+    y: box.y + area.y + area.h / 2,
+    areas: [{ ...area, x: box.x + area.x, y: box.y + area.y }],
+    editPosition,
   });
+  const out: PanelHandle[] = [];
+  for (const [card, at] of layout.placed) {
+    out.push(
+      handle(card.id, `move ${card.text}`, at, 'xy', (body, offset) => {
+        const drop = cardDrop(layout, card, offset);
+        return drop && moveCard(body, map, layout, card, drop);
+      }),
+    );
+  }
+  for (const band of layout.bands) {
+    const row = band.row;
+    if (row) {
+      const area = { x: 0, y: band.y, w: layout.labelW, h: band.h };
+      out.push(
+        handle(row.id, `move ${row.kind} ${row.text}`, area, 'y', (body, offset) => {
+          const drop = rowDrop(layout, band, offset.x);
+          const others = map.rows.filter((other) => other !== row);
+          return drop && reorder(body, row, others, drop.k);
+        }),
+      );
+    }
+  }
+  for (const span of layout.spans) {
+    const area = { x: layout.xAt(span.column), y: layout.activityY, w: layout.spanW(span.count), h: layout.headH };
+    out.push(
+      handle(span.activity.id, `move ${span.activity.text}`, area, 'x', (body, offset) => {
+        const drop = activityDrop(layout, span, offset.x);
+        const others = map.activities.filter((other) => other !== span.activity);
+        return drop && reorder(body, span.activity, others, drop.k);
+      }),
+    );
+  }
+  layout.columns.forEach((step, column) => {
+    if (step) {
+      const area = { x: layout.xAt(column), y: layout.stepY, w: layout.colW, h: layout.headH };
+      out.push(
+        handle(step.id, `move ${step.text}`, area, 'x', (body, offset) => {
+          const drop = stepDrop(layout, step, offset.x);
+          return drop && moveStep(body, step, drop);
+        }),
+      );
+    }
+  });
+  return out;
 }
 
 function storyMapParts(map: StoryMap): PanelPart[] {
-  const releases = ['', ...map.releases.map((release) => release.text)];
+  const names = (kind: RowKind) => ['', ...map.rows.filter((row) => row.kind === kind).map((row) => row.text)];
+  const rowFields: PanelPart['fields'] = { release: names('release') };
+  if (map.rows.some((row) => row.kind === 'lane')) {
+    rowFields.lane = names('lane');
+  }
   const heading = (part: Heading, kind: string, siblings: Heading[], depth = 0, adds?: string): PanelPart => ({
     id: part.id,
     label: part.text,
     kind,
     depth,
     tone: part.tone,
-    fields: { text: 'text' as const },
+    fields: { text: 'text' },
     values: { text: part.text },
     actions: [...moveActions(siblings.indexOf(part), siblings.length), 'remove', ...(adds ? ['add' as const] : [])],
     adds,
@@ -539,21 +778,21 @@ function storyMapParts(map: StoryMap): PanelPart[] {
     kind,
     depth,
     tone: entry.tone,
-    fields: { text: 'text' as const, ...extra, ...cardFields },
+    fields: { text: 'text', ...extra, ...cardFields },
     values: { ...entry.props, text: entry.text },
-    actions: [...moveActions(siblings.indexOf(entry), siblings.length), 'remove' as const],
+    actions: [...moveActions(siblings.indexOf(entry), siblings.length), 'remove'],
   });
   return [
-    ...map.releases.map((release) => ({
-      ...heading(release, 'release', map.releases),
-      fields: { text: 'text', note: 'text' } as PanelPart['fields'],
-      values: { text: release.text, note: release.notes.join(' ') },
+    ...map.rows.map((row): PanelPart => ({
+      ...heading(row, row.kind, map.rows),
+      fields: { text: 'text', note: 'text' },
+      values: { text: row.text, note: row.notes.join(' ') },
     })),
     ...map.activities.flatMap((activity) => [
       heading(activity, 'activity', map.activities, 0, 'step'),
       ...activity.steps.flatMap((step) => [
         heading(step, 'step', activity.steps, 1, 'story'),
-        ...step.stories.map((story) => card(story, 'story', step.stories, 2, { release: releases })),
+        ...step.stories.map((story) => card(story, 'story', step.stories, 2, rowFields)),
       ]),
     ]),
     ...map.ideas.map((idea) => card(idea, 'idea', map.ideas, 0)),
@@ -563,7 +802,7 @@ function storyMapParts(map: StoryMap): PanelPart[] {
 function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange | null {
   const steps = map.activities.flatMap((activity) => activity.steps);
   const groups: (Heading | Card)[][] = [
-    map.releases,
+    map.rows,
     map.activities,
     map.ideas,
     ...map.activities.map((activity) => activity.steps),
@@ -573,11 +812,11 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   const index = siblings?.findIndex((sibling) => sibling.id === edit.id) ?? -1;
   const part = siblings?.[index];
   const out = [...body];
-  /** the part starting at `start` once `lines` is parsed again (ids follow position) */
+  // ids follow position, so the edited part is found again by its start line
   const done = (start: number, lines = out) => {
     const next = parseStoryMap(lines, () => {});
     const all = [
-      ...next.releases,
+      ...next.rows,
       ...next.activities,
       ...next.ideas,
       ...next.activities.flatMap((activity) => activity.steps),
@@ -601,19 +840,20 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
   if (!part || !siblings) {
     return null;
   }
-  const release = map.releases.find((candidate) => candidate.id === part.id);
-  const updateRelease = (name: string | null) => {
+  const row = map.rows.find((candidate) => candidate.id === part.id);
+  /** points the row's stories at its new name, or sends them to Backlog */
+  const updateRow = (name: string | null) => {
     for (const story of allStories(map)) {
-      if (story.props.release === release?.text) {
-        out[story.start] = setBoardProp(body[story.start], 'release', name);
+      if (row && story.props[row.kind] === row.text) {
+        out[story.start] = setBoardProp(body[story.start], row.kind, name);
       }
     }
   };
 
   switch (edit.op) {
     case 'remove':
-      if (release) {
-        updateRelease(null);
+      if (row) {
+        updateRow(null);
       }
       out.splice(part.start, part.end - part.start);
       return { body: out };
@@ -633,38 +873,42 @@ function editStoryMap(body: string[], edit: PartEdit, map: StoryMap): PartChange
       if (value && /[\r\n]/.test(value)) {
         return null;
       }
-      if (release && key === 'note') {
+      if (row && key === 'note') {
         // the notes become one line, or none
-        const pad = childIndent(body, release);
-        out.splice(release.start + 1, release.end - release.start - 1, ...(text ? [pad + text] : []));
-        return { body: out, id: release.id };
+        const pad = childIndent(body, row);
+        out.splice(row.start + 1, row.end - row.start - 1, ...(text ? [pad + text] : []));
+        return { body: out, id: row.id };
       }
-      if (
-        key === 'text' &&
-        (!text || (release && map.releases.some((other) => other !== release && other.text === text)))
-      ) {
+      if (key === 'text' && (!text || (row && map.rows.some((other) => other !== row && other.text === text)))) {
         return null;
       }
-      if (key === 'release' && value && !map.releases.some((candidate) => candidate.text === value)) {
-        return null;
+      let line: string;
+      if (key === 'text') {
+        const prefix = row
+          ? `${row.kind} `
+          : siblings === map.activities
+            ? 'activity '
+            : siblings === map.ideas
+              ? 'idea '
+              : '';
+        line = rewriteBoardLine(body[part.start], () => prefix + text);
+      } else if (isRowKind(key) && value) {
+        // a story sits in one row: setting its release or lane clears the other
+        const target = map.rows.find((candidate) => candidate.kind === key && candidate.text === value);
+        if (!target) {
+          return null;
+        }
+        line = withRow(body[part.start], target);
+      } else {
+        line = setBoardProp(body[part.start], key, value);
       }
-      const prefix = release
-        ? 'release '
-        : siblings === map.activities
-          ? 'activity '
-          : siblings === map.ideas
-            ? 'idea '
-            : '';
-      out[part.start] =
-        key === 'text'
-          ? rewriteBoardLine(body[part.start], () => prefix + text)
-          : setBoardProp(body[part.start], key, value);
+      out[part.start] = line;
       const next = done(part.start);
       if (!next || (key === 'text' && next.text !== text)) {
         return null;
       }
-      if (release && key === 'text' && text !== release.text) {
-        updateRelease(next.text);
+      if (row && key === 'text' && text !== row.text) {
+        updateRow(next.text);
       }
       return { body: out, id: next.id };
     }
@@ -675,10 +919,11 @@ export const storymapKind: PanelKind<StoryMap> = {
   name: 'storymap',
   keywords: STATEMENTS,
   syntax:
-    'storymap id "Title" {\n  persona: Shopper\n  release MVP\n    The essential flow\n  activity Shop\n    Browse\n      Find a product [release: MVP]\n  idea Voice search\n}',
+    'storymap id "Title" {\n  persona: Shopper\n  release MVP\n    The essential flow\n  lane Tech debt\n  activity Shop\n    Browse\n      Find a product [release: MVP]\n      Cache the catalog [lane: Tech debt]\n  idea Voice search\n}',
   guide:
-    'declare release rows with `release Name`, with an indented line under it to describe it. Under each `activity Name`, indent steps, then indent stories under each step. Set `[release: Name]` on a story to place it in that release, or omit it for Backlog. `idea Name` lines fill a row of future opportunities.',
-  layoutParts: 'each story (`k<n>`) is a handle: dropped in another step or release row it moves there',
+    'declare rows with `release Name` (a slice to ship) or `lane Name` (any other grouping), with an indented line under one to describe it. Under each `activity Name`, indent steps, then indent stories under each step. Set `[release: Name]` or `[lane: Name]` on a story to place it in that row, or omit both for Backlog. `idea Name` lines fill a row of future opportunities.',
+  layoutParts:
+    'each story (`k<n>`) and idea (`i<n>`) is a handle: dropped in another step or row it moves there, and a story dropped on the ideas row becomes an idea. Rows (`r<n>`) drag up and down, activities (`a<n>`) and steps (`s<n>`) sideways',
   options: {
     cards: ['full', 'compact'],
     persona: 'text',
@@ -693,7 +938,7 @@ export const storymapKind: PanelKind<StoryMap> = {
     goal: 'what that user wants to achieve, printed atop it',
     journey: 'the user journey arrow above the activities',
     labels: 'the Activities and Steps labels beside the backbone',
-    counts: 'the number of stories in each release row',
+    counts: 'the number of stories in each row',
   },
   parse: (body, _props, warn) => parseStoryMap(body, warn),
   measure: (map, ctx) => (map.activities.length ? geometry(map, ctx) : { w: 0, h: 0 }),

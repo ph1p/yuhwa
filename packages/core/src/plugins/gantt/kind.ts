@@ -215,42 +215,42 @@ function editGantt(body: string[], edit: PartEdit, gantt: Gantt): PartChange | n
     return { body: next, id };
   }
   if (sectionIndex >= 0) {
-    const i = gantt.sectionLines[sectionIndex];
+    const lineIndex = gantt.sectionLines[sectionIndex];
     if (edit.op === 'remove') {
-      next.splice(i, 1);
+      next.splice(lineIndex, 1);
       return { body: next };
     }
     if (edit.op !== 'set') {
       return null;
     }
-    const out = withSection(body[i], edit.key, edit.value?.trim() || null);
-    if (out === null || out === body[i]) {
+    const out = withSection(body[lineIndex], edit.key, edit.value?.trim() || null);
+    if (out === null || out === body[lineIndex]) {
       return null;
     }
-    next[i] = out;
+    next[lineIndex] = out;
     return { body: next, id: edit.id };
   }
   if (!task) {
     return null;
   }
-  const i = task.line;
-  const line = body[i];
+  const lineIndex = task.line;
+  const line = body[lineIndex];
   if (edit.op === 'remove') {
-    next.splice(i, 1);
+    next.splice(lineIndex, 1);
     return { body: next };
   }
   if (edit.op !== 'set') {
     // the nearest task or section line: blank lines, comments and links stay put
     const stops = [...gantt.tasks.map((entry) => entry.line), ...gantt.sectionLines];
-    const j =
+    const target =
       edit.op === 'up'
-        ? Math.max(-1, ...stops.filter((stop) => stop < i))
-        : Math.min(Infinity, ...stops.filter((stop) => stop > i));
-    if (j < 0 || j === Infinity) {
+        ? Math.max(-1, ...stops.filter((stop) => stop < lineIndex))
+        : Math.min(Infinity, ...stops.filter((stop) => stop > lineIndex));
+    if (target < 0 || target === Infinity) {
       return null;
     }
-    next.splice(i, 1);
-    next.splice(j, 0, line);
+    next.splice(lineIndex, 1);
+    next.splice(target, 0, line);
     return { body: next, id: task.id };
   }
   const value = edit.value?.trim() || null;
@@ -291,6 +291,6 @@ function editGantt(body: string[], edit: PartEdit, gantt: Gantt): PartChange | n
   if (out === null || out === line) {
     return null;
   }
-  next[i] = out;
+  next[lineIndex] = out;
   return { body: next, id: task.id };
 }

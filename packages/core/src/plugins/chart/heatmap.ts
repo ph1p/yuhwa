@@ -102,15 +102,15 @@ export function renderHeatmap(
   const share = (value: number) => Math.min(1, Math.max(0, (value - geometry.lo) / (geometry.hi - geometry.lo)));
   const x0 = box.x + geometry.left;
   const y0 = box.y + geometry.head;
-  chart.axes.forEach((axis, j) =>
-    out.push(label(x0 + (j + 0.5) * cellW, box.y + fs * 0.7, axis, 'middle', theme.node.sub, 600, fs * 0.9)),
+  chart.axes.forEach((axis, column) =>
+    out.push(label(x0 + (column + 0.5) * cellW, box.y + fs * 0.7, axis, 'middle', theme.node.sub, 600, fs * 0.9)),
   );
-  chart.items.forEach((row, i) => {
-    const y = y0 + i * cellH;
+  chart.items.forEach((row, rowIndex) => {
+    const y = y0 + rowIndex * cellH;
     const color = row.tone ? inkColor(row.tone, theme, theme.accent) : theme.accent;
     out.push(label(x0 - 12, y + cellH / 2, row.label, 'end', theme.node.text));
-    row.values.forEach((value, j) => {
-      const x = x0 + j * cellW;
+    row.values.forEach((value, column) => {
+      const x = x0 + column * cellW;
       const fraction = share(value);
       const opacity = FLOOR + (1 - FLOOR) * fraction;
       out.push(shaded(x + 1, y + 1, cellW - 2, cellH - 2, 3, theme.group.fill, color, opacity));
@@ -136,10 +136,10 @@ export function renderHeatmap(
       fs * 0.8,
     ),
   );
-  for (let k = 0; k < STEPS; k++) {
-    const opacity = FLOOR + ((1 - FLOOR) * k) / (STEPS - 1);
+  for (let step = 0; step < STEPS; step++) {
+    const opacity = FLOOR + ((1 - FLOOR) * step) / (STEPS - 1);
     out.push(
-      shaded(stripX + k * stepW, stripY - fs * 0.4, stepW, fs * 0.8, 0, theme.group.fill, theme.accent, opacity),
+      shaded(stripX + step * stepW, stripY - fs * 0.4, stepW, fs * 0.8, 0, theme.group.fill, theme.accent, opacity),
     );
   }
   out.push(

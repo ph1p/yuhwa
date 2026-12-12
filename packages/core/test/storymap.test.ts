@@ -141,7 +141,7 @@ test('storymap editor edits release notes and ideas', () => {
   }
 });
 
-/** the source after story `part` of the first panel is dragged by `dx`/`dy` in an editor */
+/** the source after part `part` of the first panel is dragged by `dx`/`dy` in an editor (a one-axis drag by `dx`) */
 function dragStory(source: string, part: string, dx: number, dy: number) {
   const { diagram, layout } = render(source);
   const panel = layout.panels[0];
@@ -173,4 +173,116 @@ test('storymap: a dragged story moves into the step and release it is dropped on
   assert.match(dragStory(RICH, 'k5', 0, pay.y - gift.y - pay.h / 2), /Gift wrap \[release: MVP\]\n {6}Pay by card/);
   // a nudge changes nothing and writes no layout block
   assert.equal(dragStory(RICH, 'k1', 0, 2), RICH);
+});
+
+test('storymap: rows, activities and steps drag into a new order', () => {
+  const panel = render(RICH).layout.panels[0];
+  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  // the Later row dragged above MVP: its line block moves first
+  const mvp = area('r1');
+  const later = area('r2');
+  assert.match(
+    dragStory(RICH, 'r2', mvp.y - later.y - 4, 0),
+    /release Later \[green\]\n {2}release MVP \[yellow\]\n {4}The essential flow/,
+  );
+  // the Buy activity dragged before Find
+  const find = area('a1');
+  const buy = area('a2');
+  assert.match(dragStory(RICH, 'a2', find.x - buy.x - 4, 0), /activity Buy\n[^]*activity Find/);
+  // the Search step dragged before Browse, and into Buy after Checkout
+  const browse = area('s1');
+  const search = area('s2');
+  const checkout = area('s3');
+  assert.match(dragStory(RICH, 's2', browse.x - search.x - 4, 0), /activity Find\n {4}Search\n[^]*\n {4}Browse\n/);
+  assert.match(
+    dragStory(RICH, 's2', checkout.x - search.x + checkout.w / 2 + 4, 0),
+    /Gift wrap\n {4}Search\n {6}Search by name \[release: MVP\]\n {2}idea Voice search/,
+  );
+  // a nudge changes nothing
+  assert.equal(dragStory(RICH, 'r1', 2, 0), RICH);
+  assert.equal(dragStory(RICH, 's1', 2, 0), RICH);
+});
+
+test('storymap: an idea dropped in a cell becomes a story, a story dropped on the ideas row an idea', () => {
+  const panel = render(RICH).layout.panels[0];
+  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const idea = area('i1');
+  const pay = area('k4');
+  const toStory = dragStory(RICH, 'i1', pay.x - idea.x, pay.y - idea.y + pay.h);
+  assert.match(toStory, /Pay by card \[release: MVP\]\n {6}Voice search \[release: MVP\]\n/);
+  assert.doesNotMatch(toStory, /idea Voice search/);
+  const gift = area('k5');
+  const toIdea = dragStory(RICH, 'k5', idea.x - gift.x, idea.y - gift.y);
+  // dropped on Voice search, it goes before it, where the preview shows it
+  assert.match(toIdea, /Pay by card \[release: MVP\]\n {2}idea Gift wrap\n {2}idea Voice search\n/);
+  for (const source of [toStory, toIdea]) {
+    assert.deepEqual(parse(source).diagnostics, []);
+  }
+});
+
+const LANES = `storymap shop {
+  release MVP
+  lane Tech debt [red]
+    Keep it fast
+  activity Find
+    Browse
+      Browse categories [release: MVP]
+      Cache the catalog [lane: Tech debt]
+      Prefetch images [lane: Nope]
+}
+`;
+
+test('storymap: lane rows hold stories that name them and edit like releases', () => {
+  const { svg, diagnostics } = render(LANES);
+  assert.deepEqual(
+    diagnostics.map((diagnostic) => diagnostic.message),
+    ['storymap: unknown lane “Nope”'],
+  );
+  for (const text of ['Tech debt', 'Keep it fast', 'Cache the catalog', 'Backlog']) {
+    assert.ok(svg.includes(`>${text}<`), `missing ${text}`);
+  }
+  assert.doesNotMatch(svg, /lane: Tech debt/);
+  // a story set into a lane loses its release, and the reverse
+  const laned = editPart(LANES, 'shop', { op: 'set', id: 'k1', key: 'lane', value: 'Tech debt' });
+  assert.match(laned.source, /Browse categories \[lane: Tech debt\]/);
+  const released = editPart(LANES, 'shop', { op: 'set', id: 'k2', key: 'release', value: 'MVP' });
+  assert.match(released.source, /Cache the catalog \[release: MVP\]/);
+  // renaming the lane follows its stories, an unknown lane is refused
+  const renamed = editPart(LANES, 'shop', { op: 'set', id: 'r2', key: 'text', value: 'Platform' });
+  assert.match(renamed.source, /lane Platform \[red\][^]*Cache the catalog \[lane: Platform\]/);
+  assert.equal(editPart(LANES, 'shop', { op: 'set', id: 'k1', key: 'lane', value: 'Nope' }).source, LANES);
+  // clearing the release a lane story doesn't have keeps its lane
+  const kept = editPart(LANES, 'shop', { op: 'set', id: 'k2', key: 'release', value: '' });
+  assert.match(kept.source, /Cache the catalog \[lane: Tech debt\]/);
+  // a story dragged into the lane row takes the lane in place of its release
+  const panel = render(LANES).layout.panels[0];
+  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const browse = area('k1');
+  const cache = area('k2');
+  assert.match(
+    dragStory(LANES, 'k1', 0, cache.y - browse.y + cache.h),
+    /Cache the catalog \[lane: Tech debt\]\n {6}Browse categories \[lane: Tech debt\]/,
+  );
+  // a release and a lane can't share a name
+  assert.match(
+    parse(LANES.replace('lane Tech debt', 'lane MVP'))
+      .diagnostics.map((diagnostic) => diagnostic.message)
+      .join(),
+    /duplicate lane “MVP”/,
+  );
+  assert.match(
+    parse(LANES.replace('[release: MVP]', '[release: MVP, lane: Tech debt]'))
+      .diagnostics.map((diagnostic) => diagnostic.message)
+      .join(),
+    /give it a release or a lane, not both/,
+  );
+});
+
+test('storymap: a moved story whose name starts with "idea" keeps it', () => {
+  const source = RICH.replace('Browse categories', 'idea board');
+  const panel = render(source).layout.panels[0];
+  const area = (part: string) => panel.handles.find((handle) => handle.part === part)!.areas![0];
+  const card = area('k1');
+  const search = area('k3');
+  assert.match(dragStory(source, 'k1', search.x - card.x, 0), /Search\n {6}idea board \[release: MVP\]/);
 });

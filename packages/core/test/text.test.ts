@@ -120,3 +120,10 @@ test('startMeasure reserves fallback-font room only for the approximation', () =
   const size = getTheme('default').fontSize * 1.3;
   assert.ok(width >= 48 + segsW(parseInline(title), size, false, approxMeasure, 650) * FALLBACK_SLACK);
 });
+
+test('a weighted chip span writes one font-weight', () => {
+  const svg = render('a "{chip, bold | x} y"').svg;
+  const chip = svg.match(/<tspan[^>]*>x<\/tspan>/)![0];
+  assert.equal(chip.match(/font-weight=/g)?.length, 1);
+  assert.match(chip, /font-weight="700"/);
+});

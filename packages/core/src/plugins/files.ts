@@ -115,8 +115,8 @@ export const filesKind: PanelKind<TreeEntry[]> = {
   render: renderFiles,
   parts(roots) {
     const all = walk(roots);
-    return entryParts(all).map((id, i) => {
-      const entry = all[i];
+    return entryParts(all).map((id, index) => {
+      const entry = all[index];
       const props = entry.own.props;
       const folder = isFolder(entry);
       return {

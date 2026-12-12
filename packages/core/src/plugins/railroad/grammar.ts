@@ -37,11 +37,11 @@ export interface Rule {
   line: number;
 }
 
-type TokKind = 'id' | 'str' | 'term' | 'special' | 'op' | 'num' | 'rep';
+type TokenKind = 'id' | 'str' | 'term' | 'special' | 'op' | 'num' | 'rep';
 
-interface Tok {
-  kind: TokKind;
-  v: string;
+interface Token {
+  kind: TokenKind;
+  value: string;
   line: number;
   /** a repetition prefix (ABNF `2*4`): its bounds */
   min?: number;
@@ -52,16 +52,16 @@ const DEF_OPS = new Set(['=', '::=', ':=', '<-', '=/', '←']);
 const ID = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 
 /** splits the body into tokens; `lines` keeps each token's body line */
-export function tokenize(body: string[], notation: Notation, warn: (i: number, msg: string) => void): Tok[] {
-  const toks: Tok[] = [];
+function tokenize(body: string[], notation: Notation, warn: (i: number, msg: string) => void): Token[] {
+  const toks: Token[] = [];
   let inComment: string | null = null;
   const prevOp = () => {
     const last = toks[toks.length - 1];
-    return !last || (last.kind === 'op' && /^(=|::=|:=|\||,|\(|\[|\{|-|=\/)$/.test(last.v));
+    return !last || (last.kind === 'op' && /^(=|::=|:=|\||,|\(|\[|\{|-|=\/)$/.test(last.value));
   };
   body.forEach((src, line) => {
     let i = 0;
-    const push = (kind: TokKind, value: string, extra?: Partial<Tok>) => toks.push({ kind, v: value, line, ...extra });
+    const push = (kind: TokenKind, value: string, extra?: Partial<Token>) => toks.push({ kind, value, line, ...extra });
     while (i < src.length) {
       if (inComment) {
         const end = src.indexOf(inComment, i);
@@ -211,10 +211,11 @@ function repeat(item: Expr, min: number, max: number): Expr {
   return min === 0 ? { k: 'opt', item: loop } : loop;
 }
 
-export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, msg: string) => void): Rule[] {
+function parseRules(toks: Token[], notation: Notation, warn: (i: number, msg: string) => void): Rule[] {
   let pos = 0;
-  const peek = (offset = 0): Tok | undefined => toks[pos + offset];
-  const isOp = (token: Tok | undefined, ...ops: string[]) => !!token && token.kind === 'op' && ops.includes(token.v);
+  const peek = (offset = 0): Token | undefined => toks[pos + offset];
+  const isOp = (token: Token | undefined, ...ops: string[]) =>
+    !!token && token.kind === 'op' && ops.includes(token.value);
   const ruleStart = (offset = 0) => peek(offset)?.kind === 'id' && isOp(peek(offset + 1), ...DEF_OPS);
   const ends = () => !peek() || isOp(peek(), ';') || (notation === 'ebnf' && isOp(peek(), '.')) || ruleStart();
   const line = () => peek()?.line ?? toks[toks.length - 1]?.line ?? 0;
@@ -251,7 +252,7 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
         items.push(item);
       }
       if (pos === before) {
-        warn(line(), `railroad: unexpected "${peek()!.v}"`);
+        warn(line(), `railroad: unexpected "${peek()!.value}"`);
         pos++;
       }
     }
@@ -280,7 +281,9 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
     if (notation === 'peg' && isOp(token, '&', '!')) {
       pos++;
       const operand = factor();
-      return operand ? { k: 'group', item: operand, label: token.v === '&' ? 'followed by' : 'not followed by' } : null;
+      return operand
+        ? { k: 'group', item: operand, label: token.value === '&' ? 'followed by' : 'not followed by' }
+        : null;
     }
     if (token.kind === 'rep') {
       pos++;
@@ -290,7 +293,7 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
     if (token.kind === 'num' && isOp(peek(1), '*')) {
       pos += 2;
       const operand = factor();
-      const count = Number(token.v);
+      const count = Number(token.value);
       return operand ? repeat(operand, count, count) : null;
     }
     let operand = primary();
@@ -321,25 +324,25 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
     switch (token.kind) {
       case 'id':
         pos++;
-        return { k: 'nt', text: token.v };
+        return { k: 'nt', text: token.value };
       case 'str':
         pos++;
-        return { k: 'term', text: token.v };
+        return { k: 'term', text: token.value };
       case 'term':
         pos++;
-        return { k: 'term', text: token.v };
+        return { k: 'term', text: token.value };
       case 'special':
         pos++;
-        return { k: 'special', text: token.v };
+        return { k: 'special', text: token.value };
       case 'num':
         pos++;
-        return { k: 'term', text: token.v };
+        return { k: 'term', text: token.value };
     }
     if (notation === 'peg' && isOp(token, '.')) {
       pos++;
       return { k: 'special', text: 'any character' };
     }
-    const close = { '(': ')', '[': ']', '{': '}' }[token.v];
+    const close = { '(': ')', '[': ']', '{': '}' }[token.value];
     if (token.kind !== 'op' || !close) {
       return null;
     }
@@ -350,10 +353,10 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
     } else {
       warn(line(), `railroad: missing "${close}"`);
     }
-    if (token.v === '[') {
+    if (token.value === '[') {
       return { k: 'opt', item: inner };
     }
-    if (token.v === '{') {
+    if (token.value === '{') {
       // ISO's `{ a }-` is one or more
       if (isOp(peek(), '-') && notation === 'ebnf' && (ends() || !peek(1) || peek(1)!.kind === 'op')) {
         pos++;
@@ -370,7 +373,7 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
     if (!ruleStart()) {
       const token = peek()!;
       if (!isOp(token, ';', '.')) {
-        warn(token.line, `railroad: expected a rule like \`name = …;\`, found "${token.v}"`);
+        warn(token.line, `railroad: expected a rule like \`name = …;\`, found "${token.value}"`);
       }
       // skip to the next rule
       pos++;
@@ -380,27 +383,27 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
       continue;
     }
     const name = peek()!;
-    const op = peek(1)!.v;
+    const op = peek(1)!.value;
     pos += 2;
     const expr = choice();
     if (peek() && !ends()) {
-      warn(line(), `railroad: unexpected "${peek()!.v}"`);
+      warn(line(), `railroad: unexpected "${peek()!.value}"`);
     }
     if (isOp(peek(), ';', '.')) {
       pos++;
     }
-    const prev = byName.get(name.v);
+    const prev = byName.get(name.value);
     if (op === '=/' && prev) {
       // ABNF incremental alternatives
       const items = prev.expr.k === 'choice' ? prev.expr.items : [prev.expr];
       prev.expr = { k: 'choice', items: [...items, expr] };
       continue;
     }
-    const rule: Rule = { name: name.v, expr, line: name.line };
+    const rule: Rule = { name: name.value, expr, line: name.line };
     if (prev) {
-      warn(name.line, `railroad: rule "${name.v}" is defined twice`);
+      warn(name.line, `railroad: rule "${name.value}" is defined twice`);
     }
-    byName.set(name.v, rule);
+    byName.set(name.value, rule);
     rules.push(rule);
   }
   for (const rule of rules) {
@@ -410,7 +413,7 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
 }
 
 /** flattens nested sequences and choices and folds empty parts */
-export function simplify(expr: Expr): Expr {
+function simplify(expr: Expr): Expr {
   switch (expr.k) {
     case 'seq': {
       const items = expr.items

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, render, fromJSON, fromMermaid, toSource, use } from '../src/index.ts';
+import { parse, render, fromJSON, fromMermaid, fromSql, toSource, use } from '../src/index.ts';
 
 test('mermaid flowchart converts to yuhwa', () => {
   const { source, warnings: w } = fromMermaid(`flowchart LR
@@ -353,4 +353,91 @@ test('mermaid: a keyword with or without -beta picks the same converter', async 
     assert.equal(fromMermaid(a).source, fromMermaid(b).source);
   }
   assert.match(fromMermaid('railroad-peg-beta\nr <- "a" / "b"\n').source, /notation: peg/);
+});
+
+test('flowchart: names that sanitize alike stay separate nodes', () => {
+  const { source } = fromMermaid('flowchart LR\n  a.b --> a_b');
+  const diagram = parse(source);
+  assert.equal(diagram.nodes.size, 2, source);
+  assert.equal(diagram.edges.length, 1, source);
+  assert.ok(
+    diagram.edges.every((edge) => edge.from !== edge.to),
+    source,
+  );
+});
+
+test('converted titles keep " //" and quotes instead of reading them as a comment', () => {
+  const title = 'Ops // nightly {x} "q"';
+  const front = `---\ntitle: '${title}'\n---\n`;
+  const sources = [
+    fromMermaid(`${front}flowchart LR\n  a --> b`).source,
+    fromMermaid(`${front}stateDiagram-v2\n  a --> b`).source,
+    fromMermaid(`${front}classDiagram\n  class A`).source,
+    fromMermaid(`${front}swimlane-beta\n  subgraph A\n    x\n  end`).source,
+    fromSql('CREATE TABLE t (id int);', { title }).source,
+    fromJSON({ title, nodes: [{ id: 'a' }] }).source,
+  ];
+  for (const source of sources) {
+    assert.equal(parse(source).settings.title, title, source);
+  }
+  assert.equal(
+    parse(fromMermaid('flowchart LR\n  title Ops // nightly\n  a --> b').source).settings.title,
+    'Ops // nightly',
+  );
+});
+
+test('json reports group cycles, duplicate groups, object settings and empty edge ends', () => {
+  const cycle = fromJSON({
+    groups: [
+      { id: 'a', parent: 'b' },
+      { id: 'b', parent: 'a' },
+      { id: 'c', parent: 'c' },
+    ],
+  });
+  assert.ok(cycle.errors.some((error) => error.includes('"a" is nested in itself')));
+  assert.ok(cycle.errors.some((error) => error.includes('"c" is nested in itself')));
+  const orphan = fromJSON({
+    groups: [
+      { id: 'a', parent: 'gone' },
+      { id: 'b', parent: 'a' },
+    ],
+  });
+  assert.deepEqual(orphan.errors, ['group "a" has unknown parent "gone"']);
+  const twice = fromJSON({
+    groups: [
+      { id: 'g', label: 'One' },
+      { id: 'g', label: 'Two' },
+    ],
+    nodes: [{ id: 'n', group: 'g' }],
+  });
+  assert.equal(twice.source.match(/\bn\b/g)?.length, 1, twice.source);
+  assert.ok(twice.errors.some((error) => error.includes('"g" is declared twice')));
+  const setting = fromJSON({ settings: { layout: { a: 1 } as never } });
+  assert.doesNotMatch(setting.source, /object Object/);
+  assert.ok(setting.errors.some((error) => error.includes('setting "layout"')));
+  assert.ok(
+    fromJSON({ edges: [{ from: [], to: 'b' }] }).errors.some((error) => error.includes('needs "from" and "to"')),
+  );
+});
+
+test('mermaid gantt: a task named Title… is a title, and the tasks after it still convert', () => {
+  const result = fromMermaid('gantt\n  Title page :t1, 2024-01-01, 1d\n  Body :t2, after t1, 2d\n');
+  assert.deepEqual(result.warnings, []);
+  assert.match(result.source, /t2 "Body": 2d after t1/);
+});
+
+test('mermaid quadrant: stroke-color does not become the point color', () => {
+  const result = fromMermaid(
+    'quadrantChart\n  Point B: [0.3, 0.6] color: #ff3300, stroke-color: #10f0f0\n  Point C: [0.5, 0.5] stroke-color: #10f0f0',
+  );
+  assert.match(result.source, /Point B \[#ff3300\] at 0.3 0.6/);
+  assert.match(result.source, /Point C at 0.5 0.5/);
+  assert.ok(result.warnings.some((warning) => warning.message.includes('stroke')));
+});
+
+test('class and state: names that sanitize alike stay separate', () => {
+  const classes = parse(fromMermaid('classDiagram\n  class `a.b`\n  class `a_b`\n  `a.b` --> `a_b`').source);
+  assert.equal(classes.nodes.size, 2);
+  const states = parse(fromMermaid('stateDiagram-v2\n  "a.b" --> "a_b"').source);
+  assert.equal(states.nodes.size, 2);
 });

@@ -228,3 +228,17 @@ test('kanban: a dragged card moves to the column and place it is dropped on', ()
     src,
   );
 });
+
+test('kanban: a dragged card keeps its own trailing comment', () => {
+  const src = 'kanban sprint {\n  Todo\n    Write docs  // urgent\n    Fix login\n  Done // shipped\n}\n';
+  const { diagram, layout } = render(src);
+  const handles = layout.panels[0].handles;
+  const areaOf = (part: string) => handles.find((handle) => handle.part === part)!.areas![0];
+  const [first, second] = [areaOf('k1'), areaOf('k2')];
+  const handle = handles.find((candidate) => candidate.part === 'k1')!;
+  diagram.layout.panels = { sprint: { parts: { k1: { x: 0, y: second.y + second.h - first.y + 4 } } } };
+  assert.equal(
+    writePanelDrag(src, diagram, 'sprint', handle),
+    'kanban sprint {\n  Todo\n    Fix login\n    Write docs  // urgent\n  Done // shipped\n}\n',
+  );
+});

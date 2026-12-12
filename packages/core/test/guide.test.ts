@@ -35,3 +35,8 @@ test('every built-in panel describes its body and its layout parts', () => {
     }
   }
 });
+
+test('the AI guide names the card header props as they are written now', () => {
+  const header = GUIDE.match(/`font-size`\/`font-weight`\/`([\w-]+)` style the header/);
+  assert.ok(header && NODE_PROPS.includes(header[1]), `unknown header prop "${header?.[1]}"`);
+});

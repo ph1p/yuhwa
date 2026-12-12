@@ -37,14 +37,17 @@ function graphvizAttr(tokens: Tok[]): string | undefined {
   }
   // `label="x"` lexes as the word `label` and the word `="x"`
   const at = tokens.findIndex(
-    (token, i) =>
-      i > 0 && token.kind === 'ident' && tokens[i + 1]?.start === token.end && /^=[^=]/.test(tokens[i + 1].value),
+    (token, index) =>
+      index > 0 &&
+      token.kind === 'ident' &&
+      tokens[index + 1]?.start === token.end &&
+      /^=[^=]/.test(tokens[index + 1].value),
   );
   if (at < 0) {
     return undefined;
   }
   const [key, value] = [tokens[at].value, unquote(tokens[at + 1].value.slice(1))];
-  const edge = tokens.some((token, i) => i < at && token.kind === 'arrow');
+  const edge = tokens.some((token, index) => index < at && token.kind === 'arrow');
   const fix =
     key === 'label'
       ? edge
@@ -67,8 +70,8 @@ function mermaidShapes(tokens: Tok[], raw: string): string | undefined {
   const fixes: string[] = [];
   // plain `A[Web Server]` alone stays a warning from nodeProps
   let shaped = false;
-  for (let i = 0; i < tokens.length - 1; i++) {
-    const [ident, next] = [tokens[i], tokens[i + 1]];
+  for (let index = 0; index < tokens.length - 1; index++) {
+    const [ident, next] = [tokens[index], tokens[index + 1]];
     if (ident.kind !== 'ident' || next.start !== ident.end) {
       continue;
     }

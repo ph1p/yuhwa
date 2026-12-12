@@ -338,3 +338,8 @@ test('calendar: an event is grabbed where it is drawn, and a drop on its own day
   diagram.layout.panels = { team: { parts: { 'move-1': { x: day.w + 2, y: 0 } } } };
   assert.equal(writePanelDrag(src, diagram, 'team', move), src.replace('2026-03-20', '2026-03-21'));
 });
+
+test('calendar: a bare day with no color or colon moves too', () => {
+  const src = 'calendar team "Team" {\n  2026-03-02: Review\n  2026-03-20\n}\n';
+  assert.equal(dragTo(src, 'move-2', 'move-1'), src.replace('2026-03-20', '2026-03-02'));
+});

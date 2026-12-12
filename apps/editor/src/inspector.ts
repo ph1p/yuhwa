@@ -12,6 +12,8 @@ import {
   ENUMS,
   ALIGN_SIDES,
   SETTING_VALUES,
+  bool,
+  isLane,
 } from 'yuhwa';
 import { inspector } from './dom.ts';
 import { app, panelDecl, S } from './state.ts';
@@ -100,7 +102,7 @@ function renderSettings() {
     numberField('stroke', settings['stroke-width'] ?? '', set('stroke-width'), 'theme'),
     colorField('edge color', settings['edge-color'] ?? '', set('edge-color'), 'theme'),
     numberField('edge width', settings['edge-width'] ?? '', set('edge-width'), 'theme'),
-    toggle('shadow', !!settings.shadow && settings.shadow !== 'false', (on) => set('shadow')(on ? 'true' : '')),
+    toggle('shadow', bool(settings.shadow, false), (on) => set('shadow')(on ? 'true' : '')),
     select('shape', ['', ...SHAPES], settings.shape ?? '', set('shape'), 'rounded'),
     help('look', select('look', ['', ...SETTING_VALUES.look], settings.look ?? '', set('look'), 'clean')),
   );
@@ -135,10 +137,10 @@ function renderSettings() {
     shades(help('panel-gap', numberField('panel gap', settings['panel-gap'] ?? '', set('panel-gap'), '48')), {
       kind: 'panel-gap',
     }),
-    toggle('grid', !!settings.grid && settings.grid !== 'false', (on) => set('grid')(on ? 'true' : '')),
+    toggle('grid', bool(settings.grid, false), (on) => set('grid')(on ? 'true' : '')),
     help(
       'lanes',
-      toggle('lanes', !!settings.lanes && settings.lanes !== 'false', (on) => set('lanes')(on ? 'true' : '')),
+      toggle('lanes', bool(settings.lanes, false), (on) => set('lanes')(on ? 'true' : '')),
     ),
   );
   inspector.append(hint(SETTING_HINT));
@@ -184,7 +186,7 @@ export function renderInspector(): void {
   const target = { kind: selection.kind, id: selection.id };
   const set = (key: string) => (value: string) => app.commit(setProp(S.source, target, key, value || null));
   const flag = (key: string, props: Record<string, string>) =>
-    toggle(key, !!props[key] && props[key] !== 'false', (on) => set(key)(on ? 'true' : ''));
+    toggle(key, bool(props[key], false), (on) => set(key)(on ? 'true' : ''));
   // the text props every element shares: color, font, size, weight, italic
   const textStyle = (props: Record<string, string>, size = 'auto', fromClass: Record<string, string> = {}) => [
     colorField('text', props['text-color'] ?? '', set('text-color'), fromClass['text-color']),
@@ -270,7 +272,7 @@ export function renderInspector(): void {
         numberField('edge width', panel.props['edge-width'] ?? '', set('edge-width'), 'theme'),
         numberField('radius', panel.props.radius ?? '', set('radius'), '10'),
         flag('shadow', panel.props),
-        toggle('frame', panel.props.frame !== 'false', (on) => set('frame')(on ? '' : 'false')),
+        toggle('frame', bool(panel.props.frame, true), (on) => set('frame')(on ? '' : 'false')),
       );
     }
     const parts = (!panel.failed && panelKind?.parts?.(panel.data as never)) || [];
@@ -437,10 +439,8 @@ export function renderInspector(): void {
       // only a top-level group can be a swimlane
       !group.parent &&
         explained(
-          toggle(
-            'lane',
-            S.diagram.settings.lanes === 'true' ? group.props.lane !== 'false' : group.props.lane === 'true',
-            (on) => set('lane')(on === (S.diagram.settings.lanes === 'true') ? '' : String(on)),
+          toggle('lane', isLane(S.diagram, group), (on) =>
+            set('lane')(on === bool(S.diagram.settings.lanes, false) ? '' : String(on)),
           ),
           'Draw this group as a swimlane: a band across the whole diagram.',
         ),
