@@ -397,18 +397,25 @@ export function dedent(lines: string[]): string[] {
 
 // ---- svg helpers -------------------------------------------------------------
 
+const NEEDS_ESCAPE = /[&<>"]/;
+const ESCAPE_RE = /[&<>"]/g;
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+
+/** text as an XML attribute or text value; one pass, and untouched when nothing needs escaping */
 export const esc = (text: string): string =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  NEEDS_ESCAPE.test(text) ? text.replace(ESCAPE_RE, (char) => ESCAPES[char]) : text;
 
 /** the reverse of `esc`, plus numeric entities */
 export const unesc = (text: string): string =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/&amp;/g, '&');
+  !text.includes('&')
+    ? text
+    : text
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+        .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+        .replace(/&amp;/g, '&');
 /** ` font-style` and ` font-family` for a text's own italic and `font`; nothing when it follows the theme */
 export const fontAttrs = (italic: boolean | undefined, family: string | undefined): string =>
   (italic ? ' font-style="italic"' : '') + (family ? ` font-family="${esc(family)}"` : '');

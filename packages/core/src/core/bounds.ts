@@ -158,40 +158,52 @@ export function layoutGroups(
   measure: Measure,
   skip: (groupId: string) => boolean = () => false,
 ): LaidGroup[] {
-  const depth = (id: string) => groupPath(diagram, id).length;
+  const depths = new Map([...diagram.groups.keys()].map((id) => [id, groupPath(diagram, id).length]));
   const ids = [...diagram.groups.keys()]
     .filter((groupId) => !skip(groupId))
-    .sort((first, second) => depth(second) - depth(first));
+    .sort((first, second) => depths.get(second)! - depths.get(first)!);
   const boxes = new Map<string, Box>();
   const laid: LaidGroup[] = [];
+  const nodesOf = new Map<string, Box[]>();
+  for (const node of nodes.values()) {
+    const group = node.decl.group;
+    if (group !== undefined) {
+      (nodesOf.get(group) ?? nodesOf.set(group, []).get(group)!).push(node);
+    }
+  }
+  // laid child boxes by parent, in the order the children were laid (deepest first)
+  const childBoxes = new Map<string, Box[]>();
   for (const groupId of ids) {
-    const members: Box[] = [];
-    for (const node of nodes.values()) {
-      if (node.decl.group === groupId) {
-        members.push(node);
-      }
-    }
-    for (const [childId, childBox] of boxes) {
-      if (diagram.groups.get(childId)!.parent === groupId) {
-        members.push(childBox);
-      }
-    }
+    const members: Box[] = [...(nodesOf.get(groupId) ?? []), ...(childBoxes.get(groupId) ?? [])];
     if (!members.length) {
       continue;
     }
     const pad = groupPadding(diagram, groupId, GROUP_PAD);
-    const minX = Math.min(...members.map((member) => member.x)) - pad.left;
-    const minY = Math.min(...members.map((member) => member.y)) - pad.top - GROUP_HEADER;
-    const maxX = Math.max(...members.map((member) => member.x + member.w)) + pad.right;
-    const maxY = Math.max(...members.map((member) => member.y + member.h)) + pad.bottom;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const member of members) {
+      minX = Math.min(minX, member.x);
+      minY = Math.min(minY, member.y);
+      maxX = Math.max(maxX, member.x + member.w);
+      maxY = Math.max(maxY, member.y + member.h);
+    }
+    minX -= pad.left;
+    minY -= pad.top + GROUP_HEADER;
+    maxX += pad.right;
+    maxY += pad.bottom;
     const box = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
     const head = fitGroupHead(diagram, groupId, box, nodes, boxes, theme, measure);
     boxes.set(groupId, box);
     const group = diagram.groups.get(groupId)!;
+    if (group.parent !== undefined) {
+      (childBoxes.get(group.parent) ?? childBoxes.set(group.parent, []).get(group.parent)!).push(box);
+    }
     laid.push({
       id: groupId,
       decl: group,
-      depth: depth(groupId),
+      depth: depths.get(groupId)!,
       ...box,
       ...head,
       style: resolveGroupStyle({ ...group, props: effectiveProps(diagram, group) }, theme),

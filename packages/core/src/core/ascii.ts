@@ -12,194 +12,18 @@ import { PANELS } from './registry.ts';
 import { SHAPE_KINDS } from './extend.ts';
 import { parseInline, plain } from './inline.ts';
 import type { Diagram, Layout, LaidEdge, Point, Side } from './types.ts';
+import { ASCII, UNICODE, type Glyphs } from './ascii/glyphs.ts';
+import { E, Grid, N, S, W } from './ascii/grid.ts';
+
+export { ASCII, UNICODE, E, N, S, W, type Glyphs };
 
 export interface TextOptions {
   /** only ASCII characters: `+ - | > v`; default false (box drawing) */
   ascii?: boolean;
 }
 
-// connection bits of a cell
-export const N = 1;
-export const E = 2;
-export const S = 4;
-export const W = 8;
-
-/** the characters text output draws with; panels with a `text` form reuse them */
-export interface Glyphs {
-  /** junctions by connection bits */
-  join: Record<number, string>;
-  /** straight dashed and thick lines */
-  dashH: string;
-  dashV: string;
-  thickH: string;
-  thickV: string;
-  /** arrow heads by the side of the node they point into */
-  head: Record<Side, string>;
-  /** box corners: top-left, top-right, bottom-left, bottom-right */
-  square: string;
-  round: string;
-  diamond: string;
-  h: string;
-  v: string;
-}
-
-export const UNICODE: Glyphs = {
-  join: {
-    [N]: '│',
-    [S]: '│',
-    [N | S]: '│',
-    [E]: '─',
-    [W]: '─',
-    [E | W]: '─',
-    [E | S]: '╭',
-    [W | S]: '╮',
-    [N | E]: '╰',
-    [N | W]: '╯',
-    [N | E | S]: '├',
-    [N | S | W]: '┤',
-    [E | S | W]: '┬',
-    [N | E | W]: '┴',
-    [N | E | S | W]: '┼',
-  },
-  dashH: '╌',
-  dashV: '╎',
-  thickH: '━',
-  thickV: '┃',
-  head: { top: '▼', bottom: '▲', left: '▶', right: '◀' },
-  square: '┌┐└┘',
-  round: '╭╮╰╯',
-  diamond: '╱╲╲╱',
-  h: '─',
-  v: '│',
-};
-
-export const ASCII: Glyphs = {
-  join: {
-    [N]: '|',
-    [S]: '|',
-    [N | S]: '|',
-    [E]: '-',
-    [W]: '-',
-    [E | W]: '-',
-  },
-  dashH: '.',
-  dashV: ':',
-  thickH: '=',
-  thickV: '#',
-  head: { top: 'v', bottom: '^', left: '>', right: '<' },
-  square: '++++',
-  round: '++++',
-  diamond: '/\\\\/',
-  h: '-',
-  v: '|',
-};
-
 /** the text of a label without inline markup */
 export const text = (label: string): string => plain(parseInline(label));
-
-class Grid {
-  readonly w: number;
-  readonly h: number;
-  rows: string[][];
-  bits: number[][];
-  /** cells that hold text, at `y * w + x`: their rows are never squeezed out */
-  fixed: Uint8Array;
-  /** columns that hold text on any row, even one outside the grid */
-  fixedCol: Uint8Array;
-  constructor(width: number, height: number) {
-    this.w = width;
-    this.h = height;
-    this.rows = Array.from({ length: height }, () => Array<string>(width).fill(' '));
-    this.bits = Array.from({ length: height }, () => Array<number>(width).fill(0));
-    this.fixed = new Uint8Array(width * height);
-    this.fixedCol = new Uint8Array(width);
-  }
-  inside(x: number, y: number) {
-    return y >= 0 && y < this.h && x >= 0 && x < this.w;
-  }
-  set(x: number, y: number, ch: string) {
-    if (this.inside(x, y)) {
-      this.rows[y][x] = ch;
-    }
-  }
-  put(x: number, y: number, content: string) {
-    [...content].forEach((ch, i) => {
-      const cx = x + i;
-      this.set(cx, y, ch);
-      if (cx >= 0 && cx < this.w) {
-        this.fixedCol[cx] = 1;
-        if (this.inside(cx, y)) {
-          this.fixed[y * this.w + cx] = 1;
-        }
-      }
-    });
-  }
-  /** whether `count` cells from `x` on row `y` are blank and inside the grid */
-  free(x: number, y: number, count: number) {
-    if (!this.inside(x, y) || !this.inside(x + count - 1, y)) {
-      return false;
-    }
-    for (let i = x; i < x + count; i++) {
-      if (this.rows[y][i] !== ' ') {
-        return false;
-      }
-    }
-    return true;
-  }
-  /** joins two neighbouring cells with a line */
-  link(a: Point, b: Point) {
-    const direction = b.x > a.x ? E : b.x < a.x ? W : b.y > a.y ? S : N;
-    const back = direction === E ? W : direction === W ? E : direction === S ? N : S;
-    if (this.inside(a.x, a.y)) {
-      this.bits[a.y][a.x] |= direction;
-    }
-    if (this.inside(b.x, b.y)) {
-      this.bits[b.y][b.x] |= back;
-    }
-  }
-  /**
-   * Drops repeats of rows that only carry vertical lines through, and of
-   * columns that only carry horizontal lines through (keeping two, so arrows
-   * stay readable): the scale that fits the widest label leaves the rest of
-   * the diagram airy.
-   */
-  squeeze() {
-    const passV = (ch: string) => ' │╎┃|:#'.includes(ch);
-    const passH = (ch: string) => ' ─╌━-.='.includes(ch);
-    const keepRows: number[] = [];
-    for (let y = 0; y < this.h; y++) {
-      const prev = keepRows[keepRows.length - 1];
-      const same =
-        prev !== undefined &&
-        this.rows[y].every((ch, x) => ch === this.rows[prev][x] && passV(ch) && !this.fixed[y * this.w + x]);
-      if (!same) {
-        keepRows.push(y);
-      }
-    }
-    let rows = keepRows.map((y) => this.rows[y]);
-    const keepCols: number[] = [];
-    for (let x = 0; x < this.w; x++) {
-      const [beforeLast, last] = keepCols.slice(-2);
-      const same = (kept: number | undefined) =>
-        kept !== undefined && !this.fixedCol[x] && rows.every((row) => row[x] === row[kept] && passH(row[x]));
-      if (!(same(beforeLast) && same(last) && last === x - 1 && beforeLast === x - 2)) {
-        keepCols.push(x);
-      }
-    }
-    rows = rows.map((row) => keepCols.map((x) => row[x]));
-    this.rows = rows;
-  }
-  toString() {
-    const lines = this.rows.map((row) => row.join('').replace(/\s+$/, ''));
-    while (lines.length && !lines[0]) {
-      lines.shift();
-    }
-    while (lines.length && !lines[lines.length - 1]) {
-      lines.pop();
-    }
-    return lines.join('\n');
-  }
-}
 
 interface Cells {
   x0: number;
@@ -400,17 +224,17 @@ function drawGraph(diagram: Diagram, layout: Layout, glyphs: Glyphs): string {
       const style = solid[index] ? 0 : styles[index];
       const straightH = (bits & (N | S)) === 0;
       const straightV = (bits & (E | W)) === 0;
-      let ch = glyphs.join[bits] ?? '+';
+      let glyph = glyphs.join[bits] ?? '+';
       if (style === THICK && straightH) {
-        ch = glyphs.thickH;
+        glyph = glyphs.thickH;
       } else if (style === THICK && straightV) {
-        ch = glyphs.thickV;
+        glyph = glyphs.thickV;
       } else if (style === DASHED && straightH) {
-        ch = glyphs.dashH;
+        glyph = glyphs.dashH;
       } else if (style === DASHED && straightV) {
-        ch = glyphs.dashV;
+        glyph = glyphs.dashV;
       }
-      grid.set(x, y, ch);
+      grid.set(x, y, glyph);
     }
   }
 
