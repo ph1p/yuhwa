@@ -77,13 +77,15 @@ yuhwa is a text diagram language that renders to a self-contained SVG. One
 statement per line. \`//\` at line start or after a space starts a comment, so
 URLs in labels stay text. There is no \`#\` comment.
 
-Workflow: write the source, run \`yuhwa check file.yu --strict\` (\`--json\`
-for a machine-readable report, or read the \`diagnostics\` of \`render\`), fix
-every error and warning, then \`yuhwa render file.yu -o file.svg\`. Done when
-it reports 0 diagnostics; they name the fix ("did you mean ...", "write ...").
-To see the layout without an image viewer, \`yuhwa render file.yu --text\`
-draws it with box-drawing characters: check that every node, edge and label
-landed where you meant.
+Workflow:
+
+1. Write the source.
+2. \`yuhwa check file.yu --strict\` (\`--json\` for a machine-readable report;
+   in code, the \`diagnostics\` of \`render\`). Fix every error and warning: each
+   message names the fix ("did you mean ...", "write ..."). Done at 0 diagnostics.
+3. \`yuhwa render file.yu --text\` draws the layout with box-drawing characters.
+   Check that every node, edge and label landed where you meant.
+4. \`yuhwa render file.yu -o file.svg\`.
 
 ## Example
 
@@ -201,29 +203,27 @@ failed -> idle: reset [dashed]
   props (${list(COLORS)}) take the same values and color one part.
 - Shapes: ${list(SHAPES)}.
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
-- Themes: ${list(THEME_NAMES)}. No theme draws paper, and midnight in dark
-  mode where the page has one. \`theme: sepia\` draws sepia
-  in light and dark mode; \`theme: sepia, ocean\` draws sepia in light mode and
-  ocean in dark mode.
-  Define a theme with \`theme brand extends paper\` and one \`key: value\` per
-  indented line below it (or \`theme brand extends midnight [accent: #f97316]\`
-  on one line), then \`theme: brand\`, or \`theme: brand, brand-night\` for a
-  pair. Without \`extends\` a theme starts from paper.
-  Keys: ${list(Object.keys(THEME_KEYS))}. A theme is dark when its background is,
-  else like the theme it extends; \`mode: dark\` forces it. \`series: teal amber violet\` sets the colors chart series,
-  git lanes and the like take in turn. Quick tweaks also work as settings, on
-  both sides of the pair: ${list(SETTING_THEME_KEYS)}.
-  \`node-tone\` and \`group-tone\` take three shade levels (fill, border, text:
-  \`50 300 900\`, \`950/50\` adds opacity, \`none\`, or a CSS color);
-  \`edge-tone\` one. A theme names colors of its own on a \`color NAME: VALUE\`
-  line: \`color brand: #f97316\` makes shades 50 to 950 around it, \`color ink: slate\`
-  copies a ramp, eleven colors set every shade; a built-in name is replaced;
-  \`color brand-700: #9a3412\` sets one shade.
-  Use them like any color name: \`[brand]\`, \`fill: brand-100\`, \`accent: brand\`.
-  \`yuhwa themes midnight\` prints a built-in theme with every
-  key, to copy and change. \`theme: ./brand\` (or \`--theme ./brand\`, the
-  \`.yu\` optional) takes the theme a file defines; a \`yuhwa.kit.yu\` next to
-  the files is shared by all of them.
+- Themes: ${list(THEME_NAMES)}. Without a theme: paper, and midnight where
+  the page is dark. \`theme: sepia\` uses sepia in light and dark mode;
+  \`theme: sepia, ocean\` uses ocean in dark mode.
+- Custom theme: \`theme brand extends paper\`, then one \`key: value\` per
+  indented line (or \`theme brand extends midnight [accent: #f97316]\`), then
+  \`theme: brand\` or \`theme: brand, brand-night\`. Without \`extends\` it starts
+  from paper. Keys: ${list(Object.keys(THEME_KEYS))}. A theme is dark when its
+  background is, else like its base; \`mode: dark\` forces it.
+  \`series: teal amber violet\` sets the colors chart series, git lanes and the
+  like take in turn.
+- Theme colors: \`color brand: #f97316\` in a theme makes shades 50 to 950
+  around it, \`color ink: slate\` copies a ramp, eleven colors set every shade,
+  \`color brand-700: #9a3412\` sets one; a built-in name is replaced. Use them
+  like any color: \`[brand]\`, \`fill: brand-100\`, \`accent: brand\`.
+- Theme settings (quick tweaks, applied to both themes of a pair):
+  ${list(SETTING_THEME_KEYS)}. \`node-tone\` and \`group-tone\` take three shade
+  levels (fill, border, text: \`50 300 900\`, \`950/50\` adds opacity, \`none\`,
+  or a CSS color); \`edge-tone\` takes one.
+- \`yuhwa themes midnight\` prints a built-in theme with every key, to copy.
+  \`theme: ./brand\` (or \`--theme ./brand\`, \`.yu\` optional) takes the theme
+  a file defines.
 
 ## Props
 
@@ -355,6 +355,9 @@ A \`yuhwa.kit.yu\` in the diagram's folder or above (up to the repository root)
 shares its themes, settings, classes, variables and components with every
 diagram, without an import; the diagram's own wins. CLI: \`--kit file.yu\`,
 \`--no-kit\`, \`--var name=value\` (a global \`$name\`); render options \`kit\`, \`vars\`.
+A project's \`yuhwa.config.{ts,mts,js,mjs,json}\` (or \`"yuhwa"\` in
+\`package.json\`) may set \`plugins\`, \`kit\`, \`settings\`, \`vars\`, \`classes\` and
+\`themes\` for every diagram below it; check for one before repeating settings.
 
 ## Layout
 

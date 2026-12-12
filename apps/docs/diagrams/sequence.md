@@ -1,7 +1,7 @@
 # Sequence
 
 A sequence diagram shows who talks to whom, in what order: one lifeline per
-participant, one arrow per message, top to bottom.
+participant, one message per arrow, top to bottom.
 
 ```yuhwa
 sequence login "Sign in" {
@@ -43,23 +43,21 @@ sequence id "Title" {
 ```
 
 Participants appear in order of first use unless declared. `numbered` numbers
-every message. A color in brackets at the end of a message or note colors it:
-`a -> b: retry [#f43f5e]`, `note api: slow [#f59e0b]`, or `a -> b: [red]`
-without text. Messages take the edge props `stroke-width`,
-`style: solid | dashed | dotted` (or `dashed`, `dotted`), `thick` and
-`head: arrow | open | none` next to the color:
+every message. A color in brackets colors a message or note: `a -> b: retry
+[#f43f5e]`, `note api: slow [#f59e0b]`, or `a -> b: [red]` without text.
+Messages also take the edge props `stroke-width`, `style: solid | dashed |
+dotted` (or `dashed`, `dotted`), `thick` and `head: arrow | open | none`:
 `a -> b: audit [red, dotted, head: open]`. Message text takes inline markup:
 `**bold**`, `*italic*`, `` `code` `` and style spans like `{red, bold | text}`
 ([text](../guide/syntax.md#text)).
 
-The header styles the lifelines: `lifeline: <color>` and
-`lifeline-style: dashed | dotted | solid` (`dashed` by default).
-`edge-color` and `edge-width` set the ink of every message.
+Header props: `lifeline: <color>`, `lifeline-style: dashed | dotted | solid`
+(default `dashed`), and `edge-color` and `edge-width` for every message.
 
 To make room, nudge a part in the `layout` block or drag its handle in the
 [visual editor](../guide/editor#moving-things). A participant name widens the
-gap to its left; `m3`, `note1` and `d1` (the third message, first note, first
-`---` divider) add space above that row:
+gap to its left; `m3`, `note1` and `d1` (third message, first note, first `---`
+divider) add space above that row:
 
 ```yuhwa no-render
 layout {
@@ -71,18 +69,17 @@ layout {
 ## Editing
 
 The [visual editor](../guide/editor) lists every participant, message, note
-and divider of the panel in its sidebar and writes changes back into the text:
+and divider in its sidebar:
 
-- a participant takes its label, its type (`participant` or `actor`), a
-  color and a place in the order. Moving one writes or moves a
-  `participant` line in front of the one it passes. `+` adds a message from
-  it, and the panel's own `+` adds a participant. A participant can be removed
-  only once no message or note names it: remove or re-point those first.
-- a message takes its text, arrow (`->`, `-->`, `..>`, `=>`), the
-  participants it goes from and to, and a color. `+` adds a message after it.
-- a note takes its text, the participant it sits over and, for a note
-  across several, the one it reaches `to`.
-- a divider takes its text.
+- a participant: label, type (`participant` or `actor`), color and order.
+  Moving one writes or moves a `participant` line. `+` adds a message from it;
+  the panel's `+` adds a participant. A participant can be removed only when
+  no message or note names it.
+- a message: text, arrow (`->`, `-->`, `..>`, `=>`), from, to and color. `+`
+  adds a message after it.
+- a note: text, the participant it sits over and, for a note across several,
+  the one it reaches `to`.
+- a divider: text.
 
 Messages, notes and dividers move up and down past each other.
 
@@ -114,8 +111,6 @@ sequence oauth "Sign in with GitHub" {
 
 ### Background job
 
-Dotted lifelines, async messages and a self call.
-
 ```yuhwa
 theme: midnight
 
@@ -136,7 +131,7 @@ sequence job "Resize an upload" {
 
 ### Next to the architecture
 
-The graph shows the parts, the panel the conversation between them:
+A graph for the parts, a panel for the conversation between them:
 
 ```yuhwa
 title: Checkout

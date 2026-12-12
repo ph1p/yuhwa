@@ -1,17 +1,14 @@
 # Getting started
 
-yuhwa turns a few lines of text into an SVG diagram. This page takes you from
-nothing to a rendered diagram, editor support and docs diagrams in about five
-minutes.
+yuhwa turns a few lines of text into an SVG diagram. Writing diagrams with an
+AI agent? Start at [AI agents](./ai).
 
 ## Try it in the browser
 
 Open the [visual editor](/editor/){target="_blank" rel="noopener"}, type on the
 left and the diagram updates on the right. Diagrams stay in local storage.
 **Import** converts Mermaid or JSON, **Share** copies a link with the source in
-the URL.
-
-Every diagram on this site has an **Open in editor** link in its corner.
+the URL. Every diagram on this site has an **Open in editor** link.
 
 ## Install
 
@@ -31,9 +28,8 @@ yu --version   # `yuhwa` works too
 
 :::
 
-Prefer not to install globally? Use `npx yuhwa` (or `pnpm dlx yuhwa`) instead
-of `yuhwa`, or add it to a project with `npm install -D yuhwa` (or
-`pnpm add -D yuhwa`).
+Or skip the global install: use `npx yuhwa` (`pnpm dlx yuhwa`) in place of
+`yuhwa`, or add it with `npm install -D yuhwa` (`pnpm add -D yuhwa`).
 
 ## Your first diagram
 
@@ -44,15 +40,13 @@ web "Web app" -> api "API" -> db "Postgres" [cylinder]
 api -> cache "Redis": read-through [dashed]
 ```
 
-Render it:
+Render it and open `hello.svg` in a browser:
 
 ```sh
 yuhwa render hello.yu -o hello.svg
 ```
 
-Open `hello.svg` in a browser.
-
-What the two lines mean:
+The two lines:
 
 - Each line is one statement.
 - `web "Web app"` declares a node: an id (`web`) and a label (`"Web app"`).
@@ -65,7 +59,7 @@ What the two lines mean:
 ## Check for mistakes
 
 `yuhwa check` reports diagnostics without writing an image. Misspell a color,
-say `db "Postgres" [cylinder, color: bleu]`, and check:
+as in `db "Postgres" [cylinder, color: bleu]`:
 
 ```sh
 $ yuhwa check hello.yu
@@ -73,8 +67,8 @@ hello.yu:1: warning: Unknown color "bleu" (did you mean "blue"?)
 hello.yu: ok (yuhwa, 1 diagnostic(s))
 ```
 
-Errors exit with status 1, so `check` works in CI and pre-commit hooks.
-Warnings do not fail, but they point at real mistakes.
+Errors exit with status 1, so `check` fits CI and pre-commit hooks. Warnings do
+not fail but point at real mistakes.
 
 ## Edit it visually
 
@@ -83,8 +77,8 @@ yuhwa edit hello.yu
 ```
 
 Drag boxes, bend edges, move labels. <kbd>⌘S</kbd> (<kbd>Ctrl+S</kbd>) saves
-back to `hello.yu`; hand-placed positions go into a small `layout { }` block at
-the end. See [Visual editor](./editor).
+to `hello.yu`; hand-placed positions go into a `layout { }` block at the end.
+See [Visual editor](./editor).
 
 ## Grow the diagram
 
@@ -108,18 +102,17 @@ api, worker -> db "Postgres" [cylinder, #f59e0b]
 
 - `title:` and `direction:` are settings, one per line.
 - `group id "Label" { … }` draws a box around nodes.
-- An indented line under a node adds a prop: `sub: jobs` is a second line of
-  text.
+- An indented line under a node adds a prop: `sub: jobs` is a second text line.
 - `a, b -> c` draws an edge from each.
 
-The [cheatsheet](./cheatsheet) fits the language on one page.
-[Syntax](./syntax) has every statement and prop.
+The [cheatsheet](./cheatsheet) is the language on one page,
+[Syntax](./syntax) lists every statement and prop.
 
 ## More than boxes and arrows
 
 Sequence diagrams, timelines, charts, git histories, mind maps, Gantt charts,
-quadrants and kanban boards are **panels**. They share the file and line up
-next to the graph:
+quadrants and kanban boards are **panels**. They share the file and sit next to
+the graph:
 
 ```yuhwa
 title: Release 1.1
@@ -134,13 +127,13 @@ git release "Branches" {
 }
 ```
 
-[Diagram types](../diagrams/) has a page for every panel kind.
-[Combining diagrams](./panels) covers arranging them and `import`, which splits
-a diagram over several files. The [examples](./examples) show them in use.
+[Diagram types](../diagrams/) has a page per panel kind,
+[Combining diagrams](./panels) covers arranging them and `import`, and the
+[examples](./examples) show them in use.
 
 ## Set up your editor
 
-Get diagnostics, completion, hover and rename while you type:
+Diagnostics, completion, hover and rename while you type:
 
 - **VS Code, Cursor, VSCodium:** install the
   [yuhwa extension](https://marketplace.visualstudio.com/items?itemName=ph1p.yuhwa-vscode). It bundles the
@@ -188,4 +181,4 @@ yuhwa md README.md
 ```
 
 The block becomes a hidden comment and an image link to
-`diagrams/readme-1.svg`. Edit the comment and run `yuhwa md` again to update it.
+`diagrams/readme-1.svg`. Edit the comment and rerun `yuhwa md` to update.

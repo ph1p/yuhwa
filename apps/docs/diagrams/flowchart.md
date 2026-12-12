@@ -1,8 +1,7 @@
 # Flowchart
 
-The graph is the heart of yuhwa: nodes, edges between them and groups around
-them. The layout is automatic: you write what is connected and yuhwa places
-it.
+The graph is the heart of yuhwa: nodes, edges and groups. Write what is
+connected and yuhwa places it.
 
 ```yuhwa
 direction: down
@@ -13,13 +12,12 @@ valid -> form: no [dashed, constraint: false]
 save -> mail "Send receipt" [document] -> done "Done" [pill, #10b981]
 ```
 
-This page is a tour with examples. [Syntax](../guide/syntax) is the full
-reference for nodes, edges, groups, classes and every prop.
+This page is a tour. [Syntax](../guide/syntax) is the full reference.
 
 ## Nodes and edges
 
 A node is an id with an optional label and props. An edge is two ids and an
-arrow. An id in an edge creates the node, so the shortest diagram is one line:
+arrow; an id in an edge creates the node:
 
 ```yuhwa
 web -> api -> db
@@ -46,8 +44,8 @@ idea "Idea" -> spec "Spec" -> build "Build" -> ship "Ship" [#10b981]
 
 ## Shapes
 
-A shape name works as a flag: `[diamond]` is short for `[shape: diamond]`.
-`shape:` as a setting changes the default for every node.
+A shape name works as a flag: `[diamond]` is short for `[shape: diamond]`. The
+`shape:` setting changes the default for every node.
 
 ```yuhwa
 rounded "rounded" -- box "box" [box] -- pill "pill" [pill] -- circle "circle" [circle]
@@ -55,8 +53,8 @@ ellipse "ellipse" [ellipse] -- diamond "diamond" [diamond] -- hexagon "hexagon" 
 para "parallelogram" [parallelogram] -- document "document" [document] -- note "note" [note] -- plain "plain" [plain]
 ```
 
-Each shape has one name. Other tools' names such as `rect`, `stadium` or `db`
-are rejected: `yuhwa check` names the shape to write (`db` → `cylinder`).
+Other tools' names such as `rect`, `stadium` or `db` are rejected; `yuhwa
+check` names the shape to write (`db` → `cylinder`).
 
 ## Arrows
 
@@ -120,9 +118,9 @@ worker -> db
 ## Cards and frames
 
 A node with a `{ }` body is a card: a header and monospace lines with
-dividers, aligned columns, tables, bars and sparklines. `frame` draws browser,
-window or terminal chrome around it. See [cards](../guide/syntax#cards) for
-every body line.
+dividers, columns, tables, bars and sparklines. `frame` draws browser, window
+or terminal chrome around it. See [cards](../guide/syntax#cards) for every
+body line.
 
 ```yuhwa
 theme: dusk
@@ -144,8 +142,7 @@ shop -> cli: [dashed]
 
 ### State machine
 
-States as pills, transitions as labelled edges. `constraint: false` keeps a
-backwards edge from pulling the layout apart.
+`constraint: false` keeps a backwards edge from pulling the layout apart.
 
 ```yuhwa
 title: Order states
@@ -157,21 +154,9 @@ new, paid -> cancelled "Cancelled" [pill, #f43f5e]: cancel [dashed]
 shipped -> paid: return [dotted, constraint: false]
 ```
 
-### Decision tree
-
-```yuhwa
-direction: down
-theme: pastel
-
-q1 "Is it broken?" [diamond] -> q2 "Did you touch it?" [diamond]: yes
-q1 -> ok "Leave it" [pill, #10b981]: no
-q2 -> fix "Fix it" [pill, #f59e0b]: yes
-q2 -> log "Read the logs" [pill, #3b82f6]: no
-```
-
 ### Data model
 
-Cards with tables work as entity boxes; edge heads mark the cardinality.
+Cards with tables work as entity boxes; edge heads mark cardinality.
 
 ```yuhwa
 direction: right
@@ -190,8 +175,7 @@ user -> order: 1..n [head: open, tail: bar]
 
 ### Annotated pipeline
 
-A note joins the pipeline with a dotted, unconstrained edge, so it sits next
-to the step it explains.
+A dotted, unconstrained edge puts a note next to the step it explains.
 
 ```yuhwa
 theme: mono
@@ -202,5 +186,4 @@ note "same input,\nsame SVG" [note]
 d -- note: [dotted, constraint: false]
 ```
 
-More in the [examples](../guide/examples): web apps, deploys, team
-ownership and status boards.
+More in the [examples](../guide/examples).

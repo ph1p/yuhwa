@@ -21,7 +21,7 @@ Indentation is the tree: the first line is the root, each deeper line a child
 of the last shallower one. `- ` and `* ` bullets are optional, so a Markdown
 outline pastes as is. A trailing color tints a node and its subtree; branches
 without one take the next series color. `[shape: box | pill | plain | circle]`
-changes one node's look.
+sets one node's shape.
 
 | node prop     | result                               |
 | ------------- | ------------------------------------ |
@@ -29,14 +29,14 @@ changes one node's look.
 | `font-size`   | font size of this node, px           |
 | `font-weight` | font weight of this node, e.g. `300` |
 
-Props combine in one bracket: `Beta [green, text-color: white, font-size: 18]`. A
-bracket with any other key, or a value that does not fit, stays part of the
+Props combine in one bracket: `Beta [green, text-color: white, font-size: 18]`.
+A bracket with any other key, or a value that does not fit, stays part of the
 text.
 
 | option                  | result                                                                                    |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
 | `sides: both`           | branches left and right of the root (default)                                             |
-| `sides: vertical`       | branches above and below the root                                                         |
+| `sides: vertical`       | first branches above the root, the rest below                                             |
 | `sides: right` / `left` | all branches on one side                                                                  |
 | `sides: down` / `up`    | an org-chart style tree, growing down or up                                               |
 | `sides: radial`         | the root in the middle, each level on a ring around it                                    |
@@ -51,15 +51,12 @@ is one word and unique, else `n<k>` in reading order.
 
 The visual editor lists every node in the sidebar, indented by depth, with its
 text, shape, text color, font size, font weight and color. Up and down swap a
-node with its neighbour and remove drops it, each with its whole subtree;
-`+ node` adds a last child in its siblings' indentation. `+ branch` under the
-list adds a branch to the root.
+node with its neighbour; remove drops it. Both take the subtree along.
+`+ node` adds a last child; `+ branch` adds a branch to the root.
 
 ## Examples
 
 ### Org chart
-
-`sides: down` draws a tree from the top.
 
 ```yuhwa
 mindmap org "Engineering" {
@@ -78,9 +75,6 @@ mindmap org "Engineering" {
 ```
 
 ### Above and below
-
-`sides: vertical` is `both` turned upright: the first branches go above the
-root, the rest below, so a wide map fits a narrow page.
 
 ```yuhwa
 mindmap trip "Trip" {
@@ -102,9 +96,7 @@ mindmap trip "Trip" {
 
 ### Radial
 
-`sides: radial` puts the root in the middle and each level on a ring around
-it. A branch gets a slice of the circle by how many leaves it has, starting at
-the top and going clockwise. Radial maps have no drag handles.
+Slices go clockwise from the top, sized by leaf count. Radial maps have no drag handles.
 
 ```yuhwa
 mindmap launch "Launch plan" {
@@ -128,8 +120,6 @@ mindmap launch "Launch plan" {
 ```
 
 ### A pasted outline
-
-Markdown bullets paste as they are. `colors: mono` keeps it quiet.
 
 ```yuhwa
 mindmap retro "Retro" {

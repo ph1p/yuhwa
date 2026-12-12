@@ -1,9 +1,8 @@
 # Cynefin
 
-The Cynefin framework sorts problems by how cause and effect relate; each of
-its five domains asks for a different way of acting. A `cynefin` panel draws
-the four outer domains with curved boundaries, Confusion in the centre, and
-your items in their domains.
+The Cynefin framework sorts problems by how cause and effect relate. A
+`cynefin` panel draws the four outer domains with curved boundaries, Confusion
+in the centre, and your items in their domains.
 
 ```yuhwa
 cynefin ops "Incident response" {
@@ -25,10 +24,9 @@ cynefin ops "Incident response" {
 ```
 
 The body follows the Mermaid `cynefin-beta` syntax. A domain line opens a
-domain, and the lines under it are its items. Complex sits top left,
-Complicated top right, Chaotic bottom left and Clear bottom right. The cliff
-on the boundary between Clear and Chaotic marks how fast an over-confident
-clear domain can fall into chaos.
+domain; the lines under it are its items. Complex sits top left, Complicated
+top right, Chaotic bottom left and Clear bottom right. The cliff between Clear
+and Chaotic marks how fast an over-confident clear domain can fall into chaos.
 
 ## Syntax
 
@@ -48,15 +46,15 @@ accepted: `yuhwa check` names the word to write.
 
 An arrow end is a domain word, an item's text or an item's id. A quoted line
 or a `- ` bullet is always an item, even when it reads like a domain or an
-arrow. Confusion has room for three items. The rest fold into a `+N more`
+arrow. Confusion has room for three items; the rest fold into a `+N more`
 chip.
 
 Each domain shows its approach under its name, such as Probe – Sense –
-Respond. Hide these with `descriptions: hide`.
+Respond. `descriptions: hide` hides these.
 
-A Cynefin panel has one `size` handle at its bottom-right corner.
-`ops size by 80 40` makes it 80 wider and 40 taller. Domains and items are parts,
-so the editor can recolor them.
+The `size` handle at the bottom-right corner resizes the panel:
+`ops size by 80 40` makes it 80 wider and 40 taller. Domains and items are
+parts, so the editor can recolor them.
 
 ## Examples
 
@@ -116,7 +114,7 @@ cynefin backlog "Backlog triage" {
 
 ## Editing
 
-The `size` handle at the bottom-right corner resizes the diagram. The visual editor lists the five domains, then the items, in the sidebar:
+The visual editor lists the five domains, then the items, in the sidebar:
 
 - a domain: its description and color. `+ item` adds an item under it,
   written like the items already there;
@@ -126,10 +124,9 @@ The `size` handle at the bottom-right corner resizes the diagram. The visual edi
 
 ## From Mermaid
 
-`yuhwa convert` turns a Mermaid `cynefin-beta` diagram into this panel. The
-title, the domain blocks with their items and the transitions carry over.
-Quotes come off items that do not need them, and Mermaid's `a --> b : "label"`
-becomes `a -> b: label`. These change:
+`yuhwa convert` turns a Mermaid `cynefin-beta` diagram into this panel: title,
+domain blocks with items, and transitions carry over. Quotes come off items
+that do not need them, and `a --> b : "label"` becomes `a -> b: label`. Also:
 
 - an item before any domain is dropped, with a warning;
 - a self-loop such as `clear --> clear` is dropped, with a warning;

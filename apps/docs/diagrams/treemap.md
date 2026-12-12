@@ -1,7 +1,7 @@
 # Treemap
 
-A treemap shows a hierarchy of sizes as nested rectangles, each with an area
-proportional to its share of the whole: disk usage, budgets, bundle sizes.
+A treemap shows a hierarchy of sizes as nested rectangles with areas
+proportional to their share: disk usage, budgets, bundle sizes.
 
 ```yuhwa
 treemap disk "Disk usage" {
@@ -27,9 +27,9 @@ treemap disk "Disk usage" {
 
 Indentation builds the tree. A leaf is `Name: value`; a branch is a name with
 indented children, and its value is the sum of theirs. Each top-level branch
-gets the next color of the theme's [`series`](../guide/themes#series-colors) and passes it on to its children; `[color]` sets
-a color for a node and everything under it. Values show under the names
-when there is room; labels never overflow their rectangle.
+gets the next color of the theme's [`series`](../guide/themes#series-colors)
+and passes it on to its children; `[color]` sets a color for a node and
+everything under it. Values show under the names when there is room.
 
 ## Syntax
 
@@ -58,8 +58,7 @@ Values must be 0 or more. Lines starting with `//` are comments.
 | `headers`  | `show`, `hide`                             | `show`      | a branch's name and total above its tiles          |
 | `depth`    | number                                     | all         | levels drawn; the last level shows branch totals   |
 
-More `padding` and `gap` give the levels room; `depth: 1` draws only the
-top-level boxes, each with its total.
+`depth: 1` draws only the top-level boxes, each with its total.
 
 ```yuhwa
 treemap disk "Disk usage" {
@@ -78,15 +77,15 @@ treemap disk "Disk usage" {
 }
 ```
 
-In the editor the map has a corner handle; dragging it writes
-`size DX DY` into the `layout { }` block.
+Dragging the editor's corner handle writes `size DX DY` into the
+`layout { }` block.
 
 ## Editing
 
 The visual editor lists every branch and leaf in the sidebar, indented as in
-the source. A branch takes a name and a color, a leaf also a value. Moving a
-branch up or down takes everything under it along, as does removing it. `+`
-on a branch adds a leaf at its end, and `+ item` adds one at the top level.
+the source. A branch takes a name and a color, a leaf also a value. Moving or
+removing a branch takes everything under it along. `+` on a branch adds a leaf
+at its end; `+ item` adds one at the top level.
 
 ## Examples
 
@@ -130,8 +129,8 @@ treemap bundle "Bundle" {
 
 ## From Mermaid
 
-`yuhwa convert` reads `treemap` and `treemap-beta` diagrams. Names, values and
-the hierarchy carry over; a `:::class` becomes the class's `fill` color.
+`yuhwa convert` reads `treemap` and `treemap-beta`. Names, values and the
+hierarchy carry over; a `:::class` becomes the class's `fill` color.
 
 ```mermaid
 treemap-beta
@@ -160,5 +159,5 @@ treemap treemap {
 ```
 
 Other class styles (stroke, text color) are dropped with a warning. Mermaid's
-`valueFormat` lives in the front matter config and is not read; set `format`,
-`decimals` and `unit` on the header instead.
+front matter `valueFormat` is not read; set `format`, `decimals` and `unit` on
+the header.

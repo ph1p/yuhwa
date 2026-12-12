@@ -1,8 +1,8 @@
 # Canvas
 
 A `canvas` panel draws a one-page planning grid: a business model canvas, lean
-canvas or SWOT analysis. Each block holds your items as notes. A block you
-leave out is still drawn, empty, with its guiding question.
+canvas or SWOT analysis. Each block holds items as notes. A block you leave
+out is still drawn, empty, with its guiding question.
 
 ```yuhwa
 canvas bmc "Coffee subscription" {
@@ -51,8 +51,8 @@ canvas bmc "Coffee subscription" {
 | `Item [red]`                 | a colored item                        |
 
 A quoted line or a `- ` bullet is always an item, even when it reads like a
-block name. A block name that the canvas type does not have, such as `problem`
-in a SWOT, gives a warning, and the items under it are dropped.
+block name. A block name the canvas type does not have, such as `problem` in a
+SWOT, gives a warning and its items are dropped.
 
 ## Blocks
 
@@ -64,33 +64,30 @@ in a SWOT, gives a warning, and the items under it are dropped.
 
 Each block has one word, which is also its part id. Other names such as
 `key partners` or `customer segments` are not accepted: `yuhwa check` names
-the word to write, and the items under the line are dropped.
-
-A panel written as `bmc id {` or `swot id {` gives a warning that suggests
-the `canvas` header to write instead.
+the word to write, and the items under the line are dropped. A panel written
+as `bmc id {` or `swot id {` warns and suggests the `canvas` header.
 
 ## Hints
 
 Each block shows a guiding question under its name, such as _Who are our key
-partners and suppliers?_. By default (`hints: auto`) it shows on an empty
-block or one with its own text (`value: …`). `hints: show` shows every hint,
-`hints: hide` none.
+partners and suppliers?_. `hints: auto` (the default) shows it on an empty
+block or one with its own text (`value: …`); `show` shows every hint, `hide`
+none.
 
 ## Editing
 
-A canvas has a `size` handle at its bottom-right corner. `bmc size by 80 40`
-makes it 80 wider and 40 taller.
+The `size` handle at the bottom-right corner resizes the canvas:
+`bmc size by 80 40` makes it 80 wider and 40 taller.
 
-Each note has a handle at its centre. Dropping a note moves its item to that
-place in the block under it, in its own block or another one. Dropped on a
-block not written in the body yet, the note adds that block's line too, unless
-a line of the body has a trailing comment: then the drop stays in the `layout`
-block.
+Dropping a note's centre handle moves its item to that place in the block
+under it, in its own block or another. Dropped on a block not yet in the body,
+the note adds that block's line too, unless a line of the body has a trailing
+comment: then the drop stays in the `layout` block.
 
 Blocks and items are parts: the editor can recolor them, edit a block's hint,
-add an item to a block, and edit, reorder, remove or move an item to another
-block. A new item text that would read as a block line, a comment or a color
-is written in quotes.
+add an item, and edit, reorder, remove or move an item to another block. Item
+text that would read as a block line, a comment or a color is written in
+quotes.
 
 ## Examples
 

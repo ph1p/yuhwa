@@ -1,8 +1,8 @@
 # Chart
 
-Bar, column, line, area, pie, donut, funnel, pyramid, waterfall, radar,
-heatmap, scatter, gauge, bullet, histogram and box plot charts from a list of
-numbers.
+Sixteen chart types from a list of numbers: bar, column, line, area, pie,
+donut, funnel, pyramid, waterfall, radar, heatmap, scatter, gauge, bullet,
+histogram and box plot.
 
 ```yuhwa
 chart latency "Latency p95" {
@@ -17,9 +17,9 @@ chart latency "Latency p95" {
 ## Syntax
 
 Each line is `label [color]: number`. Bar, column, line and area charts can
-also plot [several series](#several-series). Radar, heatmap and scatter charts
-always take a list of values per line, gauges and bullets a value and an
-optional target, histograms and box plots a list of samples.
+also plot [several series](#several-series). Radar, heatmap and scatter lines
+take a list of values, gauges and bullets a value and optional target,
+histograms and box plots a list of samples.
 
 | prop     | values                                                                                                                                                                |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,17 +35,15 @@ optional target, histograms and box plots a list of samples.
 
 A prop on a type it does nothing for gets a warning.
 
-Bars, columns, lines and areas use the theme accent unless a line sets a color.
-Pie, donut, funnel and pyramid slices, and series without a color, cycle
-through the theme's [`series`](../guide/themes#series-colors). For small charts
-inside a node, use the [card rows](../guide/syntax#cards) `bars`, `spark` and
-`progress`.
+Bars, columns, lines and areas use the theme accent unless a line sets a
+color. Pie, donut, funnel and pyramid slices, and series without a color,
+cycle through the theme's [`series`](../guide/themes#series-colors). For small
+charts inside a node, use the [card rows](../guide/syntax#cards) `bars`,
+`spark` and `progress`.
 
-The `size` handle sits at a chart's bottom-right corner. `stats size by 80 40`
-makes the plot 80 wider and 40 taller.
-
-Every value has a handle too, except in pie, donut, heatmap and histogram
-charts:
+The `size` handle at the bottom-right corner resizes the plot:
+`stats size by 80 40` makes it 80 wider and 40 taller. Every value has a
+handle too, except in pie, donut, heatmap and histogram charts:
 
 - a bar's end, a column's top, or a point of a line or area;
 - a funnel stage's right edge, or a pyramid level's bottom edge;
@@ -56,24 +54,21 @@ charts:
 - a box plot's median, which moves the whole box: dropping it shifts every
   sample of that line by the same amount.
 
-Dragging a handle previews the new value, and dropping it writes the number
-into the item's line. Only the number changes: label, color and comments stay.
-The handle of item 2 is `i2`, and of the third value of series 2 `i2v3`.
-
-A histogram has a `bins` handle on the right edge of its first bar. Dragging
-it right widens the bins (fewer bars), left narrows them. The drop writes
-`bins` into the chart's header.
+Dropping a handle writes the number into the item's line; label, color and
+comments stay. The handle of item 2 is `i2`, and of the third value of series
+2 `i2v3`. A histogram has a `bins` handle on the right edge of its first bar:
+drag right for wider bins (fewer bars). The drop writes `bins` into the
+header.
 
 ## Editing
 
 The visual editor lists every item in the sidebar with its label, value and
-color. Items move up and down, and `+ item` adds one at the end. In a series,
+color. Items move up and down; `+ item` adds one at the end. In a series,
 radar, heatmap or scatter chart the first entry is the `axes:` line, and each
 series has one number per axis. A scatter point has `x`, `y` and an optional
-`size`; a gauge or bullet a `value` and an optional `target`; a histogram or
-box plot line its samples as one list, `values`. Renaming, reordering or
-adding axes keeps each series' values with their axis, and a new axis starts
-at 0.
+`size`; a gauge or bullet a `value` and optional `target`; a histogram or box
+plot line its samples as one list, `values`. Renaming, reordering or adding
+axes keeps each series' values with their axis; a new axis starts at 0.
 
 ## Every type
 
@@ -133,8 +128,8 @@ chart donut "donut" {
 
 ## Several series
 
-Bar, column, line and area charts plot several series when an `axes:` line
-names the categories. Each series line then gives one value per category,
+An `axes:` line naming the categories makes bar, column, line and area charts
+plot several series. Each series line gives one value per category,
 `label [color]: 1, 2, 3`, and a legend names the series. Series sit side by
 side, or piled up with `stack`.
 
@@ -188,8 +183,7 @@ warning. Values with commas and no `axes:` line warn too.
 
 ## Funnel
 
-A funnel narrows from stage to stage. Each stage shows its value and its share
-of the first stage.
+Each stage shows its value and its share of the first stage.
 
 ```yuhwa
 chart pipeline "Pipeline" {
@@ -204,8 +198,8 @@ chart pipeline "Pipeline" {
 
 ## Waterfall
 
-A waterfall adds each value to a running total: gains are green, losses red.
-A line with `=` instead of a number draws the total so far.
+Each value adds to a running total: gains are green, losses red. `=` instead
+of a number draws the total so far.
 
 ```yuhwa
 chart cash "Cash" {
@@ -222,8 +216,8 @@ chart cash "Cash" {
 
 ## Pyramid
 
-A pyramid stacks levels from the apex down. Each level is as tall as its share
-of the largest, and its label and value sit to the right.
+Levels stack from the apex down, each as tall as its share of the largest;
+label and value sit to the right.
 
 ```yuhwa
 chart levels "Testing" {
@@ -237,10 +231,10 @@ chart levels "Testing" {
 
 ## Gauge and bullet
 
-A gauge draws a half dial for each line, and a bullet a bar over shaded bands.
-Each line is `label: value` or `label: value, target`; the target is a mark
-across the dial or bar. All lines share one scale, from `min` (default 0) to
-`max` (default: the data, rounded up). Neither takes an `axes:` line.
+A gauge draws a half dial per line, a bullet a bar over shaded bands. Each
+line is `label: value` or `label: value, target`; the target is a mark across
+the dial or bar. All lines share one scale, from `min` (default 0) to `max`
+(default: the data, rounded up). Neither takes an `axes:` line.
 
 ```yuhwa
 panels: row
@@ -298,9 +292,9 @@ chart boxes "Latency" {
 
 ## Heatmap
 
-A heatmap is a grid of cells. The `axes:` line names the columns and each row
-line gives a value per column. Cells shade from faint to full in the accent,
-or in the row's color; `min` and `max` pin the ends of the scale.
+The `axes:` line names the columns and each row line gives a value per
+column. Cells shade from faint to full in the accent, or in the row's color;
+`min` and `max` pin the ends of the scale.
 
 ```yuhwa
 chart load "Load" {
@@ -315,9 +309,8 @@ chart load "Load" {
 
 ## Scatter
 
-A scatter chart places one point per line, `label [color]: x, y`. A third
-value, `x, y, size`, makes it a bubble. An optional `axes: X title, Y title`
-line names the axes.
+One point per line, `label [color]: x, y`. A third value, `x, y, size`, makes
+it a bubble. An optional `axes: X title, Y title` line names the axes.
 
 ```yuhwa
 chart options "Options" {
@@ -333,9 +326,9 @@ chart options "Options" {
 
 ## Radar
 
-A radar chart compares several series over three or more axes. An `axes:`
-line names the spokes, clockwise from the top. Each series line gives one
-value per axis, `label [color]: 1, 2, 3`.
+Radar charts compare series over three or more axes. The `axes:` line names
+the spokes, clockwise from the top; each series line gives one value per axis,
+`label [color]: 1, 2, 3`.
 
 ```yuhwa
 chart skills "Team skills" {
@@ -379,11 +372,9 @@ chart stack "Framework fit" {
 
 ## From Mermaid
 
-`yuhwa convert` turns a Mermaid `xychart-beta` into a chart. Series of one kind
-share a chart under an `axes:` line; bars and lines together become one chart
-each.
-
-It also turns a Mermaid `radar-beta` diagram into a radar chart:
+`yuhwa convert` turns a Mermaid `xychart-beta` into a chart: series of one
+kind share a chart under an `axes:` line; bars and lines together become one
+chart each. It also turns `radar-beta` into a radar chart:
 
 - `axis a["A"], b` becomes the `axes:` line, with the labels;
 - each `curve c["C"]{1, 2, 3}` becomes a series line. A curve written as

@@ -1,13 +1,14 @@
 # Combining diagrams
 
-One file can hold more than a flowchart. Sequence diagrams, timelines,
-charts, git histories and the other [diagram types](../diagrams/) are
-**panels**: blocks next to the graph that share its title, theme and footer.
-A diagram can also be split over files with `import`.
+Sequence diagrams, timelines, charts, git histories and the other
+[diagram types](../diagrams/) are **panels**: blocks next to the graph that
+share its title, theme and footer. Split a diagram over files with `import`.
 
 ## Panels
 
-A panel is a block with a kind, an id, an optional title and props:
+A panel is a block with a kind, an id, an optional title and props. The
+[diagram catalog](../diagrams/) lists the keyword, syntax and props of each
+kind.
 
 ```yuhwa
 title: Sign in
@@ -36,8 +37,8 @@ only `}`.
 
 ### Arranging
 
-`panels` sets how the graph and panels line up, graph first. `panel-gap` sets
-the space between them (default 48).
+`panels` lines up the graph and panels, graph first. `panel-gap` sets the
+space between them (default 48).
 
 | setting          | result                                            |
 | ---------------- | ------------------------------------------------- |
@@ -46,49 +47,11 @@ the space between them (default 48).
 | `panels: grid`   | a near-square grid                                |
 | `panels: wrap`   | graph on top, panels in rows as wide as the graph |
 
-A file may have no nodes, only panels:
-
-```yuhwa
-panels: grid
-
-chart traffic "Traffic by region" {
-  type: donut
-  unit: %
-
-  EU: 46
-  US: 31
-  APAC: 23
-}
-chart latency "Latency p95" {
-  unit: ms
-
-  checkout: 120
-  search [#10b981]: 48
-  login: 80
-}
-chart deploys "Deploys" {
-  type: column
-
-  Mon: 4
-  Tue: 7
-  Wed: 3
-  Thu: 9
-  Fri: 2
-}
-chart users "Users" {
-  type: line
-
-  Jan: 120
-  Feb: 180
-  Mar: 160
-  Apr: 260
-}
-```
+A file may hold only panels, no nodes.
 
 ### Connecting panels
 
-An edge may name a panel id instead of a node. It runs from or to the panel's
-border:
+An edge may name a panel id. It runs from or to the panel's border:
 
 ```yuhwa
 api "API" [#3b82f6]
@@ -109,12 +72,12 @@ plan -> sales: drives
 sales --> api: reports
 ```
 
-Panels are placed after the graph, so these edges do not move them. Set `exit`
-and `enter` on an edge to pick its sides.
+Panels are placed after the graph, so these edges do not move them. Pick
+sides with `exit` and `enter`.
 
 ### Panel style
 
-Every panel takes these props for its box, next to its own:
+Every panel takes these box props next to its own:
 
 | prop                  | result                                                       |
 | --------------------- | ------------------------------------------------------------ |
@@ -157,24 +120,18 @@ chart draft "Draft numbers" {
 }
 ```
 
-A panel has no box by default. `frame: true` draws the default box. `color`,
-`background`, `stroke`, `shadow` or a panel `theme` draw a styled one.
+A panel has no box by default. `frame: true` draws the default box; `color`,
+`background`, `stroke`, `shadow` or a panel `theme` draw a styled one;
 `frame: false` drops it again.
 
 Parts take a color too: a timeline event (`Q2 [#10b981]: Launch`), a chart item
 (`"Search" [teal]: 48`), a sequence participant, message or note, and a git
-branch or commit (`[pink]`). A color is a name, `#hex`, `rgb()` or `hsl()`.
-On timeline, chart, gantt and quadrant lines the bracket may also end the
-line: `Q2: Launch [#10b981]`, `"Search": 48 [#14b8a6]`. A bracket at the end of
-free text counts only when it is a color, so `Q2: Launch [beta]` keeps its
-text. The editor keeps a color where you wrote it. The
+branch or commit. A color is a name, `#hex`, `rgb()` or `hsl()`. On timeline,
+chart, gantt and quadrant lines the bracket may also end the line:
+`Q2: Launch [#10b981]`. At the end of free text a bracket counts only when it
+is a color, so `Q2: Launch [beta]` keeps its text. The
 [visual editor](./editor#styling) lists every part of a selected panel with a
 color picker.
-
-### Panel kinds
-
-The [diagram catalog](../diagrams/) lists the keyword, syntax, props and
-examples of each built-in panel.
 
 ## Imports
 
@@ -205,13 +162,13 @@ api -> db: SQL
 
 - The importing file wins: its settings, class props and node props override
   the imported ones.
-- Paths are relative to the importing file. Imports may nest. A file imported
+- Paths are relative to the importing file. Imports nest. A file imported
   twice is merged once; a cycle is an error.
 - An imported file's `layout { }` block is ignored; its `rank` lines are kept.
 - Errors inside an imported file are reported on the `import` line, with the
   file and line.
 
-Files come from different places depending on where you render:
+Where files come from:
 
 | where                        | how                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------- |
@@ -223,8 +180,7 @@ Files come from different places depending on where you render:
 
 ### Exports and selective imports
 
-`export` lists what a file offers. Without any `export` line, everything is
-importable.
+Without any `export` line, everything in a file is importable.
 
 ```yuhwa no-render
 // shared/styles.yu
@@ -247,7 +203,7 @@ group orders "Orders" {
 payments "Payments" .svc
 ```
 
-For a large deck, keep the shared look and building blocks in one kit file:
+A kit file can hold the shared look, variables and components:
 
 ```yuhwa no-render
 // kit.yu
@@ -271,7 +227,7 @@ service(orders, "Orders")
 cart -> orders
 ```
 
-An importer takes everything that is exported, or names what it wants:
+An importer takes everything exported, or names what it wants:
 
 ```yuhwa no-render
 import "./shared/styles.yu"                        // .svc and .store
@@ -279,25 +235,23 @@ import orders, payments as billing from "./services.yu"
 import .svc as .service from "./shared/styles.yu"
 ```
 
-- Classes carry their leading dot: `.svc`. Variables carry their `$`:
-  `$brand`. Panels are picked by id, components by name.
+- Classes keep their dot (`.svc`), variables their `$` (`$brand`). Panels are
+  picked by id, components by name.
 - A component brings the classes its body names and can call the components
   of its own file.
-- Picking a group brings its members. An edge comes along when both of its
-  ends are picked. Classes come along when something picked uses them.
+- Picking a group brings its members. An edge comes along when both ends are
+  picked. Classes come along when something picked uses them.
 - `as` renames a node, group, panel, class, variable or component. Edges
   follow the new name.
-- Naming something that is not exported is an error that lists the exports.
-  `export` of a name the file does not declare gives a warning.
+- Naming something not exported is an error that lists the exports. Exporting
+  a name the file does not declare is a warning.
 - `import` and `export` are top-level only.
 
 ### Settings across files
 
 Settings (`theme`, `direction`, `title`, `curve`, ...) belong to the file that
-writes them. Importing takes a file's nodes and classes, never its `title:` or
-`theme:`, so every file keeps its own theme.
-
-To share a setting, export it:
+writes them. Importing never takes `title:` or `theme:`. To share a setting,
+export it:
 
 ```yuhwa no-render
 // kit.yu
@@ -313,52 +267,14 @@ title: Checkout
 api "API" .svc -> db
 ```
 
-```yuhwa no-render
-// admin.yu
-import "./kit.yu"
-theme: paper                   // its own setting wins over the import
-```
-
 - A plain `import` takes every exported setting. A selective import takes the
-  ones it names: `import theme, .svc from "./kit.yu"`. A setting keeps
-  its name, so `as` is an error.
-- The importing file's own setting always wins.
+  ones it names: `import theme, .svc from "./kit.yu"`. A setting keeps its
+  name, so `as` is an error.
+- The importing file's own setting always wins (`theme: paper` beats the kit's).
 - An exported setting does not close the file: without other `export` lines,
   its nodes and classes stay importable.
-- Exported settings do not pass through. If `admin.yu` imports the kit,
-  a file importing `admin.yu` does not get the kit's theme. Import the kit
-  there too.
-- One global theme for a project: put `export theme: ...` in a kit file and
-  import it everywhere. A host theme (`--theme`, the `theme` option) still
-  overrides all of them.
-
-### Mixing kinds
-
-Imports and panels combine. Keep the architecture in one file, then build a
-release page from it with the graph, branch history and numbers.
-
-```yuhwa no-render
-// release.yu
-import "./shared/services.yu"
-title: Release 2.0
-panels: grid
-
-web -> api
-api -> db: SQL
-
-git branches "Branches" {
-  commit v1 [tag: v1.0]
-  branch checkout-v2
-  commit new cart
-  checkout main
-  merge checkout-v2 [tag: v2.0]
-}
-
-chart errors "Errors after deploy" {
-  type: line
-
-  Mon: 12
-  Tue: 4
-  Wed: 2
-}
-```
+- Exported settings do not pass through. If `a.yu` imports the kit, a file
+  importing `a.yu` does not get the kit's theme. Import the kit there too.
+- For one theme project-wide, put `export theme: ...` in a kit file and import
+  it everywhere. A host theme (`--theme`, the `theme` option) still overrides
+  all of them.

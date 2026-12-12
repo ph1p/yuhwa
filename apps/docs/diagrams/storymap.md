@@ -1,6 +1,6 @@
 # Story map
 
-Map a user's steps from left to right, then plan which stories ship together in release rows, or group them in lanes.
+Map a user's steps left to right, then plan which stories ship together in release rows, or group them in lanes.
 
 ```yuhwa
 storymap shop "Online shop" {
@@ -34,12 +34,13 @@ storymap shop "Online shop" {
 ```
 
 The map reads top to bottom: the user journey arrow, the activities as the
-backbone, their steps, then one row of stories per release or lane, a Backlog
-row for stories without one, and a row of ideas.
+backbone, their steps, one row of stories per release or lane, a Backlog row
+for stories without one, and a row of ideas.
 
-- Start an activity with `activity Name`. Indent its steps one level and each step's stories another level. Indent details beneath a story.
-- Declare each row with `release Name` or `lane Name`, in display order. A release is a slice to ship; a lane is any other grouping, such as a team, a theme or tech debt. Both draw alike. Indented lines under a row describe it. Assign a story with `[release: Name]` or `[lane: Name]` using the exact name. Stories without either go into Backlog. An unknown name shows a warning and sends the story to Backlog. Row names must be unique across releases and lanes.
-- `idea Name` adds a card to the ideas row for future opportunities. Ideas take the same props and details as stories.
+- `activity Name` starts an activity. Indent its steps one level and each step's stories another. Indent details beneath a story.
+- Declare rows with `release Name` or `lane Name`, in display order. A release is a slice to ship; a lane is any other grouping, such as a team, a theme or tech debt. Both draw alike. Indented lines under a row describe it. Row names must be unique across releases and lanes.
+- Assign a story with `[release: Name]` or `[lane: Name]` using the exact name. Stories without either go into Backlog; so does a story with an unknown name, with a warning.
+- `idea Name` adds a card to the ideas row. Ideas take the same props and details as stories.
 - Stories take their row's color unless they set their own. Activities, steps, releases, lanes and stories all take colors. Story cards support inline markup and the same metadata as [Kanban cards](./kanban).
 
 ## Options
@@ -65,4 +66,4 @@ In the [visual editor](../guide/editor#styling), insert a **Story map** from the
 - Drag an activity sideways to reorder the backbone. Its steps and stories move with it.
 - Drag a step sideways to reorder it, or into another activity.
 
-Select the map and open the Parts list to add activities, steps and stories, assign a story to a release or lane, describe a row or edit ideas. Add rows with `release Name` or `lane Name` in the source. Renaming a row in the Parts list updates its stories, and removing it sends them to Backlog.
+The Parts list adds activities, steps and stories, assigns a story to a release or lane, describes a row and edits ideas. Add rows in the source. Renaming a row in the Parts list updates its stories; removing it sends them to Backlog.

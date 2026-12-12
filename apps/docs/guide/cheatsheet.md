@@ -1,6 +1,6 @@
 # Cheatsheet
 
-Everything on one page. The full rules are in [Syntax](./syntax).
+Everything on one page. Full rules: [Syntax](./syntax).
 
 ```yuhwa
 title: Cheatsheet
@@ -75,8 +75,8 @@ worker ..> db: [dashed]
 | `max-width`                    | setting                  | px: wide right/left diagrams wrap into rows                                                              |
 | `text-color`, `font-size`, ... | node, edge, group, panel | label color, `font`, size, `font-weight`, `italic`; `{font-size: 18, red \| part}` styles part of a text |
 
-`yuhwa guide` lists every prop and every allowed value. Tones: slate, gray,
-red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
+`yuhwa guide` lists every prop and value. Tones: slate, gray, red, orange,
+amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 
 ## Panels
 
@@ -93,15 +93,14 @@ red, orange, amber, lime, green, teal, cyan, blue, indigo, purple, pink.
 | `storymap id "Title" { ... }`        | activities, steps, and stories by release    |
 | `files id "Title" { ... }`           | file tree or outline, with icons             |
 
-Panel bodies hold one statement per line. A line's `[props]` go before its
-colon or at its end: `EU [#10b981]: 46` and `EU: 46 [#10b981]` are the same.
-Where the end is free text (timeline titles, quadrant labels), a bracket
-counts only when it is a color, so `2025: Launch [beta]` keeps its text.
-Sequence messages take props at the end only: `a -> b: hi [red]`.
+Panel bodies hold one statement per line. A line's `[props]` go before the
+colon or at the end: `EU [#10b981]: 46` equals `EU: 46 [#10b981]`. After free
+text (timeline titles, quadrant labels) a bracket counts only when it is a
+color, so `2025: Launch [beta]` keeps its text. Sequence messages take props at
+the end only: `a -> b: hi [red]`.
 
-Every kind has its own page under [Diagram types](../diagrams/).
-`panels: row|column|grid|wrap` arranges them next to the graph, see
-[Combining diagrams](./panels).
+Each kind has a page under [Diagram types](../diagrams/). `panels:
+row|column|grid|wrap` arranges them, see [Combining diagrams](./panels).
 
 ## Common mistakes
 
@@ -119,4 +118,4 @@ Every kind has its own page under [Diagram types](../diagrams/).
 | `core -> db` (group)          | `api -> db`                 | edges connect nodes, not groups           |
 | `a -> x: [opacity: 0]`        | `x [right-of: a]`           | placement needs no invisible edge         |
 
-Each of these gets a diagnostic that names the fix. Run `yuhwa check file.yu`.
+Each gets a diagnostic that names the fix: `yuhwa check file.yu`.

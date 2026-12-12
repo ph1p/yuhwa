@@ -1,8 +1,7 @@
 # Sankey
 
-A sankey diagram shows how much flows from one thing to the next: energy
-from sources to uses, money from income to spending, visitors from page to
-page. Each link is as wide as its value.
+A sankey diagram shows how much flows from one thing to the next. Each link
+is as wide as its value.
 
 ```yuhwa
 sankey energy "Energy" {
@@ -23,12 +22,11 @@ sankey energy "Energy" {
 
 A flow is `Source -> Target: value`. Nodes come from the flows: a node with
 no incoming flow starts on the left, and each node sits one column right of
-the furthest node that flows into it. Nodes in a column are ordered to
-minimize crossing links. Each node shows its name and its total, the larger
-of what flows in and what flows out.
+the furthest node that flows into it. Each node shows its name and its total,
+the larger of what flows in and what flows out.
 
-Mermaid rows, `Source,Target,value`, work too. A field in double quotes can
-hold commas, and `""` is a quote inside it.
+Mermaid rows, `Source,Target,value`, work too. Double-quote a field that
+holds commas; `""` is a quote inside it.
 
 ```yuhwa no-code
 sankey budget "Budget" {
@@ -60,23 +58,22 @@ sankey budget "Budget" {
 | `node-width` | width of the node bars                                            |
 | `gap`        | space between nodes in a column                                   |
 
-`justify` puts nodes with no outgoing flow in the last column. `left` keeps
-every node as far left as it can go, `right` as far right, and `center` moves
-a node with no incoming flow to the column just before its nearest target.
+`justify` puts nodes with no outgoing flow in the last column. `left` and
+`right` keep every node as far left or right as it can go. `center` moves a
+node with no incoming flow next to its nearest target.
 
 ## Editing
 
-A sankey has one handle, `size`, at its bottom-right corner. `energy size by 80
-40` makes the diagram 80 wider and 40 taller.
+The `size` handle at the bottom-right corner: `energy size by 80 40` makes the
+diagram 80 wider and 40 taller.
 
-The visual editor lists the nodes, then the links, in the sidebar:
+The visual editor lists nodes, then links:
 
-- a node: its name (every flow follows a rename) and its color. Removing a
-  node removes its flows too; `+ link` adds a flow from it to a new node.
-- a link, named `Source -> Target`: its source, target, value and color, plus
-  up and down to reorder flows. A flow written on several lines is one link:
-  setting its value keeps the first line only. A change that would close a
-  loop is refused.
+- a node: name (flows follow a rename) and color. Removing it removes its
+  flows; `+ link` adds a flow from it to a new node.
+- a link: source, target, value, color, and up and down to reorder. A flow
+  written on several lines is one link, and setting its value keeps the first
+  line only. A change that would close a loop is refused.
 
 `+ link` under the list adds a flow from the last target to a new node.
 
@@ -105,27 +102,11 @@ sankey visits "Visits" {
 }
 ```
 
-### One color for every link
-
-```yuhwa
-sankey team "Where the week goes" {
-  link-color: #64748b
-  unit: h
-  gap: 14
-
-  Week -> Meetings: 9
-  Week -> Building: 22
-  Week -> Support: 6
-  Building -> Features: 15
-  Building -> Fixes: 7
-}
-```
-
 ## From Mermaid
 
-`yuhwa convert` turns a Mermaid `sankey` (or `sankey-beta`) diagram into a
-sankey panel. Each CSV row becomes a flow, the front matter title becomes the
-panel title, and links use Mermaid's default, `gradient`.
+`yuhwa convert` turns a Mermaid `sankey` or `sankey-beta` diagram into a
+panel. Each CSV row becomes a flow, the front matter title the panel title,
+and links use Mermaid's default, `gradient`.
 
 ```text
 ---
@@ -147,6 +128,6 @@ sankey energy "Energy" {
 }
 ```
 
-The `sankey` options in the front matter config (`showValues`, `linkColor`,
-`nodeAlignment`, `nodeColors`, …) are not read: set `values`, `links`,
-`align` and the node colors in yuhwa instead.
+The front matter `sankey` options (`showValues`, `linkColor`,
+`nodeAlignment`, `nodeColors`, …) are not read. Set `values`, `links`, `align`
+and node colors in yuhwa.

@@ -1,9 +1,8 @@
 # Timing
 
-A timing diagram shows digital signals over time: clocks, control lines and
-data buses, one lane per signal. A `timing` panel reads
-[WaveDrom](https://wavedrom.com) wave characters, so you can paste a WaveDrom
-`wave` string as it is.
+A timing diagram shows digital signals over time, one lane per signal. A
+`timing` panel reads [WaveDrom](https://wavedrom.com) wave characters, so a
+WaveDrom `wave` string pastes as it is.
 
 ```yuhwa
 timing spi "SPI write" {
@@ -18,7 +17,7 @@ timing spi "SPI write" {
 ```
 
 Each lane is `name: wave`, one character per step. All lanes share one time
-grid, with a faint dashed line and a step number at every step.
+grid with a step number and a faint dashed line at every step.
 
 ## Syntax
 
@@ -50,10 +49,10 @@ grid, with a faint dashed line and a step number at every step.
 
 A wave that starts with `.` starts unknown. An unknown character warns and
 repeats the step before. Two `=` in a row are two segments; write `=.` for one
-segment two steps long. A label with a comma goes in quotes: `| "a, b", c`.
+segment two steps long.
 
-Labels follow the wave after a blank and a `|`. A `|` with no blank before it
-is part of the wave.
+Labels follow the wave after a blank and a `|`; a `|` with no blank before it
+is part of the wave. Quote a label with a comma: `| "a, b", c`.
 
 ## Examples
 
@@ -84,8 +83,8 @@ timing div "Clock divider" {
 }
 ```
 
-A `p` clock takes one step per period. Write a slower clock on the same grid
-with levels: `10101010` for half the speed, `1.0.1.0.` for a quarter.
+A `p` clock takes one step per period. Write slower clocks as levels:
+`10101010` for half the speed, `1.0.1.0.` for a quarter.
 
 ### Bus states
 
@@ -108,15 +107,12 @@ timing bus "Bus states" {
 
 ## Editing
 
-A timing panel has a `size` handle at its bottom-right corner. `div size by 80
-40` widens the steps so the panel grows by 80, and adds 40 of spacing between
-lanes in all.
+The `size` handle at the bottom-right corner: `div size by 80 40` widens the
+steps so the panel grows by 80, and adds 40 of spacing between lanes in all.
 
-Each marker has a handle at the top of its line. Drag it sideways to move the
-marker to the nearest whole step, written into its `marker N` line. Each lane
-has a handle at its name: drag it up or down to move the lane past the others.
-`---` gaps stay where they are.
+Drag a marker's handle sideways to move it to the nearest whole step, written
+into its `marker N` line. Drag a lane's handle at its name up or down to move
+it past the others; `---` gaps stay put.
 
-The visual editor lists each lane with its name, wave and data labels, and
-each marker with its label and step. Lanes move up and down, and `+ lane` adds
-one after the last lane.
+The visual editor lists each lane (name, wave, data labels) and each marker
+(label, step). Lanes move up and down, and `+ lane` adds one at the end.

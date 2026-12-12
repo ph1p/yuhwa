@@ -2,27 +2,26 @@
 
 ## Themes
 
-Pick a theme with the `theme:` setting or `--theme` on the command line. The
-command line wins. Both take a theme's name or the path of a
-[theme file](#theme-files). Two names, `theme: sepia, ocean`, draw the first in
-light mode and the second in [dark mode](#dark-mode).
+Pick a theme with the `theme:` setting or `--theme` (the command line wins).
+Both take a theme name or the path of a [theme file](#theme-files). Two names,
+`theme: sepia, ocean`, draw the first in light mode and the second in
+[dark mode](#dark-mode).
 
-A diagram with no theme is drawn in `paper`. Where yuhwa knows the page has
+With no theme, a diagram is drawn in `paper`. Where yuhwa knows the page has
 a light and a dark mode (the browser script, the Markdown and site
-integrations, and `render()` with a `scheme` option), it draws `paper,
-midnight` instead.
+integrations, `render()` with a `scheme` option), it draws `paper, midnight`.
 
 ```sh
 yuhwa render diagram.yu --theme 'sepia, ocean' -o diagram.svg
 ```
 
-yuhwa ships twelve themes, shown below. You can also
+yuhwa ships twelve themes, shown below. You can
 [define your own](#your-own-theme).
 
 A theme belongs to the file that sets it; importing a file does not take its
 theme. For one theme across many files, put `theme: midnight` in a
-[`yuhwa.kit.yu`](#one-kit-for-every-diagram) next to them, or
-`export theme: midnight` in a shared file that each one imports. See
+[`yuhwa.kit.yu`](#one-kit-for-every-diagram) or `export theme: midnight` in a
+shared file that each one imports. See
 [settings across files](./panels#settings-across-files).
 
 ### paper
@@ -238,9 +237,8 @@ d1 -> traffic: [dotted, head: none]
 
 ## Hand-drawn look
 
-`look: sketch` draws every line and shape as if by hand: borders, edges, group
-frames and panels wobble a little, while text stays crisp. It works with any
-theme and with a [pair](#dark-mode).
+`look: sketch` draws borders, edges, group frames and panels as if by hand;
+text stays crisp. It works with any theme and with a [pair](#dark-mode).
 
 ```yuhwa
 look: sketch
@@ -252,15 +250,14 @@ API -> DB
 API -> Events: publish
 ```
 
-The wobble is an SVG filter, so it shows in browsers and in PNG export.
-Viewers that ignore SVG filters show the clean drawing.
+The wobble is an SVG filter: it shows in browsers and PNG export. Viewers that
+ignore SVG filters show the clean drawing.
 
 ## Your own theme
 
-The shortest way: write theme keys as settings. They change the theme you
-picked for this file, or for every diagram when written in a
-[kit](#one-kit-for-every-diagram). With a pair, the diagram still follows
-light and dark mode:
+Quickest: write theme keys as settings. They change the picked theme for this
+file, or for every diagram in a [kit](#one-kit-for-every-diagram). A pair still
+follows light and dark mode:
 
 ```yuhwa
 theme: paper, midnight
@@ -269,8 +266,8 @@ edge-color: #8b5cf6
 a "Build" -> b "Ship"
 ```
 
-To give the theme a name of its own, define it with a `theme` line and its keys
-on the indented lines below, then pick it like any other:
+To name a theme, define it with a `theme` line and its keys on indented lines,
+then pick it like any other:
 
 ```yuhwa
 theme brand extends paper
@@ -294,20 +291,17 @@ theme: brand
 a "Build" -> b "Ship"
 ```
 
-A theme starts from the theme it `extends`, `paper` when it names none, and
-changes only the keys you give. The base can be a built-in theme or one of
-your own. A theme named like a built-in one (`theme midnight [radius: 0]`)
-adjusts that theme in place.
+A theme starts from the theme it `extends` (`paper` if none), built-in or your
+own, and changes only the keys you give. A theme named like a built-in one
+(`theme midnight [radius: 0]`) adjusts that theme in place.
 
-Colors take a color name (`orange`), which picks a shade that suits the role,
-or any CSS color. A theme can also add
+Colors take a color name (`orange`) or any CSS color. A theme can add
 [color names of its own](#your-own-color-names). `yuhwa check` warns on
 unknown keys and colors.
 
 The built-in themes use these same keys. `yuhwa themes midnight` prints one as
-a `theme` with every key: copy it into your kit, keep or change the name, and
-edit what you like. In the [editor](./editor), pick **Customize…** in the
-theme menu to do the same.
+a `theme` with every key: copy it into your kit and edit. In the
+[editor](./editor), **Customize…** in the theme menu does the same.
 
 | key                                              | sets                                                                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -330,10 +324,10 @@ theme menu to do the same.
 | `shadow`                                         | box shadow color, or `none`                                                                                                |
 | `grid`                                           | background grid color, or `none`                                                                                           |
 
-A few keys also work as settings, for a quick tweak without a theme of your own:
-`accent`, `background`, `font`, `font-size`, `radius`, `stroke-width`,
-`edge-color`, `edge-width`, `shadow` and `grid`. They change the picked theme
-in light and dark mode. Every other key lives in a theme.
+These keys also work as settings: `accent`, `background`, `font`, `font-size`,
+`radius`, `stroke-width`, `edge-color`, `edge-width`, `shadow` and `grid`. They
+change the picked theme in light and dark mode. Every other key lives in a
+theme.
 
 ```yuhwa
 theme: sepia, ocean
@@ -344,8 +338,7 @@ a "Build" -> b "Ship"
 ### A complete theme
 
 A light theme with every key, and a dark one to pair it with. `harbor-night`
-builds on `harbor`, so it keeps the font, sizes and shapes and changes only
-the colors. Its dark background makes it a dark theme.
+builds on `harbor`: same font, sizes and shapes, only the colors change.
 `theme: harbor, harbor-night` picks the pair. Switch this page to dark mode to
 see it.
 
@@ -423,15 +416,14 @@ chart volume "Orders by channel" {
 ```
 
 Keep the font, sizes, `shadow`, `group-border` and the panel box the same on
-both sides. Then one SVG holds both and the browser only swaps the colors. If
-they differ, `render()` and the CLI draw the light side only, with a warning;
-the site integrations still draw two images.
+both sides, so one SVG holds both and only the colors swap. If they differ,
+`render()` and the CLI draw the light side only, with a warning; the site
+integrations still draw two images.
 
 ### Series colors
 
 Charts, git lanes, journeys, packets, sankey, treemaps and venn diagrams give
-each series the next color of the theme's `series`. Set it to your brand's
-colors in your theme:
+each series the next color of the theme's `series`:
 
 ```yuhwa
 theme brand extends paper
@@ -450,20 +442,17 @@ A color written on a series (`online [red]: 42`) still wins.
 
 ### Dark mode
 
-`theme:` takes one theme, or two: the one drawn when the reader's color
-scheme is light, then the one drawn when it is dark.
+`theme:` takes one theme or two: drawn when the reader's color scheme is light,
+then when it is dark. One name draws that theme in both modes.
 
 ```yuhwa
 theme: sepia, ocean
 a "Build" -> b "Ship"
 ```
 
-One name draws that theme in both modes. With no theme, a page with dark mode
-gets `paper, midnight`.
-
 A pair draws one shape: the dark theme keeps the light theme's font, sizes and
-corners, and only the colors change. A pair of your own is two themes; build
-the dark one on the light one and set its colors:
+corners, and only the colors change. For a pair of your own, build the dark
+theme on the light one and set its colors:
 
 ```yuhwa
 theme brand extends paper
@@ -482,29 +471,26 @@ a "Build" -> b "Ship"
 ```
 
 A theme is dark when its background is dark, else it is like the theme it
-extends. `brand-night` sets a dark background, so keys it leaves out and
-color names such as `[blue]` get shades that suit it. Write `mode: dark` only
-for a background yuhwa cannot read, such as `none`. Settings such as
-`accent: #8b5cf6` and the other [quick tweaks](#your-own-theme) change both
-themes of the pair.
+extends. A dark theme gives omitted keys and color names such as `[blue]`
+shades that suit it. Write `mode: dark` only for a background yuhwa cannot
+read, such as `none`. Settings such as `accent: #8b5cf6` and the other
+[quick tweaks](#your-own-theme) change both themes of the pair.
 
 #### How dark mode is drawn
 
-The CLI and `render()` write one SVG that holds both sides. The drawn colors
-are the light side's, so viewers without CSS (Inkscape, office apps, some
-image pipelines) show the light version. A
-`@media (prefers-color-scheme: dark)` style block inside the SVG repaints it
-in the dark side's colors. Its rules are scoped to the SVG's own id, so
-several diagrams on one page do not affect each other. If the two themes
-differ in more than color, yuhwa keeps the light version and reports a
-warning.
+The CLI and `render()` write one SVG holding both sides. The drawn colors are
+the light side's, so viewers without CSS (Inkscape, office apps, some image
+pipelines) show the light version. A `@media (prefers-color-scheme: dark)`
+block inside the SVG repaints it in the dark colors, scoped to the SVG's own
+id so several diagrams on a page do not clash. If the two themes differ in
+more than color, yuhwa keeps the light version and warns.
 
-`--scheme light` or `--scheme dark` on the command line, and the `scheme`
-option of `render()`, draw one side only.
+`--scheme light` or `--scheme dark`, and the `scheme` option of `render()`,
+draw one side only.
 
-The Markdown and site integrations write two images instead, one per side,
-and the page shows the one that matches. The
-[browser script](./embedding) redraws when the reader switches.
+The Markdown and site integrations write two images, one per side, and the
+page shows the matching one. The [browser script](./embedding) redraws when
+the reader switches.
 
 ### Theme files
 
@@ -526,17 +512,16 @@ a -> b
 yuhwa render diagram.yu --theme ./brand
 ```
 
-The `.yu` may be left out of a path that starts with `./`, `../` or `/`.
-
-In the source, the path is relative to the diagram file; on the command line,
-to the current folder. The file's `theme:` setting says which of its themes it
-stands for, otherwise its last theme. A `theme:` that names a
-[pair](#dark-mode), `theme: brand, brand-night`, stands for the pair. Only the
-themes come along, not the file's nodes, classes or variables.
+The `.yu` may be left out of a path starting with `./`, `../` or `/`. In the
+source the path is relative to the diagram file; on the command line, to the
+current folder. The file's `theme:` setting says which theme it stands for
+(its last theme if unset); a [pair](#dark-mode) such as
+`theme: brand, brand-night` stands for the pair. Only the themes come along,
+not nodes, classes or variables.
 
 ### One kit for every diagram
 
-Put the things all your diagrams share in a file named `yuhwa.kit.yu`:
+Put what all your diagrams share in a file named `yuhwa.kit.yu`:
 
 ```yuhwa no-render
 // yuhwa.kit.yu
@@ -550,8 +535,8 @@ def svc(id) {
 }
 ```
 
-Every diagram in that folder and the folders below it then uses the kit's
-themes, settings, classes, [variables](./syntax#variables) and
+Every diagram in that folder and below then uses the kit's themes, settings,
+classes, [variables](./syntax#variables) and
 [components](./syntax#components), with no import:
 
 ```yuhwa no-render
@@ -560,19 +545,17 @@ api -> db
 ```
 
 The CLI and the language server look for the kit from the diagram's folder
-upward and stop at the repository root (the folder with `.git`). The
-diagram's own settings and definitions win over the kit's. `--kit file.yu`
-picks a kit, and `--no-kit` renders without one. The
-[editor](./editor#the-kit) opens the kit with **Kit**. From JavaScript, pass
-`kit: '/path/to/kit.yu'` with a `resolve`. A kit only shares definitions:
-yuhwa warns about nodes, edges or panels in it and does not draw them.
-A [`yuhwa.config.json`](./plugins#project-defaults) can do the same and can
-name a kit file anywhere.
+upward, stopping at the repository root (the folder with `.git`). The
+diagram's own settings and definitions win. `--kit file.yu` picks a kit,
+`--no-kit` renders without one. The [editor](./editor#the-kit) opens it with
+**Kit**. From JavaScript, pass `kit: '/path/to/kit.yu'` with a `resolve`. A
+kit only shares definitions: yuhwa warns about nodes, edges or panels in it
+and does not draw them. A [`yuhwa.config.json`](./plugins#project-defaults)
+can do the same and can name a kit file anywhere.
 
 ### Sharing a theme by import
 
-Themes travel with imports, like classes. Keep them in a shared file and
-import it where needed:
+Themes travel with imports, like classes:
 
 ```yuhwa no-render
 // brand.yu
@@ -587,8 +570,8 @@ import "./brand.yu"
 a -> b
 ```
 
-`export theme: brand` also makes it the theme of every file that imports the
-file. Leave it out to only make `brand` available. Pick one theme with
+`export theme: brand` makes it the theme of every importing file; without it,
+`brand` is only available. Pick one theme with
 `import brand from "./brand.yu"`.
 
 A panel can use a custom theme too: `chart sales [theme: brand] { … }`.
@@ -596,9 +579,8 @@ A panel can use a custom theme too: `chart sales [theme: brand] { … }`.
 ### From JavaScript
 
 `render()` and every [docs integration](./integrations#options) take a
-`themes` option: theme keys by theme name, as in a `theme` block, with `base`
-for the theme it extends. The diagrams then pick them with `theme:` like any
-other theme:
+`themes` option: theme keys by theme name, with `base` for the theme it
+extends. Diagrams pick them with `theme:`:
 
 ```ts
 render(source, {
@@ -618,12 +600,11 @@ render(source, {
 ```
 
 They work like themes from a [kit](#one-kit-for-every-diagram); a theme the
-diagram defines itself wins. The `settings`, `classes` and `vars` options
-cover the rest of a kit, see [Options](./integrations#options).
+diagram defines itself wins. `settings`, `classes` and `vars` cover the rest
+of a kit, see [Options](./integrations#options).
 
 To make a theme known to every render in the process, register it as a
-[plugin](./plugins#writing-a-plugin). `createTheme` builds a theme from the
-same keys:
+[plugin](./plugins#writing-a-plugin). `createTheme` takes the same keys:
 
 ```ts
 import { use, createTheme } from 'yuhwa';
@@ -640,7 +621,7 @@ use({
 });
 ```
 
-`theme: brand` then works in every diagram that script renders. The fourth
+`theme: brand` then works in every diagram that process renders. The fourth
 argument is the theme's [dark side](#dark-mode):
 
 ```ts
@@ -666,15 +647,13 @@ use({
 
 `render()` also takes a theme file and a kit, read through `resolve`:
 `render(source, { resolve, file, theme: './brand.yu', kit: 'yuhwa.kit.yu' })`.
-
-`--theme` on the command line also accepts a theme defined in the file:
+`--theme` also accepts a theme defined in the file:
 `yuhwa render diagram.yu --theme brand`.
 
 ## Colors
 
-There are two ways to color a node, edge or group: a **color name** such as
-`red`, or a **CSS color** such as `#e11d48` or `tomato`. Both go in the
-brackets, on their own or as `color: …`:
+Color a node, edge or group with a **color name** (`red`) or a **CSS color**
+(`#e11d48`, `tomato`), in the brackets on its own or as `color: …`:
 
 ```yuhwa no-render
 api [blue]
@@ -683,10 +662,10 @@ db [color: #e11d48]
 
 ### Color names
 
-A color name is a whole palette with eleven shades, from `50` (almost white)
-to `950` (almost black). `[blue]` takes three of them: a light shade for the
-fill, a middle one for the border and a dark one for the text. On an edge it
-takes one shade for the line; on a group, a fill, border and title color.
+A color name is a palette of eleven shades, `50` (almost white) to `950`
+(almost black). `[blue]` takes a light shade for the fill, a middle one for
+the border and a dark one for the text. An edge takes one shade for the line;
+a group, a fill, border and title color.
 
 ```yuhwa
 direction: right
@@ -712,9 +691,9 @@ blue [blue], indigo [indigo], purple [purple], pink [pink]
 
 ### Why a name and not a hex code
 
-The theme picks the shades, so a name fits every theme. Below, `[red]` has a
-light fill and dark text in `paper`, and a dark fill and light text in
-`midnight`. Only the `theme:` line changed.
+The theme picks the shades, so a name fits every theme. Only the `theme:` line
+changes below: `[red]` gets a light fill and dark text in `paper`, a dark fill
+and light text in `midnight`.
 
 ```yuhwa
 theme: paper
@@ -730,10 +709,10 @@ web [blue] -> api [green] -> db [red]
 
 ### CSS colors
 
-A CSS color (`#e11d48`, `rgb(…)`, `hsl(…)`, `tomato`) gives the exact color
-you wrote. It becomes the border, and yuhwa mixes the fill and text from it.
-Use one for a brand color that must match. It stays the same in every theme,
-so check it against a dark theme too.
+A CSS color (`#e11d48`, `rgb(…)`, `hsl(…)`, `tomato`) is the exact color you
+wrote. It becomes the border; yuhwa mixes the fill and text from it. Use it
+for a brand color that must match. It is the same in every theme, so check it
+against a dark theme too.
 
 ```yuhwa
 direction: right
@@ -750,9 +729,9 @@ light [red-300] -> name [red] -> dark [red-800]
 
 ### One part only
 
-`color` sets all three parts. To set one part, use `fill`, `stroke` or
-`text-color`. They take a name with a shade, `blue-600`, or any CSS color, and
-override that part of `color`:
+`color` sets all three parts. `fill`, `stroke` and `text-color` set one part
+and override `color`. They take a name with a shade (`blue-600`) or any CSS
+color:
 
 ```yuhwa
 direction: right
@@ -761,18 +740,15 @@ b -> c [blue, fill: amber-100]
 c -> d [text-color: pink-700]
 ```
 
-A name without a shade picks one that suits the part: `fill: amber` is a
-light amber, `stroke: amber` a stronger one.
-
-A `fill` set without `text-color` keeps the text readable: when the theme's
-text color is too close to the fill (a light fill in a dark theme), the text
-switches to a dark or light shade of itself.
+A name without a shade picks one that suits the part: `fill: amber` is light,
+`stroke: amber` stronger. A `fill` without `text-color` keeps text readable:
+when the theme's text color is too close to the fill (a light fill in a dark
+theme), the text switches to a dark or light shade of itself.
 
 ### How a theme draws a color name
 
-Three theme keys decide which shades a name uses. `node-tone` and `group-tone`
-take three levels, for fill, border and text; `edge-tone` takes one, for the
-line:
+`node-tone` and `group-tone` take three levels (fill, border, text);
+`edge-tone` takes one (line):
 
 ```yuhwa no-render
 theme soft
@@ -798,9 +774,9 @@ web [blue] -> api [green] -> db [red]
 
 ### Your own color names
 
-A theme can name colors of its own, one `color NAME: VALUE` line each. The
-name then works everywhere a built-in one does: `[brand]`, `fill: brand-100`,
-`accent: brand`, `series: brand teal`.
+A theme can name colors with one `color NAME: VALUE` line each. The name works
+wherever a built-in one does: `[brand]`, `fill: brand-100`, `accent: brand`,
+`series: brand teal`, `{brand | text}` spans.
 
 ```yuhwa
 theme acme extends paper
@@ -815,15 +791,15 @@ api -> cache [fill: brand-100, stroke: brand-600]
 
 The value can be:
 
-- **one color**: `color brand: #f97316`. It becomes shade `500`, and yuhwa
-  mixes the lighter and darker shades from it.
+- **one color**: `color brand: #f97316`. It becomes shade `500`; yuhwa mixes
+  the other shades from it.
 - **a color name to copy**: `color ink: slate`. `ink` gets every shade of
-  `slate`, so you can rename a color for what it means.
-- **eleven colors**, `50` to `950`, separated by spaces or commas, when you
-  want every shade exact.
+  `slate`.
+- **eleven colors**, `50` to `950`, separated by spaces or commas, for exact
+  shades.
 
-To change single shades, write `color NAME-LEVEL: VALUE`. The other shades stay
-as they were, mixed from your color or copied from a built-in ramp:
+`color NAME-LEVEL: VALUE` changes a single shade; the others stay as they
+were:
 
 ```yuhwa
 theme acme extends paper
@@ -836,15 +812,10 @@ direction: right
 web [brand] -> api [brand]
 ```
 
-An own color works wherever a built-in name does: in props (`[brand]`,
-`fill: brand-100`), in theme keys and in spans (`{brand | text}`).
-
 Define the name first (`color brand: …`), or use a built-in one:
-`color red-50: #fff0f0` changes only the lightest red. The levels are `50`,
-`100` to `900` in steps of 100, and `950`.
-
-You can replace a built-in name too: `color blue: #1d4ed8` makes every
-`[blue]` in the diagram your blue.
+`color red-50: #fff0f0` changes only the lightest red. Levels are `50`,
+`100` to `900` in steps of 100, and `950`. `color blue: #1d4ed8` replaces a
+built-in name: every `[blue]` in the diagram becomes your blue.
 
 ```yuhwa
 theme acme extends paper
@@ -858,13 +829,12 @@ build [ok] -> test [warn] -> deploy [fail]
 deploy -> docs [blue]
 ```
 
-Because the name stands for a whole ramp, it follows the theme's
-[tones](#how-a-theme-draws-a-color-name) like any built-in name. So `[brand]`
-in `paper` draws shades `50`, `300` and `900`, not `#f97316` itself; write
-`stroke: brand-500`, or set `node-tone: 50 500 900`, to see the exact color.
-In a pair (`theme: acme, midnight`) the dark theme knows the light theme's
-names and draws them with its dark shades. A dark theme can define a name
-again to pick a different color.
+A name stands for a whole ramp and follows the theme's
+[tones](#how-a-theme-draws-a-color-name): `[brand]` in `paper` draws shades
+`50`, `300` and `900`, not `#f97316` itself. Write `stroke: brand-500`, or set
+`node-tone: 50 500 900`, for the exact color. In a pair
+(`theme: acme, midnight`) the dark theme knows the light theme's names and
+draws them with dark shades; it can define a name again for a different color.
 
 A name is lower case letters, digits and hyphens, starting with a letter. It
 cannot end in a number (`brand-2`), which would read as a shade.
@@ -884,54 +854,4 @@ pill -> hexagon -> note
 circle -> cylinder -> text
 ```
 
-## Edges
-
-```yuhwa
-a -> b: solid
-c --> d: dashed
-e ..> f: dotted
-g => h: thick
-i <-> j: both ends
-k -> l: animated [flow, #3b82f6]
-m -> n: heads
-  head: diamond
-  tail: dot
-```
-
-## Classes
-
-Define a look once and apply it by name. Props on the element override the
-class.
-
-```yuhwa
-.svc [#3b82f6]
-  sub: service
-.store [#f59e0b, cylinder]
-.async [dashed, flow]
-
-api "API" .svc
-billing "Billing" .svc [#10b981]
-db "Postgres" .store
-
-api -> db
-api -> billing: invoice .async
-```
-
-## Diagram settings
-
-Settings at the top of the file change the whole diagram: `curve`, `gap`,
-`rank-gap`, `padding`, `font`, `font-size`, `background`, `grid`, `shadow`,
-`radius`, `stroke-width`, `shape`, `subtitle`, `accent` and every other
-[theme key](#your-own-theme). The [settings table](./syntax#settings) has the
-details.
-
-```yuhwa
-curve: orthogonal
-radius: 2
-shadow: false
-grid: true
-font: JetBrains Mono
-
-a "build" -> b "test" -> c "deploy"
-b -> d "report": [dotted]
-```
+Arrows, classes and diagram-wide settings are in the [syntax reference](./syntax#arrows).

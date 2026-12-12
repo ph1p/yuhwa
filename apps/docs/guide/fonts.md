@@ -2,12 +2,12 @@
 
 A yuhwa SVG names its fonts but does not carry the font files. Whatever shows
 the SVG supplies them: the page, the browser, the operating system or the PNG
-renderer. This page covers which fonts you can name and where each works.
+renderer.
 
 ## Picking a font
 
-Set the font for one diagram with the `font` setting, or for every diagram
-that uses a theme with the theme's `font` key:
+Set the `font` setting for one diagram, or a theme's `font` key for every
+diagram using it:
 
 ```yuhwa
 font: Georgia
@@ -32,14 +32,13 @@ theme: brand
 | any other name    | that name, then `ui-sans-serif, system-ui, sans-serif`                                             |
 | a monospaced name | a name containing `mono`, `code` or `courier` is set as monospace, then `ui-monospace, monospace`  |
 
-Any font family name works: a system font such as `Georgia` or `Menlo`, or a
-web font the page loads, such as `Inter` or `IBM Plex Sans`. When the font is
-missing, the diagram falls back to the rest of the stack, so text always shows.
+Any family name works: a system font (`Georgia`, `Menlo`) or a web font the
+page loads (`Inter`, `IBM Plex Sans`). A missing font falls back to the rest
+of the stack, so text always shows.
 
 ### Fallback fonts
 
-Name more fonts, separated by commas, to pick what shows when the first one
-is missing. Each viewer sees the first font in the list they have:
+Separate fonts with commas; each viewer sees the first one they have:
 
 ```yuhwa
 font: Lora, Georgia, serif
@@ -47,32 +46,30 @@ a "Lora, or Georgia" -> b "or any serif font"
 ```
 
 `sans`, `serif` and `mono` in a list stand for their whole stack, so
-`font: Lora, serif` falls back to Georgia, Cambria and the other serif
-fonts. A list that does not end in `sans`, `serif`, `mono` or a CSS generic
-family (`sans-serif`, `serif`, `monospace`, `system-ui` …) gets the sans or
-mono ending from the table. Whether the diagram counts as monospace depends
-on the first font only.
+`font: Lora, serif` falls back to Georgia, Cambria and the other serif fonts.
+A list that does not end in `sans`, `serif`, `mono` or a CSS generic family
+(`sans-serif`, `serif`, `monospace`, `system-ui` …) gets the sans or mono
+ending from the table. Only the first font decides whether the diagram counts
+as monospace.
 
 The [visual editor](./editor.md) suggests fonts for the `font` setting and
-names the font of the list it really shows, such as the fallback when the
-first font is missing on your computer.
+names the font it really shows, such as the fallback when the first font is
+missing on your computer.
 
-A node, edge, group or panel takes its own `font` the same way:
+A node, edge, group or panel takes its own `font`:
 `a "Title" [font: serif]`, or `[font: "Lora, serif"]` for a list. A span sets
 the font of part of a text: `"{font: mono | v2} release"`. See
 [text](./syntax.md#text).
 
-Text weight comes from `font-weight` on a node, edge, group or panel, and
-from the theme (titles are `600`). A weight only shows when the font has it.
-A font with only a regular face shows bold text as regular, or as a faked
-bold.
+Weight comes from `font-weight` on a node, edge, group or panel, and from the
+theme (titles are `600`). It only shows when the font has that weight; a font
+with only a regular face shows bold as regular, or as a faked bold.
 
 ### Card bodies
 
 The body lines of a [card](./syntax.md#cards) are always monospace, so code
-and columns line up. They use the `mono` stack unless the diagram font is
-itself monospaced. `mono: false` on the node sets the body in the diagram
-font instead.
+and columns line up: the `mono` stack unless the diagram font is itself
+monospaced. `mono: false` on the node uses the diagram font instead.
 
 ## Where fonts come from
 
@@ -86,8 +83,8 @@ font instead.
 
 ### Inline SVG
 
-An inline SVG is part of the page, so it uses the page's fonts like any other
-text. Load the font as usual, then name it:
+An inline SVG uses the page's fonts like any other text. Load the font, then
+name it:
 
 ```html
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" />
@@ -99,14 +96,13 @@ a -> b -> c
 </code></pre>
 ```
 
-In the browser, yuhwa measures text with a canvas in the diagram's font, so
-boxes fit the text exactly. A web font that has not loaded yet is measured
-with its fallback. The script tag, `<yuhwa-diagram>` and `renderCanvas`
-therefore load the diagram's web fonts, in the weights it uses, and redraw
-once they arrive.
+In the browser, yuhwa measures text with a canvas in the diagram's font. A web
+font that has not loaded yet is measured with its fallback, so the script tag,
+`<yuhwa-diagram>` and `renderCanvas` load the diagram's web fonts, in the
+weights it uses, and redraw once they arrive.
 
 When you call `render` yourself, `loadFonts(svg)` does the same. It resolves
-`true` when a font arrived, and you should render again:
+`true` when a font arrived; render again then:
 
 ```ts
 import { render, loadFonts } from 'yuhwa/browser';
@@ -117,21 +113,21 @@ if (await loadFonts(svg)) ({ svg } = render(source));
 
 ### SVG as an image
 
-A browser shows an SVG image in isolation. It cannot reach the page's fonts
-or load fonts from the network, so only fonts installed on the reader's
-computer apply. This covers `<img>` tags, CSS backgrounds, the image links
-that `yuhwa md` writes, SVGs on GitHub and `yuhwa serve` image URLs.
+A browser shows an SVG image in isolation: no page fonts, no network fonts,
+only fonts installed on the reader's computer. This covers `<img>` tags, CSS
+backgrounds, the image links `yuhwa md` writes, SVGs on GitHub and
+`yuhwa serve` image URLs.
 
-For an SVG shown as an image, pick a font readers have: the default `sans`,
-or a system font such as `Georgia`, `Verdana` or `Courier New`. If the
-diagram must use a web font, export a PNG instead.
+Pick a font readers have: the default `sans`, or a system font such as
+`Georgia`, `Verdana` or `Courier New`. If the diagram must use a web font,
+export a PNG instead.
 
 ## Canvas and PNG in the browser
 
 `renderCanvas` and `svgToCanvas` draw the SVG as an image, which normally
 means system fonts only. To keep web fonts, they first embed every
 `@font-face` font of the page that the diagram names, as `data:` URLs inside
-the SVG. So a canvas on a page that loads Inter shows Inter.
+the SVG.
 
 ```ts
 import { renderCanvas } from 'yuhwa/browser';
@@ -184,9 +180,9 @@ It does not work with:
 
 ## PNG from the command line
 
-`yuhwa render -o x.png` draws with [resvg](https://github.com/linebender/resvg),
+`yuhwa render -o x.png` draws with [resvg](https://github.com/linebender/resvg)
 through the optional [`@resvg/resvg-js`](https://www.npmjs.com/package/@resvg/resvg-js)
-package. Install it next to yuhwa first:
+package. Install it next to yuhwa:
 
 ::: code-group
 
@@ -202,7 +198,7 @@ pnpm add -D @resvg/resvg-js
 
 ::: tip Through npx or pnpm dlx
 A plain `npx yuhwa` or `pnpm dlx yuhwa` does not fetch `@resvg/resvg-js`.
-Name both packages to run once without installing anything:
+Name both packages:
 
 ```sh
 npx -p yuhwa -p @resvg/resvg-js yuhwa render diagram.yu -o diagram.png
@@ -211,23 +207,23 @@ pnpm --package=yuhwa --package=@resvg/resvg-js dlx yuhwa render diagram.yu -o di
 
 :::
 
-resvg reads the fonts installed on the system. Pass font files, or folders of
-them, with `--font` (repeatable):
+resvg reads the system's fonts. Add font files, or folders of them, with
+`--font` (repeatable):
 
 ```sh
 yuhwa render diagram.yu -o diagram.png --font fonts/Inter.ttf
 yuhwa render diagram.yu -o diagram.png --font ./fonts --font ~/Library/Fonts
 ```
 
-The family name in the diagram must match the font's internal family name,
-as a font viewer shows it. resvg reads `ttf`, `otf` and `ttc` files. A
-`woff` or `woff2` file is an error; in a folder, such files are ignored.
+The family name in the diagram must match the font's internal family name, as
+a font viewer shows it. resvg reads `ttf`, `otf` and `ttc` files. A `woff` or
+`woff2` file is an error; in a folder, such files are ignored.
 
-CI and containers have few fonts installed. Install the ones your diagrams
-name, or commit them and pass `--font`, so the PNG looks the same everywhere.
-`--no-system-fonts` ignores installed fonts, so a machine with extra fonts
-cannot change the result. Text in a family that no `--font` file provides is
-then left out, so pass a font for every family the diagram uses, including the
+CI and containers have few fonts. Install the ones your diagrams name, or
+commit them and pass `--font`, so the PNG looks the same everywhere.
+`--no-system-fonts` ignores installed fonts, so extra fonts on a machine
+cannot change the result. Text in a family no `--font` file provides is then
+left out: pass a font for every family the diagram uses, including the
 monospace one for card bodies:
 
 ```sh
@@ -236,7 +232,7 @@ yuhwa render diagram.yu -o diagram.png --font ./fonts --no-system-fonts
 
 ## Measuring text
 
-yuhwa sizes boxes to fit their labels, so it must know the text width.
+yuhwa sizes boxes to their labels, so it must know the text width.
 
 | where             | how text is measured                                             |
 | ----------------- | ---------------------------------------------------------------- |

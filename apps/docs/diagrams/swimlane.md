@@ -1,8 +1,8 @@
 # Swimlane
 
-A flowchart split into lanes: one band per team, system or role, running
-across the whole diagram. The flow keeps its ranks, so a step in one lane
-lines up with the steps beside it in the others.
+A flowchart split into lanes: one band per team, system or role. The flow
+keeps its ranks, so a step in one lane lines up with the steps beside it in
+the others.
 
 ```yuhwa
 title: Order to cash
@@ -36,14 +36,13 @@ check -> lead: rejected [dashed]
 ```
 
 `[lane]` on a top-level group makes it a lane. Lanes keep their written order,
-touch their neighbours and span every rank, so an edge between lanes only
-crosses lane borders. Each lane carries its label in a header strip.
+touch their neighbours and span every rank. Each has a header strip with its
+label.
 
 ## Direction
 
-With `direction: right` (or `left`) the lanes are rows and the header sits
-on the left. With `direction: down` (or `up`) they are columns with the
-header on top.
+With `direction: right` or `left` the lanes are rows with the header on the
+left. With `down` or `up` they are columns with the header on top.
 
 ```yuhwa
 direction: down
@@ -67,13 +66,13 @@ order -> pay -> pack -> deliver -> receive
 ## Every group at once
 
 `lanes: true` turns every top-level group into a lane, as above. A group opts
-out with `[lane: false]` and sits after the lanes like any node outside them.
-Nodes outside every lane get a warning, since they have no band of their own.
+out with `[lane: false]` and sits after the lanes. Nodes outside every lane
+get a warning.
 
 ## Groups inside a lane
 
-Groups nest inside a lane as anywhere else. Only top-level groups become
-lanes: `lane` on a nested group gives a warning.
+Groups nest inside a lane. Only top-level groups become lanes: `lane` on a
+nested group gives a warning.
 
 ```yuhwa
 direction: right
@@ -98,22 +97,19 @@ triage -> answer: known issue
 triage -> investigate -> fix -> answer
 ```
 
-A lane with no members, like Billing here, keeps its slot, so lanes do not
-shift while you draw the process.
+A lane with no members, like Billing here, keeps its slot.
 
 ## Styling
 
 A lane takes the usual [group props](../guide/syntax#group-props): a color,
 `fill`, `stroke`, `text`, the font props, `dashed` and `padding`. Lanes
-alternate in shade to keep neighbours apart. A long label wraps inside the
-header strip.
+alternate in shade. A long label wraps in the header strip.
 
 ## From Mermaid
 
 `yuhwa convert` reads Mermaid's `swimlane-beta`: each top-level subgraph
-becomes a lane and everything else converts as a [flowchart](./flowchart).
-A node that Mermaid puts in two lanes stays in its first one, and a node
-outside every lane gets a warning.
+becomes a lane, the rest converts as a [flowchart](./flowchart). A node in two
+lanes stays in its first; a node outside every lane gets a warning.
 
 ```mermaid
 swimlane-beta LR
@@ -126,13 +122,12 @@ swimlane-beta LR
   request --> triage
 ```
 
-Mermaid's `eventmodeling` diagram maps onto lanes too. Its time frames run
-left to right in number order, in three lanes: UI and processors, commands
-and read models, and events. A namespaced entity such as
-`External.InventoryChanged` gets its own lane. Each kind keeps its
-event-modeling color, data blocks show under the label, and `->> 03` adds a
-link to frame 03. A reset frame (`rf`) keeps its place on the timeline with no
-link from the frame before it.
+Mermaid's `eventmodeling` maps onto lanes too. Time frames run left to right
+in number order, in three lanes: UI and processors, commands and read models,
+and events. A namespaced entity such as `External.InventoryChanged` gets its
+own lane. Each kind keeps its event-modeling color, data blocks show under the
+label, and `->> 03` links to frame 03. A reset frame (`rf`) keeps its place
+with no link from the frame before it.
 
 ```mermaid
 eventmodeling

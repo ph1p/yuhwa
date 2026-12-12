@@ -1,9 +1,7 @@
 # Tree
 
-A `tree` panel draws a hierarchy: a taxonomy, a decision breakdown, a site
-map, a team. Write one item per line and indent the items under it. yuhwa
-lays the tree out top-down and joins each parent to its children with
-straight connectors.
+A `tree` panel draws a hierarchy: a taxonomy, a site map, a team. Write one
+item per line and indent children under their parent.
 
 ```yuhwa
 tree animals "Animals" {
@@ -21,8 +19,8 @@ tree animals "Animals" {
 
 ## Org charts
 
-`orgchart` is the same panel for people, except every card shows the person's
-initials in an avatar (`avatars: show` by default).
+`orgchart` is the same panel for people, with the initials in an avatar on
+every card (`avatars: show` by default).
 
 ```yuhwa
 orgchart eng "Engineering" {
@@ -37,7 +35,7 @@ orgchart eng "Engineering" {
 }
 ```
 
-Alan is an aside: he sits beside Ada's stem, not in the level below her.
+Alan is an aside: he sits beside Ada's stem, not in the level below.
 
 ## Syntax
 
@@ -55,41 +53,37 @@ Props combine: `Grace [sub: CTO, blue, dashed]`. Quote a `sub` that holds a
 comma: `[sub: "Head of Sales, EMEA"]`.
 
 Several top-level items draw a forest, side by side. Indent with spaces or
-tabs, but stay consistent: a line whose dedent lands between two levels is
-still placed, under the closest line above it that is indented less, and
-yuhwa warns about it. An aside needs a parent, and an aside with children of
-its own is drawn as a regular child.
+tabs, consistently. A line whose dedent lands between two levels goes under
+the closest line above it that is indented less, with a warning. An aside
+needs a parent; an aside with children of its own is drawn as a regular child.
 
-A parent whose children are all leaves, and who has more than `wrap` of them
-(4 by default), stacks them in a column on a side rail to keep wide levels
-compact.
+A parent whose children are all leaves, and has more than `wrap` of them (4 by
+default), stacks them in a column on a side rail.
 
 ## Editing
 
-Each item is a part, so the editor can rename, recolor, move, add and remove
-items. A new item gets a fresh name (`New item`, `New item 2`, …), and a new
-child takes the indentation of its siblings.
+Each item is a part: the editor can rename, recolor, move, add and remove
+items. New items are named `New item`, `New item 2`, …, and a new child takes
+its siblings' indentation.
 
 Every card is also a handle. Drag a card:
 
-- onto another card, and that item becomes its parent. The card moves with
-  everything under it, indented one level in from the new parent, after the
-  parent's other children. A card can't go onto itself or anything under it.
-- between its siblings in the same row (or stacked column), and it moves to
-  that place, again with everything under it.
+- onto another card to make that item its parent. The card moves with
+  everything under it, after the parent's other children. A card can't go onto
+  itself or anything under it.
+- between its siblings in the same row (or stacked column) to move it there,
+  again with everything under it.
 
-Asides move the same way, with one difference. Drop an aside onto another
-aside of the same parent to take that place in the list. Drop it onto any
-other card to make it that item's aside. It keeps `[aside]`.
+An aside dropped onto another aside of the same parent takes that place in the
+list; dropped onto any other card, it becomes that item's aside (it keeps
+`[aside]`).
 
-While you drag, a ghost of the card follows the pointer. The new parent gets
-a ring, or a bar marks the slot among the siblings.
+A ghost follows the pointer, and a ring or a bar marks the target. The drop is
+written into the text, with no layout entry. A drop anywhere else changes
+nothing.
 
-The drop is written into the text, so no layout entry stays behind. A drop
-anywhere else changes nothing.
-
-The panel also has a `size` handle at its bottom-right corner.
-`eng size by 80 40` spreads the cards 80 wider and 40 taller.
+The `size` handle at the bottom-right corner: `eng size by 80 40` spreads the
+cards 80 wider and 40 taller.
 
 ## Examples
 
@@ -112,8 +106,8 @@ orgchart support "Support" {
 }
 ```
 
-The night shift has two children and keeps them side by side. The day shift
-has five, more than `wrap: 3`, so they stack.
+The night shift keeps its two children side by side. The day shift has five,
+more than `wrap: 3`, so they stack.
 
 ### Left to right
 
@@ -134,14 +128,13 @@ tree board "Board" {
 ```
 
 Two top-level items make a forest. With `direction: right` the levels run left
-to right and the children of a parent always run down a column.
+to right and a parent's children run down a column.
 
 ### Other trees
 
-A [mind map](./mindmap) grows outward from one topic, and a
-[files panel](./files) draws files and folders. For a tree whose nodes need
-shapes or extra edges, write plain nodes and edges and let the
-[flowchart](./flowchart) layout place them.
+Use a [mind map](./mindmap) to grow outward from one topic, a
+[files panel](./files) for files and folders, and plain nodes and edges in a
+[flowchart](./flowchart) when nodes need shapes or extra edges.
 
 ## Header props
 

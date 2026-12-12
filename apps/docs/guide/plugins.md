@@ -1,10 +1,8 @@
 # Plugins
 
-Everything beyond plain boxes and arrows is a plugin: extra themes, chart and
-table rows in cards, window frames, the legend and footer strips, and panels
-such as sequence, timeline, chart and git. You can add your own the same way.
-
-`yuhwa` registers the built-in plugins on import. Nothing to set up.
+Everything beyond plain boxes and arrows is a plugin: themes, card rows,
+window frames, the legend and footer strips, and panels such as sequence and
+git. `yuhwa` registers the built-in ones on import. Add your own the same way.
 
 | plugin     | adds                                                                                                |
 | ---------- | --------------------------------------------------------------------------------------------------- |
@@ -57,7 +55,7 @@ api -> ci
 
 ## Frames
 
-`frame` wraps a card in window chrome. The word after the kind shows in the
+`frame` wraps a card in window chrome. The text after the kind shows in the
 bar: a URL for `browser`, a title for `window`, a path for `terminal`.
 
 ```yuhwa
@@ -78,8 +76,8 @@ app -> cli -> prefs
 
 ## Legend
 
-`legend` adds a key under the diagram, above the footer. Split items with
-`|`. Each item starts with its swatch:
+`legend` adds a key under the diagram, above the footer. Split items with `|`;
+each starts with its swatch:
 
 | item             | swatch                                                     |
 | ---------------- | ---------------------------------------------------------- |
@@ -99,8 +97,7 @@ api --> queue "Queue" [#f43f5e]
 ## Footer
 
 `footer` adds a strip under the diagram. Split items with `|`: the first sits
-left, the last right, the rest in between. Items take inline markup, style
-spans included.
+left, the last right, the rest in between. Items take inline markup.
 
 ```yuhwa
 title: Shop release **v2.4**
@@ -116,17 +113,17 @@ Astro, VuePress) load the plugins named by the nearest `yuhwa.config.ts` (or
 `.js`), `yuhwa.config.json` or `"yuhwa": { "plugins": [...] }` in
 `package.json`, looking up from the diagram. Each entry is a package name or a
 path from that folder; its default export is a plugin or a list of them.
-`--plugin <module>` adds one for a single command, and `yuhwa plugins` lists
-what is loaded. The language server, `yuhwa edit` and the docs dev servers
-pick up an edited config. Restart them after editing a plugin's own code or an
+`--plugin <module>` adds one for a single command; `yuhwa plugins` lists what
+is loaded. The language server, `yuhwa edit` and the docs dev servers pick up
+an edited config. Restart them after editing a plugin's own code or an
 ES-module config (`.ts`, `.mjs` or `export default`), which Node keeps loaded.
 
 ```json
 { "plugins": ["yuhwa-plugin-pricing", "./plugins/checklist.js"] }
 ```
 
-A `yuhwa.config.ts` (or `.mts`, `.js`, `.mjs`) can also hold plugins inline.
-TypeScript needs Node 22.18 or later.
+A `.ts`, `.mts`, `.js` or `.mjs` config can hold plugins inline. TypeScript
+needs Node 22.18 or later.
 
 ```ts
 import checklist from './plugins/checklist.ts';
@@ -138,10 +135,9 @@ In code, pass plugins to `use`.
 
 ### Project defaults
 
-The same config can stand in for a
-[`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram) and sets what every
-diagram below it starts with. A diagram's own settings win, and so do `--var`
-and `--kit`.
+The same config sets what every diagram below it starts with, and can stand in
+for a [`yuhwa.kit.yu`](./themes#one-kit-for-every-diagram). A diagram's own
+settings win, and so do `--var` and `--kit`.
 
 ```json
 {
@@ -160,22 +156,19 @@ and `--kit`.
 ## Writing a plugin
 
 A plugin is a plain object passed to `use`. Give it a `description`; `yuhwa
-plugins` shows it. Registering the same `name` twice does nothing, so `use` is
-safe to call from several modules. `unuse(name)` removes a plugin and restores
-whatever it replaced.
+plugins` shows it. Registering the same `name` twice does nothing. `unuse(name)`
+removes a plugin and restores whatever it replaced.
 
-`render` never throws, and neither do your plugin's functions inside it: an
-exception becomes an error diagnostic (`plugin "dots": render failed: …`) and
-the call draws nothing. When a panel's `parse` throws, the error sits on the
-panel's first line and the panel is drawn empty; its other functions are not
-called. A plugin that registers a panel, statement, shape, marker, frame, row
-kind or decoration another plugin already owns replaces it, with a
-`console.warn`.
+`render` never throws: an exception in a plugin function becomes an error
+diagnostic (`plugin "dots": render failed: …`) and the call draws nothing. When
+a panel's `parse` throws, the error sits on the panel's first line, the panel
+is drawn empty and its other functions are not called. Registering a panel,
+statement, shape, marker, frame, row kind or decoration another plugin already
+owns replaces it, with a `console.warn`.
 
 `yuhwa/plugin` holds everything for writing one: the kind types, `definePlugin`
 (types a plugin object without annotations) and helpers for text, colors,
-props and geometry. The built-in plugins import nothing else, so your plugin
-can do whatever a built-in one does.
+props and geometry. The built-in plugins import nothing else.
 
 ```ts
 import { use, render } from 'yuhwa';
@@ -231,8 +224,8 @@ the line, `true` when you merged it into the previous row (as tables do), or
 ### Panel kinds
 
 A panel kind owns a block `kind id "Title" { ... }`. The parser reads the
-`key: value` prop lines at the top of the body and hands the kind the rest
-dedented; layout places the box; you draw inside it.
+`key: value` prop lines at the top and hands the kind the rest dedented; layout
+places the box; you draw inside it.
 
 ```ts
 import { use } from 'yuhwa';
@@ -284,12 +277,12 @@ keep them as they are.
 `render` returns raw SVG, so pass all user text through `esc`. It escapes
 `& < > "`, which covers element text and quoted attribute values.
 
-A kind describes itself. `title` and `description` show in the guide, on
-hover in editors and in the visual editor's Insert menu. `example` is a whole
-panel: `yuhwa guide <kind>` prints it and the Insert menu adds it. `guide`
-describes the body lines in one sentence for [`yuhwa guide`](./ai) (the header
-props come from `options`). A kind with `handles` also sets `layoutParts`,
-naming its parts for the `layout` block.
+A kind describes itself. `title` and `description` show in the guide, on hover
+in editors and in the Insert menu. `example` is a whole panel:
+`yuhwa guide <kind>` prints it and the Insert menu adds it. `guide` describes the body lines
+in one sentence for [`yuhwa guide`](./ai); header props come from `options`. A
+kind with `handles` also sets `layoutParts`, naming its parts for the `layout`
+block.
 
 `aliases` maps other tools' names for the kind to the body line that makes
 one, such as `{ pie: 'type: pie', bar: '' }`. A header with an unknown keyword
@@ -298,8 +291,7 @@ kinds suggest anything.
 
 #### Letting users adjust the drawing
 
-Automatic placement never fits every case. A panel kind can name its parts and
-let the user nudge each one:
+A panel kind can name its parts and let the user nudge each one:
 
 - `ctx.offsets` holds the offsets the user set, by part name. They come from
   `panel:part D` (or `panel:part DX DY`) lines in the
@@ -368,8 +360,8 @@ panel of every diagram.
 #### Working out the geometry once
 
 `measure`, `render` and `handles` usually need the same positions. Layout
-hands all three the same `ctx` object, so wrap the function that computes them
-in `perPass` and it runs (and measures text) once per panel per render:
+hands all three the same `ctx`, so wrap the function that computes them in
+`perPass` to run it once per panel per render:
 
 ```ts
 import { perPass, type PanelCtx } from 'yuhwa/plugin';
@@ -381,8 +373,7 @@ const geometry = perPass((items: string[], { fs, measure }: PanelCtx) => {
 // measure: (items, ctx) => { const g = geometry(items, ctx); return { w: g.w, h: items.length * g.rowH }; }
 ```
 
-The cache is keyed on the `ctx` and the parsed data, so a new parse or a new
-layout pass computes it again.
+The cache is keyed on the `ctx` and the parsed data.
 
 #### Editable parts
 
@@ -464,9 +455,9 @@ assert.deepEqual(verifyPanel('checklist'), []);
 
 ### Statements, shapes and markers
 
-These three extend the language itself. A statement owns a keyword at the start
-of a line. A keyword followed by an arrow, `:` or `,` is still an edge, a
-setting or a node list, so a node named like a keyword keeps working.
+A statement owns a keyword at the start of a line. A keyword followed by an
+arrow, `:` or `,` is still an edge, a setting or a node list, so a node named
+like a keyword keeps working.
 
 ```ts
 import { use } from 'yuhwa';

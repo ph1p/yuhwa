@@ -1,9 +1,9 @@
 # User journey
 
-A user journey maps how someone feels at each step of a task. A `journey`
-panel runs the tasks left to right under colored section bands. Each task
-gets a score from 1 (unhappy) to 5 (happy), drawn as a face with a line
-joining the faces. The actors are dots under each task, with a legend.
+A `journey` panel maps how someone feels at each step of a task. Tasks run
+left to right under colored section bands. Each task has a score from 1
+(unhappy) to 5 (happy), drawn as a face with a line joining the faces. Actors
+are dots under each task, with a legend.
 
 ```yuhwa
 journey day "My working day" {
@@ -16,9 +16,6 @@ journey day "My working day" {
   Sit down: 5 by Me
 }
 ```
-
-A `--- Name ---` line opens a section, and the task lines under it belong
-to it. Each task is its label, a colon, the score, then `by` and the actors.
 
 ## Syntax
 
@@ -33,13 +30,14 @@ to it. Each task is its label, a colon, the score, then `by` and the actors.
 
 A score outside 1 to 5 gives a warning and is clamped. A task without a score
 gives a warning and is skipped. Sections without a color cycle through the
-theme's [`series`](../guide/themes#series-colors). Each actor gets a color in order of first appearance.
+theme's [`series`](../guide/themes#series-colors). Each actor gets a color in
+order of first appearance.
 
-A journey panel has a `size` handle at its bottom-right corner.
+The `size` handle at the bottom-right corner resizes the panel:
 `day size by 80 40` makes it 80 wider and 40 taller. Each task (`t1`, `t2`, …)
-has a handle on its face: drag it up or down in the editor to set the score.
-Sections and tasks are parts, so the editor can rename, recolor, rescore,
-move, add and remove them.
+has a handle on its face: drag it up or down to set the score. Sections and
+tasks are parts, so the editor can rename, recolor, rescore, move, add and
+remove them.
 
 ## Examples
 
@@ -84,6 +82,6 @@ journey onboarding "First day" {
 
 ## From Mermaid
 
-`yuhwa convert` turns a Mermaid `journey` diagram into this panel. The title,
-the sections become `--- Name ---` lines and `task: score: actors` becomes
-`task: score by actors`. A score outside 1 to 5 is clamped, with a warning.
+`yuhwa convert` turns a Mermaid `journey` diagram into this panel: the title
+carries over, sections become `--- Name ---` lines and `task: score: actors`
+becomes `task: score by actors`.

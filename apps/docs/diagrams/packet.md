@@ -1,7 +1,7 @@
 # Packet
 
 A packet diagram lays out a protocol header or register as rows of bits: each
-field is a box as wide as its bits, with bit numbers above it.
+field is a box as wide as its bits.
 
 ```yuhwa
 packet tcp "TCP header without options" {
@@ -25,14 +25,14 @@ packet tcp "TCP header without options" {
 }
 ```
 
-The fixed header is 20 bytes. TCP options, when present, extend it in 32-bit
-words before the payload. [TCP header format in RFC 9293](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1).
+The fixed header is 20 bytes; options extend it in 32-bit words. See the
+[TCP header format in RFC 9293](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1).
 
 A field is `start..end: label`, `bit: label` for a single bit, or `+N: label`
-for the next N bits after the field above. By default, a row holds 32 bits.
-A field that runs past the end of a row continues on the next. Bits no field covers
-show as an empty dashed cell. Labels that do not fit shrink, then end in `…`;
-a label on a one-bit field stands on its side.
+for the next N bits after the field above. A row holds 32 bits by default; a
+field that runs past the end of a row continues on the next. Bits no field
+covers show as an empty dashed cell. Labels that do not fit shrink, then end in
+`…`; a label on a one-bit field stands on its side.
 
 ## Syntax
 
@@ -58,19 +58,17 @@ Fields go in order and must not overlap. Lines starting with `//` are comments.
 
 ## Editing
 
-Each field has a handle at its last bit. Dragging it makes the field wider or
-narrower in whole bits and writes the new range into its line; `+N` fields
-after it move along, up to the next field with fixed bits. `udp:source-port
-32` in the layout block holds a drag of 32 px that was not written back.
+Dragging a field's handle at its last bit widens or narrows it in whole bits
+and writes the new range into its line; `+N` fields after it move along, up to
+the next field with fixed bits. `udp:source-port 32` in the layout block holds
+a drag of 32 px that was not written back.
 
 The visual editor lists the fields in the sidebar, each with its label, first
 bit, last bit, width in bits and color. Up and down swap a field with its
 neighbour, so each takes the other's bits. Removing a field leaves its bits
 empty: a `+N` field after it is rewritten as a range so it stays in place. An
-edit that would make fields overlap is refused.
-
-`+ field` under the list adds a field after the last bit, 8 bits wide or up to
-the end of its row.
+edit that would make fields overlap is refused. `+ field` adds a field after
+the last bit, 8 bits wide or up to the end of its row.
 
 ## Examples
 
@@ -110,8 +108,8 @@ packet ctrl "CTRL register" {
 
 ## From Mermaid
 
-`yuhwa convert` reads `packet` and `packet-beta` diagrams: ranges, single
-bits, `+N` widths and the title carry over.
+`yuhwa convert` reads `packet` and `packet-beta`: ranges, single bits, `+N`
+widths and the title carry over.
 
 ```mermaid
 packet
@@ -135,6 +133,5 @@ packet udp-packet "UDP Packet" {
 }
 ```
 
-Mermaid's `bitsPerRow`, `showBits` and `bitOrder` live in the front matter
-config and are not read; set `bits`, `numbers` and `order` on the header
-instead.
+Mermaid's front matter config (`bitsPerRow`, `showBits`, `bitOrder`) is not
+read; set `bits`, `numbers` and `order` on the header.

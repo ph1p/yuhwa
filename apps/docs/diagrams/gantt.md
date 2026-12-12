@@ -1,7 +1,7 @@
 # Gantt
 
-A Gantt chart lays a plan out over time: tasks with dates or dependencies,
-sections, milestones and a line for today.
+A Gantt chart lays a plan out over time: tasks, sections, milestones and a
+line for today.
 
 ```yuhwa
 gantt plan "Q1 plan" {
@@ -23,9 +23,8 @@ A task is `id "Label" [props]: start, length`, or with the props at the end,
 (`2025-01-06`, `2025-01-06 14:00`), a month (`2025-03`), a quarter (`2025-Q2`)
 or `after a b`, the latest end of those tasks. Leave it out and the task starts
 where the one above ends. The length is `3h`, `5d`, `2w`, `3mo`, `2q`, `1y` or
-an end date; months, quarters and years follow the calendar. Dependency arrows
-are drawn for you, and a cycle or an unknown task gets a warning instead of a
-wrong chart.
+an end date; months, quarters and years follow the calendar. `after` draws
+dependency arrows; a cycle or unknown task gets a warning.
 
 | task prop                 | result                      |
 | ------------------------- | --------------------------- |
@@ -38,22 +37,20 @@ wrong chart.
 | `owner: ana`              | a note after the bar        |
 | `arrows: hide`            | no `after` arrows into it   |
 
-A task with a date stands alone. To draw an arrow without changing any dates,
-write a link line: `api -> mobile`, or `editor mobile -> ga` for several at
-once.
-
-In the visual editor, select the chart to edit it in the sidebar, where tasks
-are listed under their sections. A task's start and end have date pickers. You
-can also set the tasks it waits for (`after`), its length, the flags,
-progress, owner and arrows. The arrow buttons move a task up or down, past a
-section line too. A section can be renamed, recolored or removed, and
-"+ task" adds a task to it or to the end of the chart. The header's `today`
-option has a date picker with a "now" toggle. Edits keep the comments in the
-body.
+A task with a date stands alone. To draw an arrow without changing dates,
+write a link line: `api -> mobile`, or `editor mobile -> ga` for several.
 
 `--- Section ---` (or `section Name`) starts a group of rows, with a summary
-bar over its tasks when it has two or more. `--- Build [teal] ---` colors the
-section and every task in it that has no color of its own.
+bar when it has two or more tasks. `--- Build [teal] ---` colors the section
+and every task in it without a color of its own.
+
+In the visual editor, select the chart to edit it in the sidebar, with tasks
+listed under their sections. Set a task's start and end (date pickers),
+`after`, length, flags, progress, owner and arrows. The arrow buttons move a
+task up or down, past a section line too. Sections can be renamed, recolored
+or removed, and "+ task" adds a task to one or to the end. The header's
+`today` has a date picker with a "now" toggle. Edits keep comments in the
+body.
 
 | header prop | values                                                        |
 | ----------- | ------------------------------------------------------------- |
@@ -69,8 +66,8 @@ section and every task in it that has no color of its own.
 | `summary`   | `auto` (default: 2+ tasks), `show` or `hide`: section bars    |
 | `weekends`  | `show` shades Saturdays and Sundays                           |
 
-Elbow arrows run along the gap between rows, so they never cross a label.
-A label that does not fit on its bar goes after it.
+Elbow arrows run along the gap between rows, so they never cross a label. A
+label that does not fit on its bar goes after it.
 
 ```yuhwa
 gantt release "Release 2.0" {
@@ -112,8 +109,8 @@ gantt sprint "Sprint 12" {
 
 ### A roadmap by quarter
 
-Quarters as dates and lengths, a link from the API to the mobile app, and SDK
-work that follows the API without an arrow.
+Quarters as dates and lengths, a link line from the API to the mobile app, and
+SDK work that follows the API without an arrow.
 
 ```yuhwa
 gantt roadmap "Product roadmap 2026" {
@@ -135,22 +132,5 @@ gantt roadmap "Product roadmap 2026" {
   partners "Partner program": 1q from 2026-Q4
   api -> mobile
   editor mobile -> ga
-}
-```
-
-### A quarter by month
-
-```yuhwa
-theme: midnight
-
-gantt q2 "Q2" {
-  scale: month
-  bars: outline
-  arrows: curved
-
-  research "Research" [done]: 3w from 2025-04-01
-  design "Design": 4w after research
-  build "Build" [active, progress: 30%]: 6w after design
-  launch [milestone]: after build
 }
 ```

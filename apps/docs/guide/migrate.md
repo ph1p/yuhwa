@@ -9,28 +9,27 @@ Yuhwa 2.0 makes the syntax regular:
 - **Props follow what they style.** A panel item's props come after its
   name, a node's after the node, an edge's after its label.
 
-There is no compatibility mode, so every 1.x file needs one pass. Most old
-forms give an error or a warning, and many messages name the 2.0 form. The
-tables below list every change. The [syntax](./syntax) page describes the
-result.
+There is no compatibility mode: every 1.x file needs one pass. Most old forms
+give an error or warning that names the 2.0 form. The tables below list every
+change; [syntax](./syntax) describes the result.
 
 ## How to migrate
 
-1. Run `yuhwa check` over your diagrams, Markdown included:
+1. Run `yuhwa check` over diagrams and Markdown:
 
    ```sh
    yuhwa check diagrams/*.yu README.md docs/*.md
    ```
 
-2. Fix each reported line, using the tables below.
-3. Search for old forms that give no diagnostic, because they still read as
-   text and render differently:
+2. Fix each reported line with the tables below.
+3. Search for old forms that give no diagnostic because they still read as
+   text:
    - `*text*`, which is now italic instead of muted;
    - spans in the old form, `{red: text}` and `{size: 18 | x}`;
    - chips written `[[chip]]`;
    - panel items with their props after the value, `EU: 46 [#hex]`.
-4. Run `yuhwa lint` to catch the rest, and `yuhwa lint --fix` to format the
-   files. In CI, `yuhwa check --strict` fails on warnings too.
+4. Run `yuhwa lint` for the rest and `yuhwa lint --fix` to format. In CI,
+   `yuhwa check --strict` fails on warnings too.
 
 The [language server](./lsp) shows the same messages in your editor.
 
@@ -110,9 +109,8 @@ None of these give a diagnostic.
 | `Name [role: CTO]` (orgchart)                          | `Name [sub: CTO]`                      | same word as node props           |
 | `Name [assistant]` (orgchart)                          | `Name [aside]`                         | not only for people               |
 
-`orgchart` is now the people form of the new [`tree`](../diagrams/tree)
-panel: the same panel, with avatars shown by default. Use `tree` for any
-other hierarchy.
+`orgchart` is now the people form of the new [`tree`](../diagrams/tree) panel,
+with avatars on by default. Use `tree` for other hierarchies.
 
 ## The layout block
 

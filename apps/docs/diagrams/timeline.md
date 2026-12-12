@@ -1,6 +1,6 @@
 # Timeline
 
-A timeline puts events on a line: a roadmap's quarters, release versions, the hours of an incident.
+A timeline puts events on a line: roadmap quarters, release versions, incident hours.
 
 ```yuhwa
 theme: midnight
@@ -24,19 +24,19 @@ timeline day "Release day" {
 }
 ```
 
-Each event is `when [color]: title`, with `- detail` lines below. The colon
-needs a space after it, so times like `12:30` work. `direction: down` runs
-top to bottom.
+Each event is `when [color]: title`, with detail lines below. The colon needs
+a space after it, so times like `12:30` work. `direction: down` runs top to
+bottom.
 
-Nudge an event to add space before it: `roadmap:Q2 40` names the event by its
-`when` when that is one unique word, else by position (`e3` is the third).
+Nudge an event to add space before it: `roadmap:Q2 40`. An event is named by
+its `when` if that is one unique word, else by position (`e3` is the third).
 
 ## Editing
 
-In the [visual editor](../guide/editor#styling), select the timeline and open an
-event in the Parts list to change its `when`, title or color, move it (with
-its details) with ↑ ↓, or remove it with ✕. `+ event` adds one at the end,
-the year after the last one when that is a year.
+In the [visual editor](../guide/editor#styling), open an event in the Parts
+list to change its `when`, title or color, move it (with its details) with
+↑ ↓, or remove it with ✕. `+ event` adds one at the end, the year after the
+last one when that is a year.
 
 ## Examples
 
@@ -57,8 +57,6 @@ timeline history "Releases" {
 
 ### Incident
 
-A vertical timeline reads like a log.
-
 ```yuhwa
 theme: terminal
 
@@ -76,8 +74,6 @@ timeline outage "Checkout outage" {
 ```
 
 ### Two timelines
-
-`panels: column` stacks them.
 
 ```yuhwa
 title: Search launch

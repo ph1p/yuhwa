@@ -1,6 +1,6 @@
 # Examples
 
-Expand a recipe, copy its source, and replace the labels, connections or data. **Edit** opens a single-file recipe in the browser.
+Expand a recipe, copy its source, replace the labels and data. **Edit** opens a single-file recipe in the browser.
 
 | In your project               | What to do                                                                        |
 | ----------------------------- | --------------------------------------------------------------------------------- |
@@ -294,31 +294,8 @@ chart conversion "Conversion" {
 
 </details>
 
-<details id="shared-services" class="details custom-block">
-<summary>Shared services · Reuse the same nodes across files</summary>
-
-Save this as `shared/services.yu` next to your diagram.
-
-```yuhwa no-render
-.svc [blue-500]
-.store [amber-500, cylinder]
-
-web "Web" .svc [sub: "Next.js"]
-api "API" .svc
-db "Postgres" .store
-```
-
-```yuhwa
-import "./shared/services.yu"
-
-web -> api
-api -> db: SQL
-```
-
-</details>
-
 ## Ready-to-edit projects
 
 - **Release readiness** pairs a rollout flow with a workboard. Open **New → Release readiness** in the [editor](/editor/) or [download both files and follow the walkthrough](./editor#example-project).
 - <span id="everything-at-once"></span> **Everything at once** combines styled graphs, cards and panels in one file. Open **New → Everything (showcase)** in the [editor](/editor/).
-- Browse [all diagram types](../diagrams/) for more copyable examples, or [generate a diagram from your data](./real-data).
+- Browse [all diagram types](../diagrams/) for more examples, [share nodes across files](./panels#imports) or [generate a diagram from your data](./real-data).

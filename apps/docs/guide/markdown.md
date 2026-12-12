@@ -1,8 +1,7 @@
 # Markdown and GitHub
 
-GitHub, GitLab and most Markdown hosts do not run diagram plugins. `yuhwa md`
-renders the diagrams ahead of time into plain SVG files next to your Markdown,
-so they show up everywhere.
+GitHub, GitLab and most Markdown hosts run no diagram plugins. `yuhwa md`
+renders diagrams ahead of time into SVG files next to your Markdown.
 
 ## Workflow
 
@@ -30,9 +29,8 @@ pnpm dlx yuhwa md README.md docs/*.md
 
 :::
 
-The block becomes an HTML comment, invisible on GitHub and in most renderers.
-A `<picture>` of the light and dark image follows it, so the diagram matches
-the reader's color scheme:
+The block becomes an HTML comment, invisible in most renderers, followed by a
+`<picture>` of the light and dark image that matches the reader's color scheme:
 
 ```md
 <!--yuhwa readme-1
@@ -42,10 +40,10 @@ a "Client" -> b "Server": HTTPS
 <picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/readme-1.dark.svg"><img alt="readme-1" src="diagrams/readme-1.svg"></picture>
 ```
 
-With `--no-dark` it is a plain image reference, `![readme-1](diagrams/readme-1.svg)`.
+With `--no-dark` it is a plain image, `![readme-1](diagrams/readme-1.svg)`.
 
-To change the diagram, edit the comment and run `yuhwa md` again. Only the SVG
-and the image line change.
+To change the diagram, edit the comment and rerun `yuhwa md`. Only the SVG and
+the image line change.
 
 ## Options
 
@@ -58,12 +56,12 @@ and the image line change.
 
 Name a block with `<!--yuhwa my-name` (or `<!--yu my-name`) for a stable file name.
 
-A block can `import "./shared.yu"`, relative to the Markdown file, so several
-documents can share classes and nodes. See [Imports](./panels#imports).
+A block can `import "./shared.yu"` (relative to the Markdown file) to share
+classes and nodes. See [Imports](./panels#imports).
 
 ## Keep it in sync
 
-`yuhwa md` is idempotent, so it fits a pre-commit hook or a CI step:
+`yuhwa md` is idempotent, so it fits a pre-commit hook or CI:
 
 ::: code-group
 
@@ -86,5 +84,5 @@ git diff --exit-code   # fails when someone forgot to re-render
 
 ## Sites that run plugins
 
-Static site generators can render fences at build time, with no generated
-files to commit. See [Docs sites and frameworks](./integrations).
+Static site generators can render fences at build time, with no files to
+commit. See [Docs sites and frameworks](./integrations).

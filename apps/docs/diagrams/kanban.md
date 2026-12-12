@@ -1,6 +1,6 @@
 # Kanban
 
-A kanban board with columns, cards and WIP limits.
+A board of columns, cards and WIP limits.
 
 ```yuhwa
 kanban sprint "Sprint 12" {
@@ -15,8 +15,8 @@ kanban sprint "Sprint 12" {
 }
 ```
 
-A line at the outer indent starts a column, an indented line adds a card and
-deeper lines are the card's details. Card props: a color, `owner`, `ticket`,
+The outer indent starts a column, an indented line adds a card and deeper
+lines are its details. Card props: a color, `owner`, `ticket`,
 `priority: low | medium | high`; any other `key: value` shows as a chip.
 `limit: n` on a column is its WIP limit: the count turns red above it.
 
@@ -40,12 +40,11 @@ kanban glance "At a glance" {
 }
 ```
 
-In the [visual editor](../guide/editor#styling), select the board and open a
-column or card in the Parts list to set its color, text, WIP limit, owner,
-ticket or priority, move a card to another column, reorder with ↑ ↓, remove
-it with ✕, or add cards and columns. Drag a card on the board to drop it into
-another column or between two cards; its line (with its details) moves in the
-source. A bar shows where it lands.
+In the [visual editor](../guide/editor#styling), open a column or card in the
+Parts list to set its color, text, WIP limit, owner, ticket or priority, move
+a card to another column, reorder with ↑ ↓, remove it with ✕, or add cards and
+columns. Drag a card on the board into another column or between two cards: a
+bar shows where it lands, and its line (with its details) moves in the source.
 
 ## Examples
 

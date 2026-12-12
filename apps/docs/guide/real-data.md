@@ -1,10 +1,8 @@
 # From real data
 
-`yuhwa from` draws what a project already has: its git history, file tree,
-database schema, classes and dependencies. It also draws the tables everyone
-exports, from sales figures to ticket lists and project plans. The result is
-ordinary yuhwa source. Render it, or save it and edit it like any other
-diagram.
+`yuhwa from` draws what a project already has: git history, file tree,
+database schema, classes and dependencies, plus exported tables such as sales
+figures, ticket lists and project plans. The result is ordinary yuhwa source.
 
 ```sh
 yuhwa from git                     # the history of the repository you are in
@@ -16,16 +14,16 @@ yuhwa from git --activity          # commits per day as a heatmap
 yuhwa from deps                    # which package of a workspace uses which
 ```
 
-Each prints yuhwa source. Give `-o` a `.yu` file to save it, or an image path
-(`.svg`, `.png`, `.html`, `.txt`) to render it in one step:
+Each prints yuhwa source. `-o` takes a `.yu` file to save it, or an image path
+(`.svg`, `.png`, `.html`, `.txt`) to render in one step:
 
 ```sh
 yuhwa from git -o history.svg
 yuhwa from sql schema.sql -o schema.yu
 ```
 
-`--title` names the diagram. Other render flags, such as `--theme`, `--png`
-and `--text`, work as they do for `render`.
+`--title` names the diagram. Render flags such as `--theme`, `--png` and
+`--text` work as for `render`.
 
 | you have                           | run                   | you get                                      |
 | ---------------------------------- | --------------------- | -------------------------------------------- |
@@ -39,11 +37,10 @@ and `--text`, work as they do for `render`.
 
 ## Diagram options
 
-`--set key=value` (repeatable) sets an option of the resulting diagram. A key
-the panel takes goes into its header, such as `direction` of a git history or
-`type` of a chart. Any other key is a [setting](./syntax#settings) on its own
-line, such as `theme` or `accent`. `--direction` is short for
-`--set direction=…`:
+`--set key=value` (repeatable) sets an option of the result. A key the panel
+takes goes into its header (`direction` of a git history, `type` of a chart);
+any other key is a [setting](./syntax#settings) on its own line (`theme`,
+`accent`). `--direction` is short for `--set direction=…`:
 
 ```sh
 yuhwa from git --direction left              # newest commit on the left
@@ -52,8 +49,7 @@ yuhwa from data sales.csv --set type=pie --set theme=paper
 yuhwa from deps --set color=green -o deps.svg
 ```
 
-A key that is neither a panel option nor a setting stops with an error, so
-typos are caught.
+A key that is neither a panel option nor a setting stops with an error.
 
 ## Git history
 
@@ -61,13 +57,12 @@ typos are caught.
 yuhwa from git [dir] [revs...] [--max 40] [--since 2.weeks] [--main develop] [--all]
 ```
 
-Draws the last `--max` commits (default 40) of every local branch and tag as
-a [git panel](../diagrams/git). Name revisions, such as `main feature/x` or
-`v1.0..HEAD`, to draw only those. `--all` adds remote branches. The folder is
-the current one unless the first argument names another, so
-`yuhwa from git v1.0..HEAD` and `yuhwa from git ../shop main` both work.
+Draws the last `--max` commits (default 40) of every local branch and tag as a
+[git panel](../diagrams/git). Name revisions (`main feature/x`, `v1.0..HEAD`)
+to draw only those; `--all` adds remote branches. The folder is the current one
+unless the first argument names another: `yuhwa from git ../shop main`.
 
-The branch lanes are rebuilt from the parent links:
+Branch lanes are rebuilt from the parent links:
 
 - The trunk takes the left lane. It is `main`, `master`, `trunk` or `develop`, unless `--main` names another branch.
 - Every other branch claims the commits it reaches by first parents.
@@ -95,16 +90,15 @@ git history "shop" {
 }
 ```
 
-A log you already have works too. `render`, `convert` and the library detect
-this format:
+`render`, `convert` and the library also detect a log you already have:
 
 ```sh
 git log --format='%h%x09%p%x09%D%x09%s' -30 | yuhwa render - -o history.svg
 ```
 
 ::: tip
-A branch whose fork point is older than `--max` starts from the oldest commit
-drawn. Raise `--max` or use `--since` when a long-lived branch looks wrong.
+A branch forked before `--max` starts from the oldest commit drawn. Raise
+`--max` or use `--since` when a long-lived branch looks wrong.
 :::
 
 ### Activity
@@ -113,10 +107,9 @@ drawn. Raise `--max` or use `--since` when a long-lived branch looks wrong.
 yuhwa from git --activity [--since 1.year]
 ```
 
-Counts commits per day and draws them as a
-[calendar heatmap](../diagrams/calendar), like a GitHub profile. `--since` sets
-how far back to look (one year by default). Name revisions, such as `main`, to
-count only their commits.
+Draws commits per day as a [calendar heatmap](../diagrams/calendar). `--since`
+sets how far back (default one year). Name revisions, such as `main`, to count
+only their commits.
 
 ```yuhwa
 calendar commits "shop" {
@@ -176,13 +169,12 @@ yuhwa from sql schema.sql
 pg_dump --schema-only mydb | yuhwa from sql - -o schema.svg
 ```
 
-Reads `CREATE TABLE` statements and draws one card per table, listing its
-columns with their types and marking keys `PK`, `FK` and `UK`. Foreign keys
-(from `REFERENCES`, `FOREIGN KEY` or `ALTER TABLE … ADD CONSTRAINT`) become
-edges with their cardinality. Dumps from PostgreSQL, MySQL and SQLite work.
-Statements other than tables are skipped.
-
-For example, this `schema.sql`:
+Reads `CREATE TABLE` statements and draws one card per table, with columns,
+types and keys marked `PK`, `FK` and `UK`. Foreign keys (`REFERENCES`,
+`FOREIGN KEY`, `ALTER TABLE … ADD CONSTRAINT`) become edges with their
+cardinality. PostgreSQL, MySQL and SQLite dumps work; other statements are
+skipped. `yuhwa render schema.sql` detects SQL and draws it directly. This
+`schema.sql`:
 
 ```sql
 CREATE TABLE users (
@@ -215,8 +207,6 @@ orders "orders" {
 orders -- users: "user_id" [caption: "0..n to 1"]
 ```
 
-`yuhwa render schema.sql` detects SQL and draws it directly.
-
 ## Class diagram
 
 ```sh
@@ -232,11 +222,9 @@ their classes, interfaces, enums and object types:
 - `--exported` draws only exported declarations.
 - When the classes come from more than one file, each file becomes a group.
 
-No TypeScript install is needed: yuhwa reads the declarations with its own
-scanner, so it works with any TypeScript version and in the browser. Function
-bodies are skipped, and a file it cannot read becomes a warning.
-
-For example, this `models.ts`:
+No TypeScript install is needed: yuhwa reads declarations with its own
+scanner, in any version and in the browser. Function bodies are skipped, and a
+file it cannot read becomes a warning. This `models.ts`:
 
 ```ts
 export interface Entity {
@@ -303,7 +291,7 @@ Circle -- Shape: [head: open]
 Canvas -> Shape: shapes [caption: "0..n"]
 ```
 
-The constructor's `private radius` is a field, and `shapes: Shape[]` an
+The constructor's `private radius` is a field; `shapes: Shape[]` is an
 association to many.
 
 ## Tables
@@ -312,11 +300,10 @@ association to many.
 yuhwa from data <file|-> [--as kind] [--type t] [--col role=Column]
 ```
 
-Reads a table and draws it as the panel its columns suggest. CSV, TSV and
-semicolon-separated files work, as exported by Excel, Google Sheets, Jira,
-Linear and most CRMs. So do JSON arrays of objects and Markdown tables.
-
-The header names decide: `Status` means a status, `Start date` a start:
+Reads a table and draws the panel its columns suggest. CSV, TSV and
+semicolon-separated files (Excel, Google Sheets, Jira, Linear, most CRMs),
+JSON arrays of objects and Markdown tables work. Header names decide:
+`Status` means a status, `Start date` a start.
 
 | the columns hold                         | drawn as                                                                           |
 | ---------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -329,17 +316,15 @@ The header names decide: `Status` means a status, `Start date` a start:
 | anything else with numbers               | a [chart](../diagrams/chart)                                                       |
 
 The first output line is a comment naming the columns used and the other
-panels it can draw. `--as` picks one of them, `--type` the chart type (`bar`,
-`line`, `pie`, …).
-
-Cells are read the way people write them: `$12,400`, `1.234,50 €`, `12k`,
-`(300)` and `45%` are numbers, and `2026-03-01`, `01.03.2026` and
-`03/01/2026` are dates.
+panels it can draw. `--as` picks one, `--type` the chart type (`bar`, `line`,
+`pie`, …). Cells are read as people write them: `$12,400`, `1.234,50 €`, `12k`,
+`(300)` and `45%` are numbers; `2026-03-01`, `01.03.2026` and `03/01/2026` are
+dates.
 
 ### Sales
 
-A chart sums the rows per label. A date column becomes the axis. A column of
-a few repeating names, such as a region, becomes one series per name:
+A chart sums rows per label. A date column becomes the axis; a column of a few
+repeating names, such as a region, becomes one series per name:
 
 ```csv
 Month,Region,Revenue
@@ -362,8 +347,8 @@ chart data "sales" {
 
 ### Tickets
 
-An export from Jira, Linear or GitHub becomes a board. Columns follow the
-usual workflow order, and the key, assignee and priority become ticket fields:
+A Jira, Linear or GitHub export becomes a board. Columns follow the usual
+workflow order; key, assignee and priority become ticket fields:
 
 ```csv
 Issue key,Summary,Status,Assignee,Priority
@@ -387,8 +372,8 @@ kanban data "issues" {
 }
 ```
 
-`--as chart` counts the tickets instead, per the column whose values repeat
-most. `--col label=` picks the column yourself:
+`--as chart` counts tickets per the column whose values repeat most;
+`--col label=` picks the column:
 
 ```sh
 yuhwa from data issues.csv --as chart --col label=Assignee --type bar
@@ -406,9 +391,8 @@ chart data "issues" {
 ### Plans
 
 Rows with a start and an end, or a duration such as `5d`, become a plan. A
-`Done` or `In progress` status marks the bar. A row that starts and ends on
-the same day is a milestone, and a phase or epic column splits the plan into
-sections:
+`Done` or `In progress` status marks the bar, a row that starts and ends on the
+same day is a milestone, and a phase or epic column makes sections:
 
 ```csv
 Epic,Task,Owner,Start,End,Status
@@ -429,8 +413,8 @@ gantt data "plan" {
 
 ### Teams
 
-A name column and a manager column become an org chart. A title or role
-column labels the boxes:
+A name and a manager column become an org chart; a title or role column labels
+the boxes:
 
 ```csv
 Name,Title,Manager
@@ -453,8 +437,7 @@ orgchart data "team" {
 
 ### Budgets and flows
 
-A source, a target and an amount become a sankey. Money in any notation
-works:
+A source, target and amount become a sankey. Any money notation works:
 
 ```csv
 From,To,Amount
@@ -477,8 +460,8 @@ sankey data "budget" {
 
 ### Priorities
 
-A name and two numbers become a quadrant, with the headers as axes. This one
-is a Markdown table pasted from a README:
+A name and two numbers become a quadrant, with the headers as axes. Here the
+input is a Markdown table:
 
 ```md
 | Feature | Effort | Impact |
@@ -502,8 +485,7 @@ quadrant data "features" {
 
 ### Releases
 
-Dates with a line of text become a timeline. Many dates, such as a log of
-deploys, become a calendar instead:
+Dates with text become a timeline; many dates, such as deploys, a calendar:
 
 ```csv
 Date,Release
@@ -522,8 +504,7 @@ timeline data "releases" {
 
 ### Naming columns
 
-When a header does not say what it holds, `--col` names it. The role comes
-first, then the header:
+When a header does not say what it holds, `--col` names it as `role=Header`:
 
 ```sh
 yuhwa from data export.csv --col label=Account --col value=ARR,Pipeline
@@ -541,13 +522,11 @@ separated by commas.
 yuhwa from deps [dir] [--external] [--production]
 ```
 
-Reads `package.json`. In a workspace (npm and yarn `workspaces`, or
-`pnpm-workspace.yaml`) it draws one node per package and an edge for each
-package that uses another. `--external` adds registry packages. A single
-package draws all its dependencies.
-
-Runtime dependencies are solid lines, dev dependencies dashed and peer
-dependencies dotted. `--production` leaves dev dependencies out.
+Reads `package.json`. A workspace (npm and yarn `workspaces`, or
+`pnpm-workspace.yaml`) gets one node per package and an edge for each package
+that uses another; `--external` adds registry packages. A single package draws
+all its dependencies. Runtime dependencies are solid lines, dev dashed, peer
+dotted; `--production` leaves dev out.
 
 ```yuhwa
 direction: down
@@ -563,7 +542,7 @@ web -> core
 docs --> ui
 ```
 
-A single package shows every dependency with its version range. This
+A single package shows each dependency with its version range. This
 `package.json`:
 
 ```json
@@ -599,7 +578,7 @@ shop-api ..> pg: ">=8"
 
 ## Recipes
 
-Keep project diagrams next to the code. A `package.json` script redraws them:
+Keep diagrams next to the code and redraw them with a `package.json` script:
 
 ```json
 {
@@ -634,13 +613,12 @@ gh issue list --state all --json state,title | yuhwa from data - --as kanban
 yuhwa from class src/models --exported -o models.svg
 ```
 
-Save to `.yu` instead of an image to tidy the result by hand. The
-[editor](./editor) opens it, and a later run leaves your copy alone.
+Save to `.yu` instead of an image to tidy the result by hand in the
+[editor](./editor); a later run leaves your copy alone.
 
 ## In the editor
 
-**Import** in the [editor](./editor#import) reads the same data without a
-terminal:
+**Import** in the [editor](./editor#import) reads the same data:
 
 - **A table:** paste CSV, TSV, a Markdown table or a JSON array, or drop a
   `.csv` file. **table as** picks the panel, as `--as` does.
@@ -648,7 +626,7 @@ terminal:
 - **TypeScript files:** drop one or more `.ts` files for a class diagram.
 - **A SQL schema:** paste it, or drop the `.sql` file.
 - **A git history:** a browser cannot run git, so paste its log. The dialog
-  shows the command; on a Mac, `pbcopy` puts the log on the clipboard:
+  shows the command; on a Mac, `pbcopy` copies the output:
 
 ```sh
 git log --format='%h%x09%p%x09%D%x09%s' -40 | pbcopy
@@ -659,8 +637,8 @@ CLI.
 
 ## From code
 
-The importers are exported from `yuhwa` and need no disk or process access.
-See [the API](../api#from-real-data).
+The importers are exported from `yuhwa` and need no disk or process access
+([API](../api#from-real-data)).
 
 ```ts
 import { fromGitLog, fromSql, fromFiles, fromTable, parseGitStatus } from 'yuhwa';

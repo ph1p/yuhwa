@@ -1,7 +1,7 @@
 # Quadrant
 
 A quadrant chart places items on two axes and splits the plane into four
-named fields, such as effort against value.
+named fields.
 
 ```yuhwa
 quadrant prio "Priorities" {
@@ -18,9 +18,8 @@ quadrant prio "Priorities" {
 ```
 
 `q1` is top right, `q2` top left, `q3` bottom left and `q4` bottom right, as
-in Mermaid. A point is `Name [color] at x y` with values from 0 to 1, or 0 to
-100 when any value is above 1. Labels move aside so they never overlap the
-points or each other.
+in Mermaid. A point is `Name [color] at x y`, with values from 0 to 1, or 0 to
+100 when any value is above 1. Labels move aside to avoid overlaps.
 
 ## Header props
 
@@ -32,24 +31,18 @@ With `labels: hide` point names show only as a tooltip on hover.
 
 ## Editing
 
-Every point has a handle: dragging it writes the new `x y` into its line, on
-the scale the chart already uses.
+Dragging a point's handle writes the new `x y` into its line, on the scale
+the chart already uses. The visual editor lists these parts in the sidebar:
 
-The visual editor lists the parts in the sidebar:
-
-- the axes: the four axis ends, written as `x-axis: left, right` and
+- the axes: the four ends, written as `x-axis: left, right` and
   `y-axis: bottom, top`. Clearing both ends of an axis removes its line;
-- `q1` to `q4`: the label and color. A quadrant without a line gets one;
-- a point: its name, x and y (from 0 to 1) and color. Points move up and down
-  in the list and can be removed.
-
-`+ point` under the list adds a point in the middle of the chart.
+- `q1` to `q4`: label and color. A quadrant without a line gets one;
+- a point: name, x and y (from 0 to 1) and color. Points can move and be
+  removed; `+ point` adds one in the middle.
 
 ## Examples
 
 ### Tech radar
-
-Values from 0 to 100 work too.
 
 ```yuhwa
 theme: dusk

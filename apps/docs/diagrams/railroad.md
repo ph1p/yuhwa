@@ -1,9 +1,8 @@
 # Railroad
 
 A railroad (syntax) diagram draws a grammar rule as a track: any path from the
-left mark to the right one spells a valid sentence. Terminals are pills,
-references to other rules are boxes, and each rule gets its own diagram,
-stacked in order.
+left mark to the right one is valid. Terminals are pills, references to other
+rules are boxes, and each rule gets its own diagram.
 
 ```yuhwa
 railroad json "JSON" {
@@ -14,11 +13,10 @@ railroad json "JSON" {
 }
 ```
 
-Write one rule per statement, `name = definition ;`. A rule may span lines; it
-ends at `;` or where the next rule starts. A box whose rule is in the panel
-links to it.
+Write `name = definition ;`. A rule may span lines; it ends at `;` or where
+the next rule starts. A box whose rule is in the panel links to it.
 
-The body reads EBNF by default, both the ISO 14977 and the W3C style:
+The body reads EBNF by default, ISO 14977 and W3C style:
 
 | syntax              | meaning                                         |
 | ------------------- | ----------------------------------------------- |
@@ -36,8 +34,8 @@ The body reads EBNF by default, both the ISO 14977 and the W3C style:
 | `(* *)`, `/* */`    | comments                                        |
 | `=`, `::=`, `:=`    | all define a rule; a trailing `.` also ends one |
 
-Keep a lone `}` off a line of its own: that closes the panel. Write
-`{ a }` on one line, or put the `}` next to what follows it.
+A `}` alone on a line closes the panel. Write `{ a }` on one line, or put the
+`}` next to what follows it.
 
 | header prop          | result                                                    |
 | -------------------- | --------------------------------------------------------- |
@@ -52,11 +50,10 @@ Keep a lone `}` off a line of its own: that closes the panel. Write
 
 ## ABNF
 
-`notation: abnf` reads the notation of internet standards. `/` separates
-alternatives, a prefix repeats: `*a` zero or more, `1*a` one or more, `2*4a`
-two to four times, `3a` exactly three. `%x41-5A` and `%d65` are terminals,
-`=/` adds alternatives to a rule, and `;` starts a comment unless it ends the
-line.
+`/` separates alternatives; a prefix repeats: `*a` zero or more, `1*a` one or
+more, `2*4a` two to four times, `3a` exactly three. `%x41-5A` and `%d65` are
+terminals, `=/` adds alternatives to a rule, and `;` starts a comment unless it
+ends the line.
 
 ```yuhwa
 railroad uri "URI" {
@@ -71,9 +68,9 @@ railroad uri "URI" {
 
 ## PEG
 
-`notation: peg` reads `Name <- definition`. `/` is the ordered choice, `&a`
-and `!a` look ahead without consuming, `.` is any character, `[a-z]` a
-character class, and `#` starts a comment.
+Rules are `Name <- definition`. `/` is the ordered choice, `&a` and `!a` look
+ahead without consuming, `.` is any character, `[a-z]` a character class, and
+`#` starts a comment.
 
 ```yuhwa
 railroad calc "Calculator" {
@@ -92,7 +89,7 @@ railroad calc "Calculator" {
 
 ### A long rule
 
-Rules wider than `wrap` break into rows; the track returns along the left.
+Rules wider than `wrap` break into rows.
 
 ```yuhwa
 railroad select "SELECT" {
@@ -108,25 +105,23 @@ railroad select "SELECT" {
 
 ## Formatting and the editor
 
-The formatter (`yuhwa lint --fix`, format on save in the editors) lays out an
-EBNF body: one rule per line, and a rule wider than the line broken at its
-top-level `,` and `|`, with alternatives that hold a sequence on a line each.
-A rule you wrapped yourself stays as it is while its lines fit. ABNF and PEG
-bodies, where a line break ends a rule, and bodies with comments are left
-alone.
+The formatter (`yuhwa lint --fix`, format on save) lays out an EBNF body: one
+rule per line, a rule wider than the line broken at its top-level `,` and `|`,
+with alternatives that hold a sequence on a line each. A rule you wrapped
+yourself stays while its lines fit. ABNF and PEG bodies (where a line break
+ends a rule) and bodies with comments are left alone.
 
-In the visual editor, resizing the panel sets its `width` and the rows
-reflow to fit. The panel's parts list moves rules up and down, or removes
-them.
+In the visual editor, resizing the panel sets its `width` and the rows reflow.
+The parts list moves rules up and down, or removes them.
 
 ## From Mermaid
 
 `yuhwa convert` reads all four Mermaid railroad keywords.
 `railroad-ebnf-beta`, `railroad-abnf-beta` and `railroad-peg-beta` keep their
-rules as written and set `notation`. The constructor calls of `railroad-beta`
-(`sequence(…)`, `choice(…)`, `terminal("…")`, …) become EBNF. A `title`
-becomes the panel title; `accTitle`, `accDescr` and styling are skipped with
-a warning.
+rules and set `notation`. The constructor calls of `railroad-beta`
+(`sequence(…)`, `choice(…)`, `terminal("…")`, …) become EBNF. A `title` becomes
+the panel title; `accTitle`, `accDescr` and styling are skipped with a
+warning.
 
 ```text
 railroad-beta

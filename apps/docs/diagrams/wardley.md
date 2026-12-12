@@ -1,8 +1,8 @@
 # Wardley map
 
-A Wardley map lays out the value chain behind a user need. Height shows how
-visible a component is to the user; left to right shows how far it has
-evolved, from genesis to commodity.
+A Wardley map lays out the value chain behind a user need. Height is how
+visible a component is to the user; left to right is how far it has evolved,
+from genesis to commodity.
 
 ```yuhwa
 wardley tea "Tea shop" {
@@ -30,9 +30,8 @@ wardley tea "Tea shop" {
 ```
 
 The body follows [Online Wardley Maps](https://onlinewardleymaps.com) and
-Mermaid `wardley-beta`. Every place is `at visibility evolution`, with both
-values from 0 to 1. A visibility of 1 is at the top, where the user sees it.
-An evolution of 1 is on the right, at commodity.
+Mermaid `wardley-beta`. A place is `at visibility evolution`, both from 0 to
+1: visibility 1 is the top, evolution 1 the right edge (commodity).
 
 ## Syntax
 
@@ -59,17 +58,15 @@ An evolution of 1 is on the right, at commodity.
 Names may contain spaces. Quote a name that holds `[`, `]`, `"` or `at`.
 After the place, a component takes a `[ ]` with any of these, in any order:
 
-- decorators: `build` triangle, `buy` diamond, `outsource` square,
-  `market`, and `inertia`, a bar on the side it would evolve towards;
+- decorators: `build` triangle, `buy` diamond, `outsource` square, `market`,
+  and `inertia`, a bar on the side it would evolve towards;
 - `label: dx dy`, which moves its label by that many pixels;
 - a color.
 
 The default stages are Genesis, Custom built, Product (+rental) and Commodity
-(+utility). They end at 0.174, 0.4, 0.7 and 1, as on Simon Wardley's maps.
+(+utility), ending at 0.174, 0.4, 0.7 and 1.
 
 ## Options
-
-Header props style the map:
 
 | prop         | values           | does                                             |
 | ------------ | ---------------- | ------------------------------------------------ |
@@ -78,37 +75,21 @@ Header props style the map:
 | `x-label`    | text, `none`     | the evolution axis title (default Evolution)     |
 | `y-label`    | text, `none`     | the value chain axis title (default Value chain) |
 
-```yuhwa
-wardley ops "Platform" {
-  grid: hide
-  components: filled
-  x-label: Maturity
-  y-label: none
-
-  anchor Developer at 0.95 0.5
-  component Deploys at 0.7 0.55
-  component Cluster at 0.35 0.72
-  Developer -> Deploys
-  Deploys -> Cluster
-  evolve Deploys to 0.75
-}
-```
-
 ## Editing
 
-A map has one handle per component and one `size` handle at its bottom-right
-corner. Dragging a component writes its new coordinates into the body, as does
-dragging a note, an accelerator or deaccelerator, or the ghost an `evolve`
-points at. `tea size by 80 40` makes the map 80 wider and 40 taller.
+Each component has a handle, and the `size` handle sits at the bottom-right
+corner. Dragging a component, note, accelerator, deaccelerator or the ghost an
+`evolve` points at writes its coordinates into the body. `tea size by 80 40`
+makes the map 80 wider and 40 taller.
 
-The visual editor lists every part of the map in the sidebar:
+The visual editor lists every part in the sidebar:
 
-- a component or anchor: its name (links, evolves and pipelines follow a
-  rename), anchor or component, visibility, evolution, where it evolves to,
-  the decorators, a pipeline under it and its color. Removing one also
-  removes its links and evolves; `+ component` adds one to its pipeline;
-- a link: its style (line, dashed or a flow) and its label;
-- a note or force: its text, place and direction; an annotation: its text;
+- a component or anchor: name (links, evolves and pipelines follow a rename),
+  type, visibility, evolution, where it evolves to, decorators, a pipeline
+  under it and color. Removing one removes its links and evolves; `+ component`
+  adds one to its pipeline;
+- a link: style (line, dashed or flow) and label;
+- a note or force: text, place and direction; an annotation: text;
 - the stages, written as an `evolution` line.
 
 `+ component` under the list adds a component in the middle of the map.

@@ -1,13 +1,11 @@
 # From Mermaid or JSON
 
-The renderer detects yuhwa, Mermaid and JSON from the input. `yuhwa convert`
-saves a Mermaid or JSON diagram as editable yuhwa source.
+The renderer detects yuhwa, Mermaid and JSON from the input.
 
 ## Mermaid
 
-Paste a supported Mermaid diagram into the renderer and yuhwa converts it
-before drawing. Flowcharts become a graph, other types a [panel](./panels) or
-nodes and groups.
+A supported Mermaid diagram is converted before drawing. Flowcharts become a
+graph, other types a [panel](./panels) or nodes and groups.
 
 ```yuhwa
 flowchart LR
@@ -19,7 +17,7 @@ flowchart LR
   end
 ```
 
-Convert it to restyle it:
+`yuhwa convert` saves it as editable yuhwa source:
 
 ```sh
 yuhwa convert flow.mmd -o flow.yu
@@ -62,15 +60,11 @@ yuhwa convert flow.mmd -o flow.yu
 | `usecase-beta`                                                         | actors with the `actor` shape, use cases as ellipses, `systemBoundary` as a group. Include and extend become dashed `«include»` and `«extend»` edges. Notes become note nodes, `json` blocks cards                     |
 | `agentflow-beta`                                                       | nodes in the agentflow shapes (task, tool, input, decision, refdoc, action), `flow … end` as nested groups. `--x` gets a bar head, `-.-` is dotted. Connectors become dashed pills. Documentation keys become tooltips |
 
-A `-beta` suffix is optional: `radar` converts like `radar-beta`, and
-`railroad-peg` like `railroad-peg-beta`.
+The `-beta` suffix is optional: `radar` converts like `radar-beta`. The
+standard `yuhwa` and `yuhwa/browser` builds register the built-in panels; with
+the [slim build](../api#slim-build), `use()` the ones you need first.
 
-The standard `yuhwa` and `yuhwa/browser` builds register the built-in panels.
-With the [slim build](../api#slim-build), register the ones you need with
-`use()` before rendering.
-
-Node-based types render like any other graph, so classes, groups and themes
-apply. A use case diagram:
+Node-based types render like any graph, so classes, groups and themes apply:
 
 ```yuhwa
 usecase-beta
@@ -98,12 +92,13 @@ Flowchart details:
 | `classDef`, `class`, `:::name`, `style`             | classes and props                                       |
 
 Mermaid `style` and `classDef` colors pass through: `fill` and `stroke` keep
-their hex or `rgb()` value. Mermaid's `color` is the text color, so it becomes
-`text-color`. yuhwa's `color` prop sets a node's palette color.
+their hex or `rgb()` value. Mermaid's `color` becomes `text-color`, not
+yuhwa's `color`.
 
 ### What gives a warning
 
-The converter keeps going and lists what it skipped or changed.
+The converter keeps going and lists what it skipped or changed. `zenuml` is an
+error: it has no equivalent, so write a `sequenceDiagram`.
 
 - `click`, `linkStyle`, `accTitle` and `accDescr` are skipped.
 - A `direction` inside a subgraph or composite state is skipped.
@@ -148,32 +143,25 @@ The converter keeps going and lists what it skipped or changed.
   `bitsPerRow`, sankey `showValues` or cynefin `seed` fall back to yuhwa's
   defaults.
 
-### What gives an error
-
-`zenuml` has no yuhwa equivalent. Write a `sequenceDiagram` instead.
-
 ### What yuhwa does better
 
-| Mermaid                                                            | yuhwa                                                                                |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| styles repeat on every node, or need `classDef` plus `class` lines | `.svc [#3b82f6]` once, `.primary extends .svc [bold]` to extend                      |
-| colors are CSS strings per diagram type                            | one palette everywhere: `[red]`, `[color: teal]`, or a hex, `rgb()` or `hsl()` value |
-| no variables                                                       | `$brand: #8b5cf6`, then `color: $brand` anywhere                                     |
-| no reuse of node patterns                                          | `def service(id, label) { … }`, then `service(cart, "Cart")`                         |
-| one file per diagram                                               | `import`, with `export` lists and `import { a as b }`                                |
-| one diagram type per block                                         | a graph and any number of panels (sequence, chart, git, gantt, …) in one file        |
-| positions cannot be fixed                                          | drag in the editor; positions land in a `layout { }` block                           |
-| a gantt task needs an id and a date format                         | `design "Design": 10d from 2024-01-01`, and the next task follows on its own         |
-| kanban metadata is a YAML-like `@{ }` block                        | chips: `- Fix login [owner: ana, priority: high]`                                    |
-| a class or ER diagram is its own syntax                            | they are ordinary nodes, so classes, groups and themes apply                         |
-| errors stop the render                                             | warnings with line numbers and _did you mean_ hints; the rest still renders          |
+| Mermaid                                                            | yuhwa                                                                         |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| styles repeat on every node, or need `classDef` plus `class` lines | `.svc [#3b82f6]` once, `.primary extends .svc [bold]` to extend               |
+| no variables                                                       | `$brand: #8b5cf6`, then `color: $brand` anywhere                              |
+| no reuse of node patterns                                          | `def service(id, label) { … }`, then `service(cart, "Cart")`                  |
+| one file per diagram                                               | `import`, with `export` lists and `import { a as b }`                         |
+| one diagram type per block                                         | a graph and any number of panels (sequence, chart, git, gantt, …) in one file |
+| positions cannot be fixed                                          | drag in the editor; positions land in a `layout { }` block                    |
+| a gantt task needs an id and a date format                         | `design "Design": 10d from 2024-01-01`, and the next task follows on its own  |
+| kanban metadata is a YAML-like `@{ }` block                        | chips: `- Fix login [owner: ana, priority: high]`                             |
+| errors stop the render                                             | warnings with line numbers and _did you mean_ hints; the rest still renders   |
 
 ## JSON
 
-Programs and tool-calling models can send structured data instead of text. The
-object takes optional `title`, `direction`, `theme`, `settings`, `classes`,
-`groups`, `nodes` and `edges` keys. Any other key on a node, edge or group is a
-prop.
+Programs and tool-calling models can send structured data. All keys are
+optional: `title`, `direction`, `theme`, `settings`, `classes`, `groups`,
+`nodes`, `edges`. Any other key on a node, edge or group is a prop.
 
 ```json
 {
@@ -194,12 +182,12 @@ prop.
 - `edges[].arrow` is one of the [arrows](./syntax#arrows). The default is `->`.
 - `class` takes a name or a list of names.
 
-`render()` also accepts the object directly. `yuhwa convert diagram.json`
-prints the equivalent yuhwa source.
+`render()` accepts the object directly; `yuhwa convert diagram.json` prints the
+yuhwa source.
 
 ## In the editor
 
 **Import** in the [visual editor](./editor#import) takes Mermaid, JSON or yuhwa:
-paste it, pick a file, or drop one on the window. The result opens as a new
-file tab or replaces the current one. From a Markdown file, the first `yuhwa`,
-`mermaid` or `json` fence is imported.
+paste, pick a file or drop one on the window. It opens as a new file tab or
+replaces the current one. From Markdown, the first `yuhwa`, `mermaid` or `json`
+fence is imported.
