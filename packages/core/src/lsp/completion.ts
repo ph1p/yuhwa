@@ -13,7 +13,7 @@ import {
   THEME_KEYS,
   themeNames,
 } from '../index.ts';
-import type { CompletionItem, CompletionItemKind, Position } from 'vscode-languageserver-types';
+import type { CompletionItem, CompletionItemKind, Position } from './protocol.ts';
 import { SPAN_KEYS, spanKey } from '../core/inline.ts';
 import { ALIGN_SIDES, ALIGN_SIDES_HINT } from '../core/align.ts';
 import { layoutEdgeName } from '../core/merge.ts';

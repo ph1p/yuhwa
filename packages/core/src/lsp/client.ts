@@ -13,7 +13,7 @@ export type {
   Range,
   TextEdit,
   WorkspaceEdit,
-} from 'vscode-languageserver-types';
+} from './protocol.ts';
 
 /** what the server answered to `initialize` */
 export interface InitializeResult {

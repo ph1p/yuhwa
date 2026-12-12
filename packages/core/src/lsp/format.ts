@@ -12,7 +12,7 @@ import { parse, lex, blockBraces, isMermaid } from '../index.ts';
 import { pageBlocks, type PageBlock } from '../markdown.ts';
 import { registry } from '../core/plugin.ts';
 import { changedSpan } from '../files.ts';
-import type { Position, Range, TextEdit } from 'vscode-languageserver-types';
+import type { Position, Range, TextEdit } from './protocol.ts';
 
 const INDENT = '  ';
 const lead = (line: string) => line.match(/^\s*/)![0].length;

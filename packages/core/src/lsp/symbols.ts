@@ -1,6 +1,6 @@
 /** Outline symbols and folding ranges. */
 import { serializeProps, KNOWN_SETTINGS } from '../index.ts';
-import type { DocumentSymbol, FoldingRange, Range, SymbolKind } from 'vscode-languageserver-types';
+import type { DocumentSymbol, FoldingRange, Range, SymbolKind } from './protocol.ts';
 import { type Analysis, declLine, pos, range } from './analysis.ts';
 
 const SYMBOL = {

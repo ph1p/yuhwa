@@ -33,8 +33,10 @@ export default defineConfig([
     format: 'esm',
     platform: 'neutral',
     // the node-only integrations (vite, markdown-it, …) read imports from disk;
-    // vscode-languageserver is bundled, so the package has no runtime dependencies
-    deps: { neverBundle: [/^node:/], onlyBundle: false },
+    // vscode-languageserver is bundled, so the package has no runtime dependencies.
+    // Its types are not: only `startServer` names them (`Connection`), and whoever
+    // calls it has the package to create that connection (an optional peer)
+    deps: { neverBundle: [/^node:/], onlyBundle: false, dts: { neverBundle: [/^vscode-languageserver/] } },
     // `vscode-languageserver/browser` and `/node` (and the protocol and jsonrpc
     // packages under them) only resolve under their own condition; nothing else
     // is bundled here

@@ -14,7 +14,7 @@ import type {
   Range,
   SemanticTokens,
   TextEdit,
-} from 'vscode-languageserver-types';
+} from './protocol.ts';
 import { lex, joinPath, PANELS } from '../index.ts';
 import type { SharedOptions } from '../core/state.ts';
 import { format, diffEdits, formatPage, onTypeEdits } from './format.ts';

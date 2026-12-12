@@ -1,6 +1,6 @@
 /** Semantic tokens: colors for every line, panel and card bodies included. */
 import { lex, TONES, type Tok } from '../index.ts';
-import type { SemanticTokens } from 'vscode-languageserver-types';
+import type { SemanticTokens } from './protocol.ts';
 import { isThemeColorLine } from '../core/theme.ts';
 import { ALIGN_SIDES } from '../core/align.ts';
 import { LAYOUT_KEYWORDS } from '../core/statements.ts';

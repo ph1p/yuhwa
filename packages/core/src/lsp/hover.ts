@@ -1,6 +1,6 @@
 /** Hover: what a name, prop, setting, arrow or style span is. */
 import { serializeProps, PANELS, panelTitle, KNOWN_SETTINGS, SETTING_HELP, PANEL_PROPS, THEME_KEYS } from '../index.ts';
-import type { Hover, Position } from 'vscode-languageserver-types';
+import type { Hover, Position } from './protocol.ts';
 import { isThemeColorLine } from '../core/theme.ts';
 import { SPAN_KEYS } from '../core/inline.ts';
 import { arrowInfo } from '../core/lex.ts';

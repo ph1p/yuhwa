@@ -14,7 +14,7 @@ import {
   type NodeDecl,
   type Tok,
 } from '../index.ts';
-import type { Position, Range } from 'vscode-languageserver-types';
+import type { Position, Range } from './protocol.ts';
 import { isThemeColorLine } from '../core/theme.ts';
 import { PLACEMENT_PROPS } from '../core/lint.ts';
 import { STATEMENT_KEYWORDS } from '../core/settings.ts';
