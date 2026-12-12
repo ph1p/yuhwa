@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { KIT_FILE } from '../core/path.ts';
 import { diskResolve } from '../integrations/node.ts';
-import { processMarkdown, replaceBlockSource } from '../markdown.ts';
+import { findBlocks, processMarkdown, replaceBlockSource } from '../markdown.ts';
 
 /** a kit the editor starts in the diagram's folder or one below it */
 const isNewKit = (name: string) =>
@@ -46,21 +46,39 @@ export function saveEditorFiles(
     if (md === previous && !written.length && update.source === undefined) {
       return written;
     }
-    const result = processMarkdown(md, {
-      baseName: basename(file, extname(file)).toLowerCase(),
-      resolve: diskResolve,
-      file,
-    });
-    for (const asset of result.files) {
-      const path = join(base, asset.path);
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, asset.svg);
-    }
-    next = result.markdown;
+    next = renderedPage(md, file, base) ?? md;
   }
   if (next !== previous) {
     writeFileSync(file, next);
     written.push(mainName);
   }
   return written;
+}
+
+/**
+ * A page that `yuhwa md` rendered (a block in a comment, or one with its
+ * image after it) gets its images drawn again, in the form it has: fences
+ * stay fences, and pages drawn with `--no-dark` keep one image per block.
+ * Undefined for any other page: only its block's text changes there.
+ */
+function renderedPage(md: string, file: string, base: string): string | undefined {
+  const lines = md.split('\n');
+  const blocks = findBlocks(md);
+  const images = blocks.flatMap((block) => (block.image ? [lines[block.image[0]]] : []));
+  if (!images.length && !blocks.some((block) => block.kind === 'comment')) {
+    return undefined;
+  }
+  const result = processMarkdown(md, {
+    baseName: basename(file, extname(file)).toLowerCase(),
+    resolve: diskResolve,
+    file,
+    keepFences: true,
+    darkTheme: !images.length || images.some((image) => image.includes('<picture>')),
+  });
+  for (const asset of result.files) {
+    const path = join(base, asset.path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, asset.svg);
+  }
+  return result.markdown;
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { saveEditorFiles } from '../src/cli/save.ts';
@@ -126,14 +126,32 @@ test('editor saves render Markdown with the updated imports even when only the i
     const file = join(dir, 'guide.md');
     const mainName = 'guide.md #0';
     const source = 'import "./shared.yu"\na -> db';
-    writeFileSync(file, ['~~~yuhwa example', source, '~~~'].join('\n'));
     writeFileSync(join(dir, 'shared.yu'), 'export db "Before"');
+    // a page `yuhwa md` rendered: the fence keeps its image after it
+    writeFileSync(file, ['~~~yuhwa example', source, '~~~'].join('\n'));
+    assert.equal(run(['md', file, '--keep-fences', '--no-dark']).status, 0);
     for (const label of ['First edit', 'Second edit']) {
       saveEditorFiles(file, mainName, 0, new Set(['shared.yu']), {
         files: { [mainName]: source, 'shared.yu': `export db "${label}"` },
       });
       assert.ok(readFileSync(join(dir, 'diagrams/example.svg'), 'utf8').includes(label));
     }
+    const page = readFileSync(file, 'utf8');
+    assert.match(page, /^~~~yuhwa example$/m);
+    assert.doesNotMatch(page, /<picture>|\.dark\.svg/);
+  });
+});
+
+test('editor saves to a plain Markdown page change only the block, which stays a fence', () => {
+  withDir((dir) => {
+    const file = join(dir, 'README.md');
+    const page = ['# Readme', '', '```yuhwa', 'a -> b  // a comment', '```', '', '```yuhwa', 'c -> d', '```', ''].join(
+      '\n',
+    );
+    writeFileSync(file, page);
+    saveEditorFiles(file, 'README.md #0', 0, new Set(), { source: 'a "A!" -> b  // a comment' });
+    assert.equal(readFileSync(file, 'utf8'), page.replace('a -> b', 'a "A!" -> b'));
+    assert.equal(existsSync(join(dir, 'diagrams')), false);
   });
 });
 
