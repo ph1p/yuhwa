@@ -50,7 +50,7 @@ const EXAMPLE = `canvas bmc "Coffee subscription" {
 
 export const canvasKind: PanelKind<Canvas> = {
   name: 'canvas',
-  title: 'Canvas',
+  title: 'Business canvas',
   description: 'Business model canvas, lean canvas or SWOT, as blocks of notes.',
   aliases: { bmc: '', swot: 'type: swot' },
   guide:

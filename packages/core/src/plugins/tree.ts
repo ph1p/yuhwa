@@ -53,40 +53,22 @@ export type { Tree, TreeItem } from './tree/parse.ts';
 const GUIDE =
   'one item per line; indentation is what sits under what, and several top-level items are drawn side by side. Trailing props: `sub: text` (a muted second line; quote it when it holds a comma), a color, `aside` (drawn beside the parent, not in the level below, like an assistant) and `dashed` (a vacancy or anything tentative). A parent with more than `wrap` children that have no children of their own stacks them in a column (top-down only).';
 
-interface TreePanelSpec {
-  name: string;
-  title: string;
-  description: string;
-  /** what `avatars` is when the body does not say */
+/** what a tree kind says about itself, plus what `avatars` is when the body does not say */
+type TreePanelSpec = Pick<
+  PanelKind<Tree>,
+  'name' | 'title' | 'description' | 'guide' | 'syntax' | 'aliases' | 'example'
+> & {
   avatars: (typeof AVATARS)[number];
-  guide: string;
-  syntax: string;
-  aliases?: Record<string, string>;
-  example: string;
-}
+};
 
 /** the tree panel under `name`, with avatars shown or hidden unless the body says otherwise */
-function treePanel({
-  name,
-  title,
-  description,
-  avatars,
-  guide,
-  syntax,
-  aliases,
-  example,
-}: TreePanelSpec): PanelKind<Tree> {
+function treePanel({ avatars, ...about }: TreePanelSpec): PanelKind<Tree> {
+  const { name } = about;
   return {
-    name,
-    title,
-    description,
+    ...about,
     keywords: [],
-    aliases,
-    guide,
     layoutParts:
       '`size DX DY` spreads the cards apart; each item (`ada-lovelace`) is a handle: dropped on another card it becomes its child, dropped among its siblings it moves to that place; an aside dropped on a sibling aside takes its place',
-    syntax,
-    example,
     // the first value is the default, which the guide and the editor read
     options: {
       wrap: 'number',
