@@ -150,6 +150,18 @@ test('Markdown documents only get their yuhwa blocks formatted', async () => {
   assert.equal(await s.stop(), 0);
 });
 
+test('yuhwa/shared answers what a file shares: the config defaults and its kit', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuhwa-shared-'));
+  writeFileSync(join(dir, 'yuhwa.config.json'), JSON.stringify({ settings: { title: 'From config' } }));
+  writeFileSync(join(dir, 'yuhwa.kit.yu'), 'def svc(id) {\n  $id\n}\n');
+  const s = start();
+  await s.request('initialize', { processId: null, rootUri: null, capabilities: {} });
+  s.notify('initialized', {});
+  const shared = await s.request('yuhwa/shared', { uri: pathToFileURL(join(dir, 'a.yu')).href });
+  assert.deepEqual(shared.result, { settings: { title: 'From config' }, kit: join(dir, 'yuhwa.kit.yu') });
+  assert.equal(await s.stop(), 0);
+});
+
 test('pull diagnostics when the client asks for them', async () => {
   const s = start([]); // no transport flag: stdio by default
   const init = await s.request('initialize', {

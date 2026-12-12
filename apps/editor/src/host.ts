@@ -21,8 +21,15 @@ export interface Project {
 
 /** what the VS Code extension sends the webview */
 export type HostMessage =
-  | { type: 'project'; name: string; source: string; files: Record<string, string>; kit?: string }
-  | { type: 'imports'; files: Record<string, string>; kit?: string }
+  | {
+      type: 'project';
+      name: string;
+      source: string;
+      files: Record<string, string>;
+      kit?: string;
+      shared?: Project['shared'];
+    }
+  | { type: 'imports'; files: Record<string, string>; kit?: string; shared?: Project['shared'] }
   | { type: 'source'; source: string }
   | { type: 'status'; text: string };
 
@@ -188,6 +195,7 @@ function vscodeHost(context: HostContext, vscode: ReturnType<typeof acquireVsCod
             files: { [message.name]: message.source, ...message.files },
             current: message.name,
             kit: message.kit,
+            shared: message.shared,
           });
         });
       });

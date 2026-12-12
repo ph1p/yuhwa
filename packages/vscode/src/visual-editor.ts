@@ -3,6 +3,19 @@ import * as vscode from 'vscode';
 import { changedSpan, DOCS_URL, fetchImports, isYuhwaPath, KIT_FILE, nearestKit } from 'yuhwa/files';
 
 const viewType = 'yuhwa.visualEditor';
+const CONFIG_FILE = /^(yuhwa\.config\.(ts|mts|js|mjs|json)|package\.json)$/;
+
+/** what the language server says a file shares: the project config's defaults and its kit (absolute paths) */
+export interface SharedOptions {
+  kit?: string | string[] | false;
+  settings?: Record<string, string>;
+  vars?: Record<string, string>;
+  classes?: Record<string, Record<string, string>>;
+  themes?: Record<string, Record<string, string>>;
+}
+
+/** asks the language server; undefined while it is not running */
+export type SharedOf = (uri: vscode.Uri) => Promise<SharedOptions | undefined>;
 const decoder = new TextDecoder();
 const normalize = (text: string) => text.replace(/\r\n/g, '\n');
 
@@ -50,8 +63,16 @@ class DiskCache {
   }
 }
 
-async function readProject(document: vscode.TextDocument, name: string, source: string, disk: DiskCache) {
+async function readProject(
+  document: vscode.TextDocument,
+  name: string,
+  source: string,
+  disk: DiskCache,
+  sharedOf: SharedOf,
+) {
   const directory = vscode.Uri.joinPath(document.uri, '..');
+  // an older server, or a broken config, answers nothing: the kit is then looked up here
+  const shared = document.uri.scheme === 'file' ? await sharedOf(document.uri).catch(() => undefined) : undefined;
   const root = vscode.workspace.getWorkspaceFolder(document.uri)?.uri ?? directory;
   const read = async (path: string) => {
     if (!isYuhwaPath(path) || path.startsWith('/') || /^[a-z][a-z\d+.-]*:/i.test(path)) {
@@ -80,11 +101,15 @@ async function readProject(document: vscode.TextDocument, name: string, source: 
       disk.exists(vscode.Uri.joinPath(folder, '.git')).then((yes) => yes && repositories.add(`${folder.path}/`)),
     ]),
   );
-  const kitPath = nearestKit(
-    document.uri.path,
-    (path) => found.has(path),
-    (dir) => repositories.has(dir),
-  );
+  const serverKit = shared?.kit && [shared.kit].flat()[0];
+  const kitPath =
+    shared?.kit === undefined
+      ? nearestKit(
+          document.uri.path,
+          (path) => found.has(path),
+          (dir) => repositories.has(dir),
+        )
+      : serverKit && vscode.Uri.file(serverKit).path;
   const files = await fetchImports(source, name, read);
   let kit = kitPath && posix.relative(directory.path, kitPath);
   if (kit) {
@@ -97,7 +122,13 @@ async function readProject(document: vscode.TextDocument, name: string, source: 
   }
   delete files[name];
   const imports = new Map(Object.keys(files).map((path) => [path, vscode.Uri.joinPath(directory, path)]));
-  return { files, kit, imports };
+  const defaults = shared && {
+    settings: shared.settings,
+    vars: shared.vars,
+    classes: shared.classes,
+    themes: shared.themes,
+  };
+  return { files, kit, shared: defaults, imports };
 }
 
 function webviewHtml(html: string, webview: vscode.Webview, directory: vscode.Uri): string {
@@ -142,12 +173,14 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
   private readonly directory: vscode.Uri;
   private readonly disk: DiskCache;
   private readonly diskChanges: vscode.Event<vscode.Uri>;
+  private readonly sharedOf: SharedOf;
   private html: Thenable<string> | undefined;
 
-  constructor(directory: vscode.Uri, disk: DiskCache, diskChanges: vscode.Event<vscode.Uri>) {
+  constructor(directory: vscode.Uri, disk: DiskCache, diskChanges: vscode.Event<vscode.Uri>, sharedOf: SharedOf) {
     this.directory = directory;
     this.disk = disk;
     this.diskChanges = diskChanges;
+    this.sharedOf = sharedOf;
   }
 
   async resolveCustomTextEditor(
@@ -184,22 +217,22 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
     };
     const refresh = async (request: number) => {
       const source = normalize(document.getText());
-      const project = await readProject(document, name, source, this.disk);
+      const project = await readProject(document, name, source, this.disk, this.sharedOf);
       if (disposed || request !== generation) {
         return;
       }
       imports = project.imports;
       importUris = new Set([...imports.values()].map((uri) => uri.toString()));
-      const shared = JSON.stringify([project.kit, project.files]);
+      const shared = JSON.stringify([project.kit, project.files, project.shared]);
       if (!initialized) {
         initialized = true;
-        post({ type: 'project', name, source, files: project.files, kit: project.kit });
+        post({ type: 'project', name, source, files: project.files, kit: project.kit, shared: project.shared });
       } else {
         if (source !== shownSource) {
           post({ type: 'source', source });
         }
         if (shared !== shownImports) {
-          post({ type: 'imports', files: project.files, kit: project.kit });
+          post({ type: 'imports', files: project.files, kit: project.kit, shared: project.shared });
         }
       }
       shownSource = source;
@@ -217,9 +250,10 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
         scheduleRefresh();
       }
     });
-    // an import or a kit written outside the editor: the cache already forgot it
+    // an import, a kit or a config written outside the editor: the cache already forgot it
     const diskChanges = this.diskChanges((uri) => {
-      if (generation && (importUris.has(uri.toString()) || posix.basename(uri.path) === KIT_FILE)) {
+      const base = posix.basename(uri.path);
+      if (generation && (importUris.has(uri.toString()) || base === KIT_FILE || CONFIG_FILE.test(base))) {
         scheduleRefresh();
       }
     });
@@ -288,10 +322,12 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
   }
 }
 
-export function registerVisualEditor(context: vscode.ExtensionContext): void {
+export function registerVisualEditor(context: vscode.ExtensionContext, sharedOf: SharedOf): void {
   const directory = vscode.Uri.joinPath(context.extensionUri, 'dist', 'editor');
   const disk = new DiskCache();
-  const watcher = vscode.workspace.createFileSystemWatcher(`**/{*.yu,*.yuhwa,.git}`);
+  const watcher = vscode.workspace.createFileSystemWatcher(
+    `**/{*.yu,*.yuhwa,.git,yuhwa.config.{ts,mts,js,mjs,json},package.json}`,
+  );
   const diskChanged = new vscode.EventEmitter<vscode.Uri>();
   const forget = (uri: vscode.Uri) => {
     disk.forget(uri);
@@ -303,9 +339,13 @@ export function registerVisualEditor(context: vscode.ExtensionContext): void {
     watcher.onDidCreate(forget),
     watcher.onDidChange(forget),
     watcher.onDidDelete(forget),
-    vscode.window.registerCustomEditorProvider(viewType, new VisualEditor(directory, disk, diskChanged.event), {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
+    vscode.window.registerCustomEditorProvider(
+      viewType,
+      new VisualEditor(directory, disk, diskChanged.event, sharedOf),
+      {
+        webviewOptions: { retainContextWhenHidden: true },
+      },
+    ),
     vscode.commands.registerCommand('yuhwa.openVisualEditor', async (uri?: vscode.Uri) => {
       const file = uri instanceof vscode.Uri ? uri : vscode.window.activeTextEditor?.document.uri;
       if (!file || !isYuhwaPath(file.path)) {

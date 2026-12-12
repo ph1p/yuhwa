@@ -11,7 +11,7 @@ import {
   type ServerOptions,
   type TextEdit,
 } from 'vscode-languageclient/node';
-import { registerVisualEditor } from './visual-editor.ts';
+import { registerVisualEditor, type SharedOptions } from './visual-editor.ts';
 
 let client: LanguageClient | undefined;
 
@@ -67,7 +67,9 @@ async function restart(context: vscode.ExtensionContext) {
 }
 
 export async function activate(context: vscode.ExtensionContext) {
-  registerVisualEditor(context);
+  registerVisualEditor(context, async (uri) =>
+    client?.sendRequest<SharedOptions>('yuhwa/shared', { uri: uri.toString() }),
+  );
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider({ language: 'markdown' }, markdownFormatter),
     vscode.commands.registerCommand('yuhwa.restartServer', () => restart(context)),

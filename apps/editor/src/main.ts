@@ -1723,6 +1723,7 @@ function receive(message: Exclude<HostMessage, { type: 'project' }>) {
     const existing = Object.keys(S.files).filter((file) => file !== S.current);
     if (
       diskKit === message.kit &&
+      JSON.stringify(diskShared) === JSON.stringify(message.shared) &&
       existing.length === Object.keys(message.files).length &&
       existing.every((file) => S.files[file] === message.files[file])
     ) {
@@ -1730,6 +1731,7 @@ function receive(message: Exclude<HostMessage, { type: 'project' }>) {
     }
     S.files = { [S.current]: S.source, ...message.files };
     diskKit = message.kit;
+    diskShared = message.shared;
     if (S.drag) {
       renderTabs();
       return;

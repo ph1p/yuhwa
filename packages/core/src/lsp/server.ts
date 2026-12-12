@@ -9,6 +9,8 @@
  * Markdown documents (`.md`, `.mdx`, `.markdown`) only get formatting: the
  * diagram blocks in them are formatted like `.yu` files. Every other feature
  * sees them as empty. `yuhwa/formatMarkdown` formats a page sent as text.
+ * `yuhwa/shared` answers what a file shares (`ServerOptions.shared`), for a
+ * visual editor that draws it outside the server.
  *
  * With `openEditor` set, a `.yu` file, and the yuhwa block under the cursor in
  * a Markdown page, get a code action that opens it in the visual editor.
@@ -234,6 +236,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
       : service.format(text(params.textDocument.uri)),
   );
   connection.onRequest('yuhwa/formatMarkdown', (params: { text: string }) => service.formatPage(params.text));
+  connection.onRequest('yuhwa/shared', (params: { uri: string }) => opts.shared?.(toPath(params.uri)) ?? {});
   connection.onDocumentOnTypeFormatting(yu([], (params, src) => service.onType(src, params.position, params.ch)));
 
   connection.onCompletion(yu([], (params, src, path) => service.completion(src, params.position, path)));
