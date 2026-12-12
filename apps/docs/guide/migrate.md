@@ -131,14 +131,15 @@ with avatars on by default. Use `tree` for other hierarchies.
 Render options, the Markdown and site integrations, Vite, Slidev,
 `processMarkdown` and the browser build share one options interface.
 
-| 1.x                                     | 2.0                                             | why                       |
-| --------------------------------------- | ----------------------------------------------- | ------------------------- |
-| `zoomHeight: 480`                       | `zoom: 480` (or `'60vh'`)                       | one option for the viewer |
-| `zoom: 'inline'`                        | `zoom: true, inlineScript: true`                | one value per meaning     |
-| `render: 'svg' \| 'png' \| 'canvas'`    | `output: 'svg' \| 'img' \| 'png' \| 'canvas'`   | names what comes out      |
-| `render="png"`, `data-render` (browser) | `output="png"`, `data-output`                   | same                      |
-| `dark: true` (Markdown)                 | on by default; `darkTheme: false` for one image | dark mode is the default  |
-| `yuhwa md --dark`                       | on by default; `--no-dark` turns it off         | same                      |
+| 1.x                                                | 2.0                                             | why                                 |
+| -------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
+| `zoomHeight: 480`                                  | `zoom: 480` (or `'60vh'`)                       | one option for the viewer           |
+| `zoom: 'inline'`                                   | `zoom: true, inlineScript: true`                | one value per meaning               |
+| `render: 'svg' \| 'png' \| 'canvas'`               | `output: 'svg' \| 'img' \| 'png' \| 'canvas'`   | names what comes out                |
+| `render="png"`, `data-render` (browser)            | `output="png"`, `data-output`                   | same                                |
+| `dark: true` (Markdown)                            | on by default; `darkTheme: false` for one image | dark mode is the default            |
+| `yuhwa md --dark`                                  | on by default; `--no-dark` turns it off         | same                                |
+| `Yuhwa.setProp`, `Yuhwa.fromTable`, … (script tag) | `import { … } from 'yuhwa'`                     | the script build renders pages only |
 
 ## Imports
 

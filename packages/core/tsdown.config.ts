@@ -51,9 +51,9 @@ export default defineConfig([
       },
     },
   },
-  // <script src="yuhwa.js"> drop-in; exposes the browser module as `Yuhwa`
+  // <script src="yuhwa.iife.js"> drop-in; exposes the page-rendering API as `Yuhwa`
   {
-    entry: { yuhwa: 'src/browser.ts' },
+    entry: { yuhwa: 'src/script.ts' },
     format: 'iife',
     globalName: 'Yuhwa',
     platform: 'browser',

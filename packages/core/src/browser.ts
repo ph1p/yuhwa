@@ -21,7 +21,7 @@ import { svgDataUri } from './svg-uri.ts';
 import { MD_LANGUAGES } from './markdown.ts';
 
 // everything from the core API; `render` below adds browser defaults (canvas text
-// measuring, auto dark theme). The IIFE build exposes this module as `Yuhwa`.
+// measuring, auto dark theme). The IIFE build exposes a part of it (`script.ts`).
 export * from './index.ts';
 export { zoomable, zoomHeight, type ZoomOptions, type Zoomer } from './zoom.ts';
 

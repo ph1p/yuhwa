@@ -18,7 +18,10 @@ and `div.yuhwa`, so HTML generated from Markdown works unchanged. Without
 scheme. Any [theme pair](./themes#dark-mode) redraws when the reader switches.
 
 `data-manual` on the script tag turns off auto-render. The global `Yuhwa` holds
-the whole API:
+what a page needs: `render`, `renderCanvas`, `renderText`, `run`, `mount`,
+`fetchImports`, `zoomable`, `parse`, `use`, `hasDarkSide` and `THEME_NAMES`.
+Editing and converting source (`setProp`, `fromTable`, …) is in the `yuhwa`
+package.
 
 ```html
 <script src="yuhwa.iife.js" data-manual></script>
