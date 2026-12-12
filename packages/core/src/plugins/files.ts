@@ -64,6 +64,8 @@ const EXAMPLE = `files app "my-app" {
 
 export const filesKind: PanelKind<TreeEntry[]> = {
   name: 'files',
+  title: 'File tree',
+  description: 'A folder and file tree drawn from an indented list.',
   keywords: [],
   aliases: { treeview: '', filetree: '' },
   guide:
@@ -161,5 +163,6 @@ export const filesKind: PanelKind<TreeEntry[]> = {
 
 export const files: YuhwaPlugin = {
   name: 'files',
+  description: 'Adds the files panel.',
   panels: [filesKind],
 };

@@ -225,4 +225,8 @@ const kinds: ShapeKind[] = [
   },
 ];
 
-export const shapes: YuhwaPlugin = { name: 'shapes', shapes: kinds };
+export const shapes: YuhwaPlugin = {
+  name: 'shapes',
+  description: 'Adds the node shapes, such as box, pill, circle, cylinder and person.',
+  shapes: kinds,
+};

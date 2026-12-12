@@ -452,5 +452,6 @@ render(source, { measureFor: (theme) => canvasMeasure(theme.font) });
 | `KNOWN_SETTINGS`                                   | setting keys                                                                                                               |
 | `SETTING_HELP`                                     | what a setting does and which prop overrides it                                                                            |
 | `NODE_PROPS`, `EDGE_PROPS`, `GROUP_PROPS`          | known prop names per element                                                                                               |
-| `GUIDE`                                            | the language reference (same as `yuhwa guide`)                                                                             |
-| `GUIDE_KINDS`, `guideFor(kind)`                    | panel kinds, and one kind's page (same as `yuhwa guide <kind>`)                                                            |
+| `guide()`, `GUIDE`                                 | the language reference (same as `yuhwa guide`), with plugins `use`d so far; `GUIDE` has the built-ins only                 |
+| `guideKinds()`, `GUIDE_KINDS`, `guideFor(kind)`    | panel kinds, and one kind's page (same as `yuhwa guide <kind>`)                                                            |
+| `verifyPanel(kind)`                                | what a registered panel kind lacks, for a plugin's tests; see [Testing a panel](./guide/plugins#testing-a-panel)           |

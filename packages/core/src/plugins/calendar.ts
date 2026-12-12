@@ -78,6 +78,8 @@ function calendarText(cal: Calendar): string[] {
 
 export const calendarKind: PanelKind<Calendar> = {
   name: 'calendar',
+  title: 'Calendar',
+  description: 'Month grids with dated entries and date ranges.',
   guide:
     'A calendar. Each line is `YYYY-MM-DD: text`, or `YYYY-MM-DD..YYYY-MM-DD: text` for a range, with an optional `[color]` before the colon; a bare date with no text (`2026-03-20 [red]`) is marked in its color. The default month view draws a grid per month (at most 12) with events as chips; `columns` sets months per row. `type: heatmap` makes it a GitHub-style contribution calendar: the text is a number, a day written twice adds up, values are shaded in five steps up to the largest (or `max`), and at most 3 years are drawn. `from`/`to` pin the range.',
   layoutParts: '`move-N` / `end-N` move the Nth entry or its last day to another day; `size DX DY` grows the days',
@@ -126,5 +128,6 @@ export const calendarKind: PanelKind<Calendar> = {
 
 export const calendar: YuhwaPlugin = {
   name: 'calendar',
+  description: 'Adds the calendar panel.',
   panels: [calendarKind],
 };

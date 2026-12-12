@@ -110,9 +110,24 @@ footer: **landfall** v2.4 | `eu-central-1` | updated {#10b981 | 2 min ago}
 web "Web" -> api "API" -> db "DB" [cylinder]
 ```
 
+## Loading plugins
+
+The CLI and the language server load the plugins the nearest
+`yuhwa.config.json` names, or `"yuhwa": { "plugins": [...] }` in
+`package.json`. Each entry is a package name or a path from that folder; its
+default export is a plugin or a list of them. `--plugin <module>` adds one for
+a single command, and `yuhwa plugins` lists what is loaded.
+
+```json
+{ "plugins": ["yuhwa-plugin-pricing", "./plugins/checklist.js"] }
+```
+
+In code, pass plugins to `use`.
+
 ## Writing a plugin
 
-A plugin is a plain object passed to `use`. Registering the same `name` twice
+A plugin is a plain object passed to `use`. Give it a `description`; `yuhwa
+plugins` shows it. Registering the same `name` twice
 does nothing, so `use` is safe to call from several modules. `unuse(name)`
 removes a plugin again and restores whatever it replaced.
 
@@ -193,7 +208,10 @@ import { esc, type PanelKind } from 'yuhwa/plugin';
 // checklist done "Launch" { [x] docs \n [ ] pricing }
 const checklist: PanelKind<{ done: boolean; text: string }[]> = {
   name: 'checklist',
+  title: 'Checklist',
+  description: 'Items ticked off or still open.',
   syntax: 'checklist id "Title" { [x] item }',
+  example: 'checklist launch "Launch" {\n  [x] docs\n  [ ] pricing\n}',
   parse(body, props, warn) {
     return body.flatMap((line, i) => {
       const m = line.trim().match(/^\[( |x)\]\s+(.*)$/);
@@ -234,8 +252,11 @@ keep them as they are.
 before you put it in. It escapes `& < > "`, which covers element text and
 quoted attribute values.
 
-`guide` describes the body lines in one sentence for [`yuhwa guide`](./ai)
-(the header props come from `options`). A kind with `handles` also sets
+A kind describes itself. `title` and `description` show in the guide, on
+hover in editors and in the visual editor's Insert menu. `example` is a whole
+panel: `yuhwa guide <kind>` prints it and the Insert menu adds it. `guide`
+describes the body lines in one sentence for [`yuhwa guide`](./ai) (the header
+props come from `options`). A kind with `handles` also sets
 `layoutParts`, naming its parts for the `layout` block.
 
 `aliases` maps other tools' names for the kind to the body line that makes
@@ -390,6 +411,24 @@ it together with `edge.stroke`.
 `ctx.series(k, tone?)` is the color of series `k`, as a color name: its own
 `tone` when it has one, else the theme's [`series`](./themes#series-colors)
 in turn. Draw it with `ramp(name, level)`.
+
+The helpers the built-in panels share are exported too: `indentTree`,
+`indentOf`, `isComment` and `splitList` read bodies; `treeLines` draws a tree
+as text; `wrapWords` and `ellipsize` fit text; `labeler`, `chipColors`,
+`softFill`, `paper` and `BRANCH_PALETTE` color; `formatNumber`, `minOf`,
+`maxOf` and `extent` handle numbers; `partId`, `moveActions` and
+`replaceGroups` help with editable parts.
+
+#### Testing a panel
+
+`verifyPanel(kind)` from `yuhwa` lists what a registered kind lacks: a title,
+description and example, an example that renders without diagnostics and fits
+its boxes, and a text form. Empty means it passes.
+
+```ts
+use(checklistPlugin);
+assert.deepEqual(verifyPanel('checklist'), []);
+```
 
 ### Statements, shapes and markers
 

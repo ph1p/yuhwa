@@ -16,7 +16,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomBytes } from 'node:crypto';
 import { inflateSync, inflateRawSync, deflateSync } from 'node:zlib';
 import { render } from '../index.ts';
-import { GUIDE } from '../core/guide.ts';
+import { guide } from '../core/guide.ts';
 import { DOCS_URL } from '../files.ts';
 import { viewerPage } from './view.ts';
 import { stats, passes } from './report.ts';
@@ -194,7 +194,7 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
           .end(HOME(escHtml(`http://${req.headers.host ?? 'localhost'}`)));
       }
       if (path === '/llms.txt' || path === '/guide') {
-        return void res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(GUIDE);
+        return void res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(guide());
       }
       if (path === '/health') {
         return sendJson(200, { ok: true });

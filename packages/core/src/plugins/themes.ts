@@ -253,5 +253,6 @@ const dusk = createTheme('dusk', {
 
 export const themes: YuhwaPlugin = {
   name: 'themes',
+  description: 'Adds built-in color themes such as midnight, blueprint and mono.',
   themes: [midnight, blueprint, mono, pastel, terminal, sepia, frost, contrast, ocean, ember, dusk],
 };

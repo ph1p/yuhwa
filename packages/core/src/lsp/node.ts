@@ -11,6 +11,7 @@ import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 import { startServer } from './server.ts';
 import { VERSION } from '../version.ts';
 import { diskResolve, findKit } from '../integrations/node.ts';
+import { loadPlugins } from '../integrations/plugins.ts';
 import { pathToUri, uriToPath } from './uri.ts';
 import { openBrowser } from '../cli/open.ts';
 
@@ -92,4 +93,5 @@ startServer(createConnection(ProposedFeatures.all), {
   toPath: (uri) => uriToPath(uri),
   toUri: (path) => pathToUri(path),
   openEditor: existsSync(cli) ? openEditor : undefined,
+  loadPlugins: (root) => void loadPlugins(root ?? process.cwd()),
 });

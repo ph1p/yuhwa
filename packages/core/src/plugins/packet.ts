@@ -289,6 +289,8 @@ function renderPacket(data: Packet, box: Box, ctx: PanelCtx) {
 
 export const packetKind: PanelKind<Packet> = {
   name: 'packet',
+  title: 'Packet diagram',
+  description: 'The bit fields of a network packet or binary format.',
   guide:
     'one field per line: `start..end: label`, `bit: label` for a single bit, or `+N: label` for N bits after the field above; a trailing `[color]` tints a field. Fields wrap at `bits` per row (32 by default); uncovered bits show as an empty dashed cell.',
   syntax: 'packet id "Title" { bits: 32; 0..15: Source port; +16: Destination port; 32 [red]: Flag }',
@@ -341,5 +343,6 @@ export const packetKind: PanelKind<Packet> = {
 
 export const packet: YuhwaPlugin = {
   name: 'packet',
+  description: 'Adds the packet diagram panel.',
   panels: [packetKind],
 };

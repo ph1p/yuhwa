@@ -50,6 +50,8 @@ const EXAMPLE = `canvas bmc "Coffee subscription" {
 
 export const canvasKind: PanelKind<Canvas> = {
   name: 'canvas',
+  title: 'Canvas',
+  description: 'Business model canvas, lean canvas or SWOT, as blocks of notes.',
   aliases: { bmc: '', swot: 'type: swot' },
   guide:
     'A business model canvas, lean canvas or SWOT. `type: business` (default) has the blocks `partners`, `activities`, `resources`, `value`, `relationships`, `channels`, `segments`, `costs`, `revenue`; `type: lean` has `problem`, `solution`, `metrics`, `uvp`, `advantage`, `channels`, `segments`, `costs`, `revenue`; `type: swot` has `strengths`, `weaknesses`, `opportunities`, `threats`. A block line (that word, any case) opens a block; the lines under it are its items, as `"Quoted text"`, plain text or `- bullets`, each with an optional `[color]`. `block [color]` tints a block, `block: text` replaces its hint. Missing blocks are drawn empty.',
@@ -141,5 +143,6 @@ export const canvasKind: PanelKind<Canvas> = {
 
 export const canvas: YuhwaPlugin = {
   name: 'canvas',
+  description: 'Adds the canvas panel.',
   panels: [canvasKind],
 };

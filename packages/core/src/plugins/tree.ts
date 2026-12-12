@@ -55,6 +55,8 @@ const GUIDE =
 
 interface TreePanelSpec {
   name: string;
+  title: string;
+  description: string;
   /** what `avatars` is when the body does not say */
   avatars: (typeof AVATARS)[number];
   guide: string;
@@ -64,9 +66,20 @@ interface TreePanelSpec {
 }
 
 /** the tree panel under `name`, with avatars shown or hidden unless the body says otherwise */
-function treePanel({ name, avatars, guide, syntax, aliases, example }: TreePanelSpec): PanelKind<Tree> {
+function treePanel({
+  name,
+  title,
+  description,
+  avatars,
+  guide,
+  syntax,
+  aliases,
+  example,
+}: TreePanelSpec): PanelKind<Tree> {
   return {
     name,
+    title,
+    description,
     keywords: [],
     aliases,
     guide,
@@ -175,6 +188,8 @@ const ORGCHART_EXAMPLE = `orgchart eng "Engineering" {
 
 export const treeKind: PanelKind<Tree> = treePanel({
   name: 'tree',
+  title: 'Tree',
+  description: 'A hierarchy of cards connected from parent to children.',
   example: TREE_EXAMPLE,
   avatars: 'hide',
   guide: GUIDE,
@@ -184,6 +199,8 @@ export const treeKind: PanelKind<Tree> = treePanel({
 /** the same panel for people: avatars with initials by default */
 export const orgchartKind: PanelKind<Tree> = treePanel({
   name: 'orgchart',
+  title: 'Org chart',
+  description: 'A reporting hierarchy of people, drawn with avatars.',
   example: ORGCHART_EXAMPLE,
   avatars: 'show',
   guide: `${GUIDE} The same panel as \`tree\`, with avatars shown by default.`,
@@ -194,5 +211,6 @@ export const orgchartKind: PanelKind<Tree> = treePanel({
 
 export const tree: YuhwaPlugin = {
   name: 'tree',
+  description: 'Adds the tree and org chart panels.',
   panels: [treeKind, orgchartKind],
 };

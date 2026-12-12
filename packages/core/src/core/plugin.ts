@@ -128,6 +128,10 @@ export function optionKind(
  */
 export interface PanelKind<P = any> {
   name: string;
+  /** the display name (`Story map`): editors' insert menus, hover and the guide */
+  title?: string;
+  /** what the panel shows, in one sentence: hover, the guide and `yuhwa plugins` */
+  description?: string;
   /**
    * other tools' names for this kind (`pie`, `fishbone`), each with the
    * body line that makes one (`type: pie`, or ''): a panel header with an
@@ -217,6 +221,8 @@ export interface StatementKind {
 
 export interface YuhwaPlugin {
   name: string;
+  /** what the plugin adds, in one sentence: `yuhwa plugins` lists it */
+  description?: string;
   themes?: ThemeInput[];
   rows?: RowKind[];
   frames?: FrameKind[];

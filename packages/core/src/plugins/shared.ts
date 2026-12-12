@@ -177,7 +177,6 @@ export function extent(values: number[], empty: [number, number] = [0, 1]): [num
   return values.length ? [minOf(values), maxOf(values)] : empty;
 }
 
-/** the largest value, or `init` when none is larger; a loop, since a spread overflows the stack on long lists */
 /** children as `tree`-style lines (`├── name`), nested by `children` */
 export function treeLines<Item extends { children: Item[] }>(
   children: Item[],
@@ -195,6 +194,7 @@ export function treeLines<Item extends { children: Item[] }>(
   });
 }
 
+/** the largest value, or `init` when none is larger; a loop, since a spread overflows the stack on long lists */
 export function maxOf(values: Iterable<number>, init: number = -Infinity): number {
   let max = init;
   for (const value of values) {

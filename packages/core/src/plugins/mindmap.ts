@@ -414,6 +414,8 @@ function mindmapText(root: MNode | null, opts: { ascii: boolean }): string[] {
 
 export const mindmapKind: PanelKind<MNode | null> = {
   name: 'mindmap',
+  title: 'Mind map',
+  description: 'A central idea with branches that spread out from it.',
   keywords: [],
   aliases: { mindMap: '' },
   guide:
@@ -477,5 +479,6 @@ export const mindmapKind: PanelKind<MNode | null> = {
 
 export const mindmap: YuhwaPlugin = {
   name: 'mindmap',
+  description: 'Adds the mind map panel.',
   panels: [mindmapKind],
 };

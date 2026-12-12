@@ -56,4 +56,8 @@ const kinds: MarkerKind[] = [
   },
 ];
 
-export const markers: YuhwaPlugin = { name: 'markers', markers: kinds };
+export const markers: YuhwaPlugin = {
+  name: 'markers',
+  description: 'Adds the edge end markers: arrow, open, dot, diamond and bar.',
+  markers: kinds,
+};

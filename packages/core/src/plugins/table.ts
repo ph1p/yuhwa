@@ -99,5 +99,6 @@ export const tableRow: RowKind<TableRow> = {
 
 export const tables: YuhwaPlugin = {
   name: 'tables',
+  description: 'Adds a card row that draws a table.',
   rows: [tableRow],
 };

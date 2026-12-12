@@ -45,5 +45,6 @@ export { ganttKind } from './gantt/kind.ts';
 
 export const gantt: YuhwaPlugin = {
   name: 'gantt',
+  description: 'Adds the Gantt chart panel.',
   panels: [ganttKind],
 };

@@ -477,6 +477,8 @@ function sankeyText(chart: Sankey, opts: { ascii: boolean }): string[] {
 
 export const sankeyKind: PanelKind<Sankey> = {
   name: 'sankey',
+  title: 'Sankey diagram',
+  description: 'Flows between nodes, with band width set by the value.',
   guide:
     'one flow per line, `Source -> Target: value` or the Mermaid CSV row `Source,Target,value` (quote fields with commas); `Name [color]` colors a node; `[color]` after a flow colors that link. Columns follow the flows; loops are dropped.',
   layoutParts: '`size DX DY` makes the plot wider and taller',
@@ -524,5 +526,6 @@ export const sankeyKind: PanelKind<Sankey> = {
 
 export const sankey: YuhwaPlugin = {
   name: 'sankey',
+  description: 'Adds the sankey diagram panel.',
   panels: [sankeyKind],
 };

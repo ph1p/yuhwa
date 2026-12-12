@@ -1015,6 +1015,8 @@ function storyMapText(map: StoryMap, opts: { ascii: boolean }): string[] {
 
 export const storymapKind: PanelKind<StoryMap> = {
   name: 'storymap',
+  title: 'Story map',
+  description: 'User stories under the activities of a journey, sliced into releases.',
   keywords: STATEMENTS,
   syntax:
     'storymap id "Title" {\n  persona: Shopper\n  release MVP\n    The essential flow\n  lane Tech debt\n  activity Shop\n    Browse\n      Find a product [release: MVP]\n      Cache the catalog [lane: Tech debt]\n  idea Voice search\n}',
@@ -1049,4 +1051,8 @@ export const storymapKind: PanelKind<StoryMap> = {
   adds: 'activity',
 };
 
-export const storymap: YuhwaPlugin = { name: 'storymap', panels: [storymapKind] };
+export const storymap: YuhwaPlugin = {
+  name: 'storymap',
+  description: 'Adds the story map panel.',
+  panels: [storymapKind],
+};

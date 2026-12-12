@@ -32,6 +32,7 @@ or `pnpm dlx yuhwa` to run a temporary copy.
 | `yuhwa serve`, `yuhwa url <file\|source>`                   | HTTP render service and its URLs |
 | `yuhwa guide [kind]` (alias `llms`)                         | language reference for AI agents |
 | `yuhwa themes [name]`                                       | list themes, or print one        |
+| `yuhwa plugins [--json]`                                    | list loaded plugins              |
 | `yuhwa help [command\|all] [--json]`                        | help, or every option as JSON    |
 | `yuhwa -v`, `yuhwa -h`                                      | version, help                    |
 
@@ -402,3 +403,10 @@ yuhwa guide kanban     # one panel kind: example and options
 yuhwa themes            # list the themes, the kit's own included
 yuhwa themes midnight   # midnight as a theme with every key, to copy and change
 ```
+
+## plugins
+
+Every command loads the plugins of the nearest `yuhwa.config.json` (see
+[Loading plugins](./plugins#loading-plugins)) and those `--plugin <module>`
+names. Their panel kinds are in `yuhwa guide`. `yuhwa plugins` lists each plugin
+with what it adds.

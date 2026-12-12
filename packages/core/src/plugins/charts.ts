@@ -218,5 +218,6 @@ const stat: RowKind<StatRow> = {
 
 export const charts: YuhwaPlugin = {
   name: 'charts',
+  description: 'Adds card rows that draw bars, sparklines, progress and stat values.',
   rows: [bars, spark, progress, stat],
 };

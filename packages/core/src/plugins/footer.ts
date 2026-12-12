@@ -57,5 +57,6 @@ const footerDec: Decoration = {
 
 export const footer: YuhwaPlugin = {
   name: 'footer',
+  description: 'Adds the footer setting, a bar of text along the bottom of the diagram.',
   decorations: [footerDec],
 };

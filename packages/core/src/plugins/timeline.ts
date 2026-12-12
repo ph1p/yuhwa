@@ -337,6 +337,8 @@ function timelineText(events: Event[], opts: { ascii: boolean }): string[] {
 
 export const timelineKind: PanelKind<Event[]> = {
   name: 'timeline',
+  title: 'Timeline',
+  description: 'Events in time order, with detail lines under each.',
   guide:
     '`when [color]: title`, then indented detail lines under it. The colon needs a space after it, so `12:30: deploy` works.',
   layoutParts: 'an event by its one-word `when`, else `e<n>`, adds room before it',
@@ -384,5 +386,6 @@ export const timelineKind: PanelKind<Event[]> = {
 
 export const timeline: YuhwaPlugin = {
   name: 'timeline',
+  description: 'Adds the timeline panel.',
   panels: [timelineKind],
 };

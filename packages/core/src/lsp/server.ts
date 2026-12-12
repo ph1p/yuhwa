@@ -45,6 +45,11 @@ export interface ServerOptions {
    * (VS Code has its own command). Rejects with a message to show.
    */
   openEditor?: (path: string, block?: number) => Promise<void>;
+  /**
+   * Registers the workspace's plugins, given the workspace folder (undefined
+   * without one); a throw is shown to the user and the server goes on without.
+   */
+  loadPlugins?: (root: string | undefined) => void;
 }
 
 /** the `workspace/executeCommand` command behind the visual editor's code action */
@@ -122,7 +127,14 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
     validate();
   };
 
-  connection.onInitialize(({ capabilities, initializationOptions }) => {
+  let pluginError: string | undefined;
+  connection.onInitialize(({ capabilities, initializationOptions, workspaceFolders, rootUri }) => {
+    const root = workspaceFolders?.[0]?.uri ?? rootUri;
+    try {
+      opts.loadPlugins?.(root ? toPath(root) : undefined);
+    } catch (thrown) {
+      pluginError = (thrown as Error).message;
+    }
     offerEditor = !!opts.openEditor && (initializationOptions as { openEditor?: boolean })?.openEditor !== false;
     pull = !!capabilities.textDocument?.diagnostic;
     refresh = !!capabilities.workspace?.diagnostics?.refreshSupport;
@@ -153,6 +165,9 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): Y
 
   // imports read files that are not open: ask the client to report their changes
   connection.onInitialized(() => {
+    if (pluginError) {
+      void connection.window.showErrorMessage(`yuhwa: ${pluginError}`);
+    }
     if (watch) {
       void connection.client
         .register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{yu,yuhwa}' }] })

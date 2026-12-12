@@ -9,7 +9,9 @@ import { checkFit, parse, render, renderText, toSource, themeNames, themeSource,
 import { findBlocks, isMarkdown, pageBlocks, processMarkdown } from '../markdown.ts';
 import { parseLanguages } from './blocks.ts';
 import { stats, passes } from './report.ts';
-import { GUIDE, GUIDE_KINDS, guideFor } from '../core/guide.ts';
+import { guide, guideKinds, guideFor } from '../core/guide.ts';
+import { loadPlugins } from '../integrations/plugins.ts';
+import { registry } from '../core/plugin.ts';
 import { tidy } from '../core/tidy.ts';
 import { format, formatPage } from '../lsp/format.ts';
 import { serve, encodeSource, readBody, viewUrl } from './server.ts';
@@ -356,16 +358,42 @@ function perFile(args: Args, command: string, one: (file: string) => object) {
   }
 }
 
+/** `plugins` lists the registered plugins and what each adds */
+function cmdPlugins(args: Args) {
+  const plugins = registry.plugins.map((plugin) => ({
+    name: plugin.name,
+    description: plugin.description,
+    panels: (plugin.panels ?? []).map((panel) => panel.name),
+    statements: (plugin.statements ?? []).map((statement) => statement.keyword),
+    themes: (plugin.themes ?? []).map((theme) => theme.name),
+  }));
+  if (args.json) {
+    return void process.stdout.write(JSON.stringify(plugins, null, 2) + '\n');
+  }
+  const lines = plugins.map((plugin) => {
+    const adds = [
+      ...plugin.panels,
+      ...plugin.statements.map((keyword) => `${keyword} (statement)`),
+      ...plugin.themes.map((theme) => `${theme} (theme)`),
+    ];
+    const about = [plugin.description?.replace(/\.$/, ''), adds.length ? `adds ${adds.join(', ')}` : '']
+      .filter(Boolean)
+      .join('; ');
+    return about ? `${plugin.name}: ${about}` : plugin.name;
+  });
+  process.stdout.write(lines.join('\n') + '\n');
+}
+
 /** `guide` prints the whole reference, `guide <kind>` one panel kind in full */
 function cmdGuide(args: Args) {
   const kind = args._[1];
   if (kind === undefined) {
-    process.stdout.write(GUIDE);
+    process.stdout.write(guide());
     return;
   }
   const page = guideFor(String(kind));
   if (!page) {
-    throw new UsageError(`unknown panel kind "${kind}" (one of: ${GUIDE_KINDS.join(', ')})`, 'guide');
+    throw new UsageError(`unknown panel kind "${kind}" (one of: ${guideKinds().join(', ')})`, 'guide');
   }
   process.stdout.write(page);
 }
@@ -763,6 +791,7 @@ function main(argv = process.argv.slice(2)) {
       throw new UsageError(problem, cmd);
     }
     checkFlags(cmd, flags);
+    loadPlugins(process.cwd(), list(args.plugin));
     takeShared(args);
     if (TAKES_INLINE.has(cmd)) {
       takeInline(args);
@@ -789,6 +818,8 @@ function main(argv = process.argv.slice(2)) {
       cmdGuide(args);
     } else if (cmd === 'themes') {
       cmdThemes(args);
+    } else if (cmd === 'plugins') {
+      cmdPlugins(args);
     } else {
       throw new Error(`unknown command "${cmd}"`);
     }

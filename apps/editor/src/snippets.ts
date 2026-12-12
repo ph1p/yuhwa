@@ -1,7 +1,7 @@
 /**
- * Blocks for the Insert menu. `{id}` becomes a free id. Panel kinds that a
- * plugin registers without a snippet here get a generic block from their
- * `syntax` line.
+ * Blocks for the Insert menu. `{id}` becomes a free id. Panel kinds without
+ * a snippet here, such as a plugin's, are offered under their `title` and
+ * insert their `example`.
  */
 export interface Snippet {
   label: string;

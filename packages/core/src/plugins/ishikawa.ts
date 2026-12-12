@@ -360,6 +360,8 @@ function ishikawaText(effect: Fish, opts: { ascii: boolean }): string[] {
 
 export const ishikawaKind: PanelKind<Fish> = {
   name: 'ishikawa',
+  title: 'Ishikawa diagram',
+  description: 'A fishbone of causes grouped by category, leading to one effect.',
   keywords: [],
   aliases: { fishbone: '' },
   guide:
@@ -409,5 +411,6 @@ export const ishikawaKind: PanelKind<Fish> = {
 
 export const ishikawa: YuhwaPlugin = {
   name: 'ishikawa',
+  description: 'Adds the ishikawa (fishbone) panel.',
   panels: [ishikawaKind],
 };

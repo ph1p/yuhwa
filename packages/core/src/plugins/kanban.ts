@@ -398,6 +398,8 @@ function kanbanText(columns: Column[], opts: { ascii: boolean }): string[] {
 
 export const kanbanKind: PanelKind<Column[]> = {
   name: 'kanban',
+  title: 'Kanban board',
+  description: 'Cards in columns, with owners, priorities and limits.',
   keywords: [],
   aliases: { board: '' },
   guide:
@@ -485,5 +487,6 @@ export const kanbanKind: PanelKind<Column[]> = {
 
 export const kanban: YuhwaPlugin = {
   name: 'kanban',
+  description: 'Adds the kanban board panel.',
   panels: [kanbanKind],
 };

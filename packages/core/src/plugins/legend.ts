@@ -159,5 +159,6 @@ const legendDec: Decoration = {
 
 export const legend: YuhwaPlugin = {
   name: 'legend',
+  description: 'Adds the legend setting, a key for the colors used in the diagram.',
   decorations: [legendDec],
 };

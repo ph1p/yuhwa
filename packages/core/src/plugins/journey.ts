@@ -35,6 +35,8 @@ const JOURNEY_EXAMPLE = `journey day "My working day" {
 
 export const journeyKind: PanelKind<Journey> = {
   name: 'journey',
+  title: 'User journey',
+  description: 'Tasks scored from unhappy to happy, by actor, in sections.',
   keywords: [],
   guide:
     'A user journey. `--- Name [color] ---` opens a section; each task under it is `label [color]: score by actor, actor`, a score from 1 (unhappy) to 5 (happy) and optional actors. Tasks run left to right under colored section bands, each score a face on a 1–5 scale joined by a line, with one dot per actor under the label and an actor legend.',
@@ -87,5 +89,6 @@ export const journeyKind: PanelKind<Journey> = {
 
 export const journey: YuhwaPlugin = {
   name: 'journey',
+  description: 'Adds the user journey panel.',
   panels: [journeyKind],
 };

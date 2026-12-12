@@ -503,6 +503,8 @@ function gitText(graph: Graph, opts: { ascii: boolean }): string[] {
 
 export const gitKind: PanelKind<Graph> = {
   name: 'git',
+  title: 'Git graph',
+  description: 'Commits, branches and merges on a branch graph.',
   aliases: { gitGraph: '' },
   guide:
     '`commit msg [tag: v1, id: a1b2, color, highlight|reverse]` (msg is plain text and optional), `branch name [from <branch|commit id|tag>] [color, order: 2, label: "…"]` (creates and checks out), `checkout name` / `switch name`, `merge name msg [tag: v2]`, `cherry-pick <id|tag|branch>`, `tag v1`. Starts on `main` (`[main: trunk]` renames it); `order` moves a lane.',
@@ -563,5 +565,6 @@ export const gitKind: PanelKind<Graph> = {
 
 export const git: YuhwaPlugin = {
   name: 'git',
+  description: 'Adds the git graph panel.',
   panels: [gitKind],
 };

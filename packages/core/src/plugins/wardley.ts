@@ -95,6 +95,8 @@ function wardleyText(data: Wardley, opts: { ascii: boolean }): string[] {
 
 export const wardleyKind: PanelKind<Wardley> = {
   name: 'wardley',
+  title: 'Wardley map',
+  description: 'Components placed by visibility and evolution, with their links.',
   guide:
     "A Wardley map. Places are `at visibility evolution`, both from 0 to 1 (top is visible, right is commodity). `anchor Name at v e` is a user need, `component Name at v e` a component; a trailing `[ ]` takes the decorators `build`, `buy`, `outsource`, `market` and `inertia`, a color and `label: dx dy` (e.g. `component Kettle at 0.43 0.35 [build, #f59e0b]`). `A -> B` links the value chain, `A -> B [dashed]` dashed, `A +> B`, `A +< B`, `A +<> B` and `A +'label'> B` are flows, `: text` labels a link. `evolve Name to 0.8` draws where a component is heading, `note text at v e` a note, `accelerator text at v e` / `deaccelerator text at v e` a force, `annotation 1 at v e: text` numbered markers (several places separated by commas; listed under the map, or at `annotations at v e`). `pipeline Name` followed by indented `component X at e` lines puts components in a box under Name; `pipeline Name 0.3..0.7` draws only the box. `evolution Genesis -> Custom -> Product -> Commodity` renames the stages; `Custom@0.4` sets where one ends.",
   layoutParts:
@@ -149,5 +151,6 @@ export const wardleyKind: PanelKind<Wardley> = {
 
 export const wardley: YuhwaPlugin = {
   name: 'wardley',
+  description: 'Adds the Wardley map panel.',
   panels: [wardleyKind],
 };

@@ -10,20 +10,14 @@ import { TONES, THEME_NAMES, THEME_KEYS, SETTING_THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
-import { registry, optionKind } from './plugin.ts';
+import { registry, optionKind, type PanelKind } from './plugin.ts';
 
 const list = (items: Iterable<string>) => [...items].join(', ');
 const code = (items: Iterable<string>) => list([...items].map((item) => '`' + item + '`'));
-const panels = [...registry.panels.values()];
 const PLACEHOLDER = { color: '<color>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
 
-const settings = list(
-  [...KNOWN_SETTINGS].map((key) => (SETTING_VALUES[key] ? `${key} (${SETTING_VALUES[key].join('|')})` : key)),
-);
-
-/** a panel's header options as `key: a|b` hints */
 /** each header option with its value form, such as `cards: full|compact` */
-const headerHints = (panel: (typeof panels)[number]): [key: string, hint: string][] =>
+const headerHints = (panel: PanelKind): [key: string, hint: string][] =>
   Object.entries(panel.options ?? {}).map(([key, value]) => {
     const option = optionKind(value);
     if (option.kind === 'select') {
@@ -32,22 +26,43 @@ const headerHints = (panel: (typeof panels)[number]): [key: string, hint: string
     return [key, option.kind === 'flag' ? key : `${key}: ${PLACEHOLDER[option.kind]}`];
   });
 
-const panelBody = (panel: (typeof panels)[number]): string =>
-  panel.guide ?? (panel.syntax ? '`' + panel.syntax + '`' : '');
+const panelBody = (panel: PanelKind): string => panel.guide ?? (panel.syntax ? '`' + panel.syntax + '`' : '');
 
-const panelLines = panels
-  .map((panel) => {
-    const header = headerHints(panel).map(([, hint]) => hint);
-    return `- \`${panel.name}\`: ${panelBody(panel)}${header.length ? ` Header: ${code(header)}.` : ''}`;
-  })
-  .join('\n');
+/** `Story map: user stories under activities.` from a panel's own title and description */
+const panelIntro = (panel: PanelKind): string =>
+  [panel.title, panel.description]
+    .filter(Boolean)
+    .join(': ')
+    .replace(/([^.])$/, '$1.');
 
-const partLines = panels
-  .filter((panel) => panel.layoutParts)
-  .map((panel) => `- \`${panel.name}\`: ${panel.layoutParts}.`)
-  .join('\n');
+/**
+ * The language reference, built from the registry when called, so kinds,
+ * props and settings that `use()` added after import are in it.
+ */
+export function guide(): string {
+  const panels = [...registry.panels.values()];
+  const settings = list(
+    [...KNOWN_SETTINGS].map((key) => (SETTING_VALUES[key] ? `${key} (${SETTING_VALUES[key].join('|')})` : key)),
+  );
+  const statements = registry.plugins
+    .flatMap((plugin) => plugin.statements ?? [])
+    .map((statement) => statement.syntax ?? statement.keyword);
+  const panelLines = panels
+    .map((panel) => {
+      const header = headerHints(panel).map(([, hint]) => hint);
+      const intro = panelIntro(panel);
+      const body = panelBody(panel);
+      const lead = intro && body ? `${intro} ${body[0].toUpperCase()}${body.slice(1)}` : intro || body;
+      return `- \`${panel.name}\`: ${lead}${header.length ? ` Header: ${code(header)}.` : ''}`;
+    })
+    .join('\n');
 
-export const GUIDE: string = `# yuhwa — diagram language reference (for AI tools)
+  const partLines = panels
+    .filter((panel) => panel.layoutParts)
+    .map((panel) => `- \`${panel.name}\`: ${panel.layoutParts}.`)
+    .join('\n');
+
+  return `# yuhwa — diagram language reference (for AI tools)
 
 yuhwa is a text diagram language that renders to a self-contained SVG. One
 statement per line. \`//\` at line start or after a space starts a comment, so
@@ -391,10 +406,17 @@ panel. \`yuhwa convert file.mmd\` prints the yuhwa source.
 
 Keep labels short and put detail in \`sub\`. One color per kind of thing,
 defined once as a class. 5 to 20 nodes read best; split larger systems.
-`;
+${statements.length ? `\n## Plugin statements\n\n${statements.map((line) => '- `' + line + '`').join('\n')}\n` : ''}`;
+}
 
-/** the panel kinds `guideFor` knows */
-export const GUIDE_KINDS: string[] = panels.map((panel) => panel.name);
+/** `guide()` as it was when the package loaded: the built-in kinds only */
+export const GUIDE: string = guide();
+
+/** the panel kinds `guideFor` knows, including those added by `use()` */
+export const guideKinds = (): string[] => [...registry.panels.keys()];
+
+/** `guideKinds()` when the package loaded */
+export const GUIDE_KINDS: string[] = guideKinds();
 
 /**
  * one panel kind in full, for `yuhwa guide <kind>`: what its body takes, a
@@ -406,7 +428,10 @@ export function guideFor(name: string): string | undefined {
   if (!panel) {
     return undefined;
   }
-  const out = [`# yuhwa \`${panel.name}\` panel`, ''];
+  const out = [`# yuhwa \`${panel.name}\` panel${panel.title ? ` (${panel.title})` : ''}`, ''];
+  if (panel.description) {
+    out.push(panel.description, '');
+  }
   const body = panelBody(panel);
   if (body) {
     out.push(body, '');

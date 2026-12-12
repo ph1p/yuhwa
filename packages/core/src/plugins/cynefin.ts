@@ -76,6 +76,8 @@ function cynefinText(data: Cynefin, opts: { ascii: boolean }): string[] {
 
 export const cynefinKind: PanelKind<Cynefin> = {
   name: 'cynefin',
+  title: 'Cynefin framework',
+  description: 'The five Cynefin domains, each with its items.',
   keywords: Object.keys(DOMAIN_WORDS),
   guide:
     'A Cynefin framework. A domain line `complex`, `complicated`, `clear`, `chaotic` or `confusion` opens a domain; the lines under it are its items, as plain text or `- bullets` (quote one that reads like a domain or an arrow), each with an optional `[color]`. `complex [amber]` colors a domain, `complex: text` replaces its description. `A -> B: label` draws a transition between two domains or items (by name), `-->` a dashed one, `[color]` at the end colors it. Complex is top left, complicated top right, chaotic bottom left, clear bottom right, confusion in the centre (it shows three items, then `+N more`).',
@@ -104,5 +106,6 @@ export const cynefinKind: PanelKind<Cynefin> = {
 
 export const cynefin: YuhwaPlugin = {
   name: 'cynefin',
+  description: 'Adds the cynefin panel.',
   panels: [cynefinKind],
 };

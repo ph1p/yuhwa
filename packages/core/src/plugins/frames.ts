@@ -71,6 +71,7 @@ const titled = (name: string, prefix: string): FrameKind => ({
 
 export const frames: YuhwaPlugin = {
   name: 'frames',
+  description: 'Adds window-like node frames: browser, window and terminal.',
   frames: [browser, titled('window', ''), titled('terminal', '❯ ')],
   props: { node: ['frame'] },
 };

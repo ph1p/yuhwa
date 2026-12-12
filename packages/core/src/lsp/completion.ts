@@ -256,7 +256,10 @@ export function completion(
         out.push(item(keyword, ITEM.Keyword));
       }
       for (const [name, kind] of PANELS) {
-        out.push(item(name, ITEM.Module, kind.syntax ?? 'panel'));
+        out.push({
+          ...item(name, ITEM.Module, kind.title ?? kind.syntax ?? 'panel'),
+          documentation: kind.description,
+        });
       }
       for (const name of Object.keys(diagram.defs ?? {})) {
         out.push(item(name, ITEM.Function, 'component', `${name}(`));

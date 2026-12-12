@@ -74,6 +74,8 @@ function ganttText(gantt: Gantt, opts: { ascii: boolean }): string[] {
 
 export const ganttKind: PanelKind<Gantt> = {
   name: 'gantt',
+  title: 'Gantt chart',
+  description: 'Tasks as bars on a time axis, with dependencies and milestones.',
   aliases: { roadmap: '' },
   guide:
     '`id "Label" [color, done, active, crit, milestone, progress: 60%, owner: ana, arrows: hide]: 5d from 2025-01-06`. The length (3h, 5d, 2w, 3mo, 2q, 1y) comes first, then `from DATE` (2025-01-06, 2025-03, 2025-Q2) or `after a, b`; a bare length follows the task above; `2025-01-06 to 2025-01-20` gives an end date; a milestone has no length. `a -> b` draws an arrow without moving dates. `--- Section [color] ---` groups rows.',

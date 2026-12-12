@@ -268,6 +268,8 @@ function quadrantText(chart: Quadrant, opts: { ascii: boolean }): string[] {
 
 export const quadrantKind: PanelKind<Quadrant> = {
   name: 'quadrant',
+  title: 'Quadrant chart',
+  description: 'Points placed on two axes, split into four labeled quadrants.',
   aliases: { quadrantChart: '' },
   guide:
     '`x-axis: Low, High`, `y-axis: Low, High`, `q1..q4 [color]: label` (q1 top right, counter-clockwise), points `Name [color] at x y` from 0 to 1.',
@@ -312,5 +314,6 @@ export const quadrantKind: PanelKind<Quadrant> = {
 
 export const quadrant: YuhwaPlugin = {
   name: 'quadrant',
+  description: 'Adds the quadrant chart panel.',
   panels: [quadrantKind],
 };

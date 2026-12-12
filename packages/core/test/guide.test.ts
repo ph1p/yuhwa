@@ -29,7 +29,8 @@ test('the AI guide names every setting, prop, theme key and panel', () => {
 test('every built-in panel describes its body and its layout parts', () => {
   for (const p of registry.panels.values()) {
     assert.ok(p.guide, `${p.name}: no guide`);
-    assert.ok(GUIDE.includes(p.guide), p.name);
+    // the first letter is capitalised after the title and description
+    assert.ok(GUIDE.includes(p.guide.slice(1)), p.name);
     if (p.handles) {
       assert.ok(p.layoutParts && GUIDE.includes(p.layoutParts), `${p.name}: no layoutParts`);
     }

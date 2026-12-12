@@ -416,6 +416,8 @@ const SEQUENCE_EXAMPLE = `sequence login "Sign in" {
 
 export const sequenceKind: PanelKind<Seq> = {
   name: 'sequence',
+  title: 'Sequence diagram',
+  description: 'Messages between participants over time.',
   aliases: { sequenceDiagram: '' },
   guide:
     '`participant|actor id "Label" [color]` (`participant a "A", b, c` lists several and fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
@@ -444,5 +446,6 @@ export const sequenceKind: PanelKind<Seq> = {
 
 export const sequence: YuhwaPlugin = {
   name: 'sequence',
+  description: 'Adds the sequence diagram panel.',
   panels: [sequenceKind],
 };

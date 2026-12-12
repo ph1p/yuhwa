@@ -413,6 +413,8 @@ function vennText(data: Venn, opts: { ascii: boolean }): string[] {
 
 export const vennKind: PanelKind<Venn> = {
   name: 'venn',
+  title: 'Venn diagram',
+  description: 'Overlapping sets and what they share.',
   guide:
     'one region per line: `Set [color, size: n]: text` for a set, `A, B: text` for an overlap (`A, B, C` too); each line adds a line of text, sets come in order of first mention. 1 to 3 sets are circles, sized by `size`; 4 sets are ellipses.',
   layoutParts: '`size DX DY` makes the circles larger',
@@ -444,5 +446,6 @@ export const vennKind: PanelKind<Venn> = {
 
 export const venn: YuhwaPlugin = {
   name: 'venn',
+  description: 'Adds the Venn diagram panel.',
   panels: [vennKind],
 };

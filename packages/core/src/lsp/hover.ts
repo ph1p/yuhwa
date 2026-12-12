@@ -46,8 +46,9 @@ export function hover(analysis: Analysis, position: Position): Hover | null {
     }
     if (kind === 'panel') {
       const panel = diagram.panels.find((candidate) => candidate.id === name)!;
+      const about = PANELS.get(panel.kind)?.description;
       return md(
-        `**${panel.kind} panel** \`${panel.id}\`${panel.label ? ` "${panel.label}"` : ''}${props(panel.props)}`,
+        `**${panel.kind} panel** \`${panel.id}\`${panel.label ? ` "${panel.label}"` : ''}${about ? `\n\n${about}` : ''}${props(panel.props)}`,
         occurrence,
       );
     }
@@ -78,6 +79,14 @@ export function hover(analysis: Analysis, position: Position): Hover | null {
     return md(`**edge** \`${tok.value}\`: ${line} line, ${heads}`, tok);
   }
   const toks = analysis.toks[position.line];
+  const panelKind = tok === toks[0] && tok.kind === 'ident' ? PANELS.get(tok.value) : undefined;
+  if (panelKind && toks[toks.length - 1].value === '{') {
+    const about = [panelKind.description, panelKind.syntax && `\`${panelKind.syntax}\``].filter(Boolean);
+    return md(
+      `**${panelKind.title ?? panelKind.name}** · \`${panelKind.name}\` panel${about.length ? '\n\n' + about.join('\n\n') : ''}\n\n\`yuhwa guide ${panelKind.name}\` prints it in full.`,
+      tok,
+    );
+  }
   if (
     tok === toks[0] &&
     tok.kind === 'ident' &&
