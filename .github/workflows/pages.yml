@@ -1,11 +1,12 @@
 name: Pages
 
-# Docs and editor on GitHub Pages: https://ph1p.github.io/yuhwa/
-# Release deploys them after each published version; a docs-only push to main deploys them by itself.
+# Docs and editor on GitHub Pages: https://ph1p.github.io/yuhwa/, the beta docs at https://ph1p.github.io/yuhwa/beta/
+# Release deploys them after each published version on main or beta; a docs-only push to either deploys them by itself.
+# Pages serves one artifact, so every deploy builds both: main at /yuhwa/ and, while the branch exists, beta at /yuhwa/beta/.
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths: [apps/docs/**, .github/workflows/pages.yml]
   workflow_dispatch:
   workflow_call:
@@ -27,7 +28,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main # after a release: the release commit
-          fetch-depth: 0 # lastUpdated reads git history
+          fetch-depth: 0 # lastUpdated reads git history, the version chooser reads the tags
+      - id: beta
+        run: echo "exists=$(git ls-remote --exit-code --heads origin beta > /dev/null && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.beta.outputs.exists == 'true'
+        with:
+          ref: beta
+          path: beta-checkout
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -35,6 +44,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm docs:build
+      # the beta docs: the beta branch's own docs and editor, with install commands as yuhwa@beta
+      - name: Beta docs
+        if: steps.beta.outputs.exists == 'true'
+        working-directory: beta-checkout
+        env:
+          DOCS_CHANNEL: beta
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm docs:build
+          cp -R apps/docs/.vitepress/dist ../apps/docs/.vitepress/dist/beta
       - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/docs/.vitepress/dist

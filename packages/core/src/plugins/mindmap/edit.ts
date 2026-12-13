@@ -2,10 +2,10 @@
 import type { PanelOption, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isColor, posNum, serializeProps } from '../../plugin.ts';
 import { walk } from '../shared.ts';
-import { addChild, freshText, leadOf, moveBlock, parentOf, removeBlock } from './outline.ts';
+import { addChild, depthsOf, freshText, leadOf, moveBlock, parentOf, removeBlock } from './outline.ts';
 import { nodeParts, parseMindmap, SHAPES, splitNode, type MNode } from './parse.ts';
 
-/** the fields a node offers, each but `text` a key of its props tail (`text-color` is the tail's `text`) */
+/** the fields a node offers, each but `text` a key of its props tail */
 const NODE_FIELDS: Record<string, PanelOption> = {
   text: 'text',
   shape: ['', ...SHAPES],
@@ -14,29 +14,16 @@ const NODE_FIELDS: Record<string, PanelOption> = {
   'font-weight': 'number',
 };
 
-/** field key to tail key */
-const TAIL_KEY: Record<string, string> = {
-  color: 'color',
-  shape: 'shape',
-  'text-color': 'text',
-  'font-size': 'font-size',
-  'font-weight': 'font-weight',
-};
+/** the fields kept in the props tail, under the same key */
+const TAIL_KEYS = new Set(['color', 'shape', 'text-color', 'font-size', 'font-weight']);
 
-/** whether `v` is a value the tail key takes */
-const fits = (key: string, v: string): boolean =>
-  key === 'shape' ? SHAPES.includes(v) : key === 'color' || key === 'text' ? isColor(v) : posNum(v) !== undefined;
-
-/** the map's nodes in reading order with their depth, root first */
-function depths(root: MNode): Map<MNode, number> {
-  const depth = new Map<MNode, number>([[root, 0]]);
-  for (const n of walk(root)) {
-    for (const c of n.children) {
-      depth.set(c, depth.get(n)! + 1);
-    }
-  }
-  return depth;
-}
+/** whether `value` is a value the tail key takes */
+const fits = (key: string, value: string) =>
+  key === 'shape'
+    ? SHAPES.includes(value)
+    : key === 'color' || key === 'text-color'
+      ? isColor(value)
+      : posNum(value) !== undefined;
 
 /** the parts: every node, its text and props tail as fields */
 export function mindmapParts(root: MNode | null): PanelPart[] {
@@ -44,26 +31,26 @@ export function mindmapParts(root: MNode | null): PanelPart[] {
     return [];
   }
   const nodes = walk(root);
-  const depth = depths(root);
-  return nodeParts(nodes).map((id, i): PanelPart => {
-    const n = nodes[i];
-    const d = depth.get(n)!;
+  const depth = depthsOf(root);
+  return nodeParts(nodes).map((id, index): PanelPart => {
+    const node = nodes[index];
+    const nodeDepth = depth.get(node)!;
     return {
       id,
-      label: n.text,
-      kind: d === 0 ? 'root' : d === 1 ? 'branch' : 'node',
-      depth: d,
-      tone: n.tone,
+      label: node.text,
+      kind: nodeDepth === 0 ? 'root' : nodeDepth === 1 ? 'branch' : 'node',
+      depth: nodeDepth,
+      tone: node.tone,
       fields: NODE_FIELDS,
       values: {
-        text: n.text,
-        ...(n.shape ? { shape: n.shape } : {}),
-        ...(n.ink ? { 'text-color': n.ink } : {}),
-        ...(n.size !== undefined ? { 'font-size': `${n.size}` } : {}),
-        ...(n.weight !== undefined ? { 'font-weight': `${n.weight}` } : {}),
+        text: node.text,
+        ...(node.shape ? { shape: node.shape } : {}),
+        ...(node.ink ? { 'text-color': node.ink } : {}),
+        ...(node.size !== undefined ? { 'font-size': `${node.size}` } : {}),
+        ...(node.weight !== undefined ? { 'font-weight': `${node.weight}` } : {}),
       },
-      actions: d === 0 ? ['add'] : ['up', 'down', 'remove', 'add'],
-      adds: d === 0 ? 'branch' : 'node',
+      actions: nodeDepth === 0 ? ['add'] : ['up', 'down', 'remove', 'add'],
+      adds: nodeDepth === 0 ? 'branch' : 'node',
     };
   });
 }
@@ -75,19 +62,19 @@ function reread(body: string[], line: number): { node?: MNode; id?: string } {
     return {};
   }
   const nodes = walk(root);
-  const k = nodes.findIndex((n) => n.line === line);
-  return k < 0 ? {} : { node: nodes[k], id: nodeParts(nodes)[k] };
+  const index = nodes.findIndex((node) => node.line === line);
+  return index < 0 ? {} : { node: nodes[index], id: nodeParts(nodes)[index] };
 }
 
 /** a node's line with one field set; null when the value does not fit or would not read back */
-function setField(body: string[], n: MNode, key: string, value: string | null): PartChange | null {
-  const line = body[n.line];
+function setField(body: string[], node: MNode, key: string, value: string | null): PartChange | null {
+  const line = body[node.line];
   if (line === undefined) {
     return null;
   }
   const [head, props] = splitNode(line);
   let out: string;
-  let text = n.text;
+  let text = node.text;
   if (key === 'text') {
     if (!value) {
       return null;
@@ -96,24 +83,23 @@ function setField(body: string[], n: MNode, key: string, value: string | null): 
     // the tail stays exactly as written
     out = leadOf(head) + value + line.slice(head.length);
   } else {
-    const tk = TAIL_KEY[key];
-    if (!tk || (value && !fits(tk, value))) {
+    if (!TAIL_KEYS.has(key) || (value && !fits(key, value))) {
       return null;
     }
     const next = { ...props };
     if (value) {
-      next[tk] = value;
+      next[key] = value;
     } else {
-      delete next[tk];
+      delete next[key];
     }
-    const p = serializeProps(next);
-    out = head.trimEnd() + (p ? ` [${p}]` : '');
+    const serialized = serializeProps(next);
+    out = head.trimEnd() + (serialized ? ` [${serialized}]` : '');
   }
   if (out === line) {
     return null;
   }
-  const edited = body.map((l, i) => (i === n.line ? out : l));
-  const back = reread(edited, n.line);
+  const edited = body.map((bodyLine, lineIndex) => (lineIndex === node.line ? out : bodyLine));
+  const back = reread(edited, node.line);
   // text that reads back as something else (a bullet, a props tail) is refused
   if (back.node?.text !== text) {
     return null;
@@ -123,49 +109,47 @@ function setField(body: string[], n: MNode, key: string, value: string | null): 
 
 /**
  * One edit to the map body:
- * - a node: its text and props tail (shape, text colour, font size and
- *   weight, colour); up and down swap it with a sibling, remove drops it,
+ * - a node: its text and props tail (shape, text color, font size and
+ *   weight, color); up and down swap it with a sibling, remove drops it,
  *   each with its subtree; add gives it a last child;
  * - `add` with no part: a new branch under the root (a root in an empty map).
  */
 export function editMindmap(body: string[], edit: PartEdit, root: MNode | null): PartChange | null {
-  if (edit.op === 'add' && edit.id === undefined) {
-    if (!root) {
-      const out = [...body, 'Central idea'];
-      return { body: out, id: reread(out, out.length - 1).id };
-    }
+  if (edit.op === 'add' && edit.id === undefined && !root) {
+    const out = [...body, 'Central idea'];
+    return { body: out, id: reread(out, out.length - 1).id };
   }
   if (!root) {
     return null;
   }
   const nodes = walk(root);
   const ids = nodeParts(nodes);
-  const n = edit.id === undefined ? root : nodes[ids.indexOf(edit.id)];
-  if (!n) {
+  const node = edit.id === undefined ? root : nodes[ids.indexOf(edit.id)];
+  if (!node) {
     return null;
   }
   switch (edit.op) {
     case 'set':
-      return setField(body, n, edit.key, edit.value?.trim() || null);
+      return setField(body, node, edit.key, edit.value?.trim() || null);
     case 'up':
     case 'down': {
-      const p = parentOf(nodes, n);
-      const r = p && moveBlock(body, p.children, n, edit.op === 'up');
-      return r ? { body: r.body, id: reread(r.body, r.line).id } : null;
+      const parent = parentOf(nodes, node);
+      const moved = parent && moveBlock(body, parent.children, node, edit.op === 'up');
+      return moved ? { body: moved.body, id: reread(moved.body, moved.line).id } : null;
     }
     case 'remove':
-      return n === root ? null : { body: removeBlock(body, n) };
+      return node === root ? null : { body: removeBlock(body, node) };
     case 'add': {
-      const base = edit.id === undefined || n === root ? 'New branch' : 'New idea';
-      const r = addChild(
+      const base = edit.id === undefined || node === root ? 'New branch' : 'New idea';
+      const added = addChild(
         body,
-        n,
+        node,
         freshText(
-          nodes.map((x) => x.text),
+          nodes.map((other) => other.text),
           base,
         ),
       );
-      return { body: r.body, id: reread(r.body, r.line).id };
+      return { body: added.body, id: reread(added.body, added.line).id };
     }
   }
 }

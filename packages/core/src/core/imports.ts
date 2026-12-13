@@ -5,8 +5,9 @@ import { table } from './guard.ts';
 import { readImportList, narrow, mergeDiagram } from './merge.ts';
 import { isYuhwaPath, joinPath } from './path.ts';
 import { PANELS } from './registry.ts';
-import { KNOWN_SETTINGS } from './settings.ts';
-import { emptyDiagram, type Parser } from './state.ts';
+import { didYouMean } from './lint.ts';
+import { KNOWN_SETTINGS, SETTING_NAMES } from './settings.ts';
+import { emptyDiagram, type OptionValue, type Parser } from './state.ts';
 
 /** how `loadFile` reports and tracks a file */
 interface LoadOptions {
@@ -20,35 +21,35 @@ interface LoadOptions {
 
 /**
  * Read and parse a `.yu` file named by `rel` (an import, a kit, a theme file),
- * relative to this file. Its diagnostics are reported on line `li`, after
+ * relative to this file. Its diagnostics are reported on line `lineIndex`, after
  * `label` and the file's own line. Undefined, after a diagnostic, when it
  * cannot be read.
  */
 function loadFile(
-  p: Parser,
+  parser: Parser,
   rel: string,
-  li: number,
-  { label = rel, seen = new Set(p.merged), verb = 'read' }: LoadOptions = {},
+  lineIndex: number,
+  { label = rel, seen = new Set(parser.merged), verb = 'read' }: LoadOptions = {},
 ): { sub: Diagram; path: string; seen: Set<string> } | undefined {
-  const { opts } = p;
+  const { opts } = parser;
   if (!opts.resolve) {
-    return void p.warn(
-      li,
+    return void parser.warn(
+      lineIndex,
       `Cannot ${verb} "${rel}": no resolver (pass { resolve } to render, or use the CLI)`,
       'error',
     );
   }
   const path = joinPath(opts.file, rel);
   if (!isYuhwaPath(path)) {
-    return void p.warn(
-      li,
+    return void parser.warn(
+      lineIndex,
       `Cannot ${verb} "${rel}": ${verb === 'import' ? 'imports must be .yu files' : 'it must be a .yu file'}`,
       'error',
     );
   }
   const chain = [...(opts.chain ?? (opts.file ? [opts.file] : []))];
   if (chain.includes(path)) {
-    return void p.warn(li, `Import cycle: ${[...chain, path].join(' -> ')}`, 'error');
+    return void parser.warn(lineIndex, `Import cycle: ${[...chain, path].join(' -> ')}`, 'error');
   }
   let src: unknown;
   try {
@@ -57,22 +58,26 @@ function loadFile(
     src = undefined;
   }
   if (src === undefined || src === null) {
-    return void p.warn(li, `Cannot ${verb} "${rel}": file not found (${path})`, 'error');
+    return void parser.warn(lineIndex, `Cannot ${verb} "${rel}": file not found (${path})`, 'error');
   }
   // the resolver is caller code: a Promise (an async resolver) or a Buffer must not crash the parse
   if (typeof src !== 'string') {
     const what = src instanceof Promise ? 'a Promise (resolve must be synchronous)' : typeof src;
-    return void p.warn(li, `Cannot ${verb} "${rel}": the resolver returned ${what}, not the source text`, 'error');
+    return void parser.warn(
+      lineIndex,
+      `Cannot ${verb} "${rel}": the resolver returned ${what}, not the source text`,
+      'error',
+    );
   }
-  const sub = p.parse(src, {
+  const sub = parser.parse(src, {
     resolve: opts.resolve,
     file: path,
     chain: [...chain, path],
     seen,
     globals: opts.globals,
   });
-  for (const x of sub.diagnostics) {
-    p.warn(li, `${label}:${x.line}: ${x.message}`, x.severity);
+  for (const diagnostic of sub.diagnostics) {
+    parser.warn(lineIndex, `${label}:${diagnostic.line}: ${diagnostic.message}`, diagnostic.severity);
   }
   return { sub, path, seen };
 }
@@ -81,10 +86,10 @@ function loadFile(
  * Parse an imported file and merge it in; this file's own statements win.
  * `names` ([name, alias] pairs) narrows a selective import.
  */
-function importFile(p: Parser, rel: string, li: number, names?: [string, string][]): void {
-  const { merged, opts } = p;
+function importFile(parser: Parser, rel: string, lineIndex: number, names?: [string, string][]) {
+  const { merged, opts } = parser;
   const path = joinPath(opts.file, rel);
-  const key = names ? `${path}{${names.map((n) => n.join(' as ')).join(',')}}` : path;
+  const key = names ? `${path}{${names.map((pair) => pair.join(' as ')).join(',')}}` : path;
   // a file importing one it is imported by is a cycle (loadFile says so), not a repeat
   const inChain = (opts.chain ?? (opts.file ? [opts.file] : [])).includes(path);
   if (isYuhwaPath(path) && !inChain && merged.has(key)) {
@@ -93,20 +98,20 @@ function importFile(p: Parser, rel: string, li: number, names?: [string, string]
   }
   // the sub-parse records what it merges in its own copy: a filtered import
   // must not hide those files from a later full import
-  const loaded = loadFile(p, rel, li, { seen: new Set(merged), verb: 'import' });
+  const loaded = loadFile(parser, rel, lineIndex, { seen: new Set(merged), verb: 'import' });
   if (!loaded) {
     return;
   }
   const { sub, seen } = loaded;
-  const narrowed = narrow(sub, names, (msg) => p.warn(li, `${rel}: ${msg}`, 'error'));
+  const narrowed = narrow(sub, names, (msg) => parser.warn(lineIndex, `${rel}: ${msg}`, 'error'));
   if (narrowed === sub) {
-    for (const k of seen) {
-      merged.add(k);
+    for (const file of seen) {
+      merged.add(file);
     }
   }
   merged.add(key);
-  mergeDiagram(p.d, narrowed, p.edgeCount);
-  (p.d.imports ??= []).push(path, ...(sub.imports ?? []));
+  mergeDiagram(parser.d, narrowed, parser.edgeCount);
+  (parser.d.imports ??= []).push(path, ...(sub.imports ?? []));
 }
 
 /**
@@ -123,26 +128,36 @@ function pickTheme(sub: Diagram): string | undefined {
  * file and return the name of the one it stands for. Only themes come along;
  * the file's nodes, classes and variables stay there.
  */
-export function useThemeFile(p: Parser, rel: string, li: number): string | undefined {
-  const loaded = loadFile(p, rel, li);
+export function useThemeFile(parser: Parser, rel: string, lineIndex: number): string | undefined {
+  const loaded = loadFile(parser, rel, lineIndex);
   if (!loaded) {
     return undefined;
   }
   const { sub, path } = loaded;
   const name = pickTheme(sub);
   if (!name) {
-    return void p.warn(li, `${rel} defines no theme: write theme name { … } in it`, 'error');
+    return void parser.warn(
+      lineIndex,
+      `${rel} defines no theme: write theme name extends paper in it, with its keys on indented lines`,
+      'error',
+    );
   }
-  for (const [k, v] of Object.entries(sub.themes ?? {})) {
-    (p.d.themes ??= table({}))[k] ??= v;
+  for (const [themeName, theme] of Object.entries(sub.themes ?? {})) {
+    (parser.d.themes ??= table({}))[themeName] ??= theme;
   }
-  if (!p.d.imports?.includes(path)) {
-    (p.d.imports ??= []).push(path, ...(sub.imports ?? []));
+  if (!parser.d.imports?.includes(path)) {
+    (parser.d.imports ??= []).push(path, ...(sub.imports ?? []));
   }
   return name;
 }
 
 type Resolve = (path: string) => string | undefined;
+
+/**
+ * A resolver that wraps another one for a single render (to track or limit
+ * reads) names it as `base`, so kit reads are kept across renders.
+ */
+type SharedResolve = Resolve & { base?: Resolve };
 
 /** one read of the kits: what it read, what it built and what it warned about */
 interface KitRead {
@@ -170,23 +185,31 @@ function tryResolve(resolve: Resolve, path: string): unknown {
  * kept while every file it read still has the same text, so its warnings
  * are replayed rather than read again.
  */
-export function loadGlobals(p: Parser): Diagram | undefined {
-  const { kit, vars, resolve, file } = p.opts;
-  const kits = (typeof kit === 'string' ? [kit] : (kit ?? [])).filter(Boolean);
-  if (!kits.length && !vars) {
+export function loadGlobals(parser: Parser): Diagram | undefined {
+  const { kit, vars, settings, classes, themes, resolve, file } = parser.opts;
+  const kits = (typeof kit === 'string' ? [kit] : kit || []).filter(Boolean);
+  if (!kits.length && !vars && !settings && !classes && !themes) {
     return undefined;
   }
   if (!resolve) {
-    return readGlobals(p, kits);
+    return readGlobals(parser, kits);
   }
-  const key = JSON.stringify([kits.map((rel) => [rel, joinPath(file, rel)]), vars ?? null]);
-  let byKey = kitReads.get(resolve);
+  const key = JSON.stringify([
+    kits.map((rel) => [rel, joinPath(file, rel)]),
+    vars ?? null,
+    settings ?? null,
+    classes ?? null,
+    themes ?? null,
+  ]);
+  // checked below through this render's resolver, so its tracking and limits still apply
+  const owner = (resolve as SharedResolve).base ?? resolve;
+  let byKey = kitReads.get(owner);
   if (!byKey) {
-    kitReads.set(resolve, (byKey = new Map()));
+    kitReads.set(owner, (byKey = new Map()));
   }
   const kept = byKey.get(key);
   if (kept && [...kept.files].every(([path, text]) => tryResolve(resolve, path) === text)) {
-    p.d.diagnostics.push(...kept.diagnostics.map((diagnostic) => ({ ...diagnostic })));
+    parser.d.diagnostics.push(...kept.diagnostics.map((diagnostic) => ({ ...diagnostic })));
     return kept.globals;
   }
   const files = new Map<string, unknown>();
@@ -195,22 +218,22 @@ export function loadGlobals(p: Parser): Diagram | undefined {
     files.set(path, text);
     return text as string | undefined;
   };
-  const before = p.d.diagnostics.length;
-  const globals = readGlobals({ ...p, opts: { ...p.opts, resolve: recording } }, kits);
-  const diagnostics = p.d.diagnostics.slice(before).map((diagnostic) => ({ ...diagnostic }));
+  const before = parser.d.diagnostics.length;
+  const globals = readGlobals({ ...parser, opts: { ...parser.opts, resolve: recording } }, kits);
+  const diagnostics = parser.d.diagnostics.slice(before).map((diagnostic) => ({ ...diagnostic }));
   byKey.set(key, { files, globals, diagnostics });
   return globals;
 }
 
-function readGlobals(p: Parser, kits: string[]): Diagram {
-  const { vars } = p.opts;
+function readGlobals(parser: Parser, kits: string[]) {
+  const { vars, settings, classes, themes } = parser.opts;
   const globals = emptyDiagram();
-  globals.vars = table({ ...vars });
+  globals.vars = table(asText(vars ?? {}));
   globals.defs = table({});
   globals.themes = table({});
   for (const rel of kits) {
     // a kit is read as if from outside the diagram: no import chain, a fresh set of seen files
-    const loaded = loadFile({ ...p, opts: { ...p.opts, chain: [], globals } }, rel, 0, {
+    const loaded = loadFile({ ...parser, opts: { ...parser.opts, chain: [], globals } }, rel, 0, {
       label: `kit ${rel}`,
       seen: new Set(),
     });
@@ -219,23 +242,42 @@ function readGlobals(p: Parser, kits: string[]): Diagram {
     }
     const { sub, path } = loaded;
     if (sub.nodes.size || sub.edges.length || sub.groups.size || sub.panels.length) {
-      p.warn(0, `kit ${rel}: a kit only shares definitions; its nodes, edges, groups and panels are not drawn`);
+      parser.warn(0, `kit ${rel}: a kit only shares definitions; its nodes, edges, groups and panels are not drawn`);
     }
     // the caller's variables win over the kit's
-    for (const [k, v] of Object.entries(sub.vars ?? {})) {
-      if (!vars || !(k in vars)) {
-        globals.vars[k] = v;
+    for (const [name, value] of Object.entries(sub.vars ?? {})) {
+      if (!vars || !(name in vars)) {
+        globals.vars[name] = value;
       }
     }
     Object.assign(globals.defs, sub.defs);
     Object.assign(globals.themes, sub.themes);
-    for (const [c, props] of Object.entries(sub.classes)) {
-      globals.classes[c] = { ...globals.classes[c], ...props };
+    for (const [className, props] of Object.entries(sub.classes)) {
+      globals.classes[className] = { ...globals.classes[className], ...props };
     }
     Object.assign(globals.settings, sub.settings);
     (globals.imports ??= []).push(path, ...(sub.imports ?? []));
   }
+  // the caller's settings, classes and themes win over the kit's
+  for (const [key, value] of Object.entries(settings ?? {})) {
+    if (KNOWN_SETTINGS.has(key)) {
+      globals.settings[key] = String(value);
+    } else {
+      parser.warn(0, `settings option: unknown setting "${key}"${didYouMean(key, SETTING_NAMES)}`);
+    }
+  }
+  for (const [className, props] of Object.entries(classes ?? {})) {
+    globals.classes[className] = { ...globals.classes[className], ...asText(props) };
+  }
+  for (const [name, keys] of Object.entries(themes ?? {})) {
+    globals.themes[name] = asText(keys);
+  }
   return globals;
+}
+
+/** props from JavaScript as the text a `.yu` file would hold */
+function asText(props: Record<string, OptionValue>): Record<string, string> {
+  return Object.fromEntries(Object.entries(props).map(([key, value]) => [key, String(value)]));
 }
 
 /**
@@ -243,75 +285,87 @@ function readGlobals(p: Parser, kits: string[]): Diagram {
  * and its own settings win. An imported file takes the definitions but not
  * the settings, which belong to the diagram being drawn.
  */
-export function applyGlobals(p: Parser, globals: Diagram, settings: boolean): void {
-  Object.assign(p.vars, globals.vars);
-  Object.assign(p.defs, globals.defs);
-  for (const [c, props] of Object.entries(globals.classes)) {
-    p.d.classes[c] = { ...props };
+export function applyGlobals(parser: Parser, globals: Diagram, settings: boolean): void {
+  Object.assign(parser.vars, globals.vars);
+  Object.assign(parser.defs, globals.defs);
+  for (const [className, props] of Object.entries(globals.classes)) {
+    parser.d.classes[className] = { ...props };
   }
   if (globals.themes && Object.keys(globals.themes).length) {
-    p.d.themes = table({ ...globals.themes });
+    parser.d.themes = table({ ...globals.themes });
   }
   if (settings) {
-    Object.assign(p.d.settings, globals.settings);
+    Object.assign(parser.d.settings, globals.settings);
     if (globals.imports?.length) {
-      (p.d.imports ??= []).push(...globals.imports);
+      (parser.d.imports ??= []).push(...globals.imports);
     }
   }
 }
 
-/** import "./shared.yu"  |  import { api, db as store, .svc } from "./shared.yu" */
-export function importStmt(p: Parser, t: Tok[], li: number, selective: boolean): void {
-  if (p.stack.length) {
-    p.warn(li, 'import must be at the top level', 'error');
-  } else if (!t[1]) {
-    p.warn(li, 'import needs a path: import "./shared.yu"', 'error');
+/** import "./shared.yu"  |  import api, db as store, .svc from "./shared.yu" */
+export function importStmt(parser: Parser, tokens: Tok[], lineIndex: number, selective: boolean): void {
+  if (parser.stack.length) {
+    parser.warn(lineIndex, 'import must be at the top level', 'error');
+  } else if (!tokens[1]) {
+    parser.warn(lineIndex, 'import needs a path: import "./shared.yu"', 'error');
   } else if (!selective) {
-    if (t.length > 2) {
-      p.warn(li, `Unexpected "${t[2].value}" after import path`, 'error');
+    if (tokens.length > 2) {
+      parser.warn(lineIndex, `Unexpected "${tokens[2].value}" after import path`, 'error');
     }
-    importFile(p, t[1].value, li);
+    importFile(parser, tokens[1].value, lineIndex);
   } else {
-    const names = readImportList(t, li, p.warn);
+    const names = readImportList(tokens, lineIndex, parser.warn);
     if (names) {
-      importFile(p, names.path, li, names.names);
+      importFile(parser, names.path, lineIndex, names.names);
     }
   }
 }
 
 /** export api, .svc  |  export api "API" [blue]  |  export group g { ... } */
-export function exportStmt(p: Parser, t: Tok[], raw: string, li: number): void {
+export function exportStmt(parser: Parser, tokens: Tok[], raw: string, lineIndex: number): void {
   // blank the keyword (offsets stay valid) and read the line again
-  const reread = () => p.step(raw.slice(0, t[0].start) + ' '.repeat(6) + raw.slice(t[0].end), li);
-  if (p.stack.length) {
-    p.warn(li, 'export must be at the top level', 'error');
+  const reread = () => {
+    parser.exportIndent = tokens[0].start;
+    try {
+      parser.step(raw.slice(0, tokens[0].start) + ' '.repeat(6) + raw.slice(tokens[0].end), lineIndex);
+    } finally {
+      parser.exportIndent = undefined;
+    }
+  };
+  if (parser.stack.length) {
+    parser.warn(lineIndex, 'export must be at the top level', 'error');
   }
   // export theme: midnight  — a setting for importers; the file's nodes stay open
-  const setting = t[1].kind === 'ident' && t[2]?.value === ':' && KNOWN_SETTINGS.has(t[1].value.toLowerCase());
-  // export theme brand { … }: theme definitions travel with every import anyway
-  if (setting || (t[1].value === 'theme' && t[2]?.kind === 'ident')) {
-    const key = t[1].value.toLowerCase();
-    if (setting && !p.d.sharedSettings?.includes(key)) {
-      (p.d.sharedSettings ??= []).push(key);
+  const setting =
+    tokens[1].kind === 'ident' && tokens[2]?.value === ':' && KNOWN_SETTINGS.has(tokens[1].value.toLowerCase());
+  // export theme brand extends paper: theme definitions travel with every import anyway
+  if (setting || (tokens[1].value === 'theme' && tokens[2]?.kind === 'ident')) {
+    const key = tokens[1].value.toLowerCase();
+    if (setting && !parser.d.sharedSettings?.includes(key)) {
+      (parser.d.sharedSettings ??= []).push(key);
     }
     return reread();
   }
-  p.hasExport = true;
-  const list = t.slice(1).every((x) => x.kind === 'ident' || x.kind === 'class' || x.value === ',');
+  parser.hasExport = true;
+  const list = tokens
+    .slice(1)
+    .every((token) => token.kind === 'ident' || token.kind === 'class' || token.value === ',');
   // `export def name(...) {` and `export $name: value` name one thing
-  const exp = (name: string) => p.exported.has(name) || p.exported.set(name, li);
-  if (t[1].value === 'def' && t[2]) {
-    exp(t[2].value);
-  } else if (t[1].value.startsWith('$') && (t[2]?.value === ':' || t[2]?.value === '=')) {
-    exp(t[1].value);
+  const markExported = (name: string) => parser.exported.has(name) || parser.exported.set(name, lineIndex);
+  if (tokens[1].value === 'def' && tokens[2]) {
+    markExported(tokens[2].value);
+  } else if (tokens[1].value.startsWith('$') && (tokens[2]?.value === ':' || tokens[2]?.value === '=')) {
+    markExported(tokens[1].value);
   } else {
-    for (const x of t.slice(1)) {
-      if (x.kind === 'ident' || x.kind === 'class') {
-        exp(x.kind === 'class' ? `.${x.value}` : x.value);
+    for (const token of tokens.slice(1)) {
+      if (token.kind === 'ident' || token.kind === 'class') {
+        markExported(token.kind === 'class' ? `.${token.value}` : token.value);
       }
     }
   }
-  if (list && !t.slice(1).some((x) => x.kind === 'ident' && PANELS.has(x.value))) {
+  if (list && !tokens.slice(1).some((token) => token.kind === 'ident' && PANELS.has(token.value))) {
+    // `export a, b` declares nothing: indented lines below it belong to no one
+    parser.lastDecl = null;
     return;
   }
   // a declaration

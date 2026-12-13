@@ -1,6 +1,6 @@
 {
   "name": "yuhwa",
-  "version": "1.14.0",
+  "version": "2.0.0-beta.4",
   "description": "Beautiful, hand-tunable text diagrams for Markdown and docs that AI agents can write.",
   "keywords": [
     "agents",
@@ -40,6 +40,7 @@
     "./dist/src-*.js",
     "./src/index.ts",
     "./src/setup.ts",
+    "./src/lsp/require.ts",
     "./dist/zoom.js",
     "./src/integrations/zoom.ts",
     "./dist/canvas.js",
@@ -59,6 +60,11 @@
       "yuhwa-source": "./src/browser.ts",
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./files": {
+      "yuhwa-source": "./src/files.ts",
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
     },
     "./plugin": {
       "yuhwa-source": "./src/plugin.ts",
@@ -120,6 +126,11 @@
       "types": "./dist/vuepress.d.ts",
       "default": "./dist/vuepress.js"
     },
+    "./slidev": {
+      "yuhwa-source": "./src/integrations/slidev.ts",
+      "types": "./dist/slidev.d.ts",
+      "default": "./dist/slidev.js"
+    },
     "./vite": {
       "yuhwa-source": "./src/integrations/vite.ts",
       "types": "./dist/vite.d.ts",
@@ -165,22 +176,25 @@
   "devDependencies": {
     "@mdx-js/mdx": "^3.1.1",
     "@resvg/resvg-js": "^2.6.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "markdown-it": "^15.0.3",
     "rehype-stringify": "^10.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.10",
     "typescript": "^7.0.2",
     "unified": "^11.0.5",
-    "vscode-languageserver": "11.0.0",
-    "vscode-languageserver-types": "3.18.5"
+    "vscode-languageserver": "11.0.2"
   },
   "peerDependencies": {
-    "@resvg/resvg-js": "^2.6.2"
+    "@resvg/resvg-js": "^2.6.2",
+    "vscode-languageserver": "^11.0.0"
   },
   "peerDependenciesMeta": {
     "@resvg/resvg-js": {
+      "optional": true
+    },
+    "vscode-languageserver": {
       "optional": true
     }
   },

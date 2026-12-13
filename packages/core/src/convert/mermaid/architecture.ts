@@ -6,7 +6,7 @@
  * the far node next to the near one (`right-of`, `below`, …), so the grid
  * Mermaid draws carries over.
  */
-import { Graph, type GNode } from './graph.ts';
+import { Graph } from './graph.ts';
 import { type Converter, cleanLabel, readLines, titleOf } from './util.ts';
 
 const ICONS: Record<string, string> = {
@@ -30,13 +30,21 @@ const ITEM_RE = /^(group|service|junction)\s+([\w-]+)\s*(?:\(([^)]*)\))?\s*(?:\[
 const EDGE_RE = /^([\w-]+)(\{group\})?\s*:\s*([LRTB])\s*(<?)--(>?)\s*([LRTB])\s*:\s*([\w-]+)(\{group\})?$/;
 const ALIGN_RE = /^align\s+(row|column)\s+(.+)$/;
 
+/** an edge between two services and the sides it leaves and enters by */
+interface Placement {
+  from: string;
+  fromSide: string;
+  to: string;
+  toSide: string;
+}
+
 export const architecture: Converter = (lines, ctx) => {
-  const g = new Graph();
-  g.settings.push('direction: right');
+  const graph = new Graph();
+  graph.settings.push('direction: right');
   if (ctx.title) {
-    g.settings.unshift(`title: ${JSON.stringify(ctx.title)}`);
+    graph.settings.unshift(`title: ${JSON.stringify(ctx.title)}`);
   }
-  const icon = (name: string | undefined, line: number): string | undefined => {
+  const icon = (name: string | undefined, line: number) => {
     if (!name) {
       return undefined;
     }
@@ -47,137 +55,143 @@ export const architecture: Converter = (lines, ctx) => {
     return emoji;
   };
   const pending: { from: string; to: string; arrow: string; props: string[]; line: number }[] = [];
-  const places: { a: string; s1: string; b: string; s2: string }[] = [];
+  const places: Placement[] = [];
   const aligns: string[] = [];
 
-  readLines({ lines, index: 0 }, ctx, (l) => {
-    const title = titleOf(l.text);
+  readLines({ lines, index: 0 }, ctx, (line) => {
+    const title = titleOf(line.text);
     if (title !== undefined) {
-      g.settings.unshift(`title: ${JSON.stringify(title)}`);
+      graph.settings.unshift(`title: ${JSON.stringify(title)}`);
       return true;
     }
-    const item = l.text.match(ITEM_RE);
+    const item = line.text.match(ITEM_RE);
     if (item) {
       const [, kind, raw, iconName, label, parent] = item;
-      const parentId = parent ? g.id(parent) : undefined;
-      if (parent && !g.groups.has(parentId!)) {
-        ctx.warn(l.line, `group "${parent}" is not declared before "${raw}"`);
+      const parentId = parent ? graph.id(parent) : undefined;
+      if (parent && !graph.groups.has(parentId!)) {
+        ctx.warn(line.line, `group "${parent}" is not declared before "${raw}"`);
       }
-      const emoji = icon(iconName, l.line);
+      const emoji = icon(iconName, line.line);
       const text = label !== undefined ? cleanLabel(label) : undefined;
       if (kind === 'group') {
-        const grp = g.group(raw, parentId);
-        grp.label = emoji ? `${emoji} ${text ?? raw}` : (text ?? raw);
+        const group = graph.group(raw, parentId);
+        group.label = emoji ? `${emoji} ${text ?? raw}` : (text ?? raw);
       } else if (kind === 'service') {
-        const node = g.node(raw, parentId);
+        const node = graph.node(raw, parentId);
         node.label = text ?? raw;
         if (emoji) {
           node.props.push(`icon: ${emoji}`);
         }
       } else {
-        const node = g.node(raw, parentId);
+        const node = graph.node(raw, parentId);
         node.label = '';
         node.classes.push('junction');
       }
       return true;
     }
-    const edge = l.text.match(EDGE_RE);
+    const edge = line.text.match(EDGE_RE);
     if (edge) {
-      const [, a, ga, s1, back, fwd, s2, b, gb] = edge;
-      const exit = SIDES[s1].side;
-      const enter = SIDES[s2].side;
-      const arrow = back && fwd ? '<->' : back || fwd ? '->' : '--';
+      const [, from, fromGroup, fromSide, back, forward, toSide, to, toGroup] = edge;
+      const exit = SIDES[fromSide].side;
+      const enter = SIDES[toSide].side;
+      const arrow = back && forward ? '<->' : back || forward ? '->' : '--';
       // `a <-- b` points at a: write it as `b -> a`. An undirected edge that
       // leaves a's left or top side is turned round too, so it runs with the flow.
-      const flip = arrow === '--' || arrow === '<->' ? s1 === 'L' || s1 === 'T' : Boolean(back);
+      const flip = arrow === '--' || arrow === '<->' ? fromSide === 'L' || fromSide === 'T' : Boolean(back);
       const props = flip ? [`exit: ${enter}`, `enter: ${exit}`] : [`exit: ${exit}`, `enter: ${enter}`];
       // a directed edge against the flow must not reorder the ranks
-      const against = flip ? s2 === 'L' || s2 === 'T' : s1 === 'L' || s1 === 'T';
+      const against = flip ? toSide === 'L' || toSide === 'T' : fromSide === 'L' || fromSide === 'T';
       if (against) {
         props.push('constraint: false');
       }
       pending.push({
-        from: flip ? b : a,
-        to: flip ? a : b,
+        from: flip ? to : from,
+        to: flip ? from : to,
         arrow,
         props,
-        line: l.line,
+        line: line.line,
       });
-      if (ga || gb) {
+      if (fromGroup || toGroup) {
         // yuhwa edges end on nodes, so `server{group}` ends on server itself
-        ctx.warnOnce('group-edge', l.line, 'edges from a {group} end on the service instead of its group');
+        ctx.warnOnce('group-edge', line.line, 'edges from a {group} end on the service instead of its group');
       } else {
-        places.push({ a, s1, b, s2 });
+        places.push({ from, fromSide, to, toSide });
       }
       return true;
     }
-    const align = l.text.match(ALIGN_RE);
+    const align = line.text.match(ALIGN_RE);
     if (align) {
       const ids = align[2]
         .split(/[\s,]+/)
         .filter(Boolean)
-        .map((id) => g.id(id));
+        .map((id) => graph.id(id));
       aligns.push(`align ${align[1] === 'row' ? 'top' : 'left'} ${ids.join(' ')}`);
       return true;
     }
     return false;
   });
 
-  for (const e of pending) {
-    g.edge(known(g, e.from, e.line, ctx), known(g, e.to, e.line, ctx), e.arrow, undefined, e.props);
+  for (const pendingEdge of pending) {
+    graph.edge(
+      known(graph, pendingEdge.from, pendingEdge.line, ctx),
+      known(graph, pendingEdge.to, pendingEdge.line, ctx),
+      pendingEdge.arrow,
+      undefined,
+      pendingEdge.props,
+    );
   }
 
-  place(g, places);
+  place(graph, places);
   if (aligns.length) {
-    g.layout.push(...aligns);
+    graph.layout.push(...aligns);
   }
-  if ([...g.nodes.values()].some((n) => n.classes.includes('junction'))) {
-    g.classDefs.push('.junction [shape: circle, width: 10, height: 10, fill: #94a3b8, stroke: #94a3b8]');
+  if ([...graph.nodes.values()].some((node) => node.classes.includes('junction'))) {
+    graph.classDefs.push('.junction [shape: circle, width: 10, height: 10, fill: #94a3b8, stroke: #94a3b8]');
   }
-  return g.emit();
+  return graph.emit();
 };
 
-function known(g: Graph, raw: string, line: number, ctx: Parameters<Converter>[1]): string {
-  if (!g.has(raw)) {
+function known(graph: Graph, raw: string, line: number, ctx: Parameters<Converter>[1]) {
+  if (!graph.has(raw)) {
     ctx.warn(line, `"${raw}" is not declared; it was added as a service`);
-    g.node(raw).label = raw;
+    graph.node(raw).label = raw;
   }
-  return g.id(raw);
+  return graph.id(raw);
 }
 
 /**
  * One placement per node from the edge sides, breadth first: the first node
  * stays put, each neighbour lands on the side its edge leaves from.
  */
-function place(g: Graph, edges: { a: string; s1: string; b: string; s2: string }[]): void {
+function place(graph: Graph, edges: Placement[]) {
   const placed = new Set<string>();
-  const nodeOf = (raw: string): GNode | undefined => g.nodes.get(g.id(raw));
-  const next = (): boolean => {
-    for (const { a, s1, b, s2 } of edges) {
-      const na = nodeOf(a);
-      const nb = nodeOf(b);
-      if (!na || !nb || na === nb) {
+  const nodeOf = (raw: string) => graph.nodes.get(graph.id(raw));
+  const next = () => {
+    for (const { from, fromSide, to, toSide } of edges) {
+      const fromNode = nodeOf(from);
+      const toNode = nodeOf(to);
+      if (!fromNode || !toNode || fromNode === toNode) {
         continue;
       }
-      // a's side s1 faces b: b sits on that side of a
-      if (placed.has(na.id) && !placed.has(nb.id) && na.group === nb.group) {
-        nb.props.push(`${SIDES[s1].place}: ${na.id}`);
-        placed.add(nb.id);
+      // from's side faces to: to sits on that side of from
+      if (placed.has(fromNode.id) && !placed.has(toNode.id) && fromNode.group === toNode.group) {
+        toNode.props.push(`${SIDES[fromSide].place}: ${fromNode.id}`);
+        placed.add(toNode.id);
         return true;
       }
-      if (placed.has(nb.id) && !placed.has(na.id) && na.group === nb.group) {
-        na.props.push(`${SIDES[s2].place}: ${nb.id}`);
-        placed.add(na.id);
+      if (placed.has(toNode.id) && !placed.has(fromNode.id) && fromNode.group === toNode.group) {
+        fromNode.props.push(`${SIDES[toSide].place}: ${toNode.id}`);
+        placed.add(fromNode.id);
         return true;
       }
     }
     return false;
   };
-  for (const n of g.nodes.values()) {
-    if (placed.has(n.id)) {
+  for (const node of graph.nodes.values()) {
+    if (placed.has(node.id)) {
       continue;
     }
-    placed.add(n.id);
+    placed.add(node.id);
     while (next()) {
       // keep placing from what is placed
     }

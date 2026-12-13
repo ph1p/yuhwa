@@ -31,6 +31,8 @@ export interface Box {
  * - `convert`: Mermaid or JSON input that did not carry over
  * - `unsupported-diagram`: a Mermaid diagram type yuhwa cannot draw
  * - `unformatted`: `yuhwa lint` found the file unformatted
+ * - `overflow`, `overlap`: text past its box, or over other text, in the
+ *   drawn SVG (`checkFit`, `yuhwa check --fit`)
  *
  * `yuhwa lint` findings (`tidy`) carry their own codes, such as `unused-class`.
  */
@@ -42,7 +44,9 @@ export type DiagnosticCode =
   | 'limit'
   | 'convert'
   | 'unsupported-diagram'
-  | 'unformatted';
+  | 'unformatted'
+  | 'overflow'
+  | 'overlap';
 
 export interface Diagnostic {
   line: number; // 1-based
@@ -88,7 +92,7 @@ export interface LabelRef {
   generated?: boolean;
 }
 
-/** `def name(a, b = "x") { ... }`: lines stamped out by `name(1, 2)` */
+/** `def name(a, b: x) { ... }`: lines stamped out by `name(1, 2)` */
 export interface Component {
   name: string;
   params: { name: string; default?: string }[];
@@ -177,7 +181,7 @@ export interface LayoutOverrides {
 export interface PanelOverride {
   /** `flow at x y`: pinned top-left corner */
   at?: Point;
-  /** `flow:c3 24` / `flow:c3 24 -6`: per-part nudges; one-axis parts keep their number in x */
+  /** `flow c3 by 24` / `flow c3 by 24 -6`: per-part nudges; one-axis parts keep their number in x */
   parts?: Record<string, Point>;
 }
 
@@ -215,7 +219,7 @@ export interface Diagram {
   vars?: Record<string, string>;
   /** `def` components by name */
   defs?: Record<string, Component>;
-  /** `theme name { … }` definitions: flat props (see `THEME_KEYS`) by theme name */
+  /** `theme name extends base` definitions: flat props (see `THEME_KEYS`) by theme name */
   themes?: Record<string, Props>;
   /** free space for plugin statements to keep what they parsed, keyed by plugin */
   data?: Record<string, unknown>;
@@ -247,7 +251,7 @@ export interface PanelDecl {
   labelRef?: LabelRef;
 }
 
-/** a part of a panel an editor offers a colour for */
+/** a part of a panel an editor offers a color for */
 export interface PanelPart {
   id: string;
   label: string;
@@ -256,7 +260,7 @@ export interface PanelPart {
   /** how deep it nests, for parts that form a tree: 0 at the top */
   depth?: number;
   tone?: string;
-  /** false: the part takes no colour, so editors offer no palette for it */
+  /** false: the part takes no color, so editors offer no palette for it */
   color?: false;
   /**
    * what an editor can set through the kind's `editPart`, by key, as for a
@@ -297,15 +301,13 @@ export interface LaidPanel {
   inner: Box;
   /** this panel's part offsets from the layout block */
   offsets: Record<string, Point>;
-  /** what the plugin got in `measure`; `render` and `handles` get the same one */
+  /** what the plugin got in `measure`; `render` and `handles` get the same one (see `panelHandles`) */
   ctx: PanelCtx;
-  /** draggable points reported by the panel plugin, in diagram coordinates; computed on first read */
-  readonly handles: PanelHandle[];
 }
 
 /**
  * A draggable point inside a panel. Dragging it changes the offset stored as
- * `panel:part offset dx dy` in the layout block; `axis` limits the drag.
+ * `panel part by dx dy` in the layout block; `axis` limits the drag.
  */
 export interface PanelHandle {
   part: string;
@@ -327,6 +329,13 @@ export interface PanelHandle {
   editProps?(offset: Point): Record<string, string | null> | null;
   /** tooltip, e.g. "move commit" */
   title?: string;
+  /**
+   * where the thing the handle moves is drawn (a card, a day), in the same
+   * coordinates as `x`/`y`: an editor starts this handle's drag from a press
+   * anywhere in them, without selecting the panel first. A drop that
+   * `editPosition` refuses is dropped too, never kept as a layout offset.
+   */
+  areas?: Box[];
 }
 
 export type ShapeName =
@@ -341,7 +350,7 @@ export type ShapeName =
   | 'parallelogram'
   | 'document'
   | 'note'
-  | 'text'
+  | 'plain'
   // a shape a plugin registered
   | (string & {});
 
@@ -412,7 +421,7 @@ export interface ResolvedNodeStyle {
   radius: number;
   fontSize: number;
   fontWeight: number;
-  /** card body: text colour, font size, weight and row height (× bodySize) */
+  /** card body: text color, font size, weight and row height (× bodySize) */
   body: string;
   bodySize: number;
   bodyWeight: number;

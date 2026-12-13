@@ -1,0 +1,15 @@
+kanban work "Release workboard" {
+  To do
+    Rehearse rollback [owner: Jules]
+    Prepare rollout notes [owner: Ren]
+  Doing [#3b82f6, limit: 2]
+    Run staging smoke tests [owner: Sam]
+  Done [#10b981]
+    Publish staging build [owner: Sam]
+}
+
+layout {
+  work at 14 -19
+  work doing by 5
+  work done by 9
+}

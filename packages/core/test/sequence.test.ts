@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
+import { sequenceEditing } from '../src/plugins/sequence.ts';
 
 const data = (src: string) => parse(src).panels[0].data as any;
 
@@ -45,7 +47,7 @@ test('sequence: long notes are measured on the left too and never start below 0'
   const life = [...svg.matchAll(/<path d="M(-?[\d.]+),[^"]*V/g)].map((m) => +m[1]);
   assert.ok(Math.abs(notes[1].x - (life[0] - 20)) < 0.01);
   // the handle sits where render draws the note
-  const handles = p.handles.filter((h) => h.part.startsWith('note'));
+  const handles = panelHandles(p).filter((h) => h.part.startsWith('note'));
   assert.deepEqual(
     handles.map((h) => Math.round(h.x + 9)),
     notes.map((n) => Math.round(n.x)),
@@ -56,8 +58,8 @@ test('sequence: a participant named like a row does not shadow that row', () => 
   const src = 'sequence s {\n  participant m1\n  m1 -> b: hi\n  note b: x\n}\n';
   // the first lifeline has no handle; m1 here is the message row
   assert.deepEqual(
-    render(src)
-      .layout.panels[0].handles.map((h) => h.part)
+    panelHandles(render(src).layout.panels[0])
+      .map((h) => h.part)
       .sort(),
     ['b', 'm1', 'note1'],
   );
@@ -68,10 +70,10 @@ test('sequence: a participant named like a row does not shadow that row', () => 
   // row offsets in saved layouts still reach the rows when nothing collides
   const plain = 'sequence s {\n  a -> b: hi\n  b -> a: ok\n}\n';
   const h = (s: string) => render(s).layout.panels[0].box.h;
-  assert.equal(h(plain + 'layout {\n  s:m2 30\n}\n'), h(plain) + 30);
-  assert.equal(h(src + 'layout {\n  s:m1 30\n}\n'), h(src) + 30);
+  assert.equal(h(plain + 'layout {\n  s m2 by 30\n}\n'), h(plain) + 30);
+  assert.equal(h(src + 'layout {\n  s m1 by 30\n}\n'), h(src) + 30);
   const w = (s: string) => render(s).layout.panels[0].box.w;
-  assert.equal(w(src + 'layout {\n  s:b 40\n}\n'), w(src) + 40);
+  assert.equal(w(src + 'layout {\n  s b by 40\n}\n'), w(src) + 40);
 });
 
 test('sequence: a participant list takes labels and props per item', () => {
@@ -83,7 +85,8 @@ test('sequence: a participant list takes labels and props per item', () => {
   assert.match(svg, />User</);
 });
 
-const SEQ = `sequence s [numbered] {
+const SEQ = `sequence s {
+  numbered: true
   participant api "API" [blue]   // declared
   actor user "Customer"
   user -> api: hi
@@ -100,7 +103,7 @@ const ok = (src: string) => assert.deepEqual(parse(src).diagnostics, [], src);
 
 test('sequence: parts carry fields, values and actions', async () => {
   const { sequenceKind } = await import('../src/plugins/sequence.ts');
-  const ps = sequenceKind.parts!(data(SEQ));
+  const ps = sequenceEditing.parts!(data(SEQ));
   const by = new Map(ps.map((p) => [p.id, p]));
   assert.deepEqual(
     ps.map((p) => p.id),
@@ -117,7 +120,7 @@ test('sequence: parts carry fields, values and actions', async () => {
   assert.deepEqual(by.get('note1')!.values, { text: 'checks', over: 'api', to: '' });
   assert.deepEqual(by.get('d1')!.actions, ['up', 'remove']);
   assert.equal(by.get('d1')!.color, false);
-  assert.equal(sequenceKind.adds, 'participant');
+  assert.equal(sequenceEditing.adds, 'participant');
   for (const k of Object.keys(sequenceKind.options!)) {
     assert.ok(sequenceKind.help?.[k], `help for ${k}`);
   }
@@ -205,7 +208,7 @@ test('sequence: edits messages', () => {
 
 test('sequence: edits notes and dividers', () => {
   assert.match(set('note1', 'text', 'hash'), /note api: hash\n/);
-  assert.equal(set('note1', 'text', 'slow [red]'), SEQ, 'a trailing colour would be read as props');
+  assert.equal(set('note1', 'text', 'slow [red]'), SEQ, 'a trailing color would be read as props');
   assert.match(set('note1', 'over', 'db'), /note db: checks/);
   assert.match(set('note1', 'to', 'db'), /note api, db: checks/);
   const wide = set('note1', 'to', 'db');
@@ -246,7 +249,7 @@ test('sequence: Mermaid ->> and -->> read as -> and -->', () => {
 
 test('sequence: participants, lists, messages, notes', () => {
   const d = parse(
-    'sequence s [numbered] {\n  actor u "User"\n  participant a, b\n  u -> a: hi\n  a --> u: ok\n  note a, b: both\n  --- part ---\n}\n',
+    'sequence s {\n  numbered: true\n  actor u "User"\n  participant a, b\n  u -> a: hi\n  a --> u: ok\n  note a, b: both\n  --- part ---\n}\n',
   );
   assert.deepEqual(d.diagnostics, []);
   const seq = d.panels[0].data as { parts: { id: string; actor: boolean }[]; steps: { kind: string }[] };
@@ -263,7 +266,7 @@ test('sequence: participants, lists, messages, notes', () => {
 
 test('sequence: message props, lifelines and restyle keep the rest', () => {
   const src =
-    'sequence s [lifeline: #ff0000, lifeline-style: dotted] {\n  a -> b: hi [green, width: 3, style: dotted, head: open]\n  b -> a: ok [x]\n}\n';
+    'sequence s {\n  lifeline: #ff0000\n  lifeline-style: dotted\n  a -> b: hi [green, stroke-width: 3, style: dotted, head: open]\n  b -> a: ok [x]\n}\n';
   const r = render(src);
   assert.deepEqual(r.diagnostics, []);
   assert.match(r.svg, /<path d="M[^"]*V[^"]*" stroke="#ff0000"[^>]*stroke-dasharray="0\.1 /);
@@ -272,5 +275,5 @@ test('sequence: message props, lifelines and restyle keep the rest', () => {
   assert.match(r.svg, /<path d="M[^"]*L[^"]*L[^"]*" fill="none"/);
   // a bracket that is not message props stays text
   assert.match(r.svg, />ok \[x\]</);
-  assert.match(setPartTone(src, 's', 'm1', 'blue'), /hi \[blue, width: 3, style: dotted, head: open\]/);
+  assert.match(setPartTone(src, 's', 'm1', 'blue'), /hi \[blue, stroke-width: 3, style: dotted, head: open\]/);
 });

@@ -37,7 +37,7 @@ function run(conv: (lines: Line[], ctx: Ctx) => string[], body: string, header =
 }
 
 test('person and actor shapes render without diagnostics', () => {
-  for (const shape of ['person', 'actor', 'stickman']) {
+  for (const shape of ['person', 'actor']) {
     const { svg, diagnostics } = render(`a "Customer" [shape: ${shape}]\nb\na -> b\nb -> a`);
     assert.deepEqual(diagnostics, [], shape);
     assert.match(svg, /Customer/);
@@ -227,8 +227,8 @@ test('requirementDiagram: cards with fields and labelled relationships', () => {
     test_req - blesses -> test_entity`);
   assert.match(source, /meta: "«Requirement»"/);
   assert.match(source, /meta: "«Performance Requirement»"/);
-  assert.match(source, /\*Risk:\* high/);
-  assert.match(source, /\*Doc ref:\* reqs\/test/);
+  assert.match(source, /\{muted \| Risk:\} high/);
+  assert.match(source, /\{muted \| Doc ref:\} reqs\/test/);
   assert.match(source, /test_entity -> test_req: "«satisfies»" \[dashed\]/);
   assert.match(source, /test_req -> test_req3: "«contains»"$/m);
   assert.match(source, /test_entity -> test_req: "«copies»" \[dashed\]/);
@@ -278,7 +278,7 @@ test('usecase: JSON cards, edge ids and edge styles', () => {
   style e1 stroke:red
   json order@{ "id": 42, "items": [{"name": "book"}] }
   json bad@{ nope }`);
-  assert.match(source, /A -> U: \[animate\]/);
+  assert.match(source, /A -> U: \[flow\]/);
   assert.match(source, /order "order" \.uc-json \{/);
   assert.match(source, /items\[0\]\.name \|\| book/);
   has(warnings, 'styles on edges');

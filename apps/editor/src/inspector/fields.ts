@@ -1,22 +1,19 @@
-/** The inspector's building blocks: rows, inputs, colour and font fields, panel parts. */
+/** The inspector's building blocks: rows, inputs, color and font fields. */
 import {
   setLabel,
-  editPart,
-  TONES,
-  ramp,
+  colorNames,
+  resolveColor,
   fontStack,
   fontFamilies,
   getTheme,
   SETTING_HELP,
   groupProp,
-  optionKind,
-  type PanelPart,
-  type PartEdit,
   type Target,
+  type Theme,
 } from 'yuhwa';
 import { FONT_SUGGESTIONS, available, shownFont } from '../fonts.ts';
 import { type Spacing } from '../spacing.ts';
-import { inspector, status, svgEl } from '../dom.ts';
+import { inspector, svgEl } from '../dom.ts';
 import { app, panelDecl, S } from '../state.ts';
 import { drawOverlay } from '../overlay.ts';
 
@@ -31,63 +28,71 @@ function row(label: string, control: HTMLElement, unset = false, cls = ''): HTML
   return wrap;
 }
 
-export function select(label: string, options: string[], value: string, onChange: (v: string) => void): HTMLElement {
-  const s = document.createElement('select');
-  for (const o of options) {
-    s.append(new Option(o || 'default', o));
+export function select(
+  label: string,
+  options: string[],
+  value: string,
+  onChange: (value: string) => void,
+  fallback?: string,
+): HTMLElement {
+  const menu = document.createElement('select');
+  // the empty choice names what the diagram draws without the prop
+  const unset = fallback ? `default (${fallback})` : 'default';
+  for (const option of options) {
+    menu.append(new Option(option || unset, option));
   }
   // keep a value the list does not know (from a newer syntax, or a typo) visible
   if (value && !options.includes(value)) {
-    s.append(new Option(value, value));
+    menu.append(new Option(value, value));
   }
-  s.value = value;
-  s.onchange = () => onChange(s.value);
-  return row(label, s, !value);
+  menu.value = value;
+  menu.onchange = () => onChange(menu.value);
+  return row(label, menu, !value);
 }
 /** labels show newlines as `\n`, the way the source spells them */
-const toField = (s: string) => s.replace(/\n/g, '\\n');
-const fromField = (s: string) => s.replace(/\\n/g, '\n');
+const toField = (text: string) => text.replace(/\n/g, '\\n');
+const fromField = (text: string) => text.replace(/\\n/g, '\n');
 
-function input(value: string, onChange: (v: string) => void, type = 'text', placeholder = ''): HTMLInputElement {
-  const el = document.createElement('input');
-  el.type = type;
-  el.value = type === 'text' ? toField(value) : value;
-  el.placeholder = placeholder;
-  el.spellcheck = false;
+function input(value: string, onChange: (value: string) => void, type = 'text', placeholder = '') {
+  const field = document.createElement('input');
+  field.type = type;
+  field.value = type === 'text' ? toField(value) : value;
+  field.placeholder = placeholder;
+  field.spellcheck = false;
   if (type === 'number') {
-    el.step = 'any';
+    field.step = 'any';
   }
-  el.onchange = () => onChange(type === 'text' ? fromField(el.value.trim()) : el.value);
-  el.onkeydown = (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') {
-      el.blur();
-    } else if (e.key === 'Escape') {
-      el.value = type === 'text' ? toField(value) : value;
-      el.blur();
+  field.onchange = () => onChange(type === 'text' ? fromField(field.value.trim()) : field.value);
+  field.onkeydown = (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter') {
+      field.blur();
+    } else if (event.key === 'Escape') {
+      field.value = type === 'text' ? toField(value) : value;
+      field.blur();
     }
   };
-  return el;
+  return field;
 }
 
 /** what an empty group `gap` falls back to, and where it comes from */
 export function inheritedGap(parent: string | undefined): string {
-  const p = groupProp(S.diagram, parent, 'gap');
-  return p ? `${p.value} from ${p.group}` : `${S.diagram.settings.gap ?? '36'} from diagram`;
+  const inherited = groupProp(S.diagram, parent, 'gap');
+  return inherited ? `${inherited.value} from ${inherited.group}` : `${S.diagram.settings.gap ?? '36'} from diagram`;
 }
 
 /** under the inspector title: what the fields below apply to */
 export function scope(text: string): HTMLElement {
-  const p = document.createElement('p');
-  p.className = 'scope';
-  p.textContent = text;
-  return p;
+  const paragraph = document.createElement('p');
+  paragraph.className = 'scope';
+  paragraph.textContent = text;
+  return paragraph;
 }
 
 /** shade the spaces a field controls on the canvas while it is hovered or focused */
-export function shades(field: HTMLElement, s: Spacing): HTMLElement {
+export function shades(field: HTMLElement, spacing: Spacing): HTMLElement {
   const show = (on: boolean) => {
-    S.spacing = on ? s : null;
+    S.spacing = on ? spacing : null;
     const svg = svgEl();
     if (svg) {
       svg.querySelector(':scope > .overlay')?.remove();
@@ -102,29 +107,30 @@ export function shades(field: HTMLElement, s: Spacing): HTMLElement {
 }
 
 /** a diagram setting's field: an ⓘ note on what it does */
-export function help(key: string, el: HTMLElement): HTMLElement {
-  return explained(el, SETTING_HELP[key]?.replace(/`/g, ''));
+export function help(key: string, field: HTMLElement): HTMLElement {
+  return explained(field, SETTING_HELP[key]?.replace(/`/g, ''));
 }
 
-export function textField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
+export function textField(
+  label: string,
+  value: string,
+  onChange: (value: string) => void,
+  placeholder = '',
+): HTMLElement {
   return row(label, input(value, onChange, 'text', placeholder), !value, 'text');
 }
 
-/**
- * A font field, with suggestions and a note on the font the editor really
- * shows. `own`: an element's font, noted only when set (unset: the diagram's).
- */
 /** the id of the `<datalist>` font inputs suggest from: installed suggestions and loaded web fonts */
-function fontList(): string {
+function fontList() {
   const id = 'font-list';
   if (document.getElementById(id)) {
     return id;
   }
   const list = Object.assign(document.createElement('datalist'), { id });
   const fill = () => {
-    const web = [...document.fonts].flatMap((f) => fontFamilies(f.family));
-    const names = new Set([...FONT_SUGGESTIONS.filter((f, i) => i < 3 || available(f)), ...web]);
-    list.replaceChildren(...[...names].map((f) => Object.assign(document.createElement('option'), { value: f })));
+    const web = [...document.fonts].flatMap((face) => fontFamilies(face.family));
+    const names = new Set([...FONT_SUGGESTIONS.filter((name, index) => index < 3 || available(name)), ...web]);
+    list.replaceChildren(...[...names].map((name) => Object.assign(document.createElement('option'), { value: name })));
   };
   fill();
   // a font the diagram imports joins the list once it has loaded
@@ -133,7 +139,11 @@ function fontList(): string {
   return id;
 }
 
-export function fontField(value: string, onChange: (v: string) => void, own = false): HTMLElement[] {
+/**
+ * A font field, with suggestions and a note on the font the editor really
+ * shows. `own`: an element's font, noted only when set (unset: the diagram's).
+ */
+export function fontField(value: string, onChange: (value: string) => void, own = false): HTMLElement[] {
   const field = textField('font', value, onChange, own ? 'diagram font' : 'theme font');
   field.querySelector('input')!.setAttribute('list', fontList());
   if (own && !value) {
@@ -159,51 +169,51 @@ export function fontField(value: string, onChange: (v: string) => void, own = fa
 export function dateField(
   label: string,
   value: string,
-  onChange: (v: string) => void,
+  onChange: (value: string) => void,
   opts: { now?: boolean } = {},
 ): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'date';
-  const el = document.createElement('input');
-  el.type = 'date';
-  el.value = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
-  el.title = value && !el.value ? value : '';
-  el.disabled = value === 'now';
-  const shown = el.value;
+  const picker = document.createElement('input');
+  picker.type = 'date';
+  picker.value = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+  picker.title = value && !picker.value ? value : '';
+  picker.disabled = value === 'now';
+  const shown = picker.value;
   let typing = false;
   const commit = () => {
     typing = false;
-    if (el.value !== shown) {
-      onChange(el.value);
+    if (picker.value !== shown) {
+      onChange(picker.value);
     }
   };
-  el.onchange = () => !typing && commit();
-  el.onblur = () => typing && commit();
-  el.onkeydown = (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') {
-      el.blur();
-    } else if (e.key === 'Escape') {
+  picker.onchange = () => !typing && commit();
+  picker.onblur = () => typing && commit();
+  picker.onkeydown = (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter') {
+      picker.blur();
+    } else if (event.key === 'Escape') {
       typing = false;
-      el.value = shown;
-      el.blur();
-    } else if (e.key !== 'Tab') {
+      picker.value = shown;
+      picker.blur();
+    } else if (event.key !== 'Tab') {
       typing = true;
     }
   };
-  wrap.append(el);
+  wrap.append(picker);
   if (opts.now) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = 'now';
-    b.title = value === 'now' ? 'set a fixed date instead' : 'always the current date';
-    b.setAttribute('aria-pressed', String(value === 'now'));
-    b.onclick = (e) => {
+    const nowButton = document.createElement('button');
+    nowButton.type = 'button';
+    nowButton.textContent = 'now';
+    nowButton.title = value === 'now' ? 'set a fixed date instead' : 'always the current date';
+    nowButton.setAttribute('aria-pressed', String(value === 'now'));
+    nowButton.onclick = (event) => {
       // the row is a <label>: keep the click from opening the picker
-      e.preventDefault();
+      event.preventDefault();
       onChange(value === 'now' ? '' : 'now');
     };
-    wrap.append(b);
+    wrap.append(nowButton);
   }
   return row(label, wrap, !value, 'text');
 }
@@ -211,7 +221,7 @@ export function dateField(
 export function numberField(
   label: string,
   value: string,
-  onChange: (v: string) => void,
+  onChange: (value: string) => void,
   placeholder = '',
 ): HTMLElement {
   return row(label, input(value, onChange, 'number', placeholder), !value, 'text');
@@ -226,59 +236,63 @@ export function toggle(label: string, on: boolean, onChange: (on: boolean) => vo
 }
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-/** what a colour value paints: a tone name (optionally `-200`), a #hex or any CSS colour */
-function cssColor(v: string, level = 400): string | undefined {
-  if (!v) {
-    return undefined;
-  }
-  const m = v.match(/^([a-z]+)(?:-(\d{2,3}))?$/);
-  const r = m && ramp(m[1], (m[2] ? Number(m[2]) : level) as Parameters<typeof ramp>[1]);
-  return r ?? (CSS.supports('color', v) ? v : undefined);
+/** what a color value paints: a tone name (optionally `-200`), a #hex or any CSS color */
+function cssColor(value: string, level: 400 | 500 = 400, palette = themeColors()) {
+  // a color name (the theme's own ones too) resolves to a shade; anything else must be CSS the browser draws
+  const color = resolveColor(value, { palette }, level);
+  return color && color !== value ? color : value && CSS.supports('color', value) ? value : undefined;
+}
+
+/** the colors the diagram's theme names itself, with `color NAME: VALUE` */
+function themeColors(): NonNullable<Theme['palette']> {
+  return getTheme(S.diagram.settings.theme, S.diagram.themes).palette ?? {};
 }
 /** `<input type=color>` only takes #rrggbb */
-const hex6 = (c: string | undefined) => {
-  if (!c || !HEX.test(c)) {
+const hex6 = (color: string | undefined) => {
+  if (!color || !HEX.test(color)) {
     return '#888888';
   }
-  return c.length === 4
-    ? `#${c
+  return color.length === 4
+    ? `#${color
         .slice(1)
         .split('')
-        .map((x) => x + x)
+        .map((digit) => digit + digit)
         .join('')}`
-    : c.toLowerCase();
+    : color.toLowerCase();
 };
 
-function swatch(v: string): HTMLElement {
-  const i = document.createElement('i');
-  i.className = v ? 'swatch' : 'swatch none';
-  if (v) {
-    i.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+export function swatch(color: string): HTMLElement {
+  const icon = document.createElement('i');
+  icon.className = color ? 'swatch' : 'swatch none';
+  if (color) {
+    icon.style.setProperty('--sw', cssColor(color) ?? 'transparent');
   }
-  return i;
+  return icon;
 }
 
-/** every palette colour as a dot, "default", and a custom colour that writes #hex */
-function palette(value: string, onChange: (v: string) => void): HTMLElement {
+/** every palette color as a dot, "default", and a custom color that writes #hex */
+export function palette(value: string, onChange: (value: string) => void): HTMLElement {
   const box = document.createElement('div');
   box.className = 'palette';
-  const dot = (v: string, title: string) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `dot${v ? '' : ' none'}${v === value ? ' on' : ''}`;
-    b.title = title;
-    b.setAttribute('aria-label', title);
-    if (v) {
-      b.style.setProperty('--sw', cssColor(v) ?? 'transparent');
+  const palette = themeColors();
+  const dot = (color: string, title: string) => {
+    const dotButton = document.createElement('button');
+    dotButton.type = 'button';
+    dotButton.className = `dot${color ? '' : ' none'}${color === value ? ' on' : ''}`;
+    dotButton.title = title;
+    dotButton.setAttribute('aria-label', title);
+    if (color) {
+      dotButton.style.setProperty('--sw', cssColor(color, 400, palette) ?? 'transparent');
     }
-    b.onclick = () => onChange(v);
-    return b;
+    dotButton.onclick = () => onChange(color);
+    return dotButton;
   };
-  box.append(dot('', 'default'), ...TONES.map((t) => dot(t, t)));
+  const names = colorNames(Object.keys(palette));
+  box.append(dot('', 'default'), ...names.map((name) => dot(name, name)));
   const custom = document.createElement('label');
-  const own = !!value && !TONES.includes(value);
+  const own = !!value && !names.includes(value);
   custom.className = `dot custom${own ? ' on' : ''}`;
-  custom.title = 'custom colour';
+  custom.title = 'custom color';
   if (own) {
     custom.style.setProperty('--sw', cssColor(value) ?? 'transparent');
   }
@@ -291,26 +305,36 @@ function palette(value: string, onChange: (v: string) => void): HTMLElement {
   return box;
 }
 
-/** a colour: the full palette under a heading that names the current one */
-export function toneField(label: string, value: string, onChange: (v: string) => void, inherited = ''): HTMLElement {
+/** a color: the full palette under a heading that names the current one */
+export function toneField(
+  label: string,
+  value: string,
+  onChange: (value: string) => void,
+  inherited = '',
+): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'color-field';
   const head = document.createElement('div');
   head.className = 'color-head';
   const name = document.createElement('span');
   name.textContent = label;
-  const cur = document.createElement('code');
-  cur.textContent = value || (inherited ? `${inherited} (class)` : 'default');
-  head.append(name, cur);
-  // the palette, plus a text box for any CSS colour: #hex, rgb(), hsl(), names
+  const current = document.createElement('code');
+  current.textContent = value || (inherited ? `${inherited} (class)` : 'default');
+  head.append(name, current);
+  // the palette, plus a text box for any CSS color: #hex, rgb(), hsl(), names
   const text = input(value, onChange, 'text', inherited || '#hex, rgb(), hsl(), tomato');
   text.classList.add('color-text');
   wrap.append(head, palette(value, onChange), text);
   return wrap;
 }
 
-/** any other colour: a picker dot, the value as text (palette names work too) and a clear button */
-export function colorField(label: string, value: string, onChange: (v: string) => void, placeholder = ''): HTMLElement {
+/** any other color: a picker dot, the value as text (palette names work too) and a clear button */
+export function colorField(
+  label: string,
+  value: string,
+  onChange: (value: string) => void,
+  placeholder = '',
+): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'field color';
   wrap.classList.toggle('unset', !value);
@@ -319,7 +343,7 @@ export function colorField(label: string, value: string, onChange: (v: string) =
   const dot = document.createElement('label');
   dot.className = `dot${value ? '' : ' none'}`;
   dot.style.setProperty('--sw', cssColor(value, 500) ?? 'transparent');
-  dot.title = 'pick a colour';
+  dot.title = 'pick a color';
   const pick = document.createElement('input');
   pick.type = 'color';
   pick.value = hex6(cssColor(value, 500));
@@ -334,46 +358,46 @@ export function colorField(label: string, value: string, onChange: (v: string) =
 }
 
 /** the label of a target, or null when the source can't take a new one (imported, generated) */
-export function labelOf(t: Target): string | null {
-  const d =
-    t.kind === 'node'
-      ? S.diagram.nodes.get(t.id)
-      : t.kind === 'group'
-        ? S.diagram.groups.get(t.id)
-        : t.kind === 'panel'
-          ? panelDecl(t)
-          : S.diagram.edges.find((e) => e.key === t.id);
-  if (!d) {
+export function labelOf(target: Target): string | null {
+  const decl =
+    target.kind === 'node'
+      ? S.diagram.nodes.get(target.id)
+      : target.kind === 'group'
+        ? S.diagram.groups.get(target.id)
+        : target.kind === 'panel'
+          ? panelDecl(target)
+          : S.diagram.edges.find((edge) => edge.key === target.id);
+  if (!decl) {
     return null;
   }
-  const editable = d.labelRef ? !d.labelRef.generated : t.kind === 'node' && !d.ref;
-  return editable ? (d.label ?? '') : null;
+  const editable = decl.labelRef ? !decl.labelRef.generated : target.kind === 'node' && !decl.ref;
+  return editable ? (decl.label ?? '') : null;
 }
 
-export function commitLabel(t: Target, text: string): void {
-  if (text !== labelOf(t)) {
-    app.commit(setLabel(S.source, t, text, S.diagram));
+export function commitLabel(target: Target, text: string): void {
+  if (text !== labelOf(target)) {
+    app.commit(setLabel(S.source, target, text, S.diagram));
   }
 }
 
 /** Edit a label in place: an input over the element, Enter saves, Esc cancels. */
-export function editLabelInline(t: Target, el: Element): void {
-  const current = labelOf(t);
+export function editLabelInline(target: Target, element: Element): void {
+  const current = labelOf(target);
   if (current === null) {
     return;
   }
   // groups and panels: sit on the title (or where it would go), not the middle
-  const title = t.kind === 'group' || t.kind === 'panel' ? el.querySelector(':scope > text') : null;
-  const r = (title ?? el).getBoundingClientRect();
-  const w = Math.max(r.width + 24, 140);
+  const title = target.kind === 'group' || target.kind === 'panel' ? element.querySelector(':scope > text') : null;
+  const rect = (title ?? element).getBoundingClientRect();
+  const width = Math.max(rect.width + 24, 140);
   const input = document.createElement('input');
   input.className = 'label-edit';
   input.value = toField(current);
   input.spellcheck = false;
-  const centred = title || (t.kind !== 'group' && t.kind !== 'panel');
-  const top = centred ? r.top + r.height / 2 - 15 : r.top + 6;
-  const left = centred ? r.left + r.width / 2 - w / 2 : r.left + 6;
-  Object.assign(input.style, { top: `${top}px`, left: `${Math.max(4, left)}px`, width: `${w}px` });
+  const centred = title || (target.kind !== 'group' && target.kind !== 'panel');
+  const top = centred ? rect.top + rect.height / 2 - 15 : rect.top + 6;
+  const left = centred ? rect.left + rect.width / 2 - width / 2 : rect.left + 6;
+  Object.assign(input.style, { top: `${top}px`, left: `${Math.max(4, left)}px`, width: `${width}px` });
   document.body.append(input);
   input.focus();
   input.select();
@@ -385,14 +409,14 @@ export function editLabelInline(t: Target, el: Element): void {
     done = true;
     input.remove();
     if (save) {
-      commitLabel(t, fromField(input.value));
+      commitLabel(target, fromField(input.value));
     }
   };
-  input.onkeydown = (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter') {
+  input.onkeydown = (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter') {
       finish(true);
-    } else if (e.key === 'Escape') {
+    } else if (event.key === 'Escape') {
       finish(false);
     }
   };
@@ -400,14 +424,14 @@ export function editLabelInline(t: Target, el: Element): void {
 }
 
 export function button(text: string, onClick: () => void, cls = ''): HTMLElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = text;
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.textContent = text;
   if (cls) {
-    b.className = cls;
+    element.className = cls;
   }
-  b.onclick = onClick;
-  return b;
+  element.onclick = onClick;
+  return element;
 }
 
 /** A button that drops one layout override, shown only while it is set. */
@@ -433,19 +457,19 @@ const folded = new Set<string>(
 
 /** a titled block in the sidebar that folds shut on a click; empty ones are left out */
 export function section(title: string, ...items: (HTMLElement | null | false | undefined)[]): void {
-  const kids = items.filter((x): x is HTMLElement => !!x);
+  const kids = items.filter((item): item is HTMLElement => !!item);
   if (!kids.length) {
     return;
   }
-  const s = document.createElement('section');
-  s.classList.toggle('folded', folded.has(title));
-  const h = document.createElement('h3');
+  const block = document.createElement('section');
+  block.classList.toggle('folded', folded.has(title));
+  const heading = document.createElement('h3');
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.textContent = title;
   toggle.setAttribute('aria-expanded', String(!folded.has(title)));
   toggle.onclick = () => {
-    const shut = s.classList.toggle('folded');
+    const shut = block.classList.toggle('folded');
     toggle.setAttribute('aria-expanded', String(!shut));
     if (shut) {
       folded.add(title);
@@ -456,12 +480,12 @@ export function section(title: string, ...items: (HTMLElement | null | false | u
       localStorage.setItem('yuhwa-folded', JSON.stringify([...folded]));
     } catch {}
   };
-  h.append(toggle);
+  heading.append(toggle);
   const body = document.createElement('div');
   body.className = 'rows';
   body.append(...kids);
-  s.append(h, body);
-  inspector.append(s);
+  block.append(heading, body);
+  inspector.append(block);
 }
 
 /** `field` with an ⓘ after its name that shows what it does on hover or focus */
@@ -476,144 +500,14 @@ export function explained(field: HTMLElement, help: string | undefined): HTMLEle
   info.setAttribute('aria-label', help);
   info.dataset.tip = help;
   // reading the tip should not open the control
-  info.onclick = (e) => e.preventDefault();
+  info.onclick = (event) => event.preventDefault();
   field.querySelector(':scope > span')?.append(info);
   return field;
 }
 
 export function hint(html: string): HTMLElement {
-  const p = document.createElement('p');
-  p.className = 'hint';
-  p.innerHTML = html;
-  return p;
-}
-
-/** the panel part whose palette is open, kept across re-renders */
-let openPart: string | null = null;
-
-const ACTION_ICON = { up: '↑', down: '↓', remove: '✕' } as const;
-
-/** an open part row: its palette, fields and moves */
-function partEditor(
-  part: PanelPart,
-  apply: (edit: PartEdit) => void,
-  can: (edit: PartEdit) => boolean = () => true,
-): HTMLElement[] {
-  const set = (k: string) => (v: string) => apply({ op: 'set', id: part.id, key: k, value: v || null });
-  const out: HTMLElement[] = part.color === false ? [] : [palette(part.tone ?? '', set('color'))];
-  const v = part.values ?? {};
-  const fields = Object.entries(part.fields ?? {}).map(([k, opt]) => {
-    const o = optionKind(opt);
-    const val = v[k] ?? '';
-    switch (o.kind) {
-      case 'select':
-        // older plugins: an empty list is a text field, `['', 'true']` a switch
-        if (!o.values.length) {
-          return textField(k, val, set(k));
-        }
-        return o.values.length === 2 && o.values[0] === '' && o.values[1] === 'true'
-          ? toggle(k, val === 'true', (on) => set(k)(on ? 'true' : ''))
-          : select(k, [...o.values], val, set(k));
-      case 'flag':
-        return toggle(k, val === 'true', (on) => set(k)(on ? 'true' : ''));
-      case 'text':
-        return textField(k, val, set(k));
-      case 'date':
-        return dateField(k, val, set(k));
-      case 'number':
-        return numberField(k, val, set(k));
-      case 'color':
-        return colorField(k, val, set(k));
-      default:
-        return o satisfies never;
-    }
-  });
-  if (fields.length) {
-    const rows = document.createElement('div');
-    rows.className = 'rows';
-    rows.append(...fields);
-    out.push(rows);
-  }
-  if (part.actions?.length) {
-    const bar = document.createElement('div');
-    bar.className = 'part-actions';
-    for (const op of part.actions) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = op === 'add' ? `+ ${part.adds ?? 'add'}` : ACTION_ICON[op];
-      b.title = op === 'add' ? `add to ${part.label}` : `${op} ${part.id}`;
-      b.onclick = () => apply({ op, id: part.id });
-      // a move past the end of its list changes nothing: show it, greyed out
-      b.disabled = !can({ op, id: part.id });
-      bar.append(b);
-    }
-    out.push(bar);
-  }
-  return out;
-}
-
-/** one row per part: click to open its palette, fields and moves */
-export function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElement {
-  const list = document.createElement('div');
-  list.className = 'parts';
-  /** apply one edit; `keep` leaves the edited part (wherever it is now) open */
-  const apply = (edit: PartEdit, keep = true) => {
-    const r = editPart(S.source, panelId, edit, S.diagram);
-    if (r.source === S.source) {
-      return status('this part cannot be changed here');
-    }
-    openPart = keep && r.id ? `${panelId}:${r.id}` : null;
-    app.commit(r.source);
-  };
-  /** whether an edit would change the source (a dry run) */
-  const can = (edit: PartEdit) => editPart(S.source, panelId, edit, S.diagram).source !== S.source;
-  let kind = '';
-  for (const part of parts) {
-    if (part.kind !== kind) {
-      kind = part.kind;
-      const h = document.createElement('div');
-      h.className = 'parts-kind';
-      h.textContent = kind;
-      list.append(h);
-    }
-    const key = `${panelId}:${part.id}`;
-    const item = document.createElement('div');
-    item.className = 'part';
-    // tree-shaped parts (treeview entries) are indented by how deep they nest
-    if (part.depth) {
-      item.style.marginLeft = `${Math.min(part.depth, 8) * 12}px`;
-    }
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.title = `edit ${part.id}`;
-    const label = document.createElement('span');
-    label.textContent = part.label;
-    const id = document.createElement('code');
-    id.textContent = part.tone ?? '';
-    head.append(...(part.color === false ? [] : [swatch(part.tone ?? '')]), label, id);
-    // open in place: only this row's palette, fields and moves get built
-    const open = (on: boolean) => {
-      item.classList.toggle('open', on);
-      item.replaceChildren(head, ...(on ? partEditor(part, apply, can) : []));
-    };
-    head.onclick = () => {
-      const on = openPart !== key;
-      list.querySelector<HTMLElement>('.part.open')?.dispatchEvent(new Event('close'));
-      openPart = on ? key : null;
-      open(on);
-    };
-    item.addEventListener('close', () => open(false));
-    open(openPart === key);
-    list.append(item);
-  }
-  if (adds) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'part-add';
-    b.textContent = `+ ${adds}`;
-    b.onclick = () => apply({ op: 'add' });
-    b.disabled = !can({ op: 'add' });
-    list.append(b);
-  }
-  return list;
+  const paragraph = document.createElement('p');
+  paragraph.className = 'hint';
+  paragraph.innerHTML = html;
+  return paragraph;
 }

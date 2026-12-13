@@ -10,11 +10,15 @@ import type { RankEdge } from './ranks.ts';
  * A placement that loses to the edges (`a -> b` and `b [left-of: a]` in a
  * left-to-right diagram) gets a warning instead of failing silently.
  */
-export function checkPlacements(d: Diagram, placed: ReturnType<typeof placements>, rank: Map<string, number>): void {
+export function checkPlacements(
+  diagram: Diagram,
+  placed: ReturnType<typeof placements>,
+  rank: Map<string, number>,
+): void {
   const bad: [string, string][] = [];
-  for (const e of placed.edges) {
-    if (rank.get(e.to)! <= rank.get(e.from)!) {
-      bad.push([e.byNode!, e.from === e.byNode ? e.to : e.from]);
+  for (const edge of placed.edges) {
+    if (rank.get(edge.to)! <= rank.get(edge.from)!) {
+      bad.push([edge.byNode!, edge.from === edge.byNode ? edge.to : edge.from]);
     }
   }
   for (const [id, [anchor]] of placed.order) {
@@ -28,15 +32,15 @@ export function checkPlacements(d: Diagram, placed: ReturnType<typeof placements
     }
   }
   for (const [id, anchor] of bad) {
-    const n = d.nodes.get(id)!;
-    const key = placementOf(effectiveProps(d, n))?.[0];
-    if (!n.ref || !key) {
+    const node = diagram.nodes.get(id)!;
+    const key = placementOf(effectiveProps(diagram, node))?.[0];
+    if (!node.ref || !key) {
       continue;
     }
-    const line = propLine(n, key)! + 1;
+    const line = propLine(node, key)! + 1;
     const message = `${id} [${key}: ${anchor}] cannot be met: the edges between them run the other way, and the edges win`;
-    if (!d.diagnostics.some((x) => x.line === line && x.message === message)) {
-      d.diagnostics.push({ line, message, severity: 'warning', code: 'layout' });
+    if (!diagram.diagnostics.some((diagnostic) => diagnostic.line === line && diagnostic.message === message)) {
+      diagram.diagnostics.push({ line, message, severity: 'warning', code: 'layout' });
     }
   }
 }
@@ -49,7 +53,7 @@ export function checkPlacements(d: Diagram, placed: ReturnType<typeof placements
  * shares the rank. Unknown ids and self references are skipped; lint reports them.
  */
 export function placements(
-  d: Diagram,
+  diagram: Diagram,
   nodes: Map<string, LaidNode>,
   dir: Direction,
 ): { edges: RankEdge[]; order: Map<string, [string, number]>; same: string[][] } {
@@ -60,26 +64,26 @@ export function placements(
   // the screen direction that is "one rank further"
   const forward = { right: 'right-of', left: 'left-of', down: 'below', up: 'above' }[dir];
   const back = { right: 'left-of', left: 'right-of', down: 'above', up: 'below' }[dir];
-  for (const n of nodes.values()) {
-    const p = placementOf(effectiveProps(d, n.decl));
-    if (!p) {
+  for (const node of nodes.values()) {
+    const placement = placementOf(effectiveProps(diagram, node.decl));
+    if (!placement) {
       continue;
     }
-    const [key, anchor] = p;
-    if (anchor === n.id || !nodes.has(anchor)) {
+    const [key, anchor] = placement;
+    if (anchor === node.id || !nodes.has(anchor)) {
       continue;
     }
-    const edge = { idx: -1, reversed: false, len: 1, hidden: true, byNode: n.id };
+    const edge = { idx: -1, reversed: false, len: 1, hidden: true, byNode: node.id };
     if (key === forward) {
-      edges.push({ from: anchor, to: n.id, ...edge });
+      edges.push({ from: anchor, to: node.id, ...edge });
     } else if (key === back) {
-      edges.push({ from: n.id, to: anchor, ...edge });
+      edges.push({ from: node.id, to: anchor, ...edge });
     } else if (key === 'rank') {
-      same.push([n.id, anchor]);
+      same.push([node.id, anchor]);
     }
     // the order axis runs down (left-to-right diagrams) or right (top-to-bottom ones)
     else {
-      order.set(n.id, [anchor, key === (horiz ? 'below' : 'right-of') ? 1 : -1]);
+      order.set(node.id, [anchor, key === (horiz ? 'below' : 'right-of') ? 1 : -1]);
     }
   }
   return { edges, order, same };
@@ -92,26 +96,26 @@ export function placements(
  */
 export function alignRanks(rank: Map<string, number>, edges: RankEdge[], sets: string[][]): void {
   const setOf = new Map<string, number>();
-  sets.forEach((s, i) => s.forEach((id) => setOf.set(id, i)));
+  sets.forEach((set, i) => set.forEach((id) => setOf.set(id, i)));
   for (let round = 0; round < 50; round++) {
     let changed = false;
-    for (const s of sets) {
-      const r = Math.max(...s.map((id) => rank.get(id)!));
-      for (const id of s) {
-        if (rank.get(id) !== r) {
-          rank.set(id, r);
+    for (const set of sets) {
+      const setRank = Math.max(...set.map((id) => rank.get(id)!));
+      for (const id of set) {
+        if (rank.get(id) !== setRank) {
+          rank.set(id, setRank);
           changed = true;
         }
       }
     }
-    for (const e of edges) {
-      const [u, v] = e.reversed ? [e.to, e.from] : [e.from, e.to];
-      if (setOf.has(u) && setOf.get(u) === setOf.get(v)) {
+    for (const edge of edges) {
+      const [source, target] = edge.reversed ? [edge.to, edge.from] : [edge.from, edge.to];
+      if (setOf.has(source) && setOf.get(source) === setOf.get(target)) {
         continue;
       }
-      const need = rank.get(u)! + (e.len ?? 1);
-      if (rank.get(v)! < need) {
-        rank.set(v, need);
+      const need = rank.get(source)! + (edge.len ?? 1);
+      if (rank.get(target)! < need) {
+        rank.set(target, need);
         changed = true;
       }
     }
@@ -133,34 +137,34 @@ export function alignOrder(aligns: Align[], vnodes: Map<string, VNode>): Set<VNo
   // a group id stands for every vnode inside it
   const inGroup = new Map<string, VNode[]>();
   if (aligns.length) {
-    for (const v of vnodes.values()) {
-      for (const g of v.path) {
-        inGroup.get(g)?.push(v) ?? inGroup.set(g, [v]);
+    for (const vnode of vnodes.values()) {
+      for (const group of vnode.path) {
+        inGroup.get(group)?.push(vnode) ?? inGroup.set(group, [vnode]);
       }
     }
   }
   for (const { side, ids, within } of aligns) {
     let units = ids
       .map((id) => (vnodes.has(id) ? [vnodes.get(id)!] : (inGroup.get(id) ?? [])))
-      .filter((u) => u.some((v) => v.real));
+      .filter((unit) => unit.some((vnode) => vnode.real));
     if (within) {
       units = rows(units);
     }
     if (units.length < 2) {
       continue;
     }
-    const anchor = (u: VNode[]) => {
-      const real = u.filter((v) => v.real);
-      const lo = Math.min(...real.map((v) => v.pos - v.oExt / 2));
-      const hi = Math.max(...real.map((v) => v.pos + v.oExt / 2));
+    const anchor = (unit: VNode[]) => {
+      const real = unit.filter((vnode) => vnode.real);
+      const lo = Math.min(...real.map((vnode) => vnode.pos - vnode.oExt / 2));
+      const hi = Math.max(...real.map((vnode) => vnode.pos + vnode.oExt / 2));
       return side === 'left' || side === 'top' ? lo : side === 'right' || side === 'bottom' ? hi : (lo + hi) / 2;
     };
     const anchors = units.map(anchor);
-    const line = anchors.reduce((a, b) => a + b, 0) / anchors.length;
-    units.forEach((u, i) => {
-      for (const v of u) {
-        v.pos += line - anchors[i];
-        moved.add(v);
+    const line = anchors.reduce((total, value) => total + value, 0) / anchors.length;
+    units.forEach((unit, i) => {
+      for (const vnode of unit) {
+        vnode.pos += line - anchors[i];
+        moved.add(vnode);
       }
     });
   }
@@ -168,27 +172,27 @@ export function alignOrder(aligns: Align[], vnodes: Map<string, VNode>): Set<VNo
 }
 
 /** units that share a rank, joined into one: the rows of a group's members */
-function rows(units: VNode[][]): VNode[][] {
-  const out: VNode[][] = [];
-  for (const u of units) {
-    const ranks = new Set(u.filter((v) => v.real).map((v) => v.rank));
-    const hit = out.filter((o) => o.some((v) => v.real && ranks.has(v.rank)));
-    out.splice(0, out.length, ...out.filter((o) => !hit.includes(o)), [...hit.flat(), ...u]);
+function rows(units: VNode[][]) {
+  const result: VNode[][] = [];
+  for (const unit of units) {
+    const ranks = new Set(unit.filter((vnode) => vnode.real).map((vnode) => vnode.rank));
+    const hit = result.filter((row) => row.some((vnode) => vnode.real && ranks.has(vnode.rank)));
+    result.splice(0, result.length, ...result.filter((row) => !hit.includes(row)), [...hit.flat(), ...unit]);
   }
-  return out;
+  return result;
 }
 
 /** `align top a b` in a down diagram: the nodes of one rank share their top edge */
 export function alignInRank(aligns: Align[], nodes: Map<string, LaidNode>, rank: Map<string, number>): void {
   for (const { side, ids } of aligns) {
-    const [key, len] = side === 'top' || side === 'bottom' ? (['y', 'h'] as const) : (['x', 'w'] as const);
-    for (const ns of nodesByRank(ids, nodes, rank)) {
+    const [key, extent] = side === 'top' || side === 'bottom' ? (['y', 'h'] as const) : (['x', 'w'] as const);
+    for (const rankNodes of nodesByRank(ids, nodes, rank)) {
       if (side === 'top' || side === 'left') {
-        const lo = Math.min(...ns.map((n) => n[key]));
-        ns.forEach((n) => (n[key] = lo));
+        const lo = Math.min(...rankNodes.map((node) => node[key]));
+        rankNodes.forEach((node) => (node[key] = lo));
       } else {
-        const hi = Math.max(...ns.map((n) => n[key] + n[len]));
-        ns.forEach((n) => (n[key] = hi - n[len]));
+        const hi = Math.max(...rankNodes.map((node) => node[key] + node[extent]));
+        rankNodes.forEach((node) => (node[key] = hi - node[extent]));
       }
     }
   }

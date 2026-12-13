@@ -11,58 +11,56 @@ import { size, type Pad, groupPath } from '../style.ts';
  * the other side.
  */
 export function wrapRows(
-  d: Diagram,
+  diagram: Diagram,
   nodes: Map<string, LaidNode>,
   rank: Map<string, number>,
   dummyPts: Map<number, Point[]>,
   dummyRank: Map<number, number[]>,
   channels: Set<string>,
-  o: { maxW: number; dir: Direction; rankGap: number; frames: Map<string, Pad> },
+  options: { maxW: number; dir: Direction; rankGap: number; frames: Map<string, Pad> },
 ): void {
-  const pad = size(d.settings.padding, 24);
+  const pad = size(diagram.settings.padding, 24);
   const maxRank = Math.max(...[...nodes.keys()].map((id) => rank.get(id)!));
   // each node's box with the frames of the groups around it
   const outer = new Map<string, Box>();
-  for (const n of nodes.values()) {
-    const fr = o.frames.get(n.id)!;
-    outer.set(n.id, {
-      x: n.x - fr.left,
-      y: n.y - fr.top,
-      w: n.w + fr.left + fr.right,
-      h: n.h + fr.top + fr.bottom,
+  for (const node of nodes.values()) {
+    const frame = options.frames.get(node.id)!;
+    outer.set(node.id, {
+      x: node.x - frame.left,
+      y: node.y - frame.top,
+      w: node.w + frame.left + frame.right,
+      h: node.h + frame.top + frame.bottom,
     });
   }
   // no cut between r and r+1 when a group has members on both sides
   const joined = new Array(maxRank + 1).fill(false);
   const span = new Map<string, [number, number]>();
-  for (const n of nodes.values()) {
-    for (const g of groupPath(d, n.decl.group)) {
-      const r = rank.get(n.id)!;
-      const sp = span.get(g) ?? [r, r];
-      span.set(g, [Math.min(sp[0], r), Math.max(sp[1], r)]);
+  for (const node of nodes.values()) {
+    for (const group of groupPath(diagram, node.decl.group)) {
+      const nodeRank = rank.get(node.id)!;
+      const spanned = span.get(group) ?? [nodeRank, nodeRank];
+      span.set(group, [Math.min(spanned[0], nodeRank), Math.max(spanned[1], nodeRank)]);
     }
   }
-  for (const [r0, r1] of span.values()) {
-    for (let r = r0; r < r1; r++) {
-      joined[r] = true;
-    }
+  for (const [first, last] of span.values()) {
+    joined.fill(true, first, last);
   }
   const byRank: Box[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (const n of nodes.values()) {
-    byRank[rank.get(n.id)!].push(outer.get(n.id)!);
+  for (const node of nodes.values()) {
+    byRank[rank.get(node.id)!].push(outer.get(node.id)!);
   }
-  const ext = (bs: Box[]) => ({
-    x0: Math.min(...bs.map((b) => b.x)),
-    x1: Math.max(...bs.map((b) => b.x + b.w)),
-    y0: Math.min(...bs.map((b) => b.y)),
-    y1: Math.max(...bs.map((b) => b.y + b.h)),
+  const extentOf = (boxes: Box[]) => ({
+    x0: Math.min(...boxes.map((box) => box.x)),
+    x1: Math.max(...boxes.map((box) => box.x + box.w)),
+    y0: Math.min(...boxes.map((box) => box.y)),
+    y1: Math.max(...boxes.map((box) => box.y + box.h)),
   });
-  const all = ext([...outer.values()]);
-  if (all.x1 - all.x0 + 2 * pad <= o.maxW) {
+  const all = extentOf([...outer.values()]);
+  if (all.x1 - all.x0 + 2 * pad <= options.maxW) {
     return;
   }
   // room for the channels at both ends of a row, where edges to other rows turn
-  const room = Math.min(o.rankGap / 2, 36);
+  const room = Math.min(options.rankGap / 2, 36);
   // blocks of ranks that must stay together, packed greedily into rows
   const rowOf = new Array(maxRank + 1).fill(0);
   let row = 0;
@@ -76,8 +74,8 @@ export function wrapRows(
     const block = byRank.slice(r, end + 1).flat();
     const next = [...rowBoxes, ...block];
     if (rowBoxes.length && block.length) {
-      const e = ext(next);
-      if (e.x1 - e.x0 + 2 * pad + 2 * room > o.maxW) {
+      const extent = extentOf(next);
+      if (extent.x1 - extent.x0 + 2 * pad + 2 * room > options.maxW) {
         row++;
         rowBoxes = [];
       }
@@ -92,71 +90,74 @@ export function wrapRows(
     return;
   }
   // shift each row to the start of the flow and below the previous one
-  const rows = Array.from({ length: row + 1 }, (_, k) => ext(byRank.filter((_, rr) => rowOf[rr] === k).flat()));
+  const rows = Array.from({ length: row + 1 }, (_, k) =>
+    extentOf(byRank.filter((_, rankIndex) => rowOf[rankIndex] === k).flat()),
+  );
   const shift: Point[] = [];
   const top: number[] = [];
   let y = all.y0;
-  for (const e of rows) {
-    if (!Number.isFinite(e.x0)) {
+  for (const rowExtent of rows) {
+    if (!Number.isFinite(rowExtent.x0)) {
       shift.push({ x: 0, y: 0 });
       top.push(y);
       continue;
     }
-    shift.push({ x: o.dir === 'left' ? all.x1 - e.x1 : all.x0 - e.x0, y: y - e.y0 });
+    shift.push({ x: options.dir === 'left' ? all.x1 - rowExtent.x1 : all.x0 - rowExtent.x0, y: y - rowExtent.y0 });
     top.push(y);
-    y += e.y1 - e.y0 + o.rankGap;
+    y += rowExtent.y1 - rowExtent.y0 + options.rankGap;
   }
   const rowOfNode = (id: string) => rowOf[rank.get(id)!];
-  for (const n of nodes.values()) {
-    const s = shift[rowOfNode(n.id)];
-    n.x += s.x;
-    n.y += s.y;
+  for (const node of nodes.values()) {
+    const offset = shift[rowOfNode(node.id)];
+    node.x += offset.x;
+    node.y += offset.y;
   }
   // the room between ranks, after the shift: where edges between rows turn
-  const rankBox = byRank.map((_, rr) => {
-    const ns = [...nodes.values()].filter((n) => rank.get(n.id) === rr);
-    return ns.length ? ext(ns) : undefined;
-  });
-  const fwd = o.dir === 'left' ? -1 : 1;
-  /** the x of the channel after (side 1) or before (side -1) rank rr, in flow order */
-  const channel = (rr: number, side: number): number => {
-    const b = rankBox[rr]!;
-    const edge = fwd * side > 0 ? b.x1 : b.x0;
-    const nb = rankBox[rr + side];
-    if (nb && rowOf[rr + side] === rowOf[rr]) {
-      return (edge + (fwd * side > 0 ? nb.x0 : nb.x1)) / 2;
+  const shiftedByRank: Box[][] = byRank.map(() => []);
+  for (const node of nodes.values()) {
+    shiftedByRank[rank.get(node.id)!].push(node);
+  }
+  const rankBox = shiftedByRank.map((rankNodes) => (rankNodes.length ? extentOf(rankNodes) : undefined));
+  const forward = options.dir === 'left' ? -1 : 1;
+  /** the x of the channel after (side 1) or before (side -1) rank `rankIndex`, in flow order */
+  const channel = (rankIndex: number, side: number) => {
+    const box = rankBox[rankIndex]!;
+    const edge = forward * side > 0 ? box.x1 : box.x0;
+    const neighbour = rankBox[rankIndex + side];
+    if (neighbour && rowOf[rankIndex + side] === rowOf[rankIndex]) {
+      return (edge + (forward * side > 0 ? neighbour.x0 : neighbour.x1)) / 2;
     }
-    return edge + fwd * side * room;
+    return edge + forward * side * room;
   };
-  d.edges.forEach((e, idx) => {
-    if (!nodes.has(e.from) || !nodes.has(e.to) || e.from === e.to) {
+  diagram.edges.forEach((edge, idx) => {
+    if (!nodes.has(edge.from) || !nodes.has(edge.to) || edge.from === edge.to) {
       return;
     }
-    const [ra, rb] = [rowOfNode(e.from), rowOfNode(e.to)];
-    if (ra === rb) {
-      const s = shift[ra];
-      const pts = dummyPts.get(idx);
-      if (pts && dummyRank.get(idx)!.every((rr) => rowOf[rr] === ra)) {
-        for (const p of pts) {
-          p.x += s.x;
-          p.y += s.y;
+    const [fromRow, toRow] = [rowOfNode(edge.from), rowOfNode(edge.to)];
+    if (fromRow === toRow) {
+      const offset = shift[fromRow];
+      const points = dummyPts.get(idx);
+      if (points && dummyRank.get(idx)!.every((rankIndex) => rowOf[rankIndex] === fromRow)) {
+        for (const point of points) {
+          point.x += offset.x;
+          point.y += offset.y;
         }
       } else {
         dummyPts.delete(idx);
       }
       return;
     }
-    const a = nodes.get(e.from)!;
-    const b = nodes.get(e.to)!;
-    const xa = channel(rank.get(e.from)!, 1);
-    const xb = channel(rank.get(e.to)!, -1);
-    const gy = top[Math.max(ra, rb)] - o.rankGap / 2;
-    channels.add(e.key);
+    const source = nodes.get(edge.from)!;
+    const target = nodes.get(edge.to)!;
+    const sourceX = channel(rank.get(edge.from)!, 1);
+    const targetX = channel(rank.get(edge.to)!, -1);
+    const gapY = top[Math.max(fromRow, toRow)] - options.rankGap / 2;
+    channels.add(edge.key);
     dummyPts.set(idx, [
-      { x: xa, y: a.y + a.h / 2 },
-      { x: xa, y: gy },
-      { x: xb, y: gy },
-      { x: xb, y: b.y + b.h / 2 },
+      { x: sourceX, y: source.y + source.h / 2 },
+      { x: sourceX, y: gapY },
+      { x: targetX, y: gapY },
+      { x: targetX, y: target.y + target.h / 2 },
     ]);
   });
 }

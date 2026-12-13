@@ -7,7 +7,9 @@ import './setup.ts';
 
 export * from './api.ts';
 // the AI reference describes every built-in, so it needs them registered
-export { GUIDE } from './core/guide.ts';
+export { GUIDE, GUIDE_KINDS, guide, guideKinds, guideFor } from './core/guide.ts';
+export { checkFit } from './core/fit.ts';
+export { verifyPanel } from './core/verify.ts';
 export {
   builtins,
   shapes,
@@ -26,5 +28,6 @@ export {
   gantt,
   quadrant,
   kanban,
-  treeview,
+  storymap,
+  files,
 } from './plugins/index.ts';

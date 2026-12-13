@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, fromMermaid, setPartTone } from '../src/index.ts';
-import { treemapKind, formatValue } from '../src/plugins/treemap.ts';
+import { editPart, parse, render, renderText, fromMermaid, setPartTone } from '../src/index.ts';
+import { treemapEditing, formatValue } from '../src/plugins/treemap.ts';
 
-const SRC = `treemap disk "Disk" [unit: " GB"] {
+const SRC = `treemap disk "Disk" {
+  unit: " GB"
   Code [blue]
     src: 120
     tests: 40
@@ -61,7 +62,7 @@ test('treemap: renders nested rectangles that fill the map', () => {
   }
   assert.match(r.svg, />380 GB</);
   assert.match(r.svg, />820 GB</);
-  const hidden = render(SRC.replace('[unit: " GB"]', '[values: hide, unit: " GB"]')).svg;
+  const hidden = render(SRC.replace('  unit: " GB"', '  values: hide\n  unit: " GB"')).svg;
   assert.doesNotMatch(hidden, / GB</);
 });
 
@@ -74,8 +75,8 @@ test('treemap: value formats', () => {
   assert.equal(formatValue(1500, { format: 'thousands', decimals: '1' }, 0), '1,500.0');
 });
 
-test('treemap: parts and recolour', () => {
-  const parts = treemapKind.parts!(data(SRC));
+test('treemap: parts and recolor', () => {
+  const parts = treemapEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind, p.depth]),
     [
@@ -127,23 +128,23 @@ classDef class1 fill:red,color:blue,stroke:#FFD600;
 
 test('treemap: padding, gap, headers and depth', () => {
   const geo = (props: string) => {
-    const src = SRC.replace('[unit: " GB"]', `[unit: " GB"${props}]`);
+    const src = SRC.replace('  unit: " GB"', `  unit: " GB"${props}`);
     const p = parse(src).panels[0];
     assert.deepEqual(messages(src), []);
     return p;
   };
-  const rects = (props: string) => render(SRC.replace('[unit: " GB"]', `[unit: " GB"${props}]`)).svg;
-  geo(', padding: 10, gap: 0, headers: hide, depth: 2');
+  const rects = (props: string) => render(SRC.replace('  unit: " GB"', `  unit: " GB"${props}`)).svg;
+  geo('\n  padding: 10\n  gap: 0\n  headers: hide\n  depth: 2');
   // headers: hide drops the branch names, depth: 1 keeps only the top level
   assert.match(rects(''), />Media</);
-  assert.doesNotMatch(rects(', headers: hide'), />Media</);
-  const top = rects(', depth: 1');
+  assert.doesNotMatch(rects('\n  headers: hide'), />Media</);
+  const top = rects('\n  depth: 1');
   assert.match(top, />Media</);
   assert.doesNotMatch(top, />Photos</);
   assert.match(top, />820 GB</);
   // a wider gap leaves the first tile further from the corner
   const x = (svg: string) => Number(svg.match(/<rect x="([\d.]+)"[^>]*fill-opacity="0\.(?:08|14|26|42)"/)![1]);
-  assert.ok(x(rects(', gap: 12')) > x(rects(', gap: 0')));
+  assert.ok(x(rects('\n  gap: 12')) > x(rects('\n  gap: 0')));
 });
 
 const ted = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'disk', edit);
@@ -152,7 +153,7 @@ const tset = (id: string, key: string, value: string | null, src = SRC) =>
 
 test('treemap: parts list names, values and moves', () => {
   const d = parse(SRC);
-  const parts = treemapKind.parts!(d.panels[0].data as any);
+  const parts = treemapEditing.parts!(d.panels[0].data as any);
   const by = Object.fromEntries(parts.map((p) => [p.id, p]));
   assert.deepEqual(by.code.fields, { text: 'text' });
   assert.deepEqual(by.code.actions, ['down', 'remove', 'add']);
@@ -161,10 +162,10 @@ test('treemap: parts list names, values and moves', () => {
   assert.deepEqual(by.src.values, { text: 'src', value: '120' });
   assert.deepEqual(by.src.actions, ['down', 'remove']);
   assert.deepEqual(by.other.actions, ['up', 'remove']);
-  assert.equal(treemapKind.adds, 'item');
+  assert.equal(treemapEditing.adds, 'item');
 });
 
-test('treemap: sets names, values and colours in place', () => {
+test('treemap: sets names, values and colors in place', () => {
   const r = ted({ op: 'set', id: 'photos', key: 'text', value: 'Pictures' });
   assert.equal(r.source, SRC.replace('Photos: 300', 'Pictures: 300'));
   assert.equal(r.id, 'pictures');
@@ -187,7 +188,7 @@ test('treemap: moves subtrees among their siblings', () => {
   assert.equal(r.id, 'media');
   assert.match(
     r.source,
-    /\{\n {2}Media\n {4}Photos: 300\n {4}Video\n {6}Raw: 380\n {6}Edited: 140\n {2}Code \[blue\]\n {4}src: 120\n/,
+    /\{\n {2}unit: " GB"\n {2}Media\n {4}Photos: 300\n {4}Video\n {6}Raw: 380\n {6}Edited: 140\n {2}Code \[blue\]\n {4}src: 120\n/,
   );
   assert.equal(ted({ op: 'up', id: 'code' }).source, SRC);
   assert.equal(ted({ op: 'down', id: 'other' }).source, SRC);
@@ -208,4 +209,16 @@ test('treemap: removes subtrees and adds children and top-level items', () => {
   assert.match(ted({ op: 'add' }, top.source).source, /New item 2: 10/);
   assert.equal(ted({ op: 'add', id: 'src' }).source, SRC, 'leaves take no children');
   assert.match(ted({ op: 'add' }, 'treemap disk {\n}\n').source, /^ {2}New item: 10$/m);
+});
+
+test('treemap: text form indents the tree with values and shares', () => {
+  const source = 'treemap t {\n  Code\n    src: 30\n    tests: 10\n  Media: 60\n}';
+  assert.deepEqual(renderText(source).text.split('\n').slice(0, 5), [
+    'Code     40   40%',
+    '  src    30   30%',
+    '  tests  10   10%',
+    'Media    60   60%',
+    '',
+  ]);
+  assert.match(renderText(source, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

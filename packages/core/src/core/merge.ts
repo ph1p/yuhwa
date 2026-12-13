@@ -4,58 +4,59 @@ import type { Diagram } from './types.ts';
 import { emptyDiagram } from './state.ts';
 import { type Tok, lex } from './lex.ts';
 
-/** `import { a, b as c, .svc } from "path"` → names and path, or null after an error */
+/** `import a, b as c, .svc from "path"` → names and path, or null after an error */
 export function readImportList(
-  t: Tok[],
-  li: number,
-  warn: (line: number, msg: string, sev?: 'error' | 'warning') => void,
+  tokens: Tok[],
+  lineIndex: number,
+  warn: (line: number, msg: string, severity?: 'error' | 'warning') => void,
 ): { path: string; names: [string, string][] } | null {
-  const close = t.findIndex((x) => x.value === '}');
-  const fail = (msg: string) => (warn(li, `${msg}: import { a, b as c, .style } from "./file.yu"`, 'error'), null);
-  if (close < 0) {
-    return fail('import list is missing "}"');
+  const fail = (msg: string) => (warn(lineIndex, `${msg}: import a, b as c, .style from "./file.yu"`, 'error'), null);
+  if (tokens[1]?.value === '{') {
+    return fail('An import list takes no braces');
+  }
+  const fromAt = importFromAt(tokens);
+  if (fromAt < 0) {
+    return fail('Expected from "path" after the import list');
   }
   const names: [string, string][] = [];
-  let k = 2;
-  while (k < close) {
-    const x = t[k];
-    if (x.value === ',') {
-      k++;
+  let index = 1;
+  while (index < fromAt) {
+    const token = tokens[index];
+    if (token.value === ',') {
+      index++;
       continue;
     }
-    if (x.kind !== 'ident' && x.kind !== 'class') {
-      return fail(`Unexpected "${x.value}" in import list`);
+    if (token.kind !== 'ident' && token.kind !== 'class') {
+      return fail(`Unexpected "${token.value}" in import list`);
     }
-    const name = x.kind === 'class' ? `.${x.value}` : x.value;
+    const name = token.kind === 'class' ? `.${token.value}` : token.value;
     let alias = name;
-    k++;
-    if (t[k]?.kind === 'ident' && t[k].value === 'as') {
-      const a = t[k + 1];
+    index++;
+    if (tokens[index]?.kind === 'ident' && tokens[index].value === 'as' && index < fromAt) {
+      const aliasTok = tokens[index + 1];
       if (
-        !a ||
-        (a.kind !== 'ident' && a.kind !== 'class') ||
-        (a.kind === 'class') !== name.startsWith('.') ||
-        a.value.startsWith('$') !== name.startsWith('$')
+        !aliasTok ||
+        index + 1 >= fromAt ||
+        (aliasTok.kind !== 'ident' && aliasTok.kind !== 'class') ||
+        (aliasTok.kind === 'class') !== name.startsWith('.') ||
+        aliasTok.value.startsWith('$') !== name.startsWith('$')
       ) {
         return fail(
           `"as" needs a new ${name.startsWith('.') ? 'class' : name.startsWith('$') ? 'variable' : 'name'} after "${name}"`,
         );
       }
-      alias = a.kind === 'class' ? `.${a.value}` : a.value;
-      k += 2;
+      alias = aliasTok.kind === 'class' ? `.${aliasTok.value}` : aliasTok.value;
+      index += 2;
     }
     names.push([name, alias]);
   }
-  if (t[close + 1]?.value !== 'from' || t[close + 2]?.kind !== 'string') {
-    return fail('Expected from "path" after the import list');
-  }
-  if (t.length > close + 3) {
-    return fail(`Unexpected "${t[close + 3].value}" after import path`);
+  if (tokens.length > fromAt + 2) {
+    return fail(`Unexpected "${tokens[fromAt + 2].value}" after import path`);
   }
   if (!names.length) {
     return fail('Empty import list');
   }
-  return { path: t[close + 2].value, names };
+  return { path: tokens[fromAt + 1].value, names };
 }
 
 /**
@@ -64,21 +65,21 @@ export function readImportList(
  * members, edges come along when both ends do, classes when something uses them.
  */
 export function narrow(sub: Diagram, wanted: [string, string][] | undefined, fail: (msg: string) => void): Diagram {
-  const exp = sub.exports;
-  if (!wanted && !exp) {
+  const exported = sub.exports;
+  if (!wanted && !exported) {
     return sub;
   }
-  const isOpen = (name: string) => !exp || exp.includes(name);
+  const isOpen = (name: string) => !exported || exported.includes(name);
   const rename = new Map<string, string>();
   const names = new Set<string>();
-  const panelIds = new Set(sub.panels.map((p) => p.id));
+  const panelIds = new Set(sub.panels.map((panel) => panel.id));
   if (wanted) {
     for (const [name, alias] of wanted) {
       const id = name.replace(/^\./, '');
-      // a shared setting: `import { theme } from "./kit.yu"`
+      // a shared setting: `import theme from "./kit.yu"`
       if (sub.sharedSettings?.includes(name) && !sub.nodes.has(name) && !sub.groups.has(name)) {
         if (alias !== name) {
-          fail(`a setting keeps its name: import { ${name} }`);
+          fail(`a setting keeps its name: import ${name} from …`);
         } else {
           names.add(name);
         }
@@ -94,9 +95,9 @@ export function narrow(sub: Diagram, wanted: [string, string][] | undefined, fai
         continue;
       }
       if (!exists) {
-        fail(`no "${name}" to import${exp?.length ? ` (exports: ${exp.join(', ')})` : ''}`);
+        fail(`no "${name}" to import${exported?.length ? ` (exports: ${exported.join(', ')})` : ''}`);
       } else if (!isOpen(name)) {
-        fail(`"${name}" is not exported (exports: ${exp!.join(', ') || 'none'})`);
+        fail(`"${name}" is not exported (exports: ${exported!.join(', ') || 'none'})`);
       } else {
         names.add(name);
         if (alias !== name) {
@@ -105,87 +106,93 @@ export function narrow(sub: Diagram, wanted: [string, string][] | undefined, fai
       }
     }
   } else {
-    for (const x of exp!) {
-      names.add(x);
+    for (const name of exported!) {
+      names.add(name);
     }
   }
 
-  const inPicked = (group: string | undefined): boolean => {
-    for (let g = group; g; g = sub.groups.get(g)?.parent) {
-      if (names.has(g)) {
+  const inPicked = (group: string | undefined) => {
+    for (let groupId = group; groupId; groupId = sub.groups.get(groupId)?.parent) {
+      if (names.has(groupId)) {
         return true;
       }
     }
     return false;
   };
   const out = emptyDiagram();
-  const id = (x: string) => rename.get(x)?.replace(/^\./, '') ?? x;
-  const cls = (c: string) => rename.get(`.${c}`)?.slice(1) ?? c;
+  const newId = (name: string) => rename.get(name)?.replace(/^\./, '') ?? name;
+  const newClass = (className: string) => rename.get(`.${className}`)?.slice(1) ?? className;
   const used = new Set<string>();
-  for (const g of sub.groups.values()) {
-    if (names.has(g.id) || inPicked(g.parent)) {
-      out.groups.set(id(g.id), {
-        ...g,
-        id: id(g.id),
-        parent: g.parent && out.groups.has(id(g.parent)) ? id(g.parent) : undefined,
-        classes: g.classes?.map(cls),
+  for (const group of sub.groups.values()) {
+    if (names.has(group.id) || inPicked(group.parent)) {
+      out.groups.set(newId(group.id), {
+        ...group,
+        id: newId(group.id),
+        parent: group.parent && out.groups.has(newId(group.parent)) ? newId(group.parent) : undefined,
+        classes: group.classes?.map(newClass),
       });
-      g.classes?.forEach((c) => used.add(c));
+      group.classes?.forEach((className) => used.add(className));
     }
   }
   const picked = (node: string) => names.has(node) || inPicked(sub.nodes.get(node)?.group);
-  for (const n of sub.nodes.values()) {
-    if (picked(n.id)) {
-      const group = n.group && out.groups.has(id(n.group)) ? id(n.group) : undefined;
-      out.nodes.set(id(n.id), { ...n, id: id(n.id), group, classes: n.classes.map(cls) });
-      n.classes.forEach((c) => used.add(c));
+  for (const node of sub.nodes.values()) {
+    if (picked(node.id)) {
+      const group = node.group && out.groups.has(newId(node.group)) ? newId(node.group) : undefined;
+      out.nodes.set(newId(node.id), { ...node, id: newId(node.id), group, classes: node.classes.map(newClass) });
+      node.classes.forEach((className) => used.add(className));
     }
   }
-  for (const e of sub.edges) {
-    if (picked(e.from) && picked(e.to)) {
+  for (const edge of sub.edges) {
+    if (picked(edge.from) && picked(edge.to)) {
       // a renamed end renames the key too, so layout lines address the new ids
-      const key = id(e.from) + '->' + id(e.to) + (e.key.match(/#\d+$/)?.[0] ?? '');
-      out.edges.push({ ...e, key, from: id(e.from), to: id(e.to), classes: e.classes?.map(cls) });
-      e.classes?.forEach((c) => used.add(c));
+      const key = newId(edge.from) + '->' + newId(edge.to) + (edge.key.match(/#\d+$/)?.[0] ?? '');
+      out.edges.push({
+        ...edge,
+        key,
+        from: newId(edge.from),
+        to: newId(edge.to),
+        classes: edge.classes?.map(newClass),
+      });
+      edge.classes?.forEach((className) => used.add(className));
     }
   }
-  for (const p of sub.panels) {
-    if (names.has(p.id)) {
-      out.panels.push({ ...p, id: id(p.id) });
+  for (const panel of sub.panels) {
+    if (names.has(panel.id)) {
+      out.panels.push({ ...panel, id: newId(panel.id) });
     }
   }
   // a picked component brings the classes its body names
-  for (const [k, def] of Object.entries(sub.defs ?? {})) {
-    if (names.has(k)) {
-      for (const l of def.body) {
-        for (const x of lex(l).tokens) {
-          if (x.kind === 'class') {
-            used.add(x.value);
+  for (const [name, def] of Object.entries(sub.defs ?? {})) {
+    if (names.has(name)) {
+      for (const line of def.body) {
+        for (const token of lex(line).tokens) {
+          if (token.kind === 'class') {
+            used.add(token.value);
           }
         }
       }
     }
   }
   // shared settings: all of them for a plain import, the named ones otherwise
-  out.sharedSettings = (sub.sharedSettings ?? []).filter((k) => !wanted || names.has(k));
-  for (const k of out.sharedSettings) {
-    out.settings[k] = sub.settings[k];
+  out.sharedSettings = (sub.sharedSettings ?? []).filter((setting) => !wanted || names.has(setting));
+  for (const setting of out.sharedSettings) {
+    out.settings[setting] = sub.settings[setting];
   }
-  for (const [c, props] of Object.entries(sub.classes)) {
-    if (names.has(`.${c}`) || used.has(c)) {
-      out.classes[cls(c)] = props;
+  for (const [className, props] of Object.entries(sub.classes)) {
+    if (names.has(`.${className}`) || used.has(className)) {
+      out.classes[newClass(className)] = props;
     }
   }
   out.vars = {};
-  for (const [k, v] of Object.entries(sub.vars ?? {})) {
-    if (names.has(`$${k}`)) {
-      out.vars[(rename.get(`$${k}`) ?? `$${k}`).slice(1)] = v;
+  for (const [name, value] of Object.entries(sub.vars ?? {})) {
+    if (names.has(`$${name}`)) {
+      out.vars[(rename.get(`$${name}`) ?? `$${name}`).slice(1)] = value;
     }
   }
   out.defs = {};
-  for (const [k, v] of Object.entries(sub.defs ?? {})) {
-    if (names.has(k)) {
-      out.defs[rename.get(k) ?? k] = v;
+  for (const [name, component] of Object.entries(sub.defs ?? {})) {
+    if (names.has(name)) {
+      out.defs[rename.get(name) ?? name] = component;
     }
   }
   out.themes = sub.themes;
@@ -194,84 +201,105 @@ export function narrow(sub: Diagram, wanted: [string, string][] | undefined, fai
 
 /** `a->b` for the first edge between two nodes, then `a->b#2`, `a->b#3`, … */
 export function edgeKey(edgeCount: Map<string, number>, from: string, to: string): string {
-  const base = `${from}->${to}`;
-  const n = (edgeCount.get(base) ?? 0) + 1;
-  edgeCount.set(base, n);
-  return n === 1 ? base : `${base}#${n}`;
+  const base = nthEdgeKey(from, to);
+  const count = (edgeCount.get(base) ?? 0) + 1;
+  edgeCount.set(base, count);
+  return nthEdgeKey(from, to, count);
 }
 
+/** the key of the nth edge from `from` to `to`: `a->b`, then `a->b#2` */
+export const nthEdgeKey = (from: string, to: string, nth = 1): string =>
+  nth > 1 ? `${from}->${to}#${nth}` : `${from}->${to}`;
+
+/** an edge key as a `layout { }` line names it: `a -> b`, or `a -> b edge 2` */
+export function layoutEdgeName(key: string): string {
+  const match = key.match(/^(.+?)->(.+?)(?:#(\d+))?$/);
+  if (!match) {
+    return key;
+  }
+  const nth = Number(match[3] ?? 1);
+  return `${match[1]} -> ${match[2]}${nth > 1 ? ` edge ${nth}` : ''}`;
+}
+
+/** where `from "path"` starts in an import line (`import a, b as c from "./x.yu"`), or -1 */
+export const importFromAt = (tokens: Tok[]): number =>
+  tokens.findIndex(
+    (token, index) =>
+      index > 1 && token.kind === 'ident' && token.value === 'from' && tokens[index + 1]?.kind === 'string',
+  );
+
 /**
- * Merge an imported diagram into `d`. Things `d` already has keep their
+ * Merge an imported diagram into `diagram`. Things `diagram` already has keep their
  * values; imported declarations carry no source refs, so editors write
  * overrides into the importing file instead of the imported one.
  */
-export function mergeDiagram(d: Diagram, sub: Diagram, edgeCount: Map<string, number>): void {
+export function mergeDiagram(diagram: Diagram, sub: Diagram, edgeCount: Map<string, number>): void {
   // settings belong to their file; only shared ones (`export theme: …`) come along
-  for (const k of sub.sharedSettings ?? []) {
-    if (!(k in d.settings) && k in sub.settings) {
-      d.settings[k] = sub.settings[k];
+  for (const setting of sub.sharedSettings ?? []) {
+    if (!(setting in diagram.settings) && setting in sub.settings) {
+      diagram.settings[setting] = sub.settings[setting];
     }
   }
-  for (const [c, props] of Object.entries(sub.classes)) {
-    d.classes[c] = { ...props, ...d.classes[c] };
+  for (const [className, props] of Object.entries(sub.classes)) {
+    diagram.classes[className] = { ...props, ...diagram.classes[className] };
   }
-  for (const g of sub.groups.values()) {
-    if (!d.groups.has(g.id)) {
-      d.groups.set(g.id, { ...g, props: { ...g.props }, ref: undefined, labelRef: undefined });
+  for (const group of sub.groups.values()) {
+    if (!diagram.groups.has(group.id)) {
+      diagram.groups.set(group.id, { ...group, props: { ...group.props }, ref: undefined, labelRef: undefined });
     }
   }
-  for (const n of sub.nodes.values()) {
-    const own = d.nodes.get(n.id);
+  for (const node of sub.nodes.values()) {
+    const own = diagram.nodes.get(node.id);
     if (!own) {
-      d.nodes.set(n.id, {
-        ...n,
-        props: { ...n.props },
-        classes: [...n.classes],
+      diagram.nodes.set(node.id, {
+        ...node,
+        props: { ...node.props },
+        classes: [...node.classes],
         ref: undefined,
         labelRef: undefined,
         bodyLines: undefined,
       });
       continue;
     }
-    if (own.implicit && !n.implicit) {
-      own.label = n.label;
+    if (own.implicit && !node.implicit) {
+      own.label = node.label;
       own.implicit = false;
     }
-    own.props = { ...n.props, ...own.props };
-    for (const c of n.classes) {
-      if (!own.classes.includes(c)) {
-        own.classes.push(c);
+    own.props = { ...node.props, ...own.props };
+    for (const className of node.classes) {
+      if (!own.classes.includes(className)) {
+        own.classes.push(className);
       }
     }
-    own.group ??= n.group;
-    if (!own.body && n.body) {
-      own.body = n.body;
+    own.group ??= node.group;
+    if (!own.body && node.body) {
+      own.body = node.body;
     }
   }
-  for (const e of sub.edges) {
-    d.edges.push({ ...e, key: edgeKey(edgeCount, e.from, e.to), ref: undefined, labelRef: undefined });
+  for (const edge of sub.edges) {
+    diagram.edges.push({ ...edge, key: edgeKey(edgeCount, edge.from, edge.to), ref: undefined, labelRef: undefined });
   }
-  for (const p of sub.panels) {
-    d.panels.push({ ...p, lines: undefined, ref: undefined, labelRef: undefined });
+  for (const panel of sub.panels) {
+    diagram.panels.push({ ...panel, lines: undefined, ref: undefined, labelRef: undefined });
   }
-  for (const [k, v] of Object.entries(sub.data ?? {})) {
-    if (!(k in (d.data ??= {}))) {
-      d.data[k] = v;
+  for (const [key, value] of Object.entries(sub.data ?? {})) {
+    if (!(key in (diagram.data ??= {}))) {
+      diagram.data[key] = value;
     }
   }
   if (sub.layout.ranks?.length) {
-    (d.layout.ranks ??= []).push(...sub.layout.ranks);
+    (diagram.layout.ranks ??= []).push(...sub.layout.ranks);
   }
   if (sub.layout.aligns?.length) {
-    (d.layout.aligns ??= []).push(...sub.layout.aligns);
+    (diagram.layout.aligns ??= []).push(...sub.layout.aligns);
   }
-  for (const [k, v] of Object.entries(sub.vars ?? {})) {
-    (d.vars ??= {})[k] ??= v;
+  for (const [name, value] of Object.entries(sub.vars ?? {})) {
+    (diagram.vars ??= {})[name] ??= value;
   }
-  for (const [k, v] of Object.entries(sub.defs ?? {})) {
-    (d.defs ??= {})[k] ??= v;
+  for (const [name, component] of Object.entries(sub.defs ?? {})) {
+    (diagram.defs ??= {})[name] ??= component;
   }
-  for (const [k, v] of Object.entries(sub.themes ?? {})) {
-    (d.themes ??= table({}))[k] ??= v;
+  for (const [name, theme] of Object.entries(sub.themes ?? {})) {
+    (diagram.themes ??= table({}))[name] ??= theme;
   }
 }

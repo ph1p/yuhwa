@@ -1,5 +1,5 @@
 /**
- * Mermaid `treeView-beta` → a yuhwa `treeview` panel.
+ * Mermaid `treeView-beta` → a yuhwa `files` panel.
  *
  * Indentation or `├──` / `└──` / `│` prefixes (light or heavy) give the depth.
  * A trailing `/` keeps its folder meaning, `"quoted names"` lose their quotes,
@@ -9,6 +9,7 @@
  */
 import { common, panel, panelId, type Converter } from '../util.ts';
 import { indentTree } from '../../../plugins/shared.ts';
+import { entryName } from '../../../plugins/files/parse.ts';
 
 /** box-drawing branch prefixes: their width counts as indentation */
 const PREFIX_RE = /^[│┃├└┣┗─━\s]*/;
@@ -20,30 +21,30 @@ export const treeView: Converter = (lines, ctx) => {
   const body: string[] = [];
   // columns of the open ancestors of the current line
   const ancestors = indentTree();
-  for (const l of lines) {
-    if (common(l, ctx)) {
+  for (const statement of lines) {
+    if (common(statement, ctx)) {
       continue;
     }
-    const prefix = l.text.match(PREFIX_RE)![0];
-    const col = l.indent + prefix.length;
-    let rest = l.text.slice(prefix.length);
+    const prefix = statement.text.match(PREFIX_RE)![0];
+    const column = statement.indent + prefix.length;
+    let rest = statement.text.slice(prefix.length);
     if (!rest) {
       continue;
     }
-    const depth = ancestors.enter(col);
+    const depth = ancestors.enter(column);
 
     const props: string[] = [];
     let note = '';
-    const nm = rest.match(NOTE_RE);
-    if (nm) {
-      note = nm[1].trim();
-      rest = rest.slice(0, nm.index);
+    const noteMatch = rest.match(NOTE_RE);
+    if (noteMatch) {
+      note = noteMatch[1].trim();
+      rest = rest.slice(0, noteMatch.index);
     }
-    rest = rest.replace(CLASS_RE, (_, cls: string) => {
-      if (cls === 'highlight') {
+    rest = rest.replace(CLASS_RE, (_, className: string) => {
+      if (className === 'highlight') {
         props.push('highlight');
       } else {
-        ctx.warnOnce(`class:${cls}`, l.line, `treeView class :::${cls} is skipped`);
+        ctx.warnOnce(`class:${className}`, statement.line, `treeView class :::${className} is skipped`);
       }
       return '';
     });
@@ -52,7 +53,11 @@ export const treeView: Converter = (lines, ctx) => {
       if (name === 'folder' || name === 'file') {
         props.push(name);
       } else if (name !== 'none') {
-        ctx.warnOnce(`icon:${name}`, l.line, `treeView icon ${name} is skipped; yuhwa picks icons from the file name`);
+        ctx.warnOnce(
+          `icon:${name}`,
+          statement.line,
+          `treeView icon ${name} is skipped; yuhwa picks icons from the file name`,
+        );
       }
       return '';
     });
@@ -64,14 +69,14 @@ export const treeView: Converter = (lines, ctx) => {
     if (!name) {
       continue;
     }
-    let line = '  '.repeat(depth) + name;
+    let line = '  '.repeat(depth) + entryName(name);
+    if (note) {
+      line += `: ${note}`;
+    }
     if (props.length) {
       line += ` [${props.join(', ')}]`;
     }
-    if (note) {
-      line += `  # ${note}`;
-    }
     body.push(line);
   }
-  return panel('treeview', panelId(ctx.title, 'tree'), ctx.title, [], body);
+  return panel('files', panelId(ctx.title, 'repo'), ctx.title, [], body);
 };

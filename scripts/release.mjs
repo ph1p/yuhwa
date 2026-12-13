@@ -7,6 +7,9 @@
 // publishing (OIDC), which needs no token. The editor extension goes out only when VSCE_PAT is set, so npm releases
 // keep working before the Marketplace account exists.
 //
+// A prerelease (1.15.0-beta.1, from the beta or alpha branch) goes to npm under its dist-tag (`beta`, `alpha`), so
+// `latest` stays on the last stable version. The Marketplace refuses semver prereleases, so it is skipped.
+//
 // `publish` can run again after a failure: a version already on npm is skipped, and the Marketplace upload is
 // retried, so a flaky vsce never leaves npm and the extension on different versions.
 import { execFileSync } from 'node:child_process';
@@ -49,7 +52,11 @@ function publish() {
   if (onNpm(name, version)) {
     console.warn(`${name}@${version} is already on npm: skipping npm publish`);
   } else {
-    run('npm', ['publish', tgz, '--access', 'public']);
+    run('npm', ['publish', tgz, '--access', 'public', '--tag', distTag(version)]);
+  }
+  if (distTag(version) !== 'latest') {
+    console.warn(`${version} is a prerelease: skipping the VS Code Marketplace (the .vsix is on the GitHub release)`);
+    return;
   }
   if (!process.env.VSCE_PAT) {
     console.warn('VSCE_PAT not set: skipping the VS Code Marketplace');
@@ -72,6 +79,11 @@ function publish() {
       execFileSync('sleep', [String(attempt * 10)]);
     }
   }
+}
+
+/** the npm dist-tag for a version: `latest`, or the prerelease id (`1.15.0-beta.1` → `beta`) */
+function distTag(version) {
+  return /^\d+\.\d+\.\d+-([a-z]+)/i.exec(version)?.[1] ?? 'latest';
 }
 
 /** whether `name@version` is already published */

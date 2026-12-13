@@ -16,18 +16,22 @@ export const DOMAIN_INFO: Record<DomainKey, { name: string; text: string; tone: 
   confused: { name: 'Confusion', text: 'Disorder', tone: 'slate' },
 };
 
-/** every word a domain line may start with */
-export const DOMAIN_ALIASES: Record<string, DomainKey> = {
+/** the word each domain line starts with */
+export const DOMAIN_WORDS: Record<string, DomainKey> = {
   complex: 'complex',
   complicated: 'complicated',
   clear: 'clear',
+  chaotic: 'chaotic',
+  confusion: 'confused',
+};
+
+/** other names for a domain: not accepted, the warning names the word to write */
+const DOMAIN_HINTS: Record<string, string> = {
   obvious: 'clear',
   simple: 'clear',
-  chaotic: 'chaotic',
   chaos: 'chaotic',
-  confused: 'confused',
-  confusion: 'confused',
-  disorder: 'confused',
+  confused: 'confusion',
+  disorder: 'confusion',
 };
 
 export interface CItem {
@@ -68,12 +72,12 @@ export interface Cynefin {
 }
 
 export const DOMAIN_RE: RegExp = new RegExp(
-  `^(${Object.keys(DOMAIN_ALIASES).join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
+  `^(${[...Object.keys(DOMAIN_WORDS), ...Object.keys(DOMAIN_HINTS)].join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
   'i',
 );
-export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-\.->|-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
+export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
 
-export function parseCynefin(body: string[], props: Props, warn: (i: number, msg: string) => void): Cynefin {
+export function parseCynefin(body: string[], props: Props, warn: (line: number, message: string) => void): Cynefin {
   const domains = Object.fromEntries(DOMAINS.map((key) => [key, { key, items: [] }])) as unknown as Record<
     DomainKey,
     CDomain
@@ -82,86 +86,100 @@ export function parseCynefin(body: string[], props: Props, warn: (i: number, msg
   const raw: { from: string; to: string; label?: string; tone?: string; dashed: boolean; line: number }[] = [];
   const seen = new Set<string>([...DOMAINS, 'size']);
   let current: DomainKey | undefined;
-  body.forEach((line0, i) => {
-    const line = line0.trim();
+  /** under a domain line with another tool's word: its items are dropped with it */
+  let lost = false;
+  body.forEach((rawLine, lineIndex) => {
+    const line = rawLine.trim();
     if (!line || line.startsWith('%%')) {
       return;
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
     // a bullet or a quoted line is always an item, even when it reads like a domain or an arrow
     const bullet = isItemLine(core);
-    const d = bullet ? null : core.match(DOMAIN_RE);
-    if (d) {
-      const key = DOMAIN_ALIASES[d[1].toLowerCase()];
-      const dom = domains[key];
-      dom.line = i;
-      const tone = tail.color ?? (d[2] ? colorOf(d[2]) : undefined);
-      if (tone) {
-        dom.tone = tone;
+    const domainMatch = bullet ? null : core.match(DOMAIN_RE);
+    if (domainMatch) {
+      const word = domainMatch[1].toLowerCase();
+      const key = DOMAIN_WORDS[word];
+      if (!key) {
+        warn(lineIndex, `cynefin: unknown domain "${domainMatch[1]}": write ${DOMAIN_HINTS[word]}`);
+        current = undefined;
+        lost = true;
+        return;
       }
-      if (d[3]?.trim()) {
-        dom.text = unquote(d[3].trim());
+      const domain = domains[key];
+      domain.line = lineIndex;
+      const tone = tail.color ?? (domainMatch[2] ? colorOf(domainMatch[2]) : undefined);
+      if (tone) {
+        domain.tone = tone;
+      }
+      if (domainMatch[3]?.trim()) {
+        domain.text = unquote(domainMatch[3].trim());
       }
       current = key;
+      lost = false;
       return;
     }
-    const a = bullet ? null : core.match(ARROW_RE);
-    if (a) {
-      const label = a[4]?.trim();
+    const arrowMatch = bullet ? null : core.match(ARROW_RE);
+    if (arrowMatch) {
+      const label = arrowMatch[4]?.trim();
       raw.push({
-        from: unquote(a[1].trim()),
-        to: unquote(a[3].trim()),
+        from: unquote(arrowMatch[1].trim()),
+        to: unquote(arrowMatch[3].trim()),
         label: label ? unquote(label) : undefined,
         tone: tail.color,
-        dashed: a[2] === '-.->',
-        line: i,
+        dashed: arrowMatch[2] === '-->',
+        line: lineIndex,
       });
       return;
     }
     if (/^(title|acc(Title|Descr))\b/i.test(core)) {
-      return warn(i, 'cynefin: write the title in the panel header');
+      return warn(lineIndex, 'cynefin: write the title in the panel header');
     }
     const name = itemName(core);
-    if (!name) {
+    if (!name || lost) {
       return;
     }
     if (!current) {
       return warn(
-        i,
+        lineIndex,
         `cynefin: "${name}" comes before any domain line (complex, complicated, clear, chaotic, confusion)`,
       );
     }
     const id = partId(name, seen, `i${items.length + 1}`, /^i\d+$/);
-    const item: CItem = { id, name, domain: current, tone: tail.color, line: i };
+    const item: CItem = { id, name, domain: current, tone: tail.color, line: lineIndex };
     items.push(item);
     domains[current].items.push(item);
   });
-  const resolve = (s: string): End | undefined => {
-    const low = s.toLowerCase();
-    const key = DOMAIN_ALIASES[low];
+  const resolve = (name: string): End | undefined => {
+    const low = name.toLowerCase();
+    const key = DOMAIN_WORDS[low];
     if (key) {
       return { kind: 'domain', key };
     }
-    const it = items.find((x) => x.id === low) ?? items.find((x) => x.name.toLowerCase() === low);
-    return it && { kind: 'item', id: it.id };
+    const item = items.find((other) => other.id === low) ?? items.find((other) => other.name.toLowerCase() === low);
+    return item && { kind: 'item', id: item.id };
   };
-  const same = (a: End, b: End) =>
-    a.kind === 'domain' ? b.kind === 'domain' && a.key === b.key : b.kind === 'item' && a.id === b.id;
+  const same = (left: End, right: End) =>
+    left.kind === 'domain'
+      ? right.kind === 'domain' && left.key === right.key
+      : right.kind === 'item' && left.id === right.id;
   const arrows: CArrow[] = [];
-  for (const r of raw) {
-    const from = resolve(r.from);
-    const to = resolve(r.to);
+  for (const pending of raw) {
+    const from = resolve(pending.from);
+    const to = resolve(pending.to);
     if (!from || !to) {
-      warn(r.line, `cynefin: no domain or item named "${from ? r.to : r.from}"`);
+      const end = from ? pending.to : pending.from;
+      const hint = DOMAIN_HINTS[end.toLowerCase()];
+      warn(pending.line, `cynefin: no domain or item named "${end}"${hint ? `: write ${hint}` : ''}`);
       continue;
     }
     if (same(from, to)) {
-      warn(r.line, 'cynefin: an arrow needs two different ends');
+      warn(pending.line, 'cynefin: an arrow needs two different ends');
       continue;
     }
-    arrows.push({ from, to, label: r.label, tone: r.tone, dashed: r.dashed, line: r.line });
+    arrows.push({ from, to, label: pending.label, tone: pending.tone, dashed: pending.dashed, line: pending.line });
   }
-  const off = (v: string | undefined) => v !== undefined && /^(hide|false|off|no|none)$/i.test(v);
+  const off = (value: string | undefined) => value !== undefined && /^(hide|false|off|no|none)$/i.test(value);
   return {
     domains,
     items,

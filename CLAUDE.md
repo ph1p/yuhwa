@@ -75,8 +75,8 @@ message and severity. Errors fail `yuhwa check`, warnings do not.
 - `core/settings.ts` holds `KNOWN_SETTINGS`, `SETTING_VALUES` and `STATEMENT_KEYWORDS`.
 - These constants are the single source of truth. The linter, the LSP completion and hover, and `core/guide.ts` (the AI reference served by `yuhwa guide` and written to `llms.txt`) all read them. Add a prop or setting there rather than hard-coding it elsewhere.
 - `core/theme.ts` holds:
-  - the `Theme` interface and the colour ramps (`RAMPS`, `TONES`);
-  - `resolveColor`, which takes a palette name plus a shade level, or any CSS colour;
+  - the `Theme` interface and the color ramps (`RAMPS`, `TONES`);
+  - `resolveColor`, which takes a palette name plus a shade level, or any CSS color;
   - `createTheme`, which builds a theme from the flat keys in `THEME_KEYS`.
 - `getTheme(name, diagram.themes)` resolves custom themes first. Always pass `diagram.themes` when resolving a theme name.
 
@@ -86,9 +86,11 @@ message and severity. Errors fail `yuhwa check`, warnings do not.
 
 - themes and card body rows;
 - node frames and decorations;
-- panels (sequence, timeline, chart, git, gantt, kanban, mindmap, quadrant, treeview, …);
+- panels (sequence, timeline, chart, git, gantt, kanban, mindmap, quadrant, files, …);
 - statements, shapes, markers and transforms;
 - after-layout and post-render hooks.
+
+A panel kind describes itself (`title`, `description`, `guide`, `example`, `options`, `help`): the guide, LSP hover and completion, and the editor's Insert menu read these, and `verifyPanel` (run for every kind in `test/panel-forms.test.ts`) checks them. The CLI, the LSP and the docs integrations load third-party plugins from the nearest `yuhwa.config.{ts,mts,js,mjs,json}` or `package.json#yuhwa.plugins` (`integrations/plugins.ts`), plus `--plugin`; `guide()` is built from the live registry. The same config may set `kit`, `settings`, `vars`, `classes` and `themes` (`SharedOptions`); `sharedFor(opts, file)` in `integrations/node.ts` merges them with the nearest kit under every entry point's options.
 
 The built-in plugins live in `plugins/`. `setup.ts` registers them and is imported for its side effect by every entry point. `use()` also extends the lint tables, so a plugin's props are known to the linter and the LSP.
 
@@ -123,7 +125,7 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 
 ## Commits and releases
 
-semantic-release releases from `main` using conventional commits. Both packages share one version:
+semantic-release releases from `main` using conventional commits. Pushes to `beta` or `alpha` release prereleases (`1.15.0-beta.1`) to npm under that dist-tag, with a GitHub prerelease. The VS Code Marketplace takes no semver prereleases, so the extension ships only as the release's `.vsix`. Both packages share one version:
 
 - `yuhwa` (library, CLI and language server) goes to npm.
 - the VS Code extension (`packages/vscode`) goes to the VS Code Marketplace.

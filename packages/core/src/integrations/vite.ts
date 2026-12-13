@@ -7,19 +7,23 @@
  *
  *   import svg, { source, darkSvg } from './arch.yu';
  *
- * Errors fail the build; imported .yu files are watched. A diagram that sets
- * `theme:` itself gets the same SVG as `darkSvg`.
+ * It takes the options of the docs integrations: theme, kit (the nearest
+ * `yuhwa.kit.yu` by default), root, strict ... Errors fail the build unless
+ * `strict: false`; imported .yu files and the kit are watched. `darkSvg` draws the
+ * theme's dark side (no theme: midnight); a theme without a dark
+ * side gives the same SVG twice.
  */
 import { readFileSync } from 'node:fs';
-import { diskResolve } from './node.ts';
-import { isYuhwaPath, render } from '../index.ts';
-import { errorMessage, type YuhwaDocsOptions } from './figure.ts';
+import { diagramReader, outsideNote, sharedFor } from './node.ts';
+import { projectConfigFor, usePluginsNear } from './plugins.ts';
+import { isYuhwaPath, renderSides } from '../index.ts';
+import { errorMessage, errorsOf, renderOptions, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
 interface PluginContext {
   addWatchFile: (id: string) => void;
-  error: (msg: string) => never;
+  error: (message: string) => never;
 }
 
 export interface VitePlugin {
@@ -28,7 +32,13 @@ export interface VitePlugin {
   load: (this: PluginContext, id: string) => string | null;
 }
 
-export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTheme' | 'measure'> = {}): VitePlugin {
+/**
+ * Takes the options every integration takes. Those that shape a page figure
+ * (`output`, `darkMode`, `zoom`, `inlineScript`, `png`, `languages`) do not
+ * apply to an SVG string and are ignored.
+ */
+export default function yuhwaVite(opts: YuhwaDocsOptions = {}): VitePlugin {
+  const strict = opts.strict ?? true;
   return {
     name: 'yuhwa',
     enforce: 'pre',
@@ -38,37 +48,36 @@ export default function yuhwaVite(opts: Pick<YuhwaDocsOptions, 'theme' | 'darkTh
         return null;
       }
       const source = readFileSync(path, 'utf8');
-      // light and dark renders share one read per import
-      const cache = new Map<string, string | undefined>();
-      const resolve = (p: string) => {
-        if (!cache.has(p)) {
-          cache.set(p, diskResolve(p));
-          if (cache.get(p) !== undefined) {
-            this.addWatchFile(p);
-          }
+      const { resolve, files, outside, root } = diagramReader(opts);
+      usePluginsNear(path);
+      const options = { ...renderOptions(sharedFor(opts, path), path), resolve };
+      // like the docs integrations: a theme without a dark side looks the same in both schemes
+      const { light, dark: darkResult } = renderSides(source, { ...options, darkTheme: opts.darkTheme });
+      // imports and the kit, found or not: creating or editing one renders again
+      const config = projectConfigFor(path)?.file;
+      for (const file of config ? [...files, config] : files) {
+        this.addWatchFile(file);
+      }
+      const report = (result: typeof light | undefined, file: string) => {
+        const errors = errorsOf(result);
+        if (!errors.length) {
+          return;
         }
-        return cache.get(p);
+        const message = errorMessage(errors, { file }) + outsideNote(outside, root);
+        if (strict) {
+          this.error(message);
+        } else {
+          console.warn(message);
+        }
       };
-      const r = render(source, { theme: opts.theme, measure: opts.measure, file: path, resolve });
-      const errors = r.diagnostics.filter((d) => d.severity === 'error');
-      if (errors.length) {
-        this.error(errorMessage(errors, { file: path }));
-      }
-      // like the docs integrations: a diagram with its own theme looks the same in both schemes
-      let dark = r.svg;
-      if (opts.darkTheme !== false && !('theme' in r.diagram.settings)) {
-        const d = render(source, { theme: opts.darkTheme ?? 'midnight', measure: opts.measure, file: path, resolve });
-        const darkErrors = d.diagnostics.filter((x) => x.severity === 'error');
-        if (darkErrors.length) {
-          this.error(errorMessage(darkErrors, { file: `${path} (dark)` }));
-        }
-        dark = d.svg;
-      }
+      report(light, path);
+      report(darkResult, `${path} (dark)`);
+      const dark = darkResult?.svg ?? light.svg;
       return [
-        `export default ${JSON.stringify(r.svg)};`,
+        `export default ${JSON.stringify(light.svg)};`,
         `export const darkSvg = ${JSON.stringify(dark)};`,
         `export const source = ${JSON.stringify(source)};`,
-        `export const title = ${JSON.stringify(r.diagram.settings.title ?? '')};`,
+        `export const title = ${JSON.stringify(light.diagram.settings.title ?? '')};`,
       ].join('\n');
     },
   };

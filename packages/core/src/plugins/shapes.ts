@@ -47,19 +47,19 @@ const kinds: ShapeKind[] = [
     },
     path: (b) => rectPath(b.x, b.y, b.w, b.h, b.h / 2),
     port: (b, side, t) =>
-      portOn(b, side, t, 0.55, (horiz, _rel, u) => {
+      portOn(b, side, t, 0.55, (horiz, _rel, along) => {
         if (horiz) {
           return b.h / 2;
         }
-        const r = b.h / 2;
-        return b.w / 2 - r + Math.sqrt(Math.max(0, r * r - u * u));
+        const capR = b.h / 2;
+        return b.w / 2 - capR + Math.sqrt(Math.max(0, capR * capR - along * along));
       }),
   },
   {
     name: 'circle',
     size: (cw, ch) => {
-      const d = Math.max(Math.hypot(cw, ch) + 16, 64);
-      return { w: d, h: d };
+      const diameter = Math.max(Math.hypot(cw, ch) + 16, 64);
+      return { w: diameter, h: diameter };
     },
     path: ellipsePath,
     port: ellipsePort,
@@ -83,13 +83,13 @@ const kinds: ShapeKind[] = [
   {
     name: 'hexagon',
     size: (cw, ch) => {
-      const { w, h: h0 } = pad(cw, ch);
-      const h = Math.max(h0, 48);
+      const { w, h: paddedH } = pad(cw, ch);
+      const h = Math.max(paddedH, 48);
       return { w: w + h * 0.4, h };
     },
     path: ({ x, y, w, h }) => {
-      const i = Math.min(h * 0.3, w / 4);
-      return `M${f(x + i)},${f(y)}L${f(x + w - i)},${f(y)}L${f(x + w)},${f(y + h / 2)}L${f(x + w - i)},${f(y + h)}L${f(x + i)},${f(y + h)}L${f(x)},${f(y + h / 2)}Z`;
+      const inset = Math.min(h * 0.3, w / 4);
+      return `M${f(x + inset)},${f(y)}L${f(x + w - inset)},${f(y)}L${f(x + w)},${f(y + h / 2)}L${f(x + w - inset)},${f(y + h)}L${f(x + inset)},${f(y + h)}L${f(x)},${f(y + h / 2)}Z`;
     },
     port: (b, side, t) =>
       portOn(b, side, t, 0.55, (horiz, rel) =>
@@ -134,8 +134,8 @@ const kinds: ShapeKind[] = [
       return { w: w + 24, h: Math.max(h, 48) };
     },
     path: ({ x, y, w, h }) => {
-      const s = Math.min(16, w / 5);
-      return `M${f(x + s)},${f(y)}L${f(x + w)},${f(y)}L${f(x + w - s)},${f(y + h)}L${f(x)},${f(y + h)}Z`;
+      const slant = Math.min(16, w / 5);
+      return `M${f(x + slant)},${f(y)}L${f(x + w)},${f(y)}L${f(x + w - slant)},${f(y + h)}L${f(x)},${f(y + h)}Z`;
     },
   },
   {
@@ -148,12 +148,12 @@ const kinds: ShapeKind[] = [
     },
     path: (b, radius) => {
       const { x, y, w, h } = b;
-      const r = round(b, radius);
-      const wv = Math.min(8, h / 6);
+      const corner = round(b, radius);
+      const wave = Math.min(8, h / 6);
       return (
-        `M${f(x + r)},${f(y)}L${f(x + w - r)},${f(y)}Q${f(x + w)},${f(y)} ${f(x + w)},${f(y + r)}` +
-        `L${f(x + w)},${f(y + h - wv)}C${f(x + w * 0.75)},${f(y + h - wv * 3)} ${f(x + w * 0.25)},${f(y + h + wv)} ${f(x)},${f(y + h - wv)}` +
-        `L${f(x)},${f(y + r)}Q${f(x)},${f(y)} ${f(x + r)},${f(y)}Z`
+        `M${f(x + corner)},${f(y)}L${f(x + w - corner)},${f(y)}Q${f(x + w)},${f(y)} ${f(x + w)},${f(y + corner)}` +
+        `L${f(x + w)},${f(y + h - wave)}C${f(x + w * 0.75)},${f(y + h - wave * 3)} ${f(x + w * 0.25)},${f(y + h + wave)} ${f(x)},${f(y + h - wave)}` +
+        `L${f(x)},${f(y + corner)}Q${f(x)},${f(y)} ${f(x + corner)},${f(y)}Z`
       );
     },
   },
@@ -166,12 +166,12 @@ const kinds: ShapeKind[] = [
       return { w: Math.max(w + 8, 96), h: Math.max(h, 48) };
     },
     path: ({ x, y, w, h }) => {
-      const c = Math.min(14, w / 5, h / 3);
-      return `M${f(x)},${f(y)}L${f(x + w - c)},${f(y)}L${f(x + w)},${f(y + c)}L${f(x + w)},${f(y + h)}L${f(x)},${f(y + h)}Z`;
+      const fold = Math.min(14, w / 5, h / 3);
+      return `M${f(x)},${f(y)}L${f(x + w - fold)},${f(y)}L${f(x + w)},${f(y + fold)}L${f(x + w)},${f(y + h)}L${f(x)},${f(y + h)}Z`;
     },
     detail: ({ x, y, w, h }) => {
-      const c = Math.min(14, w / 5, h / 3);
-      return `M${f(x + w - c)},${f(y)}L${f(x + w - c)},${f(y + c)}L${f(x + w)},${f(y + c)}`;
+      const fold = Math.min(14, w / 5, h / 3);
+      return `M${f(x + w - fold)},${f(y)}L${f(x + w - fold)},${f(y + fold)}L${f(x + w)},${f(y + fold)}`;
     },
   },
   {
@@ -183,12 +183,12 @@ const kinds: ShapeKind[] = [
       return { w: Math.max(w, 96), h: Math.max(h, 48) + HEAD };
     },
     path: (b, radius) => {
-      const r = HEAD / 2 - 1;
+      const headR = HEAD / 2 - 1;
       const cx = b.x + b.w / 2;
       const body = { x: b.x, y: b.y + HEAD, w: b.w, h: b.h - HEAD };
       return (
         rectPath(body.x, body.y, body.w, body.h, Math.max(round(body, radius), 10)) +
-        `M${f(cx - r)},${f(b.y + r)}a${f(r)},${f(r)} 0 1,0 ${f(r * 2)},0a${f(r)},${f(r)} 0 1,0 ${f(-r * 2)},0Z`
+        `M${f(cx - headR)},${f(b.y + headR)}a${f(headR)},${f(headR)} 0 1,0 ${f(headR * 2)},0a${f(headR)},${f(headR)} 0 1,0 ${f(-headR * 2)},0Z`
       );
     },
     // edges from above meet the head; the others meet the body
@@ -205,11 +205,11 @@ const kinds: ShapeKind[] = [
     size: (cw, ch) => ({ w: Math.max(cw + 16, 56), h: ch + FIGURE + 12 }),
     path: ({ x, y, w }) => {
       const cx = x + w / 2;
-      const r = 8;
-      const neck = y + 2 * r + 2;
+      const headR = 8;
+      const neck = y + 2 * headR + 2;
       const hip = neck + 22;
       return (
-        `M${f(cx - r)},${f(y + r + 1)}a${f(r)},${f(r)} 0 1,0 ${f(r * 2)},0a${f(r)},${f(r)} 0 1,0 ${f(-r * 2)},0Z` +
+        `M${f(cx - headR)},${f(y + headR + 1)}a${f(headR)},${f(headR)} 0 1,0 ${f(headR * 2)},0a${f(headR)},${f(headR)} 0 1,0 ${f(-headR * 2)},0Z` +
         `M${f(cx)},${f(neck)}L${f(cx)},${f(hip)}` +
         `M${f(cx - 15)},${f(neck + 8)}L${f(cx + 15)},${f(neck + 8)}` +
         `M${f(cx)},${f(hip)}L${f(cx - 12)},${f(hip + 18)}M${f(cx)},${f(hip)}L${f(cx + 12)},${f(hip + 18)}`
@@ -217,12 +217,16 @@ const kinds: ShapeKind[] = [
     },
   },
   {
-    name: 'text',
-    aliases: ['label', 'plain', 'none'],
+    name: 'plain',
+    aliases: ['label', 'none', 'text'],
     textCorners: 'none',
     size: (cw, ch) => ({ w: cw + 12, h: ch + 8 }),
     path: (b, radius) => rectPath(b.x, b.y, b.w, b.h, round(b, radius)),
   },
 ];
 
-export const shapes: YuhwaPlugin = { name: 'shapes', shapes: kinds };
+export const shapes: YuhwaPlugin = {
+  name: 'shapes',
+  description: 'Adds the node shapes, such as box, pill, circle, cylinder and person.',
+  shapes: kinds,
+};

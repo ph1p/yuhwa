@@ -51,8 +51,8 @@ export default function satteriYuhwa(opts: YuhwaDocsOptions = {}): (ctx: Factory
           return;
         }
         const figure = renderBlock(node.value, node.meta, opts, { file: path, line: node.position?.start.line });
-        for (const f of figure.files) {
-          files.add(f);
+        for (const diagramFile of figure.files) {
+          files.add(diagramFile);
         }
         rendered = true;
         // raw HTML keeps an inline SVG intact; braces in it are not MDX expressions
@@ -62,7 +62,7 @@ export default function satteriYuhwa(opts: YuhwaDocsOptions = {}): (ctx: Factory
         if (path) {
           trackPage(path, files);
         }
-        if (rendered && opts.zoom === 'inline') {
+        if (rendered && opts.inlineScript) {
           ctx.appendChild(root, mdastElement('yuhwaZoom', zoomTag()));
         }
       },

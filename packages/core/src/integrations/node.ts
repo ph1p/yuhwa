@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { isYuhwaPath, nearestKit } from '../core/path.ts';
+import type { SharedOptions } from '../core/state.ts';
+import { changedAt, projectConfigFor, usePluginsNear, withShared } from './plugins.ts';
 import {
   blockMessage,
   errorFigure,
@@ -37,8 +39,8 @@ const real = (path: string): string => {
 };
 
 const inside = (root: string, path: string) => {
-  const rel = relative(real(root), real(path));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  const relativePath = relative(real(root), real(path));
+  return relativePath === '' || (!relativePath.startsWith('..') && !isAbsolute(relativePath));
 };
 
 // markdown file -> the diagram files its blocks read, for dev servers without
@@ -55,15 +57,15 @@ export function trackPage(page: string, files: Iterable<string>): void {
     return;
   }
   pageFiles.set(resolvePath(page), set);
-  const added = [...set].filter((f) => !watched.has(f));
+  const added = [...set].filter((file) => !watched.has(file));
   if (!added.length) {
     return;
   }
-  for (const f of added) {
-    watched.add(f);
+  for (const file of added) {
+    watched.add(file);
   }
-  for (const t of trackers) {
-    t(added);
+  for (const tracker of trackers) {
+    tracker(added);
   }
 }
 
@@ -72,8 +74,8 @@ export function pagesUsing(file: string): string[] {
   if (!isYuhwaPath(file)) {
     return [];
   }
-  const abs = resolvePath(file);
-  return [...pageFiles].filter(([, files]) => files.has(abs)).map(([page]) => page);
+  const absolute = resolvePath(file);
+  return [...pageFiles].filter(([, files]) => files.has(absolute)).map(([page]) => page);
 }
 
 /** calls `fn` with every diagram file tracked so far, then with each newly tracked one, so a watcher can add them; returns the unsubscribe */
@@ -83,6 +85,52 @@ export function onTrack(fn: (files: string[]) => void): () => void {
     fn([...watched]);
   }
   return () => trackers.delete(fn);
+}
+
+/**
+ * Reads the diagrams one render asks for: from disk, or through
+ * `opts.resolve`. `files` collects every diagram file asked for, found or
+ * not, so hosts can watch them. With `root` set, a path outside it reads as
+ * missing and lands in `outside`.
+ */
+export function diagramReader(opts: Pick<YuhwaDocsOptions, 'resolve' | 'root'>): {
+  resolve: (target: string) => string | undefined;
+  files: Set<string>;
+  outside: string[];
+  root: string | undefined;
+} {
+  const disk = opts.resolve ?? diskResolve;
+  const files = new Set<string>();
+  // a file imported twice in one render is read once
+  const reads = new Map<string, string | undefined>();
+  const read = (target: string) => {
+    if (isYuhwaPath(target)) {
+      files.add(resolvePath(target));
+    }
+    if (!reads.has(target)) {
+      reads.set(target, disk(target));
+    }
+    return reads.get(target);
+  };
+  const root = opts.root === undefined ? undefined : resolvePath(opts.root);
+  const outside: string[] = [];
+  const limited = root
+    ? (target: string) => {
+        if (inside(root, resolvePath(target))) {
+          return read(target);
+        }
+        outside.push(target);
+        return undefined;
+      }
+    : read;
+  // kit reads are kept per `disk`, so every render shares them
+  const resolve = Object.assign(limited, { base: disk });
+  return { resolve, files, outside, root };
+}
+
+/** The note an error gets when imports were refused for leaving `root`. */
+export function outsideNote(outside: string[], root: string | undefined): string {
+  return outside.length ? `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}` : '';
 }
 
 /**
@@ -99,26 +147,7 @@ export function renderBlock(
   opts: YuhwaDocsOptions,
   at: BlockInfo,
 ): Figure & { files: string[] } {
-  const disk = opts.resolve ?? diskResolve;
-  // every diagram file the block asks for, found or not, so hosts can watch them
-  const files = new Set<string>();
-  const read = (p: string) => {
-    if (isYuhwaPath(p)) {
-      files.add(resolvePath(p));
-    }
-    return disk(p);
-  };
-  const root = opts.root === undefined ? undefined : resolvePath(opts.root);
-  const outside: string[] = [];
-  const resolve = root
-    ? (p: string) => {
-        if (inside(root, resolvePath(p))) {
-          return read(p);
-        }
-        outside.push(p);
-        return undefined;
-      }
-    : read;
+  const { resolve, files, outside, root } = diagramReader(opts);
   const fail = (message: string): Figure & { files: string[] } => ({
     ...errorFigure(blockMessage(message, at), opts),
     files: [...files],
@@ -139,7 +168,7 @@ export function renderBlock(
     }
     let text: string | undefined;
     try {
-      text = read(path);
+      text = resolve(path);
     } catch {
       text = undefined;
     }
@@ -154,28 +183,69 @@ export function renderBlock(
   }
 
   try {
+    const file = block.diagram ?? block.file;
+    usePluginsNear(file);
+    // an edited config renders the block again
+    const config = projectConfigFor(file)?.file;
+    if (config) {
+      files.add(config);
+    }
     const figure = renderFigure(
       source,
-      { ...opts, ...fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve },
+      { ...sharedFor(opts, file), zoom: fenceZoom(meta, opts), output: fenceOutput(meta, opts), resolve },
       block,
     );
     return { ...figure, files: [...files] };
-  } catch (e) {
+  } catch (error) {
     // an import outside the root reads as "not found"; say why
-    if (outside.length) {
-      (e as Error).message += `\n  outside the root folder (${root}): ${[...new Set(outside)].join(', ')}`;
-    }
-    throw e;
+    (error as Error).message += outsideNote(outside, root);
+    throw error;
   }
 }
+
+/** The kit a diagram gets, like the CLI: the one given, none with `false`, else the nearest to `file`. */
+export function kitFor(
+  kit: string | string[] | false | undefined,
+  file: string | undefined,
+): string | string[] | false | undefined {
+  return kit === false ? false : (kit ?? findKit(file));
+}
+
+/**
+ * What a diagram at `file` shares, under what `opts` sets: the nearest project
+ * config's settings, variables, classes and themes, and a kit (the one `opts`
+ * gives, none with `false`, else the config's, else the nearest `yuhwa.kit.yu`).
+ */
+export function sharedFor<T extends SharedOptions>(opts: T, file: string | undefined): T & SharedOptions {
+  const merged = withShared(opts, projectConfigFor(file)?.shared ?? {});
+  return { ...merged, kit: kitFor(merged.kit, file) };
+}
+
+/** `findKit` answers by file, kept while every folder the walk looked in is unchanged */
+const kitsFound = new Map<string, { kit: string | undefined; dirs: Map<string, number> }>();
 
 /**
  * The `yuhwa.kit.yu` nearest to a file (or to the current folder), looking up
  * to the repository root. The kit itself has none.
  */
+
 export function findKit(file: string | undefined): string | undefined {
   // the walk uses `/`, which Node's file functions take on every platform
   const from = (file ? resolvePath(file) : process.cwd() + sep).split(sep).join('/');
-  const kit = nearestKit(from, existsSync, (dir) => existsSync(dir + '.git'));
-  return kit && resolvePath(kit);
+  const kept = kitsFound.get(from);
+  if (kept && [...kept.dirs].every(([dir, time]) => changedAt(dir) === time)) {
+    return kept.kit;
+  }
+  const dirs = new Map<string, number>();
+  const exists = (path: string) => {
+    const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    if (!dirs.has(dir)) {
+      dirs.set(dir, changedAt(dir));
+    }
+    return existsSync(path);
+  };
+  const found = nearestKit(from, exists, (dir) => exists(dir + '.git'));
+  const kit = found && resolvePath(found);
+  kitsFound.set(from, { kit, dirs });
+  return kit;
 }

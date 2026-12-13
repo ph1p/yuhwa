@@ -92,14 +92,14 @@ test('the docs, examples and templates are formatted', async () => {
 });
 
 test('braces in a label or value do not open a block', () => {
-  const src = 'footer: yuhwa | {teal: v1.0} | 2026\na -> b: {x}\nc\n';
+  const src = 'footer: yuhwa | {teal | v1.0} | 2026\na -> b: {x}\nc\n';
   assert.equal(format(src), src);
   assert.equal(format('graph TD\n    A --> B\n'), 'graph TD\n    A --> B\n', 'Mermaid stays as written');
 });
 
 test('format re-indents blocks and props, cleans whitespace', () => {
-  const src = 'theme: midnight   \n\n\n\ngroup g {\n      a "A"\n          tone: blue\n    b\n}\n   x\n\n';
-  assert.equal(format(src), 'theme: midnight\n\ngroup g {\n  a "A"\n    tone: blue\n  b\n}\nx\n');
+  const src = 'theme: midnight   \n\n\n\ngroup g {\n      a "A"\n          color: blue\n    b\n}\n   x\n\n';
+  assert.equal(format(src), 'theme: midnight\n\ngroup g {\n  a "A"\n    color: blue\n  b\n}\nx\n');
   // an indented prop line stays a prop
   const props = 'a "A"\n      sub: one\nb "B"\n';
   assert.equal(format(props), 'a "A"\n  sub: one\nb "B"\n');

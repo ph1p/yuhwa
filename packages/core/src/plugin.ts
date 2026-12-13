@@ -10,8 +10,8 @@
  */
 import type { YuhwaPlugin } from './core/plugin.ts';
 
-/** `p` as it is, typed: no annotation needed for the kinds inside */
-export const definePlugin = <P extends YuhwaPlugin>(p: P): P => p;
+/** `plugin` as it is, typed: no annotation needed for the kinds inside */
+export const definePlugin = <P extends YuhwaPlugin>(plugin: P): P => plugin;
 
 // the kinds a plugin registers
 export type {
@@ -22,6 +22,7 @@ export type {
   FrameKind,
   Decoration,
   PanelKind,
+  PanelEditing,
   PanelCtx,
   PanelOption,
   StatementKind,
@@ -46,14 +47,16 @@ export type { Measure } from './core/measure.ts';
 export type { Seg, InkColors } from './core/inline.ts';
 
 // panels
-export { perPass, recolor, optionKind } from './core/plugin.ts';
+export { perPass, recolor, optionKind, panelTitle, panelExample } from './core/plugin.ts';
 
-// SVG text: escape, round, inline markup (`**bold**`, `` `code` ``) and colours
+// SVG text: escape, round, inline markup (`**bold**`, `` `code` ``) and colors
 export {
   esc,
   f,
   textEl,
   parseInline,
+  splitBars,
+  splitHead,
   renderSegs,
   segsW,
   sumW,
@@ -64,8 +67,19 @@ export {
 } from './core/inline.ts';
 export { approxMeasure, startMeasure } from './core/measure.ts';
 
-// colours: palette names with a shade (`blue-500`) or any CSS colour
-export { resolveColor, isColor, cssHex, COLOR_TOKEN, ramp, RAMPS, SANS, MONO, createTheme } from './core/theme.ts';
+// colors: color names with a shade (`blue-500`) or any CSS color
+export {
+  resolveColor,
+  isColor,
+  cssHex,
+  COLOR_TOKEN,
+  ramp,
+  RAMPS,
+  SANS,
+  MONO,
+  createTheme,
+  readableOn,
+} from './core/theme.ts';
 
 // output guards: a CSS value that cannot leave its attribute, a safe link
 export { isSafeCss, isSafeLink } from './core/theme.ts';
@@ -99,3 +113,35 @@ export {
   text as plainText,
   type Glyphs,
 } from './core/ascii.ts';
+
+// helpers the built-in panels share: body lines, trees, numbers, labels and colors
+export {
+  moveActions,
+  BRANCH_PALETTE,
+  labeler,
+  type Label,
+  HEAT_STEPS,
+  heatLevel,
+  wrapWords,
+  walk,
+  slug,
+  partId,
+  ellipsize,
+  minOf,
+  maxOf,
+  extent,
+  treeLines,
+  isComment,
+  indentOf,
+  indentTree,
+  pick,
+  formatNumber,
+  type NumberFormat,
+  contentEnd,
+  padOf,
+  paper,
+  replaceGroups,
+  splitList,
+  softFill,
+  chipColors,
+} from './plugins/shared.ts';

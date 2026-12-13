@@ -5,23 +5,23 @@
  *     Frontend [blue]: React
  *     Frontend: Design system
  *     Backend [size: 12]: Postgres
- *     Frontend & Backend: APIs
- *     Frontend & Backend & Ops: Ship it
+ *     Frontend, Backend: APIs
+ *     Frontend, Backend, Ops: Ship it
  *   }
  *
- * A line names one set or an overlap of sets joined by `&`, then optional
+ * A line names one set or an overlap of sets joined by `,`, then optional
  * props (`color`, `size`), then `: text` to write in that region. Each line
  * adds one line of text; sets appear in the order they are first named. One,
  * two and three sets are circles, sized by `size` when given (an overlap's
  * `size` sets how far its circles overlap); four sets are four ellipses, which
- * show every overlap. A colour on an overlap tints just that overlap.
+ * show every overlap. A color on an overlap tints just that overlap.
  *
- * Draggable part (`layout { teams:size 60 }`): the bottom right corner makes
+ * Draggable part (`layout { teams size by 60 }`): the bottom right corner makes
  * the circles larger.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box } from '../plugin.ts';
-import { perPass, esc, f, inkColor, parseInline, segsW, tspans, nodeInk, type Seg } from '../plugin.ts';
-import { maxOf, seriesTone } from './shared.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box } from '../plugin.ts';
+import { perPass, esc, f, inkColor, parseInline, plainText, segsW, tspans, nodeInk } from '../plugin.ts';
+import { maxOf } from './shared.ts';
 import { editVenn, vennParts } from './venn/edit.ts';
 import { parseVenn, type Venn } from './venn/parse.ts';
 
@@ -46,16 +46,17 @@ function lens(a: number, b: number, d: number): number {
   }
   const x = (d * d + a * a - b * b) / (2 * d);
   const y = d - x;
-  const seg = (r: number, h: number) =>
-    r * r * Math.acos(Math.min(1, Math.max(-1, h / r))) - h * Math.sqrt(Math.max(0, r * r - h * h));
-  return seg(a, x) + seg(b, y);
+  const segment = (radius: number, offset: number) =>
+    radius * radius * Math.acos(Math.min(1, Math.max(-1, offset / radius))) -
+    offset * Math.sqrt(Math.max(0, radius * radius - offset * offset));
+  return segment(a, x) + segment(b, y);
 }
 
 /** the distance at which two circles share `area`, by bisection (the lens shrinks as they part) */
 function distanceFor(a: number, b: number, area: number): number {
   let lo = Math.abs(a - b);
   let hi = a + b;
-  for (let it = 0; it < 50; it++) {
+  for (let iteration = 0; iteration < 50; iteration++) {
     const mid = (lo + hi) / 2;
     if (lens(a, b, mid) > area) {
       lo = mid;
@@ -74,86 +75,94 @@ const FOUR: Shape[] = [
   { cx: 0.6, cy: 0.4, rx: 1.4, ry: 0.8, rot: -45 },
 ];
 
-function shapesFor(v: Venn, R: number): Shape[] {
-  const n = v.sets.length;
-  if (n === 4) {
-    return FOUR.map((s) => ({ cx: s.cx * R, cy: s.cy * R, rx: s.rx * R, ry: s.ry * R, rot: s.rot }));
+function shapesFor(data: Venn, baseRadius: number): Shape[] {
+  const count = data.sets.length;
+  if (count === 4) {
+    return FOUR.map((shape) => ({
+      cx: shape.cx * baseRadius,
+      cy: shape.cy * baseRadius,
+      rx: shape.rx * baseRadius,
+      ry: shape.ry * baseRadius,
+      rot: shape.rot,
+    }));
   }
-  const given = v.sets.map((s) => s.size).filter((s): s is number => s !== undefined && s > 0);
+  const given = data.sets.map((set) => set.size).filter((size): size is number => size !== undefined && size > 0);
   const top = maxOf(given, 0);
-  // area units: the largest set is a circle of radius R
-  const unit = top > 0 ? (Math.PI * R * R) / top : 0;
-  const r = v.sets.map((s) =>
-    top > 0 && s.size !== undefined ? R * Math.sqrt(Math.max(s.size, top * 0.02) / top) : R,
+  // area units: the largest set is a circle of radius baseRadius
+  const unit = top > 0 ? (Math.PI * baseRadius * baseRadius) / top : 0;
+  const radii = data.sets.map((set) =>
+    top > 0 && set.size !== undefined ? baseRadius * Math.sqrt(Math.max(set.size, top * 0.02) / top) : baseRadius,
   );
   const dist = (i: number, j: number) => {
-    const size = v.regions.find((g) => g.sets.length === 2 && g.sets[0] === i && g.sets[1] === j)?.size;
+    const size = data.regions.find(
+      (region) => region.sets.length === 2 && region.sets[0] === i && region.sets[1] === j,
+    )?.size;
     if (size !== undefined && unit > 0) {
-      return size === 0 ? r[i] + r[j] + R * 0.15 : distanceFor(r[i], r[j], size * unit);
+      return size === 0 ? radii[i] + radii[j] + baseRadius * 0.15 : distanceFor(radii[i], radii[j], size * unit);
     }
-    return (r[i] + r[j]) * 0.56;
+    return (radii[i] + radii[j]) * 0.56;
   };
-  const circle = (cx: number, cy: number, rr: number): Shape => ({ cx, cy, rx: rr, ry: rr, rot: 0 });
-  if (n === 1) {
-    return [circle(0, 0, r[0])];
+  const circle = (cx: number, cy: number, radius: number): Shape => ({ cx, cy, rx: radius, ry: radius, rot: 0 });
+  if (count === 1) {
+    return [circle(0, 0, radii[0])];
   }
   const ab = dist(0, 1);
-  if (n === 2) {
-    return [circle(0, 0, r[0]), circle(ab, 0, r[1])];
+  if (count === 2) {
+    return [circle(0, 0, radii[0]), circle(ab, 0, radii[1])];
   }
   const ac = dist(0, 2);
   const bc = dist(1, 2);
   const x = ab > 0 ? (ac * ac - bc * bc + ab * ab) / (2 * ab) : 0;
   const y = Math.sqrt(Math.max(0, ac * ac - x * x));
-  return [circle(0, 0, r[0]), circle(ab, 0, r[1]), circle(x, y, r[2])];
+  return [circle(0, 0, radii[0]), circle(ab, 0, radii[1]), circle(x, y, radii[2])];
 }
 
 /** for one shape: whether p lies inside, and roughly how far it is from the outline */
-function prober(s: Shape): (x: number, y: number) => { inside: boolean; gap: number } {
-  const t = (-s.rot * Math.PI) / 180;
-  const cos = Math.cos(t);
-  const sin = Math.sin(t);
-  const rmin = Math.min(s.rx, s.ry);
+function prober(shape: Shape): (x: number, y: number) => { inside: boolean; gap: number } {
+  const angle = (-shape.rot * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const rmin = Math.min(shape.rx, shape.ry);
   return (x, y) => {
-    const dx = x - s.cx;
-    const dy = y - s.cy;
-    const u = dx * cos - dy * sin;
-    const w = dx * sin + dy * cos;
-    const q = Math.sqrt((u / s.rx) ** 2 + (w / s.ry) ** 2);
+    const dx = x - shape.cx;
+    const dy = y - shape.cy;
+    const localX = dx * cos - dy * sin;
+    const localY = dx * sin + dy * cos;
+    const scaled = Math.sqrt((localX / shape.rx) ** 2 + (localY / shape.ry) ** 2);
     const len = Math.hypot(dx, dy);
     // along the ray from the centre: exact for circles, close enough for ellipses
-    const gap = q > 0 ? len * Math.abs(1 - 1 / q) : rmin;
-    return { inside: q < 1, gap: Math.min(gap, rmin * Math.abs(1 - q)) || gap };
+    const gap = scaled > 0 ? len * Math.abs(1 - 1 / scaled) : rmin;
+    return { inside: scaled < 1, gap: Math.min(gap, rmin * Math.abs(1 - scaled)) || gap };
   };
 }
 
-function extent(s: Shape) {
-  const t = (s.rot * Math.PI) / 180;
-  const hx = Math.sqrt((s.rx * Math.cos(t)) ** 2 + (s.ry * Math.sin(t)) ** 2);
-  const hy = Math.sqrt((s.rx * Math.sin(t)) ** 2 + (s.ry * Math.cos(t)) ** 2);
-  return { x0: s.cx - hx, x1: s.cx + hx, y0: s.cy - hy, y1: s.cy + hy };
+function extent(shape: Shape) {
+  const angle = (shape.rot * Math.PI) / 180;
+  const halfWidth = Math.sqrt((shape.rx * Math.cos(angle)) ** 2 + (shape.ry * Math.sin(angle)) ** 2);
+  const halfHeight = Math.sqrt((shape.rx * Math.sin(angle)) ** 2 + (shape.ry * Math.cos(angle)) ** 2);
+  return { x0: shape.cx - halfWidth, x1: shape.cx + halfWidth, y0: shape.cy - halfHeight, y1: shape.cy + halfHeight };
 }
 
-const geometry = perPass(function geometry(v: Venn, ctx: PanelCtx) {
-  const { theme: T, measure } = ctx;
+const geometry = perPass(function geometry(data: Venn, ctx: PanelCtx) {
+  const { theme, measure } = ctx;
   const fs = ctx.fs * 0.88;
   const lh = fs * 1.3;
-  const n = v.sets.length;
+  const count = data.sets.length;
   const size = ctx.offsets.size ?? { x: 0, y: 0 };
-  const texts = v.regions.map((g) => g.texts.map((t) => parseInline(t)));
+  const texts = data.regions.map((region) => region.texts.map((text) => parseInline(text)));
   // each region's text block width, measured once for every try of `place`
-  const widths = texts.map((ls) =>
+  const widths = texts.map((lines) =>
     maxOf(
-      ls.map((segs) => segsW(segs, fs, T.mono, measure)),
+      lines.map((segs) => segsW(segs, fs, theme.mono, measure)),
       0,
     ),
   );
   const widest = maxOf(widths, 0);
-  const R0 = Math.max(fs * 4, Math.max(fs * 6.5, widest * 1.05) + (size.x + size.y) / 2);
+  const baseRadius = Math.max(fs * 4, Math.max(fs * 6.5, widest * 1.05) + (size.x + size.y) / 2);
   // grow the shapes until every region's text fits inside it, a few times at most
-  const place = (R: number) => {
+  const place = (radius: number) => {
     let fits = true;
-    const shapes = shapesFor(v, R);
+    const shapes = shapesFor(data, radius);
     const probes = shapes.map(prober);
 
     // the most open point of each region, from a grid over all shapes
@@ -161,33 +170,33 @@ const geometry = perPass(function geometry(v: Venn, ctx: PanelCtx) {
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
-    for (const s of shapes) {
-      const e = extent(s);
-      x0 = Math.min(x0, e.x0);
-      x1 = Math.max(x1, e.x1);
-      y0 = Math.min(y0, e.y0);
-      y1 = Math.max(y1, e.y1);
+    for (const shape of shapes) {
+      const bounds = extent(shape);
+      x0 = Math.min(x0, bounds.x0);
+      x1 = Math.max(x1, bounds.x1);
+      y0 = Math.min(y0, bounds.y0);
+      y1 = Math.max(y1, bounds.y1);
     }
     // sample membership and distance to the nearest outline on a grid
-    const step = R / 24;
+    const step = radius / 24;
     const cols = Math.max(1, Math.ceil((x1 - x0) / step));
     const rows = Math.max(1, Math.ceil((y1 - y0) / step));
     const masks = new Int8Array(cols * rows);
     const gaps = new Float64Array(cols * rows);
     // the cells of each mask, in grid order
     const byMask = new Map<number, number[]>();
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
         let mask = 0;
         let gap = Infinity;
         probes.forEach((probe, k) => {
-          const p = probe(x0 + (c + 0.5) * step, y0 + (r + 0.5) * step);
-          if (p.inside) {
+          const hit = probe(x0 + (col + 0.5) * step, y0 + (row + 0.5) * step);
+          if (hit.inside) {
             mask |= 1 << k;
           }
-          gap = Math.min(gap, p.gap);
+          gap = Math.min(gap, hit.gap);
         });
-        const at = r * cols + c;
+        const at = row * cols + col;
         masks[at] = mask;
         gaps[at] = gap;
         const list = byMask.get(mask);
@@ -199,18 +208,18 @@ const geometry = perPass(function geometry(v: Venn, ctx: PanelCtx) {
       }
     }
     const cell = (x: number, y: number) => {
-      const c = Math.floor((x - x0) / step);
-      const r = Math.floor((y - y0) / step);
-      return c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c;
+      const col = Math.floor((x - x0) / step);
+      const row = Math.floor((y - y0) / step);
+      return col < 0 || row < 0 || col >= cols || row >= rows ? -1 : row * cols + col;
     };
     // each region's text goes where its whole box stays inside the region and
     // furthest from any outline; failing that, at the region's most open point
-    const spots = v.regions.map((g, i) => {
-      const want = g.sets.reduce((a, k) => a | (1 << k), 0);
-      const hw = widths[i] / 2 + fs * 0.3;
-      const hh = (texts[i].length * lh) / 2;
-      const dxs = [-hw, 0, hw];
-      const dys = [-hh, 0, hh];
+    const spots = data.regions.map((region, i) => {
+      const want = region.sets.reduce((acc, k) => acc | (1 << k), 0);
+      const halfWidth = widths[i] / 2 + fs * 0.3;
+      const halfHeight = (texts[i].length * lh) / 2;
+      const dxs = [-halfWidth, 0, halfWidth];
+      const dys = [-halfHeight, 0, halfHeight];
       let fit: { x: number; y: number; gap: number } | undefined;
       let open: { x: number; y: number; gap: number } | undefined;
       for (const at of byMask.get(want) ?? []) {
@@ -243,58 +252,58 @@ const geometry = perPass(function geometry(v: Venn, ctx: PanelCtx) {
     });
     return { shapes, probes, spots, fits, x0, x1, y0, y1 };
   };
-  let P = place(R0);
-  for (let grow = 1; !P.fits && grow <= 3; grow++) {
-    P = place(R0 * (1 + grow * 0.15));
+  let placement = place(baseRadius);
+  for (let grow = 1; !placement.fits && grow <= 3; grow++) {
+    placement = place(baseRadius * (1 + grow * 0.15));
   }
-  const { shapes, probes, spots } = P;
-  let { x0, x1, y0, y1 } = P;
+  const { shapes, probes, spots } = placement;
+  let { x0, x1, y0, y1 } = placement;
 
   // set names just outside their shape, away from the others, preferring the top
-  const cx = shapes.reduce((a, s) => a + s.cx, 0) / Math.max(1, n);
-  const cy = shapes.reduce((a, s) => a + s.cy, 0) / Math.max(1, n);
-  const names = v.sets.map((s) => parseInline(s.name));
-  const labels = shapes.map((s, k) => {
-    const w = segsW(names[k], fs, T.mono, measure, 700);
-    let pick = { x: s.cx, y: extent(s).y0 - fs * 0.9, anchor: 'middle', score: -Infinity };
-    for (let a = 0; a < 72; a++) {
-      const t = (a / 72) * Math.PI * 2;
-      const r = (s.rot * Math.PI) / 180;
-      const u = Math.cos(t) * s.rx;
-      const vv = Math.sin(t) * s.ry;
-      const bx = s.cx + u * Math.cos(r) - vv * Math.sin(r);
-      const by = s.cy + u * Math.sin(r) + vv * Math.cos(r);
-      const dx = bx - s.cx;
-      const dy = by - s.cy;
+  const cx = shapes.reduce((acc, shape) => acc + shape.cx, 0) / Math.max(1, count);
+  const cy = shapes.reduce((acc, shape) => acc + shape.cy, 0) / Math.max(1, count);
+  const names = data.sets.map((set) => parseInline(set.name));
+  const labels = shapes.map((shape, k) => {
+    const width = segsW(names[k], fs, theme.mono, measure, 700);
+    let pick = { x: shape.cx, y: extent(shape).y0 - fs * 0.9, anchor: 'middle', score: -Infinity };
+    for (let step = 0; step < 72; step++) {
+      const angle = (step / 72) * Math.PI * 2;
+      const rotation = (shape.rot * Math.PI) / 180;
+      const ellipseX = Math.cos(angle) * shape.rx;
+      const ellipseY = Math.sin(angle) * shape.ry;
+      const bx = shape.cx + ellipseX * Math.cos(rotation) - ellipseY * Math.sin(rotation);
+      const by = shape.cy + ellipseX * Math.sin(rotation) + ellipseY * Math.cos(rotation);
+      const dx = bx - shape.cx;
+      const dy = by - shape.cy;
       const len = Math.hypot(dx, dy) || 1;
       const px = bx + (dx / len) * fs * 0.6;
       const py = by + (dy / len) * fs * 0.6;
       const anchor = dx / len < -0.35 ? 'end' : dx / len > 0.35 ? 'start' : 'middle';
-      const lx = anchor === 'end' ? px - w : anchor === 'middle' ? px - w / 2 : px;
+      const lx = anchor === 'end' ? px - width : anchor === 'middle' ? px - width / 2 : px;
       const ly = py + (dy / len) * fs * 0.4;
       // the label box must stay clear of every shape
       const clear = [
         [lx, ly - fs * 0.6],
-        [lx + w, ly - fs * 0.6],
+        [lx + width, ly - fs * 0.6],
         [lx, ly + fs * 0.6],
-        [lx + w, ly + fs * 0.6],
-        [lx + w / 2, ly],
+        [lx + width, ly + fs * 0.6],
+        [lx + width / 2, ly],
       ].every(([qx, qy]) => probes.every((probe) => !probe(qx, qy).inside));
       const score = (clear ? 0 : -1e6) + Math.hypot(bx - cx, by - cy) - (by - cy) * 0.6;
       if (score > pick.score) {
         pick = { x: px, y: ly, anchor, score };
       }
     }
-    return { ...pick, w };
+    return { ...pick, w: width };
   });
 
   // bounds of shapes and labels
-  for (const l of labels) {
-    const lx = l.anchor === 'end' ? l.x - l.w : l.anchor === 'middle' ? l.x - l.w / 2 : l.x;
+  for (const label of labels) {
+    const lx = label.anchor === 'end' ? label.x - label.w : label.anchor === 'middle' ? label.x - label.w / 2 : label.x;
     x0 = Math.min(x0, lx);
-    x1 = Math.max(x1, lx + l.w);
-    y0 = Math.min(y0, l.y - fs * 0.7);
-    y1 = Math.max(y1, l.y + fs * 0.7);
+    x1 = Math.max(x1, lx + label.w);
+    y0 = Math.min(y0, label.y - fs * 0.7);
+    y1 = Math.max(y1, label.y + fs * 0.7);
   }
   const pad = 2;
   return {
@@ -312,94 +321,135 @@ const geometry = perPass(function geometry(v: Venn, ctx: PanelCtx) {
   };
 });
 
-function shapeEl(s: Shape, ox: number, oy: number, attrs: string): string {
-  if (s.rx === s.ry) {
-    return `<circle cx="${f(ox + s.cx)}" cy="${f(oy + s.cy)}" r="${f(s.rx)}"${attrs}/>`;
+function shapeEl(shape: Shape, ox: number, oy: number, attrs: string): string {
+  if (shape.rx === shape.ry) {
+    return `<circle cx="${f(ox + shape.cx)}" cy="${f(oy + shape.cy)}" r="${f(shape.rx)}"${attrs}/>`;
   }
-  const x = f(ox + s.cx);
-  const y = f(oy + s.cy);
-  return `<ellipse cx="${x}" cy="${y}" rx="${f(s.rx)}" ry="${f(s.ry)}" transform="rotate(${f(s.rot)} ${x} ${y})"${attrs}/>`;
+  const x = f(ox + shape.cx);
+  const y = f(oy + shape.cy);
+  return `<ellipse cx="${x}" cy="${y}" rx="${f(shape.rx)}" ry="${f(shape.ry)}" transform="rotate(${f(shape.rot)} ${x} ${y})"${attrs}/>`;
 }
 
-function renderVenn(v: Venn, box: Box, ctx: PanelCtx): string {
-  const T = ctx.theme;
-  const G = geometry(v, ctx);
-  const ox = box.x + G.ox;
-  const oy = box.y + G.oy;
-  const opacity = Math.min(1, Math.max(0, Number(ctx.props.opacity ?? (T.dark ? 0.3 : 0.22)) || 0));
-  const color = (k: number) => inkColor(seriesTone(v.sets[k].tone, k), T, T.accent);
-  const pfx = `${ctx.idPrefix ?? 'yw'}-venn-${Math.round(box.x)}-${Math.round(box.y)}`;
+function renderVenn(data: Venn, box: Box, ctx: PanelCtx): string {
+  const theme = ctx.theme;
+  const layout = geometry(data, ctx);
+  const ox = box.x + layout.ox;
+  const oy = box.y + layout.oy;
+  const opacity = Math.min(1, Math.max(0, Number(ctx.props.opacity ?? (theme.dark ? 0.3 : 0.22)) || 0));
+  const color = (k: number) => inkColor(ctx.series(k, data.sets[k].tone), theme, theme.accent);
+  const prefix = `${ctx.idPrefix ?? 'yw'}-venn-${Math.round(box.x)}-${Math.round(box.y)}`;
   const out: string[] = [];
-  G.shapes.forEach((s, k) => out.push(shapeEl(s, ox, oy, ` fill="${color(k)}" fill-opacity="${f(opacity)}"`)));
-  // a coloured overlap: the last set's shape, clipped by each of the others
-  const tinted = v.regions.filter((g) => g.sets.length > 1 && g.tone).sort((a, b) => a.sets.length - b.sets.length);
+  layout.shapes.forEach((shape, k) =>
+    out.push(shapeEl(shape, ox, oy, ` fill="${color(k)}" fill-opacity="${f(opacity)}"`)),
+  );
+  // a colored overlap: the last set's shape, clipped by each of the others
+  const tinted = data.regions
+    .filter((region) => region.sets.length > 1 && region.tone)
+    .sort((a, b) => a.sets.length - b.sets.length);
   if (tinted.length) {
-    const used = new Set(tinted.flatMap((g) => g.sets.slice(0, -1)));
+    const used = new Set(tinted.flatMap((region) => region.sets.slice(0, -1)));
     out.unshift(
-      `<defs>${[...used].map((k) => `<clipPath id="${pfx}-${k}">${shapeEl(G.shapes[k], ox, oy, '')}</clipPath>`).join('')}</defs>`,
+      `<defs>${[...used].map((k) => `<clipPath id="${prefix}-${k}">${shapeEl(layout.shapes[k], ox, oy, '')}</clipPath>`).join('')}</defs>`,
     );
-    for (const g of tinted) {
+    for (const region of tinted) {
       const inner = shapeEl(
-        G.shapes[g.sets[g.sets.length - 1]],
+        layout.shapes[region.sets[region.sets.length - 1]],
         ox,
         oy,
-        ` fill="${inkColor(g.tone, T, T.accent)}" fill-opacity="${f(Math.min(1, opacity * 3))}"`,
+        ` fill="${inkColor(region.tone, theme, theme.accent)}" fill-opacity="${f(Math.min(1, opacity * 3))}"`,
       );
-      out.push(g.sets.slice(0, -1).reduceRight((acc, k) => `<g clip-path="url(#${pfx}-${k})">${acc}</g>`, inner));
+      out.push(
+        region.sets.slice(0, -1).reduceRight((acc, k) => `<g clip-path="url(#${prefix}-${k})">${acc}</g>`, inner),
+      );
     }
   }
-  G.shapes.forEach((s, k) => out.push(shapeEl(s, ox, oy, ` fill="none" stroke="${color(k)}" stroke-width="1.5"`)));
-  const ink = nodeInk(T);
-  v.regions.forEach((g, i) => {
-    const spot = G.spots[i];
-    if (!spot || !G.texts[i].length) {
+  layout.shapes.forEach((shape, k) =>
+    out.push(shapeEl(shape, ox, oy, ` fill="none" stroke="${color(k)}" stroke-width="1.5"`)),
+  );
+  const ink = nodeInk(theme);
+  data.regions.forEach((_, i) => {
+    const spot = layout.spots[i];
+    if (!spot || !layout.texts[i].length) {
       return;
     }
-    const top = oy + spot.y - ((G.texts[i].length - 1) * G.lh) / 2;
-    G.texts[i].forEach((segs: Seg[], j) => {
+    const top = oy + spot.y - ((layout.texts[i].length - 1) * layout.lh) / 2;
+    layout.texts[i].forEach((segs, j) => {
       out.push(
-        `<text x="${f(ox + spot.x)}" y="${f(top + j * G.lh)}" dominant-baseline="central" text-anchor="middle" font-size="${f(G.fs)}" xml:space="preserve">${tspans(segs, ink, T)}</text>`,
+        `<text x="${f(ox + spot.x)}" y="${f(top + j * layout.lh)}" dominant-baseline="central" text-anchor="middle" font-size="${f(layout.fs)}" xml:space="preserve">${tspans(segs, ink, theme)}</text>`,
       );
     });
   });
-  G.labels.forEach((l, k) => {
+  layout.labels.forEach((label, k) => {
     out.push(
-      `<text x="${f(ox + l.x)}" y="${f(oy + l.y)}" dominant-baseline="central" text-anchor="${l.anchor}" font-size="${f(G.fs)}" font-weight="700" xml:space="preserve">${tspans(G.names[k], { ...ink, text: color(k) }, T)}<title>${esc(v.sets[k].name)}</title></text>`,
+      `<text x="${f(ox + label.x)}" y="${f(oy + label.y)}" dominant-baseline="central" text-anchor="${label.anchor}" font-size="${f(layout.fs)}" font-weight="700" xml:space="preserve">${tspans(layout.names[k], { ...ink, text: color(k) }, theme)}<title>${esc(data.sets[k].name)}</title></text>`,
     );
   });
   return out.join('');
 }
 
+const VENN_EXAMPLE = `venn skills "Data science" {
+  Maths: Statistics
+  Code [#3b82f6]: Hacking
+  Domain: Expertise
+  Maths, Code: Machine learning
+  Code, Domain: Danger zone
+  Maths, Domain: Research
+  Maths, Code, Domain [#f59e0b]: **Data science**
+}`;
+
+function vennText(data: Venn, opts: { ascii: boolean }): string[] {
+  const join = opts.ascii ? ' & ' : ' ∩ ';
+  const label = (region: Venn['regions'][number]) =>
+    region.sets.map((index) => plainText(data.sets[index].name)).join(join);
+  const size = (region: Venn['regions'][number]) => {
+    const own = region.sets.length === 1 ? data.sets[region.sets[0]].size : region.size;
+    return own === undefined ? '' : ` (size ${own})`;
+  };
+  return data.regions.map((region) => {
+    const texts = region.texts.map(plainText).join('; ');
+    return `${label(region)}${size(region)}${texts ? `: ${texts}` : ''}`;
+  });
+}
+
 export const vennKind: PanelKind<Venn> = {
   name: 'venn',
+  title: 'Venn diagram',
+  description: 'Overlapping sets and what they share.',
   guide:
-    'one region per line: `Set [color, size: n]: text` for a set, `A & B: text` for an overlap (`A & B & C` too); each line adds a line of text, sets come in order of first mention. 1 to 3 sets are circles, sized by `size`; 4 sets are ellipses.',
+    'one region per line: `Set [color, size: n]: text` for a set, `A, B: text` for an overlap (`A, B, C` too); each line adds a line of text, sets come in order of first mention. 1 to 3 sets are circles, sized by `size`; 4 sets are ellipses.',
   layoutParts: '`size DX DY` makes the circles larger',
-  syntax: 'venn id "Title" { Frontend: React; Backend: Postgres; Frontend & Backend: APIs }',
+  syntax: 'venn id "Title" { Frontend: React; Backend: Postgres; Frontend, Backend: APIs }',
   parse: parseVenn,
-  measure(v, ctx) {
-    if (!v.sets.length) {
+  example: VENN_EXAMPLE,
+  text: vennText,
+  measure(data, ctx) {
+    if (!data.sets.length) {
       return { w: 0, h: 0 };
     }
-    const G = geometry(v, ctx);
-    return { w: G.w, h: G.h };
+    const layout = geometry(data, ctx);
+    return { w: layout.w, h: layout.h };
   },
-  render: (v, box, ctx) => (v.sets.length ? renderVenn(v, box, ctx) : ''),
+  render: (data, box, ctx) => (data.sets.length ? renderVenn(data, box, ctx) : ''),
   options: { opacity: 'number' },
   help: { opacity: 'fill opacity of the sets, from 0 to 1' },
+};
+
+/** The editor's half of {@link vennKind}: drag handles and part edits. */
+export const vennEditing: PanelEditing<Venn> = {
   parts: vennParts,
   editPart: editVenn,
   adds: 'set',
-  handles(v, box, ctx) {
-    if (!v.sets.length) {
+  handles(data, box, ctx) {
+    if (!data.sets.length) {
       return [];
     }
-    const G = geometry(v, ctx);
-    return [{ part: 'size', x: box.x + G.w, y: box.y + G.h, title: 'resize venn' }];
+    const layout = geometry(data, ctx);
+    return [{ part: 'size', x: box.x + layout.w, y: box.y + layout.h, title: 'resize venn' }];
   },
 };
 
 export const venn: YuhwaPlugin = {
   name: 'venn',
+  description: 'Adds the Venn diagram panel.',
   panels: [vennKind],
 };

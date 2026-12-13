@@ -83,7 +83,7 @@ const CONVERTERS: Record<string, Converter> = table({
 });
 
 /** other spellings of a keyword (after `-beta` is dropped); the converter still sees the keyword as written */
-const ALIASES: Record<string, string> = table({
+const ALIASES = table({
   'stateDiagram-v2': 'stateDiagram',
   'classDiagram-v2': 'classDiagram',
   'railroad-ebnf': 'railroad',
@@ -92,7 +92,7 @@ const ALIASES: Record<string, string> = table({
 });
 
 /** the CONVERTERS key for a diagram keyword */
-function converterKey(keyword: string): string {
+function converterKey(keyword: string) {
   const base = keyword.replace(/-beta$/, '');
   return ALIASES[base] ?? base;
 }
@@ -101,10 +101,10 @@ function converterKey(keyword: string): string {
 const UNSUPPORTED = /^(zenuml)$/;
 
 /** index of the first line that is not blank, a `%%` comment or front matter */
-function firstStatementIndex(lines: string[]): number {
+function firstStatementIndex(lines: string[]) {
   for (let i = frontMatterLines(lines); i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (t && !t.startsWith('%%')) {
+    const trimmed = lines[i].trim();
+    if (trimmed && !trimmed.startsWith('%%')) {
       return i;
     }
   }
@@ -116,17 +116,17 @@ function firstStatementIndex(lines: string[]): number {
  * alone (plus Mermaid's own header words), so a yuhwa `timeline plan "Roadmap" {`
  * panel or a `pie -> chart` edge is not mistaken for Mermaid.
  */
-function mermaidHeader(source: string): { type: string; keyword: string; rest: string; index: number } | undefined {
+function mermaidHeader(source: string) {
   const lines = source.split('\n');
   const index = firstStatementIndex(lines);
   if (index < 0) {
     return undefined;
   }
-  const m = lines[index].trim().match(/^([A-Za-z][\w-]*)(.*)$/);
-  if (!m) {
+  const match = lines[index].trim().match(/^([A-Za-z][\w-]*)(.*)$/);
+  if (!match) {
     return undefined;
   }
-  const [, keyword, rest] = m;
+  const [, keyword, rest] = match;
   const type = converterKey(keyword);
   if (!(type in CONVERTERS) && !UNSUPPORTED.test(type)) {
     return undefined;
@@ -144,18 +144,18 @@ function mermaidHeader(source: string): { type: string; keyword: string; rest: s
 /** true when the source is Mermaid that yuhwa converts (a flowchart or one of the types above) */
 export function isMermaid(source: string): boolean {
   const lines = source.split('\n');
-  const i = firstStatementIndex(lines);
-  if (i >= 0 && HEADER_RE.test(lines[i])) {
+  const index = firstStatementIndex(lines);
+  if (index >= 0 && HEADER_RE.test(lines[index])) {
     return true;
   }
-  const h = mermaidHeader(source);
-  return !!h && h.type in CONVERTERS;
+  const header = mermaidHeader(source);
+  return !!header && header.type in CONVERTERS;
 }
 
 /** The Mermaid diagram type when the source starts with one yuhwa does not convert. */
 export function isOtherMermaid(source: string): string | undefined {
-  const h = mermaidHeader(source);
-  return h && !(h.type in CONVERTERS) ? h.keyword : undefined;
+  const header = mermaidHeader(source);
+  return header && !(header.type in CONVERTERS) ? header.keyword : undefined;
 }
 
 /** Converts Mermaid source to yuhwa: flowcharts here, every other type through `CONVERTERS`. */

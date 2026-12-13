@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { render, use, registry, portOn, SHAPES, type RowKind, type Box } from '../src/index.ts';
 import { approxMeasure } from '../src/core/measure.ts';
-import { parseInline, segsW } from '../src/core/inline.ts';
+import { parseInline, segsW, splitBars, splitHead } from '../src/core/inline.ts';
 import { getTheme } from '../src/core/theme.ts';
 
 const noNaN = (svg: string) => assert.ok(!/NaN|Infinity/.test(svg), 'svg has NaN or Infinity');
@@ -68,14 +68,23 @@ test('built-in shapes and markers come from plugins', () => {
   const byName = (n: string) => registry.plugins.find((p) => p.name === n);
   assert.ok(byName('shapes')?.shapes?.some((s) => s.name === 'cylinder' && s.aliases?.includes('db')));
   assert.ok(byName('markers')?.markers?.some((m) => m.name === 'dot'));
-  const r = render('a "A" [shape: db]\nb "B" [shape: oval]\na -> b: [tail: dot]');
+  const r = render('a "A" [shape: cylinder]\nb "B" [ellipse]\na -> b: [tail: dot]');
   assert.deepEqual(r.diagnostics, []);
   assert.equal(r.layout.nodes.get('a')?.shape, 'cylinder');
   assert.equal(r.layout.nodes.get('b')?.shape, 'ellipse');
   assert.match(r.svg, /<circle /);
 });
 
-test('a plugin shape gets aliases and its own ports', () => {
+test("another tool's shape name is not accepted: the warning names the shape", () => {
+  const r = render('a "A" [shape: db]\nb "B" [oval]');
+  assert.deepEqual(
+    r.diagnostics.map((d) => d.message),
+    ['Unknown shape "db": write shape: cylinder', 'Unknown node prop "oval": write [ellipse]'],
+  );
+  assert.equal(r.layout.nodes.get('a')?.shape, 'rounded');
+});
+
+test('a plugin shape gets its own ports, and its aliases are hints', () => {
   use({
     name: 'test-lens',
     shapes: [
@@ -89,7 +98,11 @@ test('a plugin shape gets aliases and its own ports', () => {
     ],
   });
   assert.ok(SHAPES.includes('lens'));
-  const r = render('direction: down\na "A" [shape: eye]\nb "B"\na -> b');
+  assert.deepEqual(
+    render('a [shape: eye]').diagnostics.map((d) => d.message),
+    ['Unknown shape "eye": write shape: lens'],
+  );
+  const r = render('direction: down\na "A" [shape: lens]\nb "B"\na -> b');
   assert.deepEqual(r.diagnostics, []);
   const a = r.layout.nodes.get('a')!;
   assert.equal(a.shape, 'lens');
@@ -134,8 +147,20 @@ test('footer places items by their widths so they do not overlap', () => {
 });
 
 test('browser frame pill falls back to the node fill when the background is none', () => {
-  const r = render('theme brand {\n  background: none\n}\ntheme: brand\napp "A" [frame: browser x.com]\n');
+  const r = render('theme brand\n  background: none\ntheme: brand\napp "A" [frame: browser x.com]\n');
   assert.deepEqual(r.diagnostics, []);
   const pill = r.svg.match(/<g class="frame">.*?<rect [^>]*>/)![0];
   assert.doesNotMatch(pill, /<rect [^>]*fill="none"/);
+});
+
+test('bar lists keep spans and code whole', () => {
+  assert.deepEqual(splitBars('a | {#10b981 | 2 min ago} | `x|y` | '), ['a', '{#10b981 | 2 min ago}', '`x|y`', '']);
+  assert.deepEqual(splitHead(' {green | 99.9 %} up time '), ['{green | 99.9 %}', 'up time']);
+  assert.deepEqual(splitHead('41ms'), ['41ms', '']);
+  const { svg, diagnostics } = render(
+    'footer: v2 | updated {#10b981 | 2 min ago}\napi {\n  stat: {green | 99.9%} up | 41ms p95\n}',
+  );
+  assert.deepEqual(diagnostics, []);
+  assert.ok(!svg.includes('{#10b981'), 'span is drawn, not left as text');
+  assert.ok(!svg.includes('99.9%}'));
 });

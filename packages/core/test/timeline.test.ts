@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, setPartTone, type PartEdit } from '../src/index.ts';
-import { timelineKind } from '../src/plugins/timeline.ts';
+import { timelineEditing, timelineKind } from '../src/plugins/timeline.ts';
+import { renderText } from '../src/index.ts';
 
 const SRC = `timeline roadmap "Roadmap" {
   2025: Private beta
@@ -14,7 +15,7 @@ const SRC = `timeline roadmap "Roadmap" {
 
 const ed = (edit: PartEdit, src = SRC) => editPart(src, 'roadmap', edit);
 const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
-const parts = (src: string) => timelineKind.parts!(parse(src).panels[0].data as any);
+const parts = (src: string) => timelineEditing.parts!(parse(src).panels[0].data as any);
 
 test('timeline: parts carry when, text and moves', () => {
   const list = parts(SRC);
@@ -26,11 +27,11 @@ test('timeline: parts carry when, text and moves', () => {
   assert.deepEqual(list[0].actions, ['down', 'remove']);
   assert.deepEqual(list[1].actions, ['up', 'down', 'remove']);
   assert.deepEqual(list[2].actions, ['up', 'remove']);
-  assert.equal(timelineKind.adds, 'event');
+  assert.equal(timelineEditing.adds, 'event');
   assert.ok(Object.keys(timelineKind.options!).every((k) => timelineKind.help?.[k]));
 });
 
-test('timeline: sets when, text and colour in place', () => {
+test('timeline: sets when, text and color in place', () => {
   const r = ed({ op: 'set', id: 'Q2', key: 'when', value: '2025 Q2' });
   assert.equal(r.source, SRC.replace('  Q2 [green]', '  2025 Q2 [green]'));
   assert.equal(r.id, 'e2');
@@ -82,10 +83,22 @@ test('timeline: removes an event with its details and adds one', () => {
   assert.deepEqual(parse(r.source).diagnostics, []);
 });
 
-test('timeline recolour skips a line that only looks like an event before props come off', () => {
+test('timeline recolor skips a line that only looks like an event before props come off', () => {
   const src = 'timeline t {\n  a: [red]\n  b: Launch\n  c: Ship\n}\n';
   const out = setPartTone(src, 't', 'b', 'green');
   assert.match(out, /\n  a: \[red\]\n/);
   assert.match(out, /\n  b \[green\]: Launch\n/);
   assert.match(out, /\n  c: Ship\n/);
+});
+
+test('timeline: text form lists events with their details', () => {
+  const source = 'timeline t {\n  2025 Q1: Beta\n    40 **partners**\n  Q2 [green]: Launch\n}';
+  assert.deepEqual(renderText(source).text.trimEnd().split('\n'), [
+    '2025 Q1  ● Beta',
+    '           · 40 partners',
+    'Q2       ● Launch',
+  ]);
+  const ascii = renderText(source, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /Q2 {7}\* Launch/);
 });

@@ -29,12 +29,12 @@ export interface Venn {
 }
 
 export const MAX_SETS = 4;
-const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[^:"[\]&])+?`;
-/** the ` & ` between two names of a region, outside quotes; the group keeps it when splitting */
-export const SPLIT_RE: RegExp = /(\s*&\s*)(?=(?:(?:[^"\\]|\\.)*"(?:[^"\\]|\\.)*")*(?:[^"\\]|\\.)*$)/;
-export const LINE_RE: RegExp = new RegExp(String.raw`^(${NAME}(?:\s*&\s*${NAME})*)(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
+const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[^:"[\],])+?`;
+/** the `, ` between two names of a region, outside quotes; the group keeps it when splitting */
+export const SPLIT_RE: RegExp = /(\s*,\s*)(?=(?:(?:[^"\\]|\\.)*"(?:[^"\\]|\\.)*")*(?:[^"\\]|\\.)*$)/;
+export const LINE_RE: RegExp = new RegExp(String.raw`^(${NAME}(?:\s*,\s*${NAME})*)(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
 export const HEAD_RE: RegExp = new RegExp(
-  String.raw`^(\s*${NAME}(?:\s*&\s*${NAME})*)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`,
+  String.raw`^(\s*${NAME}(?:\s*,\s*${NAME})*)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`,
 );
 
 const keyOf = (sets: number[]) => sets.join('&');
@@ -53,33 +53,35 @@ export function parseVenn(
     if (!line || isComment(line)) {
       return;
     }
-    const m = line.match(LINE_RE);
-    if (!m) {
-      return warn(i, `venn: cannot read "${line}" (expected "Set: text" or "A & B: text")`);
+    const match = line.match(LINE_RE);
+    if (!match) {
+      return warn(i, `venn: cannot read "${line}" (expected "Set: text" or "A, B: text")`);
     }
-    const names = m[1]
+    const names = match[1]
       .split(SPLIT_RE)
       .filter((_, k) => k % 2 === 0)
       .map(unquote);
-    if (names.some((n) => !n)) {
+    if (names.some((name) => !name)) {
       return warn(i, `venn: a set name is missing in "${line}"`);
     }
-    const props = parseProps(m[2]);
-    const idx: number[] = [];
+    // check before adding any, so a skipped line leaves no set behind
+    const fresh = [...new Set(names.filter((name) => !sets.some((set) => set.name === name)))];
+    if (sets.length + fresh.length > MAX_SETS) {
+      return warn(i, `venn: at most ${MAX_SETS} sets, "${fresh[MAX_SETS - sets.length]}" is skipped`);
+    }
+    const props = parseProps(match[2]);
+    const indexes: number[] = [];
     for (const name of names) {
-      let k = sets.findIndex((s) => s.name === name);
+      let k = sets.findIndex((set) => set.name === name);
       if (k < 0) {
-        if (sets.length >= MAX_SETS) {
-          return warn(i, `venn: at most ${MAX_SETS} sets, "${name}" is skipped`);
-        }
         k = sets.length;
         sets.push({ name, id: partId(name, seen, `s${k + 1}`, /^size$/) });
       }
-      if (!idx.includes(k)) {
-        idx.push(k);
+      if (!indexes.includes(k)) {
+        indexes.push(k);
       }
     }
-    idx.sort((a, b) => a - b);
+    indexes.sort((a, b) => a - b);
     let tone: string | undefined;
     let size: number | undefined;
     for (const [key, value] of Object.entries(props)) {
@@ -91,27 +93,27 @@ export function parseVenn(
         warn(i, `venn: unknown prop "${key}${value === 'true' ? '' : `: ${value}`}" (use color or size)`);
       }
     }
-    const key = keyOf(idx);
-    let r = byKey.get(key);
-    if (!r) {
-      r = { sets: idx, texts: [], lines: [] };
-      byKey.set(key, r);
-      regions.push(r);
+    const key = keyOf(indexes);
+    let region = byKey.get(key);
+    if (!region) {
+      region = { sets: indexes, texts: [], lines: [] };
+      byKey.set(key, region);
+      regions.push(region);
     }
-    r.line ??= i;
-    r.lines.push(i);
-    const text = m[3]?.trim();
+    region.line ??= i;
+    region.lines.push(i);
+    const text = match[3]?.trim();
     if (text) {
-      r.texts.push(text);
+      region.texts.push(text);
     }
-    if (idx.length === 1) {
-      const s = sets[idx[0]];
-      s.tone = tone ?? s.tone;
-      s.size = size ?? s.size;
-      s.line ??= i;
+    if (indexes.length === 1) {
+      const set = sets[indexes[0]];
+      set.tone = tone ?? set.tone;
+      set.size = size ?? set.size;
+      set.line ??= i;
     } else {
-      r.tone = tone ?? r.tone;
-      r.size = size ?? r.size;
+      region.tone = tone ?? region.tone;
+      region.size = size ?? region.size;
     }
   });
   return { sets, regions };
@@ -119,7 +121,7 @@ export function parseVenn(
 
 /** a set name as written: quoted when it would not read back */
 export const setName = (name: string): string =>
-  /[:"[\]&]|^\s|\s$|^(#|%%|\/\/)/.test(name) ? JSON.stringify(name) : name;
+  /[:"[\],]|^\s|\s$|^(#|%%|\/\/)/.test(name) ? JSON.stringify(name) : name;
 
 /** an overlap's part id: its sets' ids joined by `+` */
-export const regionId = (v: Venn, g: VRegion): string => g.sets.map((k) => v.sets[k].id).join('+');
+export const regionId = (data: Venn, region: VRegion): string => region.sets.map((k) => data.sets[k].id).join('+');

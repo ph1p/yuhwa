@@ -1,6 +1,7 @@
 /** The editor's shared state and the selection helpers that read it. */
-import { type Diagram, type Layout, type Point, type Target } from 'yuhwa';
-import { type Move } from './drag.ts';
+import { type Box, type Diagram, type Layout, type Point, type Target } from 'yuhwa';
+import { type BoxDragFeedback, type Move } from './drag.ts';
+import { type HostMessage } from './host.ts';
 import { type Spacing } from './spacing.ts';
 
 /** k: which of the declarations sharing the id (0 when unset) */
@@ -9,7 +10,25 @@ export type Sel = (Target & { k?: number }) | null;
 // `import "./other.yu"` reads the others
 export const MAIN = 'main.yu';
 
-type Drag = { finish: () => void; move: Move; moved: boolean; start: Point };
+export type DragViewport = {
+  initial: Box;
+  bounds: Box;
+  scale: number;
+  leading: Point;
+  trailing: Point;
+  scrollShift: Point;
+};
+
+type Drag = {
+  finish: () => void;
+  move: Move;
+  moved: boolean;
+  start: Point;
+  viewport: DragViewport;
+  feedback?: BoxDragFeedback;
+  /** the rubber band of a shift-drag on empty canvas */
+  marquee?: Box;
+};
 
 /** the editor's shared state: one object, so every module reads and writes the same values */
 export const S: {
@@ -17,11 +36,11 @@ export const S: {
   diagram: Diagram;
   L: Layout;
   selection: Sel;
+  selectedNodes: Set<string>;
   /** the spacing field under the pointer or in focus: its spaces are shaded on the canvas */
   spacing: Spacing | null;
   /** 0 = fit */
   zoom: number;
-  frozen: { viewBox: string; w: number; h: number } | null;
   files: Record<string, string>;
   current: string;
   drag: Drag | null;
@@ -30,34 +49,31 @@ export const S: {
   diagram: undefined as unknown as Diagram,
   L: undefined as unknown as Layout,
   selection: null,
+  selectedNodes: new Set(),
   spacing: null,
   zoom: 0,
-  frozen: null,
   files: { [MAIN]: '' },
   current: MAIN,
   drag: null,
 };
-export const histories: Map<string, { undo: string[]; redo: string[] }> = new Map<
-  string,
-  { undo: string[]; redo: string[] }
->();
-export const serverMode: boolean = new URLSearchParams(location.search).has('server');
-export const selKey = (s: Sel): string => (s ? `${s.kind}:${s.id}${s.k ? `#${s.k}` : ''}` : '');
+export const histories: Map<string, { undo: string[]; redo: string[] }> = new Map();
+export const selKey = (selection: Sel): string =>
+  selection ? `${selection.kind}:${selection.id}${selection.k ? `#${selection.k}` : ''}` : '';
 
 /** the k-th of `list` with the selection's id */
-const nth = <T>(list: T[], id: (x: T) => string, s: { id: string; k?: number }): T | undefined => {
-  let k = s.k ?? 0;
-  for (const x of list) {
-    if (id(x) === s.id && !k--) {
-      return x;
+const nth = <T>(list: T[], id: (item: T) => string, selection: { id: string; k?: number }) => {
+  let skip = selection.k ?? 0;
+  for (const item of list) {
+    if (id(item) === selection.id && !skip--) {
+      return item;
     }
   }
   return undefined;
 };
-export const panelDecl = (s: { id: string; k?: number }): Diagram['panels'][number] | undefined =>
-  nth(S.diagram.panels, (p) => p.id, s);
-export const laidPanel = (s: { id: string; k?: number }): Layout['panels'][number] | undefined =>
-  nth(S.L.panels, (p) => p.decl.id, s);
+export const panelDecl = (selection: { id: string; k?: number }): Diagram['panels'][number] | undefined =>
+  nth(S.diagram.panels, (panel) => panel.id, selection);
+export const laidPanel = (selection: { id: string; k?: number }): Layout['panels'][number] | undefined =>
+  nth(S.L.panels, (panel) => panel.decl.id, selection);
 
 /**
  * What main.ts does for the other modules. It fills these in at start-up, so
@@ -68,13 +84,18 @@ export const app: {
   commit(next: string): void;
   commitLayout(): void;
   deleteSelection(): void;
+  groupSelection(): void;
   addNodeAt(opts: { from?: string; group?: string }, at?: Point): void;
+  /** a message from the host after the project */
+  receive(message: Exclude<HostMessage, { type: 'project' }>): void;
 } = {
   rebuild: unset,
   commit: unset,
   commitLayout: unset,
   deleteSelection: unset,
+  groupSelection: unset,
   addNodeAt: unset,
+  receive: unset,
 };
 
 function unset(): never {

@@ -6,7 +6,7 @@
  * in timeline order, joined frame to frame unless the next one is a reset
  * frame; `->> NN` adds a link to frame NN.
  */
-import { type Converter, q, toId } from './util.ts';
+import { type Converter, quote, settingValue, toId } from './util.ts';
 
 const FRAME_RE = /^(tf|timeframe|rf|resetframe)\s+(\S+)\s+(\S+)\s+([^\s{[]+)\s*(.*)$/i;
 const DATA_RE = /^data\s+([\p{L}\p{N}_.-]+)\s*(?:`(\w+)`)?\s*\{(.*)$/u;
@@ -37,13 +37,13 @@ const LANE: Record<Kind, [string, string]> = {
   evt: ['evt', 'Events'],
 };
 
-/** event modeling's sticky-note colours */
+/** event modeling's sticky-note colors */
 const CLASSES: [Kind, string][] = [
-  ['ui', '[tone: slate]'],
-  ['pcr', '[tone: purple, shape: hexagon]'],
-  ['cmd', '[tone: blue]'],
-  ['rmo', '[tone: green]'],
-  ['evt', '[tone: orange]'],
+  ['ui', '[color: slate]'],
+  ['pcr', '[color: purple, shape: hexagon]'],
+  ['cmd', '[color: blue]'],
+  ['rmo', '[color: green]'],
+  ['evt', '[color: orange]'],
 ];
 
 interface Frame {
@@ -65,21 +65,21 @@ export const eventmodeling: Converter = (lines, ctx) => {
   const lanes = new Map<string, { title: string; frames: Frame[] }>();
   const data = new Map<string, { fields: string[]; line: number }>();
   for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    const t = l.text.trim();
-    if (/^(accTitle|accDescr)\b/.test(t)) {
-      ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
+    const line = lines[i];
+    const text = line.text.trim();
+    if (/^(accTitle|accDescr)\b/.test(text)) {
+      ctx.warnOnce('acc', line.line, 'accessibility titles (accTitle, accDescr) are skipped');
       continue;
     }
-    const d = t.match(DATA_RE);
-    if (d) {
+    const dataMatch = text.match(DATA_RE);
+    if (dataMatch) {
       // the block runs to its closing brace, maybe on the same line
       const body: string[] = [];
       let depth = 1;
-      let rest = d[3];
+      let rest = dataMatch[3];
       for (;;) {
-        for (const c of rest) {
-          depth += c === '{' ? 1 : c === '}' ? -1 : 0;
+        for (const char of rest) {
+          depth += char === '{' ? 1 : char === '}' ? -1 : 0;
         }
         body.push(depth > 0 ? rest : rest.replace(/\}\s*$/, ''));
         if (depth <= 0 || i + 1 >= lines.length) {
@@ -88,44 +88,44 @@ export const eventmodeling: Converter = (lines, ctx) => {
         rest = lines[++i].text.trim();
       }
       if (depth > 0) {
-        ctx.warn(l.line, `data block "${d[1]}" is missing its closing "}"`);
+        ctx.warn(line.line, `data block "${dataMatch[1]}" is missing its closing "}"`);
       }
-      typeNote(d[2], l.line, ctx);
-      if (data.has(d[1])) {
-        ctx.warn(l.line, `data block "${d[1]}" is defined twice: the later one is used`);
+      typeNote(dataMatch[2], line.line, ctx);
+      if (data.has(dataMatch[1])) {
+        ctx.warn(line.line, `data block "${dataMatch[1]}" is defined twice: the later one is used`);
       }
-      data.set(d[1], { fields: fieldsOf(body.join('\n')), line: l.line });
+      data.set(dataMatch[1], { fields: fieldsOf(body.join('\n')), line: line.line });
       continue;
     }
-    const m = t.match(FRAME_RE);
-    if (!m) {
-      ctx.warn(l.line, `could not read "${t}"`);
+    const frameMatch = text.match(FRAME_RE);
+    if (!frameMatch) {
+      ctx.warn(line.line, `could not read "${text}"`);
       continue;
     }
-    const [, word, num, type, entity] = m;
-    let rest = m[5];
+    const [, word, num, type, entity] = frameMatch;
+    let rest = frameMatch[5];
     const kind = KINDS[type.toLowerCase()];
     if (!kind) {
-      ctx.warn(l.line, `unknown entity type "${type}" (use ui, pcr, cmd, rmo or evt): the frame was skipped`);
+      ctx.warn(line.line, `unknown entity type "${type}" (use ui, pcr, cmd, rmo or evt): the frame was skipped`);
       continue;
     }
     if (byNum.has(num)) {
-      ctx.warn(l.line, `time frame ${num} is used twice: the later one was skipped`);
+      ctx.warn(line.line, `time frame ${num} is used twice: the later one was skipped`);
       continue;
     }
     // `Ns.Entity`: a lane per namespace and lane kind
     const dot = entity.lastIndexOf('.');
-    const ns = dot > 0 ? entity.slice(0, dot) : '';
+    const namespaceName = dot > 0 ? entity.slice(0, dot) : '';
     const [laneKey, laneTitle] = LANE[kind];
-    const lane = ns ? toId(`${ns}_${laneKey}`) : laneKey;
-    const f: Frame = {
+    const lane = namespaceName ? toId(`${namespaceName}_${laneKey}`) : laneKey;
+    const frame: Frame = {
       num,
       id: toId(`f${num}`),
       kind,
       label: dot > 0 ? entity.slice(dot + 1) : entity,
       lane,
       reset: /^r/i.test(word),
-      line: l.line,
+      line: line.line,
       links: [],
       data: [],
     };
@@ -134,39 +134,39 @@ export const eventmodeling: Converter = (lines, ctx) => {
       const inline = rest.match(INLINE_RE);
       const ref = rest.match(REF_RE);
       if (link) {
-        f.links.push(link[1]);
+        frame.links.push(link[1]);
         rest = rest.slice(link[0].length);
       } else if (inline) {
-        typeNote(inline[1], l.line, ctx);
-        f.data.push(...fieldsOf(inline[2]));
+        typeNote(inline[1], line.line, ctx);
+        frame.data.push(...fieldsOf(inline[2]));
         rest = rest.slice(inline[0].length);
       } else if (ref) {
-        f.ref = ref[1].trim();
+        frame.ref = ref[1].trim();
         rest = rest.slice(ref[0].length);
       } else {
-        ctx.warn(l.line, `could not read "${rest}" after frame ${num}: it was skipped`);
+        ctx.warn(line.line, `could not read "${rest}" after frame ${num}: it was skipped`);
         break;
       }
     }
-    frames.push(f);
-    byNum.set(num, f);
+    frames.push(frame);
+    byNum.set(num, frame);
     if (!lanes.has(lane)) {
-      lanes.set(lane, { title: ns ? `${ns}: ${laneTitle}` : laneTitle, frames: [] });
+      lanes.set(lane, { title: namespaceName ? `${namespaceName}: ${laneTitle}` : laneTitle, frames: [] });
     }
-    lanes.get(lane)!.frames.push(f);
+    lanes.get(lane)!.frames.push(frame);
   }
   // data blocks fill in the frames that name them
   const used = new Set<string>();
-  for (const f of frames) {
-    if (!f.ref) {
+  for (const frame of frames) {
+    if (!frame.ref) {
       continue;
     }
-    const block = data.get(f.ref);
+    const block = data.get(frame.ref);
     if (block) {
-      used.add(f.ref);
-      f.data.push(...block.fields);
+      used.add(frame.ref);
+      frame.data.push(...block.fields);
     } else {
-      ctx.warn(f.line, `data block "${f.ref}" is not defined`);
+      ctx.warn(frame.line, `data block "${frame.ref}" is not defined`);
     }
   }
   for (const [id, block] of data) {
@@ -177,45 +177,45 @@ export const eventmodeling: Converter = (lines, ctx) => {
 
   const out: string[] = [];
   if (ctx.title !== undefined) {
-    out.push(`title: ${ctx.title}`);
+    out.push(`title: ${settingValue(ctx.title)}`);
   }
-  out.push('direction: right', 'lanes: on', '');
-  const kinds = new Set(frames.map((f) => f.kind));
+  out.push('direction: right', 'lanes: true', '');
+  const kinds = new Set(frames.map((frame) => frame.kind));
   for (const [kind, props] of CLASSES) {
     if (kinds.has(kind)) {
       out.push(`.${kind} ${props}`);
     }
   }
   for (const [id, lane] of lanes) {
-    out.push('', `group ${id} ${q(lane.title)} {`);
-    for (const f of lane.frames) {
-      const sub = f.data.length ? ` [sub: ${q(f.data.join(', '))}]` : '';
-      out.push(`  ${f.id} ${q(f.label)} .${f.kind}${sub}`);
+    out.push('', `group ${id} ${quote(lane.title)} {`);
+    for (const frame of lane.frames) {
+      const sub = frame.data.length ? ` [sub: ${quote(frame.data.join(', '))}]` : '';
+      out.push(`  ${frame.id} ${quote(frame.label)} .${frame.kind}${sub}`);
     }
     out.push('}');
   }
   // the timeline: frame numbers in order, each joined to the next unless that one resets
-  const timeline = [...frames].sort((a, b) => numOrder(a.num, b.num));
+  const timeline = [...frames].sort((left, right) => numOrder(left.num, right.num));
   const edges = new Set<string>();
-  const edge = (a: Frame, b: Frame, tail = '') => {
-    if (a !== b) {
-      edges.add(`${a.id} -> ${b.id}${tail}`);
+  const edge = (from: Frame, to: Frame, tail = '') => {
+    if (from !== to) {
+      edges.add(`${from.id} -> ${to.id}${tail}`);
     }
   };
-  timeline.forEach((f, i) => {
+  timeline.forEach((frame, i) => {
     const next = timeline[i + 1];
     // a reset frame has no relation to the one before, but keeps its place on the timeline
     if (next) {
-      edge(f, next, next.reset ? ': [opacity: 0]' : '');
+      edge(frame, next, next.reset ? ': [opacity: 0]' : '');
     }
   });
-  for (const f of frames) {
-    for (const n of f.links) {
-      const to = byNum.get(n);
+  for (const frame of frames) {
+    for (const linked of frame.links) {
+      const to = byNum.get(linked);
       if (to) {
-        edge(f, to);
+        edge(frame, to);
       } else {
-        ctx.warn(f.line, `frame ${f.num} links to frame ${n}, which does not exist`);
+        ctx.warn(frame.line, `frame ${frame.num} links to frame ${linked}, which does not exist`);
       }
     }
   }
@@ -226,38 +226,38 @@ export const eventmodeling: Converter = (lines, ctx) => {
 };
 
 /** frame numbers compare as numbers when both are, else as text */
-function numOrder(a: string, b: string): number {
-  const [x, y] = [Number(a), Number(b)];
-  return Number.isFinite(x) && Number.isFinite(y) ? x - y : a.localeCompare(b);
+function numOrder(left: string, right: string) {
+  const [x, y] = [Number(left), Number(right)];
+  return Number.isFinite(x) && Number.isFinite(y) ? x - y : left.localeCompare(right);
 }
 
 /** `name: string, price: 20.4` or a JSON object's top-level entries, one string each */
-function fieldsOf(body: string): string[] {
+function fieldsOf(body: string) {
   const inner = body.trim().replace(/^\{|\}$/g, '');
   const out: string[] = [];
-  let cur = '';
+  let current = '';
   let depth = 0;
   let quote = '';
-  for (const c of inner) {
+  for (const char of inner) {
     if (quote) {
-      quote = c === quote ? '' : quote;
-    } else if (c === '"' || c === "'") {
-      quote = c;
-    } else if (c === '{' || c === '[') {
+      quote = char === quote ? '' : quote;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '{' || char === '[') {
       depth++;
-    } else if (c === '}' || c === ']') {
+    } else if (char === '}' || char === ']') {
       depth--;
-    } else if ((c === ',' || c === '\n') && !depth) {
-      out.push(cur);
-      cur = '';
+    } else if ((char === ',' || char === '\n') && !depth) {
+      out.push(current);
+      current = '';
       continue;
     }
-    cur += c;
+    current += char;
   }
-  out.push(cur);
+  out.push(current);
   return out
-    .map((s) =>
-      s
+    .map((field) =>
+      field
         .trim()
         .replace(/^["']([^"']*)["']\s*:/, '$1:')
         .replace(/:\s*["']([^"']*)["']$/, ': $1')
@@ -267,7 +267,7 @@ function fieldsOf(body: string): string[] {
 }
 
 /** a `json`, `md` … type prefix: Mermaid draws them all as text, and so does yuhwa */
-function typeNote(type: string | undefined, line: number, ctx: Parameters<Converter>[1]): void {
+function typeNote(type: string | undefined, line: number, ctx: Parameters<Converter>[1]) {
   if (type) {
     ctx.warnOnce('data-type', line, `data types such as \`${type}\` are shown as plain text`);
   }

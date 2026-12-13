@@ -16,7 +16,7 @@
  * MDX takes it as JSX. `.mdx` files always get images (`output: 'img'`).
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
- * `zoom: 'inline'` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
+ * `inlineScript` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
  */
 import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
 import { renderBlock } from './node.ts';
@@ -34,14 +34,14 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
   const lines = md.split('\n');
   const out: string[] = [];
   const jsx = /\.mdx$/i.test(file ?? '');
-  let script = opts.zoom === 'inline' && !jsx;
+  let script = !!opts.inlineScript && !jsx;
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(FENCE);
-    if (!m) {
+    const match = lines[i].match(FENCE);
+    if (!match) {
       out.push(lines[i]);
       continue;
     }
-    const [, fence, lang, meta] = m;
+    const [, fence, lang, meta] = match;
     // CommonMark: the closing fence uses the same char, at least as many
     const close = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}\\s*$`);
     let j = i + 1;
@@ -58,15 +58,15 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
     // MDX reads an inline SVG's `<style>` and attributes as JSX, so it always gets images
     const figure = renderBlock(source, meta.trim(), jsx ? { ...opts, output: 'img' } : opts, { file, line: i + 1 });
     let { html } = figure;
-    for (const f of figure.files) {
-      files?.add(f);
+    for (const diagramFile of figure.files) {
+      files?.add(diagramFile);
     }
     // MDX keeps written JSX verbatim, so use the JSX attribute names there, and
     // braces (in titles or error text) would start a JS expression
     if (jsx) {
       html = html
-        .replace(/ (class|srcset)="/g, (_, a: string) => ` ${JSX_ATTR[a]}="`)
-        .replace(/[{}]/g, (c) => (c === '{' ? '&#123;' : '&#125;'));
+        .replace(/ (class|srcset)="/g, (_, attribute: string) => ` ${JSX_ATTR[attribute]}="`)
+        .replace(/[{}]/g, (brace) => (brace === '{' ? '&#123;' : '&#125;'));
     }
     if (script) {
       html += toHtml(zoomTag());
@@ -83,7 +83,7 @@ interface VitePlugin {
   name: string;
   enforce: 'pre';
   transform: (
-    this: { addWatchFile?: (id: string) => void; error: (msg: string) => never },
+    this: { addWatchFile?: (id: string) => void; error: (message: string) => never },
     code: string,
     id: string,
   ) => string | null;
@@ -104,12 +104,12 @@ export default function yuhwaIronmark(opts: YuhwaDocsOptions & { include?: RegEx
         const files = new Set<string>();
         const out = renderFences(code, docs, file, files);
         // the dev server reloads the page when a diagram file it read changes
-        for (const f of files) {
-          this.addWatchFile?.(f);
+        for (const diagramFile of files) {
+          this.addWatchFile?.(diagramFile);
         }
         return out;
-      } catch (e) {
-        return this.error((e as Error).message);
+      } catch (error) {
+        return this.error((error as Error).message);
       }
     },
   };

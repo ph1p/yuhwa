@@ -13,8 +13,7 @@
  * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
  */
-import { render, type Options } from './api.ts';
-import { getScheme } from './core/theme.ts';
+import { renderSides, type DiagramOptions, type ViewOptions } from './api.ts';
 
 export interface MdBlock {
   index: number;
@@ -28,23 +27,22 @@ export interface MdBlock {
   image?: [number, number];
 }
 
-export interface MdOptions {
+/** the diagram options every block shares, plus what the Markdown output needs */
+export interface MdOptions extends DiagramOptions, Pick<ViewOptions, 'darkTheme'> {
   /** directory for SVGs, relative to the markdown file (default "diagrams") */
   outDir?: string;
   /** used to name unnamed blocks: <baseName>-<n> */
   baseName?: string;
-  /** also write a dark variant and emit a <picture> element */
-  dark?: boolean;
+  /**
+   * A dark image and a `<picture>` for every block (default true): a theme
+   * pair (`theme: sepia, ocean`) draws its dark side, a block without a theme
+   * draws midnight. `false` writes one image per block.
+   */
+  darkTheme?: boolean;
   /** keep ```yuhwa and ```yu fences instead of converting them to comments */
   keepFences?: boolean;
-  /** reads `import "..."` targets, see Options.resolve */
-  resolve?: (path: string) => string | undefined;
   /** path of the markdown file; imports in blocks resolve against its folder */
   file?: string;
-  /** kit files every block shares, see Options.kit */
-  kit?: Options['kit'];
-  /** variables every block sees, see Options.vars */
-  vars?: Options['vars'];
   /**
    * Link each image to this URL, such as a page that pans and zooms the
    * diagram (`yuhwa md --view`). Gets the block's source.
@@ -62,7 +60,7 @@ export interface MdResult {
 /** fence languages that hold a diagram */
 export const MD_LANGUAGES: string[] = ['yuhwa', 'yu'];
 // longest first, so `<!--yuhwa` is not read as `yu` plus a name
-const LANG = [...MD_LANGUAGES].sort((a, b) => b.length - a.length).join('|');
+const LANG = [...MD_LANGUAGES].sort((left, right) => right.length - left.length).join('|');
 /** `<!--yuhwa name` or `<!--yu name` */
 const COMMENT_OPEN = new RegExp(`^<!--\\s*(?:${LANG})(?:\\s+([\\w.-]+))?\\s*$`);
 
@@ -97,21 +95,21 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
   const blocks: PageBlock[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].replace(/\r$/, '');
-    let close: (l: string) => boolean;
+    let close: (text: string) => boolean;
     let lang: string;
     let meta = '';
-    let m = line.match(FENCE);
-    if (m) {
-      const fence = m[1];
+    let match = line.match(FENCE);
+    if (match) {
+      const fence = match[1];
       // CommonMark: the closing fence uses the same char, at least as many
       const closer = new RegExp(`^ {0,3}${fence[0]}{${fence.length},}\\s*$`);
-      close = (l) => closer.test(l);
-      lang = m[2];
-      meta = m[3].trim();
-    } else if ((m = line.match(COMMENT_OPEN))) {
-      close = (l) => l.trim() === '-->';
+      close = (text) => closer.test(text);
+      lang = match[2];
+      meta = match[3].trim();
+    } else if ((match = line.match(COMMENT_OPEN))) {
+      close = (text) => text.trim() === '-->';
       lang = 'comment';
-      meta = m[1] ?? '';
+      meta = match[1] ?? '';
     } else {
       continue;
     }
@@ -125,14 +123,17 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
     // `no-render` fences show source only (often a fragment); the docs integrations skip them too
     const wanted = lang === 'comment' || (languages.includes(lang) && !/(^|\s)no-render(\s|$)/.test(meta));
     if (wanted) {
-      const name = meta.split(/\s+/).find((w) => /^[\w.-]+$/.test(w) && !FLAGS.has(w));
+      const name = meta.split(/\s+/).find((word) => /^[\w.-]+$/.test(word) && !FLAGS.has(word));
       blocks.push({
         index: blocks.length,
         lang,
         ...(name ? { name } : {}),
         line: i + 1,
         end: j + 1,
-        source: lines.slice(i + 1, j).join('\n'),
+        source: lines
+          .slice(i + 1, j)
+          .map((sourceLine) => sourceLine.replace(/\r$/, ''))
+          .join('\n'),
       });
     }
     i = j;
@@ -142,8 +143,8 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
 
 function imageRef(name: string, lightPath: string, darkPath?: string, href?: string): string {
   if (darkPath) {
-    const pic = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
-    return href ? `<a href="${href.replace(/"/g, '%22')}">${pic}</a>` : pic;
+    const picture = `<picture><source media="(prefers-color-scheme: dark)" srcset="${darkPath}"><img alt="${name}" src="${lightPath}"></picture>`;
+    return href ? `<a href="${href.replace(/"/g, '%22')}">${picture}</a>` : picture;
   }
   return href ? `[![${name}](${lightPath})](${href})` : `![${name}](${lightPath})`;
 }
@@ -158,82 +159,96 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
   const lines = md.split('\n');
   const used = new Set<string>();
   return pageBlocks(md).map(({ index, name, source, lang, line, end }) => {
-    let n = name ?? `${baseName}-${index + 1}`;
-    while (used.has(n)) {
-      n += '-' + (index + 1);
+    let blockName = name ?? `${baseName}-${index + 1}`;
+    while (used.has(blockName)) {
+      blockName += '-' + (index + 1);
     }
-    used.add(n);
-    const b: MdBlock = {
+    used.add(blockName);
+    const block: MdBlock = {
       index,
-      name: n,
+      name: blockName,
       source,
       kind: lang === 'comment' ? 'comment' : 'fence',
       start: line - 1,
       end: end - 1,
     };
     // generated image: next non-blank line
-    let k = b.end + 1;
-    while (k < lines.length && lines[k].trim() === '' && k <= b.end + 1) {
-      k++;
+    let imageLine = block.end + 1;
+    while (imageLine < lines.length && lines[imageLine].trim() === '' && imageLine <= block.end + 1) {
+      imageLine++;
     }
-    const candidate = unlinked(lines[k]?.trim() ?? '');
-    const path = inDir(outDir, `${n}.svg`);
-    if (candidate === imageRef(n, path) || candidate === imageRef(n, path, inDir(outDir, `${n}.dark.svg`))) {
-      b.image = [k, k];
+    const candidate = unlinked(lines[imageLine]?.trim() ?? '');
+    const path = inDir(outDir, `${blockName}.svg`);
+    if (
+      candidate === imageRef(blockName, path) ||
+      candidate === imageRef(blockName, path, inDir(outDir, `${blockName}.dark.svg`))
+    ) {
+      block.image = [imageLine, imageLine];
     }
-    return b;
+    return block;
   });
 }
 
 const inDir = (dir: string, file: string) => (dir ? dir.replace(/\/+$/, '') + '/' + file : file);
 
-export function processMarkdown(md: string, opts: MdOptions = {}): MdResult {
-  const outDir = opts.outDir ?? 'diagrams';
-  const blocks = findBlocks(md, opts.baseName, outDir);
+const usesCrlf = (md: string) => md.includes('\r\n');
+const toLf = (md: string) => md.replace(/\r\n/g, '\n');
+
+export function processMarkdown(rawMd: string, opts: MdOptions = {}): MdResult {
+  const crlf = usesCrlf(rawMd);
+  const md = toLf(rawMd);
+  const { outDir = 'diagrams', baseName, darkTheme, keepFences, view, ...diagramOpts } = opts;
+  const blocks = findBlocks(md, baseName, outDir);
   const lines = md.split('\n');
   const files: MdResult['files'] = [];
   const diagnostics: MdResult['diagnostics'] = [];
   // edit bottom-up so line numbers stay valid
-  for (const b of [...blocks].reverse()) {
-    const io = { resolve: opts.resolve, file: opts.file, kit: opts.kit, vars: opts.vars };
-    // with a dark variant, each image draws one side of the diagram's light/dark pair
-    const light = render(b.source, { ...io, scheme: opts.dark ? 'light' : undefined });
-    for (const dg of light.diagnostics) {
-      diagnostics.push({ block: b.name, line: dg.line, message: dg.message, severity: dg.severity });
+  for (const block of [...blocks].reverse()) {
+    // each image draws one side: a block without a theme draws paper and midnight
+    const { light, dark } = renderSides(block.source, { ...diagramOpts, darkTheme });
+    for (const diagnostic of light.diagnostics) {
+      diagnostics.push({
+        block: block.name,
+        line: diagnostic.line,
+        message: diagnostic.message,
+        severity: diagnostic.severity,
+      });
     }
-    const lightPath = inDir(outDir, `${b.name}.svg`);
+    const lightPath = inDir(outDir, `${block.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
     // the viewer gets the text only, so a block with imports keeps a plain image
-    const href = light.diagram.imports?.length ? undefined : opts.view?.(b.source);
-    let ref = imageRef(b.name, lightPath, undefined, href);
-    if (opts.dark) {
-      const pair = getScheme(light.diagram.settings.theme, light.diagram.themes);
-      const dark = render(b.source, { ...io, theme: pair?.dark ?? 'midnight' });
-      const darkPath = inDir(outDir, `${b.name}.dark.svg`);
+    const href = light.diagram.imports?.length ? undefined : view?.(block.source);
+    let ref = imageRef(block.name, lightPath, undefined, href);
+    if (dark) {
+      const darkPath = inDir(outDir, `${block.name}.dark.svg`);
       files.push({ path: darkPath, svg: dark.svg + '\n' });
-      ref = imageRef(b.name, lightPath, darkPath, href);
+      ref = imageRef(block.name, lightPath, darkPath, href);
     }
     const replacement: string[] = [];
-    if (b.kind === 'fence' && !opts.keepFences) {
-      replacement.push(`<!--yuhwa ${b.name}`, ...b.source.split('\n'), '-->');
+    if (block.kind === 'fence' && !keepFences) {
+      replacement.push(`<!--yuhwa ${block.name}`, ...block.source.split('\n'), '-->');
     } else {
-      replacement.push(...lines.slice(b.start, b.end + 1));
+      replacement.push(...lines.slice(block.start, block.end + 1));
     }
     replacement.push(ref);
-    const end = b.image ? b.image[1] : b.end;
-    lines.splice(b.start, end - b.start + 1, ...replacement);
+    const end = block.image ? block.image[1] : block.end;
+    lines.splice(block.start, end - block.start + 1, ...replacement);
   }
   files.reverse();
-  return { markdown: lines.join('\n'), files, blocks, diagnostics };
+  const markdown = lines.join('\n');
+  return { markdown: crlf ? markdown.replace(/\n/g, '\r\n') : markdown, files, blocks, diagnostics };
 }
 
 /** Replace the source of block `index` in a markdown document. */
-export function replaceBlockSource(md: string, index: number, source: string): string {
-  const b = findBlocks(md)[index];
-  if (!b) {
+export function replaceBlockSource(rawMd: string, index: number, source: string): string {
+  const crlf = usesCrlf(rawMd);
+  const md = toLf(rawMd);
+  const block = findBlocks(md)[index];
+  if (!block) {
     throw new Error(`No yuhwa block #${index}`);
   }
   const lines = md.split('\n');
-  lines.splice(b.start + 1, b.end - b.start - 1, ...source.split('\n'));
-  return lines.join('\n');
+  lines.splice(block.start + 1, block.end - block.start - 1, ...toLf(source).split('\n'));
+  const markdown = lines.join('\n');
+  return crlf ? markdown.replace(/\n/g, '\r\n') : markdown;
 }

@@ -1,6 +1,6 @@
 /** Helpers shared by the Mermaid converters. */
 import { table } from '../../core/guard.ts';
-import { quote } from '../../core/lex.ts';
+import { quote as lexQuote } from '../../core/lex.ts';
 import { STATEMENT_KEYWORDS } from '../../core/settings.ts';
 
 /** one source line after the header, with its 1-based line number */
@@ -26,24 +26,30 @@ export interface Ctx {
 export type Converter = (lines: Line[], ctx: Ctx) => string[];
 
 /** a quoted yuhwa string */
-export const q = (s: string): string => JSON.stringify(s);
+export const quote = (text: string): string => JSON.stringify(text);
 
 /**
- * `s` bare, or in double quotes when `special` matches it. `"` and `\` inside
+ * `text` bare, or in double quotes when `special` matches it. `"` and `\` inside
  * the quotes are escaped; the lexer's and the panels' unquote undo that.
  */
-export const quoteIf = (s: string, special: RegExp): string => (special.test(s) ? quote(s) : s);
+export const quoteIf = (text: string, special: RegExp): string => (special.test(text) ? lexQuote(text) : text);
+
+/**
+ * A setting value (`key: value`), quoted only when it would not read back bare:
+ * quotes, braces, line breaks, edge spaces or ` //`, which starts a comment.
+ */
+export const settingValue = (value: string): string => quoteIf(value, /[\n\r"'{}]|\s\/\/|^\s|\s$/);
 
 /** a prop value, quoted unless it is one plain word */
-export const pv = (s: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(s) ? s : q(s));
+export const pv = (value: string): string => (/^[\p{L}\p{N}_.#/-]+$/u.test(value) ? value : quote(value));
 
 /** Mermaid label text: quotes, `<br>`, entities and inline HTML removed */
-export function cleanLabel(s: string, keepMarkdown = false): string {
-  let t = s.trim();
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
-    t = t.slice(1, -1);
+export function cleanLabel(label: string, keepMarkdown = false): string {
+  let text = label.trim();
+  if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+    text = text.slice(1, -1);
   }
-  t = t
+  text = text
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/?(b|i|em|strong|span|code)[^>]*>/gi, '')
     .replace(/&quot;|#quot;/g, '"')
@@ -52,14 +58,14 @@ export function cleanLabel(s: string, keepMarkdown = false): string {
     .replace(/\bfa[bsr]?:fa-[\w-]+\s*/g, '')
     .replace(/^`(.*)`$/s, '$1');
   if (!keepMarkdown) {
-    t = t.replace(/\*\*(.+?)\*\*/g, '$1');
+    text = text.replace(/\*\*(.+?)\*\*/g, '$1');
   }
-  return t.trim();
+  return text.trim();
 }
 
 /** label text on one line, for panel bodies */
-export const oneLine = (s: string, keepMarkdown = false): string =>
-  cleanLabel(s, keepMarkdown).replace(/\s*\n\s*/g, ' ');
+export const oneLine = (label: string, keepMarkdown = false): string =>
+  cleanLabel(label, keepMarkdown).replace(/\s*\n\s*/g, ' ');
 
 /** a yuhwa id from any Mermaid name */
 export function toId(raw: string, reserved: Set<string> = RESERVED): string {
@@ -73,6 +79,24 @@ export function toId(raw: string, reserved: Set<string> = RESERVED): string {
   }
   if (reserved.has(id)) {
     id += '_';
+  }
+  return id;
+}
+
+/**
+ * The yuhwa id for a Mermaid name, remembered in `ids`. Names that sanitize to
+ * the same id (`a.b`, `a_b`) get `_2`, `_3`, ... so they stay separate nodes.
+ */
+export function uniqueId(raw: string, ids: Map<string, string>): string {
+  let id = ids.get(raw);
+  if (id === undefined) {
+    const base = toId(raw);
+    const taken = new Set(ids.values());
+    id = base;
+    for (let suffix = 2; taken.has(id); suffix++) {
+      id = `${base}_${suffix}`;
+    }
+    ids.set(raw, id);
   }
   return id;
 }
@@ -92,17 +116,33 @@ export function panelId(title: string | undefined, fallback: string): string {
   return /^[\p{L}_]/u.test(id) ? id : fallback;
 }
 
-/** `kind id "Title" [props] {`, the body indented, `}` */
+/**
+ * Props as the lines at the top of a panel body: `key: value` stays, a bare
+ * flag becomes `flag: true`. A blank line follows when the body goes on.
+ */
+export function propLines(props: string[], bodyFollows = true): string[] {
+  if (!props.length) {
+    return [];
+  }
+  const lines = props.map((prop) => (prop.includes(':') ? prop : `${prop}: true`));
+  return bodyFollows ? [...lines, ''] : lines;
+}
+
+/** `kind id "Title" {`, its props as the first body lines, the body indented, `}` */
 export function panel(kind: string, id: string, title: string | undefined, props: string[], body: string[]): string[] {
   const head = [kind, id];
   if (title) {
-    head.push(q(title));
-  }
-  if (props.length) {
-    head.push(`[${props.join(', ')}]`);
+    head.push(quote(title));
   }
   head.push('{');
-  return [head.join(' '), ...body.map((l) => (l ? '  ' + l : l)), '}'];
+  const lines = [
+    ...propLines(
+      props,
+      body.some((line) => line.trim()),
+    ),
+    ...body,
+  ];
+  return [head.join(' '), ...lines.map((line) => (line ? '  ' + line : line)), '}'];
 }
 
 const TITLE = /^title\b(?!\s*(?:[-=.~<>&|[({]|:::))\s*:?\s*(.*)$/;
@@ -114,17 +154,17 @@ const TITLE_I = new RegExp(TITLE.source, 'i');
  */
 export function titleOf(text: string, ignoreCase = true): string | undefined {
   // a node called `title` is no title: `title --> b`, `title[Box]`, `title:::cls`, `title & b`
-  const m = text.match(ignoreCase ? TITLE_I : TITLE);
-  return m ? cleanLabel(m[1]) : undefined;
+  const match = text.match(ignoreCase ? TITLE_I : TITLE);
+  return match ? cleanLabel(match[1]) : undefined;
 }
 
-/** statements every diagram type shares; true when handled */
 /** `accTitle` and `accDescr` lines, which yuhwa skips */
 export const ACC_RE: RegExp = /^(accTitle|accDescr)\b/;
 
-export function common(l: Line, ctx: Ctx): boolean {
-  if (ACC_RE.test(l.text)) {
-    ctx.warnOnce('acc', l.line, 'accessibility titles (accTitle, accDescr) are skipped');
+/** statements every diagram type shares; true when handled */
+export function common(line: Line, ctx: Ctx): boolean {
+  if (ACC_RE.test(line.text)) {
+    ctx.warnOnce('acc', line.line, 'accessibility titles (accTitle, accDescr) are skipped');
     return true;
   }
   return false;
@@ -137,11 +177,11 @@ export interface Cursor {
 }
 
 /** Runs `read` on every line `common` does not handle, and warns about each line it does not read. */
-export function readLines(cursor: Cursor, ctx: Ctx, read: (l: Line) => boolean): void {
+export function readLines(cursor: Cursor, ctx: Ctx, read: (line: Line) => boolean): void {
   for (; cursor.index < cursor.lines.length; cursor.index++) {
-    const l = cursor.lines[cursor.index];
-    if (!common(l, ctx) && !read(l)) {
-      ctx.warn(l.line, `could not read "${l.text}"`);
+    const line = cursor.lines[cursor.index];
+    if (!common(line, ctx) && !read(line)) {
+      ctx.warn(line.line, `could not read "${line.text}"`);
     }
   }
 }
@@ -173,37 +213,38 @@ export function classDefLines(text: string, warn: (message: string) => void): st
 }
 
 /** `[a, "b c", 3]` → ['a', 'b c', '3'] */
-export function splitList(s: string): string[] {
-  const inner = s.trim().replace(/^\[|\]$/g, '');
+export function splitList(list: string): string[] {
+  const inner = list.trim().replace(/^\[|\]$/g, '');
   const out: string[] = [];
-  let cur = '';
+  let current = '';
   let quote = false;
-  for (const c of inner) {
-    if (c === '"') {
+  for (const char of inner) {
+    if (char === '"') {
       quote = !quote;
-    } else if (c === ',' && !quote) {
-      out.push(cur.trim());
-      cur = '';
+    } else if (char === ',' && !quote) {
+      out.push(current.trim());
+      current = '';
     } else {
-      cur += c;
+      current += char;
     }
   }
-  if (cur.trim()) {
-    out.push(cur.trim());
+  if (current.trim()) {
+    out.push(current.trim());
   }
   return out;
 }
 
 /** an edge label: bare when it is plain words, else quoted */
-export const edgeLabel = (s: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(s) ? s : q(s));
+export const edgeLabel = (label: string): string =>
+  /^[\p{L}\p{N}][\p{L}\p{N} ,!?'()+-]*$/u.test(label) ? label : quote(label);
 
 const CSS_MAP: Record<string, string> = table({
   fill: 'fill',
   stroke: 'stroke',
-  // yuhwa's `color` is the palette colour; Mermaid's `color` is the text
-  color: 'text',
+  // yuhwa's `color` is the palette color; Mermaid's `color` is the text
+  color: 'text-color',
   'stroke-width': 'stroke-width',
-  'stroke-dasharray': 'border-style',
+  'stroke-dasharray': 'style',
   'font-weight': 'font-weight',
   'font-size': 'font-size',
   rx: 'radius',
@@ -211,30 +252,30 @@ const CSS_MAP: Record<string, string> = table({
 });
 
 /** Mermaid `fill:#f96,stroke:#333` → yuhwa props */
-export function cssProps(css: string, warn: (m: string) => void): string {
+export function cssProps(css: string, warn: (message: string) => void): string {
   const parts: string[] = [];
   for (const decl of css.replace(/;$/, '').split(',')) {
-    const [k0, ...rest] = decl.split(':');
-    const k = k0?.trim();
-    let v = rest.join(':').trim();
-    if (!k) {
+    const [rawKey, ...rest] = decl.split(':');
+    const key = rawKey?.trim();
+    let value = rest.join(':').trim();
+    if (!key) {
       continue;
     }
-    const prop = CSS_MAP[k];
+    const prop = CSS_MAP[key];
     if (!prop) {
-      warn(`style "${k}" is not supported and was skipped`);
+      warn(`style "${key}" is not supported and was skipped`);
       continue;
     }
-    if (prop === 'border-style') {
-      v = 'dashed';
+    if (prop === 'style') {
+      value = 'dashed';
     } else {
-      v = v.replace(/px$/, '');
+      value = value.replace(/px$/, '');
     }
-    if (prop === 'font-weight' && v === 'bold') {
+    if (prop === 'font-weight' && value === 'bold') {
       parts.push('bold');
       continue;
     }
-    parts.push(`${prop}: ${v}`);
+    parts.push(`${prop}: ${value}`);
   }
   return parts.join(', ');
 }

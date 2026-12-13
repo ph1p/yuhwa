@@ -1,10 +1,6 @@
 /** Mermaid flowchart statements: nodes, links and their yuhwa arrow styles. */
 import { cleanLabel } from '../util.ts';
 
-// ---------------------------------------------------------------------------
-// Flowchart: parsing
-// ---------------------------------------------------------------------------
-
 /** opening bracket, closing bracket and the yuhwa shape ('' for the default box) */
 const SHAPES: [open: string, close: string, shape: string][] = [
   ['(((', ')))', 'circle'],
@@ -104,23 +100,23 @@ export class FlowStatementReader {
     return { nodes: this.nodes, edges: this.edges };
   }
 
-  private atEnd(): boolean {
+  private atEnd() {
     this.skipSpace();
     return this.pos >= this.text.length;
   }
 
-  private skipSpace(): void {
+  private skipSpace() {
     while (this.pos < this.text.length && /\s/.test(this.text[this.pos])) {
       this.pos++;
     }
   }
 
-  private rest(): string {
+  private rest() {
     return this.text.slice(this.pos);
   }
 
   /** `A & B & C`: one or more nodes joined by `&` */
-  private readNodeGroup(): FlowNode[] | null {
+  private readNodeGroup() {
     const group: FlowNode[] = [];
     for (;;) {
       const node = this.readNode();
@@ -137,7 +133,7 @@ export class FlowStatementReader {
   }
 
   /** `id`, optionally followed by a bracketed label and `:::class` suffixes */
-  private readNode(): FlowNode | null {
+  private readNode() {
     this.skipSpace();
     const idMatch = this.rest().match(NODE_ID_RE);
     if (!idMatch) {
@@ -151,7 +147,7 @@ export class FlowStatementReader {
     return node;
   }
 
-  private readShape(node: FlowNode): void {
+  private readShape(node: FlowNode) {
     for (const [open, close, shape] of SHAPES) {
       if (!this.text.startsWith(open, this.pos)) {
         continue;
@@ -168,7 +164,7 @@ export class FlowStatementReader {
     }
   }
 
-  private readClasses(node: FlowNode): void {
+  private readClasses(node: FlowNode) {
     while (this.text.startsWith(CLASS_SHORTHAND, this.pos)) {
       const name = this.text.slice(this.pos + CLASS_SHORTHAND.length).match(CLASS_NAME_RE);
       if (!name) {
@@ -196,7 +192,7 @@ export class FlowStatementReader {
     return { start, body, end, label: label !== undefined ? cleanLabel(label) : undefined };
   }
 
-  private addEdges(left: FlowNode[], right: FlowNode[], link: Link): void {
+  private addEdges(left: FlowNode[], right: FlowNode[], link: Link) {
     const { arrow, props } = edgeStyle(link);
     for (const from of left) {
       for (const to of right) {
@@ -233,16 +229,16 @@ function edgeStyle({ start, body, end }: Link): { arrow: string; props: string[]
 }
 
 /** width and dash for arrows that cannot carry them in the arrow itself (`--`, `<->`) */
-function pushLineProps(props: string[], thick: boolean, dotted: boolean): void {
+function pushLineProps(props: string[], thick: boolean, dotted: boolean) {
   if (thick) {
-    props.push('width: 3');
+    props.push('stroke-width: 3');
   }
   if (dotted) {
     props.push('style: dotted');
   }
 }
 
-function pushMarkerProps(props: string[], start: string | undefined, end: string | undefined): void {
+function pushMarkerProps(props: string[], start: string | undefined, end: string | undefined) {
   if (end && end in END_MARKER_PROPS) {
     props.push(`head: ${END_MARKER_PROPS[end]}`);
   }
@@ -252,7 +248,7 @@ function pushMarkerProps(props: string[], start: string | undefined, end: string
 }
 
 /** index of `close` at or after `from`, skipping quoted text; -1 when missing */
-function findClose(text: string, from: number, close: string): number {
+function findClose(text: string, from: number, close: string) {
   let quoted = false;
   for (let i = from; i < text.length; i++) {
     if (text[i] === '"') {

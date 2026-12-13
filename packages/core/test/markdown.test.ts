@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { processMarkdown, findBlocks, replaceBlockSource } from '../src/index.ts';
+import { processMarkdown, findBlocks, replaceBlockSource, render, type MdOptions } from '../src/index.ts';
 
 const MD = '# Doc\n\n```yuhwa checkout\na -> b\n```\n\ntext\n';
+/** one image per block, without the dark side and the <picture> */
+const plain = (md: string, opts: MdOptions = {}) => processMarkdown(md, { darkTheme: false, ...opts });
 
 test('fences become comments with an image', () => {
-  const r = processMarkdown(MD);
+  const r = plain(MD);
   assert.equal(r.files.length, 1);
   assert.equal(r.files[0].path, 'diagrams/checkout.svg');
   assert.match(r.markdown, /<!--yuhwa checkout\na -> b\n-->\n!\[checkout\]\(diagrams\/checkout\.svg\)/);
@@ -13,17 +15,17 @@ test('fences become comments with an image', () => {
 });
 
 test('```yu fences and <!--yu comments work like the yuhwa ones', () => {
-  const r = processMarkdown('```yu checkout\na -> b\n```\n');
+  const r = plain('```yu checkout\na -> b\n```\n');
   assert.match(r.markdown, /^<!--yuhwa checkout\na -> b\n-->\n!\[checkout\]/);
   const short = '<!--yu saved\nx -> y\n-->\n';
-  const out = processMarkdown(short);
+  const out = plain(short);
   assert.equal(out.files[0].path, 'diagrams/saved.svg');
   assert.ok(out.markdown.startsWith(short));
 });
 
 test('processing is idempotent', () => {
-  const once = processMarkdown(MD).markdown;
-  assert.equal(processMarkdown(once).markdown, once);
+  const once = plain(MD).markdown;
+  assert.equal(plain(once).markdown, once);
 });
 
 test('processing leaves adjacent author images and pictures intact', () => {
@@ -34,23 +36,20 @@ test('processing leaves adjacent author images and pictures intact', () => {
     '<picture><img src="logo.png"></picture>',
   ]) {
     const md = MD.replace('text', image);
-    const result = processMarkdown(md).markdown;
+    const result = plain(md).markdown;
     assert.ok(result.endsWith('\n\n' + image + '\n'));
-    assert.equal(processMarkdown(result).markdown, result);
+    assert.equal(plain(result).markdown, result);
   }
 });
 
 test('generated references in custom directories can switch dark mode', () => {
-  const dark = processMarkdown(MD, { dark: true, outDir: 'assets', keepFences: true }).markdown;
-  assert.equal(processMarkdown(dark, { dark: true, outDir: 'assets', keepFences: true }).markdown, dark);
-  assert.equal(
-    processMarkdown(dark, { outDir: 'assets' }).markdown,
-    processMarkdown(MD, { outDir: 'assets' }).markdown,
-  );
+  const dark = processMarkdown(MD, { darkTheme: true, outDir: 'assets', keepFences: true }).markdown;
+  assert.equal(processMarkdown(dark, { darkTheme: true, outDir: 'assets', keepFences: true }).markdown, dark);
+  assert.equal(plain(dark, { outDir: 'assets' }).markdown, plain(MD, { outDir: 'assets' }).markdown);
 });
 
 test('dark variant uses <picture>', () => {
-  const r = processMarkdown(MD, { dark: true });
+  const r = processMarkdown(MD);
   assert.equal(r.files.length, 2);
   assert.match(
     r.markdown,
@@ -58,8 +57,14 @@ test('dark variant uses <picture>', () => {
   );
 });
 
+test('a theme overrides every block, and darkTheme: false draws one image', () => {
+  const r = processMarkdown(MD, { theme: 'ocean', darkTheme: false });
+  assert.equal(r.files.length, 1);
+  assert.equal(r.files[0].svg, render('a -> b', { theme: 'ocean' }).svg + '\n');
+});
+
 test('unnamed blocks get numbered names', () => {
-  const r = processMarkdown('```yuhwa\nx\n```\n\n```yuhwa\ny\n```\n', { baseName: 'guide' });
+  const r = plain('```yuhwa\nx\n```\n\n```yuhwa\ny\n```\n', { baseName: 'guide' });
   assert.deepEqual(
     r.files.map((f) => f.path),
     ['diagrams/guide-1.svg', 'diagrams/guide-2.svg'],
@@ -67,13 +72,13 @@ test('unnamed blocks get numbered names', () => {
 });
 
 test('keepFences leaves fences in place', () => {
-  const r = processMarkdown(MD, { keepFences: true });
+  const r = plain(MD, { keepFences: true });
   assert.match(r.markdown, /```yuhwa checkout/);
   assert.match(r.markdown, /!\[checkout\]/);
 });
 
 test('replaceBlockSource swaps one block', () => {
-  const md = processMarkdown(MD).markdown;
+  const md = plain(MD).markdown;
   const next = replaceBlockSource(md, 0, 'a -> c');
   assert.equal(findBlocks(next)[0].source, 'a -> c');
   assert.match(next, /!\[checkout\]/);
@@ -81,20 +86,20 @@ test('replaceBlockSource swaps one block', () => {
 
 test('view links each image to the viewer, stays idempotent and can be removed', () => {
   const view = (src: string) => `https://v/#${encodeURIComponent(src)}`;
-  const linked = processMarkdown(MD, { view }).markdown;
+  const linked = plain(MD, { view }).markdown;
   assert.match(linked, /\n\[!\[checkout\]\(diagrams\/checkout\.svg\)\]\(https:\/\/v\/#a%20-%3E%20b(%0A)?\)/);
-  assert.equal(processMarkdown(linked, { view }).markdown, linked);
+  assert.equal(plain(linked, { view }).markdown, linked);
   // without the option the link goes again, and nothing doubles up
-  assert.equal(processMarkdown(linked).markdown, processMarkdown(MD).markdown);
+  assert.equal(plain(linked).markdown, plain(MD).markdown);
 
-  const dark = processMarkdown(MD, { view, dark: true }).markdown;
+  const dark = processMarkdown(MD, { view, darkTheme: true }).markdown;
   assert.match(dark, /<a href="https:\/\/v\/#[^"]+"><picture>[^]*<\/picture><\/a>/);
-  assert.equal(processMarkdown(dark, { view, dark: true }).markdown, dark);
+  assert.equal(processMarkdown(dark, { view, darkTheme: true }).markdown, dark);
 });
 
 test('view leaves blocks with imports unlinked', () => {
   const md = '```yuhwa\nimport "./shared.yu"\na -> b\n```\n';
-  const out = processMarkdown(md, { view: () => 'https://v/', resolve: () => 'x "X"' }).markdown;
+  const out = plain(md, { view: () => 'https://v/', resolve: () => 'x "X"' }).markdown;
   assert.doesNotMatch(out, /https:\/\/v\//);
 });
 
@@ -117,4 +122,24 @@ test('findBlocks skips no-render fences and fences inside other code blocks', ()
     blocks.map((b) => [b.name, b.source]),
     [['checkout', 'c']],
   );
+});
+
+test('a CRLF page keeps only CRLF endings after processMarkdown', () => {
+  const result = plain(MD.replace(/\n/g, '\r\n'));
+  assert.doesNotMatch(result.markdown, /(?<!\r)\n/);
+  assert.match(result.markdown, /<!--yuhwa checkout\r\na -> b\r\n-->\r\n!\[checkout\]/);
+  assert.equal(result.files.length, 1);
+  assert.equal(result.blocks[0].source, 'a -> b');
+  assert.equal(result.diagnostics.length, 0);
+});
+
+test('replaceBlockSource keeps CRLF endings', () => {
+  const next = replaceBlockSource(MD.replace(/\n/g, '\r\n'), 0, 'a -> c\nc -> d');
+  assert.equal(next, '# Doc\r\n\r\n```yuhwa checkout\r\na -> c\r\nc -> d\r\n```\r\n\r\ntext\r\n');
+});
+
+test('replaceBlockSource replaces a fence indented inside a list item', () => {
+  const md = '- item\n\n   ```yuhwa x\n   a -> b\n   ```\n';
+  assert.equal(findBlocks(md).length, 1);
+  assert.equal(replaceBlockSource(md, 0, '   a -> c'), '- item\n\n   ```yuhwa x\n   a -> c\n   ```\n');
 });

@@ -2,30 +2,32 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editPart, parse, render, setPartTone, type PartEdit } from '../src/index.ts';
 import type { Diagnostic } from '../src/core/types.ts';
-import { gitKind } from '../src/plugins/git.ts';
+import { gitEditing, gitKind } from '../src/plugins/git.ts';
+import { renderText } from '../src/index.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 const errors = (d: { diagnostics: Diagnostic[] }) => d.diagnostics.filter((x) => x.severity === 'error');
 
 const SRC = `git flow "Release flow" {
-  commit "init" [id: a1]
+  commit init [id: a1]
   tag v0
   commit
   branch feature/login
-  commit "login form"
-  commit "tests" [highlight]
+  commit login form
+  commit tests [highlight]
   checkout main
-  commit "fix typo" [tag: v1.0.1]
+  commit fix typo [tag: v1.0.1]
   branch empty from a1
   checkout main
   merge feature/login [tag: v1.1]
   branch hotfix from feature/login
-  cherry-pick a1 "again"
+  cherry-pick a1 again
 }
 `;
 
 const ed = (edit: PartEdit, src = SRC) => editPart(src, 'flow', edit);
 const set = (id: string, key: string, value: string | null, src = SRC) => ed({ op: 'set', id, key, value }, src).source;
-const parts = (src = SRC) => gitKind.parts!(parse(src).panels[0].data as any);
+const parts = (src = SRC) => gitEditing.parts!(parse(src).panels[0].data as any);
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
 
 type Git = {
@@ -52,23 +54,23 @@ test('git: parts list branches and commits with fields and safe moves', () => {
   assert.deepEqual(by.a1.actions, ['down']);
   assert.deepEqual(by.c3.actions, ['down', 'remove']);
   assert.deepEqual(by.c4.actions, ['up', 'remove']);
-  assert.equal(gitKind.adds, 'commit');
+  assert.equal(gitEditing.adds, 'commit');
   assert.ok(Object.keys(gitKind.options!).every((k) => gitKind.help?.[k]));
 });
 
-test('git: sets a commit message, type and colour in place', () => {
-  assert.equal(set('c3', 'text', 'login "form"'), SRC.replace('"login form"', String.raw`"login \"form\""`));
-  assert.equal(set('c2', 'text', 'wip'), SRC.replace('  commit\n', '  commit "wip"\n'));
-  assert.equal(set('a1', 'text', null), SRC.replace('commit "init" [id: a1]', 'commit [id: a1]'));
+test('git: sets a commit message, type and color in place', () => {
+  assert.equal(set('c3', 'text', 'login "form"'), SRC.replace('login form', 'login "form"'));
+  assert.equal(set('c2', 'text', 'wip'), SRC.replace('  commit\n', '  commit wip\n'));
+  assert.equal(set('a1', 'text', null), SRC.replace('commit init [id: a1]', 'commit [id: a1]'));
   assert.equal(
     set('v1.1', 'text', 'Merge login'),
-    SRC.replace('merge feature/login [', 'merge feature/login "Merge login" ['),
+    SRC.replace('merge feature/login [', 'merge feature/login Merge login ['),
   );
-  assert.equal(set('c7', 'text', 'pick'), SRC.replace('"again"', '"pick"'));
+  assert.equal(set('c7', 'text', 'pick'), SRC.replace('a1 again', 'a1 pick'));
   assert.equal(set('c4', 'type', 'reverse'), SRC.replace('[highlight]', '[reverse]'));
   assert.equal(set('c4', 'type', 'normal'), SRC.replace(' [highlight]', ''));
   assert.equal(set('c3', 'type', 'odd'), SRC);
-  assert.equal(set('c3', 'color', 'red'), SRC.replace('"login form"', '"login form" [red]'));
+  assert.equal(set('c3', 'color', 'red'), SRC.replace('login form', 'login form [red]'));
   assert.equal(set('a1', 'color', 'red'), SRC.replace('[id: a1]', '[id: a1, red]'));
 });
 
@@ -86,25 +88,38 @@ test('git: renaming an id or tag follows the refs to it', () => {
   assert.equal(ed({ op: 'set', id: 'c3', key: 'id', value: 'x9' }).id, 'x9');
 });
 
+test('git: renaming an id follows a merge that names it', () => {
+  const src = `git flow {
+  commit one [id: a1]
+  branch f
+  commit two
+  checkout main
+  commit three
+  merge a1
+}
+`;
+  clean(src);
+  const renamed = ed({ op: 'set', id: 'a1', key: 'id', value: 'b2' }, src);
+  assert.equal(renamed.source, src.replaceAll('a1', 'b2'));
+  clean(renamed.source);
+});
+
 test('git: moves, removes and adds commits', () => {
   const down = ed({ op: 'down', id: 'c3' });
   assert.equal(
     down.source,
-    SRC.replace(
-      '  commit "login form"\n  commit "tests" [highlight]',
-      '  commit "tests" [highlight]\n  commit "login form"',
-    ),
+    SRC.replace('  commit login form\n  commit tests [highlight]', '  commit tests [highlight]\n  commit login form'),
   );
   assert.equal(down.id, 'c4');
   // a commit moves with the tag lines after it
   const a = ed({ op: 'down', id: 'a1' });
-  assert.match(a.source, /\{\n {2}commit\n {2}commit "init" \[id: a1\]\n {2}tag v0\n {2}branch/);
+  assert.match(a.source, /\{\n {2}commit\n {2}commit init \[id: a1\]\n {2}tag v0\n {2}branch/);
   assert.equal(ed({ op: 'up', id: 'c3' }).source, SRC, 'not past a branch line');
   const gone = ed({ op: 'remove', id: 'c4' }).source;
-  assert.equal(gone, SRC.replace('  commit "tests" [highlight]\n', ''));
+  assert.equal(gone, SRC.replace('  commit tests [highlight]\n', ''));
   assert.equal(ed({ op: 'remove', id: 'a1' }).source, SRC);
   const r = ed({ op: 'add' });
-  assert.match(r.source, /cherry-pick a1 "again"\n {2}commit "New commit"\n\}/);
+  assert.match(r.source, /cherry-pick a1 again\n {2}commit New commit\n\}/);
   assert.equal(r.id, 'c8');
   clean(r.source);
 });
@@ -127,16 +142,16 @@ test('git: renames, relabels, empties and grows branches', () => {
   assert.equal(ed({ op: 'remove', id: 'empty' }).source, SRC.replace('  branch empty from a1\n', ''));
   assert.equal(ed({ op: 'remove', id: 'feature/login' }).source, SRC);
   const add = ed({ op: 'add', id: 'feature/login' });
-  assert.match(add.source, /commit "tests" \[highlight\]\n {2}commit "New commit"\n {2}checkout main/);
+  assert.match(add.source, /commit tests \[highlight\]\n {2}commit New commit\n {2}checkout main/);
   assert.equal(add.id, 'c5');
   const e = ed({ op: 'add', id: 'empty' });
-  assert.match(e.source, /branch empty from a1\n {2}commit "New commit"\n {2}checkout main/);
+  assert.match(e.source, /branch empty from a1\n {2}commit New commit\n {2}checkout main/);
   clean(e.source);
 });
 
 test('git: branches, merges, tags and warnings', () => {
   const d = parse(
-    'git g [main: trunk] {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout trunk\n  merge feat [tag: v2]\n  tag v2.1\n  checkout nope\n  merge trunk\n}\n',
+    'git g {\n  main: trunk\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout trunk\n  merge feat [tag: v2]\n  tag v2.1\n  checkout nope\n  merge trunk\n}\n',
   );
   const g = d.panels[0].data as {
     branches: { name: string }[];
@@ -156,10 +171,10 @@ test('git: branches, merges, tags and warnings', () => {
   assert.deepEqual(g.commits[2].tags, ['v2', 'v2.1']);
   const w = d.diagnostics.map((x) => [x.line, x.message]);
   assert.equal(w.length, 2, JSON.stringify(w));
-  assert.equal(w[0][0], 8);
+  assert.equal(w[0][0], 9);
   assert.match(String(w[1][1]), /into itself/);
-  for (const flag of ['', ' [vertical]']) {
-    const r = render(`git g${flag} {\n  commit\n  branch x\n  commit\n  checkout main\n  merge x\n}\n`);
+  for (const flag of ['', '\n  direction: down']) {
+    const r = render(`git g {${flag}\n  commit\n  branch x\n  commit\n  checkout main\n  merge x\n}\n`);
     assert.deepEqual(errors(r), []);
     assert.match(r.svg, /panel-git/);
   }
@@ -170,49 +185,44 @@ test('git: layout offsets, handles, direction: down and a pinned panel', async (
   const { formatLayout, setProp } = await import('../src/core/edit.ts');
   const src = 'git flow {\n  commit "a" [tag: v1]\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
   const base = layout(parse(src)).panels[0];
-  const names = base.handles.map((h) => h.part);
+  const names = panelHandles(base).map((h) => h.part);
   assert.ok(names.includes('feat') && names.includes('v1') && names.includes('c2'), names.join(' '));
 
   // one-axis parts take one number, kept in x; a lane is named by its branch; `offset` is optional
-  const nudges = '\nlayout {\n  flow at 100 50\n  flow:feat 30\n  flow:c2 offset 40\n}\n';
+  const nudges = '\nlayout {\n  flow at 100 50\n  flow feat by 30\n  flow c2 by 40\n}\n';
   const moved = parse(src + nudges);
   assert.deepEqual(moved.layout.panels, {
     flow: { at: { x: 100, y: 50 }, parts: { feat: { x: 30, y: 0 }, c2: { x: 40, y: 0 } } },
   });
   assert.deepEqual(moved.layout.nodes, {});
-  assert.match(formatLayout(moved.layout), /flow at 100 50\n {2}flow:feat 30\n {2}flow:c2 40\n/);
+  assert.match(formatLayout(moved.layout), /flow at 100 50\n {2}flow feat by 30\n {2}flow c2 by 40\n/);
   const L = layout(moved).panels[0];
   assert.deepEqual([L.box.x, L.box.y], [100, 50]);
-  const h = (p: typeof L, part: string) => p.handles.find((x) => x.part === part)!;
+  const h = (p: typeof L, part: string) => panelHandles(p).find((x) => x.part === part)!;
   // offsets are relative to the box, so compare inside it
   assert.equal(h(L, 'feat').y - L.box.y, h(base, 'feat').y - base.box.y + 30);
   assert.equal(h(L, 'c2').x - L.box.x, h(base, 'c2').x - base.box.x + 40);
 
   // the same nudge keeps its meaning when the graph turns: lanes now move sideways
-  const turned = src.replace('git flow {', 'git flow [direction: down] {');
+  const turned = src.replace('git flow {', 'git flow {\n  direction: down');
   const D0 = layout(parse(turned)).panels[0];
   const D = layout(parse(turned + nudges)).panels[0];
   assert.equal(h(D, 'feat').x - D.box.x, h(D0, 'feat').x - D0.box.x + 30);
   assert.equal(h(D, 'c2').y - D.box.y, h(D0, 'c2').y - D0.box.y + 40);
 
-  // `vertical` is the old spelling of direction: down
-  const old = parse(src.replace('git flow {', 'git flow [vertical] {')).panels[0];
-  assert.deepEqual(old.props, { direction: 'down' });
-  assert.equal(render(turned).svg, render(src.replace('git flow {', 'git flow [vertical] {')).svg);
-
   const target = { kind: 'panel' as const, id: 'flow' };
   const edited = setProp(src, target, 'direction', 'down');
-  assert.match(edited, /^git flow \[direction: down\] \{/);
-  assert.match(setProp(edited, target, 'direction', null), /^git flow \{/);
+  assert.match(edited, /^git flow \{\n {2}direction: down\n\n {2}commit/);
+  assert.equal(setProp(edited, target, 'direction', null), src);
 });
 
 test('git: left and up mirror the time axis', async () => {
   const { layout } = await import('../src/core/layout.ts');
   const src =
-    'git flow [direction: DIR] {\n  commit "a"\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
+    'git flow {\n  direction: DIR\n  commit "a"\n  branch feat\n  commit b\n  checkout main\n  merge feat\n}\n';
   const laid = (direction: string) => layout(parse(src.replace('DIR', direction))).panels[0];
   const commitAt = (panel: ReturnType<typeof laid>, part: string, axis: 'x' | 'y') =>
-    panel.handles.find((handle) => handle.part === part)![axis] - panel.box[axis];
+    panelHandles(panel).find((handle) => handle.part === part)![axis] - panel.box[axis];
   for (const [forward, backward, axis] of [
     ['right', 'left', 'x'],
     ['down', 'up', 'y'],
@@ -236,14 +246,14 @@ test('git: part names and panel layout lines', async () => {
   const src =
     'git flow {\n  commit "a" [id: feat]\n  commit "b" [id: "x:1", red, highlight]\n  branch feat\n  commit c\n}\n';
   const d = parse(src);
-  const parts = layout(d).panels[0].handles.map((h) => h.part);
+  const parts = panelHandles(layout(d).panels[0]).map((h) => h.part);
   assert.ok(parts.includes('feat') && parts.includes('c1') && parts.includes('x:1'), parts.join(' '));
   // git reads props with the core reader: a bare tone and a commit type
   const g = d.panels[0].data as { commits: { tone?: string; type?: string }[] };
   assert.deepEqual([g.commits[1].tone, g.commits[1].type], ['red', 'highlight']);
 
   // a panel takes no size in layout
-  const sized = parse(src + 'layout {\n  flow at 0 0 size 10 10\n  flow:c1\n}\n');
+  const sized = parse(src + 'layout {\n  flow at 0 0 size 10 10\n  flow c1\n}\n');
   assert.equal(sized.diagnostics.filter((x) => /takes only "at x y"|Bad panel part/.test(x.message)).length, 2);
   // a panel declared below the layout block still gets its pin
   const late = parse('layout {\n  flow at 12 24\n}\n' + src);
@@ -277,7 +287,7 @@ test('git: branch from, checkout -b, cherry-pick, commit types', () => {
 });
 
 describe('git: commit part ids', () => {
-  const ids = (src: string) => gitKind.parts!(parse(src).panels[0].data as any).map((p) => p.id);
+  const ids = (src: string) => gitEditing.parts!(parse(src).panels[0].data as any).map((p) => p.id);
 
   test('a c<n> fallback never repeats an explicit id', () => {
     const src = 'git g {\n  commit "x" [id: c2]\n  commit "y"\n}';
@@ -286,5 +296,34 @@ describe('git: commit part ids', () => {
     assert.match(setPartTone(src, 'g', 'c2', 'red'), /commit "x" \[id: c2, red\]/);
     // an explicit id later in the list keeps its name too
     assert.deepEqual(ids('git g {\n  commit "x"\n  commit "y" [id: c1]\n}'), ['c1-2', 'c1']);
+  });
+});
+
+describe('git text form', () => {
+  const source = [
+    'git g {',
+    '  commit init [tag: v1]',
+    '  branch feat',
+    '  commit work',
+    '  checkout main',
+    '  commit fix',
+    '  merge feat [tag: v2]',
+    '}',
+  ].join('\n');
+
+  test('draws the history oldest first with lanes', () => {
+    assert.deepEqual(renderText(source).text.trimEnd().split('\n'), [
+      '●    init (tag: v1)',
+      '├─╮  branch feat',
+      '│ ●  work',
+      '● │  fix',
+      '●─╯  Merge feat (tag: v2)',
+    ]);
+  });
+
+  test('ascii uses plain characters only', () => {
+    const ascii = renderText(source, { ascii: true }).text;
+    assert.match(ascii, /^[\x20-\x7e\n]*$/);
+    assert.match(ascii, /^\*-\/ {2}Merge feat/m);
   });
 });

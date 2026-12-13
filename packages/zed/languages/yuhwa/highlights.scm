@@ -36,13 +36,13 @@
 ((line . (identifier) @keyword . [(identifier) (string) (props) "{"])
   (#any-of? @keyword
     "group" "def" "theme" "import" "export" "layout"
-    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "quadrant" "treeview"
-    "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin" "timing" "journey" "orgchart" "calendar" "canvas"))
+    "sequence" "timeline" "chart" "git" "mindmap" "gantt" "kanban" "storymap" "quadrant" "files"
+    "packet" "treemap" "sankey" "venn" "ishikawa" "railroad" "wardley" "cynefin" "timing" "journey" "tree" "orgchart" "calendar" "canvas"))
 
 ((line . (identifier) @keyword .)
   (#eq? @keyword "layout"))
 
-; export group api { / export theme brand { / export def card(title) {
+; export group api { / export theme brand / export def card(title) {
 ((line . (identifier) @_export . (identifier) @keyword)
   (#eq? @_export "export")
   (#any-of? @keyword "group" "theme" "def"))
@@ -51,6 +51,21 @@
 ((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @type)
   (#eq? @_export "export")
   (#any-of? @_kw "group" "theme"))
+
+; .primary extends .svc
+((line . ((identifier) @_export)? . (class_name) . (identifier) @keyword)
+  (#eq? @_export "export")
+  (#eq? @keyword "extends"))
+
+; theme night extends midnight
+((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) . (identifier) @keyword . (identifier) @type)
+  (#eq? @_export "export")
+  (#eq? @_kw "theme")
+  (#eq? @keyword "extends"))
+
+; color brand: #f97316, a color of its own in a theme body
+((line . (identifier) @keyword . (identifier) @type . (label))
+  (#eq? @keyword "color"))
 
 ((line . ((identifier) @_export)? . (identifier) @_kw . (identifier) @function)
   (#eq? @_export "export")

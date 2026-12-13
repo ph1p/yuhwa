@@ -9,28 +9,31 @@ import { f } from './inline.ts';
  */
 export const SHAPES: ShapeName[] = [];
 
-/** other names for a shape (`db` → `cylinder`), filled by `use()` from `ShapeKind.aliases` */
+/**
+ * other spellings of a shape (`db` → `cylinder`), filled by `use()` from
+ * `ShapeKind.aliases`. They are not accepted: the linter names the shape to write.
+ */
 export const SHAPE_ALIASES: Record<string, ShapeName> = table({});
 
-export function normalizeShape(s: string | undefined): ShapeName {
-  if (!s) {
+export function normalizeShape(name: string | undefined): ShapeName {
+  if (!name) {
     return 'rounded';
   }
-  const k = s.toLowerCase();
-  if (SHAPE_KINDS.has(k)) {
-    return k as ShapeName;
+  const lower = name.toLowerCase();
+  if (SHAPE_KINDS.has(lower)) {
+    return lower as ShapeName;
   }
-  return SHAPE_ALIASES[k] ?? 'rounded';
+  return 'rounded';
 }
 
 /** the outer size of a rounded box around content of `cw` × `ch`: the default for shapes without `size` */
-export function boxSize(cw: number, ch: number): { w: number; h: number } {
-  return { w: Math.max(cw + 44, 96), h: Math.max(ch + 28, 48) };
+export function boxSize(contentWidth: number, contentHeight: number): { w: number; h: number } {
+  return { w: Math.max(contentWidth + 44, 96), h: Math.max(contentHeight + 28, 48) };
 }
 
 /** Grow a content box (text size) into the outer size for a shape. */
-export function sizeForShape(shape: ShapeName, cw: number, ch: number): { w: number; h: number } {
-  return SHAPE_KINDS.get(shape)?.size?.(cw, ch) ?? boxSize(cw, ch);
+export function sizeForShape(shape: ShapeName, contentWidth: number, contentHeight: number): { w: number; h: number } {
+  return SHAPE_KINDS.get(shape)?.size?.(contentWidth, contentHeight) ?? boxSize(contentWidth, contentHeight);
 }
 
 /** Vertical offset of the text centre inside a shape (e.g. below a cylinder's lid). */
@@ -39,28 +42,28 @@ export function textOffset(shape: ShapeName): number {
 }
 
 /** SVG path data for the outline of a shape; a rounded box when no plugin registered it. */
-export function shapePath(shape: ShapeName, b: Box, radius: number): string {
+export function shapePath(shape: ShapeName, box: Box, radius: number): string {
   const custom = SHAPE_KINDS.get(shape);
   if (custom) {
-    return custom.path(b, radius);
+    return custom.path(box, radius);
   }
-  return rectPath(b.x, b.y, b.w, b.h, Math.min(radius, b.w / 2, b.h / 2));
+  return rectPath(box.x, box.y, box.w, box.h, Math.min(radius, box.w / 2, box.h / 2));
 }
 
 /** Extra decoration strokes (cylinder lid line, note fold) drawn over the fill. */
-export function shapeDetail(shape: ShapeName, b: Box): string | null {
-  return SHAPE_KINDS.get(shape)?.detail?.(b) ?? null;
+export function shapeDetail(shape: ShapeName, box: Box): string | null {
+  return SHAPE_KINDS.get(shape)?.detail?.(box) ?? null;
 }
 
-export function rectPath(x: number, y: number, w: number, h: number, r: number): string {
-  if (r <= 0) {
-    return `M${f(x)},${f(y)}h${f(w)}v${f(h)}h${f(-w)}Z`;
+export function rectPath(x: number, y: number, width: number, height: number, radius: number): string {
+  if (radius <= 0) {
+    return `M${f(x)},${f(y)}h${f(width)}v${f(height)}h${f(-width)}Z`;
   }
   return (
-    `M${f(x + r)},${f(y)}H${f(x + w - r)}A${f(r)},${f(r)} 0 0 1 ${f(x + w)},${f(y + r)}` +
-    `V${f(y + h - r)}A${f(r)},${f(r)} 0 0 1 ${f(x + w - r)},${f(y + h)}` +
-    `H${f(x + r)}A${f(r)},${f(r)} 0 0 1 ${f(x)},${f(y + h - r)}` +
-    `V${f(y + r)}A${f(r)},${f(r)} 0 0 1 ${f(x + r)},${f(y)}Z`
+    `M${f(x + radius)},${f(y)}H${f(x + width - radius)}A${f(radius)},${f(radius)} 0 0 1 ${f(x + width)},${f(y + radius)}` +
+    `V${f(y + height - radius)}A${f(radius)},${f(radius)} 0 0 1 ${f(x + width - radius)},${f(y + height)}` +
+    `H${f(x + radius)}A${f(radius)},${f(radius)} 0 0 1 ${f(x)},${f(y + height - radius)}` +
+    `V${f(y + radius)}A${f(radius)},${f(radius)} 0 0 1 ${f(x + radius)},${f(y)}Z`
   );
 }
 
@@ -72,36 +75,35 @@ export const SIDE_NORMAL: Record<Side, Point> = {
 };
 
 /**
- * Point on the outline of a box for a port on `side`. `t` in [-1, 1] slides
+ * Point on the outline of a box for a port on `side`. `slide` in [-1, 1] slides
  * the port along that side (0 = centre); `spread` is how much of the side can
- * host ports (fraction of its half-length). `depth(horiz, rel, u)` gives the
+ * host ports (fraction of its half-length). `depth(horiz, rel, along)` gives the
  * distance from the centre to the outline, for outlines that are not a box:
  * `horiz` is true on the top and bottom sides, `rel` the scaled position along
- * the side and `u` the offset in px.
+ * the side and `along` the offset in px.
  */
 export function portOn(
-  b: Box,
+  box: Box,
   side: Side,
-  t: number,
+  slide: number,
   spread = 0.75,
-  depth?: (horiz: boolean, rel: number, u: number) => number,
+  depth?: (horiz: boolean, rel: number, along: number) => number,
 ): Point {
-  const cx = b.x + b.w / 2;
-  const cy = b.y + b.h / 2;
-  const s = Math.max(-1, Math.min(1, t)) * spread;
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const scaled = Math.max(-1, Math.min(1, slide)) * spread;
   const horiz = side === 'top' || side === 'bottom';
   const sign = side === 'bottom' || side === 'right' ? 1 : -1;
-  // u = offset along the side, v = distance from centre to boundary
-  const u = s * (horiz ? b.w / 2 : b.h / 2);
-  const v = depth ? depth(horiz, s, u) : horiz ? b.h / 2 : b.w / 2;
+  const along = scaled * (horiz ? box.w / 2 : box.h / 2);
+  const distance = depth ? depth(horiz, scaled, along) : horiz ? box.h / 2 : box.w / 2;
   if (horiz) {
-    return { x: cx + u, y: cy + sign * v };
+    return { x: cx + along, y: cy + sign * distance };
   }
-  return { x: cx + sign * v, y: cy + u };
+  return { x: cx + sign * distance, y: cy + along };
 }
 
 /** Point on the outline of a shape for a port on `side`, see `portOn`. */
-export function portPoint(shape: ShapeName, b: Box, side: Side, t: number): Point {
+export function portPoint(shape: ShapeName, box: Box, side: Side, slide: number): Point {
   const custom = SHAPE_KINDS.get(shape);
-  return custom?.port ? custom.port(b, side, t) : portOn(b, side, t);
+  return custom?.port ? custom.port(box, side, slide) : portOn(box, side, slide);
 }

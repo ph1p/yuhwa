@@ -8,7 +8,8 @@
  * replays the history as `commit`, `branch … from`, `checkout` and `merge` lines.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { q } from './mermaid/util.ts';
+import { propLines, quote } from './mermaid/util.ts';
+import { gitText } from '../plugins/git/parse.ts';
 
 /** the `--format` the importer reads: short hash, parents, refs, subject */
 export const GIT_LOG_FORMAT = '%h%x09%p%x09%D%x09%s';
@@ -39,16 +40,16 @@ const PLAIN_RE = /^[\p{L}\p{N}_./-]+$/u;
 
 /** true when every non-empty line is a `GIT_LOG_FORMAT` record */
 export function isGitLog(input: string): boolean {
-  const lines = input.split('\n').filter((l) => l.trim());
-  return lines.length > 0 && lines.every((l) => LINE_RE.test(l.replace(/\r$/, '')));
+  const lines = input.split('\n').filter((line) => line.trim());
+  return lines.length > 0 && lines.every((line) => LINE_RE.test(line.replace(/\r$/, '')));
 }
 
 /** `HEAD -> main, origin/main, tag: v1` → its branches and tags */
-function readRefs(s: string): { branches: string[]; tags: string[]; head?: string } {
+function readRefs(refText: string): { branches: string[]; tags: string[]; head?: string } {
   const branches: string[] = [];
   const tags: string[] = [];
   let head: string | undefined;
-  for (const raw of s.split(',')) {
+  for (const raw of refText.split(',')) {
     const ref = raw.trim();
     if (!ref || ref === 'HEAD') {
       continue;
@@ -66,24 +67,24 @@ function readRefs(s: string): { branches: string[]; tags: string[]; head?: strin
 }
 
 /** the branch a merge subject names: `Merge branch 'x'`, `Merge pull request #1 from user/x` */
-function mergedName(subject: string): string | undefined {
-  let m = subject.match(/^Merge (?:remote-tracking )?branch '([^']+)'/);
-  if (m) {
-    return m[1].replace(/^(?:origin|upstream)\//, '');
+function mergedName(subject: string) {
+  let match = subject.match(/^Merge (?:remote-tracking )?branch '([^']+)'/);
+  if (match) {
+    return match[1].replace(/^(?:origin|upstream)\//, '');
   }
-  m = subject.match(/^Merge pull request #\d+ from (\S+)/);
-  if (m) {
-    return m[1].includes('/') ? m[1].slice(m[1].indexOf('/') + 1) : m[1];
+  match = subject.match(/^Merge pull request #\d+ from (\S+)/);
+  if (match) {
+    return match[1].includes('/') ? match[1].slice(match[1].indexOf('/') + 1) : match[1];
   }
-  m = subject.match(/^Merge branch "([^"]+)"/);
-  return m?.[1];
+  match = subject.match(/^Merge branch "([^"]+)"/);
+  return match?.[1];
 }
 
 /** oldest first, every parent before its children, otherwise in the order given */
-function topoOrder(commits: Commit[], byHash: Map<string, Commit>): Commit[] {
+function topoOrder(commits: Commit[], byHash: Map<string, Commit>) {
   // git prints newest first; a log given oldest first has some parent before its child
-  const at = new Map(commits.map((c, i) => [c.hash, i]));
-  const oldestFirst = commits.some((c, i) => c.parents.some((p) => (at.get(p) ?? Infinity) < i));
+  const at = new Map(commits.map((commit, i) => [commit.hash, i]));
+  const oldestFirst = commits.some((commit, i) => commit.parents.some((parent) => (at.get(parent) ?? Infinity) < i));
   const given = oldestFirst ? commits : [...commits].reverse();
   const done = new Set<string>();
   const out: Commit[] = [];
@@ -91,28 +92,28 @@ function topoOrder(commits: Commit[], byHash: Map<string, Commit>): Commit[] {
     const stack: [Commit, number][] = [[start, 0]];
     while (stack.length) {
       const top = stack[stack.length - 1];
-      const [c, i] = top;
-      if (done.has(c.hash)) {
+      const [commit, i] = top;
+      if (done.has(commit.hash)) {
         stack.pop();
         continue;
       }
-      const parent = c.parents[i] !== undefined ? byHash.get(c.parents[i]) : undefined;
-      if (i < c.parents.length) {
+      const parent = commit.parents[i] !== undefined ? byHash.get(commit.parents[i]) : undefined;
+      if (i < commit.parents.length) {
         top[1]++;
         if (parent && !done.has(parent.hash)) {
           stack.push([parent, 0]);
         }
         continue;
       }
-      done.add(c.hash);
-      out.push(c);
+      done.add(commit.hash);
+      out.push(commit);
       stack.pop();
     }
   }
   return out;
 }
 
-const rank = (name: string): number =>
+const rank = (name: string) =>
   /^(?:develop|dev|next)$/.test(name) ? 1 : /^(?:release|hotfix|support)\//.test(name) ? 2 : 3;
 
 export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResult {
@@ -125,85 +126,87 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     if (!line.trim()) {
       return;
     }
-    const m = line.match(LINE_RE);
-    if (!m) {
+    const match = line.match(LINE_RE);
+    if (!match) {
       warnings.push({ line: i + 1, message: `could not read "${line}" (expected git log --format=${GIT_LOG_FORMAT})` });
       return;
     }
-    if (byHash.has(m[1])) {
+    if (byHash.has(match[1])) {
       return;
     }
-    const refs = readRefs(m[3]);
+    const refs = readRefs(match[3]);
     headBranch ??= refs.head;
-    const c: Commit = {
-      hash: m[1],
-      parents: m[2].split(' ').filter(Boolean),
+    const commit: Commit = {
+      hash: match[1],
+      parents: match[2].split(' ').filter(Boolean),
       branches: refs.branches,
       tags: refs.tags,
-      subject: m[4].trim(),
+      subject: match[4].trim(),
       line: i + 1,
     };
-    commits.push(c);
-    byHash.set(c.hash, c);
+    commits.push(commit);
+    byHash.set(commit.hash, commit);
   });
   // parents outside the log (a --max-count cut) are left out
-  for (const c of commits) {
-    c.parents = c.parents.filter((p) => byHash.has(p));
+  for (const commit of commits) {
+    commit.parents = commit.parents.filter((parent) => byHash.has(parent));
   }
   const order = topoOrder(commits, byHash);
 
   // a remote ref is dropped when the local branch of the same name is in the log
-  const all = new Set(commits.flatMap((c) => c.branches));
-  const keep = (b: string) => {
-    const slash = b.indexOf('/');
-    return slash < 0 || !all.has(b.slice(slash + 1));
+  const all = new Set(commits.flatMap((commit) => commit.branches));
+  const keep = (branch: string) => {
+    const slash = branch.indexOf('/');
+    return slash < 0 || !all.has(branch.slice(slash + 1));
   };
   const heads: { name: string; commit: Commit }[] = [];
   const seen = new Set<string>();
-  for (const c of [...order].reverse()) {
-    for (const b of c.branches) {
-      if (keep(b) && !seen.has(b)) {
-        seen.add(b);
-        heads.push({ name: b, commit: c });
+  for (const commit of [...order].reverse()) {
+    for (const branchName of commit.branches) {
+      if (keep(branchName) && !seen.has(branchName)) {
+        seen.add(branchName);
+        heads.push({ name: branchName, commit });
       }
     }
   }
-  const main = opts.main ?? TRUNKS.find((t) => seen.has(t)) ?? headBranch ?? heads[0]?.name ?? 'main';
+  const main = opts.main ?? TRUNKS.find((trunk) => seen.has(trunk)) ?? headBranch ?? heads[0]?.name ?? 'main';
 
   // each branch claims its first-parent chain, down to a commit another branch has
   const owner = new Map<string, string>();
   const names = new Set<string>();
   const claim = (name: string, from: Commit | undefined) => {
-    for (let c = from; c && !owner.has(c.hash); c = byHash.get(c.parents[0])) {
-      owner.set(c.hash, name);
+    for (let commit = from; commit && !owner.has(commit.hash); commit = byHash.get(commit.parents[0])) {
+      owner.set(commit.hash, name);
       names.add(name);
     }
   };
-  const pos = new Map(order.map((c, i) => [c.hash, i]));
-  const mainHead = heads.find((h) => h.name === main);
+  const pos = new Map(order.map((commit, i) => [commit.hash, i]));
+  const mainHead = heads.find((entry) => entry.name === main);
   claim(main, mainHead?.commit ?? (heads.length ? undefined : order[order.length - 1]));
   heads
-    .filter((h) => h.name !== main)
-    .sort((a, b) => rank(a.name) - rank(b.name) || pos.get(b.commit.hash)! - pos.get(a.commit.hash)!)
-    .forEach((h) => claim(h.name, h.commit));
+    .filter((entry) => entry.name !== main)
+    .sort(
+      (left, right) => rank(left.name) - rank(right.name) || pos.get(right.commit.hash)! - pos.get(left.commit.hash)!,
+    )
+    .forEach((entry) => claim(entry.name, entry.commit));
   const fresh = (name: string) => {
-    let n = name;
-    for (let i = 2; names.has(n) || all.has(n); i++) {
-      n = `${name}-${i}`;
+    let candidate = name;
+    for (let i = 2; names.has(candidate) || all.has(candidate); i++) {
+      candidate = `${name}-${i}`;
     }
-    return n;
+    return candidate;
   };
   let unnamed = 0;
-  for (const c of [...order].reverse()) {
-    for (const p of c.parents.slice(1)) {
-      if (!owner.has(p)) {
-        claim(fresh(mergedName(c.subject) ?? `branch-${++unnamed}`), byHash.get(p));
+  for (const commit of [...order].reverse()) {
+    for (const parent of commit.parents.slice(1)) {
+      if (!owner.has(parent)) {
+        claim(fresh(mergedName(commit.subject) ?? `branch-${++unnamed}`), byHash.get(parent));
       }
     }
   }
-  for (const c of [...order].reverse()) {
-    if (!owner.has(c.hash)) {
-      claim(c.hash === order[0]?.hash ? main : fresh(`branch-${++unnamed}`), c);
+  for (const commit of [...order].reverse()) {
+    if (!owner.has(commit.hash)) {
+      claim(commit.hash === order[0]?.hash ? main : fresh(`branch-${++unnamed}`), commit);
     }
   }
 
@@ -221,33 +224,33 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     }
   }
 
-  const prop = (v: string) => (PLAIN_RE.test(v) ? v : q(v));
+  const prop = (value: string) => (PLAIN_RE.test(value) ? value : quote(value));
   const body: string[] = [];
   const created = new Set([main]);
   const head = new Map<string, string>();
   let current = main;
   let octopus = false;
-  for (const c of order) {
-    const branch = owner.get(c.hash)!;
+  for (const commit of order) {
+    const branch = owner.get(commit.hash)!;
     const name = panelName.get(branch)!;
     if (!created.has(branch)) {
       created.add(branch);
-      const base = c.parents[0];
-      const label = labels.has(branch) ? ` [label: ${q(labels.get(branch)!)}]` : '';
+      const base = commit.parents[0];
+      const label = labels.has(branch) ? ` [label: ${quote(labels.get(branch)!)}]` : '';
       body.push(`branch ${name}${base ? ` from ${base}` : ''}${label}`);
       current = branch;
     } else if (current !== branch) {
       body.push(`checkout ${name}`);
       current = branch;
     }
-    const props = [`id: ${c.hash}`];
-    if (c.tags.length) {
-      props.push(`tag: ${prop(c.tags[0])}`);
+    const props = [`id: ${commit.hash}`];
+    if (commit.tags.length) {
+      props.push(`tag: ${prop(commit.tags[0])}`);
     }
-    const msg = c.subject ? ` ${q(c.subject)}` : '';
-    const from = c.parents[1];
+    const msg = commit.subject ? ` ${gitText(commit.subject)}` : '';
+    const from = commit.parents[1];
     if (from) {
-      octopus ||= c.parents.length > 2;
+      octopus ||= commit.parents.length > 2;
       const other = owner.get(from)!;
       // merge by branch name while its tip is the merged commit, else by commit id
       const target = other !== branch && head.get(other) === from ? panelName.get(other)! : from;
@@ -255,8 +258,8 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     } else {
       body.push(`commit${msg} [${props.join(', ')}]`);
     }
-    head.set(branch, c.hash);
-    body.push(...c.tags.slice(1).map((t) => `tag ${t}`));
+    head.set(branch, commit.hash);
+    body.push(...commit.tags.slice(1).map((tag) => `tag ${tag}`));
   }
   if (octopus) {
     warnings.push({ line: 1, message: 'merges of more than two branches are drawn with their first two parents' });
@@ -266,8 +269,8 @@ export function fromGitLog(text: string, opts: GitLogOptions = {}): ConvertResul
     header.push(`main: ${prop(panelName.get(main) ?? main)}`);
   }
   const source = [
-    `git history ${q(opts.title ?? 'git log')} [${header.join(', ')}] {`,
-    ...body.map((l) => '  ' + l),
+    `git history ${quote(opts.title ?? 'git log')} {`,
+    ...[...propLines(header, body.length > 0), ...body].map((line) => (line ? '  ' + line : line)),
     '}',
     '',
   ].join('\n');
@@ -305,7 +308,8 @@ export function fromGitActivity(log: string, opts: GitActivityOptions = {}): Con
   if (from && to) {
     props.push(`from: ${from}`, `to: ${to}`);
   }
-  const lines = [`calendar commits ${q(opts.title ?? 'commits')} [${props.join(', ')}] {`];
+  const lines = [`calendar commits ${quote(opts.title ?? 'commits')} {`];
+  lines.push(...propLines(props, sorted.length > 0).map((line) => (line ? '  ' + line : line)));
   for (const [day, count] of sorted) {
     lines.push(`  ${day}: ${count}`);
   }

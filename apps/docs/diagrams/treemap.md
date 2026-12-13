@@ -1,11 +1,12 @@
 # Treemap
 
-A treemap shows a hierarchy of sizes as nested rectangles: each rectangle's
-area is its share of the whole. Disk usage, budgets and bundle sizes read at a
-glance.
+A treemap shows a hierarchy of sizes as nested rectangles with areas
+proportional to their share: disk usage, budgets, bundle sizes.
 
 ```yuhwa
-treemap disk "Disk usage" [unit: " GB"] {
+treemap disk "Disk usage" {
+  unit: " GB"
+
   Code
     src: 120
     tests: 40
@@ -16,7 +17,7 @@ treemap disk "Disk usage" [unit: " GB"] {
       Raw: 380
       Edited: 140
     Music: 90
-  System [slate]
+  System [#64748b]
     Apps: 160
     Caches: 45
     Logs: 12
@@ -26,9 +27,9 @@ treemap disk "Disk usage" [unit: " GB"] {
 
 Indentation builds the tree. A leaf is `Name: value`; a branch is a name with
 indented children, and its value is the sum of theirs. Each top-level branch
-gets the next palette colour and passes it on to its children; `[color]` sets
-a colour for a node and everything under it. Values show under the names
-when there is room; labels never overflow their rectangle.
+gets the next color of the theme's [`series`](../guide/themes#series-colors)
+and passes it on to its children; `[color]` sets a color for a node and
+everything under it. Values show under the names when there is room.
 
 ## Syntax
 
@@ -36,8 +37,8 @@ when there is room; labels never overflow their rectangle.
 | ----------------- | ----------------------------------- |
 | `Media`           | a branch; its children are indented |
 | `Photos: 300`     | a leaf and its value                |
-| `System [slate]`  | a branch in a colour                |
-| `Logs [red]: 12`  | a leaf in a colour                  |
+| `System [slate]`  | a branch in a color                 |
+| `Logs [red]: 12`  | a leaf in a color                   |
 | `"Q3: sales": 40` | quotes keep `:` `[` `]` in the name |
 
 Values must be 0 or more. Lines starting with `//` are comments.
@@ -57,31 +58,34 @@ Values must be 0 or more. Lines starting with `//` are comments.
 | `headers`  | `show`, `hide`                             | `show`      | a branch's name and total above its tiles          |
 | `depth`    | number                                     | all         | levels drawn; the last level shows branch totals   |
 
-More `padding` and `gap` give the levels room; `depth: 1` draws only the
-top-level boxes, each with its total.
+`depth: 1` draws only the top-level boxes, each with its total.
 
 ```yuhwa
-treemap disk "Disk usage" [unit: " GB", padding: 8, gap: 6] {
+treemap disk "Disk usage" {
+  unit: " GB"
+  padding: 8
+  gap: 6
+
   Media
     Photos: 300
     Video
       Raw: 380
       Edited: 140
-  Code [blue]
+  Code [#3b82f6]
     src: 120
     tests: 40
 }
 ```
 
-In the editor the map has a corner handle; dragging it writes
-`size DX DY` into the `layout { }` block.
+Dragging the editor's corner handle writes `size DX DY` into the
+`layout { }` block.
 
 ## Editing
 
 The visual editor lists every branch and leaf in the sidebar, indented as in
-the source. A branch takes a name and a colour, a leaf also a value. Moving a
-branch up or down takes everything under it along, as does removing it. `+`
-on a branch adds a leaf at its end, and `+ item` adds one at the top level.
+the source. A branch takes a name and a color, a leaf also a value. Moving or
+removing a branch takes everything under it along. `+` on a branch adds a leaf
+at its end; `+ item` adds one at the top level.
 
 ## Examples
 
@@ -90,7 +94,10 @@ on a branch adds a leaf at its end, and `+ item` adds one at the top level.
 ```yuhwa
 theme: dusk
 
-treemap budget "Budget" [unit: $, format: compact] {
+treemap budget "Budget" {
+  unit: $
+  format: compact
+
   Engineering
     Salaries: 700000
     Tools: 80000
@@ -104,21 +111,26 @@ treemap budget "Budget" [unit: $, format: compact] {
 ### Shares
 
 ```yuhwa
-treemap bundle "Bundle" [format: percent, decimals: 0, width: 420, height: 220] {
+treemap bundle "Bundle" {
+  format: percent
+  decimals: 0
+  width: 420
+  height: 220
+
   react-dom: 130
   app
     routes: 60
     components: 45
     state: 12
-  lodash [amber]: 70
+  lodash [#f59e0b]: 70
   date-fns: 25
 }
 ```
 
 ## From Mermaid
 
-`yuhwa convert` reads `treemap` and `treemap-beta` diagrams. Names, values and
-the hierarchy carry over; a `:::class` becomes the class's `fill` colour.
+`yuhwa convert` reads `treemap` and `treemap-beta`. Names, values and the
+hierarchy carry over; a `:::class` becomes the class's `fill` color.
 
 ```mermaid
 treemap-beta
@@ -138,7 +150,7 @@ becomes
 treemap treemap {
   Section 1
     Leaf 1.1: 12
-    Section 1.2 [red]
+    Section 1.2 [#f43f5e]
       Leaf 1.2.1: 12
   Section 2
     Leaf 2.1: 20
@@ -146,6 +158,6 @@ treemap treemap {
 }
 ```
 
-Other class styles (stroke, text colour) are dropped with a warning. Mermaid's
-`valueFormat` lives in the front matter config and is not read; set `format`,
-`decimals` and `unit` on the header instead.
+Other class styles (stroke, text color) are dropped with a warning. Mermaid's
+front matter `valueFormat` is not read; set `format`, `decimals` and `unit` on
+the header.

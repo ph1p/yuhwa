@@ -37,5 +37,5 @@ layout {
   pay at 837 200
   db at 1016 123
   queue at 1043 238
-  orders->db via 768 240  804 168  852 144 ports top left
+  orders -> db via 768 240  804 168  852 144 exit top enter left
 }

@@ -1,14 +1,15 @@
 /**
  * Gantt charts as a panel:
  *
- *   gantt plan "Q1 plan" [today: 2025-01-20] {
+ *   gantt plan "Q1 plan" {
+ *     today: 2025-01-20
  *     --- Design ---
- *     research "User research": 2025-01-06, 5d
- *     wireframes [blue, done]: after research, 4d
+ *     research "User research": 5d from 2025-01-06
+ *     wireframes [blue, done]: 4d after research
  *     review [milestone]: after wireframes
  *     --- Build ---
- *     api "Build API" [green, active]: 2025-01-15, 2w
- *     ui [crit]: after wireframes api, 10d
+ *     api "Build API" [green, active]: 2w from 2025-01-15
+ *     ui [crit]: 10d after wireframes, api
  *     launch [milestone]: 2025-02-14
  *   }
  *
@@ -21,8 +22,8 @@
  * bar), `owner: ana` (a note after the bar) and `arrows: hide` (no `after`
  * arrows into the task). `a -> b` (or `a b -> c`) draws an arrow and leaves
  * the dates alone. `--- Section ---` (or
- * `section Name`) starts a group of rows; `--- Build [blue] ---` colours the
- * section and every task in it without a colour of its own. Each section gets
+ * `section Name`) starts a group of rows; `--- Build [blue] ---` colors the
+ * section and every task in it without a color of its own. Each section gets
  * a thin summary bar over its tasks when it has two or more.
  *
  * Header props: `today: <date>` (or `now`) draws a marker line,
@@ -30,11 +31,11 @@
  * the bar look, `labels: bar` puts task names on the bars instead of a
  * column, `notes: length|dates|none` what a bar says, `density:
  * compact|normal|loose` the row height, `arrows: elbow|curved|hide` the
- * dependency lines, `rows: plain` drops the row stripes, `grid: none` the
+ * dependency lines, `rows: plain` drops the row stripes, `grid: hide` the
  * tick lines, `summary: auto|show|hide` the section bars, `weekends: show` shades
  * Saturdays and Sundays. An `active` task stripes the work still open.
  *
- * Draggable parts (`layout { plan:api 20 }`): a task, by its id, adds room
+ * Draggable parts (`layout { plan api by 20 }`): a task, by its id, adds room
  * above its row.
  */
 import type { YuhwaPlugin } from '../plugin.ts';
@@ -44,5 +45,6 @@ export { ganttKind } from './gantt/kind.ts';
 
 export const gantt: YuhwaPlugin = {
   name: 'gantt',
+  description: 'Adds the Gantt chart panel.',
   panels: [ganttKind],
 };

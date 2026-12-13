@@ -10,24 +10,24 @@ export const approxMeasure: Measure = (text, fontSize, weight, mono) => {
   if (mono) {
     return [...text].length * fontSize * 0.6;
   }
-  let w = 0;
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    if (cp > 0x2000) {
-      w += cp > 0x1f000 ? 1.2 : 1.0;
-    } else if (NARROW.has(ch)) {
-      w += 0.3;
-    } else if (WIDE.has(ch)) {
-      w += 0.86;
-    } else if (ch >= 'A' && ch <= 'Z') {
-      w += 0.66;
-    } else if (ch >= '0' && ch <= '9') {
-      w += 0.58;
+  let width = 0;
+  for (const char of text) {
+    const codePoint = char.codePointAt(0)!;
+    if (codePoint > 0x2000) {
+      width += codePoint > 0x1f000 ? 1.2 : 1.0;
+    } else if (NARROW.has(char)) {
+      width += 0.3;
+    } else if (WIDE.has(char)) {
+      width += 0.86;
+    } else if (char >= 'A' && char <= 'Z') {
+      width += 0.66;
+    } else if (char >= '0' && char <= '9') {
+      width += 0.58;
     } else {
-      w += 0.54;
+      width += 0.54;
     }
   }
-  return w * fontSize * (weight >= 600 ? 1.05 : 1);
+  return width * fontSize * (weight >= 600 ? 1.05 : 1);
 };
 
 /**
@@ -52,6 +52,9 @@ export function startMeasure(measure: Measure): Measure {
 let canvasCtx: CanvasRenderingContext2D | null | undefined;
 
 /** Accurate measurement using a canvas when running in a browser. */
+/** whether a font family is monospace */
+export const isMonoFamily = (family: string): boolean => /mono|courier|consolas|menlo/i.test(family);
+
 export function canvasMeasure(fontFamily: string): Measure {
   return (text, fontSize, weight, mono) => {
     if (canvasCtx === undefined) {
@@ -65,7 +68,7 @@ export function canvasMeasure(fontFamily: string): Measure {
       return approxMeasure(text, fontSize, weight, mono);
     }
     // card bodies are always set in a monospace face, whatever the theme font
-    const family = mono && !/mono|courier|consolas|menlo/i.test(fontFamily) ? MONO : fontFamily;
+    const family = mono && !isMonoFamily(fontFamily) ? MONO : fontFamily;
     canvasCtx.font = `${weight} ${fontSize}px ${family}`;
     return canvasCtx.measureText(text).width;
   };

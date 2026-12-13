@@ -40,67 +40,70 @@ export const MIN_SCORE = 1;
 export const MAX_SCORE = 5;
 
 /** a score kept inside 1 to 5 */
-export const clampScore = (s: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, s));
+export const clampScore = (score: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, score));
 
-export const SECTION_RE: RegExp = /^section(?:\s+(.*))?$/i;
+export const SECTION_RE: RegExp = /^-{3,}\s*(.*?)\s*-{3,}$/;
 const LABEL = String.raw`"(?:[^"\\]|\\.)*"|[^:"]+?`;
-/** a task line: label, an optional `[props]` group, then `: score` and `: actors` */
+/** a task line: label, an optional `[props]` group, then `: score` and `by actors` */
 export const TASK_RE: RegExp = new RegExp(
-  String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*([^:]*?)\s*(?::\s*(.*?))?\s*$`,
+  String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*(.*?)(?:\s+by\s+(.*?))?\s*$`,
 );
 
-export function parseJourney(body: string[], props: Props, warn: (i: number, msg: string) => void): Journey {
+export function parseJourney(body: string[], props: Props, warn: (line: number, msg: string) => void): Journey {
   const sections: JSection[] = [];
   const tasks: JTask[] = [];
   const actors: string[] = [];
   const seen = new Set<string>();
-  body.forEach((raw, i) => {
+  body.forEach((raw, lineIndex) => {
     const line = raw.trim();
     if (!line || isComment(line)) {
       return;
     }
-    const sec = line.match(SECTION_RE);
-    if (sec) {
-      const [name, tail] = splitTrailingProps((sec[1] ?? '').trim(), onlyColor);
+    const section = line.match(SECTION_RE);
+    if (section) {
+      const [name, tail] = splitTrailingProps((section[1] ?? '').trim(), onlyColor);
       if (!name) {
-        return warn(i, 'journey: a section needs a name, as in `section Go to work`');
+        return warn(lineIndex, 'journey: a section needs a name, as in `--- Go to work ---`');
       }
-      sections.push({ id: `s${sections.length + 1}`, name: unquote(name), tone: tail.color, line: i });
+      sections.push({ id: `s${sections.length + 1}`, name: unquote(name), tone: tail.color, line: lineIndex });
       return;
     }
     if (/^(title|acc(Title|Descr))\b/i.test(line) && !line.includes(':')) {
-      return warn(i, 'journey: write the title in the panel header');
+      return warn(lineIndex, 'journey: write the title in the panel header');
     }
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const m = core.match(TASK_RE);
-    if (!m) {
-      return warn(i, `journey: cannot read "${line}" (expected "task: score: actor, actor" or "section Name")`);
+    const match = core.match(TASK_RE);
+    if (!match) {
+      return warn(
+        lineIndex,
+        `journey: cannot read "${line}" (expected "task: score by actor, actor" or "--- Section ---")`,
+      );
     }
-    const label = unquote(m[1].trim());
-    let score = m[3] === '' ? NaN : Number(m[3]);
+    const label = unquote(match[1].trim());
+    let score = match[3] === '' ? NaN : Number(match[3]);
     if (!Number.isFinite(score)) {
-      return warn(i, `journey: "${label}" needs a score from ${MIN_SCORE} to ${MAX_SCORE}`);
+      return warn(lineIndex, `journey: "${label}" needs a score from ${MIN_SCORE} to ${MAX_SCORE}`);
     }
     if (score < MIN_SCORE || score > MAX_SCORE) {
-      warn(i, `journey: score ${m[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
+      warn(lineIndex, `journey: score ${match[3]} is outside ${MIN_SCORE}–${MAX_SCORE}`);
       score = clampScore(score);
     }
-    const who = splitList(m[4] ?? '');
-    for (const a of who) {
-      if (!seen.has(a)) {
-        seen.add(a);
-        actors.push(a);
+    const who = splitList(match[4] ?? '');
+    for (const actor of who) {
+      if (!seen.has(actor)) {
+        seen.add(actor);
+        actors.push(actor);
       }
     }
     tasks.push({
       id: `t${tasks.length + 1}`,
       label,
-      head: m[1].trim(),
+      head: match[1].trim(),
       score,
       actors: who,
-      tone: tail.color ?? (m[2] === undefined ? undefined : colorOf(m[2])),
+      tone: tail.color ?? (match[2] === undefined ? undefined : colorOf(match[2])),
       section: sections.length - 1,
-      line: i,
+      line: lineIndex,
     });
   });
   return {

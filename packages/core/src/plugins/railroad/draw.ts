@@ -20,7 +20,7 @@ export interface Tone {
 }
 
 export interface DrawCtx {
-  T: Theme;
+  theme: Theme;
   fs: number;
   measure: Measure;
   terminal: Tone;
@@ -52,149 +52,153 @@ interface Dims {
 const dims = (fs: number): Dims => ({ R: fs * 0.55, H: fs * 1.9, gap: fs * 0.85, vs: fs * 0.55 });
 
 /** the track as a path */
-const track = (d: string, T: Theme) =>
-  `<path d="${d}" fill="none" stroke="${T.edge.ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+const track = (path: string, theme: Theme) =>
+  `<path d="${path}" fill="none" stroke="${theme.edge.ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-const line = (x1: number, x2: number, y: number, T: Theme) =>
-  x2 - x1 > 0.01 ? track(`M${f(x1)},${f(y)}H${f(x2)}`, T) : '';
+const line = (x1: number, x2: number, y: number, theme: Theme) =>
+  x2 - x1 > 0.01 ? track(`M${f(x1)},${f(y)}H${f(x2)}`, theme) : '';
 
 /** lays out one expression */
-export function build(e: Expr, c: DrawCtx): El {
-  const { T, fs, measure } = c;
+export function build(expr: Expr, context: DrawCtx): El {
+  const { theme, fs, measure } = context;
   const { R, H, gap, vs } = dims(fs);
 
   const box = (text: string, kind: 'term' | 'nt' | 'special'): El => {
     const mono = kind === 'term';
-    const tfs = mono ? fs * 0.92 : fs;
+    const textFs = mono ? fs * 0.92 : fs;
     const weight = kind === 'nt' ? 500 : 400;
-    const tw = measure(text, tfs, weight, mono);
-    const w = Math.max(H, tw + fs * 1.5);
-    const tone = kind === 'term' ? c.terminal : kind === 'nt' ? c.nonterminal : null;
+    const textW = measure(text, textFs, weight, mono);
+    const w = Math.max(H, textW + fs * 1.5);
+    const tone = kind === 'term' ? context.terminal : kind === 'nt' ? context.nonterminal : null;
     return {
       w,
       up: H / 2,
       down: H / 2,
       draw(x, y, out) {
-        const rx = kind === 'term' ? H / 2 : Math.min(T.radius, H / 3);
+        const rx = kind === 'term' ? H / 2 : Math.min(theme.radius, H / 3);
         const dash = kind === 'special' ? ' stroke-dasharray="4 3"' : '';
-        const fill = tone?.fill ?? T.background;
-        const stroke = tone?.stroke ?? T.node.stroke;
-        const ink = tone?.text ?? T.node.sub;
+        const fill = tone?.fill ?? theme.background;
+        const stroke = tone?.stroke ?? theme.node.stroke;
+        const ink = tone?.text ?? theme.node.sub;
         const font = mono ? ` font-family="${esc(MONO)}"` : '';
         const style = kind === 'special' ? ' font-style="italic"' : weight !== 400 ? ` font-weight="${weight}"` : '';
-        let el =
+        let svg =
           `<rect x="${f(x)}" y="${f(y - H / 2)}" width="${f(w)}" height="${f(H)}" rx="${f(rx)}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"${dash}/>` +
-          `<text x="${f(x + w / 2)}" y="${f(y)}" dominant-baseline="central" text-anchor="middle" font-size="${f(tfs)}" fill="${ink}"${font}${style} xml:space="preserve">${esc(text)}</text>`;
-        if (kind === 'nt' && c.names.has(text)) {
-          el = `<a href="#${esc(c.idPrefix + ruleAnchor(text))}">${el}</a>`;
+          `<text x="${f(x + w / 2)}" y="${f(y)}" dominant-baseline="central" text-anchor="middle" font-size="${f(textFs)}" fill="${ink}"${font}${style} xml:space="preserve">${esc(text)}</text>`;
+        if (kind === 'nt' && context.names.has(text)) {
+          svg = `<a href="#${esc(context.idPrefix + ruleAnchor(text))}">${svg}</a>`;
         }
-        out.push(el);
+        out.push(svg);
       },
     };
   };
 
-  switch (e.k) {
+  switch (expr.k) {
     case 'term':
-      return box(e.text, 'term');
+      return box(expr.text, 'term');
     case 'nt':
-      return box(e.text, 'nt');
+      return box(expr.text, 'nt');
     case 'special':
-      return box(e.text, 'special');
+      return box(expr.text, 'special');
     case 'skip':
       return { w: 0, up: 0, down: 0, draw() {} };
     case 'seq':
       return sequence(
-        e.items.map((x) => build(x, c)),
+        expr.items.map((item) => build(item, context)),
         gap,
-        T,
+        theme,
       );
     case 'choice':
     case 'opt': {
       // an optional part is a choice between skipping it (above) and it
       const items =
-        e.k === 'opt' ? [build(e.item, c), { w: 0, up: 0, down: 0, draw() {} }] : e.items.map((x) => build(x, c));
-      const above = e.k === 'opt' ? [items[1]] : [];
+        expr.k === 'opt'
+          ? [build(expr.item, context), { w: 0, up: 0, down: 0, draw() {} }]
+          : expr.items.map((item) => build(item, context));
+      const above = expr.k === 'opt' ? [items[1]] : [];
       const main = items[0];
-      const below = e.k === 'opt' ? [] : items.slice(1);
-      const inner = Math.max(...items.map((x) => x.w));
+      const below = expr.k === 'opt' ? [] : items.slice(1);
+      const inner = Math.max(...items.map((item) => item.w));
       const w = inner + 4 * R;
       // track heights of the branches, relative to the main one
       const ys: number[] = [];
       let at = 0;
       let prev = main;
-      for (const b of above) {
-        at -= Math.max(2 * R, prev.up + b.down + vs);
+      for (const alt of above) {
+        at -= Math.max(2 * R, prev.up + alt.down + vs);
         ys.push(at);
-        prev = b;
+        prev = alt;
       }
       const aboveYs = [...ys];
       at = 0;
       prev = main;
       const belowYs: number[] = [];
-      for (const b of below) {
-        at += Math.max(2 * R, prev.down + b.up + vs);
+      for (const alt of below) {
+        at += Math.max(2 * R, prev.down + alt.up + vs);
         belowYs.push(at);
-        prev = b;
+        prev = alt;
       }
-      const up = Math.max(main.up, ...above.map((b, i) => b.up - aboveYs[i]));
-      const down = Math.max(main.down, ...below.map((b, i) => b.down + belowYs[i]));
+      const up = Math.max(main.up, ...above.map((alt, i) => alt.up - aboveYs[i]));
+      const down = Math.max(main.down, ...below.map((alt, i) => alt.down + belowYs[i]));
       return {
         w,
         up,
         down,
         draw(x, y, out) {
-          const branch = (b: El, dy: number) => {
-            const left = x + 2 * R + (inner - b.w) / 2;
+          const branch = (alt: El, dy: number) => {
+            const left = x + 2 * R + (inner - alt.w) / 2;
             if (dy) {
-              const s = dy > 0 ? 1 : -1;
-              const v = dy - 2 * R * s;
+              const sign = dy > 0 ? 1 : -1;
+              const straight = dy - 2 * R * sign;
               // down (or up) from the entry, along the branch, back to the exit
               out.push(
                 track(
-                  `M${f(x)},${f(y)}a${f(R)},${f(R)} 0 0 ${s > 0 ? 1 : 0} ${f(R)},${f(R * s)}v${f(v)}a${f(R)},${f(R)} 0 0 ${s > 0 ? 0 : 1} ${f(R)},${f(R * s)}H${f(left)}`,
-                  T,
+                  `M${f(x)},${f(y)}a${f(R)},${f(R)} 0 0 ${sign > 0 ? 1 : 0} ${f(R)},${f(R * sign)}v${f(straight)}a${f(R)},${f(R)} 0 0 ${sign > 0 ? 0 : 1} ${f(R)},${f(R * sign)}H${f(left)}`,
+                  theme,
                 ),
                 track(
-                  `M${f(left + b.w)},${f(y + dy)}H${f(x + w - 2 * R)}a${f(R)},${f(R)} 0 0 ${s > 0 ? 0 : 1} ${f(R)},${f(-R * s)}v${f(-v)}a${f(R)},${f(R)} 0 0 ${s > 0 ? 1 : 0} ${f(R)},${f(-R * s)}`,
-                  T,
+                  `M${f(left + alt.w)},${f(y + dy)}H${f(x + w - 2 * R)}a${f(R)},${f(R)} 0 0 ${sign > 0 ? 0 : 1} ${f(R)},${f(-R * sign)}v${f(-straight)}a${f(R)},${f(R)} 0 0 ${sign > 0 ? 1 : 0} ${f(R)},${f(-R * sign)}`,
+                  theme,
                 ),
               );
             } else {
-              out.push(line(x, left, y, T), line(left + b.w, x + w, y, T));
+              out.push(line(x, left, y, theme), line(left + alt.w, x + w, y, theme));
             }
-            b.draw(left, y + dy, out);
+            alt.draw(left, y + dy, out);
           };
           branch(main, 0);
-          above.forEach((b, i) => branch(b, aboveYs[i]));
-          below.forEach((b, i) => branch(b, belowYs[i]));
+          above.forEach((alt, i) => branch(alt, aboveYs[i]));
+          below.forEach((alt, i) => branch(alt, belowYs[i]));
         },
       };
     }
     case 'many': {
-      const item = build(e.item, c);
-      const dd = Math.max(2 * R, item.down + vs);
-      const labelH = e.label ? fs * 1.2 : 0;
+      const item = build(expr.item, context);
+      const loopDepth = Math.max(2 * R, item.down + vs);
+      const labelH = expr.label ? fs * 1.2 : 0;
       const w = item.w + 2 * R;
       return {
         w,
         up: item.up,
-        down: dd + labelH,
+        down: loopDepth + labelH,
         draw(x, y, out) {
           out.push(
-            line(x, x + R, y, T),
-            line(x + R + item.w, x + w, y, T),
+            line(x, x + R, y, theme),
+            line(x + R + item.w, x + w, y, theme),
             track(
-              `M${f(x + R + item.w)},${f(y)}a${f(R)},${f(R)} 0 0 1 ${f(R)},${f(R)}v${f(dd - 2 * R)}a${f(R)},${f(R)} 0 0 1 ${f(-R)},${f(R)}H${f(x + R)}a${f(R)},${f(R)} 0 0 1 ${f(-R)},${f(-R)}v${f(-(dd - 2 * R))}a${f(R)},${f(R)} 0 0 1 ${f(R)},${f(-R)}`,
-              T,
+              `M${f(x + R + item.w)},${f(y)}a${f(R)},${f(R)} 0 0 1 ${f(R)},${f(R)}v${f(loopDepth - 2 * R)}a${f(R)},${f(R)} 0 0 1 ${f(-R)},${f(R)}H${f(x + R)}a${f(R)},${f(R)} 0 0 1 ${f(-R)},${f(-R)}v${f(-(loopDepth - 2 * R))}a${f(R)},${f(R)} 0 0 1 ${f(R)},${f(-R)}`,
+              theme,
             ),
           );
           // an arrowhead pointing back along the loop
-          const mx = x + w / 2;
-          const a = fs * 0.28;
-          out.push(renderHead({ x: mx - a * 0.6, y: y + dd }, Math.PI, 'open', T.edge.ink, 1.6, a * 1.7));
-          if (e.label) {
+          const midX = x + w / 2;
+          const arrow = fs * 0.28;
+          out.push(
+            renderHead({ x: midX - arrow * 0.6, y: y + loopDepth }, Math.PI, 'open', theme.edge.ink, 1.6, arrow * 1.7),
+          );
+          if (expr.label) {
             out.push(
-              `<text x="${f(mx)}" y="${f(y + dd + labelH * 0.6)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.78)}" fill="${T.node.sub}">${esc(e.label)}</text>`,
+              `<text x="${f(midX)}" y="${f(y + loopDepth + labelH * 0.6)}" dominant-baseline="central" text-anchor="middle" font-size="${f(fs * 0.78)}" fill="${theme.node.sub}">${esc(expr.label)}</text>`,
             );
           }
           item.draw(x + R, y, out);
@@ -202,23 +206,23 @@ export function build(e: Expr, c: DrawCtx): El {
       };
     }
     case 'group': {
-      const item = build(e.item, c);
-      const P = fs * 0.5;
+      const item = build(expr.item, context);
+      const pad = fs * 0.5;
       const labelH = fs * 1.1;
-      const lw = measure(e.label, fs * 0.75, 400, false);
-      const w = Math.max(item.w + 2 * P, lw + 2 * P);
+      const labelW = measure(expr.label, fs * 0.75, 400, false);
+      const w = Math.max(item.w + 2 * pad, labelW + 2 * pad);
       return {
         w,
-        up: item.up + P + labelH,
-        down: item.down + P,
+        up: item.up + pad + labelH,
+        down: item.down + pad,
         draw(x, y, out) {
           const left = x + (w - item.w) / 2;
-          const top = y - item.up - P - labelH;
+          const top = y - item.up - pad - labelH;
           out.push(
-            `<rect x="${f(x)}" y="${f(top)}" width="${f(w)}" height="${f(labelH + item.up + item.down + 2 * P)}" rx="${f(Math.min(T.radius, P))}" fill="none" stroke="${T.group.stroke}" stroke-width="1.2" stroke-dasharray="4 3"/>`,
-            `<text x="${f(x + P)}" y="${f(top + labelH * 0.6)}" dominant-baseline="central" font-size="${f(fs * 0.75)}" fill="${T.node.sub}" font-style="italic">${esc(e.label)}</text>`,
-            line(x, left, y, T),
-            line(left + item.w, x + w, y, T),
+            `<rect x="${f(x)}" y="${f(top)}" width="${f(w)}" height="${f(labelH + item.up + item.down + 2 * pad)}" rx="${f(Math.min(theme.radius, pad))}" fill="none" stroke="${theme.group.stroke}" stroke-width="1.2" stroke-dasharray="4 3"/>`,
+            `<text x="${f(x + pad)}" y="${f(top + labelH * 0.6)}" dominant-baseline="central" font-size="${f(fs * 0.75)}" fill="${theme.node.sub}" font-style="italic">${esc(expr.label)}</text>`,
+            line(x, left, y, theme),
+            line(left + item.w, x + w, y, theme),
           );
           item.draw(left, y, out);
         },
@@ -228,8 +232,8 @@ export function build(e: Expr, c: DrawCtx): El {
 }
 
 /** elements in a row, joined by track */
-function sequence(items: El[], gap: number, T: Theme): El {
-  const parts = items.filter((x) => x.w > 0);
+function sequence(items: El[], gap: number, theme: Theme): El {
+  const parts = items.filter((item) => item.w > 0);
   if (!parts.length) {
     return { w: 0, up: 0, down: 0, draw() {} };
   }
@@ -237,18 +241,18 @@ function sequence(items: El[], gap: number, T: Theme): El {
     return parts[0];
   }
   return {
-    w: parts.reduce((s, x) => s + x.w, 0) + gap * (parts.length - 1),
-    up: Math.max(...parts.map((x) => x.up)),
-    down: Math.max(...parts.map((x) => x.down)),
+    w: parts.reduce((sum, part) => sum + part.w, 0) + gap * (parts.length - 1),
+    up: Math.max(...parts.map((part) => part.up)),
+    down: Math.max(...parts.map((part) => part.down)),
     draw(x, y, out) {
       let at = x;
-      parts.forEach((p, i) => {
+      parts.forEach((part, i) => {
         if (i) {
-          out.push(line(at, at + gap, y, T));
+          out.push(line(at, at + gap, y, theme));
           at += gap;
         }
-        p.draw(at, y, out);
-        at += p.w;
+        part.draw(at, y, out);
+        at += part.w;
       });
     },
   };
@@ -272,74 +276,74 @@ export interface RuleBox {
  * mark. A top-level sequence wider than `wrap` breaks into rows, each one
  * joined to the next by a line that runs back under it.
  */
-export function layoutRule(rule: Rule, c: DrawCtx, wrap: number): RuleBox {
-  const { fs } = c;
+export function layoutRule(rule: Rule, context: DrawCtx, wrap: number): RuleBox {
+  const { fs } = context;
   const { R, gap, vs } = dims(fs);
   const lead = fs * 1.2;
   const nameH = fs * 1.9;
   const expr = rule.expr;
-  const parts = expr.k === 'seq' ? expr.items.map((x) => build(x, c)) : [build(expr, c)];
+  const parts = expr.k === 'seq' ? expr.items.map((item) => build(item, context)) : [build(expr, context)];
   // greedy rows: each as long as fits within `wrap`
   const rows: El[][] = [[]];
   let rowW = 0;
-  for (const p of parts) {
-    const cur = rows[rows.length - 1];
-    const add = (cur.length ? gap : 0) + p.w;
-    if (wrap > 0 && cur.length && rowW + add > wrap) {
-      rows.push([p]);
-      rowW = p.w;
+  for (const part of parts) {
+    const row = rows[rows.length - 1];
+    const add = (row.length ? gap : 0) + part.w;
+    if (wrap > 0 && row.length && rowW + add > wrap) {
+      rows.push([part]);
+      rowW = part.w;
     } else {
-      cur.push(p);
+      row.push(part);
       rowW += add;
     }
   }
-  const els = rows.map((r) => sequence(r, gap, c.T));
+  const rowEls = rows.map((row) => sequence(row, gap, context.theme));
   const ys: number[] = [];
-  let y = nameH + Math.max(els[0].up, fs * 0.6);
-  els.forEach((el, i) => {
+  let y = nameH + Math.max(rowEls[0].up, fs * 0.6);
+  rowEls.forEach((el, i) => {
     if (i) {
-      const prev = els[i - 1];
+      const prev = rowEls[i - 1];
       y += prev.down + vs + Math.max(2 * R, el.up + vs) + 2 * R;
     }
     ys.push(y);
   });
-  const last = els[els.length - 1];
-  const multi = els.length > 1;
-  const w = lead + (multi ? 2 * R : 0) + Math.max(...els.map((e) => e.w)) + (multi ? 2 * R : 0) + lead;
-  return { rule, rows: els, ys, w, h: ys[ys.length - 1] + Math.max(last.down, fs * 0.6) };
+  const last = rowEls[rowEls.length - 1];
+  const multi = rowEls.length > 1;
+  const w = lead + (multi ? 2 * R : 0) + Math.max(...rowEls.map((row) => row.w)) + (multi ? 2 * R : 0) + lead;
+  return { rule, rows: rowEls, ys, w, h: ys[ys.length - 1] + Math.max(last.down, fs * 0.6) };
 }
 
-export function drawRule(b: RuleBox, x: number, y: number, c: DrawCtx, out: string[]): void {
-  const { T, fs } = c;
+export function drawRule(ruleBox: RuleBox, x: number, y: number, context: DrawCtx, out: string[]): void {
+  const { theme, fs } = context;
   const { R, vs } = dims(fs);
   const lead = fs * 1.2;
-  const multi = b.rows.length > 1;
+  const multi = ruleBox.rows.length > 1;
   const x0 = x + lead + (multi ? 2 * R : 0);
   out.push(
-    `<text id="${esc(c.idPrefix + ruleAnchor(b.rule.name))}" x="${f(x)}" y="${f(y + fs * 0.75)}" dominant-baseline="central" font-size="${f(fs * 1.05)}" font-weight="700" fill="${T.node.text}" xml:space="preserve">${esc(b.rule.name)}</text>`,
+    `<text id="${esc(context.idPrefix + ruleAnchor(ruleBox.rule.name))}" x="${f(x)}" y="${f(y + fs * 0.75)}" dominant-baseline="central" font-size="${f(fs * 1.05)}" font-weight="700" fill="${theme.node.text}" xml:space="preserve">${esc(ruleBox.rule.name)}</text>`,
   );
   const mark = (mx: number, my: number) =>
-    `<path d="M${f(mx)},${f(my - fs * 0.6)}V${f(my + fs * 0.6)}M${f(mx + fs * 0.3)},${f(my - fs * 0.6)}V${f(my + fs * 0.6)}" stroke="${T.edge.ink}" stroke-width="1.8" stroke-linecap="round"/>`;
-  b.rows.forEach((el, i) => {
-    const ty = y + b.ys[i];
+    `<path d="M${f(mx)},${f(my - fs * 0.6)}V${f(my + fs * 0.6)}M${f(mx + fs * 0.3)},${f(my - fs * 0.6)}V${f(my + fs * 0.6)}" stroke="${theme.edge.ink}" stroke-width="1.8" stroke-linecap="round"/>`;
+  ruleBox.rows.forEach((el, i) => {
+    const trackY = y + ruleBox.ys[i];
     if (i === 0) {
-      out.push(mark(x + fs * 0.1, ty), line(x + fs * 0.4, x0, ty, T));
+      out.push(mark(x + fs * 0.1, trackY), line(x + fs * 0.4, x0, trackY, theme));
     }
-    el.draw(x0, ty, out);
+    el.draw(x0, trackY, out);
     const end = x0 + el.w;
-    if (i === b.rows.length - 1) {
-      const ex = x + b.w - fs * 0.4;
-      out.push(line(end, ex, ty, T), mark(ex, ty));
+    if (i === ruleBox.rows.length - 1) {
+      const endX = x + ruleBox.w - fs * 0.4;
+      out.push(line(end, endX, trackY, theme), mark(endX, trackY));
       return;
     }
     // back under this row, to the start of the next
-    const ny = y + b.ys[i + 1];
-    const back = ty + el.down + vs + R;
-    const right = x0 + Math.max(...b.rows.map((r) => r.w));
+    const nextY = y + ruleBox.ys[i + 1];
+    const back = trackY + el.down + vs + R;
+    const right = x0 + Math.max(...ruleBox.rows.map((row) => row.w));
     out.push(
       track(
-        `M${f(end)},${f(ty)}H${f(right)}a${f(R)},${f(R)} 0 0 1 ${f(R)},${f(R)}V${f(back - R)}a${f(R)},${f(R)} 0 0 1 ${f(-R)},${f(R)}H${f(x0 - R)}a${f(R)},${f(R)} 0 0 0 ${f(-R)},${f(R)}V${f(ny - R)}a${f(R)},${f(R)} 0 0 0 ${f(R)},${f(R)}H${f(x0)}`,
-        T,
+        `M${f(end)},${f(trackY)}H${f(right)}a${f(R)},${f(R)} 0 0 1 ${f(R)},${f(R)}V${f(back - R)}a${f(R)},${f(R)} 0 0 1 ${f(-R)},${f(R)}H${f(x0 - R)}a${f(R)},${f(R)} 0 0 0 ${f(-R)},${f(R)}V${f(nextY - R)}a${f(R)},${f(R)} 0 0 0 ${f(R)},${f(R)}H${f(x0)}`,
+        theme,
       ),
     );
   });

@@ -2,30 +2,41 @@
 import type { Box, Point } from '../types.ts';
 import { add, dist, norm, sub } from './geometry.ts';
 
-export function smoothRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point[]): [Point, Point, Point, Point][] {
+export function smoothRoute(
+  startPoint: Point,
+  startNormal: Point,
+  endPoint: Point,
+  endNormal: Point,
+  via: Point[],
+): [Point, Point, Point, Point][] {
   if (!via.length) {
-    const dd = dist(S, E);
+    const distance = dist(startPoint, endPoint);
     // facing away from each other? give the curve more room to turn
-    const facing = n0.x * (E.x - S.x) + n0.y * (E.y - S.y) > 0;
-    const k = Math.max(28, Math.min(facing ? 160 : 220, dd * (facing ? 0.42 : 0.6)));
-    return [[S, add(S, n0, k), add(E, n1, k), E]];
+    const facing = startNormal.x * (endPoint.x - startPoint.x) + startNormal.y * (endPoint.y - startPoint.y) > 0;
+    const pull = Math.max(28, Math.min(facing ? 160 : 220, distance * (facing ? 0.42 : 0.6)));
+    return [[startPoint, add(startPoint, startNormal, pull), add(endPoint, endNormal, pull), endPoint]];
   }
-  const P = [S, ...via, E];
-  const T: Point[] = P.map((_, i) => {
+  const points = [startPoint, ...via, endPoint];
+  const tangents: Point[] = points.map((_, i) => {
     if (i === 0) {
-      return n0;
+      return startNormal;
     }
-    if (i === P.length - 1) {
-      return { x: -n1.x, y: -n1.y };
+    if (i === points.length - 1) {
+      return { x: -endNormal.x, y: -endNormal.y };
     }
-    return norm(sub(P[i + 1], P[i - 1]));
+    return norm(sub(points[i + 1], points[i - 1]));
   });
   const segs: [Point, Point, Point, Point][] = [];
-  for (let i = 0; i < P.length - 1; i++) {
-    const l = dist(P[i], P[i + 1]);
-    const k0 = i === 0 ? l * 0.45 : l / 3;
-    const k1 = i === P.length - 2 ? l * 0.45 : l / 3;
-    segs.push([P[i], add(P[i], T[i], k0), add(P[i + 1], T[i + 1], -k1), P[i + 1]]);
+  for (let i = 0; i < points.length - 1; i++) {
+    const length = dist(points[i], points[i + 1]);
+    const startPull = i === 0 ? length * 0.45 : length / 3;
+    const endPull = i === points.length - 2 ? length * 0.45 : length / 3;
+    segs.push([
+      points[i],
+      add(points[i], tangents[i], startPull),
+      add(points[i + 1], tangents[i + 1], -endPull),
+      points[i + 1],
+    ]);
   }
   return segs;
 }
@@ -35,140 +46,151 @@ export function smoothRoute(S: Point, n0: Point, E: Point, n1: Point, via: Point
 const STUB = 18;
 
 export function orthoRoute(
-  S: Point,
-  n0: Point,
-  E: Point,
-  n1: Point,
+  startPoint: Point,
+  startNormal: Point,
+  endPoint: Point,
+  endNormal: Point,
   via: Point[],
-  a: Box,
-  b: Box,
+  source: Box,
+  target: Box,
   obstacles: Box[],
 ): Point[] {
-  const A = add(S, n0, STUB);
-  const B = add(E, n1, STUB);
-  const pts: Point[] = [S, A];
-  let cur = A;
-  let heading: 'h' | 'v' = n0.x !== 0 ? 'h' : 'v';
-  for (const T of via) {
-    if (Math.abs(T.x - cur.x) < 0.5 || Math.abs(T.y - cur.y) < 0.5) {
-      pts.push(T);
+  const startStub = add(startPoint, startNormal, STUB);
+  const endStub = add(endPoint, endNormal, STUB);
+  const pts: Point[] = [startPoint, startStub];
+  let current = startStub;
+  let heading: 'h' | 'v' = startNormal.x !== 0 ? 'h' : 'v';
+  for (const waypoint of via) {
+    if (Math.abs(waypoint.x - current.x) < 0.5 || Math.abs(waypoint.y - current.y) < 0.5) {
+      pts.push(waypoint);
     } else if (heading === 'h') {
-      pts.push({ x: T.x, y: cur.y }, T);
+      pts.push({ x: waypoint.x, y: current.y }, waypoint);
       heading = 'v';
     } else {
-      pts.push({ x: cur.x, y: T.y }, T);
+      pts.push({ x: current.x, y: waypoint.y }, waypoint);
       heading = 'h';
     }
-    cur = T;
+    current = waypoint;
   }
-  const xs = [(cur.x + B.x) / 2, Math.min(a.x, b.x) - 24, Math.max(a.x + a.w, b.x + b.w) + 24];
-  const ys = [(cur.y + B.y) / 2, Math.min(a.y, b.y) - 24, Math.max(a.y + a.h, b.y + b.h) + 24];
-  const candidates: Point[][] = [[{ x: B.x, y: cur.y }], [{ x: cur.x, y: B.y }]];
-  for (const mx of xs) {
+  const xs = [
+    (current.x + endStub.x) / 2,
+    Math.min(source.x, target.x) - 24,
+    Math.max(source.x + source.w, target.x + target.w) + 24,
+  ];
+  const ys = [
+    (current.y + endStub.y) / 2,
+    Math.min(source.y, target.y) - 24,
+    Math.max(source.y + source.h, target.y + target.h) + 24,
+  ];
+  const candidates: Point[][] = [[{ x: endStub.x, y: current.y }], [{ x: current.x, y: endStub.y }]];
+  for (const laneX of xs) {
     candidates.push([
-      { x: mx, y: cur.y },
-      { x: mx, y: B.y },
+      { x: laneX, y: current.y },
+      { x: laneX, y: endStub.y },
     ]);
   }
-  for (const my of ys) {
+  for (const laneY of ys) {
     candidates.push([
-      { x: cur.x, y: my },
-      { x: B.x, y: my },
+      { x: current.x, y: laneY },
+      { x: endStub.x, y: laneY },
     ]);
   }
   // every candidate stays inside the box around its points: only obstacles reaching into it can be hit
-  let x0 = Infinity,
-    y0 = Infinity,
-    x1 = -Infinity,
-    y1 = -Infinity;
-  for (const q of [...pts, ...candidates.flat(), B, E]) {
-    x0 = Math.min(x0, q.x);
-    y0 = Math.min(y0, q.y);
-    x1 = Math.max(x1, q.x);
-    y1 = Math.max(y1, q.y);
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const point of [...pts, ...candidates.flat(), endStub, endPoint]) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
   }
-  const near = obstacles.filter((o) => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
+  const near = obstacles.filter(
+    (obstacle) =>
+      obstacle.x < maxX && obstacle.x + obstacle.w > minX && obstacle.y < maxY && obstacle.y + obstacle.h > minY,
+  );
   let best: Point[] | null = null;
   let bestScore = Infinity;
-  for (const c of candidates) {
-    const full = simplify([...pts, ...c, B, E]);
-    const s = scoreOrtho(full, near);
-    if (s < bestScore) {
-      bestScore = s;
+  for (const candidate of candidates) {
+    const full = simplify([...pts, ...candidate, endStub, endPoint]);
+    const score = scoreOrtho(full, near);
+    if (score < bestScore) {
+      bestScore = score;
       best = full;
     }
   }
   return best!;
 }
 
-export function dedupe(p: Point[]): Point[] {
+export function dedupe(points: Point[]): Point[] {
   const out: Point[] = [];
-  for (const q of p) {
-    if (!out.length || dist(out[out.length - 1], q) > 0.5) {
-      out.push(q);
+  for (const point of points) {
+    if (!out.length || dist(out[out.length - 1], point) > 0.5) {
+      out.push(point);
     }
   }
   return out;
 }
 
-function simplify(p: Point[]): Point[] {
-  const d = dedupe(p);
+function simplify(points: Point[]): Point[] {
+  const unique = dedupe(points);
   const out: Point[] = [];
-  for (let i = 0; i < d.length; i++) {
-    if (out.length >= 1 && i < d.length - 1) {
+  for (let i = 0; i < unique.length; i++) {
+    if (out.length >= 1 && i < unique.length - 1) {
       const prev = out[out.length - 1];
-      const next = d[i + 1];
-      const v1 = norm(sub(d[i], prev));
-      const v2 = norm(sub(next, d[i]));
+      const next = unique[i + 1];
+      const v1 = norm(sub(unique[i], prev));
+      const v2 = norm(sub(next, unique[i]));
       // drop straight-through points but keep reversals so they get penalised
       if (Math.abs(v1.x * v2.y - v1.y * v2.x) < 1e-6 && v1.x * v2.x + v1.y * v2.y > 0) {
         continue;
       }
     }
-    out.push(d[i]);
+    out.push(unique[i]);
   }
   return out;
 }
 
-function segHitsBox(p: Point, q: Point, b: Box): boolean {
-  const m = 2;
-  const x0 = b.x + m;
-  const x1 = b.x + b.w - m;
-  const y0 = b.y + m;
-  const y1 = b.y + b.h - m;
-  if (Math.abs(p.y - q.y) < 0.5) {
-    if (p.y <= y0 || p.y >= y1) {
+function segHitsBox(from: Point, to: Point, box: Box): boolean {
+  const margin = 2;
+  const left = box.x + margin;
+  const right = box.x + box.w - margin;
+  const top = box.y + margin;
+  const bottom = box.y + box.h - margin;
+  if (Math.abs(from.y - to.y) < 0.5) {
+    if (from.y <= top || from.y >= bottom) {
       return false;
     }
-    return Math.max(p.x, q.x) > x0 && Math.min(p.x, q.x) < x1;
+    return Math.max(from.x, to.x) > left && Math.min(from.x, to.x) < right;
   }
-  if (Math.abs(p.x - q.x) < 0.5) {
-    if (p.x <= x0 || p.x >= x1) {
+  if (Math.abs(from.x - to.x) < 0.5) {
+    if (from.x <= left || from.x >= right) {
       return false;
     }
-    return Math.max(p.y, q.y) > y0 && Math.min(p.y, q.y) < y1;
+    return Math.max(from.y, to.y) > top && Math.min(from.y, to.y) < bottom;
   }
   return false;
 }
 
-function scoreOrtho(p: Point[], obstacles: Box[]): number {
+function scoreOrtho(points: Point[], obstacles: Box[]): number {
   let length = 0;
   let reversals = 0;
   let hits = 0;
-  for (let i = 1; i < p.length; i++) {
-    length += dist(p[i - 1], p[i]);
+  for (let i = 1; i < points.length; i++) {
+    length += dist(points[i - 1], points[i]);
     if (i >= 2) {
-      const v1 = norm(sub(p[i - 1], p[i - 2]));
-      const v2 = norm(sub(p[i], p[i - 1]));
+      const v1 = norm(sub(points[i - 1], points[i - 2]));
+      const v2 = norm(sub(points[i], points[i - 1]));
       if (v1.x * v2.x + v1.y * v2.y < -0.5) {
         reversals++;
       }
     }
-    for (const o of obstacles) {
-      if (segHitsBox(p[i - 1], p[i], o)) {
+    for (const obstacle of obstacles) {
+      if (segHitsBox(points[i - 1], points[i], obstacle)) {
         hits++;
       }
     }
   }
-  return length + (p.length - 2) * 18 + reversals * 600 + hits * 400;
+  return length + (points.length - 2) * 18 + reversals * 600 + hits * 400;
 }

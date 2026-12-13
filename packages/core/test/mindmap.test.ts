@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone } from '../src/index.ts';
-import { mindmapKind } from '../src/plugins/mindmap.ts';
+import { editPart, parse, render, setPartTone, renderText } from '../src/index.ts';
+import { mindmapEditing, mindmapKind } from '../src/plugins/mindmap.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 type MNode = { text: string; tone?: string; children: MNode[] };
 
@@ -54,9 +55,9 @@ test('mindmap: a line as shallow as the root goes under it', () => {
   );
 });
 
-test('mindmap: renders every layout with branch colours', () => {
+test('mindmap: renders every layout with branch colors', () => {
   for (const layout of ['both', 'vertical', 'right', 'left', 'down', 'up', 'radial']) {
-    const r = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`));
+    const r = render(SRC.replace('"Plan" {', `"Plan" {\n  sides: ${layout}`));
     assert.deepEqual(r.diagnostics, [], layout);
     for (const t of ['Launch', 'Marketing', 'Newsletter', 'Beta', 'Sales']) {
       assert.ok(r.svg.includes(t), `${layout}: ${t}`);
@@ -64,12 +65,12 @@ test('mindmap: renders every layout with branch colours', () => {
     assert.ok(r.layout.panels[0].box.w > 100);
   }
   // mono drops the palette for branches without a tone
-  assert.notEqual(render(SRC.replace('"Plan"', '"Plan" [colors: mono]')).svg, render(SRC).svg);
+  assert.notEqual(render(SRC.replace('"Plan" {', '"Plan" {\n  colors: mono')).svg, render(SRC).svg);
 });
 
 test('mindmap: vertical layouts grow branches above and below the root', () => {
   const ys = (layout: string) => {
-    const svg = render(SRC.replace('"Plan"', `"Plan" [layout: ${layout}]`)).svg;
+    const svg = render(SRC.replace('"Plan" {', `"Plan" {\n  sides: ${layout}`)).svg;
     const texts = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?([^<]+)/g)].map(
       (m) => [m[2], Number(m[1])] as const,
     );
@@ -84,12 +85,12 @@ test('mindmap: vertical layouts grow branches above and below the root', () => {
   const v = ys('vertical');
   assert.ok(v.marketing < v.root && v.sales > v.root);
   // drag handles move branches sideways
-  const h = render(SRC.replace('"Plan"', '"Plan" [layout: vertical]')).layout.panels[0].handles;
+  const h = panelHandles(render(SRC.replace('"Plan" {', '"Plan" {\n  sides: vertical')).layout.panels[0]);
   assert.ok(h.every((x) => x.axis === 'x'));
 });
 
 test('mindmap: radial puts branches on a ring around the root', () => {
-  const r = render(SRC.replace('"Plan"', '"Plan" [layout: radial]'));
+  const r = render(SRC.replace('"Plan" {', '"Plan" {\n  sides: radial'));
   assert.deepEqual(r.diagnostics, []);
   const at = (t: string) => {
     const m = r.svg.match(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>(?:<tspan[^>]*>)?[^<]*${t}`))!;
@@ -102,7 +103,7 @@ test('mindmap: radial puts branches on a ring around the root', () => {
   assert.ok(dist('Newsletter') > dist('Marketing'));
   assert.ok(dist('Beta') > dist('Product'));
   // no drag handles: slices follow leaf counts
-  assert.deepEqual(r.layout.panels[0].handles, []);
+  assert.deepEqual(panelHandles(r.layout.panels[0]), []);
 });
 
 test('mindmap: parts, tones and drag handles', () => {
@@ -110,14 +111,14 @@ test('mindmap: parts, tones and drag handles', () => {
   const p = r.layout.panels[0];
   // a first child has nothing above it to make room from
   assert.deepEqual(
-    p.handles.map((h) => h.part),
+    panelHandles(p).map((h) => h.part),
     ['Newsletter', 'Sales'],
   );
   assert.match(setPartTone(SRC, 'm', 'Blog', 'red'), /Blog \[red\]/);
   assert.match(setPartTone(SRC, 'm', 'Marketing', null), /\n {4}Marketing\n/);
   assert.match(setPartTone(SRC, 'm', 'n1', 'blue'), /\*\*Launch\*\* \[blue\]/);
   assert.match(setPartTone(SRC, 'm', 'Beta', 'red'), /Beta \[red\]\n/);
-  const moved = render(SRC + 'layout {\n  m:Newsletter 40\n}\n').layout.panels[0];
+  const moved = render(SRC + 'layout {\n  m Newsletter by 40\n}\n').layout.panels[0];
   assert.ok(moved.box.h > p.box.h);
 });
 
@@ -144,7 +145,7 @@ test('mindmap: a bracket that is not props stays part of the text', () => {
 
 test('mindmap: node text props and a header font-size', () => {
   const src =
-    'mindmap m [font-size: 20] {\n  Root\n    A [text: #ff0000, font-size: 30, font-weight: 300]\n    B [font-size: big]\n}\n';
+    'mindmap m {\n  font-size: 20\n  Root\n    A [text-color: #ff0000, font-size: 30, font-weight: 300]\n    B [font-size: big]\n}\n';
   const { svg, diagnostics } = render(src);
   assert.deepEqual(diagnostics, []);
   assert.match(svg, /font-size="24" font-weight="700"[^>]*><tspan[^>]*>Root</);
@@ -167,7 +168,7 @@ const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'm
 const lines = (src: string) => src.split('\n').slice(1, src.split('\n').indexOf('}'));
 
 test('mindmap: parts carry depth, fields, values and actions', () => {
-  const parts = mindmapKind.parts!(parse(SRC).panels[0].data as any);
+  const parts = mindmapEditing.parts!(parse(SRC).panels[0].data as any);
   assert.deepEqual(
     parts.map((p) => [p.id, p.kind, p.depth]),
     [
@@ -184,16 +185,16 @@ test('mindmap: parts carry depth, fields, values and actions', () => {
   assert.equal(parts[0].adds, 'branch');
   assert.deepEqual(parts[2].actions, ['up', 'down', 'remove', 'add']);
   assert.deepEqual(Object.keys(parts[0].fields!), ['text', 'shape', 'text-color', 'font-size', 'font-weight']);
-  const styled = `mindmap m {\n  Root\n    Leaf [red, shape: pill, text: white, font-size: 18, font-weight: 300]\n}\n`;
-  assert.deepEqual(mindmapKind.parts!(parse(styled).panels[0].data as any)[1].values, {
+  const styled = `mindmap m {\n  Root\n    Leaf [red, shape: pill, text-color: white, font-size: 18, font-weight: 300]\n}\n`;
+  assert.deepEqual(mindmapEditing.parts!(parse(styled).panels[0].data as any)[1].values, {
     text: 'Leaf',
     shape: 'pill',
     'text-color': 'white',
     'font-size': '18',
     'font-weight': '300',
   });
-  assert.equal(mindmapKind.adds, 'branch');
-  assert.ok(mindmapKind.help?.layout && mindmapKind.help.colors);
+  assert.equal(mindmapEditing.adds, 'branch');
+  assert.ok(mindmapKind.help?.sides && mindmapKind.help.colors);
 });
 
 test('mindmap: sets text and tail props, keeping the rest of the line', () => {
@@ -208,10 +209,13 @@ test('mindmap: sets text and tail props, keeping the rest of the line', () => {
   r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'text-color', value: 'white' });
   r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'font-size', value: '18' });
   r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'font-weight', value: '700' });
-  assert.equal(lines(r.source)[5], '      Beta [#16a34a, shape: pill, text: white, font-size: 18, font-weight: 700]');
+  assert.equal(
+    lines(r.source)[5],
+    '      Beta [#16a34a, shape: pill, text-color: white, font-size: 18, font-weight: 700]',
+  );
   r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'shape', value: '' });
   r = editPart(r.source, 'm', { op: 'set', id: 'Beta', key: 'color', value: null });
-  assert.equal(lines(r.source)[5], '      Beta [text: white, font-size: 18, font-weight: 700]');
+  assert.equal(lines(r.source)[5], '      Beta [text-color: white, font-size: 18, font-weight: 700]');
   assert.equal(render(r.source).diagnostics.length, 0);
   // a bracket that is text stays text
   const rfc = `mindmap m {\n  Root\n    See RFC [draft]\n}\n`;
@@ -223,7 +227,7 @@ test('mindmap: refuses values that do not fit or would not read back', () => {
   for (const [key, value] of [
     ['shape', 'hexagon'],
     ['font-size', 'big'],
-    ['text-color', 'notacolour'],
+    ['text-color', 'notacolor'],
     ['text', ''],
     ['text', '- bullet'],
     ['nope', 'x'],
@@ -270,4 +274,26 @@ test('mindmap: moves, removes and adds nodes with their subtrees', () => {
   assert.equal(render(r.source).diagnostics.length, 0);
   r = editPart('mindmap m {\n}\n', 'm', { op: 'add' });
   assert.match(r.source, /Central idea/);
+});
+
+test('mindmap: text form is an indented tree', () => {
+  const src = `mindmap m "Plan" {
+  **Launch**
+    Marketing [pink]
+      Blog
+    Sales
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Plan',
+    'Launch',
+    '├── Marketing',
+    '│   └── Blog',
+    '└── Sales',
+  ]);
+  assert.deepEqual(renderText(src, { ascii: true }).text.trimEnd().split('\n').slice(1), [
+    'Launch',
+    '|-- Marketing',
+    '|   `-- Blog',
+    '`-- Sales',
+  ]);
 });

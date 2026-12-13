@@ -12,7 +12,7 @@
 import { svgFromDataUri } from '../svg-uri.ts';
 import { watchFigures } from './watch.ts';
 
-/** swaps the images of `figure[data-render="canvas"]` for canvases, now and as figures are added */
+/** swaps the images of `figure[data-output="canvas"]` for canvases, now and as figures are added */
 export function installCanvas(): void {
   const swap = async (img: HTMLImageElement): Promise<void> => {
     const svg = svgFromDataUri(img.getAttribute('src') ?? '');
@@ -29,18 +29,18 @@ export function installCanvas(): void {
   // draw only what comes near the viewport; hidden images (the other theme) never do
   const near = new IntersectionObserver(
     (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) {
           continue;
         }
-        near.unobserve(e.target);
-        swap(e.target as HTMLImageElement).catch(() => {});
+        near.unobserve(entry.target);
+        swap(entry.target as HTMLImageElement).catch(() => {});
       }
     },
     { rootMargin: '200px' },
   );
   watchFigures('__yuhwaCanvas', () => {
-    document.querySelectorAll<HTMLImageElement>('figure[data-render="canvas"] img.yuhwa-svg').forEach((img) => {
+    document.querySelectorAll<HTMLImageElement>('figure[data-output="canvas"] img.yuhwa-svg').forEach((img) => {
       if (img.dataset.yuhwaCanvas !== undefined) {
         return;
       }

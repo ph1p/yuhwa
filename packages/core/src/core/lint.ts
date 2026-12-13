@@ -8,10 +8,10 @@ import { ALIGN_SIDES_HINT, alignProps } from './align.ts';
 import { parseDate } from './date.ts';
 import type { PanelKind, PanelOption } from './plugin.ts';
 import { SHAPES, SHAPE_ALIASES } from './shapes.ts';
-import { parsePadding } from './style.ts';
-import { TONES, isColor, isSafeLink, themeNames } from './theme.ts';
-import { LINE_STYLES, effectiveProps } from './style.ts';
+import { LINE_STYLES, effectiveProps, parsePadding } from './style.ts';
+import { TONES, colorNames, isColor, isNamedColor, isSafeLink, themeColorNames, themeNames } from './theme.ts';
 import { table } from './guard.ts';
+import { SPAN_KEYS, isColorName, parseSpanStyle } from './inline.ts';
 import { SIDES as BOX_SIDES } from './route/geometry.ts';
 
 const CURVES = ['smooth', 'orthogonal', 'straight'];
@@ -30,10 +30,10 @@ export const PLACEMENT_PROPS: string[] = ['below', 'above', 'right-of', 'left-of
 /**
  * Text props every element takes: nodes (label), edges (label), groups and
  * panels (title). `font` takes `sans`, `serif`, `mono` or font names. Inline
- * `{color: …, size: …, weight: …, font: …, italic | text}` spans
+ * `{text-color: …, font-size: …, font-weight: …, font: …, italic | text}` spans
  * style part of a text.
  */
-export const TEXT_PROPS: string[] = ['text', 'font', 'font-size', 'font-weight', 'italic'];
+export const TEXT_PROPS: string[] = ['text-color', 'font', 'font-size', 'font-weight', 'italic'];
 
 export const NODE_PROPS: string[] = [
   'shape',
@@ -44,9 +44,8 @@ export const NODE_PROPS: string[] = [
   'sub',
   'sub-color',
   'icon',
-  'border',
   'stroke-width',
-  'border-style',
+  'style',
   'dashed',
   'dotted',
   'radius',
@@ -71,25 +70,21 @@ export const NODE_PROPS: string[] = [
 ];
 export const EDGE_PROPS: string[] = [
   'style',
-  'width',
+  'stroke-width',
   'color',
   'stroke',
   'curve',
   'head',
   'tail',
   'flow',
-  'animate',
   'opacity',
   ...TEXT_PROPS,
-  'label-color',
-  'label-bg',
+  'label-fill',
   'dashed',
   'dotted',
   'thick',
   'exit',
-  'from-side',
   'enter',
-  'to-side',
   'constraint',
   'caption',
   'rotate',
@@ -101,7 +96,7 @@ export const GROUP_PROPS: string[] = [
   'fill',
   'stroke',
   ...TEXT_PROPS,
-  'border-style',
+  'style',
   'dashed',
   'dotted',
   'meta',
@@ -119,11 +114,10 @@ export const PANEL_PROPS: string[] = [
   'theme',
   'background',
   'fill',
-  'border',
   'stroke',
   ...TEXT_PROPS,
-  'border-width',
-  'border-style',
+  'stroke-width',
+  'style',
   'radius',
   'shadow',
   'frame',
@@ -137,47 +131,48 @@ export const PANEL_PROPS: string[] = [
 export const PANEL_PROP_HELP: Record<string, string> = {
   width: "the smallest width of the panel's frame, in pixels",
   height: "the smallest height of the panel's frame, in pixels",
-  frame: '`false` drops the box',
+  frame: '`true` draws the box; panels have none unless asked (`color`, `background`, `stroke`, `shadow` also draw it)',
   theme: 'a theme name',
-  border: '`none`, a palette name or any CSS colour',
+  stroke: '`none`, a color name or any CSS color',
 };
 
 /** allowed values for enum-like props */
 export const ENUMS: Record<string, string[]> = table({
-  shape: [...SHAPES, ...Object.keys(SHAPE_ALIASES)],
-  'border-style': LINE_STYLES,
+  shape: [...SHAPES],
   style: LINE_STYLES,
   curve: CURVES,
   head: HEADS,
   tail: HEADS,
   exit: SIDES,
-  'from-side': SIDES,
   enter: SIDES,
-  'to-side': SIDES,
   // which ends join a trunk (route.ts MERGE_ENDS): on an edge its own ends,
   // on a node or group the edges that end there, as a setting every edge
   merge: ['none', 'in', 'out', 'both'],
 });
-/** props whose value must be a colour (or `none`/`transparent`), on nodes, edges, groups and panels */
+/** props whose value must be a color (or `none`/`transparent`), on nodes, edges, groups and panels */
 export const COLORS: string[] = [
   'color',
   'fill',
   'stroke',
-  'text',
+  'text-color',
   'sub-color',
   'body-color',
-  'label-color',
-  'label-bg',
+  'label-fill',
   'background',
   'edge-color',
 ];
 // render passes any safe CSS through: allow the keywords and custom properties too
-const badColor = (v: string) =>
-  !['none', 'transparent', 'currentcolor', 'inherit'].includes(v.toLowerCase()) &&
-  !/^var\(--[\w-]+\)$/.test(v) &&
-  !isColor(v);
-const colorHint = (v: string) =>
-  didYouMean(v, TONES) || `: use a palette name (${TONES.join(', ')}), #hex, rgb(), hsl() or a CSS colour name`;
+/** not a color: `own` holds the color names the diagram's themes define (`color brand: …`) */
+const badColor = (color: string, own: Set<string>) =>
+  !['none', 'transparent', 'currentcolor', 'inherit'].includes(color.toLowerCase()) &&
+  !/^var\(--[\w-]+\)$/.test(color) &&
+  !isColor(color) &&
+  !isNamedColor(color, own);
+/** why a color is unknown: a near name, else what a color may be */
+export const colorHint = (color: string, own: Iterable<string>): string => {
+  const names = colorNames(own);
+  return didYouMean(color, names) || `: use a color name (${names.join(', ')}), #hex, rgb(), hsl() or a CSS color name`;
+};
 export const BOOLS: string[] = [
   'dashed',
   'dotted',
@@ -186,20 +181,31 @@ export const BOOLS: string[] = [
   'italic',
   'shadow',
   'flow',
-  'animate',
   'constraint',
   'caps',
   'mono',
   'rotate',
   'lane',
 ];
+/** 1.x prop names, and the name 2.0 reads instead (see guide/migrate.md) */
+const RENAMED_PROPS: Record<string, string> = {
+  text: 'text-color',
+  'label-color': 'text-color',
+  'label-bg': 'label-fill',
+  'border-style': 'style',
+  border: 'stroke-width',
+  animate: 'flow',
+  'from-side': 'exit',
+  'to-side': 'enter',
+  tone: 'color',
+};
+
 /** the largest size, coordinate or offset a diagram takes: past it, layout math overflows to Infinity */
 export const MAX_NUMBER = 100_000;
 /** a finite number no further than MAX_NUMBER from 0 */
-export const inRange = (v: number): boolean => Number.isFinite(v) && Math.abs(v) <= MAX_NUMBER;
+export const inRange = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_NUMBER;
 
 export const NUMBERS: string[] = [
-  'border',
   'stroke-width',
   'radius',
   'font-size',
@@ -215,93 +221,117 @@ export const NUMBERS: string[] = [
   'gap',
 ];
 
-function distance(a: string, b: string): number {
-  const dp = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let prev = dp[0];
-    dp[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const tmp = dp[j];
-      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = tmp;
+function distance(source: string, target: string) {
+  const costs = Array.from({ length: target.length + 1 }, (_, index) => index);
+  for (let row = 1; row <= source.length; row++) {
+    let diagonal = costs[0];
+    costs[0] = row;
+    for (let col = 1; col <= target.length; col++) {
+      const above = costs[col];
+      costs[col] = Math.min(
+        costs[col] + 1,
+        costs[col - 1] + 1,
+        diagonal + (source[row - 1] === target[col - 1] ? 0 : 1),
+      );
+      diagonal = above;
     }
   }
-  return dp[b.length];
+  return costs[target.length];
 }
 
-/** the option nearest to `v` and its edit distance, ignoring case */
-function closest(v: string, options: Iterable<string>): [string, number] {
-  const lv = v.toLowerCase();
+/** the option nearest to `value` and its edit distance, ignoring case */
+function closest(value: string, options: Iterable<string>): [string, number] {
+  const lowerValue = value.toLowerCase();
   let best = '';
-  let bestD = Infinity;
-  for (const o of options) {
-    const dd = distance(lv, o.toLowerCase());
-    if (dd < bestD) {
-      [best, bestD] = [o, dd];
+  let bestDistance = Infinity;
+  for (const option of options) {
+    const optionDistance = distance(lowerValue, option.toLowerCase());
+    if (optionDistance < bestDistance) {
+      [best, bestDistance] = [option, optionDistance];
     }
   }
-  return [best, bestD];
+  return [best, bestDistance];
 }
 
 /** " (did you mean "x"?)" for a close match, else "" */
-export function didYouMean(v: string, options: string[]): string {
-  const [best, bestD] = closest(v, options);
-  return bestD <= (v.length <= 3 ? 1 : Math.max(2, Math.floor(v.length / 3))) ? ` (did you mean "${best}"?)` : '';
+export function didYouMean(value: string, options: string[]): string {
+  const [best, bestDistance] = closest(value, options);
+  return bestDistance <= (value.length <= 3 ? 1 : Math.max(2, Math.floor(value.length / 3)))
+    ? ` (did you mean "${best}"?)`
+    : '';
 }
 
 function checkProps(
   props: Props,
   allowed: string[],
   what: string,
-  line0: number,
-  warn: (l: number, m: string) => void,
+  statementLine: number,
+  warn: (line: number, message: string) => void,
+  ownColors: Set<string>,
   propLines?: Record<string, number>,
 ) {
-  for (const [k, v] of Object.entries(props)) {
+  for (const [key, value] of Object.entries(props)) {
     // a prop on its own indented line is reported there
-    const line = propLines?.[k] ?? line0;
-    if (!allowed.includes(k)) {
+    const line = propLines?.[key] ?? statementLine;
+    if (!allowed.includes(key)) {
+      if (value === 'true' && SHAPE_ALIASES[key.toLowerCase()]) {
+        // `[db]`: another tool's name for a shape
+        warn(line, `Unknown ${what} prop "${key}": write [${SHAPE_ALIASES[key.toLowerCase()]}]`);
+        continue;
+      }
+      // `[label-color: red]`, an edge's `[width: 2]`: a 1.x name
+      const renamed = RENAMED_PROPS[key] ?? (what === 'edge' && key === 'width' ? 'stroke-width' : undefined);
+      if (renamed) {
+        warn(line, `"${key}" is now "${renamed}": write [${value === 'true' ? renamed : `${renamed}: ${value}`}]`);
+        continue;
+      }
       // `a -> b [dashed]` styles node b: say where edge props go
-      if (what === 'node' && EDGE_PROPS.includes(k)) {
+      if (what === 'node' && EDGE_PROPS.includes(key)) {
         warn(
           line,
-          `"${k}" is an edge prop, but here it is on a node. On an edge line, edge props go after a colon: a -> b: [${k}]`,
+          `"${key}" is an edge prop, but here it is on a node. On an edge line, edge props go after a colon: a -> b: [${key}]`,
         );
-      } else if (k === 'label' || k === 'name' || k === 'title') {
+      } else if (key === 'label' || key === 'name' || key === 'title') {
         // `api [label: "API"]` / `a -> b [label: calls]`
         warn(
           line,
-          `"${k}" is not a prop. A label follows the id in quotes: id "${v}"; an edge label follows a colon: a -> b: ${v}`,
+          `"${key}" is not a prop. A label follows the id in quotes: id "${value}"; an edge label follows a colon: a -> b: ${value}`,
         );
       } else {
-        warn(line, `Unknown ${what} prop "${k}"${didYouMean(k, allowed) || ` (${what} props: ${allowed.join(', ')})`}`);
+        warn(
+          line,
+          `Unknown ${what} prop "${key}"${didYouMean(key, allowed) || ` (${what} props: ${allowed.join(', ')})`}`,
+        );
       }
       continue;
     }
-    const opts = ENUMS[k];
+    const choices = ENUMS[key];
     // free text may follow an enum word: `frame: browser example.com`
-    const word = k === 'frame' ? v.trim().split(/\s+/)[0].toLowerCase() : v.toLowerCase();
-    if (COLORS.includes(k) && badColor(v)) {
-      warn(line, `Unknown ${k} "${v}"${colorHint(v)}`);
-    } else if (opts && !opts.includes(word)) {
-      const shown = k === 'shape' ? SHAPES : opts;
-      const hint = shown.length ? ` (use one of: ${shown.join(', ')})` : ` (none registered: use the ${k}s plugin)`;
-      warn(line, `Unknown ${k} "${v}"${didYouMean(v, opts) || hint}`);
-    } else if (BOOLS.includes(k) && !['true', 'false'].includes(v)) {
-      warn(line, `${k} expects true or false, got "${v}"`);
-    } else if (NUMBERS.includes(k)) {
-      const n = parseFloat(v);
-      if (!(n >= 0 && Number.isFinite(n))) {
-        warn(line, `${k} expects a number of 0 or more, got "${v}"`);
-      } else if (n > MAX_NUMBER) {
+    const word = key === 'frame' ? value.trim().split(/\s+/)[0].toLowerCase() : value.toLowerCase();
+    if (COLORS.includes(key) && badColor(value, ownColors)) {
+      warn(line, `Unknown ${key} "${value}"${colorHint(value, ownColors)}`);
+    } else if (key === 'shape' && SHAPE_ALIASES[word]) {
+      warn(line, `Unknown shape "${value}": write shape: ${SHAPE_ALIASES[word]}`);
+    } else if (choices && !choices.includes(word)) {
+      const hint = choices.length
+        ? ` (use one of: ${choices.join(', ')})`
+        : ` (none registered: use the ${key}s plugin)`;
+      warn(line, `Unknown ${key} "${value}"${didYouMean(value, choices) || hint}`);
+    } else if (BOOLS.includes(key) && !['true', 'false'].includes(value)) {
+      warn(line, `${key} expects true or false, got "${value}"`);
+    } else if (NUMBERS.includes(key)) {
+      const parsed = parseFloat(value);
+      if (!(parsed >= 0 && Number.isFinite(parsed))) {
+        warn(line, `${key} expects a number of 0 or more, got "${value}"`);
+      } else if (parsed > MAX_NUMBER) {
         // clamped in place, so layout never sees a size it cannot add up
-        warn(line, `${k} is at most ${MAX_NUMBER}, got "${v}"`);
-        props[k] = String(MAX_NUMBER);
+        warn(line, `${key} is at most ${MAX_NUMBER}, got "${value}"`);
+        props[key] = String(MAX_NUMBER);
       }
-    } else if (k === 'padding' && !parsePadding(v)) {
-      warn(line, `padding expects 1 to 4 numbers of 0 or more, like CSS (top right bottom left), got "${v}"`);
-    } else if (k === 'link' && !isSafeLink(v)) {
-      warn(line, `link "${v}" is not rendered: use http(s), mailto, an #anchor or a relative path`);
+    } else if (key === 'padding' && !parsePadding(value)) {
+      warn(line, `padding expects 1 to 4 numbers of 0 or more, like CSS (top right bottom left), got "${value}"`);
+    } else if (key === 'link' && !isSafeLink(value)) {
+      warn(line, `link "${value}" is not rendered: use http(s), mailto, an #anchor or a relative path`);
     }
   }
 }
@@ -311,61 +341,62 @@ function checkPanelOptions(
   props: Props,
   options: Record<string, PanelOption> | undefined,
   line: number,
-  warn: (l: number, m: string) => void,
+  warn: (line: number, message: string) => void,
+  ownColors: Set<string>,
 ) {
   if (!options) {
     return;
   }
-  for (const [k, v] of Object.entries(props)) {
-    const o = options[k];
-    if (o === undefined || o === 'text') {
+  for (const [key, value] of Object.entries(props)) {
+    const option = options[key];
+    if (option === undefined || option === 'text') {
       continue;
     }
-    if (o === 'color') {
-      if (!isColor(v)) {
+    if (option === 'color') {
+      if (!isColor(value) && !isNamedColor(value, ownColors)) {
         warn(
           line,
-          `Unknown ${k} "${v}"${didYouMean(v, TONES) || ': use a palette name, #hex, rgb(), hsl() or a CSS colour name'}`,
+          `Unknown ${key} "${value}"${didYouMean(value, TONES) || ': use a color name, #hex, rgb(), hsl() or a CSS color name'}`,
         );
       }
-    } else if (o === 'number') {
-      if (!Number.isFinite(parseFloat(v))) {
-        warn(line, `${k} expects a number, got "${v}"`);
+    } else if (option === 'number') {
+      if (!Number.isFinite(parseFloat(value))) {
+        warn(line, `${key} expects a number, got "${value}"`);
       }
-    } else if (o === 'flag') {
-      if (!['true', 'false'].includes(v)) {
-        warn(line, `${k} expects true or false, got "${v}"`);
+    } else if (option === 'flag') {
+      if (!['true', 'false'].includes(value)) {
+        warn(line, `${key} expects true or false, got "${value}"`);
       }
-    } else if (o === 'date') {
-      if (v.trim() !== 'now' && Number.isNaN(parseDate(v))) {
-        warn(line, `${k} expects a date (YYYY-MM-DD, YYYY-MM, YYYY-Q1) or now, got "${v}"`);
+    } else if (option === 'date') {
+      if (value.trim() !== 'now' && Number.isNaN(parseDate(value))) {
+        warn(line, `${key} expects a date (YYYY-MM-DD, YYYY-MM, YYYY-Q1) or now, got "${value}"`);
       }
-    } else if (!o.includes(v.toLowerCase())) {
-      warn(line, `Unknown ${k} "${v}"${didYouMean(v, [...o]) || ` (use one of: ${o.join(', ')})`}`);
+    } else if (!option.includes(value.toLowerCase())) {
+      warn(line, `Unknown ${key} "${value}"${didYouMean(value, [...option]) || ` (use one of: ${option.join(', ')})`}`);
     }
   }
 }
 
 /** the 0-based line where a node's prop `key` was written: its own line below, its `[...]`, or the declaration */
-export const propLine = (n: Pick<NodeDecl, 'ref' | 'propAt'>, key: string): number | undefined =>
-  n.ref?.propLines?.[key] ?? n.propAt?.[key] ?? n.ref?.line;
+export const propLine = (node: Pick<NodeDecl, 'ref' | 'propAt'>, key: string): number | undefined =>
+  node.ref?.propLines?.[key] ?? node.propAt?.[key] ?? node.ref?.line;
 
 /**
  * The placement prop a node uses (the first one written) and its anchor id.
  * Layout reads the same choice, so the warnings below describe what it does.
  */
 export function placementOf(props: Props): [string, string] | undefined {
-  for (const [k, v] of Object.entries(props)) {
-    if (PLACEMENT_PROPS.includes(k) && v) {
-      return [k, v.trim()];
+  for (const [key, value] of Object.entries(props)) {
+    if (PLACEMENT_PROPS.includes(key) && value) {
+      return [key, value.trim()];
     }
   }
 }
 
 /** `align` props: the id must name another node or group; a lone side only fits a group */
-function checkAlign(d: Diagram, warn: (l: number, m: string) => void) {
-  const known = (id: string) => d.nodes.has(id) || d.groups.has(id);
-  for (const { decl, group, value, rest } of alignProps(d)) {
+function checkAlign(diagram: Diagram, warn: (line: number, message: string) => void) {
+  const known = (id: string) => diagram.nodes.has(id) || diagram.groups.has(id);
+  for (const { decl, group, value, rest } of alignProps(diagram)) {
     const line = decl.ref && propLine(decl, 'align');
     const [target] = rest;
     if (line === undefined) {
@@ -381,65 +412,68 @@ function checkAlign(d: Diagram, warn: (l: number, m: string) => void) {
     } else if (!known(target)) {
       warn(
         line,
-        `align: unknown node or group "${target}"${didYouMean(target, [...d.nodes.keys(), ...d.groups.keys()])}`,
+        `align: unknown node or group "${target}"${didYouMean(target, [...diagram.nodes.keys(), ...diagram.groups.keys()])}`,
       );
     }
   }
 }
 
 /** placement props: the anchor must be another node, one prop per node, no loops */
-function checkPlacement(d: Diagram, warn: (l: number, m: string) => void) {
+function checkPlacement(diagram: Diagram, warn: (line: number, message: string) => void) {
   const anchor = new Map<string, string>();
-  for (const n of d.nodes.values()) {
-    const p = effectiveProps(d, n);
-    const used = placementOf(p);
+  for (const node of diagram.nodes.values()) {
+    const props = effectiveProps(diagram, node);
+    const used = placementOf(props);
     if (!used) {
       continue;
     }
     const [key, id] = used;
-    const line = propLine(n, key);
-    for (const k of Object.keys(p)) {
-      if (k !== key && PLACEMENT_PROPS.includes(k) && n.ref) {
-        warn(propLine(n, k)!, `${n.id} already has ${key}: ${id}, so ${k} is ignored. A node takes one placement prop`);
+    const line = propLine(node, key);
+    for (const other of Object.keys(props)) {
+      if (other !== key && PLACEMENT_PROPS.includes(other) && node.ref) {
+        warn(
+          propLine(node, other)!,
+          `${node.id} already has ${key}: ${id}, so ${other} is ignored. A node takes one placement prop`,
+        );
       }
     }
-    if (id === n.id) {
-      if (n.ref) {
-        warn(line!, `${key}: ${id} places ${n.id} next to itself; use another node's id`);
+    if (id === node.id) {
+      if (node.ref) {
+        warn(line!, `${key}: ${id} places ${node.id} next to itself; use another node's id`);
       }
       continue;
     }
-    if (!d.nodes.has(id)) {
-      if (!n.ref) {
+    if (!diagram.nodes.has(id)) {
+      if (!node.ref) {
         continue;
       }
-      if (d.groups.has(id)) {
+      if (diagram.groups.has(id)) {
         warn(line!, `${key}: ${id} names a group; placement takes a node id`);
       } else {
-        warn(line!, `${key}: unknown node "${id}"${didYouMean(id, [...d.nodes.keys()])}`);
+        warn(line!, `${key}: unknown node "${id}"${didYouMean(id, [...diagram.nodes.keys()])}`);
       }
       continue;
     }
-    anchor.set(n.id, id);
+    anchor.set(node.id, id);
   }
   // each node has at most one anchor, so a loop is a chain that comes back
   const reported = new Set<string>();
   for (const start of anchor.keys()) {
     const chain: string[] = [];
-    let cur: string | undefined = start;
-    while (cur !== undefined && !chain.includes(cur)) {
-      chain.push(cur);
-      cur = anchor.get(cur);
+    let current: string | undefined = start;
+    while (current !== undefined && !chain.includes(current)) {
+      chain.push(current);
+      current = anchor.get(current);
     }
-    if (cur !== start || reported.has(start)) {
+    if (current !== start || reported.has(start)) {
       continue;
     }
     chain.forEach((id) => reported.add(id));
-    const n = d.nodes.get(start)!;
-    const key = placementOf(effectiveProps(d, n))![0];
-    if (n.ref) {
+    const node = diagram.nodes.get(start)!;
+    const key = placementOf(effectiveProps(diagram, node))![0];
+    if (node.ref) {
       warn(
-        propLine(n, key)!,
+        propLine(node, key)!,
         `placement loop: ${[...chain, start].join(' → ')}. These nodes cannot all be placed; remove one placement prop`,
       );
     }
@@ -454,115 +488,144 @@ const series = (id: string) => id.toLowerCase().replace(/\d+/g, '#');
  * two edits away, is almost always a typo: `api -> dbb` next to `db "Postgres"`
  * draws a second, unlabelled box. Short ids are skipped (`a`, `b` are a series).
  */
-function checkNodeTypos(d: Diagram, warn: (line: number, message: string) => void) {
-  const nodes = [...d.nodes.values()];
-  const declared = nodes.filter((n) => !n.implicit).map((n) => ({ id: n.id, series: series(n.id) }));
-  if (!declared.length || nodes.every((n) => !n.implicit || n.id.length < 3)) {
+function checkNodeTypos(diagram: Diagram, warn: (line: number, message: string) => void) {
+  const nodes = [...diagram.nodes.values()];
+  const declared = nodes.filter((node) => !node.implicit).map((node) => ({ id: node.id, series: series(node.id) }));
+  if (!declared.length || nodes.every((node) => !node.implicit || node.id.length < 3)) {
     return;
   }
   // the line of the first edge in this file that names each id
   const edgeLine = new Map<string, number>();
-  for (const e of d.edges) {
-    if (e.ref) {
-      for (const id of [e.from, e.to]) {
+  for (const edge of diagram.edges) {
+    if (edge.ref) {
+      for (const id of [edge.from, edge.to]) {
         if (!edgeLine.has(id)) {
-          edgeLine.set(id, e.ref.line);
+          edgeLine.set(id, edge.ref.line);
         }
       }
     }
   }
-  for (const n of nodes) {
-    const line = edgeLine.get(n.id);
+  for (const node of nodes) {
+    const line = edgeLine.get(node.id);
     // only used by an import or a panel: not this file's edge
-    if (!n.implicit || n.id.length < 3 || line === undefined) {
+    if (!node.implicit || node.id.length < 3 || line === undefined) {
       continue;
     }
-    const s = series(n.id);
-    const max = n.id.length < 7 ? 1 : 2;
-    const options = declared.filter((o) => o.series !== s && Math.abs(o.id.length - n.id.length) <= max);
-    const [best, bestD] = closest(
-      n.id,
-      options.map((o) => o.id),
+    const ownSeries = series(node.id);
+    const max = node.id.length < 7 ? 1 : 2;
+    const options = declared.filter(
+      (option) => option.series !== ownSeries && Math.abs(option.id.length - node.id.length) <= max,
     );
-    if (bestD <= max) {
+    const [best, bestDistance] = closest(
+      node.id,
+      options.map((option) => option.id),
+    );
+    if (bestDistance <= max) {
       warn(
         line,
-        `Node "${n.id}" is only used in edges (did you mean "${best}"?). If it is a separate node, declare it: ${n.id} "Label"`,
+        `Node "${node.id}" is only used in edges (did you mean "${best}"?). If it is a separate node, declare it: ${node.id} "Label"`,
       );
     }
+  }
+}
+
+/** 1.x span forms in a label, and the 2.0 form to write instead (see guide/migrate.md) */
+function checkSpans(
+  label: string | undefined,
+  line: number,
+  warn: (line: number, message: string) => void,
+  ownColors: Set<string>,
+) {
+  if (!label) {
+    return;
+  }
+  for (const [, color, text] of label.matchAll(/\{(#?[\w-]+):\s*([^{}|\n]+)\}/g)) {
+    if (isColorName(color) || isNamedColor(color, ownColors)) {
+      warn(line, `Spans put the style before a bar: write {${color} | ${text.trim()}}`);
+    }
+  }
+  for (const [, style] of label.matchAll(/\{([^{}|\n]+?)\s?\|[^{}\n]*\}/g)) {
+    if (!parseSpanStyle(style, ownColors)) {
+      warn(line, `Unknown span style "${style.trim()}": span keys are ${Object.keys(SPAN_KEYS).join(', ')}`);
+    }
+  }
+  for (const [, color, text] of label.matchAll(/\[\[(?:([^[\]:]+):\s*)?([^[\]]+)\]\]/g)) {
+    warn(line, `Chips are spans now: write {chip${color ? `, ${color.trim()}` : ''} | ${text.trim()}}`);
   }
 }
 
 /** the panel kind of a name, for its header options and where each applies */
 export type PanelKinds = (kind: string) => Pick<PanelKind, 'options' | 'applies'> | undefined;
 
-export function lint(d: Diagram, panelKinds?: PanelKinds): void {
+export function lint(diagram: Diagram, panelKinds?: PanelKinds): void {
   const warn = (line: number, message: string) =>
-    d.diagnostics.push({ line: line + 1, message, severity: 'warning', code: 'lint' });
-  for (const n of d.nodes.values()) {
-    if (n.ref) {
-      checkProps(n.props, NODE_PROPS, 'node', n.ref.line, warn, { ...n.propAt, ...n.ref.propLines });
+    diagram.diagnostics.push({ line: line + 1, message, severity: 'warning', code: 'lint' });
+  const ownColors = themeColorNames(diagram.themes);
+  for (const node of diagram.nodes.values()) {
+    if (node.ref) {
+      const lines = { ...node.propAt, ...node.ref.propLines };
+      checkProps(node.props, NODE_PROPS, 'node', node.ref.line, warn, ownColors, lines);
+      checkSpans(node.label, node.ref.line, warn, ownColors);
     }
   }
-  checkPlacement(d, warn);
-  checkAlign(d, warn);
+  checkPlacement(diagram, warn);
+  checkAlign(diagram, warn);
   const seen = new Set<number>();
-  for (const e of d.edges) {
-    if (!e.ref) {
+  for (const edge of diagram.edges) {
+    // imported: checked in its own file
+    if (!edge.ref) {
       continue;
-    } // imported: checked in its own file
-    const line = e.ref.line;
+    }
+    const line = edge.ref.line;
     if (seen.has(line)) {
       continue;
-    } // edges on one line share one prop list
+    }
     seen.add(line);
-    checkProps(e.props, EDGE_PROPS, 'edge', line, warn, e.ref.propLines);
+    checkProps(edge.props, EDGE_PROPS, 'edge', line, warn, ownColors, edge.ref.propLines);
+    checkSpans(edge.label, line, warn, ownColors);
   }
-  for (const g of d.groups.values()) {
-    if (g.ref) {
-      checkProps(g.props, GROUP_PROPS, 'group', g.ref.line, warn, g.ref.propLines);
+  for (const group of diagram.groups.values()) {
+    if (group.ref) {
+      checkProps(group.props, GROUP_PROPS, 'group', group.ref.line, warn, ownColors, group.ref.propLines);
+      checkSpans(group.label, group.ref.line, warn, ownColors);
     }
   }
-  checkNodeTypos(d, warn);
-  const names = themeNames(d.themes);
-  for (const p of d.panels) {
-    if (!p.ref) {
+  checkNodeTypos(diagram, warn);
+  const names = themeNames(diagram.themes);
+  for (const panel of diagram.panels) {
+    if (!panel.ref) {
       continue;
     }
-    const line = p.lines?.[0] ?? p.ref.line;
-    const pp = p.props;
-    if (pp.theme && !names.includes(pp.theme)) {
-      warn(line, `Unknown theme "${pp.theme}"${didYouMean(pp.theme, names) || ` (themes: ${names.join(', ')})`}`);
+    const line = panel.lines?.[0] ?? panel.ref.line;
+    const panelProps = panel.props;
+    if (panelProps.theme && !names.includes(panelProps.theme)) {
+      warn(
+        line,
+        `Unknown theme "${panelProps.theme}"${didYouMean(panelProps.theme, names) || ` (themes: ${names.join(', ')})`}`,
+      );
     }
-    for (const k of COLORS) {
-      if (pp[k] && badColor(pp[k])) {
-        warn(line, `Unknown ${k} "${pp[k]}"${colorHint(pp[k])}`);
+    for (const key of COLORS) {
+      if (panelProps[key] && badColor(panelProps[key], ownColors)) {
+        warn(line, `Unknown ${key} "${panelProps[key]}"${colorHint(panelProps[key], ownColors)}`);
       }
     }
-    const b = pp.border;
-    if (b && !['none', 'false'].includes(b) && !isColor(b) && !Number.isFinite(parseFloat(b))) {
-      warn(line, `border takes a colour, a width or none, got "${b}"`);
-    }
-    if (pp['border-style'] && !LINE_STYLES.includes(pp['border-style'])) {
-      warn(line, `Unknown border-style "${pp['border-style']}" (use one of: ${LINE_STYLES.join(', ')})`);
-    }
-    const kind = panelKinds?.(p.kind);
-    checkPanelOptions(pp, kind?.options, line, warn);
-    if (kind?.applies && !p.failed) {
-      for (const k of Object.keys(pp)) {
-        const where = kind.applies(p.data, k);
+    const kind = panelKinds?.(panel.kind);
+    checkPanelOptions(panelProps, kind?.options, line, warn, ownColors);
+    if (kind?.applies && !panel.failed) {
+      for (const key of Object.keys(panelProps)) {
+        const where = kind.applies(panel.data, key);
         if (where) {
-          warn(line, `${p.kind}: "${k}" only applies to ${where}`);
+          warn(line, `${panel.kind}: "${key}" only applies to ${where}`);
         }
       }
     }
   }
-  const any = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
-  for (const [c, props] of Object.entries(d.classes)) {
-    const line = d.classLines?.[c];
+  const allProps = [...new Set([...NODE_PROPS, ...EDGE_PROPS, ...GROUP_PROPS])];
+  for (const [name, props] of Object.entries(diagram.classes)) {
+    const line = diagram.classLines?.[name];
     if (line !== undefined) {
-      checkProps(props, any, `class .${c}`, line, warn);
+      checkProps(props, allProps, `class .${name}`, line, warn, ownColors);
     }
   }
-  d.diagnostics.sort((a, b) => a.line - b.line);
+  diagram.diagnostics.sort((left, right) => left.line - right.line);
 }

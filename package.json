@@ -6,6 +6,7 @@
   "scripts": {
     "build": "pnpm --filter yuhwa --filter ./packages/vscode --filter @yuhwa/editor build",
     "dev": "pnpm --filter @yuhwa/editor dev",
+    "dev:vscode": "pnpm --filter ./packages/vscode build && concurrently --names extension,editor,host --kill-others --success command-host \"pnpm --dir packages/vscode exec tsdown --watch --no-clean\" \"pnpm --filter @yuhwa/editor build:vscode --watch --emptyOutDir false\" \"node scripts/dev-vscode-host.mjs\"",
     "docs:dev": "pnpm build && pnpm --filter @yuhwa/docs dev",
     "docs:build": "pnpm build && pnpm --filter @yuhwa/docs build",
     "docs:preview": "pnpm --filter @yuhwa/docs preview",
@@ -25,12 +26,13 @@
     "@semantic-release/github": "^12.0.11",
     "@semantic-release/npm": "^13.2.0",
     "@semantic-release/release-notes-generator": "15.0.0-beta.3",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
     "conventional-changelog-conventionalcommits": "^10.4.1",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
-    "semantic-release": "^26.0.1",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "semantic-release": "^26.0.2",
     "typescript": "^7.0.2"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.29.0"
 }

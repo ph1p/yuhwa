@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, fromMermaid, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, fromMermaid, parse, render, setPartTone, renderText } from '../src/index.ts';
 import { use } from '../src/core/plugin.ts';
-import { ishikawa, ishikawaKind } from '../src/plugins/ishikawa.ts';
+import { ishikawaEditing, ishikawa } from '../src/plugins/ishikawa.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(ishikawa);
 
@@ -59,12 +60,12 @@ test('ishikawa: renders end to end', () => {
   }
 });
 
-test('ishikawa: direction and colour options', () => {
+test('ishikawa: direction and color options', () => {
   const right = render(SRC);
-  const left = render(SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: left, colors: mono] {'));
+  const left = render(SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: left\n  colors: mono'));
   assert.deepEqual(left.diagnostics, []);
   assert.notEqual(left.svg, right.svg);
-  const bad = parse(SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: up] {'));
+  const bad = parse(SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: up'));
   assert.ok(bad.diagnostics.length > 0);
 });
 
@@ -78,8 +79,8 @@ test('ishikawa: edge cases render without errors', () => {
   assert.deepEqual(errors(deep), []);
 });
 
-test('ishikawa: parts and recolouring', () => {
-  const parts = ishikawaKind.parts!(data(SRC));
+test('ishikawa: parts and recoloring', () => {
+  const parts = ishikawaEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.map((p) => p.id),
     [
@@ -146,7 +147,7 @@ const ed = (edit: Parameters<typeof editPart>[2], src = SRC) => editPart(src, 'w
 const lines = (src: string) => src.split('\n').slice(1, src.split('\n').indexOf('}'));
 
 test('ishikawa: parts carry depth, text and actions', () => {
-  const parts = ishikawaKind.parts!(data(SRC));
+  const parts = ishikawaEditing.parts!(data(SRC));
   assert.deepEqual(
     parts.slice(0, 7).map((p) => [p.kind, p.depth, p.adds]),
     [
@@ -162,7 +163,7 @@ test('ishikawa: parts carry depth, text and actions', () => {
   assert.deepEqual(parts[0].actions, ['add']);
   assert.deepEqual(parts[1].actions, ['up', 'down', 'remove', 'add']);
   assert.deepEqual(parts[1].values, { text: 'Process' });
-  assert.equal(ishikawaKind.adds, 'category');
+  assert.equal(ishikawaEditing.adds, 'category');
 });
 
 test('ishikawa: sets text, quoting what would read as syntax', () => {
@@ -222,18 +223,39 @@ test('ishikawa: moves, removes and adds categories and causes', () => {
 test('ishikawa: a category handle adds room before its bone', () => {
   const plain = render(SRC).layout.panels[0];
   assert.deepEqual(
-    plain.handles.map((h) => [h.part, h.axis]),
+    panelHandles(plain).map((h) => [h.part, h.axis]),
     [
       ['process', 'x'],
       ['equipment', 'x'],
       ['environment', 'x'],
     ],
   );
-  const moved = render(SRC + 'layout {\n  why:equipment 40\n}\n').layout.panels[0];
-  assert.ok(Math.abs(moved.handles[1].x - plain.handles[1].x - 40) < 0.01);
+  const moved = render(SRC + 'layout {\n  why equipment by 40\n}\n').layout.panels[0];
+  assert.ok(Math.abs(panelHandles(moved)[1].x - panelHandles(plain)[1].x - 40) < 0.01);
   // head on the left: room grows toward the left
-  const left = SRC.replace('"Blurry photo" {', '"Blurry photo" [direction: left] {');
+  const left = SRC.replace('"Blurry photo" {', '"Blurry photo" {\n  direction: left');
   const l0 = render(left).layout.panels[0];
-  const l1 = render(left + 'layout {\n  why:equipment -40\n}\n').layout.panels[0];
-  assert.ok(Math.abs(l0.handles[1].x - l1.handles[1].x - 40) < 0.01);
+  const l1 = render(left + 'layout {\n  why equipment by -40\n}\n').layout.panels[0];
+  assert.ok(Math.abs(panelHandles(l0)[1].x - panelHandles(l1)[1].x - 40) < 0.01);
+});
+
+test('ishikawa: text form lists the effect, categories and causes', () => {
+  const src = `ishikawa why "Blurry" {
+  Blurry photo
+    User
+      Shaky hands
+    Equipment [amber]
+      Lens
+        Dirty lens
+}`;
+  assert.deepEqual(renderText(src).text.trimEnd().split('\n'), [
+    'Blurry',
+    'Effect: Blurry photo',
+    '├── User',
+    '│   └── Shaky hands',
+    '└── Equipment',
+    '    └── Lens',
+    '        └── Dirty lens',
+  ]);
+  assert.match(renderText(src, { ascii: true }).text, /^[\x20-\x7e\n]*$/);
 });

@@ -5,11 +5,11 @@ import { type Line, cleanLabel } from './util.ts';
 export const HEADER_RE: RegExp = /^\s*(graph|flowchart)\b\s*(TD|TB|BT|RL|LR)?\s*(?:;.*)?$/i;
 /** number of lines taken by a leading `---` ... `---` front matter block (0 when none) */
 export function frontMatterLines(lines: string[]): number {
-  const first = lines.findIndex((l) => l.trim());
+  const first = lines.findIndex((line) => line.trim());
   if (first < 0 || lines[first].trim() !== '---') {
     return 0;
   }
-  const end = lines.findIndex((l, i) => i > first && l.trim() === '---');
+  const end = lines.findIndex((line, i) => i > first && line.trim() === '---');
   return end < 0 ? 0 : end + 1;
 }
 

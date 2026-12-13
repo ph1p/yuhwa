@@ -10,12 +10,12 @@ const SPECIAL = /[[\]]|^"|^(\/\/|#)|^$/;
 export const packet: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const body: string[] = [];
-  readStatements(lines, ctx, state, (l) => {
-    const m = l.text.match(FIELD_RE);
-    if (m) {
-      body.push(`${m[1].replace(/\s+/g, '')}: ${quoteIf(oneLine(m[2]), SPECIAL)}`);
+  readStatements(lines, ctx, state, (statement) => {
+    const match = statement.text.match(FIELD_RE);
+    if (match) {
+      body.push(`${match[1].replace(/\s+/g, '').replace('-', '..')}: ${quoteIf(oneLine(match[2]), SPECIAL)}`);
     }
-    return !!m;
+    return !!match;
   });
   return panel('packet', panelId(state.title, 'packet'), state.title, [], body);
 };

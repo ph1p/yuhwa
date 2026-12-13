@@ -8,7 +8,8 @@
  * and talk to it from the page with `yuhwa/lsp/client`.
  */
 import { BrowserMessageReader, BrowserMessageWriter, createConnection } from 'vscode-languageserver/browser';
-import { startServer, type ServerOptions } from './server.ts';
+import { startServer } from './server.ts';
+import type { ServerOptions } from './options.ts';
 import type { YuhwaService } from './service.ts';
 
 export function startWorkerServer(opts: ServerOptions = {}): YuhwaService {

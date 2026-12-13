@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromMermaid, parse, render, setPartTone } from '../src/index.ts';
+import { fromMermaid, parse, render, renderText, setPartTone } from '../src/index.ts';
 import { editPart } from '../src/core/edit.ts';
 import { use } from '../src/core/plugin.ts';
-import { cynefin, cynefinKind } from '../src/plugins/cynefin.ts';
+import { cynefinEditing, cynefin } from '../src/plugins/cynefin.ts';
 
 use(cynefin);
 
@@ -12,16 +12,16 @@ const warnings = (src: string) => parse(src).diagnostics.map((d) => d.message);
 
 const SRC = `cynefin ops "Incident response" {
   complex
-    "Investigate root cause"
+    Investigate root cause
   complicated [indigo]
-    "Analyze performance data"
+    Analyze performance data
   clear
-    "Restart service"
+    Restart service
   chaotic
-    "Page on-call"
+    Page on-call
   confusion
-    "Unknown failure mode"
-  complex --> complicated : "Pattern identified"
+    Unknown failure mode
+  complex -> complicated: Pattern identified
 }
 `;
 
@@ -48,13 +48,13 @@ test('cynefin: reads domains, items and arrows', () => {
   assert.deepEqual(warnings(SRC), []);
 });
 
-test('cynefin: aliases, bullets, quoted lines and descriptions', () => {
+test('cynefin: bullets, quoted lines and descriptions', () => {
   const cy = data(`cynefin c {
-  obvious [lime]: Best practice
+  clear [lime]: Best practice
     - Reset password [red]
-  chaos
+  chaotic
     plain item
-  disorder
+  confusion
     "clear -> chaotic"
     - complex
 }
@@ -75,13 +75,26 @@ test('cynefin: aliases, bullets, quoted lines and descriptions', () => {
   assert.equal(cy.arrows.length, 0);
 });
 
-test('cynefin: arrows between items, dashed and coloured', () => {
+test('cynefin: another name for a domain is not accepted: the warning names the domain', () => {
+  const src = 'cynefin c {\n  obvious\n    dropped\n  disorder\n  complex\n    kept\n  chaos -> complex\n}\n';
+  assert.deepEqual(warnings(src), [
+    'cynefin: unknown domain "obvious": write clear',
+    'cynefin: unknown domain "disorder": write confusion',
+    'cynefin: no domain or item named "chaos": write chaotic',
+  ]);
+  assert.deepEqual(
+    data(src).items.map((i: any) => [i.name, i.domain]),
+    [['kept', 'complex']],
+  );
+});
+
+test('cynefin: arrows between items, dashed and colored', () => {
   const cy = data(`cynefin c {
   complex
     Spike
   clear
     Runbook
-  Spike -.-> runbook : codify [green]
+  Spike --> runbook: codify [green]
   chaotic -> Spike
 }
 `);
@@ -109,7 +122,7 @@ test('cynefin: warns instead of throwing', () => {
 });
 
 test('cynefin: header props', () => {
-  const cy = data('cynefin c [descriptions: hide, boundary: straight] {\n  clear\n}\n');
+  const cy = data('cynefin c {\n  descriptions: hide\n  boundary: straight\n  clear\n}\n');
   assert.equal(cy.descriptions, false);
   assert.equal(cy.wavy, false);
 });
@@ -130,7 +143,7 @@ test('cynefin: renders end to end', () => {
     assert.ok(r.svg.includes(s), s);
   }
   assert.ok(r.svg.includes('data-part="restart-service"'));
-  const hidden = render('cynefin c [descriptions: hide] {\n  confusion\n    a\n    b\n    c\n    d\n    e\n}\n');
+  const hidden = render('cynefin c {\n  descriptions: hide\n  confusion\n    a\n    b\n    c\n    d\n    e\n}\n');
   assert.ok(hidden.svg.includes('+2 more'));
   assert.ok(!hidden.svg.includes('Probe – Sense – Respond'));
 });
@@ -141,7 +154,7 @@ test('cynefin: ids in defs are unique per diagram', () => {
   assert.match(svg, /url\(#x[^"]*-cynefin-clip\)/);
 });
 
-test('cynefin: recolours domains and items through their parts', () => {
+test('cynefin: recolors domains and items through their parts', () => {
   const src = 'cynefin c {\n  complex\n    Spike\n  clear [green]: Best practice\n    Runbook [red]\n}\n';
   assert.equal(setPartTone(src, 'c', 'complex', 'amber'), src.replace('  complex\n', '  complex [amber]\n'));
   assert.equal(
@@ -168,10 +181,10 @@ clear --> clear
     source,
     `cynefin incident-response "Incident response" {
   complex
-    "Investigate root cause"
+    Investigate root cause
   clear
-    "Restart service"
-  complex --> clear : "Codified"
+    Restart service
+  complex -> clear: Codified
 }
 `,
   );
@@ -186,14 +199,14 @@ const E = `cynefin c {
     - Probe [blue]
   clear [green]: Best practice
     "Runbook"
-  Spike -.-> Runbook : codify
+  Spike --> Runbook: codify
 }
 `;
 const ed = (edit: Parameters<typeof editPart>[2], src = E) => editPart(src, 'c', edit);
 const set = (id: string, key: string, value: string | null, src = E) => ed({ op: 'set', id, key, value }, src).source;
 
 test('cynefin: parts carry descriptions, names and domains', () => {
-  const parts = cynefinKind.parts!(data(E));
+  const parts = cynefinEditing.parts!(data(E));
   const clear = parts.find((p) => p.id === 'clear')!;
   assert.deepEqual(clear.values, { description: 'Best practice' });
   assert.deepEqual(clear.actions, ['add']);
@@ -218,7 +231,7 @@ test('cynefin: add puts a new item under a domain, written like its siblings', (
   const r = ed({ op: 'add', id: 'clear' });
   assert.match(r.source, /\n {4}"Runbook"\n {4}"New item"\n/);
   assert.equal(r.id, 'new-item');
-  assert.match(ed({ op: 'add', id: 'chaotic' }).source, /\n {2}chaotic\n {4}"New item"\n\}/);
+  assert.match(ed({ op: 'add', id: 'chaotic' }).source, /\n {2}chaotic\n {4}New item\n\}/);
   const bare = 'cynefin c {\n  complex\n    Spike\n}\n';
   assert.match(ed({ op: 'add', id: 'complex' }, bare).source, /\n {4}Spike\n {4}New item\n/);
 });
@@ -226,7 +239,7 @@ test('cynefin: add puts a new item under a domain, written like its siblings', (
 test('cynefin: renaming an item follows its arrows', () => {
   const r = ed({ op: 'set', id: 'runbook', key: 'text', value: 'Playbook' });
   assert.match(r.source, /\n {4}"Playbook"\n/);
-  assert.match(r.source, /Spike -\.-> Playbook : codify/);
+  assert.match(r.source, /Spike --> Playbook: codify/);
   assert.equal(r.id, 'playbook');
   assert.match(set('probe', 'text', 'Test'), /\n {4}- Test \[blue\]\n/);
   assert.match(set('spike', 'text', 'complex'), /\n {4}"complex"\n/);
@@ -244,4 +257,18 @@ test('cynefin: items move between domains, up and down, and go with their arrows
   assert.equal(ed({ op: 'up', id: 'spike' }).source, E);
   const gone = ed({ op: 'remove', id: 'runbook' }).source;
   assert.doesNotMatch(gone, /Runbook|codify/);
+});
+
+test('cynefin: text form lists domains with items and transitions', () => {
+  const src = 'cynefin c {\n  complex\n    Probe it\n  clear\n    Restart\n  complex --> clear: Codified\n}\n';
+  assert.deepEqual(renderText(src).text.split('\n').filter(Boolean), [
+    'Complex: Probe – Sense – Respond',
+    '  • Probe it',
+    'Clear: Sense – Categorize – Respond',
+    '  • Restart',
+    'Complex ⇢ Clear: Codified',
+  ]);
+  const ascii = renderText(src, { ascii: true }).text;
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
+  assert.match(ascii, /Complex --> Clear: Codified/);
 });

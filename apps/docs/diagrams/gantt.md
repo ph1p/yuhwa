@@ -1,17 +1,19 @@
 # Gantt
 
-A Gantt chart lays a plan out over time: tasks with dates or dependencies,
-sections, milestones and a line for today.
+A Gantt chart lays a plan out over time: tasks, sections, milestones and a
+line for today.
 
 ```yuhwa
-gantt plan "Q1 plan" [today: 2025-01-20] {
+gantt plan "Q1 plan" {
+  today: 2025-01-20
+
   --- Design ---
-  research "User research": 2025-01-06, 5d
-  wireframes [blue, done]: after research, 4d
+  research "User research": 5d from 2025-01-06
+  wireframes [#3b82f6, done]: 4d after research
   review [milestone]: after wireframes
   --- Build ---
-  api "Build API" [green, active]: 2025-01-15, 2w
-  ui [crit]: after wireframes api, 10d
+  api "Build API" [#10b981, active]: 2w from 2025-01-15
+  ui [crit]: 10d after wireframes, api
   launch [milestone]: 2025-02-14
 }
 ```
@@ -21,36 +23,34 @@ A task is `id "Label" [props]: start, length`, or with the props at the end,
 (`2025-01-06`, `2025-01-06 14:00`), a month (`2025-03`), a quarter (`2025-Q2`)
 or `after a b`, the latest end of those tasks. Leave it out and the task starts
 where the one above ends. The length is `3h`, `5d`, `2w`, `3mo`, `2q`, `1y` or
-an end date; months, quarters and years follow the calendar. Dependency arrows
-are drawn for you, and a cycle or an unknown task gets a warning instead of a
-wrong chart.
+an end date; months, quarters and years follow the calendar. `after` draws
+dependency arrows; a cycle or unknown task gets a warning.
 
-| task prop                | result                      |
-| ------------------------ | --------------------------- |
-| a colour, like `[green]` | bar colour                  |
-| `done`                   | muted bar and a ✓           |
-| `active`                 | the open work is striped    |
-| `crit`                   | red outline                 |
-| `milestone`              | a diamond, no length        |
-| `progress: 60%`          | fills that share of the bar |
-| `owner: ana`             | a note after the bar        |
-| `arrows: hide`           | no `after` arrows into it   |
+| task prop                 | result                      |
+| ------------------------- | --------------------------- |
+| a color, like `[#10b981]` | bar color                   |
+| `done`                    | muted bar and a ✓           |
+| `active`                  | the open work is striped    |
+| `crit`                    | red outline                 |
+| `milestone`               | a diamond, no length        |
+| `progress: 60%`           | fills that share of the bar |
+| `owner: ana`              | a note after the bar        |
+| `arrows: hide`            | no `after` arrows into it   |
 
-Not every task depends on another. Give it a date and it stands alone. To
-draw an arrow without changing any dates, write a link line: `api -> mobile`,
-or `editor mobile -> ga` for several at once.
-
-In the visual editor, select the chart to edit it in the sidebar. Tasks are
-listed under their sections. A task's start and end have date pickers. You can
-also set the tasks it waits for (`after`), its length, the flags, progress,
-owner and arrows. The arrow buttons move a task up or down, past a section
-line too. A section can be renamed, recoloured or removed, and "+ task" adds a
-task to it or to the end of the chart. The header's `today` option has a date
-picker with a "now" toggle. Edits keep the comments in the body.
+A task with a date stands alone. To draw an arrow without changing dates,
+write a link line: `api -> mobile`, or `editor mobile -> ga` for several.
 
 `--- Section ---` (or `section Name`) starts a group of rows, with a summary
-bar over its tasks when it has two or more. `--- Build [teal] ---` colours the section and every task
-in it that has no colour of its own.
+bar when it has two or more tasks. `--- Build [teal] ---` colors the section
+and every task in it without a color of its own.
+
+In the visual editor, select the chart to edit it in the sidebar, with tasks
+listed under their sections. Set a task's start and end (date pickers),
+`after`, length, flags, progress, owner and arrows. The arrow buttons move a
+task up or down, past a section line too. Sections can be renamed, recolored
+or removed, and "+ task" adds a task to one or to the end. The header's
+`today` has a date picker with a "now" toggle. Edits keep comments in the
+body.
 
 | header prop | values                                                        |
 | ----------- | ------------------------------------------------------------- |
@@ -62,21 +62,27 @@ in it that has no colour of its own.
 | `density`   | `compact`, `normal` or `loose` row height                     |
 | `arrows`    | `elbow` (default), `curved` or `hide` (links still draw)      |
 | `rows`      | `striped` (default) or `plain`                                |
-| `grid`      | `show` (default) or `none`: the tick lines                    |
+| `grid`      | `show` (default) or `hide`: the tick lines                    |
 | `summary`   | `auto` (default: 2+ tasks), `show` or `hide`: section bars    |
 | `weekends`  | `show` shades Saturdays and Sundays                           |
 
-Elbow arrows run along the gap between rows, so they never cross a label.
-A label that does not fit on its bar goes after it.
+Elbow arrows run along the gap between rows, so they never cross a label. A
+label that does not fit on its bar goes after it.
 
 ```yuhwa
-gantt release "Release 2.0" [today: 2025-01-20, bars: solid, labels: bar, notes: dates, density: compact] {
-  --- Design [violet] ---
-  research "User research" [progress: 100%]: 2025-01-06, 5d
-  wireframes [done]: after research, 4d
-  --- Build [teal] ---
-  api "Build API" [active, progress: 60%, owner: ana]: 2025-01-15, 2w
-  ui "UI" [crit]: after wireframes api, 10d
+gantt release "Release 2.0" {
+  today: 2025-01-20
+  bars: solid
+  labels: bar
+  notes: dates
+  density: compact
+
+  --- Design [#8b5cf6] ---
+  research "User research" [progress: 100%]: 5d from 2025-01-06
+  wireframes [done]: 4d after research
+  --- Build [#14b8a6] ---
+  api "Build API" [active, progress: 60%, owner: ana]: 2w from 2025-01-15
+  ui "UI" [crit]: 10d after wireframes, api
   launch [milestone]: after ui
 }
 ```
@@ -86,49 +92,45 @@ gantt release "Release 2.0" [today: 2025-01-20, bars: solid, labels: bar, notes:
 ### A sprint by day
 
 ```yuhwa
-gantt sprint "Sprint 12" [scale: day, weekends: show, today: 2025-03-12] {
-  --- Backend [blue] ---
-  schema "Schema": 2025-03-10, 2d
-  api "Endpoints": after schema, 3d
-  --- Frontend [pink] ---
-  ui "Screens": 2025-03-11, 4d
-  e2e "E2E tests" [crit]: after api ui, 2d
+gantt sprint "Sprint 12" {
+  scale: day
+  weekends: show
+  today: 2025-03-12
+
+  --- Backend [#3b82f6] ---
+  schema "Schema": 2d from 2025-03-10
+  api "Endpoints": 3d after schema
+  --- Frontend [#ec4899] ---
+  ui "Screens": 4d from 2025-03-11
+  e2e "E2E tests" [crit]: 2d after api, ui
   demo [milestone]: after e2e
 }
 ```
 
 ### A roadmap by quarter
 
-Quarters as dates and lengths, a link from the API to the mobile app, and SDK
-work that follows the API without an arrow.
+Quarters as dates and lengths, a link line from the API to the mobile app, and
+SDK work that follows the API without an arrow.
 
 ```yuhwa
-gantt roadmap "Product roadmap 2026" [scale: quarter, today: 2026-05-15, labels: bar, bars: solid] {
-  --- Platform [blue] ---
-  auth "SSO and roles": 2026-Q1, 1q
-  api "Public API v2": after auth, 2q
-  sdk "SDKs" [arrows: hide]: after api, 3mo
-  --- Product [violet] ---
-  editor "New editor": 2026-02, 5mo
-  mobile "Mobile app": 2026-Q3, 2q
+gantt roadmap "Product roadmap 2026" {
+  scale: quarter
+  today: 2026-05-15
+  labels: bar
+  bars: solid
+
+  --- Platform [#3b82f6] ---
+  auth "SSO and roles": 1q from 2026-Q1
+  api "Public API v2": 2q after auth
+  sdk "SDKs" [arrows: hide]: 3mo after api
+  --- Product [#8b5cf6] ---
+  editor "New editor": 5mo from 2026-02
+  mobile "Mobile app": 2q from 2026-Q3
   ga [milestone]: 2026-12-01
-  --- Growth [teal] ---
-  pricing "Usage pricing": 2026-Q2, 1q
-  partners "Partner program": 2026-Q4, 1q
+  --- Growth [#14b8a6] ---
+  pricing "Usage pricing": 1q from 2026-Q2
+  partners "Partner program": 1q from 2026-Q4
   api -> mobile
   editor mobile -> ga
-}
-```
-
-### A quarter by month
-
-```yuhwa
-theme: midnight
-
-gantt q2 "Q2" [scale: month, bars: outline, arrows: curved] {
-  research "Research" [done]: 2025-04-01, 3w
-  design "Design": after research, 4w
-  build "Build" [active, progress: 30%]: after design, 6w
-  launch [milestone]: after build
 }
 ```

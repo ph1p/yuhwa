@@ -1,8 +1,6 @@
 /** Git graph edits: the parts an editor lists and the body changes it asks for. */
 import type { PanelPart, PartChange, PartEdit, Props } from '../../plugin.ts';
-
-type PartAction = NonNullable<PanelPart['actions']>[number];
-import { quote, serializeProps, splitTrailingProps, unquote } from '../../plugin.ts';
+import { serializeProps, splitTrailingProps, unquote } from '../../plugin.ts';
 import {
   BRANCH_RE,
   CHECKOUT_RE,
@@ -13,6 +11,7 @@ import {
   TAG_RE,
   TYPES,
   commitParts,
+  gitText,
   parseGit,
   readProps,
   type Branch,
@@ -20,6 +19,8 @@ import {
   type Graph,
 } from './parse.ts';
 import { padOf, replaceGroups, withIndices } from '../shared.ts';
+
+type PartAction = NonNullable<PanelPart['actions']>[number];
 
 const BRANCH_D = withIndices(BRANCH_RE);
 const CHECKOUT_D = withIndices(CHECKOUT_RE);
@@ -38,103 +39,105 @@ const SHAPES = {
 } as const;
 
 /** the graph `body` reads as, and how many warnings it gives */
-function reread(body: string[], props: Props): { g: Graph; warnings: number } {
+function reread(body: string[], props: Props) {
   let warnings = 0;
-  const g = parseGit(body, props, () => warnings++);
-  return { g, warnings };
+  const graph = parseGit(body, props, () => warnings++);
+  return { graph, warnings };
 }
 
 /** the graph's shape without names, messages or styles */
-const shape = (g: Graph) =>
+const shape = (graph: Graph) =>
   JSON.stringify([
-    g.commits.map((c) => [c.lane, c.parents, c.merge, c.pick ?? -1]),
-    g.branches.map((b) => [b.lane, b.head]),
+    graph.commits.map((commit) => [commit.lane, commit.parents, commit.merge, commit.pick ?? -1]),
+    graph.branches.map((branch) => [branch.lane, branch.head]),
   ]);
 
 /** a line with its trailing `[props]` changed by `fn` */
-function withProps(line: string, fn: (p: Props) => void): string {
-  const [rest, p] = splitTrailingProps(line);
-  fn(p);
-  const s = serializeProps(p);
-  return s ? `${rest.trimEnd()} [${s}]` : rest.trimEnd();
+function withProps(line: string, fn: (props: Props) => void) {
+  const [rest, props] = splitTrailingProps(line);
+  fn(props);
+  const serialized = serializeProps(props);
+  return serialized ? `${rest.trimEnd()} [${serialized}]` : rest.trimEnd();
 }
 
 /** what a commit's line writes: its message (not the default) and props */
-function written(body: string[], c: Commit): { msg: string; props: Record<string, string> } {
-  const { re, msg, props } = SHAPES[c.cmd];
-  const m = (body[c.at] ?? '').trim().match(re);
-  return { msg: unquote(m?.[msg] ?? ''), props: readProps(m?.[props]) };
+function written(body: string[], commit: Commit) {
+  const { re, msg, props } = SHAPES[commit.cmd];
+  const match = (body[commit.at] ?? '').trim().match(re);
+  return { msg: unquote(match?.[msg] ?? ''), props: readProps(match?.[props]) };
 }
 
-/** the line with its message set, or dropped when `v` is null */
-function withMessage(line: string, c: Commit, v: string | null): string | null {
-  const { re, msg } = SHAPES[c.cmd];
-  const t = line.trim();
-  const m = t.match(re);
-  if (!m?.indices) {
+/** the line with its message set, or dropped when `value` is null */
+function withMessage(line: string, commit: Commit, value: string | null) {
+  const { re, msg } = SHAPES[commit.cmd];
+  const trimmed = line.trim();
+  const match = trimmed.match(re);
+  if (!match?.indices) {
     return null;
   }
-  const head = c.cmd === 'commit' ? 'commit'.length : m.indices[1]![1];
-  const span = m.indices[msg];
+  const head = commit.cmd === 'commit' ? 'commit'.length : match.indices[1]![1];
+  const span = match.indices[msg];
   const has = span && span[1] > span[0];
   if (!has) {
-    return v === null ? null : `${padOf(line)}${t.slice(0, head)} ${quote(v)}${t.slice(head)}`;
+    return value === null ? null : `${padOf(line)}${trimmed.slice(0, head)} ${gitText(value)}${trimmed.slice(head)}`;
   }
-  return v === null
-    ? padOf(line) + t.slice(0, head) + t.slice(span[1])
-    : padOf(line) + t.slice(0, span[0]) + quote(v) + t.slice(span[1]);
+  return value === null
+    ? padOf(line) + trimmed.slice(0, head) + trimmed.slice(span[1])
+    : padOf(line) + trimmed.slice(0, span[0]) + gitText(value) + trimmed.slice(span[1]);
 }
 
 /** a commit's lines: its own and the `tag` lines right after it */
-function blockOf(body: string[], c: Commit): { start: number; end: number } {
-  let end = c.at + 1;
-  for (let i = c.at + 1; i < body.length; i++) {
-    const t = body[i].trim();
-    if (!t) {
+function blockOf(body: string[], commit: Commit) {
+  let end = commit.at + 1;
+  for (let lineIndex = commit.at + 1; lineIndex < body.length; lineIndex++) {
+    const trimmed = body[lineIndex].trim();
+    if (!trimmed) {
       continue;
     }
-    if (!TAG_RE.test(t)) {
+    if (!TAG_RE.test(trimmed)) {
       break;
     }
-    end = i + 1;
+    end = lineIndex + 1;
   }
-  return { start: c.at, end };
+  return { start: commit.at, end };
 }
 
-/** every `from` and `cherry-pick` naming `from` renamed to `to` */
-function renameRefs(body: string[], from: string, to: string): string[] {
+/** every `from`, `merge` and `cherry-pick` naming `from` renamed to `to` */
+function renameRefs(body: string[], from: string, to: string) {
   return body.map((line) => {
-    const t = line.trim();
-    if (BRANCH_D.test(t)) {
-      const m = t.match(BRANCH_D)!;
-      return m[2] === from ? (replaceGroups(line, BRANCH_D, { 2: to }) ?? line) : line;
+    const trimmed = line.trim();
+    const branch = trimmed.match(BRANCH_D);
+    if (branch) {
+      return branch[2] === from ? (replaceGroups(line, BRANCH_D, { 2: to }) ?? line) : line;
     }
-    if (CHECKOUT_D.test(t) || MERGE_D.test(t)) {
-      return line;
+    for (const re of [MERGE_D, PICK_D]) {
+      const match = trimmed.match(re);
+      if (match) {
+        return match[1] === from ? (replaceGroups(line, re, { 1: to }) ?? line) : line;
+      }
     }
-    const m = t.match(PICK_D);
-    return m?.[1] === from ? (replaceGroups(line, PICK_D, { 1: to }) ?? line) : line;
+    return line;
   });
 }
 
 /** every line naming branch `from` (its own, checkouts, merges, `from`, picks) renamed to `to` */
-function renameBranch(body: string[], from: string, to: string): string[] {
+function renameBranch(body: string[], from: string, to: string) {
   return body.map((line) => {
-    const t = line.trim();
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(BRANCH_D))) {
+    const trimmed = line.trim();
+    let match: RegExpMatchArray | null;
+    if ((match = trimmed.match(BRANCH_D))) {
       const subs: Record<number, string> = {};
-      if (m[1] === from) {
+      if (match[1] === from) {
         subs[1] = to;
       }
-      if (m[2] === from) {
+      if (match[2] === from) {
         subs[2] = to;
       }
       return replaceGroups(line, BRANCH_D, subs) ?? line;
     }
     for (const re of [CHECKOUT_D, MERGE_D, PICK_D]) {
-      if ((m = t.match(re))) {
-        return m[1] === from ? (replaceGroups(line, re, { 1: to }) ?? line) : line;
+      if ((match = trimmed.match(re))) {
+        return match[1] === from ? (replaceGroups(line, re, { 1: to }) ?? line) : line;
       }
     }
     return line;
@@ -145,90 +148,97 @@ function renameBranch(body: string[], from: string, to: string): string[] {
 function checked(
   body: string[],
   next: string[],
-  g: Graph,
+  graph: Graph,
   props: Props,
   same: boolean,
-  id: (g: Graph) => string | undefined,
+  id: (graph: Graph) => string | undefined,
 ): PartChange | null {
   const before = reread(body, props);
   const after = reread(next, props);
-  if (after.warnings > before.warnings || (same && shape(after.g) !== shape(g))) {
+  if (after.warnings > before.warnings || (same && shape(after.graph) !== shape(graph))) {
     return null;
   }
-  return { body: next, id: id(after.g) };
+  return { body: next, id: id(after.graph) };
 }
 
-const NEW_COMMIT = `commit ${quote('New commit')}`;
+const NEW_COMMIT = 'commit New commit';
 
-function editCommit(body: string[], edit: PartEdit, g: Graph, props: Props, k: number): PartChange | null {
-  const c = g.commits[k];
-  const line = body[c.at];
+function editCommit(body: string[], edit: PartEdit, graph: Graph, props: Props, index: number) {
+  const commit = graph.commits[index];
+  const line = body[commit.at];
   if (line === undefined) {
     return null;
   }
-  const idAt = (i: number) => (h: Graph) => commitParts(h)[i];
-  const block = blockOf(body, c);
+  const idAt = (target: number) => (result: Graph) => commitParts(result)[target];
+  const block = blockOf(body, commit);
   if (edit.op === 'remove') {
-    return checked(body, [...body.slice(0, block.start), ...body.slice(block.end)], g, props, false, () => undefined);
+    return checked(
+      body,
+      [...body.slice(0, block.start), ...body.slice(block.end)],
+      graph,
+      props,
+      false,
+      () => undefined,
+    );
   }
   if (edit.op === 'up' || edit.op === 'down') {
     // only past a neighbour on the same branch, with nothing but blanks between
-    const j = edit.op === 'up' ? k - 1 : k + 1;
-    const o = g.commits[j];
-    if (!o || o.lane !== c.lane || o.pick === k || c.pick === j) {
+    const target = edit.op === 'up' ? index - 1 : index + 1;
+    const neighbour = graph.commits[target];
+    if (!neighbour || neighbour.lane !== commit.lane || neighbour.pick === index || commit.pick === target) {
       return null;
     }
-    const other = blockOf(body, o);
-    const [x, y] = j < k ? [other, block] : [block, other];
-    if (body.slice(x.end, y.start).some((l) => l.trim())) {
+    const other = blockOf(body, neighbour);
+    const [first, second] = target < index ? [other, block] : [block, other];
+    if (body.slice(first.end, second.start).some((bodyLine) => bodyLine.trim())) {
       return null;
     }
     const next = [
-      ...body.slice(0, x.start),
-      ...body.slice(y.start, y.end),
-      ...body.slice(x.end, y.start),
-      ...body.slice(x.start, x.end),
-      ...body.slice(y.end),
+      ...body.slice(0, first.start),
+      ...body.slice(second.start, second.end),
+      ...body.slice(first.end, second.start),
+      ...body.slice(first.start, first.end),
+      ...body.slice(second.end),
     ];
-    return checked(body, next, g, props, false, idAt(j));
+    return checked(body, next, graph, props, false, idAt(target));
   }
   if (edit.op !== 'set') {
     return null;
   }
-  const v = edit.value?.trim() || null;
+  const value = edit.value?.trim() || null;
   let out: string | null = null;
   let next: string[] | null = null;
   switch (edit.key) {
     case 'text':
-      out = withMessage(line, c, v);
+      out = withMessage(line, commit, value);
       break;
     case 'color':
-      out = withProps(line, (p) => (v ? (p.color = v) : delete p.color));
+      out = withProps(line, (lineProps) => (value ? (lineProps.color = value) : delete lineProps.color));
       break;
     case 'type':
-      if (v !== null && !(TYPES as string[]).includes(v)) {
+      if (value !== null && !(TYPES as string[]).includes(value)) {
         return null;
       }
-      out = withProps(line, (p) => {
-        for (const t of [...TYPES, 'type']) {
-          delete p[t];
+      out = withProps(line, (lineProps) => {
+        for (const key of [...TYPES, 'type']) {
+          delete lineProps[key];
         }
-        if (v && v !== 'normal') {
-          p[v] = 'true';
+        if (value && value !== 'normal') {
+          lineProps[value] = 'true';
         }
       });
       break;
     case 'id':
     case 'tag': {
-      if (v !== null && !TOKEN_RE.test(v)) {
+      if (value !== null && !TOKEN_RE.test(value)) {
         return null;
       }
-      const old = written(body, c).props[edit.key];
-      out = withProps(line, (p) => (v ? (p[edit.key] = v) : delete p[edit.key]));
-      next = body.map((l, i) => (i === c.at ? out! : l));
+      const old = written(body, commit).props[edit.key];
+      out = withProps(line, (lineProps) => (value ? (lineProps[edit.key] = value) : delete lineProps[edit.key]));
+      next = body.map((bodyLine, lineIndex) => (lineIndex === commit.at ? out! : bodyLine));
       // a ref to the old name follows it, unless a branch has that name
-      if (old && v && !g.branches.some((b) => b.name === old)) {
-        next = renameRefs(next, old, v);
+      if (old && value && !graph.branches.some((branch) => branch.name === old)) {
+        next = renameRefs(next, old, value);
       }
       break;
     }
@@ -238,24 +248,31 @@ function editCommit(body: string[], edit: PartEdit, g: Graph, props: Props, k: n
   if (out === null || out === line) {
     return null;
   }
-  return checked(body, next ?? body.map((l, i) => (i === c.at ? out! : l)), g, props, true, idAt(k));
+  return checked(
+    body,
+    next ?? body.map((bodyLine, lineIndex) => (lineIndex === commit.at ? out! : bodyLine)),
+    graph,
+    props,
+    true,
+    idAt(index),
+  );
 }
 
-function editBranch(body: string[], edit: PartEdit, g: Graph, props: Props, b: Branch): PartChange | null {
-  const at = b.at!;
+function editBranch(body: string[], edit: PartEdit, graph: Graph, props: Props, branch: Branch) {
+  const at = branch.at!;
   const line = body[at];
   if (line === undefined) {
     return null;
   }
-  const own = g.commits.filter((c) => c.lane === b.lane);
+  const branchCommits = graph.commits.filter((commit) => commit.lane === branch.lane);
   if (edit.op === 'remove') {
     // only a branch nothing was committed on
-    return own.length
+    return branchCommits.length
       ? null
       : checked(
           body,
-          body.filter((_, i) => i !== at),
-          g,
+          body.filter((_line, lineIndex) => lineIndex !== at),
+          graph,
           props,
           false,
           () => undefined,
@@ -263,45 +280,47 @@ function editBranch(body: string[], edit: PartEdit, g: Graph, props: Props, b: B
   }
   if (edit.op === 'add') {
     // a commit at the branch tip, after its last commit and that commit's tags
-    const last = own[own.length - 1];
-    const i = last ? blockOf(body, last).end : at + 1;
-    const next = [...body.slice(0, i), padOf(body[last?.at ?? at]) + NEW_COMMIT, ...body.slice(i)];
-    return checked(body, next, g, props, false, (h) => {
-      const k = h.commits.findIndex((c) => c.at === i);
-      return k >= 0 && h.commits[k].lane === b.lane ? commitParts(h)[k] : undefined;
+    const last = branchCommits[branchCommits.length - 1];
+    const insertAt = last ? blockOf(body, last).end : at + 1;
+    const next = [...body.slice(0, insertAt), padOf(body[last?.at ?? at]) + NEW_COMMIT, ...body.slice(insertAt)];
+    return checked(body, next, graph, props, false, (result) => {
+      const index = result.commits.findIndex((commit) => commit.at === insertAt);
+      return index >= 0 && result.commits[index].lane === branch.lane ? commitParts(result)[index] : undefined;
     });
   }
   if (edit.op !== 'set') {
     return null;
   }
-  const v = edit.value?.trim() || null;
-  const keep = (out: string) =>
-    out === line
+  const value = edit.value?.trim() || null;
+  const keep = (text: string) =>
+    text === line
       ? null
       : checked(
           body,
-          body.map((l, i) => (i === at ? out : l)),
-          g,
+          body.map((bodyLine, lineIndex) => (lineIndex === at ? text : bodyLine)),
+          graph,
           props,
           true,
-          () => b.name,
+          () => branch.name,
         );
   switch (edit.key) {
     case 'text': {
-      const taken = g.branches.some((x) => x.name === v) || g.commits.some((c) => c.id === v || c.tags.includes(v!));
-      if (!v || !NAME_RE.test(v) || taken) {
+      const taken =
+        graph.branches.some((other) => other.name === value) ||
+        graph.commits.some((commit) => commit.id === value || commit.tags.includes(value!));
+      if (!value || !NAME_RE.test(value) || taken) {
         return null;
       }
-      return checked(body, renameBranch(body, b.name, v), g, props, true, () => v);
+      return checked(body, renameBranch(body, branch.name, value), graph, props, true, () => value);
     }
     case 'label':
     case 'color':
-      return keep(withProps(line, (p) => (v ? (p[edit.key] = v) : delete p[edit.key])));
+      return keep(withProps(line, (lineProps) => (value ? (lineProps[edit.key] = value) : delete lineProps[edit.key])));
     case 'order':
-      if (v !== null && !Number.isFinite(Number(v))) {
+      if (value !== null && !Number.isFinite(Number(value))) {
         return null;
       }
-      return keep(withProps(line, (p) => (v ? (p.order = v) : delete p.order)));
+      return keep(withProps(line, (lineProps) => (value ? (lineProps.order = value) : delete lineProps.order)));
     default:
       return null;
   }
@@ -310,68 +329,68 @@ function editBranch(body: string[], edit: PartEdit, g: Graph, props: Props, b: B
 /**
  * One edit to the git body:
  * - a commit (`commit`, `merge` or `cherry-pick` line): its message, id, tag,
- *   type or colour (a cherry-pick or `from` naming the old id or tag follows
+ *   type or color (a cherry-pick or `from` naming the old id or tag follows
  *   it); up and down swap it with the commit next to it on the same branch;
  *   remove drops it with the `tag` lines after it;
  * - a branch: rename (checkouts, merges, `from` and picks follow), label,
- *   order, colour; add puts a commit at its tip; remove drops an empty one;
+ *   order, color; add puts a commit at its tip; remove drops an empty one;
  * - `add` with no part: a commit at the end.
  * Edits that would make the history read differently (new warnings, or a
  * changed graph for a rename) are refused.
  */
-export function editGit(body: string[], edit: PartEdit, g: Graph): PartChange | null {
-  const props = g.props;
+export function editGit(body: string[], edit: PartEdit, graph: Graph): PartChange | null {
+  const props = graph.props;
   if (edit.op === 'add' && edit.id === undefined) {
-    const last = [...body].reverse().find((l) => l.trim());
+    const last = [...body].reverse().find((line) => line.trim());
     const next = [...body, padOf(last ?? '') + NEW_COMMIT];
-    return checked(body, next, g, props, false, (h) => commitParts(h)[h.commits.length - 1]);
+    return checked(body, next, graph, props, false, (result) => commitParts(result)[result.commits.length - 1]);
   }
-  const b = g.branches.find((x) => x.name === edit.id && x.at !== undefined);
-  if (b) {
-    return editBranch(body, edit, g, props, b);
+  const branch = graph.branches.find((candidate) => candidate.name === edit.id && candidate.at !== undefined);
+  if (branch) {
+    return editBranch(body, edit, graph, props, branch);
   }
-  const k = commitParts(g).indexOf(edit.id ?? '');
-  return k >= 0 ? editCommit(body, edit, g, props, k) : null;
+  const index = commitParts(graph).indexOf(edit.id ?? '');
+  return index >= 0 ? editCommit(body, edit, graph, props, index) : null;
 }
 
 /** the moves `editGit` takes for a part right now */
-const actionsOf = (g: Graph, id: string, ops: PartAction[]) =>
-  ops.filter((op) => editGit(g.body, { op, id } as PartEdit, g) !== null);
+const actionsOf = (graph: Graph, id: string, ops: PartAction[]) =>
+  ops.filter((op) => editGit(graph.body, { op, id } as PartEdit, graph) !== null);
 
 /** branches (not the first) then commits, with the fields and moves each takes */
-export function gitParts(g: Graph): PanelPart[] {
-  const branches = g.branches
-    .filter((b) => b.at !== undefined)
-    .map((b): PanelPart => ({
-      id: b.name,
-      label: b.label ?? b.name,
+export function gitParts(graph: Graph): PanelPart[] {
+  const branches = graph.branches
+    .filter((branch) => branch.at !== undefined)
+    .map((branch): PanelPart => ({
+      id: branch.name,
+      label: branch.label ?? branch.name,
       kind: 'branch',
-      tone: b.tone,
+      tone: branch.tone,
       fields: { text: 'text', label: 'text', order: 'number' },
       values: {
-        text: b.name,
-        ...(b.label ? { label: b.label } : {}),
-        ...(b.order !== undefined ? { order: `${b.order}` } : {}),
+        text: branch.name,
+        ...(branch.label ? { label: branch.label } : {}),
+        ...(branch.order !== undefined ? { order: `${branch.order}` } : {}),
       },
-      actions: actionsOf(g, b.name, ['add', 'remove']),
+      actions: actionsOf(graph, branch.name, ['add', 'remove']),
       adds: 'commit',
     }));
-  const commits = commitParts(g).map((id, i): PanelPart => {
-    const c = g.commits[i];
-    const w = written(g.body, c);
+  const commits = commitParts(graph).map((id, index): PanelPart => {
+    const commit = graph.commits[index];
+    const own = written(graph.body, commit);
     return {
       id,
-      label: c.msg || id,
+      label: commit.msg || id,
       kind: 'commit',
-      tone: c.tone,
+      tone: commit.tone,
       fields: { text: 'text', id: 'text', tag: 'text', type: TYPES },
       values: {
-        ...(w.msg ? { text: w.msg } : {}),
-        ...(w.props.id ? { id: w.props.id } : {}),
-        ...(w.props.tag ? { tag: w.props.tag } : {}),
-        type: c.type ?? 'normal',
+        ...(own.msg ? { text: own.msg } : {}),
+        ...(own.props.id ? { id: own.props.id } : {}),
+        ...(own.props.tag ? { tag: own.props.tag } : {}),
+        type: commit.type ?? 'normal',
       },
-      actions: actionsOf(g, id, ['up', 'down', 'remove']),
+      actions: actionsOf(graph, id, ['up', 'down', 'remove']),
     };
   });
   return [...branches, ...commits];

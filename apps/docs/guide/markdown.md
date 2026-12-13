@@ -1,8 +1,7 @@
 # Markdown and GitHub
 
-GitHub, GitLab and most Markdown hosts do not run diagram plugins. `yuhwa md`
-renders the diagrams ahead of time and commits plain SVG files next to your
-Markdown, so they show up everywhere.
+GitHub, GitLab and most Markdown hosts run no diagram plugins. `yuhwa md`
+renders diagrams ahead of time into SVG files next to your Markdown.
 
 ## Workflow
 
@@ -30,39 +29,39 @@ pnpm dlx yuhwa md README.md docs/*.md
 
 :::
 
-The block becomes an HTML comment, which is invisible on GitHub and in most
-renderers. An image reference follows it:
+The block becomes an HTML comment, invisible in most renderers, followed by a
+`<picture>` of the light and dark image that matches the reader's color scheme:
 
 ```md
 <!--yuhwa readme-1
 a "Client" -> b "Server": HTTPS
 -->
 
-![readme-1](diagrams/readme-1.svg)
+<picture><source media="(prefers-color-scheme: dark)" srcset="diagrams/readme-1.dark.svg"><img alt="readme-1" src="diagrams/readme-1.svg"></picture>
 ```
 
-To change the diagram, edit the source inside the comment and run `yuhwa md`
-again. Only the SVG and the image line change.
+With `--no-dark` it is a plain image, `![readme-1](diagrams/readme-1.svg)`.
+
+To change the diagram, edit the comment and rerun `yuhwa md`. Only the SVG and
+the image line change.
 
 ## Options
 
-| option          | effect                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------- |
-| `--dark`        | also writes `name.dark.svg` and emits a `<picture>` that follows `prefers-color-scheme` |
-| `--keep-fences` | keeps the fenced block visible and adds the image below it                              |
-| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                   |
-| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram       |
+| option          | effect                                                                                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--no-dark`     | writes one image per block; by default each block also gets `name.dark.svg` (a [theme pair](./themes#dark-mode)'s dark side, or `midnight` with no theme) and a `<picture>` that follows `prefers-color-scheme` |
+| `--keep-fences` | keeps the fenced block visible and adds the image below it                                                                                                                                                      |
+| `--out-dir dir` | where the SVGs go, relative to the Markdown file (default `diagrams`)                                                                                                                                           |
+| `--view`        | links each image to a [pan and zoom viewer](./embedding#on-github) of the diagram                                                                                                                               |
 
-Name a block with `<!--yuhwa my-name` to get a stable file name. `<!--yu my-name`
-works too.
+Name a block with `<!--yuhwa my-name` (or `<!--yu my-name`) for a stable file name.
 
-A block can `import "./shared.yu"`. The path is relative to the Markdown
-file, so several documents can share one set of classes and nodes. See
-[Imports](./panels#imports).
+A block can `import "./shared.yu"` (relative to the Markdown file) to share
+classes and nodes. See [Imports](./panels#imports).
 
 ## Keep it in sync
 
-`yuhwa md` is idempotent, so it fits a pre-commit hook or a CI step:
+`yuhwa md` is idempotent, so it fits a pre-commit hook or CI:
 
 ::: code-group
 
@@ -80,10 +79,10 @@ git diff --exit-code   # fails when someone forgot to re-render
 
 ## Edit visually
 
-`yuhwa edit README.md --block 0` opens the first diagram of the file in the
+`yuhwa edit README.md --block 0` opens the first diagram in the
 [editor](./editor). Saving writes the source back into the comment.
 
 ## Sites that run plugins
 
-Static site generators can render fences at build time instead, with no
-generated files to commit. See [Docs sites and frameworks](./integrations).
+Static site generators can render fences at build time, with no files to
+commit. See [Docs sites and frameworks](./integrations).

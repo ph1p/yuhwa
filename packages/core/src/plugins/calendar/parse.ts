@@ -8,11 +8,11 @@ import { isComment } from '../shared.ts';
 
 export const DAY = 86_400_000;
 /** the longest range a heatmap draws */
-export const MAX_YEARS = 3;
+const MAX_YEARS = 3;
 /** the most months a month view draws */
-export const MAX_MONTHS = 12;
+const MAX_MONTHS = 12;
 
-export type CalendarType = 'month' | 'heatmap';
+type CalendarType = 'month' | 'heatmap';
 
 export interface Entry {
   /** part id: the date as written, `#2`, `#3` … on repeats */
@@ -56,33 +56,34 @@ export interface Calendar {
 
 const DAY_RE = /^\d{4}-\d{1,2}-\d{1,2}$/;
 /** `date` or `date..date`, an optional `[color]`, then `: text` */
-const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?\s*(?:\[([^\]]*)\])?\s*:\s*(.*)$/;
+const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?\s*(?:\[([^\]]*)\])?(?:\s*:\s*(.*))?$/;
 const NUMBER_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 
 /** UTC ms of a full `YYYY-MM-DD`, NaN otherwise */
-export const dayOf = (s: string): number => (DAY_RE.test(s) ? parseDate(s) : NaN);
+const dayOf = (text: string): number => (DAY_RE.test(text) ? parseDate(text) : NaN);
 
-/** the first day of the week `t` falls in */
-export const weekOf = (t: number, ws: number): number => t - ((new Date(t).getUTCDay() - ws + 7) % 7) * DAY;
+/** the first day of the week `day` falls in */
+export const weekOf = (day: number, weekStart: number): number =>
+  day - ((new Date(day).getUTCDay() - weekStart + 7) % 7) * DAY;
 
-/** the first day of `t`'s month, `add` months on */
-export const monthOf = (t: number, add = 0): number => {
-  const d = new Date(t);
-  return utcDate(d.getUTCFullYear(), d.getUTCMonth() + add, 1);
+/** the first day of `day`'s month, `add` months on */
+export const monthOf = (day: number, add = 0): number => {
+  const date = new Date(day);
+  return utcDate(date.getUTCFullYear(), date.getUTCMonth() + add, 1);
 };
 
-/** the colour in a `[teal]` or `[color: teal]` group */
-function colorIn(s: string): string | undefined {
-  return splitTrailingProps(`x [${s}]`, onlyColor)[1].color;
+/** the color in a `[teal]` or `[color: teal]` group */
+function colorIn(group: string): string | undefined {
+  return splitTrailingProps(`x [${group}]`, onlyColor)[1].color;
 }
 
 /** the last day `[from, from + 3 years)` holds */
-export const capOf = (from: number): number => {
-  const d = new Date(from);
-  return utcDate(d.getUTCFullYear() + MAX_YEARS, d.getUTCMonth(), d.getUTCDate()) - DAY;
+const capOf = (from: number): number => {
+  const date = new Date(from);
+  return utcDate(date.getUTCFullYear() + MAX_YEARS, date.getUTCMonth(), date.getUTCDate()) - DAY;
 };
 
-export interface Read {
+interface Read {
   date: string;
   from: number;
   to: number;
@@ -93,26 +94,27 @@ export interface Read {
 /** what one body line says, or the problem with it; a heatmap's text must be a number of 0 or more */
 export function readEntry(line: string, type: CalendarType): (Read & { ok: true }) | { ok: false; error: string } {
   const [core, tail] = splitTrailingProps(line.trim(), onlyColor);
-  const m = core.match(LINE_RE);
-  if (!m) {
+  const match = core.match(LINE_RE);
+  // a day with no text is a bare date: a word with no colon is a mistake, not a date
+  if (!match || (match[4] === undefined && !/^\d/.test(match[1]))) {
     const what = type === 'heatmap' ? 'value' : 'text';
     return { ok: false, error: `calendar: write "YYYY-MM-DD: ${what}", got "${line.trim()}"` };
   }
-  const [, a, b, props, raw] = m;
-  const from = dayOf(a);
-  const to = b === undefined ? from : dayOf(b);
-  for (const [s, t] of [
-    [a, from],
-    [b, to],
+  const [, first, last, props, raw] = match;
+  const from = dayOf(first);
+  const to = last === undefined ? from : dayOf(last);
+  for (const [written, day] of [
+    [first, from],
+    [last, to],
   ] as const) {
-    if (s !== undefined && Number.isNaN(t)) {
-      return { ok: false, error: `calendar: "${s}" is not a date (write YYYY-MM-DD)` };
+    if (written !== undefined && Number.isNaN(day)) {
+      return { ok: false, error: `calendar: "${written}" is not a date (write YYYY-MM-DD)` };
     }
   }
   if (to < from) {
-    return { ok: false, error: `calendar: the range ${a}..${b} ends before it starts` };
+    return { ok: false, error: `calendar: the range ${first}..${last} ends before it starts` };
   }
-  const text = raw.trim();
+  const text = (raw ?? '').trim();
   if (type === 'heatmap') {
     if (!NUMBER_RE.test(text)) {
       return { ok: false, error: `calendar: "${text}" is not a number` };
@@ -122,60 +124,60 @@ export function readEntry(line: string, type: CalendarType): (Read & { ok: true 
     }
   }
   const tone = tail.color ?? (props ? colorIn(props) : undefined);
-  return { ok: true, date: b === undefined ? a : `${a}..${b}`, from, to, text, tone };
+  return { ok: true, date: last === undefined ? first : `${first}..${last}`, from, to, text, tone };
 }
 
-/** summed values by day (UTC ms); the last colour written wins */
+/** summed values by day (UTC ms); the last color written wins */
 export function dayCells(entries: Entry[]): Map<number, Cell> {
   const days = new Map<number, Cell>();
-  for (const e of entries) {
-    for (let t = e.from; t <= e.to; t += DAY) {
-      const c = days.get(t) ?? { value: 0 };
-      c.value += e.value;
-      c.part = e.id;
-      if (e.tone) {
-        c.tone = e.tone;
+  for (const entry of entries) {
+    for (let day = entry.from; day <= entry.to; day += DAY) {
+      const cell = days.get(day) ?? { value: 0 };
+      cell.value += entry.value;
+      cell.part = entry.id;
+      if (entry.tone) {
+        cell.tone = entry.tone;
       }
-      days.set(t, c);
+      days.set(day, cell);
     }
   }
   return days;
 }
 
 /** a header `from` / `to`: a day, a month or a quarter (`to` takes its last day), or `now` */
-function bound(v: string | undefined, end: boolean): number {
-  const s = v?.trim();
-  if (!s) {
+function bound(value: string | undefined, end: boolean): number {
+  const text = value?.trim();
+  if (!text) {
     return NaN;
   }
-  if (s === 'now') {
+  if (text === 'now') {
     return Math.floor(Date.now() / DAY) * DAY;
   }
-  const t = parseDate(s);
-  if (!end || Number.isNaN(t) || DAY_RE.test(s)) {
-    return t;
+  const day = parseDate(text);
+  if (!end || Number.isNaN(day) || DAY_RE.test(text)) {
+    return day;
   }
-  return monthOf(t, /q/i.test(s) ? 3 : 1) - DAY;
+  return monthOf(day, /q/i.test(text) ? 3 : 1) - DAY;
 }
 
 /** the days a heatmap draws: `from`..`to`, else the data out to whole weeks (one day alone shows its month) */
-function heatRange(lo: number, hi: number, start: number, end: number, ws: number): [number, number] {
+function heatRange(lo: number, hi: number, start: number, end: number, weekStart: number): [number, number] {
   if (Number.isNaN(start) && !Number.isNaN(lo)) {
-    start = lo === hi ? monthOf(lo) : weekOf(lo, ws);
+    start = lo === hi ? monthOf(lo) : weekOf(lo, weekStart);
   }
   if (Number.isNaN(end) && !Number.isNaN(hi)) {
-    end = lo === hi ? monthOf(hi, 1) - DAY : weekOf(hi, ws) + 6 * DAY;
+    end = lo === hi ? monthOf(hi, 1) - DAY : weekOf(hi, weekStart) + 6 * DAY;
   }
   if (Number.isNaN(start) && !Number.isNaN(end)) {
-    start = weekOf(end, ws);
+    start = weekOf(end, weekStart);
   }
   if (Number.isNaN(end) && !Number.isNaN(start)) {
-    end = weekOf(start, ws) + 6 * DAY;
+    end = weekOf(start, weekStart) + 6 * DAY;
   }
   return [start, end];
 }
 
-export function parseCalendar(body: string[], props: Props, warn: (i: number, msg: string) => void): Calendar {
+export function parseCalendar(body: string[], props: Props, warn: (line: number, message: string) => void): Calendar {
   const type: CalendarType = /^(heat|contrib)/i.test(props.type ?? '') ? 'heatmap' : 'month';
   if (props.type !== undefined && !/^(month|heatmap|contributions)$/i.test(props.type.trim())) {
     warn(-1, `calendar: unknown type "${props.type}" (month, heatmap)`);
@@ -184,34 +186,34 @@ export function parseCalendar(body: string[], props: Props, warn: (i: number, ms
   const seen = new Map<string, number>();
   let lo = NaN;
   let hi = NaN;
-  body.forEach((line0, i) => {
-    const line = line0.trim();
+  body.forEach((rawLine, lineIndex) => {
+    const line = rawLine.trim();
     if (!line || isComment(line)) {
       return;
     }
-    const r = readEntry(line, type);
-    if (!r.ok) {
-      return warn(i, r.error);
+    const read = readEntry(line, type);
+    if (!read.ok) {
+      return warn(lineIndex, read.error);
     }
-    let to = r.to;
-    if (to > capOf(r.from)) {
-      warn(i, `calendar: a range covers at most ${MAX_YEARS} years`);
-      to = capOf(r.from);
+    let to = read.to;
+    if (to > capOf(read.from)) {
+      warn(lineIndex, `calendar: a range covers at most ${MAX_YEARS} years`);
+      to = capOf(read.from);
     }
-    const n = (seen.get(r.date) ?? 0) + 1;
-    seen.set(r.date, n);
-    const id = n > 1 ? `${r.date}#${n}` : r.date;
+    const count = (seen.get(read.date) ?? 0) + 1;
+    seen.set(read.date, count);
+    const id = count > 1 ? `${read.date}#${count}` : read.date;
     entries.push({
       id,
-      date: r.date,
-      from: r.from,
+      date: read.date,
+      from: read.from,
       to,
-      text: r.text,
-      value: Number(r.text) || 0,
-      tone: r.tone,
-      line: i,
+      text: read.text,
+      value: Number(read.text) || 0,
+      tone: read.tone,
+      line: lineIndex,
     });
-    lo = Number.isNaN(lo) || r.from < lo ? r.from : lo;
+    lo = Number.isNaN(lo) || read.from < lo ? read.from : lo;
     hi = Number.isNaN(hi) || to > hi ? to : hi;
   });
 
@@ -237,7 +239,7 @@ export function parseCalendar(body: string[], props: Props, warn: (i: number, ms
     warn(-1, `calendar: showing ${MAX_MONTHS} months from ${isoDay(start)}; set from and to for a shorter range`);
     end = monthOf(start, MAX_MONTHS) - DAY;
   }
-  if (entries.length && !entries.some((e) => e.to >= start && e.from <= end)) {
+  if (entries.length && !entries.some((entry) => entry.to >= start && entry.from <= end)) {
     warn(-1, `calendar: no day falls between ${isoDay(start)} and ${isoDay(end)}`);
   }
   const pinned = Number(props.max);

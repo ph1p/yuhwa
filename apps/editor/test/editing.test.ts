@@ -1,6 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { addNode, groupNodes, parse, removeElement } from 'yuhwa';
 import { SaveQueue, SourceTyping } from '../src/editing.ts';
+
+test('grouping existing nodes preserves their declarations and edges', () => {
+  const source = 'a "Start" [red]\r\na -> b: next\r\nlayout {\r\n  a at 20 40\r\n}\r\n';
+  const next = groupNodes(source, 'selection', ['a', 'b']);
+  const d = parse(next);
+  assert.deepEqual(d.diagnostics, []);
+  assert.equal(d.nodes.get('a')?.label, 'Start');
+  assert.equal(d.edges.length, 1);
+  assert.equal(d.nodes.get('a')?.group, 'selection');
+  assert.equal(d.nodes.get('b')?.group, 'selection');
+  assert.deepEqual(d.layout.nodes.a, { x: 20, y: 40 });
+  assert.equal(removeElement(next, { kind: 'group', id: 'selection' }), source);
+  const extended = parse(addNode(next, { id: 'c', group: 'selection', label: 'End', from: 'b' }));
+  assert.deepEqual(extended.diagnostics, []);
+  assert.equal(extended.nodes.get('c')?.group, 'selection');
+  assert.equal(extended.nodes.get('c')?.label, 'End');
+});
+
+test('grouping siblings creates a group within their shared parent', () => {
+  const source = 'group outer {\n  a, b, c\n}\n';
+  const next = groupNodes(source, 'selection', ['a', 'b']);
+  const d = parse(next);
+  assert.deepEqual(d.diagnostics, []);
+  assert.equal(d.groups.get('selection')?.parent, 'outer');
+  assert.equal(d.nodes.get('a')?.group, 'selection');
+  assert.equal(d.nodes.get('c')?.group, 'outer');
+  const ungrouped = parse(removeElement(next, { kind: 'group', id: 'selection' }));
+  assert.equal(ungrouped.nodes.get('a')?.group, 'outer');
+});
 
 test('switching files mid-typing preserves both sources and independent undo groups', () => {
   const files = [

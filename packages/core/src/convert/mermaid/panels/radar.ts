@@ -1,6 +1,6 @@
 /** Mermaid radar-beta to a yuhwa `chart` panel of type radar. */
-import { type Converter, oneLine, panel, panelId, q, splitList } from '../util.ts';
-import { chartLabel, readStatements, type TitleState } from './common.ts';
+import { type Converter, oneLine, panel, panelId, splitList } from '../util.ts';
+import { axisLabel, chartLabel, readStatements, type TitleState } from './common.ts';
 
 /** `id["Label"]` or `id`, then the rest of the line */
 const ENTRY_RE = /^\s*([\p{L}\p{N}_-]+)\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*/u;
@@ -12,16 +12,16 @@ interface Axis {
 }
 
 /** `a["A"], b, c["C"]` → axes */
-function readAxes(s: string): Axis[] | undefined {
+function readAxes(text: string): Axis[] | undefined {
   const out: Axis[] = [];
-  let rest = s;
+  let rest = text;
   while (rest.trim()) {
-    const m = rest.match(ENTRY_RE);
-    if (!m) {
+    const match = rest.match(ENTRY_RE);
+    if (!match) {
       return undefined;
     }
-    out.push({ id: m[1], label: m[2] ? oneLine(m[2]) : m[1] });
-    rest = rest.slice(m[0].length).replace(/^,\s*/, '');
+    out.push({ id: match[1], label: match[2] ? oneLine(match[2]) : match[1] });
+    rest = rest.slice(match[0].length).replace(/^,\s*/, '');
   }
   return out;
 }
@@ -34,16 +34,16 @@ interface Curve {
 }
 
 /** `a["A"]{1, 2}, b{x: 3}` → curves */
-function readCurves(s: string, line: number): Curve[] | undefined {
+function readCurves(text: string, line: number): Curve[] | undefined {
   const out: Curve[] = [];
-  let rest = s;
+  let rest = text;
   while (rest.trim()) {
-    const m = rest.match(/^\s*([\p{L}\p{N}_-]+)\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*\{([^}]*)\}\s*,?\s*/u);
-    if (!m) {
+    const match = rest.match(/^\s*([\p{L}\p{N}_-]+)\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*\{([^}]*)\}\s*,?\s*/u);
+    if (!match) {
       return undefined;
     }
-    out.push({ label: m[2] ? oneLine(m[2]) : m[1], values: splitList(m[3]), line });
-    rest = rest.slice(m[0].length);
+    out.push({ label: match[2] ? oneLine(match[2]) : match[1], values: splitList(match[3]), line });
+    rest = rest.slice(match[0].length);
   }
   return out;
 }
@@ -54,22 +54,22 @@ export const radar: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const axes: Axis[] = [];
   const curves: Curve[] = [];
-  const props: string[] = ['type: radar'];
-  readStatements(lines, ctx, state, (l) => {
-    const t = l.text;
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(/^axis\s+(.*)$/))) {
-      const list = readAxes(m[1]);
-      list?.forEach((a) => axes.push(a));
+  const props = ['type: radar'];
+  readStatements(lines, ctx, state, (statement) => {
+    const text = statement.text;
+    let match: RegExpMatchArray | null;
+    if ((match = text.match(/^axis\s+(.*)$/))) {
+      const list = readAxes(match[1]);
+      list?.forEach((axis) => axes.push(axis));
       return !!list;
     }
-    if ((m = t.match(/^curve\s+(.*)$/))) {
-      const list = readCurves(m[1], l.line);
-      list?.forEach((c) => curves.push(c));
+    if ((match = text.match(/^curve\s+(.*)$/))) {
+      const list = readCurves(match[1], statement.line);
+      list?.forEach((curve) => curves.push(curve));
       return !!list;
     }
-    if ((m = t.match(OPTION_RE))) {
-      const [, key, value] = m;
+    if ((match = text.match(OPTION_RE))) {
+      const [, key, value] = match;
       if (key === 'showLegend') {
         if (value === 'false') {
           props.push('legend: none');
@@ -79,7 +79,7 @@ export const radar: Converter = (lines, ctx) => {
       } else if (NUM_RE.test(value)) {
         props.push(`${key}: ${value}`);
       } else {
-        ctx.warn(l.line, `${key} expects a number, got "${value}"`);
+        ctx.warn(statement.line, `${key} expects a number, got "${value}"`);
       }
       return true;
     }
@@ -87,33 +87,33 @@ export const radar: Converter = (lines, ctx) => {
   });
   const body: string[] = [];
   if (axes.length) {
-    body.push(`axes: ${axes.map((a) => (/[,[\]:"]/.test(a.label) ? q(a.label) : a.label)).join(', ')}`);
+    body.push(`axes: ${axes.map((axis) => axisLabel(axis.label)).join(', ')}`);
   }
-  const index = new Map(axes.map((a, i) => [a.id, i]));
-  for (const c of curves) {
+  const axisIndex = new Map(axes.map((axis, position) => [axis.id, position]));
+  for (const curve of curves) {
     let values: string[];
-    if (c.values.some((v) => v.includes(':'))) {
+    if (curve.values.some((value) => value.includes(':'))) {
       values = axes.map(() => '0');
-      for (const pair of c.values) {
-        const [k, v = ''] = pair.split(':').map((s) => s.trim());
-        const i = index.get(k);
-        if (i === undefined) {
-          ctx.warn(c.line, `curve "${c.label}": unknown axis "${k}" was skipped`);
-        } else if (NUM_RE.test(v)) {
-          values[i] = v;
+      for (const pair of curve.values) {
+        const [axisId, value = ''] = pair.split(':').map((part) => part.trim());
+        const position = axisIndex.get(axisId);
+        if (position === undefined) {
+          ctx.warn(curve.line, `curve "${curve.label}": unknown axis "${axisId}" was skipped`);
+        } else if (NUM_RE.test(value)) {
+          values[position] = value;
         }
       }
     } else {
-      values = c.values.filter((v) => NUM_RE.test(v));
-      if (values.length !== c.values.length) {
-        ctx.warn(c.line, `curve "${c.label}": values that are not numbers were skipped`);
+      values = curve.values.filter((value) => NUM_RE.test(value));
+      if (values.length !== curve.values.length) {
+        ctx.warn(curve.line, `curve "${curve.label}": values that are not numbers were skipped`);
       }
     }
     if (!values.length) {
-      ctx.warn(c.line, `curve "${c.label}" has no values and was skipped`);
+      ctx.warn(curve.line, `curve "${curve.label}" has no values and was skipped`);
       continue;
     }
-    body.push(`${chartLabel(c.label)}: ${values.join(', ')}`);
+    body.push(`${chartLabel(curve.label)}: ${values.join(', ')}`);
   }
   return panel('chart', panelId(state.title, 'radar'), state.title, props, body);
 };

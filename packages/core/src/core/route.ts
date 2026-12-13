@@ -22,135 +22,147 @@ const MERGE_ENDS: Record<string, [boolean, boolean]> = {
 };
 
 /** the side a node's edges leave by when they follow the layout direction */
-/** the side a node's edges leave by in each direction */
 export const FORWARD: Record<Direction, Side> = { right: 'right', down: 'bottom', left: 'left', up: 'top' };
 
-/** whether `b` lies wholly past `a` in the layout direction */
-function ahead(a: Box, b: Box, dir: Direction): boolean {
+/** whether `to` lies wholly past `from` in the layout direction */
+function ahead(from: Box, to: Box, dir: Direction) {
   if (dir === 'right') {
-    return b.x >= a.x + a.w;
+    return to.x >= from.x + from.w;
   }
   if (dir === 'left') {
-    return b.x + b.w <= a.x;
+    return to.x + to.w <= from.x;
   }
   if (dir === 'down') {
-    return b.y >= a.y + a.h;
+    return to.y >= from.y + from.h;
   }
-  return b.y + b.h <= a.y;
+  return to.y + to.h <= from.y;
 }
 
-export const headKind = (v: string | undefined, dflt: HeadKind): HeadKind =>
-  v && (v === 'none' || MARKER_KINDS.has(v)) ? (v as HeadKind) : dflt;
+export const headKind = (value: string | undefined, fallback: HeadKind): HeadKind =>
+  value && (value === 'none' || MARKER_KINDS.has(value)) ? (value as HeadKind) : fallback;
 
-export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCtx): LaidEdge[] {
+export function routeEdges(diagram: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCtx): LaidEdge[] {
   const items: Item[] = [];
   // parallel edges (same pair of nodes, either way round) fan out around the
   // straight line, so their lines and labels do not sit on top of each other
-  const pairKey = (x: string, y: string) => (x < y ? `${x}\u0000${y}` : `${y}\u0000${x}`);
+  const pairKey = (first: string, second: string) =>
+    first < second ? `${first}\u0000${second}` : `${second}\u0000${first}`;
   const bundles = new Map<string, string[]>();
-  for (const e of d.edges) {
-    if (e.from === e.to || d.layout.edges[e.key]?.via?.length || ctx.dummyVia.get(e.key)?.length) {
+  for (const edge of diagram.edges) {
+    if (edge.from === edge.to || diagram.layout.edges[edge.key]?.via?.length || ctx.dummyVia.get(edge.key)?.length) {
       continue;
     }
-    const k = pairKey(e.from, e.to);
-    if (!bundles.has(k)) {
-      bundles.set(k, []);
+    const key = pairKey(edge.from, edge.to);
+    const bundle = bundles.get(key);
+    if (bundle) {
+      bundle.push(edge.key);
+    } else {
+      bundles.set(key, [edge.key]);
     }
-    bundles.get(k)!.push(e.key);
   }
   const fanGap = ctx.theme.fontSize * 2.1;
-  const edgeByKey = new Map(d.edges.map((e) => [e.key, e]));
-  const laneOffs = new Map<string[], Map<string, number>>();
+  const edgeByKey = new Map(diagram.edges.map((edge) => [edge.key, edge]));
+  const laneOffsets = new Map<string[], Map<string, number>>();
   // a node's `merge` wins over its groups', the innermost group over the setting
   const mergeOf = new Map<string, [boolean, boolean]>();
   const nodeMerge = (id: string): [boolean, boolean] => {
     let ends = mergeOf.get(id);
     if (!ends) {
-      const n = d.nodes.get(id);
-      const v = (n && inheritedProp(d, n, 'merge')) ?? d.settings.merge ?? 'none';
-      ends = MERGE_ENDS[v] ?? MERGE_ENDS.none;
+      const node = diagram.nodes.get(id);
+      const value = (node && inheritedProp(diagram, node, 'merge')) ?? diagram.settings.merge ?? 'none';
+      ends = MERGE_ENDS[value] ?? MERGE_ENDS.none;
       mergeOf.set(id, ends);
     }
     return ends;
   };
-  for (const e of d.edges) {
-    const a = nodes.get(e.from);
-    const b = nodes.get(e.to);
-    if (!a || !b) {
+  for (const edge of diagram.edges) {
+    const source = nodes.get(edge.from);
+    const target = nodes.get(edge.to);
+    if (!source || !target) {
       continue;
     }
-    const p = effectiveProps(d, e);
-    const style = resolveEdgeStyle(d, e, p, ctx.theme, ctx.defaultCurve);
-    const o = d.layout.edges[e.key];
-    const manualVia = !!o?.via?.length;
-    const via = (manualVia ? o!.via! : (ctx.dummyVia.get(e.key) ?? [])).map((q) => ({ ...q }));
-    const bundle = a !== b && !via.length ? bundles.get(pairKey(e.from, e.to)) : undefined;
+    const props = effectiveProps(diagram, edge);
+    const style = resolveEdgeStyle(diagram, edge, props, ctx.theme, ctx.defaultCurve);
+    const saved = diagram.layout.edges[edge.key];
+    const manualVia = !!saved?.via?.length;
+    const via = (saved?.via?.length ? saved.via : (ctx.dummyVia.get(edge.key) ?? [])).map((point) => ({ ...point }));
+    const bundle = source !== target && !via.length ? bundles.get(pairKey(edge.from, edge.to)) : undefined;
     if (bundle && bundle.length > 1) {
       // perpendicular of the canonical direction, so a->b and b->a fan the same way
-      const [lo, hi] = e.from < e.to ? [a, b] : [b, a];
+      const [lo, hi] = edge.from < edge.to ? [source, target] : [target, source];
       const dir = norm(sub(center(hi), center(lo)));
       // lane offsets once per bundle: recomputing them per edge is cubic in parallel edges
-      let offs = laneOffs.get(bundle);
-      if (!offs) {
+      let offsets = laneOffsets.get(bundle);
+      if (!offsets) {
         // each edge takes a lane as wide as its label across the fan direction
-        const lanes = bundle.map((k) => {
-          const x = edgeByKey.get(k);
-          const font = x?.label ? edgeFont(effectiveProps(d, x), ctx.theme) : undefined;
-          const w = font
-            ? Math.max(...x!.label!.split('\n').map((t) => richW(t, font.size, font.weight, font.mono, ctx.measure))) +
-              18
+        const lanes = bundle.map((key) => {
+          const laneEdge = edgeByKey.get(key);
+          const font = laneEdge?.label ? edgeFont(effectiveProps(diagram, laneEdge), ctx.theme) : undefined;
+          const labelWidth = font
+            ? Math.max(
+                ...laneEdge!
+                  .label!.split('\n')
+                  .map((line) => richW(line, font.size, font.weight, font.mono, ctx.measure)),
+              ) + 18
             : 0;
-          return Math.max(fanGap, Math.abs(dir.y) * w + Math.abs(dir.x) * fanGap + 6);
+          return Math.max(fanGap, Math.abs(dir.y) * labelWidth + Math.abs(dir.x) * fanGap + 6);
         });
-        const total = lanes.reduce((x, y) => x + y, 0);
-        offs = new Map();
+        const total = lanes.reduce((sum, lane) => sum + lane, 0);
+        offsets = new Map();
         let run = 0;
         for (let i = 0; i < bundle.length; i++) {
-          offs.set(bundle[i], run + lanes[i] / 2 - total / 2);
+          offsets.set(bundle[i], run + lanes[i] / 2 - total / 2);
           run += lanes[i];
         }
-        laneOffs.set(bundle, offs);
+        laneOffsets.set(bundle, offsets);
       }
-      const off = offs.get(e.key)!;
-      const ca = center(a);
-      const cb = center(b);
-      if (off) {
-        via.push(add({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2 }, { x: -dir.y, y: dir.x }, off));
+      const offset = offsets.get(edge.key)!;
+      const sourceCenter = center(source);
+      const targetCenter = center(target);
+      if (offset) {
+        via.push(
+          add(
+            { x: (sourceCenter.x + targetCenter.x) / 2, y: (sourceCenter.y + targetCenter.y) / 2 },
+            { x: -dir.y, y: dir.x },
+            offset,
+          ),
+        );
       }
     }
-    const wantFrom = o?.ports?.[0] ?? p.exit ?? p['from-side'];
-    const wantTo = o?.ports?.[1] ?? p.enter ?? p['to-side'];
-    const fixed0 = (SIDES as string[]).includes(wantFrom) ? (wantFrom as Side) : null;
-    const fixed1 = (SIDES as string[]).includes(wantTo) ? (wantTo as Side) : null;
-    let s0 = fixed0 ?? autoSide(a, via[0] ?? center(b), via.length ? null : b, ctx.direction);
-    let s1 = fixed1 ?? autoSide(b, via[via.length - 1] ?? center(a), via.length ? null : a, ctx.direction);
-    if (!via.length && a !== b && (!fixed0 || !fixed1)) {
-      [s0, s1] = avoidObstacles(a, b, s0, s1, !fixed0, !fixed1, ctx.obstacles);
+    const wantFrom = saved?.ports?.[0] ?? props.exit;
+    const wantTo = saved?.ports?.[1] ?? props.enter;
+    const fixedFrom = (SIDES as string[]).includes(wantFrom) ? (wantFrom as Side) : null;
+    const fixedTo = (SIDES as string[]).includes(wantTo) ? (wantTo as Side) : null;
+    let fromSide = fixedFrom ?? autoSide(source, via[0] ?? center(target), via.length ? null : target, ctx.direction);
+    let toSide =
+      fixedTo ?? autoSide(target, via[via.length - 1] ?? center(source), via.length ? null : source, ctx.direction);
+    if (!via.length && source !== target && (!fixedFrom || !fixedTo)) {
+      [fromSide, toSide] = avoidObstacles(source, target, fromSide, toSide, !fixedFrom, !fixedTo, ctx.obstacles);
     }
     // a laned or hand-routed edge keeps its own line
     const mergeable: [boolean, boolean] =
-      a === b || manualVia || (bundle?.length ?? 0) > 1
+      source === target || manualVia || (bundle?.length ?? 0) > 1
         ? [false, false]
-        : p.merge
-          ? (MERGE_ENDS[p.merge] ?? MERGE_ENDS.none)
-          : [nodeMerge(e.from)[0], nodeMerge(e.to)[1]];
+        : props.merge
+          ? (MERGE_ENDS[props.merge] ?? MERGE_ENDS.none)
+          : [nodeMerge(edge.from)[0], nodeMerge(edge.to)[1]];
     // merging ends leave and enter along the flow, so a whole fan meets on one side
-    if (ahead(a, b, ctx.direction)) {
-      s0 = mergeable[0] && !fixed0 ? FORWARD[ctx.direction] : s0;
-      s1 = mergeable[1] && !fixed1 ? OPPOSITE[FORWARD[ctx.direction]] : s1;
+    if (ahead(source, target, ctx.direction)) {
+      fromSide = mergeable[0] && !fixedFrom ? FORWARD[ctx.direction] : fromSide;
+      toSide = mergeable[1] && !fixedTo ? OPPOSITE[FORWARD[ctx.direction]] : toSide;
     }
     items.push({
-      e,
-      a,
-      b,
+      e: edge,
+      a: source,
+      b: target,
       via,
       manualVia,
-      sides: a === b ? ['right', 'top'] : [s0, s1],
+      sides: source === target ? ['right', 'top'] : [fromSide, toSide],
       t: [0, 0],
       style,
-      headKind: e.endHead || p.head ? headKind(p.head, 'arrow') : 'none',
-      tailKind: e.startHead || p.tail ? headKind(p.tail, 'arrow') : 'none',
-      labelOff: o?.label,
+      headKind: edge.endHead || props.head ? headKind(props.head, 'arrow') : 'none',
+      tailKind: edge.startHead || props.tail ? headKind(props.tail, 'arrow') : 'none',
+      labelOff: saved?.label,
       mergeable,
       merged: [undefined, undefined],
     });
@@ -161,14 +173,14 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
   // slot, placed by where its branches go on average
   const slots = new Map<string, { side: Side; list: { it: Item; end: 0 | 1; other: Point }[] }>();
   const addSlot = (it: Item, end: 0 | 1, node: EdgeEnd, side: Side, members: Item[]) => {
-    const others = members.map((m) => farEnd(m, end));
+    const others = members.map((member) => farEnd(member, end));
     const other = {
-      x: others.reduce((x, q) => x + q.x, 0) / others.length,
-      y: others.reduce((y, q) => y + q.y, 0) / others.length,
+      x: others.reduce((sum, point) => sum + point.x, 0) / others.length,
+      y: others.reduce((sum, point) => sum + point.y, 0) / others.length,
     };
-    const k = `${node.id}\u0000${side}`;
-    const slot = slots.get(k) ?? { side, list: [] };
-    slots.set(k, slot);
+    const key = `${node.id}\u0000${side}`;
+    const slot = slots.get(key) ?? { side, list: [] };
+    slots.set(key, slot);
     slot.list.push({ it, end, other });
   };
   for (const it of items) {
@@ -181,17 +193,19 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
       }
     }
   }
-  for (const t of trunks) {
-    addSlot(t.lead, t.end, t.node, t.side, t.members);
+  for (const trunk of trunks) {
+    addSlot(trunk.lead, trunk.end, trunk.node, trunk.side, trunk.members);
   }
   const order = new Map(items.map((it, i) => [it, i]));
   for (const { side, list } of slots.values()) {
     const horizSide = side === 'top' || side === 'bottom';
     list.sort(
-      (p, q) => (horizSide ? p.other.x - q.other.x : p.other.y - q.other.y) || order.get(p.it)! - order.get(q.it)!,
+      (left, right) =>
+        (horizSide ? left.other.x - right.other.x : left.other.y - right.other.y) ||
+        order.get(left.it)! - order.get(right.it)!,
     );
-    const n = list.length;
-    list.forEach((s, i) => (s.it.t[s.end] = n === 1 ? 0 : ((i + 1) / (n + 1)) * 2 - 1));
+    const count = list.length;
+    list.forEach((slot, index) => (slot.it.t[slot.end] = count === 1 ? 0 : ((index + 1) / (count + 1)) * 2 - 1));
   }
   placeJunctions(trunks);
 
@@ -199,18 +213,21 @@ export function routeEdges(d: Diagram, nodes: Map<string, EdgeEnd>, ctx: RouteCt
 }
 
 function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
-  const { a, b, style } = it;
+  const { a: source, b: target, style } = it;
   let geo: Geo;
-  let S: Point;
-  let E: Point;
-  if (a === b) {
-    S = { x: a.x + a.w, y: a.y + a.h * 0.32 };
-    E = { x: a.x + a.w * 0.68, y: a.y };
-    geo = { kind: 'cubic', segs: [[S, add(S, { x: 52, y: 0 }), add(E, { x: 0, y: -52 }), E]] };
+  let startPoint: Point;
+  let endPoint: Point;
+  if (source === target) {
+    startPoint = { x: source.x + source.w, y: source.y + source.h * 0.32 };
+    endPoint = { x: source.x + source.w * 0.68, y: source.y };
+    geo = {
+      kind: 'cubic',
+      segs: [[startPoint, add(startPoint, { x: 52, y: 0 }), add(endPoint, { x: 0, y: -52 }), endPoint]],
+    };
   } else {
-    S = portPoint(a.shape, a, it.sides[0], it.t[0]);
-    E = portPoint(b.shape, b, it.sides[1], it.t[1]);
-    geo = routeBetween(it, ctx, it.merged[0]?.junction ?? S, it.merged[1]?.junction ?? E);
+    startPoint = portPoint(source.shape, source, it.sides[0], it.t[0]);
+    endPoint = portPoint(target.shape, target, it.sides[1], it.t[1]);
+    geo = routeBetween(it, ctx, it.merged[0]?.junction ?? startPoint, it.merged[1]?.junction ?? endPoint);
   }
 
   // labels go on the edge's own branch, not on a trunk it shares; the lead
@@ -221,65 +238,67 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
   const trunkStart = tail?.lead === it;
   const trunkEnd = head?.lead === it;
   if (trunkStart) {
-    attachTrunk(geo, 'start', S);
+    attachTrunk(geo, 'start', startPoint);
   }
   if (trunkEnd) {
-    attachTrunk(geo, 'end', E);
+    attachTrunk(geo, 'end', endPoint);
   }
   const samples = branch && !trunkStart && !trunkEnd ? branch : sample(geo);
 
   // the label goes where it was dragged, else at a clear spot along the path
   let label: LaidEdge['label'];
   if (branch) {
-    const fs = style.fontSize;
+    const fontSize = style.fontSize;
     const { mono } = ctx.theme;
     const lines = it.e.label ? it.e.label.split('\n') : [];
-    const pw = lines.length
-      ? Math.max(...lines.map((l) => richW(l, fs, style.fontWeight, mono, ctx.measure))) +
+    const pillWidth = lines.length
+      ? Math.max(...lines.map((line) => richW(line, fontSize, style.fontWeight, mono, ctx.measure))) +
         (ctx.theme.edge.labelStroke ? 18 : 12)
       : 0;
-    const lh = lineHeight(lines, fs);
-    const ph = lines.length ? lines.length * lh + 6 : 0;
-    const cs = fs * 0.88;
+    const labelLineHeight = lineHeight(lines, fontSize);
+    const pillHeight = lines.length ? lines.length * labelLineHeight + 6 : 0;
+    const captionSize = fontSize * 0.88;
     const capLines = caption ? caption.split('\n') : [];
-    const cw = capLines.length ? Math.max(...capLines.map((l) => richW(l, cs, 400, mono, ctx.measure))) + 8 : 0;
-    const clh = lineHeight(capLines, cs);
-    const chh = capLines.length * clh + (capLines.length ? 4 : 0);
+    const captionWidth = capLines.length
+      ? Math.max(...capLines.map((line) => richW(line, captionSize, 400, mono, ctx.measure))) + 8
+      : 0;
+    const captionLineHeight = lineHeight(capLines, captionSize);
+    const captionHeight = capLines.length * captionLineHeight + (capLines.length ? 4 : 0);
     // box around the anchor before rotation: the pill is centred, the caption hangs below it
-    const dx = Math.max(pw, cw) / 2;
-    const dy0 = ph ? -ph / 2 : 0;
-    const dy1 = (ph ? ph / 2 : 0) + chh;
+    const halfWidth = Math.max(pillWidth, captionWidth) / 2;
+    const top = pillHeight ? -pillHeight / 2 : 0;
+    const bottom = (pillHeight ? pillHeight / 2 : 0) + captionHeight;
     const rotate = it.e.props.rotate === 'true' || it.e.props.rotate === '';
-    const boxAt = (p: Point): Box =>
+    const boxAt = (point: Point): Box =>
       rotate
-        ? { x: p.x + dy0, y: p.y - dx, w: dy1 - dy0, h: dx * 2 }
-        : { x: p.x - dx, y: p.y + dy0, w: dx * 2, h: dy1 - dy0 };
-    const anchor = it.labelOff ? add(pointAtHalf(branch), it.labelOff) : labelSpot(branch, boxAt, it, ctx);
+        ? { x: point.x + top, y: point.y - halfWidth, w: bottom - top, h: halfWidth * 2 }
+        : { x: point.x - halfWidth, y: point.y + top, w: halfWidth * 2, h: bottom - top };
+    const anchor = it.labelOff ? add(pointAtHalf(branch), it.labelOff) : labelSpot(branch, boxAt, ctx);
     const box = boxAt(anchor);
     label = {
       text: it.e.label ?? '',
       caption,
       ...box,
       anchor,
-      pill: { w: pw, h: ph },
-      lineHeight: lh,
-      captionLineHeight: clh,
+      pill: { w: pillWidth, h: pillHeight },
+      lineHeight: labelLineHeight,
+      captionLineHeight,
       rotate,
     };
   }
 
   // arrow heads: trim the line so it ends at the base of the head
   const heads: LaidEdge['heads'] = [];
-  const hl = headSize(style.width);
+  const headLength = headSize(style.width);
   const endDir = endDirection(geo, 'end');
   const startDir = endDirection(geo, 'start');
   if (it.headKind !== 'none' && (!head || trunkEnd)) {
-    heads.push({ at: E, angle: Math.atan2(endDir.y, endDir.x), kind: it.headKind });
-    trim(geo, 'end', trimFor(it.headKind, hl, style.width));
+    heads.push({ at: endPoint, angle: Math.atan2(endDir.y, endDir.x), kind: it.headKind });
+    trim(geo, 'end', trimFor(it.headKind, headLength, style.width));
   }
   if (it.tailKind !== 'none' && (!tail || trunkStart)) {
-    heads.push({ at: S, angle: Math.atan2(startDir.y, startDir.x), kind: it.tailKind });
-    trim(geo, 'start', trimFor(it.tailKind, hl, style.width));
+    heads.push({ at: startPoint, angle: Math.atan2(startDir.y, startDir.x), kind: it.tailKind });
+    trim(geo, 'start', trimFor(it.tailKind, headLength, style.width));
   }
 
   return {
@@ -287,8 +306,8 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
     decl: it.e,
     d: pathData(geo),
     samples,
-    start: S,
-    end: E,
+    start: startPoint,
+    end: endPoint,
     sides: it.sides,
     via: it.via,
     manualVia: it.manualVia,
@@ -299,28 +318,36 @@ function buildEdge(it: Item, ctx: RouteCtx): LaidEdge {
 }
 
 /** the line between two points that stand in for the ports: the ports themselves or trunk junctions */
-function routeBetween(it: Item, ctx: RouteCtx, S: Point, E: Point): Geo {
-  const { a, b, style } = it;
-  const n0 = SIDE_NORMAL[it.sides[0]];
-  const n1 = SIDE_NORMAL[it.sides[1]];
+function routeBetween(it: Item, ctx: RouteCtx, startPoint: Point, endPoint: Point): Geo {
+  const { a: source, b: target, style } = it;
+  const startNormal = SIDE_NORMAL[it.sides[0]];
+  const endNormal = SIDE_NORMAL[it.sides[1]];
   if (ctx.channels?.has(it.e.key) && it.via.length >= 2) {
     // leave and enter level with the ports, so fanned ports do not jog into the channel
-    const via = it.via.map((q) => ({ ...q }));
-    via[0].y = S.y;
-    via[via.length - 1].y = E.y;
-    return { kind: 'poly', pts: orthoRoute(S, n0, E, n1, via, a, b, ctx.obstacles), radius: 10 };
+    const via = it.via.map((point) => ({ ...point }));
+    via[0].y = startPoint.y;
+    via[via.length - 1].y = endPoint.y;
+    return {
+      kind: 'poly',
+      pts: orthoRoute(startPoint, startNormal, endPoint, endNormal, via, source, target, ctx.obstacles),
+      radius: 10,
+    };
   }
   if (style.curve === 'orthogonal') {
-    return { kind: 'poly', pts: orthoRoute(S, n0, E, n1, it.via, a, b, ctx.obstacles), radius: 10 };
+    return {
+      kind: 'poly',
+      pts: orthoRoute(startPoint, startNormal, endPoint, endNormal, it.via, source, target, ctx.obstacles),
+      radius: 10,
+    };
   }
   if (style.curve === 'straight') {
-    return { kind: 'poly', pts: [S, ...it.via, E], radius: it.via.length ? 6 : 0 };
+    return { kind: 'poly', pts: [startPoint, ...it.via, endPoint], radius: it.via.length ? 6 : 0 };
   }
-  return { kind: 'cubic', segs: smoothRoute(S, n0, E, n1, it.via) };
+  return { kind: 'cubic', segs: smoothRoute(startPoint, startNormal, endPoint, endNormal, it.via) };
 }
 
 /** Extend `geo` with a straight trunk from its start back to the port, or from its end on to it. */
-function attachTrunk(geo: Geo, at: 'start' | 'end', port: Point): void {
+function attachTrunk(geo: Geo, at: 'start' | 'end', port: Point) {
   if (geo.kind === 'poly') {
     if (at === 'start') {
       geo.pts.unshift(port);
@@ -329,9 +356,9 @@ function attachTrunk(geo: Geo, at: 'start' | 'end', port: Point): void {
     }
     return;
   }
-  const [p, q] = at === 'start' ? [port, geo.segs[0][0]] : [geo.segs[geo.segs.length - 1][3], port];
-  const d = sub(q, p);
-  const seg: [Point, Point, Point, Point] = [p, add(p, d, 1 / 3), add(p, d, 2 / 3), q];
+  const [from, to] = at === 'start' ? [port, geo.segs[0][0]] : [geo.segs[geo.segs.length - 1][3], port];
+  const delta = sub(to, from);
+  const seg: [Point, Point, Point, Point] = [from, add(from, delta, 1 / 3), add(from, delta, 2 / 3), to];
   if (at === 'start') {
     geo.segs.unshift(seg);
   } else {

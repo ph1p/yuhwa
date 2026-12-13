@@ -11,6 +11,7 @@ import {
   type ServerOptions,
   type TextEdit,
 } from 'vscode-languageclient/node';
+import { registerVisualEditor, type SharedOptions } from './visual-editor.ts';
 
 let client: LanguageClient | undefined;
 
@@ -23,12 +24,14 @@ function serverOptions(context: vscode.ExtensionContext): ServerOptions {
   return { run: { module, transport: TransportKind.ipc }, debug: { module, transport: TransportKind.ipc } };
 }
 
-async function start(context: vscode.ExtensionContext): Promise<void> {
+async function start(context: vscode.ExtensionContext) {
   const options: LanguageClientOptions = {
     documentSelector: [
       { scheme: 'file', language: 'yuhwa' },
       { scheme: 'untitled', language: 'yuhwa' },
     ],
+    // the extension opens the visual editor itself, in a webview
+    initializationOptions: { openEditor: false },
   };
   client = new LanguageClient('yuhwa', 'yuhwa', serverOptions(context), options);
   await client.start();
@@ -41,34 +44,37 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
  */
 const markdownFormatter: vscode.DocumentFormattingEditProvider = {
   async provideDocumentFormattingEdits(doc, _options, token) {
-    const c = client;
-    if (!c) {
+    const activeClient = client;
+    if (!activeClient) {
       return [];
     }
-    const edits = await c.sendRequest<TextEdit[]>('yuhwa/formatMarkdown', { text: doc.getText() }, token);
-    return c.protocol2CodeConverter.asTextEdits(edits);
+    const edits = await activeClient.sendRequest<TextEdit[]>('yuhwa/formatMarkdown', { text: doc.getText() }, token);
+    return activeClient.protocol2CodeConverter.asTextEdits(edits);
   },
 };
 
-async function stop(): Promise<void> {
-  const c = client;
+async function stop() {
+  const running = client;
   client = undefined;
-  if (c) {
-    await c.stop();
+  if (running) {
+    await running.stop();
   }
 }
 
-async function restart(context: vscode.ExtensionContext): Promise<void> {
+async function restart(context: vscode.ExtensionContext) {
   await stop();
   await start(context);
 }
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+export async function activate(context: vscode.ExtensionContext) {
+  registerVisualEditor(context, async (uri) =>
+    client?.sendRequest<SharedOptions>('yuhwa/shared', { uri: uri.toString() }),
+  );
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider({ language: 'markdown' }, markdownFormatter),
     vscode.commands.registerCommand('yuhwa.restartServer', () => restart(context)),
-    vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (e.affectsConfiguration('yuhwa.server.path')) {
+    vscode.workspace.onDidChangeConfiguration(async (event) => {
+      if (event.affectsConfiguration('yuhwa.server.path')) {
         await restart(context);
       }
     }),
@@ -76,6 +82,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   await start(context);
 }
 
-export function deactivate(): Promise<void> {
+export function deactivate() {
   return stop();
 }

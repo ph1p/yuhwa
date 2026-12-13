@@ -27,7 +27,7 @@
   place-items: center;
   background: var(--vp-c-bg-soft);
 }
-.yuhwa-example img.yuhwa-svg {
+.yuhwa-example .yuhwa-svg {
   display: block;
   max-width: 100%;
   height: auto;

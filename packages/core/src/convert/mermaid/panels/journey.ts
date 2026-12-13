@@ -1,7 +1,7 @@
 /**
- * Mermaid journey to a yuhwa `journey` panel. The panel reads the same
- * sections and `task: score: actors` lines, so the body carries over; tasks
- * are indented under their section, and scores outside 1–5 are clamped.
+ * Mermaid journey to a yuhwa `journey` panel: `section Name` becomes
+ * `--- Name ---`, `task: score: actors` becomes `task: score by actors`, and
+ * scores outside 1–5 are clamped.
  */
 import { labelToken, taskLine } from '../../../plugins/journey/edit.ts';
 import { clampScore } from '../../../plugins/journey/parse.ts';
@@ -13,31 +13,29 @@ const TASK_RE = /^(.+?)\s*:\s*(-?\d+(?:\.\d+)?)\s*(?::\s*(.*))?$/;
 export const journey: Converter = (lines, ctx) => {
   const state: TitleState = { title: ctx.title };
   const body: string[] = [];
-  let indent = '';
-  readStatements(lines, ctx, state, (l) => {
-    const section = l.text.match(SECTION_RE);
+  readStatements(lines, ctx, state, (statement) => {
+    const section = statement.text.match(SECTION_RE);
     if (section) {
       const name = oneLine(section[1]);
       if (name) {
-        body.push(`section ${name}`);
-        indent = '  ';
+        body.push(`--- ${name} ---`);
       }
       return true;
     }
-    const m = l.text.match(TASK_RE);
-    if (!m) {
+    const match = statement.text.match(TASK_RE);
+    if (!match) {
       return false;
     }
-    const [, task, raw, who] = m;
+    const [, task, raw, who] = match;
     const score = clampScore(Number(raw));
     if (score !== Number(raw)) {
-      ctx.warn(l.line, `score ${raw} of "${oneLine(task)}" was clamped to ${score}`);
+      ctx.warn(statement.line, `score ${raw} of "${oneLine(task)}" was clamped to ${score}`);
     }
     const actors = (who ?? '')
       .split(',')
-      .map((a) => oneLine(a))
+      .map((actor) => oneLine(actor))
       .filter(Boolean);
-    body.push(taskLine(indent, labelToken(oneLine(task)), undefined, score, actors));
+    body.push(taskLine('', labelToken(oneLine(task)), undefined, score, actors));
     return true;
   });
   return panel('journey', panelId(state.title, 'journey'), state.title, [], body);

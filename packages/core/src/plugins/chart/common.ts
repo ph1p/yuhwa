@@ -1,19 +1,19 @@
-/** Helpers every chart type shares: labels, colours, scales and the series legend. */
+/** Helpers every chart type shares: labels, colors, scales and the series legend. */
 import type { Box, PanelCtx, Point, Theme } from '../../plugin.ts';
 import { f, inkColor, num, ramp } from '../../plugin.ts';
-import { extent, formatNumber, type Label, maxOf, seriesTone } from '../shared.ts';
+import { extent, formatNumber, type Label, maxOf } from '../shared.ts';
 export { labeler, type Label } from '../shared.ts';
 
 /** axis tick labels' size, a share of the chart's font size */
 export const TICK = 0.85;
 
-/** the smallest round number (1, 2, 2.5 or 5 times a power of ten) at or above `v` */
-export function niceCeil(v: number): number {
-  if (!(v > 0)) {
+/** the smallest round number (1, 2, 2.5 or 5 times a power of ten) at or above `value` */
+export function niceCeil(value: number): number {
+  if (!(value > 0)) {
     return 1;
   }
-  const p = 10 ** Math.floor(Math.log10(v));
-  return ([1, 2, 2.5, 5, 10].find((k) => k * p >= v - 1e-9) ?? 10) * p;
+  const power = 10 ** Math.floor(Math.log10(value));
+  return ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= value - 1e-9) ?? 10) * power;
 }
 
 /**
@@ -38,7 +38,7 @@ export function valueRange(
 /** the width of the widest of `texts` at font size `fs`, in the theme's font */
 export function widest(ctx: PanelCtx, texts: string[], fs: number, weight = 400): number {
   return maxOf(
-    texts.map((s) => ctx.measure(s, fs, weight, ctx.theme.mono)),
+    texts.map((text) => ctx.measure(text, fs, weight, ctx.theme.mono)),
     0,
   );
 }
@@ -53,29 +53,29 @@ export function itemWidths(
   return {
     lw: widest(
       ctx,
-      items.map((it) => it.label),
+      items.map((item) => item.label),
       fs,
     ),
     vw: widest(
       ctx,
-      items.map((it) => formatNumber(it.value, { unit })),
+      items.map((item) => formatNumber(item.value, { unit })),
       fs,
       600,
     ),
   };
 }
 
-/** a plot of `n` columns: each column's width and the plot's height, grown by the dragged `size` */
+/** a plot of `count` columns: each column's width and the plot's height, grown by the dragged `size` */
 export function columnFrame(
   ctx: PanelCtx,
   fs: number,
   size: Point,
-  n: number,
+  count: number,
   lw: number,
   vw: number,
 ): { colW: number; plotH: number } {
   return {
-    colW: Math.max(fs * 2.5, Math.max(fs * 3, lw + 12, vw + 12) + size.x / Math.max(1, n)),
+    colW: Math.max(fs * 2.5, Math.max(fs * 3, lw + 12, vw + 12) + size.x / Math.max(1, count)),
     plotH: Math.max(ctx.fs * 3, ctx.fs * 9 + size.y),
   };
 }
@@ -88,13 +88,13 @@ export function rowFrame(
   ctx: PanelCtx,
   fs: number,
   size: Point,
-  n: number,
+  count: number,
   lw: number,
   vw: number,
   rowH: number,
 ): { pw: number; pitch: number; w: number } {
   const pw = Math.max(ctx.fs * 3, ctx.fs * 16 + size.x);
-  return { pw, pitch: Math.max(fs * 1.8, rowH + size.y / Math.max(1, n)), w: lw + ROW_GAP + pw + ROW_GAP + vw };
+  return { pw, pitch: Math.max(fs * 1.8, rowH + size.y / Math.max(1, count)), w: lw + ROW_GAP + pw + ROW_GAP + vw };
 }
 
 /** the gap either side of a row chart's plot */
@@ -122,18 +122,19 @@ export interface Grip {
   shift?: boolean;
 }
 
-/** the part id of item `k`, or of its value `j` */
-export const gripId = (k: number, j?: number): string => `i${k + 1}${j === undefined ? '' : `v${j + 1}`}`;
+/** the part id of item `itemIndex`, or of its value `valueIndex` */
+export const gripId = (itemIndex: number, valueIndex?: number): string =>
+  `i${itemIndex + 1}${valueIndex === undefined ? '' : `v${valueIndex + 1}`}`;
 
-/** the item's colour: its own tone, the accent, or the palette in turn when `multi` */
-export function colorOf(it: { tone?: string }, i: number, ctx: PanelCtx, multi: boolean): string {
-  if (it.tone) {
-    return inkColor(it.tone, ctx.theme, ctx.theme.accent);
+/** the item's color: its own tone, the accent, or the series colors in turn when `multi` */
+export function colorOf(item: { tone?: string }, index: number, ctx: PanelCtx, multi: boolean): string {
+  if (item.tone) {
+    return inkColor(item.tone, ctx.theme, ctx.theme.accent);
   }
   if (!multi) {
     return ctx.theme.accent;
   }
-  return ramp(seriesTone(undefined, i), ctx.theme.dark ? 400 : 500)!;
+  return ramp(ctx.series(index), ctx.theme.dark ? 400 : 500)!;
 }
 
 export interface Scale {
@@ -148,7 +149,7 @@ export interface Scale {
  * pin an end, and then the steps split the pinned span evenly
  */
 export function niceScale(lo: number, hi: number, count: number, min?: number, max?: number): Scale {
-  const n = Math.min(20, Math.max(1, Math.round(count)));
+  const steps = Math.min(20, Math.max(1, Math.round(count)));
   if (min !== undefined) {
     lo = min;
   }
@@ -158,20 +159,20 @@ export function niceScale(lo: number, hi: number, count: number, min?: number, m
   if (!(hi > lo)) {
     hi = lo + 1;
   }
-  let a = lo;
-  let b = hi;
-  let step = (b - a) / n;
+  let start = lo;
+  let end = hi;
+  let step = (end - start) / steps;
   if (min === undefined || max === undefined) {
-    step = niceCeil((hi - lo) / n);
-    a = min ?? Math.floor(lo / step + 1e-9) * step;
-    b = max ?? Math.ceil(hi / step - 1e-9) * step;
-    if (!(b > a)) {
-      b = a + step;
+    step = niceCeil((hi - lo) / steps);
+    start = min ?? Math.floor(lo / step + 1e-9) * step;
+    end = max ?? Math.ceil(hi / step - 1e-9) * step;
+    if (!(end > start)) {
+      end = start + step;
     }
   }
-  const k = Math.max(1, Math.round((b - a) / step));
-  const ticks = Array.from({ length: k + 1 }, (_, j) => (j === k ? b : a + j * step));
-  return { lo: a, hi: b, ticks };
+  const stepCount = Math.max(1, Math.round((end - start) / step));
+  const ticks = Array.from({ length: stepCount + 1 }, (_, tick) => (tick === stepCount ? end : start + tick * step));
+  return { lo: start, hi: end, ticks };
 }
 
 export const LEGENDS = ['right', 'bottom', 'none'] as const;
@@ -200,9 +201,9 @@ export function legendLayout(
   place: LegendPlace,
 ): Legend {
   const show = place !== 'none' && labels.length > 0;
-  const nw = show ? widest(ctx, labels, fs) : 0;
+  const nameW = show ? widest(ctx, labels, fs) : 0;
   // one row per series on the right, or rows that wrap below
-  const itemW = fs * 1.6 + nw + fs * 1.4;
+  const itemW = fs * 1.6 + nameW + fs * 1.4;
   const right = show && place === 'right';
   const perRow = right ? 1 : Math.max(1, Math.floor(plotW / itemW));
   const rows = show ? (right ? labels.length : Math.ceil(labels.length / perRow)) : 0;
@@ -215,7 +216,7 @@ export function legendLayout(
     itemW,
     perRow,
     legendH,
-    w: right ? plotW + fs * 1.2 + fs * 1.6 + nw : plotW,
+    w: right ? plotW + fs * 1.2 + fs * 1.6 + nameW : plotW,
     h: right ? Math.max(plotH, legendH) : plotH + (rows ? fs * 0.6 + legendH : 0),
   };
 }
@@ -225,31 +226,31 @@ export function drawLegend(
   items: { label: string; tone?: string }[],
   box: Box,
   ctx: PanelCtx,
-  lg: Legend,
+  layout: Legend,
   label: Label,
 ): string {
-  if (lg.legend === 'none') {
+  if (layout.legend === 'none') {
     return '';
   }
-  const { fs, plotW, plotH } = lg;
+  const { fs, plotW, plotH } = layout;
   const out: string[] = [];
-  const right = lg.legend === 'right';
+  const right = layout.legend === 'right';
   const rowH = fs * 1.75;
-  const top = right ? box.y + (lg.h - items.length * rowH) / 2 : box.y + plotH + fs * 0.6;
-  const rowW = Math.min(items.length, lg.perRow) * lg.itemW;
-  items.forEach((it, i) => {
-    const col = right ? 0 : i % lg.perRow;
-    const row = right ? i : Math.floor(i / lg.perRow);
-    const x = right ? box.x + plotW + fs * 1.2 : box.x + (box.w - rowW) / 2 + col * lg.itemW;
+  const top = right ? box.y + (layout.h - items.length * rowH) / 2 : box.y + plotH + fs * 0.6;
+  const rowW = Math.min(items.length, layout.perRow) * layout.itemW;
+  items.forEach((item, index) => {
+    const col = right ? 0 : index % layout.perRow;
+    const row = right ? index : Math.floor(index / layout.perRow);
+    const x = right ? box.x + plotW + fs * 1.2 : box.x + (box.w - rowW) / 2 + col * layout.itemW;
     const y = top + row * rowH + rowH / 2;
     out.push(
-      `<rect x="${f(x)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(it, i, ctx, true)}"/>`,
+      `<rect x="${f(x)}" y="${f(y - fs * 0.45)}" width="${f(fs * 0.9)}" height="${f(fs * 0.9)}" rx="2.5" fill="${colorOf(item, index, ctx, true)}"/>`,
     );
-    out.push(label(x + fs * 1.6, y, it.label));
+    out.push(label(x + fs * 1.6, y, item.label));
   });
   return out.join('');
 }
 
 /** a dashed grid line from (x1, y1) to (x2, y2) */
-export const gridLine = (T: Theme, x1: number, y1: number, x2: number, y2: number): string =>
-  `<path d="M${f(x1)},${f(y1)}L${f(x2)},${f(y2)}" stroke="${T.group.stroke}" stroke-width="1" stroke-dasharray="2 4" opacity="0.8"/>`;
+export const gridLine = (theme: Theme, x1: number, y1: number, x2: number, y2: number): string =>
+  `<path d="M${f(x1)},${f(y1)}L${f(x2)},${f(y2)}" stroke="${theme.group.stroke}" stroke-width="1" stroke-dasharray="2 4" opacity="0.8"/>`;

@@ -8,7 +8,7 @@
  * node's tooltip; connectors show their endpoint under the label.
  */
 import { type GGroup, type GNode, Graph, joinOpen, metaOf } from './graph.ts';
-import { type Converter, type Line, DIRECTIONS, cleanLabel, q, readLines, titleOf } from './util.ts';
+import { type Converter, type Line, DIRECTIONS, cleanLabel, quote, readLines, titleOf } from './util.ts';
 
 /** agentflow shape names and Mermaid shape names → yuhwa shapes */
 const SHAPES: Record<string, string> = {
@@ -44,7 +44,7 @@ const SHAPES: Record<string, string> = {
   'fr-rect': 'box',
   ellipse: 'ellipse',
   oval: 'ellipse',
-  text: 'text',
+  text: 'plain',
 };
 
 /** shapes yuhwa draws only approximately */
@@ -68,14 +68,14 @@ const CLASSES: Record<string, string> = {
 };
 
 export const agentflow: Converter = (lines, ctx) => {
-  const g = new Graph();
+  const graph = new Graph();
   const dir = ctx.header.trim().toUpperCase();
-  g.settings.push(`direction: ${DIRECTIONS[dir] ?? 'down'}`);
+  graph.settings.push(`direction: ${DIRECTIONS[dir] ?? 'down'}`);
   if (dir && !DIRECTIONS[dir]) {
     ctx.warn(lines[0]?.line ?? 1, `direction "${ctx.header.trim()}" is not known; down was used`);
   }
   if (ctx.title) {
-    g.settings.unshift(`title: ${q(ctx.title)}`);
+    graph.settings.unshift(`title: ${quote(ctx.title)}`);
   }
   /** open containers; undefined marks a `global` block */
   const stack: (GGroup | undefined)[] = [];
@@ -83,19 +83,19 @@ export const agentflow: Converter = (lines, ctx) => {
   const refs: { node: string; ref: string; line: number }[] = [];
 
   /** the group a node first named here belongs to */
-  const here = (): string | undefined => stack.at(-1)?.id;
+  const here = () => stack.at(-1)?.id;
 
-  const meta = (target: GNode | GGroup, body: string, l: Line): void => {
+  const meta = (target: GNode | GGroup, body: string, line: Line) => {
     for (const [key, value] of metaOf(body)) {
       if (key === 'shape' && 'body' in target) {
         const shape = SHAPES[value.toLowerCase()];
         if (!shape) {
-          ctx.warn(l.line, `shape "${value}" has no equivalent; it was drawn rounded`);
+          ctx.warn(line.line, `shape "${value}" has no equivalent; it was drawn rounded`);
         } else {
           if (APPROX.has(value.toLowerCase())) {
-            ctx.warnOnce(`af-shape:${value}`, l.line, `the ${value} shape is drawn as the nearest yuhwa shape`);
+            ctx.warnOnce(`af-shape:${value}`, line.line, `the ${value} shape is drawn as the nearest yuhwa shape`);
           }
-          target.props = target.props.filter((p) => !p.startsWith('shape:'));
+          target.props = target.props.filter((prop) => !prop.startsWith('shape:'));
           target.props.push(`shape: ${shape}`);
         }
       } else if (key === 'label') {
@@ -104,57 +104,57 @@ export const agentflow: Converter = (lines, ctx) => {
         // markdown labels read as plain text
       } else if (key === 'view') {
         if (value === 'collapsed') {
-          ctx.warnOnce('af-collapsed', l.line, 'collapsed flows are drawn open, with a dashed frame');
+          ctx.warnOnce('af-collapsed', line.line, 'collapsed flows are drawn open, with a dashed frame');
           target.classes.push('af-collapsed');
         }
       } else if (key === 'algorithm') {
-        ctx.warnOnce('af-algorithm', l.line, 'per-flow layout algorithms have no equivalent and were skipped');
+        ctx.warnOnce('af-algorithm', line.line, 'per-flow layout algorithms have no equivalent and were skipped');
       } else if (key === 'protocol' || key === 'endpoint') {
         // the endpoint wins over the protocol
-        if (key === 'endpoint' || !target.props.some((p) => p.startsWith('sub:'))) {
-          target.props = target.props.filter((p) => !p.startsWith('sub:'));
-          target.props.push(`sub: ${q(value)}`);
+        if (key === 'endpoint' || !target.props.some((prop) => prop.startsWith('sub:'))) {
+          target.props = target.props.filter((prop) => !prop.startsWith('sub:'));
+          target.props.push(`sub: ${quote(value)}`);
         }
       } else if (DOC_KEYS.includes(key)) {
         if (key === 'connectorRef' && 'body' in target) {
-          refs.push({ node: target.id, ref: value, line: l.line });
+          refs.push({ node: target.id, ref: value, line: line.line });
         }
         const map = docs.get(target.id) ?? new Map<string, string>();
         map.set(key, value);
         docs.set(target.id, map);
       } else if (key === 'curve' || key === 'animate' || key === 'animation') {
-        ctx.warnOnce('af-edge-meta', l.line, 'edge metadata (curve, animate) is skipped');
+        ctx.warnOnce('af-edge-meta', line.line, 'edge metadata (curve, animate) is skipped');
       } else {
-        ctx.warnOnce(`af-key:${key}`, l.line, `metadata "${key}" has no equivalent and was skipped`);
+        ctx.warnOnce(`af-key:${key}`, line.line, `metadata "${key}" has no equivalent and was skipped`);
       }
     }
   };
 
   /** a node from a NODE match, created in the current container on first use */
-  const node = (m: RegExpMatchArray, l: Line): GNode => {
-    const [, raw, label, body, classes] = m;
-    const fresh = !g.has(raw);
-    const n = g.node(raw, fresh ? here() : undefined);
+  const declareNode = (match: RegExpMatchArray, line: Line) => {
+    const [, raw, label, body, classes] = match;
+    const fresh = !graph.has(raw);
+    const node = graph.node(raw, fresh ? here() : undefined);
     if (fresh) {
-      n.label = raw;
+      node.label = raw;
     }
     if (label !== undefined) {
-      n.label = cleanLabel(label);
+      node.label = cleanLabel(label);
     }
     if (body) {
-      meta(n, body, l);
+      meta(node, body, line);
     }
     if (classes) {
-      n.classes.push(...classes.split(','));
+      node.classes.push(...classes.split(','));
     }
-    return n;
+    return node;
   };
 
-  const read = (l: Line): boolean => {
-    const text = l.text.replace(/;$/, '');
+  const read = (line: Line) => {
+    const text = line.text.replace(/;$/, '');
     if (text === 'end') {
       if (!stack.length) {
-        ctx.warn(l.line, 'unmatched "end" was skipped');
+        ctx.warn(line.line, 'unmatched "end" was skipped');
       }
       stack.pop();
       return true;
@@ -165,66 +165,66 @@ export const agentflow: Converter = (lines, ctx) => {
     }
     const title = titleOf(text);
     if (title !== undefined) {
-      g.settings.unshift(`title: ${q(title)}`);
+      graph.settings.unshift(`title: ${quote(title)}`);
       return true;
     }
     const flow = text.match(FLOW_RE);
     if (flow) {
       const [, raw, label, body, classes] = flow;
-      const grp = g.group(raw, here());
-      grp.label = label !== undefined ? cleanLabel(label) : raw;
+      const group = graph.group(raw, here());
+      group.label = label !== undefined ? cleanLabel(label) : raw;
       if (body) {
-        meta(grp, body, l);
+        meta(group, body, line);
       }
       if (classes) {
-        grp.classes.push(...classes.split(','));
+        group.classes.push(...classes.split(','));
       }
-      stack.push(grp);
+      stack.push(group);
       return true;
     }
     const connector = text.match(CONNECTOR_RE);
     if (connector) {
-      const n = node(connector, l);
-      n.classes.unshift('af-connector');
+      const node = declareNode(connector, line);
+      node.classes.unshift('af-connector');
       return true;
     }
     if (/^(classDef|class|style)\s/.test(text)) {
-      return g.styling(l, ctx);
+      return graph.styling(line, ctx);
     }
     // `a --> b -- label --> c`: the ends sit between the operators
     const parts = text.split(LINK_RE);
     if (parts.length >= 3) {
       const ends: GNode[] = [];
       for (let i = 0; i < parts.length; i += 2) {
-        const m = parts[i].match(NODE_RE);
-        if (!m) {
+        const match = parts[i].match(NODE_RE);
+        if (!match) {
           return false;
         }
-        ends.push(node(m, l));
+        ends.push(declareNode(match, line));
       }
       for (let i = 1; i < parts.length; i += 2) {
         const op = parts[i];
         const [from, to] = [ends[(i - 1) / 2], ends[(i + 1) / 2]];
         if (op === '-.-') {
-          g.edge(from.id, to.id, '--', undefined, ['dotted']);
+          graph.edge(from.id, to.id, '--', undefined, ['dotted']);
         } else if (op === '--x') {
-          g.edge(from.id, to.id, '->', undefined, ['head: bar', 'color: #dc2626']);
+          graph.edge(from.id, to.id, '->', undefined, ['head: bar', 'color: #dc2626']);
         } else {
           const label = op.match(/^--\s+(.*?)\s+-->$/)?.[1];
-          g.edge(from.id, to.id, '->', label === undefined ? undefined : cleanLabel(label));
+          graph.edge(from.id, to.id, '->', label === undefined ? undefined : cleanLabel(label));
         }
       }
       return true;
     }
     // `id@{ … }` on a node or flow declared elsewhere
     const standalone = text.match(new RegExp(String.raw`^(${ID})@\{(.*)\}$`, 's'));
-    if (standalone && g.groups.has(g.id(standalone[1]))) {
-      meta(g.groups.get(g.id(standalone[1]))!, standalone[2], l);
+    if (standalone && graph.groups.has(graph.id(standalone[1]))) {
+      meta(graph.groups.get(graph.id(standalone[1]))!, standalone[2], line);
       return true;
     }
     const decl = text.match(NODE_RE);
     if (decl) {
-      node(decl, l);
+      declareNode(decl, line);
       return true;
     }
     return false;
@@ -236,21 +236,21 @@ export const agentflow: Converter = (lines, ctx) => {
   }
 
   for (const [id, map] of docs) {
-    const target = g.nodes.get(id) ?? g.groups.get(id);
+    const target = graph.nodes.get(id) ?? graph.groups.get(id);
     if (target) {
-      const tip = DOC_KEYS.filter((k) => map.has(k)).map((k) => `${k}: ${map.get(k)}`);
-      target.props.push(`tooltip: ${q(tip.join('\n'))}`);
+      const tip = DOC_KEYS.filter((key) => map.has(key)).map((key) => `${key}: ${map.get(key)}`);
+      target.props.push(`tooltip: ${quote(tip.join('\n'))}`);
     }
   }
   if (docs.size) {
     ctx.warnOnce('af-docs', 1, 'documentation keys (description, params, …) are kept as tooltips');
   }
-  for (const r of refs) {
+  for (const binding of refs) {
     // `connectorRef: github` or `github.create_issue` binds to a declared connector
-    const target = r.ref.split('.')[0];
-    if (g.has(target) && !/^\w+:\/\//.test(r.ref)) {
-      g.edge(r.node, g.id(target), '--', undefined, ['dotted']);
+    const target = binding.ref.split('.')[0];
+    if (graph.has(target) && !/^\w+:\/\//.test(binding.ref)) {
+      graph.edge(binding.node, graph.id(target), '--', undefined, ['dotted']);
     }
   }
-  return g.emit(CLASSES, 'before');
+  return graph.emit(CLASSES, 'before');
 };

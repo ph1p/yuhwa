@@ -8,6 +8,9 @@ export const isYuhwaPath = (path: string): boolean => /\.(yu|yuhwa)$/i.test(path
 
 /** the file a `theme:` value names (`./brand.yu`, or `./brand` with the extension left out); undefined for a theme name */
 export function themeFilePath(value: string): string | undefined {
+  if (value.includes(',')) {
+    return undefined;
+  }
   if (isYuhwaPath(value)) {
     return value;
   }
@@ -20,21 +23,21 @@ export function joinPath(from: string | undefined, rel: string): string {
     return rel;
   }
   const base = rel.startsWith('/') || !from ? '' : from.replace(/[^/]*$/, '');
-  const abs = (base + rel).startsWith('/');
-  const out: string[] = [];
+  const absolute = (base + rel).startsWith('/');
+  const parts: string[] = [];
   for (const part of (base + rel).split('/')) {
     if (!part || part === '.') {
       continue;
     }
-    if (part === '..' && out.length && out[out.length - 1] !== '..') {
-      out.pop();
-    } else if (part === '..' && abs) {
+    if (part === '..' && parts.length && parts[parts.length - 1] !== '..') {
+      parts.pop();
+    } else if (part === '..' && absolute) {
       continue;
     } else {
-      out.push(part);
+      parts.push(part);
     }
   }
-  return (abs ? '/' : '') + out.join('/');
+  return (absolute ? '/' : '') + parts.join('/');
 }
 
 /** the file name of a kit: what every diagram in its folder and below shares */
@@ -54,13 +57,25 @@ export function nearestKit(
   if (!file) {
     return undefined;
   }
-  let dir = parentDir(file);
+  const kit = findUp(parentDir(file), (dir) => (exists(dir + KIT_FILE) ? dir + KIT_FILE : undefined), stop);
+  return kit === file ? undefined : kit;
+}
+
+/**
+ * The first answer `look` gives for `dir` (a `/` path ending in `/`) or a
+ * folder above it. The walk ends at a relative path's first folder, `/`, a
+ * drive such as `C:/`, or after a folder `stop` names.
+ */
+export function findUp<T>(
+  dir: string,
+  look: (dir: string) => T | undefined,
+  stop?: (dir: string) => boolean,
+): T | undefined {
   for (;;) {
-    const kit = dir + KIT_FILE;
-    if (exists(kit)) {
-      return kit === file ? undefined : kit;
+    const found = look(dir);
+    if (found !== undefined) {
+      return found;
     }
-    // the top: a relative path's first folder, `/`, a drive such as `C:/`, or where `stop` says
     if (!dir || dir === '/' || /^[a-z]:\/$/i.test(dir) || stop?.(dir)) {
       return undefined;
     }
@@ -69,4 +84,4 @@ export function nearestKit(
 }
 
 /** the folder of a path, with its trailing `/`; empty for a bare name */
-const parentDir = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1);
+const parentDir = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);

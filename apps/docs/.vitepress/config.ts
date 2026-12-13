@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } 
 import { dirname, extname, join, resolve } from 'node:path';
 import { defineConfig, type UserConfig } from 'vitepress';
 import { createRequire } from 'node:module';
-import { GUIDE } from 'yuhwa';
+import { guide } from 'yuhwa';
 import { yuhwaFence, yuhwaFigure, yuhwaGrammar } from './yuhwa.ts';
 
 // llms-full.txt: the language pages as plain markdown, for tools that want more than llms.txt
@@ -17,10 +17,11 @@ const FULL = [
   'diagrams/chart',
   'diagrams/git',
   'diagrams/mindmap',
-  'diagrams/treeview',
+  'diagrams/files',
   'diagrams/gantt',
   'diagrams/quadrant',
   'diagrams/kanban',
+  'diagrams/storymap',
   'diagrams/packet',
   'diagrams/treemap',
   'diagrams/sankey',
@@ -31,7 +32,7 @@ const FULL = [
   'diagrams/cynefin',
   'diagrams/timing',
   'diagrams/journey',
-  'diagrams/orgchart',
+  'diagrams/tree',
   'diagrams/calendar',
   'diagrams/canvas',
   'guide/themes',
@@ -55,8 +56,13 @@ const llmsFull = () =>
       .trim(),
   ).join('\n\n') + '\n';
 
-// GitHub Pages serves the site from /<repo>/
-const base = process.env.DOCS_BASE ?? '/yuhwa/';
+// DOCS_CHANNEL=beta builds the prerelease docs from the beta branch; pages.yml serves them under beta/ next to
+// the stable docs. They show the newest beta tag and write every install command as yuhwa@beta.
+const beta = process.env.DOCS_CHANNEL === 'beta';
+// GitHub Pages serves the site from /<repo>/, the beta docs from /<repo>/beta/
+const base = process.env.DOCS_BASE ?? (beta ? '/yuhwa/beta/' : '/yuhwa/');
+const stableBase = beta ? base.replace(/beta\/$/, '') : base;
+const origin = process.env.DOCS_ORIGIN ?? 'https://ph1p.github.io';
 const description =
   'Beautiful diagrams from just a few lines of text. Written by you or your AI agent, beautiful by default and yours to restyle.';
 const socialImageAlt = 'yuhwa. Text in. Diagrams out. A line of source becomes a diagram connecting Web, API and DB.';
@@ -73,25 +79,40 @@ const viewer: Record<string, () => string | Buffer> = {
 };
 // the latest released version, read at build time: the package.json version that the release commits back,
 // or the newest v* tag when that is ahead (a checkout that has the tag but not yet the release commit)
-const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number);
+const semver = (tag: string) => tag.split(/[.-]/).slice(0, 3).map(Number);
 const newer = (a: string, b: string) => {
-  const [x, y] = [semver(a), semver(b)];
-  const i = x.findIndex((n, k) => n !== y[k]);
-  return i >= 0 && x[i] > y[i];
+  const [first, second] = [semver(a), semver(b)];
+  const index = first.findIndex((part, position) => part !== second[position]);
+  return index >= 0 && first[index] > second[index];
+};
+// the newest tag that matches, without its v
+const newestTag = (pattern: RegExp) => {
+  try {
+    return execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' })
+      .split('\n')
+      .find((name) => pattern.test(name))
+      ?.slice(1);
+  } catch {
+    return undefined;
+  }
 };
 const latestVersion = () => {
   const pkg: string = nodeRequire('yuhwa/package.json').version;
-  try {
-    const tag = execFileSync('git', ['tag', '--list', 'v*', '--sort=-v:refname'], { encoding: 'utf8' })
-      .split('\n')
-      .find((t) => /^v\d+\.\d+\.\d+$/.test(t))
-      ?.slice(1);
-    return tag && newer(tag, pkg) ? tag : pkg;
-  } catch {
-    return pkg;
-  }
+  const tag = newestTag(/^v\d+\.\d+\.\d+$/);
+  // on the beta branch the package holds the prerelease: the stable version is the tag
+  return tag && (pkg.includes('-') || newer(tag, pkg)) ? tag : pkg;
 };
-const version = latestVersion();
+const stableVersion = latestVersion();
+// the newest beta, listed only while it is ahead of the stable release
+const betaTag = newestTag(/^v\d+\.\d+\.\d+-beta\.\d+$/);
+const betaVersion = beta ? (betaTag ?? nodeRequire('yuhwa/package.json').version) : betaTag;
+const showBeta = beta || (betaVersion !== undefined && newer(betaVersion, stableVersion));
+const version = beta ? betaVersion! : stableVersion;
+// install commands and CDN links in the beta docs name the beta: npx yuhwa@beta, …/npm/yuhwa@beta/dist/…
+const INSTALL =
+  /\b((?:npx|bunx|pnpm dlx|yarn dlx|npm (?:install|i|add)|pnpm (?:add|install|i)|yarn (?:global )?add|bun add)(?: +-{1,2}[a-zA-Z-]+)* +)yuhwa(?![\w@/.-])/g;
+const CDN = /((?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/)yuhwa(?=\/)/g;
+const pinBeta = (text: string) => (beta ? text.replace(INSTALL, '$1yuhwa@beta').replace(CDN, '$1yuhwa@beta') : text);
 const overview = resolve(import.meta.dirname, 'theme/overview.yu');
 const MIME: Record<string, string> = {
   '.html': 'text/html',
@@ -109,16 +130,17 @@ export default defineConfig({
   ignoreDeadLinks: [(url: string) => /(^|\/)((editor|view)\/|llms(-full)?\.txt$)/.test(url)],
   lastUpdated: true,
   head: [
+    ...(beta ? [['meta', { name: 'robots', content: 'noindex' }] as [string, Record<string, string>]] : []),
     ['link', { rel: 'icon', href: `${base}logo.svg`, type: 'image/svg+xml' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'yuhwa' }],
     ['meta', { property: 'og:description', content: description }],
-    ['meta', { property: 'og:image', content: `https://ph1p.github.io${base}og.png` }],
+    ['meta', { property: 'og:image', content: `${origin}${base}og.png` }],
     ['meta', { property: 'og:image:width', content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
     ['meta', { property: 'og:image:alt', content: socialImageAlt }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:image', content: `https://ph1p.github.io${base}og.png` }],
+    ['meta', { name: 'twitter:image', content: `${origin}${base}og.png` }],
     ['meta', { name: 'twitter:image:alt', content: socialImageAlt }],
   ],
   vite: {
@@ -144,8 +166,8 @@ export default defineConfig({
         name: 'yuhwa-editor-dev',
         configureServer(server) {
           for (const [file, text] of [
-            ['llms.txt', () => GUIDE],
-            ['llms-full.txt', llmsFull],
+            ['llms.txt', () => pinBeta(guide())],
+            ['llms-full.txt', () => pinBeta(llmsFull())],
           ] as const) {
             server.middlewares.use(`${base}${file}`, (_req, res) => {
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -178,14 +200,30 @@ export default defineConfig({
     languages: [yuhwaGrammar as never],
     config: (md) => {
       yuhwaFence(md, base);
+      // the beta docs: yuhwa@beta in shell blocks and inline code (diagram sources stay as written)
+      if (beta) {
+        md.core.ruler.push('yuhwa-beta', (state) => {
+          for (const token of state.tokens) {
+            if ((token.type === 'fence' && !/^yu(hwa)?\b/.test(token.info)) || token.type === 'code_block') {
+              token.content = pinBeta(token.content);
+            }
+            for (const child of token.children ?? []) {
+              if (child.type === 'code_inline') {
+                child.content = pinBeta(child.content);
+              }
+            }
+          }
+        });
+      }
       // links with a target bypass the router, so they need the base themselves
-      const open = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.renderToken(t, i, o));
-      md.renderer.rules.link_open = (t, i, o, e, self) => {
-        const href = t[i].attrGet('href');
-        if (t[i].attrGet('target') && href?.startsWith('/') && !href.startsWith(base)) {
-          t[i].attrSet('href', base + href.slice(1));
+      const open =
+        md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
+      md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+        const href = tokens[idx].attrGet('href');
+        if (tokens[idx].attrGet('target') && href?.startsWith('/') && !href.startsWith(base)) {
+          tokens[idx].attrSet('href', base + href.slice(1));
         }
-        return open(t, i, o, e, self);
+        return open(tokens, idx, options, env, self);
       };
     },
   },
@@ -201,9 +239,24 @@ export default defineConfig({
       {
         text: `v${version}`,
         items: [
-          { text: 'npm package', link: 'https://www.npmjs.com/package/yuhwa' },
-          { text: 'Release notes', link: `${repo}/releases/tag/v${version}` },
-          { text: 'All versions', link: 'https://www.npmjs.com/package/yuhwa?activeTab=versions' },
+          ...(showBeta
+            ? [
+                {
+                  text: 'Docs',
+                  items: [
+                    { text: `v${stableVersion} (latest)`, link: `${origin}${stableBase}`, target: '_self' },
+                    { text: `v${betaVersion} (beta)`, link: `${origin}${stableBase}beta/`, target: '_self' },
+                  ],
+                },
+              ]
+            : []),
+          {
+            items: [
+              { text: 'npm package', link: `https://www.npmjs.com/package/yuhwa${beta ? `/v/${version}` : ''}` },
+              { text: 'Release notes', link: `${repo}/releases/tag/v${version}` },
+              { text: 'All versions', link: 'https://www.npmjs.com/package/yuhwa?activeTab=versions' },
+            ],
+          },
         ],
       },
     ],
@@ -213,6 +266,7 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Syntax', link: '/guide/syntax' },
+          { text: 'Migrating from 1.x', link: '/guide/migrate' },
           { text: 'Cheatsheet', link: '/guide/cheatsheet' },
           { text: 'Combining diagrams', link: '/guide/panels' },
           { text: 'Themes and styling', link: '/guide/themes' },
@@ -229,6 +283,7 @@ export default defineConfig({
           { text: 'Markdown and GitHub', link: '/guide/markdown' },
           { text: 'Embedding', link: '/guide/embedding' },
           { text: 'CLI', link: '/guide/cli' },
+          { text: 'JavaScript API', link: '/api' },
           { text: 'Editor setup (LSP)', link: '/guide/lsp' },
           { text: 'AI agents', link: '/guide/ai' },
           { text: 'From Mermaid or JSON', link: '/guide/mermaid' },
@@ -246,10 +301,11 @@ export default defineConfig({
           { text: 'Chart', link: '/diagrams/chart' },
           { text: 'Git', link: '/diagrams/git' },
           { text: 'Mind map', link: '/diagrams/mindmap' },
-          { text: 'Tree view', link: '/diagrams/treeview' },
+          { text: 'Files', link: '/diagrams/files' },
           { text: 'Gantt', link: '/diagrams/gantt' },
           { text: 'Quadrant', link: '/diagrams/quadrant' },
           { text: 'Kanban', link: '/diagrams/kanban' },
+          { text: 'Story map', link: '/diagrams/storymap' },
           { text: 'Packet', link: '/diagrams/packet' },
           { text: 'Treemap', link: '/diagrams/treemap' },
           { text: 'Sankey', link: '/diagrams/sankey' },
@@ -260,23 +316,22 @@ export default defineConfig({
           { text: 'Cynefin', link: '/diagrams/cynefin' },
           { text: 'Timing', link: '/diagrams/timing' },
           { text: 'User journey', link: '/diagrams/journey' },
-          { text: 'Org chart', link: '/diagrams/orgchart' },
+          { text: 'Tree and org chart', link: '/diagrams/tree' },
           { text: 'Calendar', link: '/diagrams/calendar' },
           { text: 'Canvas', link: '/diagrams/canvas' },
         ],
       },
-      { text: 'Reference', items: [{ text: 'JavaScript API', link: '/api' }] },
     ],
     socialLinks: [{ icon: 'github', link: repo }],
     search: { provider: 'local' },
-    editLink: { pattern: `${repo}/edit/main/apps/docs/:path` },
+    editLink: { pattern: `${repo}/edit/${beta ? 'beta' : 'main'}/apps/docs/:path` },
     outline: [2, 3],
     footer: { message: 'Released under the MIT License.' },
   },
   // the editor is a separate Vite app (pnpm build); ship it, the viewer and the llms files with the site
   buildEnd({ outDir }) {
-    writeFileSync(join(outDir, 'llms.txt'), GUIDE);
-    writeFileSync(join(outDir, 'llms-full.txt'), llmsFull());
+    writeFileSync(join(outDir, 'llms.txt'), pinBeta(guide()));
+    writeFileSync(join(outDir, 'llms-full.txt'), pinBeta(llmsFull()));
     if (!existsSync(editorDist)) {
       throw new Error('packages/core/dist/editor missing: run `pnpm build` before building the docs');
     }

@@ -207,7 +207,7 @@ test('align props line up nodes and group members', () => {
 
 test('align lines up nodes across ranks on their centre or one edge', () => {
   const src = 'direction: down\nweb -> cdn\nweb -> api -> queue -> worker -> db\nadmin -> api\napi -> db\n';
-  const L = layout(parse(`${src}layout {\n  align web api db\n  align left queue worker\n}\n`));
+  const L = layout(parse(`${src}layout {\n  align: web, api, db\n  align left: queue, worker\n}\n`));
   const n = (id: string) => L.nodes.get(id)!;
   const mid = (id: string) => n(id).x + n(id).w / 2;
   // coordinates are rounded to whole pixels
@@ -219,7 +219,7 @@ test('align lines up nodes across ranks on their centre or one edge', () => {
 test('align moves whole groups and keeps their insides', () => {
   const src =
     'direction: down\ngroup edge "Edge" {\n  dns -> lb\n}\ngroup app "App" {\n  api -> auth\n  api -> billing\n}\n' +
-    'lb -> api\ncron -> billing\nlayout {\n  align left edge app\n}\n';
+    'lb -> api\ncron -> billing\nlayout {\n  align left: edge, app\n}\n';
   const L = layout(parse(src));
   const g = (id: string) => L.groups.find((x) => x.id === id)!;
   assert.equal(g('edge').x, g('app').x);
@@ -228,7 +228,7 @@ test('align moves whole groups and keeps their insides', () => {
 
 test('align top or bottom in a down diagram puts nodes in one rank', () => {
   const L = layout(
-    parse('direction: down\na -> b\na -> c -> d\nx [shape: cylinder]\nlayout {\n  align bottom b d x\n}\n'),
+    parse('direction: down\na -> b\na -> c -> d\nx [shape: cylinder]\nlayout {\n  align bottom: b, d, x\n}\n'),
   );
   const bottom = (id: string) => L.nodes.get(id)!.y + L.nodes.get(id)!.h;
   assert.equal(bottom('b'), bottom('d'));
@@ -399,4 +399,12 @@ test('a loose note sits next to its anchor', () => {
   const note = r.layout.nodes.get('note')!;
   const dist = Math.hypot(d.x + d.w / 2 - (note.x + note.w / 2), d.y + d.h / 2 - (note.y + note.h / 2));
   assert.ok(dist < 200, `note is ${Math.round(dist)}px away`);
+});
+
+test('padding: 0 draws the title at the frame edge, not 24px in', () => {
+  const { svg } = render('title: Hello\npadding: 0\na -> b');
+  const [, top] = svg.match(/viewBox="[\d.-]+ ([\d.-]+)/)!;
+  const [, titleX, titleY] = svg.match(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*font-weight="650"/)!;
+  assert.equal(Number(titleX), 0);
+  assert.ok(Number(titleY) < 0, `title baseline ${titleY} must sit above the nodes (frame top ${top})`);
 });

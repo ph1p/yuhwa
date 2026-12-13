@@ -37,11 +37,11 @@ export interface Rule {
   line: number;
 }
 
-type TokKind = 'id' | 'str' | 'term' | 'special' | 'op' | 'num' | 'rep';
+type TokenKind = 'id' | 'str' | 'term' | 'special' | 'op' | 'num' | 'rep';
 
-interface Tok {
-  kind: TokKind;
-  v: string;
+interface Token {
+  kind: TokenKind;
+  value: string;
   line: number;
   /** a repetition prefix (ABNF `2*4`): its bounds */
   min?: number;
@@ -52,16 +52,16 @@ const DEF_OPS = new Set(['=', '::=', ':=', '<-', '=/', '←']);
 const ID = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 
 /** splits the body into tokens; `lines` keeps each token's body line */
-export function tokenize(body: string[], notation: Notation, warn: (i: number, msg: string) => void): Tok[] {
-  const toks: Tok[] = [];
+function tokenize(body: string[], notation: Notation, warn: (i: number, msg: string) => void): Token[] {
+  const toks: Token[] = [];
   let inComment: string | null = null;
   const prevOp = () => {
-    const t = toks[toks.length - 1];
-    return !t || (t.kind === 'op' && /^(=|::=|:=|\||,|\(|\[|\{|-|=\/)$/.test(t.v));
+    const last = toks[toks.length - 1];
+    return !last || (last.kind === 'op' && /^(=|::=|:=|\||,|\(|\[|\{|-|=\/)$/.test(last.value));
   };
   body.forEach((src, line) => {
     let i = 0;
-    const push = (kind: TokKind, v: string, extra?: Partial<Tok>) => toks.push({ kind, v, line, ...extra });
+    const push = (kind: TokenKind, value: string, extra?: Partial<Token>) => toks.push({ kind, value, line, ...extra });
     while (i < src.length) {
       if (inComment) {
         const end = src.indexOf(inComment, i);
@@ -73,8 +73,8 @@ export function tokenize(body: string[], notation: Notation, warn: (i: number, m
         continue;
       }
       const rest = src.slice(i);
-      const c = src[i];
-      if (/\s/.test(c)) {
+      const char = src[i];
+      if (/\s/.test(char)) {
         i++;
         continue;
       }
@@ -89,42 +89,47 @@ export function tokenize(body: string[], notation: Notation, warn: (i: number, m
         i += 2;
         continue;
       }
-      if (c === '#' && notation === 'peg') {
+      if (char === '#' && notation === 'peg') {
         return;
       }
-      if (c === ';' && notation === 'abnf' && rest.slice(1).trim()) {
+      if (char === ';' && notation === 'abnf' && rest.slice(1).trim()) {
         return;
       }
       // strings, with ABNF's %s / %i case prefix
-      const sm = rest.match(/^(?:%[si])?("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/);
-      if (sm) {
-        push('str', sm[1].slice(1, -1).replace(/\\(.)/g, '$1'));
-        i += sm[0].length;
+      const stringMatch = rest.match(/^(?:%[si])?("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/);
+      if (stringMatch) {
+        push('str', stringMatch[1].slice(1, -1).replace(/\\(.)/g, '$1'));
+        i += stringMatch[0].length;
         continue;
       }
-      if (c === '"' || c === "'") {
+      if (char === '"' || char === "'") {
         warn(line, `railroad: unclosed string ${rest}`);
         push('str', rest.slice(1));
         return;
       }
       // ABNF numeric values, W3C #x code points
-      const nm = rest.match(/^%[xdb][0-9a-f]+(?:(?:\.[0-9a-f]+)+|-[0-9a-f]+)?/i) ?? rest.match(/^#x[0-9a-f]+/i);
-      if (nm && (nm[0][0] === '%' || notation !== 'peg')) {
-        push('term', nm[0]);
-        i += nm[0].length;
+      const numericMatch =
+        rest.match(/^%[xdb][0-9a-f]+(?:(?:\.[0-9a-f]+)+|-[0-9a-f]+)?/i) ?? rest.match(/^#x[0-9a-f]+/i);
+      if (numericMatch && (numericMatch[0][0] === '%' || notation !== 'peg')) {
+        push('term', numericMatch[0]);
+        i += numericMatch[0].length;
         continue;
       }
       // character classes
-      if (c === '[' && notation !== 'abnf') {
-        const cm = rest.match(/^\[(?:[^\]\\]|\\.)+\]/);
-        if (cm && (notation === 'peg' || /^\[\^|#x|^\[[^\s\]]-[^\s\]]/.test(cm[0])) && !/\s/.test(cm[0])) {
-          push('term', cm[0]);
-          i += cm[0].length;
+      if (char === '[' && notation !== 'abnf') {
+        const classMatch = rest.match(/^\[(?:[^\]\\]|\\.)+\]/);
+        if (
+          classMatch &&
+          (notation === 'peg' || /^\[\^|#x|^\[[^\s\]]-[^\s\]]/.test(classMatch[0])) &&
+          !/\s/.test(classMatch[0])
+        ) {
+          push('term', classMatch[0]);
+          i += classMatch[0].length;
           continue;
         }
       }
       // EBNF special sequence `? text ?` where an operand is expected
-      if (c === '?' && notation === 'ebnf' && prevOp()) {
+      if (char === '?' && notation === 'ebnf' && prevOp()) {
         const end = src.indexOf('?', i + 1);
         if (end > 0) {
           push('special', src.slice(i + 1, end).trim());
@@ -133,23 +138,23 @@ export function tokenize(body: string[], notation: Notation, warn: (i: number, m
         }
       }
       // `<name>`: ABNF prose, a BNF name elsewhere
-      if (c === '<' && !rest.startsWith('<-')) {
-        const pm = rest.match(/^<([^<>]+)>/);
-        if (pm) {
-          push(notation === 'abnf' ? 'special' : 'id', pm[1].trim());
-          i += pm[0].length;
+      if (char === '<' && !rest.startsWith('<-')) {
+        const proseMatch = rest.match(/^<([^<>]+)>/);
+        if (proseMatch) {
+          push(notation === 'abnf' ? 'special' : 'id', proseMatch[1].trim());
+          i += proseMatch[0].length;
           continue;
         }
       }
       // ABNF repetition prefixes: *, 1*, 2*4, 3
       if (notation === 'abnf') {
-        const rm = rest.match(/^(\d*)\*(\d*)/) ?? rest.match(/^(\d+)/);
-        if (rm) {
-          const exact = !rm[0].includes('*');
-          const min = rm[1] ? Number(rm[1]) : 0;
-          const max = exact ? min : rm[2] ? Number(rm[2]) : Infinity;
-          push('rep', rm[0], { min, max });
-          i += rm[0].length;
+        const repeatMatch = rest.match(/^(\d*)\*(\d*)/) ?? rest.match(/^(\d+)/);
+        if (repeatMatch) {
+          const exact = !repeatMatch[0].includes('*');
+          const min = repeatMatch[1] ? Number(repeatMatch[1]) : 0;
+          const max = exact ? min : repeatMatch[2] ? Number(repeatMatch[2]) : Infinity;
+          push('rep', repeatMatch[0], { min, max });
+          i += repeatMatch[0].length;
           continue;
         }
       }
@@ -171,7 +176,7 @@ export function tokenize(body: string[], notation: Notation, warn: (i: number, m
         i += op[0].length;
         continue;
       }
-      warn(line, `railroad: unexpected "${c}"`);
+      warn(line, `railroad: unexpected "${char}"`);
       i++;
     }
   });
@@ -181,7 +186,7 @@ export function tokenize(body: string[], notation: Notation, warn: (i: number, m
 const seq = (items: Expr[]): Expr => (items.length === 1 ? items[0] : { k: 'seq', items });
 
 /** a count as a loop label: `3×`, `2–4×`, `2+×` */
-function countLabel(min: number, max: number): string {
+function countLabel(min: number, max: number) {
   if (max === Infinity) {
     return `${min}+×`;
   }
@@ -206,25 +211,26 @@ function repeat(item: Expr, min: number, max: number): Expr {
   return min === 0 ? { k: 'opt', item: loop } : loop;
 }
 
-export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, msg: string) => void): Rule[] {
-  let p = 0;
-  const peek = (o = 0): Tok | undefined => toks[p + o];
-  const isOp = (t: Tok | undefined, ...vs: string[]) => !!t && t.kind === 'op' && vs.includes(t.v);
-  const ruleStart = (o = 0) => peek(o)?.kind === 'id' && isOp(peek(o + 1), ...DEF_OPS);
+function parseRules(toks: Token[], notation: Notation, warn: (i: number, msg: string) => void): Rule[] {
+  let pos = 0;
+  const peek = (offset = 0): Token | undefined => toks[pos + offset];
+  const isOp = (token: Token | undefined, ...ops: string[]) =>
+    !!token && token.kind === 'op' && ops.includes(token.value);
+  const ruleStart = (offset = 0) => peek(offset)?.kind === 'id' && isOp(peek(offset + 1), ...DEF_OPS);
   const ends = () => !peek() || isOp(peek(), ';') || (notation === 'ebnf' && isOp(peek(), '.')) || ruleStart();
   const line = () => peek()?.line ?? toks[toks.length - 1]?.line ?? 0;
 
   function choice(): Expr {
     const alts = [sequence()];
     while (isOp(peek(), '|', '/')) {
-      p++;
+      pos++;
       alts.push(sequence());
     }
     if (alts.length === 1) {
       return alts[0];
     }
     // an empty alternative makes the rest optional
-    const rest = alts.filter((a) => a.k !== 'skip');
+    const rest = alts.filter((alt) => alt.k !== 'skip');
     if (rest.length < alts.length) {
       return rest.length
         ? { k: 'opt', item: rest.length === 1 ? rest[0] : { k: 'choice', items: rest } }
@@ -237,17 +243,17 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
     const items: Expr[] = [];
     while (!ends() && !isOp(peek(), '|', '/', ')', ']', '}')) {
       if (isOp(peek(), ',')) {
-        p++;
+        pos++;
         continue;
       }
-      const before = p;
-      const t = term();
-      if (t) {
-        items.push(t);
+      const before = pos;
+      const item = term();
+      if (item) {
+        items.push(item);
       }
-      if (p === before) {
-        warn(line(), `railroad: unexpected "${peek()!.v}"`);
-        p++;
+      if (pos === before) {
+        warn(line(), `railroad: unexpected "${peek()!.value}"`);
+        pos++;
       }
     }
     return items.length ? seq(items) : { k: 'skip' };
@@ -255,103 +261,105 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
 
   /** a factor, then EBNF's `- exception` */
   function term(): Expr | null {
-    const a = factor();
-    if (a && notation === 'ebnf' && isOp(peek(), '-')) {
-      p++;
-      const b = factor();
-      if (b) {
-        return { k: 'seq', items: [a, { k: 'group', item: b, label: 'except' }] };
+    const operand = factor();
+    if (operand && notation === 'ebnf' && isOp(peek(), '-')) {
+      pos++;
+      const exception = factor();
+      if (exception) {
+        return { k: 'seq', items: [operand, { k: 'group', item: exception, label: 'except' }] };
       }
     }
-    return a;
+    return operand;
   }
 
   function factor(): Expr | null {
-    const t = peek();
-    if (!t) {
+    const token = peek();
+    if (!token) {
       return null;
     }
     // prefixes
-    if (notation === 'peg' && isOp(t, '&', '!')) {
-      p++;
-      const a = factor();
-      return a ? { k: 'group', item: a, label: t.v === '&' ? 'followed by' : 'not followed by' } : null;
+    if (notation === 'peg' && isOp(token, '&', '!')) {
+      pos++;
+      const operand = factor();
+      return operand
+        ? { k: 'group', item: operand, label: token.value === '&' ? 'followed by' : 'not followed by' }
+        : null;
     }
-    if (t.kind === 'rep') {
-      p++;
-      const a = factor();
-      return a ? repeat(a, t.min!, t.max!) : null;
+    if (token.kind === 'rep') {
+      pos++;
+      const operand = factor();
+      return operand ? repeat(operand, token.min!, token.max!) : null;
     }
-    if (t.kind === 'num' && isOp(peek(1), '*')) {
-      p += 2;
-      const a = factor();
-      const n = Number(t.v);
-      return a ? repeat(a, n, n) : null;
+    if (token.kind === 'num' && isOp(peek(1), '*')) {
+      pos += 2;
+      const operand = factor();
+      const count = Number(token.value);
+      return operand ? repeat(operand, count, count) : null;
     }
-    let a = primary();
-    if (!a) {
+    let operand = primary();
+    if (!operand) {
       return null;
     }
     // postfixes
     for (;;) {
-      const s = peek();
-      if (isOp(s, '?')) {
-        a = { k: 'opt', item: a };
-      } else if (isOp(s, '*')) {
-        a = { k: 'opt', item: { k: 'many', item: a, min: 1 } };
-      } else if (isOp(s, '+')) {
-        a = { k: 'many', item: a, min: 1 };
+      const next = peek();
+      if (isOp(next, '?')) {
+        operand = { k: 'opt', item: operand };
+      } else if (isOp(next, '*')) {
+        operand = { k: 'opt', item: { k: 'many', item: operand, min: 1 } };
+      } else if (isOp(next, '+')) {
+        operand = { k: 'many', item: operand, min: 1 };
       } else {
-        return a;
+        return operand;
       }
-      p++;
+      pos++;
     }
   }
 
   function primary(): Expr | null {
-    const t = peek();
-    if (!t) {
+    const token = peek();
+    if (!token) {
       return null;
     }
-    switch (t.kind) {
+    switch (token.kind) {
       case 'id':
-        p++;
-        return { k: 'nt', text: t.v };
+        pos++;
+        return { k: 'nt', text: token.value };
       case 'str':
-        p++;
-        return { k: 'term', text: t.v };
+        pos++;
+        return { k: 'term', text: token.value };
       case 'term':
-        p++;
-        return { k: 'term', text: t.v };
+        pos++;
+        return { k: 'term', text: token.value };
       case 'special':
-        p++;
-        return { k: 'special', text: t.v };
+        pos++;
+        return { k: 'special', text: token.value };
       case 'num':
-        p++;
-        return { k: 'term', text: t.v };
+        pos++;
+        return { k: 'term', text: token.value };
     }
-    if (notation === 'peg' && isOp(t, '.')) {
-      p++;
+    if (notation === 'peg' && isOp(token, '.')) {
+      pos++;
       return { k: 'special', text: 'any character' };
     }
-    const close = { '(': ')', '[': ']', '{': '}' }[t.v];
-    if (t.kind !== 'op' || !close) {
+    const close = { '(': ')', '[': ']', '{': '}' }[token.value];
+    if (token.kind !== 'op' || !close) {
       return null;
     }
-    p++;
+    pos++;
     const inner = choice();
     if (isOp(peek(), close)) {
-      p++;
+      pos++;
     } else {
       warn(line(), `railroad: missing "${close}"`);
     }
-    if (t.v === '[') {
+    if (token.value === '[') {
       return { k: 'opt', item: inner };
     }
-    if (t.v === '{') {
+    if (token.value === '{') {
       // ISO's `{ a }-` is one or more
       if (isOp(peek(), '-') && notation === 'ebnf' && (ends() || !peek(1) || peek(1)!.kind === 'op')) {
-        p++;
+        pos++;
         return { k: 'many', item: inner, min: 1 };
       }
       return { k: 'opt', item: { k: 'many', item: inner, min: 1 } };
@@ -361,60 +369,62 @@ export function parseRules(toks: Tok[], notation: Notation, warn: (i: number, ms
 
   const rules: Rule[] = [];
   const byName = new Map<string, Rule>();
-  while (p < toks.length) {
+  while (pos < toks.length) {
     if (!ruleStart()) {
-      const t = peek()!;
-      if (!isOp(t, ';', '.')) {
-        warn(t.line, `railroad: expected a rule like \`name = …;\`, found "${t.v}"`);
+      const token = peek()!;
+      if (!isOp(token, ';', '.')) {
+        warn(token.line, `railroad: expected a rule like \`name = …;\`, found "${token.value}"`);
       }
       // skip to the next rule
-      p++;
-      while (p < toks.length && !ruleStart()) {
-        p++;
+      pos++;
+      while (pos < toks.length && !ruleStart()) {
+        pos++;
       }
       continue;
     }
     const name = peek()!;
-    const op = peek(1)!.v;
-    p += 2;
+    const op = peek(1)!.value;
+    pos += 2;
     const expr = choice();
     if (peek() && !ends()) {
-      warn(line(), `railroad: unexpected "${peek()!.v}"`);
+      warn(line(), `railroad: unexpected "${peek()!.value}"`);
     }
     if (isOp(peek(), ';', '.')) {
-      p++;
+      pos++;
     }
-    const prev = byName.get(name.v);
+    const prev = byName.get(name.value);
     if (op === '=/' && prev) {
       // ABNF incremental alternatives
       const items = prev.expr.k === 'choice' ? prev.expr.items : [prev.expr];
       prev.expr = { k: 'choice', items: [...items, expr] };
       continue;
     }
-    const rule: Rule = { name: name.v, expr, line: name.line };
+    const rule: Rule = { name: name.value, expr, line: name.line };
     if (prev) {
-      warn(name.line, `railroad: rule "${name.v}" is defined twice`);
+      warn(name.line, `railroad: rule "${name.value}" is defined twice`);
     }
-    byName.set(name.v, rule);
+    byName.set(name.value, rule);
     rules.push(rule);
   }
-  for (const r of rules) {
-    r.expr = simplify(r.expr);
+  for (const rule of rules) {
+    rule.expr = simplify(rule.expr);
   }
   return rules;
 }
 
 /** flattens nested sequences and choices and folds empty parts */
-export function simplify(e: Expr): Expr {
-  switch (e.k) {
+function simplify(expr: Expr): Expr {
+  switch (expr.k) {
     case 'seq': {
-      const items = e.items.map(simplify).flatMap((x) => (x.k === 'seq' ? x.items : x.k === 'skip' ? [] : [x]));
+      const items = expr.items
+        .map(simplify)
+        .flatMap((item) => (item.k === 'seq' ? item.items : item.k === 'skip' ? [] : [item]));
       return items.length ? seq(items) : { k: 'skip' };
     }
     case 'choice': {
-      const items = e.items.map(simplify).flatMap((x) => (x.k === 'choice' ? x.items : [x]));
-      if (items.some((x) => x.k === 'skip')) {
-        const rest = items.filter((x) => x.k !== 'skip');
+      const items = expr.items.map(simplify).flatMap((item) => (item.k === 'choice' ? item.items : [item]));
+      if (items.some((item) => item.k === 'skip')) {
+        const rest = items.filter((item) => item.k !== 'skip');
         return rest.length
           ? simplify({ k: 'opt', item: rest.length === 1 ? rest[0] : { k: 'choice', items: rest } })
           : { k: 'skip' };
@@ -422,18 +432,18 @@ export function simplify(e: Expr): Expr {
       return items.length === 1 ? items[0] : { k: 'choice', items };
     }
     case 'opt': {
-      const item = simplify(e.item);
+      const item = simplify(expr.item);
       if (item.k === 'skip' || item.k === 'opt') {
         return item;
       }
       return { k: 'opt', item };
     }
     case 'many':
-      return { ...e, item: simplify(e.item) };
+      return { ...expr, item: simplify(expr.item) };
     case 'group':
-      return { ...e, item: simplify(e.item) };
+      return { ...expr, item: simplify(expr.item) };
     default:
-      return e;
+      return expr;
   }
 }
 
@@ -442,29 +452,29 @@ export function parseGrammar(body: string[], notation: Notation, warn: (i: numbe
   return parseRules(tokenize(body, notation, warn), notation, warn);
 }
 
-const quote = (s: string) => (s.includes('"') ? `'${s}'` : `"${s}"`);
+const quote = (text: string) => (text.includes('"') ? `'${text}'` : `"${text}"`);
 
 /** an expression in this panel's EBNF, for the Mermaid converter */
-export function toEbnf(e: Expr): string {
-  const wrap = (s: string, x: Expr) => (x.k === 'seq' || x.k === 'choice' ? `( ${s} )` : s);
-  switch (e.k) {
+export function toEbnf(expr: Expr): string {
+  const wrap = (text: string, inner: Expr) => (inner.k === 'seq' || inner.k === 'choice' ? `( ${text} )` : text);
+  switch (expr.k) {
     case 'term':
-      return quote(e.text);
+      return quote(expr.text);
     case 'nt':
-      return e.text;
+      return expr.text;
     case 'special':
-      return `? ${e.text} ?`;
+      return `? ${expr.text} ?`;
     case 'skip':
       return '( )';
     case 'seq':
-      return e.items.map((x) => (x.k === 'choice' ? `( ${toEbnf(x)} )` : toEbnf(x))).join(' , ');
+      return expr.items.map((item) => (item.k === 'choice' ? `( ${toEbnf(item)} )` : toEbnf(item))).join(' , ');
     case 'choice':
-      return e.items.map((x) => toEbnf(x)).join(' | ');
+      return expr.items.map((item) => toEbnf(item)).join(' | ');
     case 'opt':
-      return e.item.k === 'many' && !e.item.label ? `{ ${toEbnf(e.item.item)} }` : `[ ${toEbnf(e.item)} ]`;
+      return expr.item.k === 'many' && !expr.item.label ? `{ ${toEbnf(expr.item.item)} }` : `[ ${toEbnf(expr.item)} ]`;
     case 'many':
-      return `${wrap(toEbnf(e.item), e.item)}+`;
+      return `${wrap(toEbnf(expr.item), expr.item)}+`;
     case 'group':
-      return toEbnf(e.item);
+      return toEbnf(expr.item);
   }
 }

@@ -13,6 +13,7 @@ import type { Box, Diagram, LaidGroup, LaidNode, Side } from '../types.ts';
 import type { GroupHeader, GroupLayout, VNode } from '../order.ts';
 import type { Theme } from '../theme.ts';
 import type { Measure } from '../measure.ts';
+import { OPPOSITE } from '../route/sides.ts';
 import { effectiveProps, groupPath, isLane, resolveGroupStyle, type Pad } from '../style.ts';
 import { wrapText } from '../metrics.ts';
 import { groupHeadText } from '../bounds.ts';
@@ -40,48 +41,51 @@ export interface Lanes {
   header: GroupHeader;
 }
 
-const asLanes = (ids: string[], heads: Head[], header: GroupHeader, min: number[]): Lanes => ({
-  groups: new Map(ids.map((id, i) => [id, { fixedOrder: i, spansAllRanks: true, header, minThickness: min[i] }])),
+const asLanes = (ids: string[], heads: Head[], header: GroupHeader, minThickness: number[]): Lanes => ({
+  groups: new Map(
+    ids.map((id, i) => [id, { fixedOrder: i, spansAllRanks: true, header, minThickness: minThickness[i] }]),
+  ),
   heads,
   header,
 });
 
 /** the diagram's lanes, or undefined when it has none */
-export function lanesOf(d: Diagram, horiz: boolean, theme: Theme, measure: Measure): Lanes | undefined {
-  const ids = [...d.groups.values()].filter((g) => isLane(d, g)).map((g) => g.id);
+export function lanesOf(diagram: Diagram, horiz: boolean, theme: Theme, measure: Measure): Lanes | undefined {
+  const ids = [...diagram.groups.values()].filter((group) => isLane(diagram, group)).map((group) => group.id);
   if (!ids.length) {
     return undefined;
   }
-  const heads = ids.map((id) => groupHeadText(d.groups.get(id)!, theme, measure));
-  const widest = Math.max(0, ...heads.flatMap((h) => (h.text ? h.text.split('\n').map(h.width) : [])));
+  const heads = ids.map((id) => groupHeadText(diagram.groups.get(id)!, theme, measure));
+  const widest = Math.max(
+    0,
+    ...heads.flatMap((headText) => (headText.text ? headText.text.split('\n').map(headText.width) : [])),
+  );
   if (horiz) {
     // one column for every header, as wide as the widest label up to a cap
     const head = Math.ceil(Math.max(MIN_COLUMN, Math.min(MAX_COLUMN, widest + 2 * LANE_INSET)));
-    const min = heads.map((h) => {
-      const lines = h.text ? wrapText(h.text, head - 2 * LANE_INSET, h.width).length : 0;
-      return Math.ceil(lines * h.lineHeight + 2 * LANE_INSET);
+    const minThickness = heads.map((headText) => {
+      const lines = headText.text ? wrapText(headText.text, head - 2 * LANE_INSET, headText.width).length : 0;
+      return Math.ceil(lines * headText.lineHeight + 2 * LANE_INSET);
     });
-    return asLanes(ids, heads, { side: 'left', size: head }, min);
+    return asLanes(ids, heads, { side: 'left', size: head }, minThickness);
   }
   // lanes that run down are at least as wide as their label, up to a cap
-  const min = heads.map((h) => {
-    const w = h.text ? Math.max(...h.text.split('\n').map(h.width)) : 0;
-    return Math.ceil(Math.min(MAX_COLUMN + 40, w + 2 * LANE_INSET));
+  const minThickness = heads.map((headText) => {
+    const width = headText.text ? Math.max(...headText.text.split('\n').map(headText.width)) : 0;
+    return Math.ceil(Math.min(MAX_COLUMN + 40, width + 2 * LANE_INSET));
   });
-  const lines = Math.max(1, ...heads.map((h) => (h.text ? h.text.split('\n').length : 1)));
-  return asLanes(ids, heads, { side: 'top', size: headRow(lines, heads[0]?.lineHeight ?? 16) }, min);
+  const lines = Math.max(1, ...heads.map((headText) => (headText.text ? headText.text.split('\n').length : 1)));
+  return asLanes(ids, heads, { side: 'top', size: headRow(lines, heads[0]?.lineHeight ?? 16) }, minThickness);
 }
 
 const headRow = (lines: number, lineHeight: number) => Math.ceil(lines * lineHeight + 2 * LANE_INSET - 4);
-
-const OPPOSITE: Record<Side, Side> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 
 /**
  * Lane boxes from their members, the band each lane kept in the layout
  * (`bands`, in final coordinates), each group's padding and the header strip.
  */
 export function layoutLanes(
-  d: Diagram,
+  diagram: Diagram,
   lanes: Lanes,
   nodes: Map<string, LaidNode>,
   inner: LaidGroup[],
@@ -92,17 +96,17 @@ export function layoutLanes(
   const { side } = lanes.header;
   const across = side === 'left';
   // order axis: y for lanes that run across, x for lanes that run down
-  const o0 = (b: Box) => (across ? b.y : b.x);
-  const o1 = (b: Box) => (across ? b.y + b.h : b.x + b.w);
-  const r0 = (b: Box) => (across ? b.x : b.y);
-  const r1 = (b: Box) => (across ? b.x + b.w : b.y + b.h);
+  const orderLow = (box: Box) => (across ? box.y : box.x);
+  const orderHigh = (box: Box) => (across ? box.y + box.h : box.x + box.w);
+  const rankLow = (box: Box) => (across ? box.x : box.y);
+  const rankHigh = (box: Box) => (across ? box.x + box.w : box.y + box.h);
   const lowSide: Side = across ? 'top' : 'left';
   const members = new Map<string, Box[]>([...lanes.groups.keys()].map((id) => [id, []]));
-  for (const n of nodes.values()) {
-    members.get(groupPath(d, n.decl.group)[0])?.push(n);
+  for (const node of nodes.values()) {
+    members.get(groupPath(diagram, node.decl.group)[0])?.push(node);
   }
-  for (const g of inner) {
-    members.get(groupPath(d, g.id)[0])?.push(g);
+  for (const group of inner) {
+    members.get(groupPath(diagram, group.id)[0])?.push(group);
   }
   // the rank axis: one extent for every lane, the header strip in front
   let start = Infinity;
@@ -113,9 +117,9 @@ export function layoutLanes(
     const pad = pads.get(id)!;
     padStart = Math.max(padStart, pad[side]);
     padEnd = Math.max(padEnd, pad[OPPOSITE[side]]);
-    for (const b of members.get(id)!) {
-      start = Math.min(start, r0(b));
-      end = Math.max(end, r1(b));
+    for (const box of members.get(id)!) {
+      start = Math.min(start, rankLow(box));
+      end = Math.max(end, rankHigh(box));
     }
   }
   if (!Number.isFinite(start)) {
@@ -129,8 +133,8 @@ export function layoutLanes(
   const spans = [...lanes.groups].map(([id, { minThickness }], i) => {
     const pad = pads.get(id)!;
     const own = members.get(id)!;
-    let lo = Math.min(...own.map(o0)) - pad[lowSide];
-    let hi = Math.max(...own.map(o1)) + pad[OPPOSITE[lowSide]];
+    let lo = Math.min(...own.map(orderLow)) - pad[lowSide];
+    let hi = Math.max(...own.map(orderHigh)) + pad[OPPOSITE[lowSide]];
     const band = bands.get(id);
     // an empty lane's own extent is (Infinity, -Infinity), so min and max take the band as it is
     if (band && Number.isFinite(band[0])) {
@@ -142,67 +146,76 @@ export function layoutLanes(
     return { id, head: lanes.heads[i], min: minThickness, lo, hi };
   });
   // a lane with no place yet (an empty one while nodes are pinned) follows the one before
-  spans.forEach((s, i) => {
-    if (!Number.isFinite(s.lo) || !Number.isFinite(s.hi)) {
-      s.lo = i ? spans[i - 1].hi : 0;
-      s.hi = s.lo + EMPTY_LANE;
+  spans.forEach((span, i) => {
+    if (!Number.isFinite(span.lo) || !Number.isFinite(span.hi)) {
+      span.lo = i ? spans[i - 1].hi : 0;
+      span.hi = span.lo + EMPTY_LANE;
     }
-    if (s.hi - s.lo < s.min) {
-      const grow = (s.min - (s.hi - s.lo)) / 2;
-      s.lo -= grow;
-      s.hi += grow;
+    if (span.hi - span.lo < span.min) {
+      const grow = (span.min - (span.hi - span.lo)) / 2;
+      span.lo -= grow;
+      span.hi += grow;
     }
   });
   // neighbours share one border, half way between them
   for (let i = 1; i < spans.length; i++) {
-    const m = Math.round((spans[i - 1].hi + spans[i].lo) / 2);
-    spans[i - 1].hi = m;
+    const middle = Math.round((spans[i - 1].hi + spans[i].lo) / 2);
+    spans[i - 1].hi = middle;
   }
   // past a squeeze, keep every lane at least a sliver thick
   for (let i = 1; i < spans.length; i++) {
     spans[i].lo = spans[i - 1].hi;
     spans[i].hi = Math.max(spans[i].hi, spans[i].lo + 12);
   }
-  for (const s of spans) {
-    s.lo = Math.round(s.lo);
-    s.hi = Math.round(s.hi);
+  for (const span of spans) {
+    span.lo = Math.round(span.lo);
+    span.hi = Math.round(span.hi);
     if (!across) {
-      const h = s.head;
-      lineHeight = h.lineHeight;
-      wraps.set(s.id, h.text ? wrapText(h.text, s.hi - s.lo - 2 * LANE_INSET, h.width) : []);
+      const headText = span.head;
+      lineHeight = headText.lineHeight;
+      wraps.set(
+        span.id,
+        headText.text ? wrapText(headText.text, span.hi - span.lo - 2 * LANE_INSET, headText.width) : [],
+      );
     }
   }
   let head = lanes.header.size;
   if (!across) {
-    head = headRow(Math.max(1, ...[...wraps.values()].map((l) => l.length)), lineHeight);
+    head = headRow(Math.max(1, ...[...wraps.values()].map((wrapped) => wrapped.length)), lineHeight);
   }
-  const rs = Math.round(start - padStart - head);
-  const re = Math.round(end + padEnd);
-  return spans.map((s, index) => {
-    const g = d.groups.get(s.id)!;
+  const rankStart = Math.round(start - padStart - head);
+  const rankEnd = Math.round(end + padEnd);
+  return spans.map((span, index) => {
+    const group = diagram.groups.get(span.id)!;
     const box = across
-      ? { x: rs, y: s.lo, w: re - rs, h: s.hi - s.lo }
-      : { x: s.lo, y: rs, w: s.hi - s.lo, h: re - rs };
-    const h = s.head;
-    const lines = across ? (h.text ? wrapText(h.text, head - 2 * LANE_INSET, h.width) : []) : (wraps.get(s.id) ?? []);
+      ? { x: rankStart, y: span.lo, w: rankEnd - rankStart, h: span.hi - span.lo }
+      : { x: span.lo, y: rankStart, w: span.hi - span.lo, h: rankEnd - rankStart };
+    const headText = span.head;
+    const lines = across
+      ? headText.text
+        ? wrapText(headText.text, head - 2 * LANE_INSET, headText.width)
+        : []
+      : (wraps.get(span.id) ?? []);
     return {
-      id: s.id,
-      decl: g,
+      id: span.id,
+      decl: group,
       depth: 1,
       ...box,
       lines,
       header: head,
-      lineHeight: h.lineHeight,
+      lineHeight: headText.lineHeight,
       lane: { index, count: spans.length, side },
-      style: resolveGroupStyle({ ...g, props: effectiveProps(d, g) }, theme),
+      style: resolveGroupStyle({ ...group, props: effectiveProps(diagram, group) }, theme),
     };
   });
 }
 
 /** the header strip of a laid lane, for routing (labels keep off it) and hit tests */
-export function laneHead(g: LaidGroup): Box {
-  const h = g.header ?? 0;
-  return g.lane?.side === 'left' ? { x: g.x, y: g.y, w: h, h: g.h } : { x: g.x, y: g.y, w: g.w, h };
+export function laneHead(group: LaidGroup): Box {
+  const headerSize = group.header ?? 0;
+  return group.lane?.side === 'left'
+    ? { x: group.x, y: group.y, w: headerSize, h: group.h }
+    : { x: group.x, y: group.y, w: group.w, h: headerSize };
 }
 
 /**
@@ -213,33 +226,33 @@ export function laneHead(g: LaidGroup): Box {
 export function settleLaneDummies(
   layers: VNode[][],
   bands: Map<string, [number, number]>,
-  sep: (a: VNode, b: VNode) => number,
-  inset: { low: (g: string) => number; high: (g: string) => number },
-  neighbours: (v: VNode) => [VNode, number][],
+  sep: (before: VNode, after: VNode) => number,
+  inset: { low: (group: string) => number; high: (group: string) => number },
+  neighbours: (vnode: VNode) => [VNode, number][],
 ): void {
   for (let iter = 0; iter < 4; iter++) {
     for (const layer of layers) {
-      layer.forEach((v, i) => {
-        const band = bands.get(v.path[0]);
-        if (v.real || v.path.length !== 1 || !band) {
+      layer.forEach((vnode, i) => {
+        const band = bands.get(vnode.path[0]);
+        if (vnode.real || vnode.path.length !== 1 || !band) {
           return;
         }
-        const nb = neighbours(v);
-        if (!nb.length) {
+        const pulls = neighbours(vnode);
+        if (!pulls.length) {
           return;
         }
-        let s = 0;
-        let w = 0;
-        for (const [u, k] of nb) {
-          s += u.pos * k;
-          w += k;
+        let weightedSum = 0;
+        let weightSum = 0;
+        for (const [neighbour, weight] of pulls) {
+          weightedSum += neighbour.pos * weight;
+          weightSum += weight;
         }
-        let lo = i > 0 ? layer[i - 1].pos + sep(layer[i - 1], v) : -Infinity;
-        let hi = i + 1 < layer.length ? layer[i + 1].pos - sep(v, layer[i + 1]) : Infinity;
-        lo = Math.max(lo, band[0] + v.oExt / 2 + inset.low(v.path[0]));
-        hi = Math.min(hi, band[1] - v.oExt / 2 - inset.high(v.path[0]));
+        let lo = i > 0 ? layer[i - 1].pos + sep(layer[i - 1], vnode) : -Infinity;
+        let hi = i + 1 < layer.length ? layer[i + 1].pos - sep(vnode, layer[i + 1]) : Infinity;
+        lo = Math.max(lo, band[0] + vnode.oExt / 2 + inset.low(vnode.path[0]));
+        hi = Math.min(hi, band[1] - vnode.oExt / 2 - inset.high(vnode.path[0]));
         if (lo <= hi) {
-          v.pos = Math.max(lo, Math.min(hi, s / w));
+          vnode.pos = Math.max(lo, Math.min(hi, weightedSum / weightSum));
         }
       });
     }

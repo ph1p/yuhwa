@@ -73,9 +73,9 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
 
   const min = opts.min ?? 1;
   const max = Math.max(opts.max ?? 8, min);
-  let s = 1;
-  let x = 0;
-  let y = 0;
+  let scale = 1;
+  let panX = 0;
+  let panY = 0;
 
   const addedTabIndex = !host.hasAttribute('tabindex');
   const oldHeight = host.style.height;
@@ -96,16 +96,16 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
   const icon = (d: string) =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const button = (label: string, html: string, onClick: () => void) => {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    b.title = label;
-    b.setAttribute('aria-label', label);
-    b.innerHTML = html;
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
+    const control = doc.createElement('button');
+    control.type = 'button';
+    control.title = label;
+    control.setAttribute('aria-label', label);
+    control.innerHTML = html;
+    control.addEventListener('click', (event) => {
+      event.stopPropagation();
       onClick();
     });
-    return b;
+    return control;
   };
   const bar = doc.createElement('div');
   bar.className = 'yuhwa-zoom-bar';
@@ -137,41 +137,41 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
     hintTimer = win.setTimeout(() => hint.removeAttribute('data-show'), 1400);
   };
 
-  // the stage fills the host, so at zoom s it may move by (1 - s) * size and no further
+  // the stage fills the host, so at zoom `scale` it may move by (1 - scale) * size and no further
   const apply = (animate = false) => {
-    const w = host.clientWidth;
-    const h = host.clientHeight;
-    const ex = w - w * s;
-    const ey = h - h * s;
-    x = Math.min(Math.max(x, Math.min(0, ex)), Math.max(0, ex));
-    y = Math.min(Math.max(y, Math.min(0, ey)), Math.max(0, ey));
+    const width = host.clientWidth;
+    const height = host.clientHeight;
+    const slackX = width - width * scale;
+    const slackY = height - height * scale;
+    panX = Math.min(Math.max(panX, Math.min(0, slackX)), Math.max(0, slackX));
+    panY = Math.min(Math.max(panY, Math.min(0, slackY)), Math.max(0, slackY));
     stage.classList.toggle('yuhwa-zoom-anim', animate);
-    stage.style.transform = s === 1 && !x && !y ? '' : `translate(${x}px, ${y}px) scale(${s})`;
-    host.toggleAttribute('data-zoomed', s > 1.001);
+    stage.style.transform = scale === 1 && !panX && !panY ? '' : `translate(${panX}px, ${panY}px) scale(${scale})`;
+    host.toggleAttribute('data-zoomed', scale > 1.001);
     // only on change: a new text node on every frame wakes page-wide MutationObservers
-    const label = `${Math.round(s * 100)}%`;
+    const label = `${Math.round(scale * 100)}%`;
     if (pct.textContent !== label) {
       pct.textContent = label;
     }
-    minus.disabled = s <= min + 1e-3;
-    plus.disabled = s >= max - 1e-3;
+    minus.disabled = scale <= min + 1e-3;
+    plus.disabled = scale >= max - 1e-3;
   };
   const zoom = (factor: number, at?: { x: number; y: number }, animate = false) => {
     const p = at ?? { x: host.clientWidth / 2, y: host.clientHeight / 2 };
-    const next = Math.min(max, Math.max(min, s * factor));
-    x = p.x - ((p.x - x) * next) / s;
-    y = p.y - ((p.y - y) * next) / s;
-    s = next;
+    const next = Math.min(max, Math.max(min, scale * factor));
+    panX = p.x - ((p.x - panX) * next) / scale;
+    panY = p.y - ((p.y - panY) * next) / scale;
+    scale = next;
     apply(animate);
   };
   const reset = (animate = true) => {
-    s = 1;
-    x = y = 0;
+    scale = 1;
+    panX = panY = 0;
     apply(animate);
   };
   const local = (e: { clientX: number; clientY: number }) => {
-    const r = host.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const rect = host.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
   const onWheel = (e: WheelEvent) => {
@@ -182,14 +182,14 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       e.preventDefault();
       // trackpad pinches arrive as small ctrl+wheel steps, mouse wheels as big ones
       zoom(Math.exp(-dy * (Math.abs(dy) < 50 ? 0.01 : 0.002)), local(e));
-    } else if (s > 1.001) {
-      const ox = x;
-      const oy = y;
-      x -= dx;
-      y -= dy;
+    } else if (scale > 1.001) {
+      const previousX = panX;
+      const previousY = panY;
+      panX -= dx;
+      panY -= dy;
       apply();
       // at the edge the page scrolls on
-      if (x !== ox || y !== oy) {
+      if (panX !== previousX || panY !== previousY) {
         e.preventDefault();
       }
     } else if (Math.abs(dy) > Math.abs(dx)) {
@@ -218,7 +218,7 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       for (const id of points.keys()) {
         host.setPointerCapture?.(id);
       }
-    } else if (points.size === 1 && s > 1.001) {
+    } else if (points.size === 1 && scale > 1.001) {
       host.setPointerCapture?.(e.pointerId);
       host.setAttribute('data-dragging', '');
     }
@@ -232,14 +232,14 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
     points.set(e.pointerId, p);
     if (points.size >= 2 && pinch) {
       const now = pinchState();
-      x += now.x - pinch.x;
-      y += now.y - pinch.y;
+      panX += now.x - pinch.x;
+      panY += now.y - pinch.y;
       zoom(now.d / pinch.d, now);
       moved += Math.abs(now.d - pinch.d) + Math.abs(now.x - pinch.x) + Math.abs(now.y - pinch.y);
       pinch = now;
     } else if (host.hasAttribute('data-dragging')) {
-      x += p.x - last.x;
-      y += p.y - last.y;
+      panX += p.x - last.x;
+      panY += p.y - last.y;
       moved += Math.abs(p.x - last.x) + Math.abs(p.y - last.y);
       apply();
     }
@@ -263,7 +263,7 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       return;
     }
     e.preventDefault();
-    if (s >= max - 1e-3) {
+    if (scale >= max - 1e-3) {
       reset();
     } else {
       zoom(2, local(e), true);
@@ -286,13 +286,13 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
       zoom(1 / 1.5, undefined, true);
     } else if (e.key === '0') {
       reset();
-    } else if (moves[e.key] && s > 1.001) {
-      const ox = x;
-      const oy = y;
-      x += moves[e.key][0];
-      y += moves[e.key][1];
+    } else if (moves[e.key] && scale > 1.001) {
+      const previousX = panX;
+      const previousY = panY;
+      panX += moves[e.key][0];
+      panY += moves[e.key][1];
       apply(true);
-      if (x === ox && y === oy) {
+      if (panX === previousX && panY === previousY) {
         return;
       }
     } else {
@@ -320,7 +320,7 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
 
   const api: Zoomer = {
     get scale() {
-      return s;
+      return scale;
     },
     zoom: (factor, at) => zoom(factor, at, true),
     reset: () => reset(),
@@ -353,10 +353,10 @@ export function zoomable(host: HTMLElement, opts: ZoomOptions = {}): Zoomer {
  * The `height` of a `zoom` flag or attribute: empty means the diagram's own
  * height, a bare number means pixels, anything else is a CSS length.
  */
-export function zoomHeight(value: string | null | undefined): string | undefined {
-  const v = value?.trim();
-  if (!v || v === 'true') {
+export function zoomHeight(value: string | number | boolean | null | undefined): string | undefined {
+  const height = typeof value === 'boolean' ? undefined : String(value ?? '').trim();
+  if (!height || height === 'true') {
     return undefined;
   }
-  return /^\d+(\.\d+)?$/.test(v) ? `${v}px` : v;
+  return /^\d+(\.\d+)?$/.test(height) ? `${height}px` : height;
 }

@@ -1,26 +1,27 @@
 /**
- * Wardley maps as a panel, in the OWM / Mermaid wardley-beta syntax:
+ * Wardley maps as a panel, after the OWM / Mermaid wardley-beta model:
  *
  *   wardley tea "Tea shop" {
- *     anchor Business [0.95, 0.63]
- *     component Cup of Tea [0.79, 0.61]
- *     component Kettle [0.43, 0.35] (build)
- *     component Power [0.1, 0.7] [amber]
+ *     anchor Business at 0.95 0.63
+ *     component Cup of Tea at 0.79 0.61
+ *     component Kettle at 0.43 0.35 [build]
+ *     component Power at 0.1 0.7 [amber]
  *     Business -> Cup of Tea
  *     Cup of Tea -> Kettle
  *     Kettle -> Power
- *     evolve Kettle 0.62
- *     note Standardising power allows Kettles to evolve faster [0.3, 0.49]
+ *     evolve Kettle to 0.62
+ *     note Standardising power allows Kettles to evolve faster at 0.3 0.49
  *   }
  *
- * Coordinates are `[visibility, evolution]` from 0 to 1: visibility runs from
+ * Places are `at visibility evolution` from 0 to 1: visibility runs from
  * the bottom (invisible) to the top (visible to the user), evolution from
  * genesis on the left to commodity on the right. `evolution A -> B -> C -> D`
  * renames the stages (`Custom@0.4` sets where one ends). Links: `A -> B` is
- * a value-chain dependency, `A -.-> B` dashed, `A +> B` / `A +< B` /
- * `A +<> B` / `A +'label'> B` flows; `; label` after a link labels it. A
- * `pipeline Name` line followed by indented `component X [evolution]` lines
- * draws the components in a box under Name.
+ * a value-chain dependency, `[dashed]` after it dashes it, `A +> B` / `A +< B` /
+ * `A +<> B` / `A +'label'> B` are flows; `: label` after a link labels it. A
+ * `pipeline Name` line followed by indented `component X at evolution` lines
+ * draws the components in a box under Name; `pipeline Name 0.3..0.7` draws
+ * just the box.
  *
  * Draggable parts (`layout { tea:kettle 12 -8 }`): a component, by its name in
  * lower case with `-` for spaces when that is unique, else `c<n>`, moves by
@@ -28,25 +29,84 @@
  * ghost an evolve points at), `note<n>` and `force<n>`
  * (accelerators and deaccelerators, counted together). `size DX DY` makes the map larger.
  *
- * Header props: `grid: none` drops the stage lines, `x-label` / `y-label`
+ * Header props: `grid: hide` drops the stage lines, `x-label` / `y-label`
  * rename the axis titles (`none` hides one), `components: filled` fills the
  * dots.
  */
-import type { PanelHandle, PanelKind, YuhwaPlugin } from '../plugin.ts';
-import { editWardley, extraHandles, moveNode, wardleyParts } from './wardley/edit.ts';
+import type { PanelHandle, PanelEditing, PanelKind, YuhwaPlugin } from '../plugin.ts';
+import { editWardley } from './wardley/edit.ts';
+import { extraHandles, moveNode } from './wardley/handles.ts';
+import { wardleyParts } from './wardley/parts.ts';
 import { parseWardley, type Wardley } from './wardley/parse.ts';
 import { geometry, renderWardley } from './wardley/render.ts';
 
+const EXAMPLE = `wardley tea "Tea shop" {
+  anchor Business at 0.95 0.63
+  component Cup of Tea at 0.79 0.61
+  component Kettle at 0.43 0.35 [build]
+  component Power at 0.1 0.7 [#f59e0b]
+  Business -> Cup of Tea
+  Cup of Tea -> Kettle
+  Kettle -> Power
+  evolve Kettle to 0.62
+  note Standardising power allows kettles to evolve faster at 0.3 0.49
+}`;
+
+function stageAt(data: Wardley, evolution: number) {
+  return (data.stages.find((stage) => evolution <= stage.end) ?? data.stages[data.stages.length - 1])?.label ?? '';
+}
+
+function wardleyText(data: Wardley, opts: { ascii: boolean }): string[] {
+  const arrow = opts.ascii ? '->' : '→';
+  const flows = { none: arrow, to: '+>', from: '+<', both: '+<>' };
+  const place = (visibility: number, evolution: number) => `${visibility} ${evolution}`;
+  const lines: string[] = [];
+  const nameWidth = Math.max(0, ...data.nodes.map((node) => node.name.length));
+  for (const node of data.nodes) {
+    const tags = [...node.decorators, ...(node.tone ? [node.tone] : [])];
+    const pipeline = node.pipeline ? ` in pipeline ${node.pipeline}` : '';
+    const suffix = `${tags.length ? ` [${tags.join(', ')}]` : ''}${pipeline}`;
+    lines.push(
+      `${node.kind.padEnd(9)} ${node.name.padEnd(nameWidth)}  vis ${String(node.vis).padEnd(4)}  evo ${String(node.evo).padEnd(4)}  ${stageAt(data, node.evo)}${suffix}`,
+    );
+  }
+  for (const pipeline of data.pipelines) {
+    const span = pipeline.span ? ` ${pipeline.span[0]}..${pipeline.span[1]}` : '';
+    lines.push(`pipeline ${pipeline.parent}${span}`);
+  }
+  for (const link of data.links) {
+    const label = link.label ? `: ${link.label}` : '';
+    lines.push(
+      `${link.from} ${link.arrow === 'none' ? arrow : flows[link.arrow]} ${link.to}${link.dashed ? ' [dashed]' : ''}${label}`,
+    );
+  }
+  for (const evolve of data.evolves) {
+    lines.push(`evolve ${evolve.name} ${arrow} evo ${evolve.evo}`);
+  }
+  for (const note of data.notes) {
+    lines.push(`note (${place(note.vis, note.evo)}): ${note.text}`);
+  }
+  for (const force of data.forces) {
+    lines.push(`${force.kind} (${place(force.vis, force.evo)}): ${force.text}`);
+  }
+  for (const annotation of data.annotations) {
+    lines.push(`annotation ${annotation.n}: ${annotation.text}`);
+  }
+  return lines;
+}
+
 export const wardleyKind: PanelKind<Wardley> = {
   name: 'wardley',
+  title: 'Wardley map',
+  description: 'Components placed by visibility and evolution, with their links.',
   guide:
-    "A Wardley map in the OWM / Mermaid wardley-beta syntax. Coordinates are `[visibility, evolution]` from 0 to 1 (top is visible, right is commodity). `anchor Name [v, e]` is a user need, `component Name [v, e]` a component, followed by decorators `(build)`, `(buy)`, `(outsource)`, `(market)` or `(inertia)`, `label [dx, dy]` and a `[color]`. `A -> B` links the value chain, `A -.-> B` dashed, `A +> B`, `A +< B`, `A +<> B` and `A +'label'> B` are flows, `; text` labels a link. `evolve Name 0.8` draws where a component is heading, `note text [v, e]` a note, `accelerator text [v, e]` / `deaccelerator text [v, e]` a force, `annotation 1,[v, e] text` numbered markers (listed under the map, or at `annotations [v, e]`). `pipeline Name` followed by indented `component X [e]` lines puts components in a box under Name. `evolution Genesis -> Custom -> Product -> Commodity` renames the stages; `Custom@0.4` sets where one ends.",
+    "A Wardley map. Places are `at visibility evolution`, both from 0 to 1 (top is visible, right is commodity). `anchor Name at v e` is a user need, `component Name at v e` a component; a trailing `[ ]` takes the decorators `build`, `buy`, `outsource`, `market` and `inertia`, a color and `label: dx dy` (e.g. `component Kettle at 0.43 0.35 [build, #f59e0b]`). `A -> B` links the value chain, `A -> B [dashed]` dashed, `A +> B`, `A +< B`, `A +<> B` and `A +'label'> B` are flows, `: text` labels a link. `evolve Name to 0.8` draws where a component is heading, `note text at v e` a note, `accelerator text at v e` / `deaccelerator text at v e` a force, `annotation 1 at v e: text` numbered markers (several places separated by commas; listed under the map, or at `annotations at v e`). `pipeline Name` followed by indented `component X at e` lines puts components in a box under Name; `pipeline Name 0.3..0.7` draws only the box. `evolution Genesis -> Custom -> Product -> Commodity` renames the stages; `Custom@0.4` sets where one ends.",
   layoutParts:
     'a component or anchor by its name (lower case, `-` for spaces), else `c<n>`, moves by `DX DY`, as do `evolve-<id>`, `note<n>` and `force<n>` (accelerators and deaccelerators, counted together); `size DX DY` grows the map',
   syntax:
-    'wardley id "Title" { anchor User [0.95, 0.6]; component Kettle [0.4, 0.35]; User -> Kettle; evolve Kettle 0.6 }',
+    'wardley id "Title" { anchor User at 0.95 0.6; component Kettle at 0.4 0.35; User -> Kettle; evolve Kettle to 0.6 }',
   options: {
-    grid: ['show', 'none'],
+    grid: ['show', 'hide'],
     components: ['ring', 'filled'],
     'x-label': 'text',
     'y-label': 'text',
@@ -57,38 +117,46 @@ export const wardleyKind: PanelKind<Wardley> = {
     'x-label': 'the evolution axis title (default Evolution; none hides it)',
     'y-label': 'the value chain axis title (default Value chain; none hides it)',
   },
+  example: EXAMPLE,
+  text: wardleyText,
   parse: (body, props, warn) => parseWardley(body, warn, props),
-  measure(w, ctx) {
-    const g = geometry(w, ctx);
-    return { w: g.w, h: g.h };
+  measure(data, ctx) {
+    const layout = geometry(data, ctx);
+    return { w: layout.w, h: layout.h };
   },
   render: renderWardley,
+};
+
+/** The editor's half of {@link wardleyKind}: drag handles and part edits. */
+export const wardleyEditing: PanelEditing<Wardley> = {
   parts: wardleyParts,
   editPart: editWardley,
   adds: 'component',
-  handles(w, box, ctx) {
-    const g = geometry(w, ctx);
-    const ox = box.x + g.left;
-    const oy = box.y + g.top;
+  handles(data, box, ctx) {
+    const layout = geometry(data, ctx);
+    const ox = box.x + layout.left;
+    const oy = box.y + layout.top;
     return [
-      ...w.nodes.map((n): PanelHandle => {
-        const p = g.pos.get(n.name)!;
+      ...data.nodes.map((node): PanelHandle => {
+        const place = layout.pos.get(node.name)!;
         return {
-          part: n.id,
-          x: ox + p.x,
-          y: oy + p.y,
-          axis: n.pipeline ? 'x' : 'xy',
-          title: `move ${n.name}`,
-          editPosition: (body, offset) => moveNode(body, n, n.vis - offset.y / g.H, n.evo + offset.x / g.W),
+          part: node.id,
+          x: ox + place.x,
+          y: oy + place.y,
+          axis: node.pipeline ? 'x' : 'xy',
+          title: `move ${node.name}`,
+          editPosition: (body, offset) =>
+            moveNode(body, node, node.vis - offset.y / layout.H, node.evo + offset.x / layout.W),
         };
       }),
-      ...extraHandles(w, g, ox, oy),
-      { part: 'size', x: ox + g.W, y: oy + g.H, title: 'resize' },
+      ...extraHandles(data, layout, ox, oy),
+      { part: 'size', x: ox + layout.W, y: oy + layout.H, title: 'resize' },
     ];
   },
 };
 
 export const wardley: YuhwaPlugin = {
   name: 'wardley',
+  description: 'Adds the Wardley map panel.',
   panels: [wardleyKind],
 };

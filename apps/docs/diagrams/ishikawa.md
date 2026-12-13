@@ -1,8 +1,8 @@
 # Ishikawa
 
 An Ishikawa (fishbone) diagram sorts the possible causes of a problem. The
-effect is the fish's head; each category is a bone that slants into the spine,
-and its causes sit along the bone.
+effect is the head; each category is a bone slanting into the spine, with its
+causes along it.
 
 ```yuhwa
 ishikawa why "Blurry photo" {
@@ -26,44 +26,42 @@ ishikawa why "Blurry photo" {
 ```
 
 Indentation is the tree, as in a [mind map](./mindmap.md). The first line is
-the effect. Lines one level in are categories: the first goes above the spine,
-the next below, and so on, from the tail to the head. Deeper lines are causes
-along the bone, and causes of a cause hang under it. A line no deeper than the
-effect is one more category. `- ` and `* ` bullets are optional, so a Markdown
-outline pastes as is.
+the effect. Lines one level in are categories, placed alternately above and
+below the spine from tail to head. Deeper lines are causes along the bone;
+causes of a cause hang under it. A line no deeper than the effect is one more
+category. `- ` and `* ` bullets are optional, so a Markdown outline pastes as
+is. Quote a line that should keep a leading `- ` or a `//`.
 
-A trailing colour tints a category or a cause and everything under it:
-`Equipment [amber]`. Categories without one take the next palette colour.
-Quote a line that should keep a leading `- ` or a `//`.
+A trailing color tints a category or cause and everything under it:
+`Equipment [amber]`. Categories without one take the next series color.
 
 | header prop        | result                                                    |
 | ------------------ | --------------------------------------------------------- |
 | `direction: right` | head on the right, tail on the left (default)             |
 | `direction: left`  | head on the left                                          |
-| `colors: mono`     | no automatic category colours                             |
+| `colors: mono`     | no automatic category colors                              |
 | `font-size: 16`    | text size ([panel style](../guide/panels.md#panel-style)) |
 
 ## Editing
 
-Each category has a drag handle on its label that adds room before its bone
-along the spine, pushing the bones after it toward the head:
-`layout { why:equipment 40 }`. A part is named by the slug of its text when
-that is unique, else `n<k>` in reading order; the effect is `effect`.
+A category's drag handle adds room before its bone along the spine, pushing
+later bones toward the head: `layout { why equipment by 40 }`. A part is named
+by the slug of its text when unique, else `n<k>` in reading order; the effect
+is `effect`.
 
-The visual editor lists the effect, the categories and their causes in the
-sidebar with their text and colour. Up and down swap a category or cause with
-its neighbour and remove drops it, each with everything under it; `+ cause`
-and `+ sub-cause` add a last child. `+ category` under the list adds a
-category.
+The visual editor lists the effect, categories and causes in the sidebar with
+their text and color. Up and down swap a category or cause with its neighbour;
+remove drops it. Both take everything under it along. `+ cause` and
+`+ sub-cause` add a last child; `+ category` adds a category.
 
 ## Examples
 
 ### The six Ms
 
-The classic manufacturing categories, with the head on the left.
-
 ```yuhwa
-ishikawa defects "Paint defects" [direction: left] {
+ishikawa defects "Paint defects" {
+  direction: left
+
   Paint defects
     Machine
       Nozzle clogs
@@ -71,7 +69,7 @@ ishikawa defects "Paint defects" [direction: left] {
     Method
       Too few coats
     Material
-      Thinner batch varies [red]
+      Thinner batch varies [#f43f5e]
     Man
       New shift untrained
     Measurement
@@ -84,14 +82,14 @@ ishikawa defects "Paint defects" [direction: left] {
 
 ### A quiet outline
 
-`colors: mono` drops the palette; a colour on one cause still shows.
-
 ```yuhwa
-ishikawa churn "Churn" [colors: mono] {
+ishikawa churn "Churn" {
+  colors: mono
+
   - Customers leave
     - Product
       - slow search
-      - missing exports [red]
+      - missing exports [#f43f5e]
     - Price
       - no monthly plan
     - Support
@@ -102,8 +100,8 @@ ishikawa churn "Churn" [colors: mono] {
 ## From Mermaid
 
 `yuhwa convert` reads Mermaid's `ishikawa-beta` (and `ishikawa`): the event
-line becomes the effect and the indented causes keep their tree. A front
-matter title becomes the panel title.
+line becomes the effect, the causes keep their tree and a front matter title
+becomes the panel title.
 
 ```text
 ishikawa-beta

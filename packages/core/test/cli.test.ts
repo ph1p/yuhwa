@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { saveEditorFiles } from '../src/cli/save.ts';
@@ -78,19 +78,19 @@ test('cli: render, check and url take the source itself: -e, --source or a sourc
   assert.equal(run(['url', 'a -> b']).stdout, run(['url', '-'], 'a -> b').stdout);
   assert.match(run(['convert', 'graph TD\nA-->B']).stdout, /A -> B/);
   // a word that is no file stays a missing file, not a diagram
-  assert.match(run(['render', 'nofile.yu']).stderr, /ENOENT/);
+  assert.match(run(['render', 'nofile.yu']).stderr, /nofile.yu: no such file/);
 });
 
 test('cli: check exits 1 on errors, 0 on warnings', () => {
   assert.equal(spawn(['check', '-'], 'a -> b\n').status, 0);
-  assert.equal(spawn(['check', '-'], 'a [tone: bleu]\n').status, 0);
+  assert.equal(spawn(['check', '-'], 'a [color: bleu]\n').status, 0);
   assert.equal(spawn(['check', '-'], 'Web Server -> db\n').status, 1);
 });
 
 test('cli: check takes several files; --json prints an array', () => {
   withDir((dir) => {
     writeFileSync(join(dir, 'a.yu'), 'a -> b\n');
-    writeFileSync(join(dir, 'b.yu'), 'a [tone: bleu]\n');
+    writeFileSync(join(dir, 'b.yu'), 'a [color: bleu]\n');
     const r = run(['check', join(dir, 'a.yu'), join(dir, 'b.yu'), '--json']);
     const reports = JSON.parse(r.stdout);
     assert.equal(reports.length, 2);
@@ -101,7 +101,7 @@ test('cli: check takes several files; --json prints an array', () => {
 
 test('cli: check --strict fails on warnings; --json counts panels', () => {
   assert.equal(run(['check', '-', '--strict'], 'a -> b\n').status, 0);
-  const warned = run(['check', '-', '--strict', '--json'], 'a [tone: bleu]\n');
+  const warned = run(['check', '-', '--strict', '--json'], 'a [color: bleu]\n');
   assert.equal(warned.status, 1);
   assert.equal(JSON.parse(warned.stdout).ok, false);
   const seq = JSON.parse(run(['check', '-', '--json'], 'sequence s {\n  a -> b: hi\n}\n').stdout);
@@ -126,14 +126,44 @@ test('editor saves render Markdown with the updated imports even when only the i
     const file = join(dir, 'guide.md');
     const mainName = 'guide.md #0';
     const source = 'import "./shared.yu"\na -> db';
-    writeFileSync(file, ['~~~yuhwa example', source, '~~~'].join('\n'));
     writeFileSync(join(dir, 'shared.yu'), 'export db "Before"');
+    // a page `yuhwa md` rendered: the fence keeps its image after it
+    writeFileSync(file, ['~~~yuhwa example', source, '~~~'].join('\n'));
+    assert.equal(run(['md', file, '--keep-fences', '--no-dark']).status, 0);
     for (const label of ['First edit', 'Second edit']) {
       saveEditorFiles(file, mainName, 0, new Set(['shared.yu']), {
         files: { [mainName]: source, 'shared.yu': `export db "${label}"` },
       });
       assert.ok(readFileSync(join(dir, 'diagrams/example.svg'), 'utf8').includes(label));
     }
+    const page = readFileSync(file, 'utf8');
+    assert.match(page, /^~~~yuhwa example$/m);
+    assert.doesNotMatch(page, /<picture>|\.dark\.svg/);
+  });
+});
+
+test('editor saves to a plain Markdown page change only the block, which stays a fence', () => {
+  withDir((dir) => {
+    const file = join(dir, 'README.md');
+    const page = ['# Readme', '', '```yuhwa', 'a -> b  // a comment', '```', '', '```yuhwa', 'c -> d', '```', ''].join(
+      '\n',
+    );
+    writeFileSync(file, page);
+    saveEditorFiles(file, 'README.md #0', 0, new Set(), { source: 'a "A!" -> b  // a comment' });
+    assert.equal(readFileSync(file, 'utf8'), page.replace('a -> b', 'a "A!" -> b'));
+    assert.equal(existsSync(join(dir, 'diagrams')), false);
+  });
+});
+
+test('editor saves re-render an unnamed block under the page name yuhwa md gave it', () => {
+  withDir((dir) => {
+    const file = join(dir, 'Guide.md');
+    writeFileSync(file, ['```yuhwa', 'a -> b', '```', ''].join('\n'));
+    assert.equal(run(['md', file, '--keep-fences', '--no-dark']).status, 0);
+    const image = join(dir, 'diagrams/guide-1.svg');
+    assert.ok(existsSync(image));
+    saveEditorFiles(file, 'Guide.md #0', 0, new Set(), { source: 'a -> b "Edited"' });
+    assert.ok(readFileSync(image, 'utf8').includes('Edited'));
   });
 });
 
@@ -145,6 +175,25 @@ test('cli: render -o writes the file; guide and version print', () => {
   });
   assert.match(run(['guide']).stdout, /Common mistakes/);
   assert.match(run(['-v']).stdout, /^\d+\.\d+\.\d+/);
+});
+
+test('cli: guide <kind> prints one panel kind; an unknown kind is a usage error', () => {
+  const page = run(['guide', 'kanban']);
+  assert.equal(page.status, 0);
+  assert.match(page.stdout, /^# yuhwa `kanban` panel/);
+  assert.match(page.stdout, /```yuhwa\nkanban /);
+  const unknown = run(['guide', 'nope']);
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /unknown panel kind "nope"/);
+});
+
+test('cli: check --fit adds layout warnings, which fail only with --strict', () => {
+  const source = 'b "A very very long label that is long" [width: 40]\n';
+  assert.equal(run(['check', '-', '--json'], source).stdout.includes('overflow'), false);
+  const fit = run(['check', '-', '--fit', '--json'], source);
+  assert.equal(fit.status, 0);
+  assert.equal(JSON.parse(fit.stdout).diagnostics[0].code, 'overflow');
+  assert.equal(run(['check', '-', '--fit', '--strict'], source).status, 1);
 });
 
 test('cli: render -o x.html writes a viewer page; url --view prints a viewer link', () => {
@@ -182,7 +231,7 @@ test('cli: check reads the yuhwa and yu fences of a Markdown page', () => {
       '````',
       '',
       '```yu', // 13
-      'a [tone: bleu]',
+      'a [color: bleu]',
       'Web Server -> db', // 15
       '```',
       '',
@@ -288,7 +337,7 @@ test('cli: convert turns Mermaid and JSON into yuhwa; a missing file exits 1', (
     assert.match(readFileSync(out, 'utf8'), /X -> Y/);
     const miss = run(['convert', join(dir, 'nope.mmd')]);
     assert.equal(miss.status, 1);
-    assert.match(miss.stderr, /ENOENT/);
+    assert.match(miss.stderr, /nope.mmd: no such file/);
   });
 });
 
@@ -299,10 +348,14 @@ test('cli: md writes the SVGs, keeps the source in a comment and is stable on a 
     assert.equal(run(['md', page, '--out-dir', 'diagrams']).status, 0);
     const once = readFileSync(page, 'utf8');
     assert.match(once, /<!--yuhwa p-1\na -> b\n-->/);
-    assert.match(once, /!\[p-1\]\(diagrams\/p-1\.svg\)/);
+    assert.match(once, /<picture>[^]*srcset="diagrams\/p-1\.dark\.svg"[^]*src="diagrams\/p-1\.svg"/);
     assert.match(readFileSync(join(dir, 'diagrams/p-1.svg'), 'utf8'), /^<svg/);
+    assert.match(readFileSync(join(dir, 'diagrams/p-1.dark.svg'), 'utf8'), /^<svg/);
     assert.equal(run(['md', page, '--out-dir', 'diagrams']).status, 0);
     assert.equal(readFileSync(page, 'utf8'), once);
+    // --no-dark: one plain image per block
+    assert.equal(run(['md', page, '--out-dir', 'diagrams', '--no-dark']).status, 0);
+    assert.match(readFileSync(page, 'utf8'), /\n!\[p-1\]\(diagrams\/p-1\.svg\)\n/);
   });
 });
 
@@ -312,4 +365,72 @@ test('cli: themes lists every built-in theme, one per line', () => {
   const names = r.stdout.trim().split('\n');
   assert.ok(names.includes('paper') && names.includes('midnight'));
   assert.equal(new Set(names).size, names.length);
+});
+
+test('cli: help lists the commands, help <command> and <command> --help print one', () => {
+  const overview = run(['--help']);
+  assert.equal(overview.status, 0);
+  assert.match(overview.stdout, /Commands\n {2}render/);
+  assert.match(overview.stdout, /Exit status: 0 success, 1 .*, 2 usage error/);
+  assert.equal(run([]).stdout, overview.stdout);
+  const edit = run(['help', 'edit']).stdout;
+  assert.match(edit, /^yuhwa edit/);
+  assert.match(edit, /--port <n>/);
+  assert.equal(run(['edit', '--help']).stdout, edit);
+  // an alias shows its command
+  assert.match(run(['llms', '--help']).stdout, /^yuhwa guide/);
+  assert.match(run(['help', 'all']).stdout, /yuhwa serve/);
+  const typo = run(['help', 'edt']);
+  assert.equal(typo.status, 2);
+  assert.match(typo.stderr, /no command "edt" \(did you mean "edit"\?\)/);
+});
+
+test('cli: help --json describes every command and option as data', () => {
+  const all = JSON.parse(run(['help', '--json']).stdout);
+  assert.ok(all.exitCodes['2']);
+  const render = all.commands.find((c: { name: string }) => c.name === 'render');
+  assert.ok(render.options.some((o: { flag: string; short?: string }) => o.flag === '--out' && o.short === '-o'));
+  // the shared diagram options are listed with the commands that take them
+  assert.ok(render.options.some((o: { flag: string }) => o.flag === '--kit'));
+  const edit = JSON.parse(run(['edit', '--help', '--json']).stdout);
+  assert.equal(edit.name, 'edit');
+  assert.deepEqual(JSON.parse(run(['help', 'edit', '--json']).stdout), edit);
+});
+
+test('cli: usage errors exit 2 with a hint and the usage line', () => {
+  const command = run(['rendr', 'x']);
+  assert.equal(command.status, 2);
+  assert.match(command.stderr, /unknown command "rendr" \(did you mean "render"\?\)/);
+  const flag = run(['render', '-', '--thme', 'ocean'], 'a -> b\n');
+  assert.equal(flag.status, 2);
+  assert.match(flag.stderr, /unknown option --thme \(did you mean --theme\?\)/);
+  assert.match(flag.stderr, /usage: yuhwa render/);
+  assert.match(run(['check', '-x']).stderr, /unknown option -x/);
+  assert.match(run(['edit', 'x.yu', '--port']).stderr, /--port needs a value/);
+  assert.match(run(['render', 'a -> b', '--block', 'x']).stderr, /--block takes a whole number, not "x"/);
+  assert.match(run(['edit']).stderr, /missing file to edit/);
+  // a missing file is not a usage error
+  assert.equal(run(['check', 'nofile.yu']).status, 1);
+});
+
+test('cli: with --json a failure is a JSON error on stdout', () => {
+  const missing = run(['check', 'nofile.yu', '--json']);
+  assert.equal(missing.status, 1);
+  assert.deepEqual(JSON.parse(missing.stdout), {
+    ok: false,
+    error: { message: 'nofile.yu: no such file', kind: 'error', command: 'check' },
+  });
+  const usage = JSON.parse(run(['check', '--json']).stdout);
+  assert.equal(usage.error.kind, 'usage');
+  assert.equal(usage.error.command, 'check');
+});
+
+test('cli: edit adds .yu to a bare name and checks the block number', () => {
+  withDir((dir) => {
+    const page = join(dir, 'page.md');
+    writeFileSync(page, '```yuhwa\na -> b\n```\n');
+    assert.match(run(['edit', page, '--block', '3']).stderr, /has no yuhwa block #3 \(it has 1: --block 0\)/);
+    assert.equal(run(['edit', page, '--block', '3']).status, 2);
+    assert.match(run(['edit', join(dir, 'a.yu'), join(dir, 'b.yu')]).stderr, /edit opens one file, not 2/);
+  });
 });

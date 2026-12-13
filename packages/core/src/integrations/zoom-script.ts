@@ -20,8 +20,8 @@ export function installZoom(make: typeof zoomable = zoomable, watch: typeof watc
       if (live) {
         return;
       }
-      const h = view.parentElement?.getAttribute('data-zoom');
-      make(view, { height: h || undefined });
+      const height = view.parentElement?.getAttribute('data-zoom');
+      make(view, { height: height || undefined });
     });
   });
 }

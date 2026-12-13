@@ -1,17 +1,17 @@
 /** The gantt time axis: date and length labels and tick steps. */
 import { DAY, MAX_TICKS, MONTHS } from './parse.ts';
 
-export const dateLabel = (t: number): string => {
-  const d = new Date(t);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+export const dateLabel = (time: number): string => {
+  const date = new Date(time);
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
 };
 
 export const lengthLabel = (ms: number): string => {
-  const d = ms / DAY;
-  if (d < 1) {
+  const days = ms / DAY;
+  if (days < 1) {
     return `${Math.round((ms / 3_600_000) * 10) / 10}h`;
   }
-  return d >= 14 && d % 7 === 0 ? `${d / 7}w` : `${Math.round(d * 10) / 10}d`;
+  return days >= 14 && days % 7 === 0 ? `${days / 7}w` : `${Math.round(days * 10) / 10}d`;
 };
 
 interface Tick {
@@ -30,18 +30,18 @@ export function ticks(min: number, max: number, dayW: number, minGap: number, sc
     if (step * dayW < minGap) {
       continue;
     }
-    let t = Math.ceil(min / DAY) * DAY;
+    let time = Math.ceil(min / DAY) * DAY;
     // weeks start on Monday
     if (step >= 7) {
-      for (let k = 0; k < 7 && new Date(t).getUTCDay() !== 1; k++) {
-        t += DAY;
+      for (let tries = 0; tries < 7 && new Date(time).getUTCDay() !== 1; tries++) {
+        time += DAY;
       }
     }
-    for (; t <= max && out.length < MAX_TICKS; t += step * DAY) {
-      if (!Number.isFinite(new Date(t).getTime())) {
+    for (; time <= max && out.length < MAX_TICKS; time += step * DAY) {
+      if (!Number.isFinite(new Date(time).getTime())) {
         break;
       }
-      out.push({ t, label: dateLabel(t) });
+      out.push({ t: time, label: dateLabel(time) });
     }
     return out;
   }
@@ -49,24 +49,24 @@ export function ticks(min: number, max: number, dayW: number, minGap: number, sc
     if (months < floor || months * 30.4 * dayW < minGap) {
       continue;
     }
-    const d0 = new Date(min);
-    let y = d0.getUTCFullYear();
-    let m = d0.getUTCMonth() + (d0.getUTCDate() > 1 || d0.getUTCHours() ? 1 : 0);
-    m = Math.ceil(m / months) * months;
+    const start = new Date(min);
+    let year = start.getUTCFullYear();
+    let month = start.getUTCMonth() + (start.getUTCDate() > 1 || start.getUTCHours() ? 1 : 0);
+    month = Math.ceil(month / months) * months;
     let first = true;
     for (;;) {
-      y += Math.floor(m / 12);
-      m %= 12;
-      const t = Date.UTC(y, m, 1);
-      if (!Number.isFinite(t) || t > max || out.length >= MAX_TICKS) {
+      year += Math.floor(month / 12);
+      month %= 12;
+      const time = Date.UTC(year, month, 1);
+      if (!Number.isFinite(time) || time > max || out.length >= MAX_TICKS) {
         break;
       }
-      const name = floor === 3 && months % 3 === 0 ? `Q${m / 3 + 1}` : MONTHS[m];
+      const name = floor === 3 && months % 3 === 0 ? `Q${month / 3 + 1}` : MONTHS[month];
       // the year goes on the first tick and on each January
-      const label = months >= 12 ? `${y}` : m === 0 || first ? `${name} ${y}` : name;
-      out.push({ t, label });
+      const label = months >= 12 ? `${year}` : month === 0 || first ? `${name} ${year}` : name;
+      out.push({ t: time, label });
       first = false;
-      m += months;
+      month += months;
     }
     return out;
   }

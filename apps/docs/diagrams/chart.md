@@ -1,13 +1,15 @@
 # Chart
 
-Bar, column, line, area, pie, donut, funnel, pyramid, waterfall, radar,
-heatmap, scatter, gauge, bullet, histogram and box plot charts from a list of
-numbers.
+Sixteen chart types from a list of numbers: bar, column, line, area, pie,
+donut, funnel, pyramid, waterfall, radar, heatmap, scatter, gauge, bullet,
+histogram and box plot.
 
 ```yuhwa
-chart latency "Latency p95" [unit: ms] {
+chart latency "Latency p95" {
+  unit: ms
+
   checkout: 120
-  search [green]: 48
+  search [#10b981]: 48
   login: 80
 }
 ```
@@ -15,9 +17,9 @@ chart latency "Latency p95" [unit: ms] {
 ## Syntax
 
 Each line is `label [color]: number`. Bar, column, line and area charts can
-also plot [several series](#several-series), and radar, heatmap and scatter
-charts always take a list of values per line. Gauges and bullets take a value
-and an optional target, and histograms and box plots a list of samples.
+also plot [several series](#several-series). Radar, heatmap and scatter lines
+take a list of values, gauges and bullets a value and optional target,
+histograms and box plots a list of samples.
 
 | prop     | values                                                                                                                                                                |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,81 +35,91 @@ and an optional target, and histograms and box plots a list of samples.
 
 A prop on a type it does nothing for gets a warning.
 
-Bars, columns, lines and areas use the theme accent unless a line sets a colour.
-Pie, donut, funnel and pyramid slices, and series without a colour, cycle through the
-palette. For small charts inside a node, use the
-[card rows](../guide/syntax#cards) `bars`, `spark` and `progress` instead.
+Bars, columns, lines and areas use the theme accent unless a line sets a
+color. Pie, donut, funnel and pyramid slices, and series without a color,
+cycle through the theme's [`series`](../guide/themes#series-colors). For small
+charts inside a node, use the [card rows](../guide/syntax#cards) `bars`,
+`spark` and `progress`.
 
-The `size` handle sits at a chart's bottom-right corner. `stats:size 80 40`
-makes the plot 80 wider and 40 taller.
-
-Every value has a handle too, except in pie, donut, heatmap and histogram
-charts:
+The `size` handle at the bottom-right corner resizes the plot:
+`stats size by 80 40` makes it 80 wider and 40 taller. Every value has a
+handle too, except in pie, donut, heatmap and histogram charts:
 
 - a bar's end, a column's top, or a point of a line or area;
 - a funnel stage's right edge, or a pyramid level's bottom edge;
-- a waterfall bar's end (totals follow from the changes before them);
+- a waterfall bar's end (totals follow the changes before them);
 - a radar dot, which moves along its spoke;
 - a scatter point, which moves in both directions;
 - a gauge's or bullet's value and target;
 - a box plot's median, which moves the whole box: dropping it shifts every
   sample of that line by the same amount.
 
-Dragging one previews the new value, and dropping it writes the number into
-the item's line. Only that number changes: the label, colour and comments
-stay. The handle of item 2 is `i2`, and the handle of the third value of
-series 2 is `i2v3`.
-
-A histogram has a `bins` handle on the right edge of its first bar. Dragging
-it right widens the bins, so there are fewer bars; dragging it left narrows
-them. The drop writes the `bins` setting into the chart's header.
+Dropping a handle writes the number into the item's line; label, color and
+comments stay. The handle of item 2 is `i2`, and of the third value of series
+2 `i2v3`. A histogram has a `bins` handle on the right edge of its first bar:
+drag right for wider bins (fewer bars). The drop writes `bins` into the
+header.
 
 ## Editing
 
-The visual editor lists every item in the sidebar, with its label, value and
-colour. Items move up and down, and `+ item` adds one at the end. In a
-series, radar, heatmap or scatter chart the first entry is the `axes:` line,
-and each series has one number per axis; a scatter point has `x`, `y` and an
-optional `size`, and a gauge or bullet a `value` and an optional `target`. A
-histogram or box plot line edits its samples as one list, `values`. Renaming, reordering or adding axes there keeps each series' values with
-their axis, and a new axis starts at 0.
+The visual editor lists every item in the sidebar with its label, value and
+color. Items move up and down; `+ item` adds one at the end. In a series,
+radar, heatmap or scatter chart the first entry is the `axes:` line, and each
+series has one number per axis. A scatter point has `x`, `y` and an optional
+`size`; a gauge or bullet a `value` and optional `target`; a histogram or box
+plot line its samples as one list, `values`. Renaming, reordering or adding
+axes keeps each series' values with their axis; a new axis starts at 0.
 
 ## Every type
 
 ```yuhwa
 panels: grid
 
-chart bar "bar" [type: bar] {
+chart bar "bar" {
+  type: bar
+
   EU: 46
   US: 31
   APAC: 23
 }
-chart column "column" [type: column] {
+chart column "column" {
+  type: column
+
   Mon: 4
   Tue: 7
   Wed: 3
   Thu: 9
   Fri: 2
 }
-chart line "line" [type: line] {
+chart line "line" {
+  type: line
+
   Jan: 120
   Feb: 180
   Mar: 160
   Apr: 260
 }
-chart area "area" [type: area] {
+chart area "area" {
+  type: area
+
   Jan: 120
   Feb: 180
   Mar: 160
   Apr: 260
 }
-chart pie "pie" [type: pie, unit: %] {
+chart pie "pie" {
+  type: pie
+  unit: %
+
   Chrome: 64
   Safari: 19
   Firefox: 9
   Other: 8
 }
-chart donut "donut" [type: donut, unit: %] {
+chart donut "donut" {
+  type: donut
+  unit: %
+
   TypeScript: 64
   Rust: 21
   CSS: 15
@@ -116,23 +128,30 @@ chart donut "donut" [type: donut, unit: %] {
 
 ## Several series
 
-Bar, column, line and area charts plot several series when an `axes:` line
-names the categories. Each series line then gives one value per category,
+An `axes:` line naming the categories makes bar, column, line and area charts
+plot several series. Each series line gives one value per category,
 `label [color]: 1, 2, 3`, and a legend names the series. Series sit side by
-side; `stack` piles them up instead.
+side, or piled up with `stack`.
 
 ```yuhwa
 panels: row
 
-chart sales "Sales by region" [type: column, unit: k] {
+chart sales "Sales by region" {
+  type: column
+  unit: k
+
   axes: Q1, Q2, Q3, Q4
-  North [blue]: 12, 15, 18, 21
+  North [#3b82f6]: 12, 15, 18, 21
   South: 8, 9, 14, 11
   West: 4, -3, 6, 9
 }
-chart stacked "Stacked" [type: column, unit: k, stack] {
+chart stacked "Stacked" {
+  type: column
+  unit: k
+  stack: true
+
   axes: Q1, Q2, Q3, Q4
-  North [blue]: 12, 15, 18, 21
+  North [#3b82f6]: 12, 15, 18, 21
   South: 8, 9, 14, 11
   West: 4, 6, 6, 9
 }
@@ -141,12 +160,18 @@ chart stacked "Stacked" [type: column, unit: k, stack] {
 ```yuhwa
 panels: row
 
-chart visits "Visits" [type: line, legend: right] {
+chart visits "Visits" {
+  type: line
+  legend: right
+
   axes: Mon, Tue, Wed, Thu, Fri
   web: 120, 180, 160, 240, 210
   app: 80, 95, 140, 130, 190
 }
-chart traffic "Traffic" [type: area, stack] {
+chart traffic "Traffic" {
+  type: area
+  stack: true
+
   axes: Mon, Tue, Wed, Thu, Fri
   web: 120, 180, 160, 240, 210
   app: 80, 95, 140, 130, 190
@@ -158,11 +183,12 @@ warning. Values with commas and no `axes:` line warn too.
 
 ## Funnel
 
-A funnel narrows from stage to stage. Each stage shows its value and its share
-of the first stage.
+Each stage shows its value and its share of the first stage.
 
 ```yuhwa
-chart pipeline "Pipeline" [type: funnel] {
+chart pipeline "Pipeline" {
+  type: funnel
+
   Visits: 1000
   Signups: 400
   Trials: 180
@@ -172,11 +198,14 @@ chart pipeline "Pipeline" [type: funnel] {
 
 ## Waterfall
 
-A waterfall adds each value to a running total: gains are green, losses red.
-A line with `=` instead of a number draws the total so far.
+Each value adds to a running total: gains are green, losses red. `=` instead
+of a number draws the total so far.
 
 ```yuhwa
-chart cash "Cash" [type: waterfall, unit: k] {
+chart cash "Cash" {
+  type: waterfall
+  unit: k
+
   Start: 100
   Sales: 30
   Costs: -45
@@ -187,11 +216,13 @@ chart cash "Cash" [type: waterfall, unit: k] {
 
 ## Pyramid
 
-A pyramid stacks levels from the apex down. Each level is as tall as its share
-of the largest, and its label and value sit to the right.
+Levels stack from the apex down, each as tall as its share of the largest;
+label and value sit to the right.
 
 ```yuhwa
-chart levels "Testing" [type: pyramid] {
+chart levels "Testing" {
+  type: pyramid
+
   "End to end": 10
   Integration: 25
   Unit: 60
@@ -200,21 +231,29 @@ chart levels "Testing" [type: pyramid] {
 
 ## Gauge and bullet
 
-A gauge draws a half dial for each line, and a bullet a bar over shaded bands.
-Each line is `label: value` or `label: value, target`; the target is a mark
-across the dial or bar. All lines share one scale, from `min` (default 0) to
-`max` (default: the data, rounded up). Neither takes an `axes:` line.
+A gauge draws a half dial per line, a bullet a bar over shaded bands. Each
+line is `label: value` or `label: value, target`; the target is a mark across
+the dial or bar. All lines share one scale, from `min` (default 0) to `max`
+(default: the data, rounded up). Neither takes an `axes:` line.
 
 ```yuhwa
 panels: row
 
-chart usage "Usage" [type: gauge, max: 100, unit: %] {
+chart usage "Usage" {
+  type: gauge
+  max: 100
+  unit: %
+
   CPU: 72, 90
-  Memory [green]: 41
+  Memory [#10b981]: 41
 }
-chart goals "Goals" [type: bullet, max: 300, unit: k] {
+chart goals "Goals" {
+  type: bullet
+  max: 300
+  unit: k
+
   Revenue: 220, 250
-  Profit [green]: 120, 100
+  Profit [#10b981]: 120, 100
   Orders: 280
 }
 ```
@@ -233,59 +272,71 @@ and samples past them are dots.
 ```yuhwa
 panels: row
 
-chart spread "Latency" [type: histogram, unit: ms] {
+chart spread "Latency" {
+  type: histogram
+  unit: ms
+
   axes: Latency
   web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16, 20, 19, 13
   app: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
 }
-chart boxes "Latency" [type: boxplot, unit: ms] {
+chart boxes "Latency" {
+  type: boxplot
+  unit: ms
+
   axes: Latency
   web: 12, 15, 9, 31, 22, 18, 17, 25, 14, 16, 20, 19, 13, 70
-  app [green]: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
+  app [#10b981]: 22, 25, 29, 41, 32, 28, 27, 35, 24, 26
 }
 ```
 
 ## Heatmap
 
-A heatmap is a grid of cells. The `axes:` line names the columns and each row
-line gives a value per column. Cells shade from faint to full in the accent,
-or in the row's colour; `min` and `max` pin the ends of the scale.
+The `axes:` line names the columns and each row line gives a value per
+column. Cells shade from faint to full in the accent, or in the row's color;
+`min` and `max` pin the ends of the scale.
 
 ```yuhwa
-chart load "Load" [type: heatmap] {
+chart load "Load" {
+  type: heatmap
+
   axes: Mon, Tue, Wed, Thu, Fri
   Morning: 1, 5, 9, 3, 2
   Noon: 4, 7, 8, 6, 5
-  Evening [green]: 2, 0, 4, 10, 1
+  Evening [#10b981]: 2, 0, 4, 10, 1
 }
 ```
 
 ## Scatter
 
-A scatter chart places one point per line, `label [color]: x, y`. A third
-value, `x, y, size`, makes it a bubble. An optional `axes: X title, Y title`
-line names the axes.
+One point per line, `label [color]: x, y`. A third value, `x, y, size`, makes
+it a bubble. An optional `axes: X title, Y title` line names the axes.
 
 ```yuhwa
-chart options "Options" [type: scatter] {
+chart options "Options" {
+  type: scatter
+
   axes: Cost, Value
   A: 1, 5, 4
   B: 3, 2, 10
-  C [red]: 4, 4, 3
+  C [#f43f5e]: 4, 4, 3
   D: 2.5, 3, 1
 }
 ```
 
 ## Radar
 
-A radar chart compares several series over three or more axes. An `axes:`
-line names the spokes, clockwise from the top. Each series line gives one
-value per axis, `label [color]: 1, 2, 3`.
+Radar charts compare series over three or more axes. The `axes:` line names
+the spokes, clockwise from the top; each series line gives one value per axis,
+`label [color]: 1, 2, 3`.
 
 ```yuhwa
-chart skills "Team skills" [type: radar, max: 5] {
+chart skills "Team skills" {
+  type: radar
+  max: 5
+
   axes: Design, Frontend, Backend, Ops, Data
-  Alice [blue]: 5, 4, 2, 3, 2
+  Alice [#3b82f6]: 5, 4, 2, 3, 2
   Bob: 2, 3, 5, 4, 4
   Chen: 3, 5, 3, 2, 5
 }
@@ -300,26 +351,30 @@ chart skills "Team skills" [type: radar, max: 5] {
 | `legend` | `right` (default), `bottom` or `none`                    |
 
 `grid` only applies to radar charts; `min`, `max`, `ticks` and `legend` also
-work for [several series](#several-series). A series with fewer values than axes gets 0 for the rest, with a warning.
-Series without a colour cycle through the palette.
+work for [several series](#several-series). A series with fewer values than
+axes gets 0 for the rest, with a warning. Series without a color cycle through
+the theme's [`series`](../guide/themes#series-colors).
 
 ```yuhwa
 theme: dusk
 
-chart stack "Framework fit" [type: radar, grid: polygon, ticks: 4, legend: bottom] {
+chart stack "Framework fit" {
+  type: radar
+  grid: polygon
+  ticks: 4
+  legend: bottom
+
   axes: Speed, "Ease of use", Ecosystem, Docs, Stability, Tooling
-  Svelte [orange]: 90, 85, 60, 75, 70, 70
-  React [cyan]: 70, 65, 95, 85, 85, 90
+  Svelte [#f97316]: 90, 85, 60, 75, 70, 70
+  React [#06b6d4]: 70, 65, 95, 85, 85, 90
 }
 ```
 
 ## From Mermaid
 
-`yuhwa convert` turns a Mermaid `xychart-beta` into a chart. Series of one kind
-share a chart under an `axes:` line; bars and lines together become one chart
-each.
-
-It also turns a Mermaid `radar-beta` diagram into a radar chart:
+`yuhwa convert` turns a Mermaid `xychart-beta` into a chart: series of one
+kind share a chart under an `axes:` line; bars and lines together become one
+chart each. It also turns `radar-beta` into a radar chart:
 
 - `axis a["A"], b` becomes the `axes:` line, with the labels;
 - each `curve c["C"]{1, 2, 3}` becomes a series line. A curve written as
@@ -331,14 +386,17 @@ Values that are not numbers and unknown axes are dropped, with a warning.
 
 ## Examples
 
-### Colours per item
+### Colors per item
 
 ```yuhwa
-chart budget "Cloud spend" [type: column, unit: k€] {
+chart budget "Cloud spend" {
+  type: column
+  unit: k€
+
   compute: 42
-  storage [teal]: 18
+  storage [#14b8a6]: 18
   network: 9
-  "data transfer" [red]: 27
+  "data transfer" [#f43f5e]: 27
 }
 ```
 
@@ -348,9 +406,11 @@ chart budget "Cloud spend" [type: column, unit: k€] {
 title: Search
 direction: right
 
-web "Web" [blue] -> search "Search API" [blue] -> idx "Index" [cylinder, amber]
+web "Web" [#3b82f6] -> search "Search API" [#3b82f6] -> idx "Index" [cylinder, #f59e0b]
 
-chart qps "Queries per second" [type: line] {
+chart qps "Queries per second" {
+  type: line
+
   Mon: 820
   Tue: 940
   Wed: 1100
@@ -365,13 +425,16 @@ chart qps "Queries per second" [type: line] {
 theme: midnight
 panels: row
 
-chart uptime "Uptime" [type: donut, unit: %] {
-  up [green]: 99.9
-  down [red]: 0.1
+chart uptime "Uptime" {
+  type: donut
+  unit: %
+
+  up [#10b981]: 99.9
+  down [#f43f5e]: 0.1
 }
 chart errors "Errors by service" {
-  api [red]: 14
-  jobs [amber]: 6
+  api [#f43f5e]: 14
+  jobs [#f59e0b]: 6
   web: 2
 }
 ```

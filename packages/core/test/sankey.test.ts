@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editPart, parse, render, setPartTone } from '../src/index.ts';
+import { editPart, parse, render, renderText, setPartTone } from '../src/index.ts';
 import { fromMermaid } from '../src/convert/mermaid.ts';
 import { use } from '../src/core/plugin.ts';
-import { sankey, sankeyKind, csvFields } from '../src/plugins/sankey.ts';
+import { sankeyEditing, sankey, csvFields } from '../src/plugins/sankey.ts';
+import { panelHandles } from '../src/core/edit/editing.ts';
 
 use(sankey);
 
-const SRC = `sankey energy "Energy" [unit: " TWh"] {
+const SRC = `sankey energy "Energy" {
+  unit: " TWh"
   Coal -> Electricity: 40
   Gas -> Electricity: 25
   Gas -> Heat: 18
@@ -47,7 +49,7 @@ test('sankey: CSV rows as in Mermaid, with quotes and escaped quotes', () => {
   );
 });
 
-test('sankey: repeated flows merge, a colour at the end tints the link', () => {
+test('sankey: repeated flows merge, a color at the end tints the link', () => {
   const s = data('sankey s {\n  A -> B: 2\n  A -> B: 3 [red]\n}\n');
   assert.equal(s.links.length, 1);
   assert.equal(s.links[0].value, 5);
@@ -78,15 +80,15 @@ test('sankey: renders ribbons, nodes and totals', () => {
 test('sankey: link modes, alignments and hidden values all render', () => {
   for (const links of ['source', 'target', 'gradient']) {
     for (const align of ['justify', 'left', 'right', 'center']) {
-      const src = SRC.replace('[unit: " TWh"]', `[links: ${links}, align: ${align}, values: hide]`);
+      const src = SRC.replace('  unit: " TWh"', `  links: ${links}\n  align: ${align}\n  values: hide`);
       const r = render(src);
       assert.deepEqual(r.diagnostics, [], `${links} ${align}`);
       assert.doesNotMatch(r.svg, /NaN/);
       assert.doesNotMatch(r.svg, /TWh/);
     }
   }
-  assert.match(render(SRC.replace('[unit', '[links: gradient, unit')).svg, /<linearGradient id="[^"]*-sk-/);
-  const one = SRC.replace('[unit', '[link-color: #123456, unit');
+  assert.match(render(SRC.replace('  unit', '  links: gradient\n  unit')).svg, /<linearGradient id="[^"]*-sk-/);
+  const one = SRC.replace('  unit', '  link-color: #123456\n  unit');
   assert.deepEqual(render(one).diagnostics, []);
   assert.equal((render(one).svg.match(/<path[^>]*fill="#123456"/g) ?? []).length, 6);
 });
@@ -99,7 +101,7 @@ test('sankey: an empty panel renders nothing and does not fail', () => {
 
 test('sankey: parts and restyle', () => {
   const s = data(SRC);
-  const parts = sankeyKind.parts!(s);
+  const parts = sankeyEditing.parts!(s);
   assert.deepEqual(
     parts.filter((p) => p.kind === 'node').map((p) => p.id),
     ['coal', 'electricity', 'gas', 'heat', 'homes', 'industry'],
@@ -114,11 +116,11 @@ test('sankey: parts and restyle', () => {
 
 test('sankey: the size handle grows the panel', () => {
   const a = render(SRC);
-  const b = render(SRC + 'layout {\n  energy:size 80 60\n}\n');
+  const b = render(SRC + 'layout {\n  energy size by 80 60\n}\n');
   const box = (r: typeof a) => r.layout.panels[0].box;
   assert.ok(box(b).w > box(a).w);
   assert.ok(box(b).h > box(a).h);
-  assert.ok(a.layout.panels[0].handles.some((h) => h.part === 'size'));
+  assert.ok(panelHandles(a.layout.panels[0]).some((h) => h.part === 'size'));
 });
 
 test('sankey: Mermaid conversion round trip', () => {
@@ -135,7 +137,7 @@ Bio-conversion,"Solid ""fuel""",280.322
 `;
   const r = fromMermaid(m);
   assert.deepEqual(r.warnings, []);
-  assert.match(r.source, /^sankey energy-flows "Energy flows" \[links: gradient\] \{/);
+  assert.match(r.source, /^sankey energy-flows "Energy flows" \{\n {2}links: gradient\n\n/);
   assert.match(r.source, /Agricultural 'waste' -> Bio-conversion: 124\.729/);
   assert.match(r.source, /"Bio, conversion" -> Losses: 26\.862/);
   const d = render(r.source);
@@ -184,7 +186,7 @@ test('sankey: a node name with quotes reads back after an edit writes it', () =>
 });
 
 test('sankey: a currency unit goes in front of values', () => {
-  const svg = render('sankey s [unit: "$"] {\n  A -> B: 3.5\n}\n').svg;
+  const svg = render('sankey s {\n  unit: "$"\n  A -> B: 3.5\n}\n').svg;
   assert.ok(svg.includes('$3.5'), 'currency in front');
   assert.ok(!svg.includes('3.5$'));
 });
@@ -194,7 +196,7 @@ const set = (id: string, key: string, value: string | null, src = SRC) => ed({ o
 const clean = (src: string) => assert.deepEqual(parse(src).diagnostics, []);
 
 test('sankey: links are parts with ends, value and moves', () => {
-  const parts = sankeyKind.parts!(data(SRC));
+  const parts = sankeyEditing.parts!(data(SRC));
   const links = parts.filter((p) => p.kind === 'link');
   assert.equal(links.length, 6);
   assert.equal(links[0].id, 'Coal -> Electricity');
@@ -205,16 +207,16 @@ test('sankey: links are parts with ends, value and moves', () => {
   const node = parts.find((p) => p.id === 'gas')!;
   assert.deepEqual(node.fields, { text: 'text' });
   assert.equal(node.adds, 'link');
-  assert.equal(sankeyKind.adds, 'link');
+  assert.equal(sankeyEditing.adds, 'link');
   // a repeated pair is one link
-  const twice = sankeyKind.parts!(data('sankey s {\n  A -> B: 2\n  A -> B: 3\n}\n'));
+  const twice = sankeyEditing.parts!(data('sankey s {\n  A -> B: 2\n  A -> B: 3\n}\n'));
   assert.deepEqual(
     twice.map((p) => p.id),
     ['a', 'b', 'A -> B'],
   );
 });
 
-test('sankey: a link value, ends and colour', () => {
+test('sankey: a link value, ends and color', () => {
   let r = ed({ op: 'set', id: 'Gas -> Heat', key: 'value', value: '20.5' });
   assert.equal(r.source, SRC.replace('Gas -> Heat: 18', 'Gas -> Heat: 20.5'));
   assert.equal(r.id, 'Gas -> Heat');
@@ -234,6 +236,22 @@ test('sankey: a link value, ends and colour', () => {
   assert.equal(set('Gas -> Heat', 'color', null, red), SRC);
 });
 
+test('sankey: an end named with an arrow reads back as written, or the edit is refused', () => {
+  const src = 'sankey s {\n  A -> B: 2\n  "a -> b",C,3\n}\n';
+  const flows = (source: string) => {
+    const chart = data(source);
+    return chart.links.map((link: any) => [chart.nodes[link.s].name, chart.nodes[link.t].name, link.value]);
+  };
+  const to = editPart(src, 's', { op: 'set', id: 'A -> B', key: 'to', value: 'a -> b' }).source;
+  assert.deepEqual(flows(to), [
+    ['A', 'a -> b', 2],
+    ['a -> b', 'C', 3],
+  ]);
+  clean(to);
+  const from = editPart(src, 's', { op: 'set', id: 'A -> B', key: 'from', value: 'a -> b' }).source;
+  assert.equal(from, src, 'an arrow in the source end would read back as another link');
+});
+
 test('sankey: links on several lines and CSV rows', () => {
   const src = 'sankey energy {\n  A -> B: 2 [red]\n  C,B,1\n  A -> B: 3\n}\n';
   assert.equal(set('A -> B', 'value', '9', src), 'sankey energy {\n  A -> B: 9 [red]\n  C,B,1\n}\n');
@@ -248,10 +266,10 @@ test('sankey: links on several lines and CSV rows', () => {
 
 test('sankey: links move up and down', () => {
   let r = ed({ op: 'up', id: 'Gas -> Electricity' });
-  assert.match(r.source, /\{\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
+  assert.match(r.source, /\{\n {2}unit: " TWh"\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
   assert.equal(r.id, 'Gas -> Electricity');
   r = ed({ op: 'down', id: 'Coal -> Electricity' });
-  assert.match(r.source, /\{\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
+  assert.match(r.source, /\{\n {2}unit: " TWh"\n {2}Gas -> Electricity: 25\n {2}Coal -> Electricity: 40\n/);
   assert.equal(ed({ op: 'up', id: 'Coal -> Electricity' }).source, SRC);
   assert.equal(ed({ op: 'down', id: 'Heat -> Homes' }).source, SRC);
 });
@@ -281,7 +299,7 @@ test('sankey: add with no part appends a flow to a new node', () => {
   clean(r.source);
   const empty = editPart('sankey energy {\n}\n', 'energy', { op: 'add' });
   assert.equal(empty.source, 'sankey energy {\n  Source -> New node: 1\n}\n');
-  assert.ok(sankeyKind.parts!(data(empty.source)).some((p) => p.id === empty.id));
+  assert.ok(sankeyEditing.parts!(data(empty.source)).some((p) => p.id === empty.id));
 });
 
 test('sankey: a quoted node name with a comma reads as a node, so a rename to one keeps the node line', () => {
@@ -291,4 +309,20 @@ test('sankey: a quoted node name with a comma reads as a node, so a rename to on
   const d = parse(out.source);
   assert.deepEqual(d.diagnostics, []);
   assert.equal(out.id, 'a-b-c');
+});
+
+test('sankey: text form groups flows by source with node totals', () => {
+  const source = 'sankey s {\n  A -> B: 40\n  A -> C: 10\n  B -> C: 40\n}';
+  assert.deepEqual(renderText(source).text.split('\n').slice(0, 8), [
+    'A  50',
+    '  → B  40',
+    '  → C  10',
+    'B  40',
+    '  → C  40',
+    'C  50',
+    '',
+  ]);
+  const ascii = renderText(source, { ascii: true }).text;
+  assert.match(ascii, /^ {2}-> B {2}40$/m);
+  assert.match(ascii, /^[\x20-\x7e\n]*$/);
 });

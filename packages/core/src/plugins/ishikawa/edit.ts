@@ -2,13 +2,13 @@
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { onlyColor, setTrailingProp, splitTrailingProps } from '../../plugin.ts';
 import { walk } from '../shared.ts';
-import { addChild, freshText, leadOf, moveBlock, parentOf, removeBlock } from '../mindmap/outline.ts';
+import { addChild, depthsOf, freshText, leadOf, moveBlock, parentOf, removeBlock } from '../mindmap/outline.ts';
 import { nodeParts, parseIshikawa, type Fish, type FNode } from './parse.ts';
 
 /** what a node is at `depth`, and what its `add` adds */
 const KINDS = ['effect', 'category', 'cause'];
 const ADDS = ['category', 'cause', 'sub-cause'];
-const kindAt = (d: number) => KINDS[Math.min(d, 2)];
+const kindAt = (depth: number) => KINDS[Math.min(depth, 2)];
 
 /** the parts: the effect, then each category with its causes in reading order */
 export function ishikawaParts(root: Fish): PanelPart[] {
@@ -16,25 +16,20 @@ export function ishikawaParts(root: Fish): PanelPart[] {
     return [];
   }
   const nodes = walk(root);
-  const depth = new Map<FNode, number>([[root, 0]]);
-  for (const n of nodes) {
-    for (const c of n.children) {
-      depth.set(c, depth.get(n)! + 1);
-    }
-  }
-  return nodeParts(nodes).map((id, i): PanelPart => {
-    const n = nodes[i];
-    const d = depth.get(n)!;
+  const depth = depthsOf(root);
+  return nodeParts(nodes).map((id, index): PanelPart => {
+    const node = nodes[index];
+    const nodeDepth = depth.get(node)!;
     return {
       id,
-      label: n.text,
-      kind: kindAt(d),
-      depth: d,
-      tone: n.tone,
+      label: node.text,
+      kind: kindAt(nodeDepth),
+      depth: nodeDepth,
+      tone: node.tone,
       fields: { text: 'text' },
-      values: { text: n.text },
-      actions: d === 0 ? ['add'] : ['up', 'down', 'remove', 'add'],
-      adds: ADDS[Math.min(d, 2)],
+      values: { text: node.text },
+      actions: nodeDepth === 0 ? ['add'] : ['up', 'down', 'remove', 'add'],
+      adds: ADDS[Math.min(nodeDepth, 2)],
     };
   });
 }
@@ -46,13 +41,13 @@ function reread(body: string[], line: number): { node?: FNode; id?: string } {
     return {};
   }
   const nodes = walk(root);
-  const k = nodes.findIndex((n) => n.line === line);
-  return k < 0 ? {} : { node: nodes[k], id: nodeParts(nodes)[k] };
+  const index = nodes.findIndex((node) => node.line === line);
+  return index < 0 ? {} : { node: nodes[index], id: nodeParts(nodes)[index] };
 }
 
-/** a node's text or colour set; text that would not read back plain is quoted, else refused */
-function setField(body: string[], n: FNode, key: string, value: string | null): PartChange | null {
-  const line = body[n.line];
+/** a node's text or color set; text that would not read back plain is quoted, else refused */
+function setField(body: string[], node: FNode, key: string, value: string | null): PartChange | null {
+  const line = body[node.line];
   if (line === undefined) {
     return null;
   }
@@ -60,18 +55,18 @@ function setField(body: string[], n: FNode, key: string, value: string | null): 
     if (out === line) {
       return null;
     }
-    const edited = body.map((l, i) => (i === n.line ? out : l));
-    const back = reread(edited, n.line);
+    const edited = body.map((bodyLine, lineIndex) => (lineIndex === node.line ? out : bodyLine));
+    const back = reread(edited, node.line);
     return back.node?.text === text ? { body: edited, id: back.id } : null;
   };
   if (key === 'color') {
-    return write(setTrailingProp(line, 'color', value, onlyColor), n.text);
+    return write(setTrailingProp(line, 'color', value, onlyColor), node.text);
   }
   // the same text again changes nothing (and must not fall through to quoting it)
-  if (key !== 'text' || !value || value === n.text) {
+  if (key !== 'text' || !value || value === node.text) {
     return null;
   }
-  // the colour tail stays exactly as written
+  // the color tail stays exactly as written
   const [head] = splitTrailingProps(line, onlyColor);
   const tail = line.slice(head.length);
   const lead = leadOf(head);
@@ -80,7 +75,7 @@ function setField(body: string[], n: FNode, key: string, value: string | null): 
 
 /**
  * One edit to the fishbone body:
- * - the effect, a category or a cause: its text and colour; up and down swap
+ * - the effect, a category or a cause: its text and color; up and down swap
  *   a category or cause with its neighbour, remove drops it, each with what
  *   is under it; add gives it a last child (a category, cause or sub-cause);
  * - `add` with no part: a new category (an effect in an empty diagram).
@@ -94,32 +89,32 @@ export function editIshikawa(body: string[], edit: PartEdit, root: Fish): PartCh
     return null;
   }
   const nodes = walk(root);
-  const n = edit.id === undefined ? root : nodes[nodeParts(nodes).indexOf(edit.id)];
-  if (!n) {
+  const node = edit.id === undefined ? root : nodes[nodeParts(nodes).indexOf(edit.id)];
+  if (!node) {
     return null;
   }
   switch (edit.op) {
     case 'set':
-      return setField(body, n, edit.key, edit.value?.trim() || null);
+      return setField(body, node, edit.key, edit.value?.trim() || null);
     case 'up':
     case 'down': {
-      const p = parentOf(nodes, n);
-      const r = p && moveBlock(body, p.children, n, edit.op === 'up');
-      return r ? { body: r.body, id: reread(r.body, r.line).id } : null;
+      const parent = parentOf(nodes, node);
+      const moved = parent && moveBlock(body, parent.children, node, edit.op === 'up');
+      return moved ? { body: moved.body, id: reread(moved.body, moved.line).id } : null;
     }
     case 'remove':
-      return n === root ? null : { body: removeBlock(body, n) };
+      return node === root ? null : { body: removeBlock(body, node) };
     case 'add': {
-      const base = n === root ? 'New category' : parentOf(nodes, n) === root ? 'New cause' : 'New sub-cause';
-      const r = addChild(
+      const base = node === root ? 'New category' : parentOf(nodes, node) === root ? 'New cause' : 'New sub-cause';
+      const added = addChild(
         body,
-        n,
+        node,
         freshText(
-          nodes.map((x) => x.text),
+          nodes.map((other) => other.text),
           base,
         ),
       );
-      return { body: r.body, id: reread(r.body, r.line).id };
+      return { body: added.body, id: reread(added.body, added.line).id };
     }
   }
 }

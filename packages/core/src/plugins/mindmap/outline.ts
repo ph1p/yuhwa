@@ -3,6 +3,7 @@
  * a node's block is its line and every line down to its last descendant, so
  * moving or removing a node takes its subtree along.
  */
+import { walk } from '../shared.ts';
 
 /** a node of an outline: its body line and the nodes nested under it */
 export interface OutlineNode {
@@ -10,9 +11,9 @@ export interface OutlineNode {
   children: OutlineNode[];
 }
 
-/** the body line index just past `n` and everything nested under it */
-export function blockEnd(n: OutlineNode): number {
-  let last = n;
+/** the body line index just past `node` and everything nested under it */
+export function blockEnd(node: OutlineNode): number {
+  let last = node;
   while (last.children.length) {
     last = last.children[last.children.length - 1];
   }
@@ -23,65 +24,76 @@ export function blockEnd(n: OutlineNode): number {
 export const leadOf = (line: string): string => line.match(/^\s*(?:[-*+]\s+)?/)![0];
 
 /**
- * `n` swapped with the sibling before (`up`) or after it, each with its
- * subtree, and the line `n` starts on afterwards; null at the end of the list
+ * `node` swapped with the sibling before (`up`) or after it, each with its
+ * subtree, and the line `node` starts on afterwards; null at the end of the list
  */
 export function moveBlock(
   body: string[],
   siblings: OutlineNode[],
-  n: OutlineNode,
+  node: OutlineNode,
   up: boolean,
 ): { body: string[]; line: number } | null {
-  const i = siblings.indexOf(n);
-  const other = siblings[up ? i - 1 : i + 1];
-  if (i < 0 || !other) {
+  const index = siblings.indexOf(node);
+  const other = siblings[up ? index - 1 : index + 1];
+  if (index < 0 || !other) {
     return null;
   }
-  const [a, b] = up ? [other, n] : [n, other];
-  // swap the neighbouring blocks [a..b) and [b..end of b)
-  const first = body.slice(a.line, b.line);
-  const second = body.slice(b.line, blockEnd(b));
+  const [earlier, later] = up ? [other, node] : [node, other];
+  // swap the neighbouring blocks [earlier..later) and [later..end of later)
+  const first = body.slice(earlier.line, later.line);
+  const second = body.slice(later.line, blockEnd(later));
   const out = [...body];
-  out.splice(a.line, first.length + second.length, ...second, ...first);
-  return { body: out, line: up ? a.line : a.line + second.length };
+  out.splice(earlier.line, first.length + second.length, ...second, ...first);
+  return { body: out, line: up ? earlier.line : earlier.line + second.length };
 }
 
-/** the body without `n` and its subtree */
-export function removeBlock(body: string[], n: OutlineNode): string[] {
+/** the body without `node` and its subtree */
+export function removeBlock(body: string[], node: OutlineNode): string[] {
   const out = [...body];
-  out.splice(n.line, blockEnd(n) - n.line);
+  out.splice(node.line, blockEnd(node) - node.line);
   return out;
 }
 
-/** the indentation (and bullet) a new last child of `p` gets: its siblings', else one level in from `p` */
-export function childLead(body: string[], p: OutlineNode): string {
-  if (p.children.length) {
-    return leadOf(body[p.children[p.children.length - 1].line]);
+/** the indentation (and bullet) a new last child of `parent` gets: its siblings', else one level in from `parent` */
+export function childLead(body: string[], parent: OutlineNode): string {
+  if (parent.children.length) {
+    return leadOf(body[parent.children[parent.children.length - 1].line]);
   }
-  const lead = leadOf(body[p.line]);
+  const lead = leadOf(body[parent.line]);
   const bullet = lead.match(/[-*+]\s+$/)?.[0] ?? '';
   const pad = lead.slice(0, lead.length - bullet.length);
   return pad + (pad.includes('\t') ? '\t' : '  ') + bullet;
 }
 
-/** the body with `text` added as the last child of `p`, and the line it went on */
-export function addChild(body: string[], p: OutlineNode, text: string): { body: string[]; line: number } {
-  const line = blockEnd(p);
+/** the body with `text` added as the last child of `parent`, and the line it went on */
+export function addChild(body: string[], parent: OutlineNode, text: string): { body: string[]; line: number } {
+  const line = blockEnd(parent);
   const out = [...body];
-  out.splice(line, 0, childLead(body, p) + text);
+  out.splice(line, 0, childLead(body, parent) + text);
   return { body: out, line };
 }
 
-/** the node that holds `n` among its children, in `all` */
-export const parentOf = <T extends OutlineNode>(all: T[], n: T): T | undefined =>
-  all.find((p) => p.children.includes(n));
+/** the node that holds `node` among its children, in `all` */
+export const parentOf = <T extends OutlineNode>(all: T[], node: T): T | undefined =>
+  all.find((candidate) => candidate.children.includes(node));
 
 /** `base`, else `base 2`, `base 3`, … whichever no node has yet */
 export function freshText(taken: string[], base: string): string {
-  const set = new Set(taken);
+  const used = new Set(taken);
   let text = base;
-  for (let k = 2; set.has(text); k++) {
-    text = `${base} ${k}`;
+  for (let suffix = 2; used.has(text); suffix++) {
+    text = `${base} ${suffix}`;
   }
   return text;
+}
+
+/** each node's depth below `root`, which is 0 */
+export function depthsOf<T extends { children: T[] }>(root: T): Map<T, number> {
+  const depth = new Map<T, number>([[root, 0]]);
+  for (const node of walk(root)) {
+    for (const child of node.children) {
+      depth.set(child, depth.get(node)! + 1);
+    }
+  }
+  return depth;
 }

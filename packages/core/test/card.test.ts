@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/core/parse.ts';
-import { parseInline, parseBody } from '../src/core/card.ts';
+import { cardBlock, parseInline, parseBody } from '../src/core/card.ts';
 import { render, getTheme } from '../src/index.ts';
 import { fromJSON } from '../src/convert/json.ts';
 
@@ -24,7 +24,7 @@ test('an unclosed body is an error', () => {
 });
 
 test('inline markup splits into styled segments', () => {
-  const segs = parseInline('**b** *m* ~~s~~ `c` [[green: ok]] {red: r} {nope: x}');
+  const segs = parseInline('**b** {muted | m} ~~s~~ `c` {chip, green | ok} {red | r} {nope: x}');
   const kinds = segs.filter((s) => s.text.trim()).map((s) => [s.kind, s.text]);
   assert.deepEqual(kinds.slice(0, 5), [
     ['bold', 'b'],
@@ -41,7 +41,7 @@ test('inline markup splits into styled segments', () => {
 });
 
 test('body rows: right split, rule, gap, bars and tables', () => {
-  const rows = parseBody(['a || b', '---', '', 'bars green: 1 2 3', '| k | v |', '|---|---|', '| x | 1 |']);
+  const rows = parseBody(['a || b', '---', '', 'bars [green]: 1, 2, 3', '| k | v |', '|---|---|', '| x | 1 |']);
   assert.deepEqual(
     rows.map((r) => r.kind),
     ['text', 'rule', 'gap', 'bars', 'table'],
@@ -89,9 +89,9 @@ test('body-size, body-color, body-weight and line-height style the card body', (
   assert.deepEqual(styled.diagnostics, []);
   const body = styled.svg.match(/<g class="body".*?<\/g>/)![0];
   assert.match(body, /font-size="16" fill="#ff0000"[^>]*font-weight="600">one</);
-  // inline colours still win over body-color
+  // inline colors still win over body-color
   assert.doesNotMatch(body, /fill="#ff0000"[^>]*>two</);
-  // the header keeps the node text colour
+  // the header keeps the node text color
   assert.match(styled.svg, /font-weight="500"[^>]*>A</);
   const ys = [...body.matchAll(/y="([\d.]+)"/g)].map((m) => Number(m[1]));
   assert.equal(ys[1] - ys[0], 32);
@@ -103,4 +103,26 @@ test('card body props are known to the linter', () => {
   const { diagnostics } = render('a [body-size: big, body-color: blue] {\n  x\n}');
   assert.ok(diagnostics.some((d) => /body-size/.test(d.message)));
   assert.ok(!diagnostics.some((d) => /unknown/i.test(d.message) && /body-color/.test(d.message)));
+});
+
+test('card: the meta text widens only the first row it sits on', () => {
+  const theme = getTheme('default');
+  const measure = (text: string, size: number) => text.length * size * 0.6;
+  const base = {
+    caps: false,
+    mono: false,
+    frameless: true,
+    fontSize: 14,
+    weight: 600,
+    bodySize: 13,
+    bodyWeight: 400,
+    lineHeight: 1.4,
+  };
+  const longSub = 'a much longer second line under it';
+  const plain = cardBlock({ ...base, label: 'A', sub: longSub }, theme, measure);
+  const withMeta = cardBlock({ ...base, label: 'A', sub: longSub, meta: '3' }, theme, measure);
+  assert.equal(withMeta.w, plain.w);
+  // without a label the sub lines still count
+  const noLabel = cardBlock({ ...base, label: '', sub: longSub, meta: '3' }, theme, measure);
+  assert.ok(noLabel.w >= measure(longSub, noLabel.subSize));
 });

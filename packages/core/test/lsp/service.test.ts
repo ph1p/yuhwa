@@ -19,7 +19,7 @@ api [colr: red]
 
 layout {
   api at 10 20
-  api->db via 5 5
+  api -> db via 5 5
 }
 `;
 
@@ -104,13 +104,13 @@ test('no completion inside an edge label', () => {
 test('layout completions', () => {
   const src = 'a -> b\nlayout {\n  a \n}\n';
   assert.ok(labels(svc().completion(src, { line: 2, character: 4 })).includes('at'));
-  const src2 = 'a -> b\nlayout {\n  a->b ports \n}\n';
-  assert.ok(labels(svc().completion(src2, { line: 2, character: 13 })).includes('top'));
+  const src2 = 'a -> b\nlayout {\n  a -> b exit \n}\n';
+  assert.ok(labels(svc().completion(src2, { line: 2, character: 14 })).includes('top'));
   const src3 = 'a -> b\ngroup g "G" {\n  c\n}\nlayout {\n  \n}\n';
   assert.ok(labels(svc().completion(src3, { line: 5, character: 2 })).includes('align'));
   const side = labels(svc().completion(src3.replace('  \n}', '  align \n}'), { line: 5, character: 8 }));
-  assert.ok(['left', 'a', 'g'].every((x) => side.includes(x)));
-  const ids = labels(svc().completion(src3.replace('  \n}', '  align left a \n}'), { line: 5, character: 15 }));
+  assert.ok(['left', 'right', 'top'].every((x) => side.includes(x)));
+  const ids = labels(svc().completion(src3.replace('  \n}', '  align left: a, \n}'), { line: 5, character: 17 }));
   assert.ok(ids.includes('g') && !ids.includes('left'));
 });
 
@@ -146,7 +146,7 @@ test('rename touches ids, edges and layout but not labels', () => {
   const out = lines.join('\n');
   assert.match(out, /gateway "API"/);
   assert.match(out, /user -> gateway: request/);
-  assert.match(out, /gateway->db via/);
+  assert.match(out, /gateway -> db via/);
   assert.ok(!/\bapi\b/.test(out.replace('"API"', '')), out);
 });
 
@@ -238,7 +238,32 @@ test('semantic tokens: a setting whose value holds an arrow is still a key', () 
   assert.ok(got.includes('-->:operator'), got.join(' '));
 });
 
-test('semantic tokens colour panel bodies', () => {
+test('semantic tokens: extends, themes, variables, dates and layout sides', () => {
+  const got = tokens(
+    'theme brand extends midnight\n.svc [blue]\n.hot extends .svc\n$db: postgres\ntoday: 2025-01-20\nlink: https://x.y\nnode-fill: #fff\na -> b\nlayout {\n  a -> b exit top enter left\n}\n',
+  );
+  for (const t of [
+    'theme:keyword',
+    'brand:type*',
+    'extends:keyword',
+    'midnight:type',
+    '.hot:class*',
+    '.svc:class',
+    '$db:variable*',
+    'postgres:enumMember',
+    '2025-01-20:number',
+    'https://x.y:enumMember',
+    '#fff:number',
+    'exit:keyword',
+    'top:enumMember',
+    'enter:keyword',
+    'left:enumMember',
+  ]) {
+    assert.ok(got.includes(t), `missing ${t} in ${got.join(' ')}`);
+  }
+});
+
+test('semantic tokens color panel bodies', () => {
   const got = tokens(
     'git g {\n  commit "init" [tag: v1]\n  branch feature/login  // b\n}\nsequence s {\n  a -> b: hi\n  --- part ---\n}\ntimeline t {\n  Jan [blue]: Design\n}\n',
   );
@@ -261,40 +286,66 @@ test('semantic tokens colour panel bodies', () => {
   }
 });
 
+test('semantic tokens: a panel with listed keywords keeps free text as text', () => {
+  const got = tokens(
+    'kanban b {\n  Doing\n    API v2 [ticket: MER-12]\n      needs the new auth flow\n}\nstorymap m {\n  release MVP\n  activity Sign up\n}\n',
+  );
+  for (const word of ['needs', 'Doing', 'API']) {
+    assert.ok(!got.includes(`${word}:keyword`), `${word} is a keyword in ${got.join(' ')}`);
+  }
+  assert.ok(got.includes('ticket:property'), got.join(' '));
+  assert.ok(got.includes('release:keyword'), got.join(' '));
+  assert.ok(got.includes('activity:keyword'), got.join(' '));
+});
+
+test('class definitions: extends and the classes to build on', () => {
+  const src = '.svc [bold]\n.store [red]\n.primary extends ';
+  const bases = labels(svc().completion(src, { line: 2, character: 17 }));
+  assert.deepEqual(bases.sort(), ['.store', '.svc']);
+  assert.deepEqual(labels(svc().completion('.svc [bold]\n.primary ', { line: 1, character: 9 })), ['extends']);
+});
+
 test('theme definitions: keys, values and custom names', () => {
-  const block = 'theme brand {\n  \n}\n';
+  const block = 'theme brand\n  \n';
   const keys = labels(svc().completion(block, { line: 1, character: 2 }));
-  assert.ok(keys.includes('node-fill') && keys.includes('base'), keys.join());
-  const base = labels(svc().completion('theme brand {\n  base: \n}\n', { line: 1, character: 8 }));
-  assert.ok(base.includes('midnight'), base.join());
-  // still typing: an exported block with no closing brace yet
-  const open = labels(svc().completion('export theme brand {\n  base: midnight\n  ', { line: 2, character: 2 }));
-  assert.ok(open.includes('node-fill'), open.join());
-  const nested = labels(svc().completion('theme brand {\n}\ngroup g {\n  \n}\n', { line: 3, character: 2 }));
+  assert.ok(keys.includes('node-fill') && !keys.includes('base'), keys.join());
+  const base = labels(svc().completion('theme brand extends ', { line: 0, character: 20 }));
+  assert.ok(base.includes('midnight') && !base.includes('brand'), base.join());
+  const word = labels(svc().completion('export theme brand ', { line: 0, character: 19 }));
+  assert.deepEqual(word, ['extends']);
+  const nested = labels(svc().completion('theme brand\ngroup g {\n  \n}\n', { line: 3, character: 2 }));
   assert.ok(!nested.includes('node-fill'), nested.join());
+  // indented under a theme written without braces
+  const indented = labels(svc().completion('theme brand extends paper\n  ', { line: 1, character: 2 }));
+  assert.ok(indented.includes('node-fill') && !indented.includes('shape'), indented.join());
+  // `export theme: x` is the setting, not a theme definition
+  const setting = labels(svc().completion('export theme: sepia\n  ', { line: 1, character: 2 }));
+  assert.ok(!setting.includes('node-fill'), setting.join());
+  const value = labels(svc().completion('export theme brand\n  mode: ', { line: 1, character: 8 }));
+  assert.deepEqual(value.sort(), ['dark', 'light']);
   const inline = labels(svc().completion('theme brand [', { line: 0, character: 13 }));
   assert.ok(inline.includes('accent'), inline.join());
   const src = 'theme brand [accent: red]\ntheme: ';
   assert.ok(labels(svc().completion(src, { line: 1, character: 7 })).includes('brand'));
-  const panel = 'theme brand [accent: red]\nchart c [theme: ] {\n  a: 1\n}\n';
-  assert.ok(labels(svc().completion(panel, { line: 1, character: 16 })).includes('brand'));
+  const panel = 'theme brand [accent: red]\nchart c {\n  theme: \n  a: 1\n}\n';
+  assert.ok(labels(svc().completion(panel, { line: 2, character: 9 })).includes('brand'));
 });
 
 test('typed panel options complete by type', () => {
   const done = (src: string) => labels(svc().completion(`${src}] {\n}`, { line: 0, character: src.length })).sort();
-  assert.ok(done('treeview t [folder-color: ').includes('teal'));
-  assert.deepEqual(done('treeview t [chevrons: '), ['false', 'true']);
-  assert.deepEqual(done('treeview t [depth: '), []);
+  assert.ok(done('files t [folder-color: ').includes('teal'));
+  assert.deepEqual(done('files t [chevrons: '), ['false', 'true']);
+  assert.deepEqual(done('files t [depth: '), []);
 });
 
 test('completes style span keys and values inside label text', () => {
   const end = (src: string) => ({ line: 0, character: src.length });
-  const keys = 'a "{si';
-  assert.ok(labels(svc().completion(keys, end(keys))).includes('size'));
+  const keys = 'a "{font-s';
+  assert.ok(labels(svc().completion(keys, end(keys))).includes('font-size'));
   assert.ok(labels(svc().completion(keys, end(keys))).includes('italic'));
-  const val = 'a "x {size: 18, color: ';
+  const val = 'a "x {font-size: 18, text-color: ';
   assert.ok(labels(svc().completion(val, end(val))).includes('red'));
-  const weight = 'a "{weight: ';
+  const weight = 'a "{font-weight: ';
   assert.ok(labels(svc().completion(weight, end(weight))).includes('700'));
   const body = 'chart c {\n  "{bo';
   assert.ok(labels(svc().completion(body, { line: 1, character: 6 })).includes('bold'));
@@ -303,9 +354,9 @@ test('completes style span keys and values inside label text', () => {
 });
 
 test('hover explains a style span', () => {
-  const src = 'a "{size: 18, red | big}"';
+  const src = 'a "{font-size: 18, red | big}"';
   const h = svc().hover(src, at(src, 'size'));
-  assert.match(JSON.stringify(h?.contents), /style span.*size: 18.*color: red/);
+  assert.match(JSON.stringify(h?.contents), /style span.*font-size: 18, red/);
   assert.equal(svc().hover('a "{nope | x}"', { line: 0, character: 5 }), null);
 });
 
@@ -338,11 +389,14 @@ test('hover on an indented key line under a declaration describes a prop', () =>
 
 test('hover on a panel prop describes it for the panel, not for a node', () => {
   const s = new YuhwaService();
-  const at = (text: string, key: string) =>
-    (s.hover(text, { line: 0, character: text.indexOf(key) + 1 })?.contents as { value: string } | undefined)?.value;
-  const src = 'timeline [edge-color: red, frame: false, direction: down, theme: dark] {\n}\n';
-  assert.match(at(src, 'edge-color')!, /^\*\*prop\*\* `edge-color`: a palette name/);
-  assert.equal(at(src, 'frame'), '**prop** `frame`: `false` drops the box');
+  const at = (text: string, key: string) => {
+    const before = text.slice(0, text.indexOf(key) + 1).split('\n');
+    const position = { line: before.length - 1, character: before.at(-1)!.length };
+    return (s.hover(text, position)?.contents as { value: string } | undefined)?.value;
+  };
+  const src = 'timeline {\n  edge-color: red\n  frame: false\n  direction: down\n  theme: dark\n}\n';
+  assert.match(at(src, 'edge-color')!, /^\*\*prop\*\* `edge-color`: a color name/);
+  assert.match(at(src, 'frame')!, /^\*\*prop\*\* `frame`: `true` draws the box/);
   assert.equal(
     at(src, 'direction'),
     '**prop** `direction`: run left to right (default) or top to bottom; one of: right, down',
@@ -402,10 +456,10 @@ test('export-prefixed statements complete props like their plain form', () => {
     const line = text.split('\n')[0];
     return s.completion(text, { line: 0, character: line.indexOf('[') + 1 }).map((c) => c.label);
   };
-  for (const src of ['group g []\n', '.c []\n', 'theme t []\n', 'timeline t [] {\n}\n']) {
+  for (const src of ['group g []\n', '.c []\n', 'theme t []\n', 'timeline t {\n}\n']) {
     assert.deepEqual(labels(`export ${src}`), labels(src), src);
   }
-  assert.ok(labels('export theme t []\n').includes('base'));
+  assert.ok(labels('export theme t []\n').includes('accent'));
 });
 
 test('rename refuses statement keywords and panel names', () => {
@@ -447,9 +501,12 @@ test('CRLF line endings give the same ranges as LF', () => {
 
 test('hover explains panel options and the frame size', () => {
   const s = new YuhwaService();
-  const at = (text: string, key: string) =>
-    (s.hover(text, { line: 0, character: text.indexOf(key) + 1 })?.contents as { value: string } | undefined)?.value;
-  const src = 'treeview t [marks: dot, width: 400] {\n  a\n}\n';
+  const at = (text: string, key: string) => {
+    const before = text.slice(0, text.indexOf(key) + 1).split('\n');
+    const position = { line: before.length - 1, character: before.at(-1)!.length };
+    return (s.hover(text, position)?.contents as { value: string } | undefined)?.value;
+  };
+  const src = 'files t {\n  marks: dot\n  width: 400\n  a\n}\n';
   assert.match(at(src, 'marks')!, /git status column/);
   assert.match(at(src, 'marks')!, /letter/);
   assert.match(at(src, 'width')!, /smallest width of the panel's frame/);
@@ -474,7 +531,41 @@ test('hover on a spacing setting says what it spaces and what a group overrides'
 test('completes the lanes setting and the lane group prop', () => {
   const s = svc();
   assert.ok(labels(s.completion('lan', { line: 0, character: 3 })).includes('lanes'));
-  assert.deepEqual(labels(s.completion('lanes: ', { line: 0, character: 7 })).sort(), ['off', 'on']);
+  assert.deepEqual(labels(s.completion('lanes: ', { line: 0, character: 7 })).sort(), ['false', 'true']);
   const group = labels(s.completion('group a "A" [', { line: 0, character: 13 }));
   assert.ok(group.includes('lane'), group.join());
+});
+
+test('theme colors: the color line, its values, hover and the names in use', () => {
+  const block = 'theme brand extends paper\n  color brand: #f97316\n  \n';
+  assert.ok(labels(svc().completion(block, { line: 2, character: 2 })).includes('color'));
+  const copy = labels(svc().completion('theme brand\n  color ink: ', { line: 1, character: 13 }));
+  assert.ok(copy.includes('slate'), copy.join());
+  const src = `${block}a [color: `;
+  const named = labels(svc().completion(src, { line: 3, character: 10 }));
+  assert.ok(named.includes('brand') && named.includes('red'), named.join());
+  const accent = labels(svc().completion(`${block}  accent: `, { line: 3, character: 10 }));
+  assert.ok(accent.includes('brand'), accent.join());
+  const text = (src: string, needle: string) =>
+    (svc().hover(src, at(src, needle), '/main.yu')!.contents as { value: string }).value;
+  assert.match(text(block, 'brand:'), /theme color/);
+  assert.match(text('theme t\n  accent: red\n', 'accent'), /theme key/);
+  assert.deepEqual(tokens('theme t\n  color brand: #f97316\n').slice(2), [
+    'color:keyword',
+    'brand:type*',
+    '#f97316:number',
+  ]);
+});
+
+test('shared: a project config’s themes, classes and vars are known in every file', () => {
+  const src = 'theme: brand\na "$who" .svc\n';
+  assert.ok(svc().diagnostics(src, '/p/a.yu').length > 0);
+  const service = new YuhwaService({
+    shared: () => ({
+      vars: { who: 'Ada' },
+      classes: { svc: { fill: 'blue' } },
+      themes: { brand: { base: 'midnight' } },
+    }),
+  });
+  assert.deepEqual(service.diagnostics(src, '/p/a.yu'), []);
 });

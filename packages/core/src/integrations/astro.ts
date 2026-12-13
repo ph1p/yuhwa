@@ -65,7 +65,8 @@ export interface AstroIntegration {
 }
 
 export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
-  const docs: YuhwaDocsOptions = opts.zoom ? { ...opts, zoom: true } : opts;
+  // an inline script cannot go into MDX: the client script is injected below instead
+  const docs: YuhwaDocsOptions = { ...opts, inlineScript: false };
   return {
     name: 'yuhwa',
     hooks: {
@@ -79,9 +80,8 @@ export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
         if (command === 'dev') {
           updateConfig({ vite: { plugins: [watchDiagrams()] } });
         }
-        // `zoom: 'inline'` cannot go into MDX: load the client script instead
-        for (const m of clientImports(opts)) {
-          injectScript(m.endsWith('.css') ? 'page-ssr' : 'page', `import '${m}';`);
+        for (const specifier of clientImports(opts)) {
+          injectScript(specifier.endsWith('.css') ? 'page-ssr' : 'page', `import '${specifier}';`);
         }
       },
     },

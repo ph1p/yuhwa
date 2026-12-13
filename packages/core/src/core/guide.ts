@@ -6,56 +6,86 @@
  */
 import '../setup.ts';
 import { SHAPES } from './shapes.ts';
-import { TONES, PLAIN_THEMES, THEME_KEYS, SCHEMES } from './theme.ts';
+import { TONES, THEME_NAMES, THEME_KEYS, SETTING_THEME_KEYS } from './theme.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS, ENUMS, COLORS } from './lint.ts';
 import { ALIGN_SIDES_HINT } from './align.ts';
 import { KNOWN_SETTINGS, SETTING_VALUES } from './settings.ts';
-import { registry, optionKind } from './plugin.ts';
+import { registry, registryVersion, optionKind, type PanelKind } from './plugin.ts';
+import { STATEMENTS } from './registry.ts';
 
-const list = (xs: Iterable<string>) => [...xs].join(', ');
-const code = (xs: Iterable<string>) => list([...xs].map((x) => '`' + x + '`'));
-const panels = [...registry.panels.values()];
-/** the light/dark pairs in words: `auto` follows light or dark mode (paper/midnight) */
-const schemes = () =>
-  list(Object.entries(SCHEMES).map(([n, s]) => `\`${n}\` follows light or dark mode (${s.light}/${s.dark})`));
-const PLACEHOLDER = { color: '<colour>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
+const list = (items: Iterable<string>) => [...items].join(', ');
+const code = (items: Iterable<string>) => list([...items].map((item) => '`' + item + '`'));
+const PLACEHOLDER = { color: '<color>', number: 'N', text: '…', date: 'YYYY-MM-DD|now' };
 
-const settings = list(
-  [...KNOWN_SETTINGS].map((k) => (SETTING_VALUES[k] ? `${k} (${SETTING_VALUES[k].join('|')})` : k)),
-);
+/** each header option with its value form, such as `cards: full|compact` */
+const headerHints = (panel: PanelKind): [key: string, hint: string][] =>
+  Object.entries(panel.options ?? {}).map(([key, value]) => {
+    const option = optionKind(value);
+    if (option.kind === 'select') {
+      return [key, `${key}: ${option.values.join('|')}`];
+    }
+    return [key, option.kind === 'flag' ? key : `${key}: ${PLACEHOLDER[option.kind]}`];
+  });
 
-const panelLines = panels
-  .map((p) => {
-    const header = Object.entries(p.options ?? {}).map(([k, v]) => {
-      const o = optionKind(v);
-      if (o.kind === 'select') {
-        return `${k}: ${o.values.join('|')}`;
-      }
-      return o.kind === 'flag' ? k : `${k}: ${PLACEHOLDER[o.kind]}`;
-    });
-    const body = p.guide ?? (p.syntax ? '`' + p.syntax + '`' : '');
-    return `- \`${p.name}\`: ${body}${header.length ? ` Header: ${code(header)}.` : ''}`;
-  })
-  .join('\n');
+const panelBody = (panel: PanelKind): string => panel.guide ?? (panel.syntax ? '`' + panel.syntax + '`' : '');
 
-const partLines = panels
-  .filter((p) => p.layoutParts)
-  .map((p) => `- \`${p.name}\`: ${p.layoutParts}.`)
-  .join('\n');
+/** `Story map: user stories under activities.` from a panel's own title and description */
+const panelIntro = (panel: PanelKind): string =>
+  [panel.title, panel.description]
+    .filter(Boolean)
+    .join(': ')
+    .replace(/([^.])$/, '$1.');
 
-export const GUIDE: string = `# yuhwa — diagram language reference (for AI tools)
+/**
+ * The language reference, built from the registry when called, so kinds,
+ * props and settings that `use()` added after import are in it. Kept until
+ * the next `use()` or `unuse()`.
+ */
+export function guide(): string {
+  if (built?.version !== registryVersion()) {
+    built = { version: registryVersion(), text: buildGuide() };
+  }
+  return built.text;
+}
+
+let built: { version: number; text: string } | undefined;
+
+function buildGuide(): string {
+  const panels = [...registry.panels.values()];
+  const settings = list(
+    [...KNOWN_SETTINGS].map((key) => (SETTING_VALUES[key] ? `${key} (${SETTING_VALUES[key].join('|')})` : key)),
+  );
+  const statements = [...STATEMENTS.values()].map((statement) => statement.syntax ?? statement.keyword);
+  const panelLines = panels
+    .map((panel) => {
+      const header = headerHints(panel).map(([, hint]) => hint);
+      const intro = panelIntro(panel);
+      const body = panelBody(panel);
+      const lead = intro && body ? `${intro} ${body[0].toUpperCase()}${body.slice(1)}` : intro || body;
+      return `- \`${panel.name}\`: ${lead}${header.length ? ` Header: ${code(header)}.` : ''}`;
+    })
+    .join('\n');
+
+  const partLines = panels
+    .filter((panel) => panel.layoutParts)
+    .map((panel) => `- \`${panel.name}\`: ${panel.layoutParts}.`)
+    .join('\n');
+
+  return `# yuhwa — diagram language reference (for AI tools)
 
 yuhwa is a text diagram language that renders to a self-contained SVG. One
 statement per line. \`//\` at line start or after a space starts a comment, so
 URLs in labels stay text. There is no \`#\` comment.
 
-Workflow: write the source, run \`yuhwa check file.yu --strict\` (\`--json\`
-for a machine-readable report, or read the \`diagnostics\` of \`render\`), fix
-every error and warning, then \`yuhwa render file.yu -o file.svg\`. Done when
-it reports 0 diagnostics; they name the fix ("did you mean ...", "write ...").
-To see the layout without an image viewer, \`yuhwa render file.yu --text\`
-draws it with box-drawing characters: check that every node, edge and label
-landed where you meant.
+Workflow:
+
+1. Write the source.
+2. \`yuhwa check file.yu --strict\` (\`--json\` for a machine-readable report;
+   in code, the \`diagnostics\` of \`render\`). Fix every error and warning: each
+   message names the fix ("did you mean ...", "write ..."). Done at 0 diagnostics.
+3. \`yuhwa render file.yu --text\` draws the layout with box-drawing characters.
+   Check that every node, edge and label landed where you meant.
+4. \`yuhwa render file.yu -o file.svg\`.
 
 ## Example
 
@@ -63,11 +93,11 @@ landed where you meant.
 title: Checkout
 direction: right
 
-.svc [blue]
-.store [color: amber, shape: cylinder]
+.svc [#3b82f6]
+.store [color: #f59e0b, shape: cylinder]
 
-user "Customer" [shape: circle, color: purple]
-group core "Core services" [blue] {
+user "Customer" [shape: circle, color: #8b5cf6]
+group core "Core services" [#3b82f6] {
   api "API Gateway" .svc [sub: "auth + rate limit"]
   orders "Orders" .svc
 }
@@ -85,8 +115,8 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 - State machine: the graph with \`[pill]\` states and edges labelled by events.
 - Calls over time (login flow, API handshake): a \`sequence\` panel.
 - Project plan or schedule: \`gantt\`. Milestones or history: \`timeline\`.
-- Branches and releases: \`git\`. Files and folders: \`treeview\`.
-- Topic breakdown: \`mindmap\`. Task board: \`kanban\`.
+- Branches and releases: \`git\`. Files and folders: \`files\`.
+- Topic breakdown: \`mindmap\`. Task board: \`kanban\`. User activities, stories and release slices: \`storymap\`.
 - Numbers: \`chart\`. Two-axis prioritisation: \`quadrant\`.
 
 Graph and panels mix in one file (see Panels).
@@ -97,11 +127,11 @@ Flowchart with a decision and a loop back:
 
 \`\`\`yuhwa
 direction: down
-start "Start" [pill, green]
+start "Start" [pill, #10b981]
 form "Fill in form"
-valid "Valid?" [diamond, amber]
+valid "Valid?" [diamond, #f59e0b]
 save "Save order"
-done "Done" [pill, green]
+done "Done" [pill, #10b981]
 start -> form -> valid
 valid -> save: yes
 valid -> form: no [dashed]
@@ -114,9 +144,9 @@ State machine:
 direction: right
 .state [pill]
 idle "Idle" .state
-running "Running" .state [blue]
+running "Running" .state [#3b82f6]
 paused "Paused" .state
-failed "Failed" .state [red]
+failed "Failed" .state [#f43f5e]
 idle -> running: start
 running -> paused: pause
 paused -> running: resume
@@ -139,15 +169,15 @@ failed -> idle: reset [dashed]
   adds a start head (\`<->\`, \`<-->\`, \`<=>\`); \`a <- b\` is \`b -> a\`. Without
   \`>\` there is no head: \`--\` / \`-\` solid, \`..\` dotted, \`==\` thick.
 - Class: \`.name [props]\` defines, \`.name\` after a node, edge or group applies.
-  \`.primary .svc [bold]\` builds on other classes.
+  \`.primary extends .svc [bold]\` builds on other classes.
 - Variable: \`$name: value\`, then \`$name\` or \`\${name}\` in later lines (labels,
   props, settings, panel bodies). \`$$\` is a literal \`$\`.
-- Component: \`def name(a, b = "default") {\` ... \`}\` at top level, the body uses
+- Component: \`def name(a, b: default) {\` ... \`}\` at top level, the body uses
   \`$a\`. \`name(x, "Label, with comma", b: y)\` stamps it out. Use one per
   repeated shape of nodes instead of copying lines.
 - Group: \`group id "Label" .class [props] { ... }\`, may nest. \`group "Label" {\`
   gets a slug id. Edges connect nodes and panel ids (\`plan -> sales\`), never groups.
-- Swimlanes: \`[lane]\` on a top-level group, or \`lanes: on\` for every
+- Swimlanes: \`[lane]\` on a top-level group, or \`lanes: true\` for every
   top-level group, lays them out as bands across the whole diagram (rows with
   \`direction: right\`, columns with \`direction: down\`) in declared order,
   with a header strip. Nodes keep their ranks across lanes; groups may nest in a lane.
@@ -163,27 +193,37 @@ failed -> idle: reset [dashed]
   \`\`\`
 - Card: a node line ending in \`{\` takes body lines until a line that is only
   \`}\`. It draws a header (label, \`meta\` right, \`caps\` small caps), a divider
-  and a monospace body. \`font-size\`/\`font-weight\`/\`text\` style the header;
+  and a monospace body. \`font-size\`/\`font-weight\`/\`text-color\` style the header;
   \`body-size\`, \`body-weight\`, \`body-color\` and \`line-height\` style the body.
 
 ## Values
 
 - \`color\` sets fill, border and text in one: \`[blue]\` or \`[color: blue]\`.
-  Palette: ${list(TONES)}; shades like blue-600; any CSS colour. The colour
-  props (${list(COLORS)}) take the same values and colour one part.
+  Color names: ${list(TONES)}; shades like blue-600; any CSS color. The color
+  props (${list(COLORS)}) take the same values and color one part.
 - Shapes: ${list(SHAPES)}.
 - Line styles: ${list(ENUMS.style)}. Heads: ${list(ENUMS.head)}. Sides (\`exit\`, \`enter\`): ${list(ENUMS.exit)}.
-- Themes: ${list(PLAIN_THEMES)}; ${schemes()}. Define one with \`theme brand [base: midnight, accent: orange]\`
-  or \`theme brand {\` and one \`key: value\` per line, then \`theme: brand\`.
-  Keys: ${list(Object.keys(THEME_KEYS))}. \`node-tone\` and \`group-tone\` take
-  three shade levels (fill, border, text: \`50 300 900\`, \`950/50\` adds opacity,
-  \`none\`, or a CSS colour); \`edge-tone\` one. \`yuhwa themes midnight\` prints a
-  built-in theme with every key, to copy and change. \`theme: auto [accent: violet]\`
-  adds keys to the theme it picks, in one line. A theme built on a pair
-  (\`theme brand [base: auto, accent: violet]\`) or naming its sides
-  (\`theme brand [light: sepia, dark: ocean]\`) follows light/dark mode; other
-  keys apply to both sides. \`theme: ./brand\` (or \`--theme ./brand\`, the
-  \`.yu\` optional) takes the theme a file defines.
+- Themes: ${list(THEME_NAMES)}. Without a theme: paper, and midnight where
+  the page is dark. \`theme: sepia\` uses sepia in light and dark mode;
+  \`theme: sepia, ocean\` uses ocean in dark mode.
+- Custom theme: \`theme brand extends paper\`, then one \`key: value\` per
+  indented line (or \`theme brand extends midnight [accent: #f97316]\`), then
+  \`theme: brand\` or \`theme: brand, brand-night\`. Without \`extends\` it starts
+  from paper. Keys: ${list(Object.keys(THEME_KEYS))}. A theme is dark when its
+  background is, else like its base; \`mode: dark\` forces it.
+  \`series: teal amber violet\` sets the colors chart series, git lanes and the
+  like take in turn.
+- Theme colors: \`color brand: #f97316\` in a theme makes shades 50 to 950
+  around it, \`color ink: slate\` copies a ramp, eleven colors set every shade,
+  \`color brand-700: #9a3412\` sets one; a built-in name is replaced. Use them
+  like any color: \`[brand]\`, \`fill: brand-100\`, \`accent: brand\`.
+- Theme settings (quick tweaks, applied to both themes of a pair):
+  ${list(SETTING_THEME_KEYS)}. \`node-tone\` and \`group-tone\` take three shade
+  levels (fill, border, text: \`50 300 900\`, \`950/50\` adds opacity, \`none\`,
+  or a CSS color); \`edge-tone\` takes one.
+- \`yuhwa themes midnight\` prints a built-in theme with every key, to copy.
+  \`theme: ./brand\` (or \`--theme ./brand\`, \`.yu\` optional) takes the theme
+  a file defines.
 
 ## Props
 
@@ -193,7 +233,7 @@ failed -> idle: reset [dashed]
 
 \`sub\` is a second, smaller line; \`icon\` an emoji before the label; \`link\`
 makes a node clickable; \`flow: true\` animates an edge; \`constraint: false\`
-keeps an edge out of the layout; \`shape: text\` is an annotation without a box.
+keeps an edge out of the layout; \`shape: plain\` is an annotation without a box.
 
 \`merge: in|out|both\` joins edges sharing a node and side into one trunk with
 a single arrow head. It works as a setting, on a node or group (the edges
@@ -216,10 +256,10 @@ wraps the ranks of a right or left diagram into rows that fit that width.
 \`\`\`yuhwa
 theme: terminal
 checks "checks" [meta: 42s, caps: true] {
-  ✓ typecheck || [[green: pass]]
-  *skipped: e2e*
+  ✓ typecheck || {chip, #10b981 | pass}
+  {muted | skipped: e2e}
   ---
-  bars: 3 5 4 6 8
+  bars: 3, 5, 4, 6, 8
   | type | bump  |
   |------|-------|
   | feat | minor |
@@ -227,54 +267,64 @@ checks "checks" [meta: 42s, caps: true] {
 \`\`\`
 
 Lines: text, \`left || right\` (right-aligned part), \`---\` divider, empty gap.
-Rows: ${code(registry.rows.map((r) => r.syntax ?? r.kind))}; a \`|---|\` row makes a table header.
+Rows: ${code(registry.rows.map((row) => row.syntax ?? row.kind))}; a \`|---|\` row makes a table header.
 Inline markup (in every text: labels, \`sub\`, edge labels, group and panel titles,
-\`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*muted*\`, \`~~strike~~\`, \`\`code\`\`,
-\`[[chip]]\` / \`[[green: chip]]\`, \`{red: text}\`, and styled spans
-\`{color: red, size: 18, weight: 700, italic | text}\` (short: \`{red, bold | text}\`).
-Text props on every element (node, edge label, group and panel title): \`text\`,
+\`title\`, \`subtitle\`, \`footer\`): \`**bold**\`, \`*italic*\`, \`~~strike~~\`, \`\`code\`\`,
+\`{chip | x}\` / \`{chip, green | x}\`, \`{muted | x}\`, and styled spans
+\`{text-color: red, font-size: 18, font-weight: 700, italic | text}\` (short: \`{red, bold | text}\`).
+Text props on every element (node, edge label, group and panel title): \`text-color\`,
 \`font-size\`, \`font-weight\`, \`italic\`; a panel's \`font-size\` scales all its text.
 
 \`legend: .svc Service | --> async | red Deprecated\` and \`footer: a | b\` draw
-strips under the diagram; a legend item starts with a class, colour or arrow.
+strips under the diagram; a legend item starts with a class, color or arrow.
 
 ## Panels: more diagram types in one file
 
-A panel is a block \`kind id "Title" [props] { ... }\` next to the graph; its
-plugin reads the body line by line. \`panels:\` arranges graph and panels,
+A panel is a block \`kind id "Title" { ... }\` next to the graph. Its props
+are \`key: value\` lines at the top of the body; its plugin reads the rest line
+by line. \`panels:\` arranges graph and panels,
 \`panel-gap\` spaces them. A file may hold only panels.
 
 \`\`\`yuhwa
 panels: row
 web -> api -> db
 
-sequence login "Sign in" [numbered] {
-  actor user "Customer" [purple]
+sequence login "Sign in" {
+  numbered: true
+
+  actor user "Customer" [#8b5cf6]
   user -> web: open /login
   web -> api: POST /login
   api --> web: 200 + cookie
 }
-chart p95 "Latency p95" [type: column, unit: ms] {
+chart p95 "Latency p95" {
+  type: column
+  unit: ms
+
   checkout: 120
-  search [green]: 48
+  search [#10b981]: 48
 }
 \`\`\`
 
-Every panel takes ${code(PANEL_PROPS)}; \`frame: false\` drops the box. Body
-lines take \`[props]\` before the colon or at the end of the line.
+Every panel takes ${code(PANEL_PROPS)}. A panel has no box until \`frame: true\`,
+\`color\`, \`background\`, \`stroke\`, \`shadow\` or its own \`theme\` asks for one. Body
+lines take \`[props]\` before the colon or at the end of the line. \`yuhwa guide <kind>\`
+prints one kind in full: a whole example, every header option and its parts.
 
 ${panelLines}
 
 \`\`\`yuhwa
 panels: row
-gantt plan "Launch" [today: 2026-03-10] {
+gantt plan "Launch" {
+  today: 2026-03-10
+
   --- Build ---
-  api "API": 2026-03-02, 5d
-  ui "UI" [active]: after api, 4d
+  api "API": 5d from 2026-03-02
+  ui "UI" [active]: 4d after api
   --- Ship ---
-  beta "Beta" [milestone]: after ui, 0d
+  beta "Beta" [milestone]: 0d after ui
 }
-treeview repo "Repo" {
+files repo "Repo" {
   src/
     index.ts
     core/
@@ -282,9 +332,9 @@ treeview repo "Repo" {
   package.json
 }
 git flow "Release" {
-  commit "init"
+  commit init
   branch feature
-  commit "add login"
+  commit add login
   checkout main
   merge feature [tag: v1.0]
 }
@@ -295,9 +345,9 @@ git flow "Release" {
 \`import "./shared.yu"\` at top level pulls in another file's classes,
 nodes, groups, edges, panels, variables and components; paths resolve against
 the importing file, and the importing file wins on conflicts.
-\`import { api, .svc as .service, $brand } from "./x.yu"\` takes only those.
+\`import api, .svc as .service, $brand from "./x.yu"\` takes only those.
 A file with \`export api, .svc\` (or \`export\` before a declaration:
-\`export def ...\`, \`export $x: 1\`, \`export theme brand {\`) offers only those.
+\`export def ...\`, \`export $x: 1\`, \`export theme brand extends paper\`) offers only those.
 Custom themes come along with every import. Settings stay in their file unless
 written \`export theme: midnight\`; the importer's own setting wins. In the
 browser pass \`render(src, { resolve: (path) => source | undefined })\`.
@@ -305,6 +355,9 @@ A \`yuhwa.kit.yu\` in the diagram's folder or above (up to the repository root)
 shares its themes, settings, classes, variables and components with every
 diagram, without an import; the diagram's own wins. CLI: \`--kit file.yu\`,
 \`--no-kit\`, \`--var name=value\` (a global \`$name\`); render options \`kit\`, \`vars\`.
+A project's \`yuhwa.config.{ts,mts,js,mjs,json}\` (or \`"yuhwa"\` in
+\`package.json\`) may set \`plugins\`, \`kit\`, \`settings\`, \`vars\`, \`classes\` and
+\`themes\` for every diagram below it; check for one before repeating settings.
 
 ## Layout
 
@@ -317,15 +370,15 @@ a -> b
 layout {
   a at 40 40
   b at 260 40 size 160 64
-  a->b via 150 0 ports right left
+  a -> b via 150 0 exit right enter left
 }
 \`\`\`
 
-\`rank a b c\` keeps nodes in one rank. \`align ${ALIGN_SIDES_HINT} a b c\`
+\`rank: a, b, c\` keeps nodes in one rank. \`align ${ALIGN_SIDES_HINT}: a, b, c\`
 lines up nodes or groups on one edge or their centres; neither pins anything.
 
-The editor also writes \`panel at X Y\` (pins a panel) and \`panel:part D\`
-(\`panel:part DX DY\` for free parts, nudges one part). Keep them when editing;
+The editor also writes \`panel at X Y\` (pins a panel) and \`panel part by D\`
+(\`panel part by DX DY\` for free parts, nudges one part). Keep them when editing;
 never write them from scratch:
 
 ${partLines}
@@ -363,6 +416,58 @@ panel. \`yuhwa convert file.mmd\` prints the yuhwa source.
 
 ## Tips
 
-Keep labels short and put detail in \`sub\`. One colour per kind of thing,
+Keep labels short and put detail in \`sub\`. One color per kind of thing,
 defined once as a class. 5 to 20 nodes read best; split larger systems.
-`;
+${statements.length ? `\n## Plugin statements\n\n${statements.map((line) => '- `' + line + '`').join('\n')}\n` : ''}`;
+}
+
+/** @deprecated `guide()` as it was when the package loaded, the built-in kinds only: call `guide()` */
+export const GUIDE: string = guide();
+
+/** the panel kinds `guideFor` knows, including those added by `use()` */
+export const guideKinds = (): string[] => [...registry.panels.keys()];
+
+/** @deprecated `guideKinds()` when the package loaded: call `guideKinds()` */
+export const GUIDE_KINDS: string[] = guideKinds();
+
+/**
+ * one panel kind in full, for `yuhwa guide <kind>`: what its body takes, a
+ * whole example, every header option with what it does, and its draggable
+ * parts. Undefined for a name that is no panel kind.
+ */
+export function guideFor(name: string): string | undefined {
+  const panel = registry.panels.get(name);
+  if (!panel) {
+    return undefined;
+  }
+  const out = [`# yuhwa \`${panel.name}\` panel${panel.title ? ` (${panel.title})` : ''}`, ''];
+  if (panel.description) {
+    out.push(panel.description, '');
+  }
+  const body = panelBody(panel);
+  if (body) {
+    out.push(body, '');
+  }
+  if (panel.example) {
+    out.push('```yuhwa', panel.example.trimEnd(), '```', '');
+  }
+  const hints = headerHints(panel);
+  if (hints.length) {
+    out.push('## Header options', '');
+    for (const [key, hint] of hints) {
+      const help = panel.help?.[key];
+      out.push(`- \`${hint}\`${help ? `: ${help}` : ''}`);
+    }
+    out.push('');
+  }
+  out.push(`Every panel also takes ${code(PANEL_PROPS)}.`, '');
+  if (panel.layoutParts) {
+    out.push('## Layout parts', '', `${panel.layoutParts}.`, '');
+  }
+  out.push(
+    panel.text
+      ? '`yuhwa render file.yu --text` prints this panel as text.'
+      : '`yuhwa render file.yu --text` shows no text form for this panel.',
+  );
+  return out.join('\n') + '\n';
+}

@@ -1,7 +1,8 @@
 /**
  * Treemaps as a panel:
  *
- *   treemap disk "Disk usage" [unit: " GB"] {
+ *   treemap disk "Disk usage" {
+ *     unit: " GB"
  *     Code [blue]
  *       src: 120
  *       tests: 40
@@ -13,14 +14,14 @@
  *
  * Indentation is the tree. A leaf is `Name [color]: value`, a branch a name
  * with lines indented under it; its value is the sum of its leaves. Each
- * top-level branch takes the next palette colour, and `[color]` recolours a
+ * top-level branch takes the next series color, and `[color]` recolors a
  * subtree. Rectangles are squarified (Bruls, Huizing and van Wijk), so they
  * stay close to square.
  *
- * Draggable part (`layout { disk:size 80 40 }`): the bottom right corner
+ * Draggable part (`layout { disk size by 80 40 }`): the bottom right corner
  * makes the map wider and taller.
  */
-import type { YuhwaPlugin, PanelCtx, PanelKind, Box, Props } from '../plugin.ts';
+import type { YuhwaPlugin, PanelCtx, PanelEditing, PanelKind, Box, Props } from '../plugin.ts';
 import {
   num,
   perPass,
@@ -36,17 +37,7 @@ import {
   parseProps,
   splitTrailingProps,
 } from '../plugin.ts';
-import {
-  ellipsize,
-  partId,
-  unquote,
-  isComment,
-  formatNumber,
-  pick,
-  indentOf,
-  indentTree,
-  seriesTone,
-} from './shared.ts';
+import { ellipsize, maxOf, partId, unquote, isComment, formatNumber, pick, indentOf, indentTree } from './shared.ts';
 import { editTreemap, treemapParts } from './treemap-edit.ts';
 
 export interface TNode {
@@ -92,31 +83,31 @@ export function parseTreemap(body: string[], _props: Props, warn: (i: number, ms
     }
     const indent = indentOf(raw);
     const [core, tail] = splitTrailingProps(line, onlyColor);
-    const m = core.match(LINE_RE);
-    if (!m) {
+    const match = core.match(LINE_RE);
+    if (!match) {
       return warn(i, `treemap: cannot read "${line}" (expected "Name: value" or a branch name)`);
     }
     const parent = tree.parent(indent);
     if (tree.depth >= MAX_DEPTH) {
       return warn(i, `treemap: "${line}" nests deeper than ${MAX_DEPTH} levels`);
     }
-    const name = unquote(m[1]);
+    const name = unquote(match[1]);
     const id = partId(name, seen, `n${all.length + 1}`, /^(n\d+|size)$/);
     const node: TNode = {
       name,
       id,
       value: 0,
-      tone: tail.color ?? parseProps(m[2]).color,
+      tone: tail.color ?? parseProps(match[2]).color,
       line: i,
       depth: tree.depth,
       children: [],
     };
-    if (m[3] !== undefined) {
-      const v = Number(m[3]);
-      if (!(v >= 0) || !Number.isFinite(v) || v > 1e300) {
+    if (match[3] !== undefined) {
+      const amount = Number(match[3]);
+      if (!(amount >= 0) || !Number.isFinite(amount) || amount > 1e300) {
         warn(i, `treemap: "${name}" needs a value of 0 or more`);
       } else {
-        own.set(node, v);
+        own.set(node, amount);
       }
     }
     (parent ? parent.children : roots).push(node);
@@ -124,44 +115,44 @@ export function parseTreemap(body: string[], _props: Props, warn: (i: number, ms
     tree.push(indent, node);
   });
   // values add up from the leaves; a branch's own value only counts without children
-  const sum = (n: TNode): number => {
-    if (n.children.length) {
-      if (own.has(n)) {
-        warn(n.line, `treemap: "${n.name}" has lines under it, so its value is their sum, not ${own.get(n)}`);
+  const sum = (node: TNode): number => {
+    if (node.children.length) {
+      if (own.has(node)) {
+        warn(node.line, `treemap: "${node.name}" has lines under it, so its value is their sum, not ${own.get(node)}`);
       }
-      n.value = n.children.reduce((a, c) => a + sum(c), 0);
+      node.value = node.children.reduce((acc, child) => acc + sum(child), 0);
     } else {
-      if (!own.has(n)) {
-        warn(n.line, `treemap: "${n.name}" has no value and nothing under it (write "${n.name}: 10")`);
+      if (!own.has(node)) {
+        warn(node.line, `treemap: "${node.name}" has no value and nothing under it (write "${node.name}: 10")`);
       }
-      n.value = own.get(n) ?? 0;
+      node.value = own.get(node) ?? 0;
     }
-    return n.value;
+    return node.value;
   };
-  const total = roots.reduce((a, n) => a + sum(n), 0);
+  const total = roots.reduce((acc, root) => acc + sum(root), 0);
   return { roots, total, all };
 }
 
-/** squarified layout of `nodes` (largest first) into `r` */
-function squarify(nodes: TNode[], r: Rect): Map<TNode, Rect> {
+/** squarified layout of `nodes` (largest first) into `bounds` */
+function squarify(nodes: TNode[], bounds: Rect): Map<TNode, Rect> {
   const out = new Map<TNode, Rect>();
-  const items = nodes.filter((n) => n.value > 0).sort((a, b) => b.value - a.value);
-  const total = items.reduce((a, n) => a + n.value, 0);
-  if (!items.length || r.w <= 0 || r.h <= 0) {
+  const items = nodes.filter((node) => node.value > 0).sort((a, b) => b.value - a.value);
+  const total = items.reduce((acc, node) => acc + node.value, 0);
+  if (!items.length || bounds.w <= 0 || bounds.h <= 0) {
     return out;
   }
-  const scale = (r.w * r.h) / total;
-  let { x, y, w, h } = r;
+  const scale = (bounds.w * bounds.h) / total;
+  let { x, y, w, h } = bounds;
   /** the worst aspect ratio of a row of areas laid along a side of `side` */
   const worst = (row: number[], side: number) => {
-    const s = row.reduce((a, b) => a + b, 0);
-    let mx = 0;
-    let mn = Infinity;
-    for (const a of row) {
-      mx = Math.max(mx, a);
-      mn = Math.min(mn, a);
+    const rowSum = row.reduce((a, b) => a + b, 0);
+    let largest = 0;
+    let smallest = Infinity;
+    for (const area of row) {
+      largest = Math.max(largest, area);
+      smallest = Math.min(smallest, area);
     }
-    return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
+    return Math.max((side * side * largest) / (rowSum * rowSum), (rowSum * rowSum) / (side * side * smallest));
   };
   let i = 0;
   while (i < items.length) {
@@ -178,28 +169,28 @@ function squarify(nodes: TNode[], r: Rect): Map<TNode, Rect> {
       row.push(items[i]);
       i++;
     }
-    const s = areas.reduce((a, b) => a + b, 0);
+    const rowArea = areas.reduce((a, b) => a + b, 0);
     if (w >= h) {
       // a column on the left
-      const cw = s / h;
+      const columnWidth = rowArea / h;
       let cy = y;
-      row.forEach((n, k) => {
-        const ch = areas[k] / cw;
-        out.set(n, { x, y: cy, w: cw, h: ch });
-        cy += ch;
+      row.forEach((node, k) => {
+        const cellHeight = areas[k] / columnWidth;
+        out.set(node, { x, y: cy, w: columnWidth, h: cellHeight });
+        cy += cellHeight;
       });
-      x += cw;
-      w -= cw;
+      x += columnWidth;
+      w -= columnWidth;
     } else {
-      const rh = s / w;
+      const rowHeight = rowArea / w;
       let cx = x;
-      row.forEach((n, k) => {
-        const rw = areas[k] / rh;
-        out.set(n, { x: cx, y, w: rw, h: rh });
-        cx += rw;
+      row.forEach((node, k) => {
+        const cellWidth = areas[k] / rowHeight;
+        out.set(node, { x: cx, y, w: cellWidth, h: rowHeight });
+        cx += cellWidth;
       });
-      y += rh;
-      h -= rh;
+      y += rowHeight;
+      h -= rowHeight;
     }
   }
   return out;
@@ -215,7 +206,7 @@ interface Placed {
   branch: boolean;
 }
 
-const geometry = perPass(function geometry(t: Treemap, ctx: PanelCtx) {
+const geometry = perPass(function geometry(data: Treemap, ctx: PanelCtx) {
   const fs = ctx.fs * 0.88;
   const size = ctx.offsets.size ?? { x: 0, y: 0 };
   const w = Math.max(fs * 10, (Number(ctx.props.width) || fs * 38) + size.x);
@@ -227,10 +218,10 @@ const geometry = perPass(function geometry(t: Treemap, ctx: PanelCtx) {
   const headers = ctx.props.headers !== 'hide';
   const headH = fs * 1.7;
   const placed: Placed[] = [];
-  const place = (nodes: TNode[], r: Rect, tones: (n: TNode, k: number) => string) => {
-    const rects = squarify(nodes, r);
-    nodes.forEach((n, k) => {
-      const tile = rects.get(n);
+  const place = (nodes: TNode[], bounds: Rect, tones: (node: TNode, k: number) => string) => {
+    const rects = squarify(nodes, bounds);
+    nodes.forEach((node, k) => {
+      const tile = rects.get(node);
       if (!tile) {
         return;
       }
@@ -240,75 +231,89 @@ const geometry = perPass(function geometry(t: Treemap, ctx: PanelCtx) {
         w: Math.max(0, tile.w - half * 2),
         h: Math.max(0, tile.h - half * 2),
       };
-      const tone = n.tone ?? tones(n, k);
-      const branch = n.children.length > 0 && n.depth + 1 < depth;
+      const tone = node.tone ?? tones(node, k);
+      const branch = node.children.length > 0 && node.depth + 1 < depth;
       const header = headers && branch && rect.h > headH * 2 && rect.w > fs * 3;
-      placed.push({ node: n, rect, tone, header, branch });
+      placed.push({ node, rect, tone, header, branch });
       if (branch) {
         const top = header ? headH : pad;
-        place(n.children, { x: rect.x + pad, y: rect.y + top, w: rect.w - pad * 2, h: rect.h - top - pad }, () => tone);
+        place(
+          node.children,
+          { x: rect.x + pad, y: rect.y + top, w: rect.w - pad * 2, h: rect.h - top - pad },
+          () => tone,
+        );
       }
     });
   };
-  place(t.roots, { x: 0, y: 0, w, h }, (_, k) => seriesTone(undefined, k));
+  place(data.roots, { x: 0, y: 0, w, h }, (_, k) => ctx.series(k));
   return { fs, w, h, headH, placed };
 });
 
-/** `v` in the panel's format and unit */
-export function formatValue(v: number, props: Props, total: number): string {
+/** `value` in the panel's format and unit */
+export function formatValue(value: number, props: Props, total: number): string {
   const decimals =
     props.decimals === undefined ? undefined : Math.min(10, Math.max(0, Math.round(Number(props.decimals)) || 0));
-  return formatNumber(v, { unit: props.unit, format: pick(props.format, FORMATS), decimals, total });
+  return formatNumber(value, { unit: props.unit, format: pick(props.format, FORMATS), decimals, total });
 }
 
-function renderTreemap(t: Treemap, box: Box, ctx: PanelCtx): string {
-  const T = ctx.theme;
-  const G = geometry(t, ctx);
-  const { fs } = G;
+function renderTreemap(data: Treemap, box: Box, ctx: PanelCtx): string {
+  const theme = ctx.theme;
+  const layout = geometry(data, ctx);
+  const { fs } = layout;
   const showValues = ctx.props.values !== 'hide';
-  const ink = nodeInk(T);
+  const ink = nodeInk(theme);
   const out: string[] = [];
-  const r = Math.min(4, T.radius);
+  const radius = Math.min(4, theme.radius);
   const pad = fs * 0.45;
-  /** a label line clipped to `w`: the full text, a cut with an ellipsis, or nothing */
-  const line = (s: string, w: number, size: number, weight: number) => {
-    const fits = segsW(parseInline(s), size, T.mono, ctx.measure, weight) <= w;
+  /** a label line clipped to `maxWidth`: the full text, a cut with an ellipsis, or nothing */
+  const line = (label: string, maxWidth: number, size: number, weight: number) => {
+    const fits = segsW(parseInline(label), size, theme.mono, ctx.measure, weight) <= maxWidth;
     if (fits) {
-      return { text: s, cut: false };
+      return { text: label, cut: false };
     }
-    return { text: ellipsize(plainText(s), (c) => ctx.measure(c, size, weight, T.mono) <= w, 2), cut: true };
+    return {
+      text: ellipsize(plainText(label), (candidate) => ctx.measure(candidate, size, weight, theme.mono) <= maxWidth, 2),
+      cut: true,
+    };
   };
-  const text = (x: number, y: number, s: { text: string; cut: boolean }, size: number, weight: number, fill: string) =>
-    s.text
-      ? `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}" xml:space="preserve">${s.cut ? esc(s.text) : tspans(parseInline(s.text), { ...ink, text: fill }, T)}</text>`
+  const text = (
+    x: number,
+    y: number,
+    label: { text: string; cut: boolean },
+    size: number,
+    weight: number,
+    fill: string,
+  ) =>
+    label.text
+      ? `<text x="${f(x)}" y="${f(y)}" dominant-baseline="central" font-size="${f(size)}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}" xml:space="preserve">${label.cut ? esc(label.text) : tspans(parseInline(label.text), { ...ink, text: fill }, theme)}</text>`
       : '';
-  for (const p of G.placed) {
-    const { node, rect, tone } = p;
+  for (const tile of layout.placed) {
+    const { node, rect, tone } = tile;
     const x = box.x + rect.x;
     const y = box.y + rect.y;
-    const color = inkColor(tone, T, T.accent);
-    const { branch } = p;
-    const value = showValues ? formatValue(node.value, ctx.props, t.total) : '';
+    const color = inkColor(tone, theme, theme.accent);
+    const { branch } = tile;
+    const value = showValues ? formatValue(node.value, ctx.props, data.total) : '';
     if (branch) {
       out.push(
-        `<rect x="${f(x)}" y="${f(y)}" width="${f(rect.w)}" height="${f(rect.h)}" rx="${f(r)}" fill="${color}" fill-opacity="${T.dark ? 0.14 : 0.08}" stroke="${color}" stroke-opacity="0.55" stroke-width="1"/>`,
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(rect.w)}" height="${f(rect.h)}" rx="${f(radius)}" fill="${color}" fill-opacity="${theme.dark ? 0.14 : 0.08}" stroke="${color}" stroke-opacity="0.55" stroke-width="1"/>`,
       );
-      if (p.header) {
-        const cy = y + G.headH / 2 + 1;
+      if (tile.header) {
+        const cy = y + layout.headH / 2 + 1;
         const avail = rect.w - pad * 2;
-        const vw = showValues ? ctx.measure(value, fs * 0.8, 400, T.mono) + fs * 0.6 : 0;
-        const name = line(node.name, avail - (vw < avail * 0.5 ? vw : 0), fs * 0.9, 700);
-        out.push(text(x + pad, cy, name, fs * 0.9, 700, inkColor(tone, T, T.node.text)));
-        if (showValues && vw < avail * 0.5 && name.text) {
+        const valueWidth = showValues ? ctx.measure(value, fs * 0.8, 400, theme.mono) + fs * 0.6 : 0;
+        const name = line(node.name, avail - (valueWidth < avail * 0.5 ? valueWidth : 0), fs * 0.9, 700);
+        out.push(text(x + pad, cy, name, fs * 0.9, 700, inkColor(tone, theme, theme.node.text)));
+        if (showValues && valueWidth < avail * 0.5 && name.text) {
           out.push(
-            `<text x="${f(x + rect.w - pad)}" y="${f(cy)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.8)}" fill="${T.node.sub}">${esc(value)}</text>`,
+            `<text x="${f(x + rect.w - pad)}" y="${f(cy)}" dominant-baseline="central" text-anchor="end" font-size="${f(fs * 0.8)}" fill="${theme.node.sub}">${esc(value)}</text>`,
           );
         }
       }
       continue;
     }
     out.push(
-      `<rect x="${f(x)}" y="${f(y)}" width="${f(rect.w)}" height="${f(rect.h)}" rx="${f(r)}" fill="${color}" fill-opacity="${T.dark ? 0.42 : 0.26}" stroke="${color}" stroke-opacity="0.7" stroke-width="1"/>`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rect.w)}" height="${f(rect.h)}" rx="${f(radius)}" fill="${color}" fill-opacity="${theme.dark ? 0.42 : 0.26}" stroke="${color}" stroke-opacity="0.7" stroke-width="1"/>`,
     );
     const avail = rect.w - pad * 2;
     if (avail < fs * 1.2 || rect.h < fs * 1.5) {
@@ -317,30 +322,67 @@ function renderTreemap(t: Treemap, box: Box, ctx: PanelCtx): string {
     // name and value in the top left corner; the value only when it fits whole
     const name = line(node.name, avail, fs, 600);
     const top = rect.h >= fs * 2.4 ? y + pad + fs * 0.65 : y + rect.h / 2;
-    out.push(text(x + pad, top, name, fs, 600, T.node.text));
+    out.push(text(x + pad, top, name, fs, 600, theme.node.text));
     if (showValues && name.text && rect.h >= fs * 3.4) {
-      const v = line(value, avail, fs * 0.85, 400);
-      if (!v.cut) {
-        out.push(text(x + pad, top + fs * 1.25, v, fs * 0.85, 400, T.node.sub));
+      const valueLine = line(value, avail, fs * 0.85, 400);
+      if (!valueLine.cut) {
+        out.push(text(x + pad, top + fs * 1.25, valueLine, fs * 0.85, 400, theme.node.sub));
       }
     }
   }
   return out.join('');
 }
 
+const TREEMAP_EXAMPLE = `treemap disk "Disk usage" {
+  unit: " GB"
+
+  Code
+    src: 120
+    tests: 40
+    docs: 18
+  Media
+    Photos: 300
+    Video
+      Raw: 380
+      Edited: 140
+  System [#64748b]: 60
+}`;
+
+function treemapText(data: Treemap): string[] {
+  const rows: string[][] = [];
+  const walk = (node: TNode, depth: number) => {
+    const share = data.total ? Math.round((node.value / data.total) * 100) : 0;
+    rows.push([`${'  '.repeat(depth)}${plainText(node.name)}`, formatNumber(node.value), `${share}%`]);
+    node.children.forEach((child) => walk(child, depth + 1));
+  };
+  data.roots.forEach((root) => walk(root, 0));
+  const widths = [0, 1].map((column) =>
+    maxOf(
+      rows.map((row) => row[column].length),
+      0,
+    ),
+  );
+  return rows.map((row) => `${row[0].padEnd(widths[0])}  ${row[1].padStart(widths[1])}  ${row[2].padStart(4)}`);
+}
+
 export const treemapKind: PanelKind<Treemap> = {
   name: 'treemap',
+  title: 'Treemap',
+  description: 'Nested rectangles sized by value.',
+  keywords: [],
   guide:
-    'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next palette colour; `[color]` recolours a subtree.',
+    'indentation is the tree: a leaf is `Name [color]: value`, a branch a name with lines indented under it (its value is their sum). Each top-level branch takes the next series color; `[color]` recolors a subtree.',
   layoutParts: '`size DX DY` grows the map',
-  syntax: 'treemap id "Title" [unit: " GB", format: thousands] { Code [blue] / (indented) src: 120 }',
+  syntax: 'treemap id "Title" { unit: " GB"; format: thousands; Code [blue] / (indented) src: 120 }',
   parse: parseTreemap,
-  measure(t, ctx) {
-    if (!t.roots.length) {
+  example: TREEMAP_EXAMPLE,
+  text: treemapText,
+  measure(data, ctx) {
+    if (!data.roots.length) {
       return { w: 0, h: 0 };
     }
-    const G = geometry(t, ctx);
-    return { w: G.w, h: G.h };
+    const layout = geometry(data, ctx);
+    return { w: layout.w, h: layout.h };
   },
   render: renderTreemap,
   options: {
@@ -367,16 +409,21 @@ export const treemapKind: PanelKind<Treemap> = {
     headers: 'show a branch name and total above its tiles, or hide them',
     depth: 'levels drawn; a branch at the last level is one tile with its total',
   },
+};
+
+/** The editor's half of {@link treemapKind}: drag handles and part edits. */
+export const treemapEditing: PanelEditing<Treemap> = {
   parts: treemapParts,
   editPart: editTreemap,
   adds: 'item',
-  handles(t, box, ctx) {
-    const G = geometry(t, ctx);
-    return [{ part: 'size', x: box.x + G.w, y: box.y + G.h, title: 'resize' }];
+  handles(data, box, ctx) {
+    const layout = geometry(data, ctx);
+    return [{ part: 'size', x: box.x + layout.w, y: box.y + layout.h, title: 'resize' }];
   },
 };
 
 export const treemap: YuhwaPlugin = {
   name: 'treemap',
+  description: 'Adds the treemap panel.',
   panels: [treemapKind],
 };

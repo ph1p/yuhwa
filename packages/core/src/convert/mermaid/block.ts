@@ -54,9 +54,9 @@ const WIDTH_RE = /^(.*?[\])}>]|[\w-]+):(\d+)$/;
 const LINK_RE = /(^|[\s\])}])(--|==|-\.|~~~)/;
 
 export const block: Converter = (lines, ctx) => {
-  const g = new Graph();
+  const graph = new Graph();
   if (ctx.title) {
-    g.settings.push(`title: ${JSON.stringify(ctx.title)}`);
+    graph.settings.push(`title: ${JSON.stringify(ctx.title)}`);
   }
   const root: Block = { items: [] };
   const stack: Block[] = [root];
@@ -65,8 +65,8 @@ export const block: Converter = (lines, ctx) => {
   let anon = 0;
   let arrows = false;
 
-  const addNode = (token: string, l: Line): void => {
-    const warn = (m: string) => ctx.warn(l.line, m);
+  const addNode = (token: string, line: Line) => {
+    const warn = (message: string) => ctx.warn(line.line, message);
     const parent = stack.at(-1)!;
     const arrow = token.match(ARROW_RE);
     if (arrow) {
@@ -79,7 +79,7 @@ export const block: Converter = (lines, ctx) => {
         warn(`block arrow direction "${dir}" is not known`);
       }
       arrows = true;
-      const node = g.node(raw, parent.id);
+      const node = graph.node(raw, parent.id);
       const text = cleanLabel(label);
       node.label = [glyph, text].filter(Boolean).join(' ');
       node.classes.push('arrow');
@@ -91,16 +91,16 @@ export const block: Converter = (lines, ctx) => {
     const span = sized ? Number(sized[2]) : 1;
     for (const [re, name] of APPROX) {
       if (re.test(body)) {
-        ctx.warnOnce(`block-shape:${name}`, l.line, `the ${name} shape is drawn as the nearest yuhwa shape`);
+        ctx.warnOnce(`block-shape:${name}`, line.line, `the ${name} shape is drawn as the nearest yuhwa shape`);
       }
     }
-    const read = new FlowStatementReader(body, (raw) => g.id(raw), warn).read();
+    const read = new FlowStatementReader(body, (raw) => graph.id(raw), warn).read();
     const first = read?.nodes[0];
     if (!first) {
       return;
     }
     const raw = body.match(/^[\w-]+/)?.[0] ?? first.id;
-    const node = g.node(raw, parent.id);
+    const node = graph.node(raw, parent.id);
     node.label = first.label ?? node.label ?? raw;
     if (first.shape) {
       node.props.push(`shape: ${first.shape}`);
@@ -109,23 +109,23 @@ export const block: Converter = (lines, ctx) => {
     push(parent, raw, node.label, span);
   };
 
-  const push = (parent: Block, raw: string, label: string, span: number): void => {
-    const id = g.id(raw);
+  const push = (parent: Block, raw: string, label: string, span: number) => {
+    const id = graph.id(raw);
     const old = known.get(id);
     if (old) {
       // a second mention moves nothing: Mermaid keeps the first place
       return;
     }
     const textLines = label.split('\n');
-    const width = Math.max(...textLines.map((t) => t.length)) * 7.5 + 32;
+    const width = Math.max(...textLines.map((textLine) => textLine.length)) * 7.5 + 32;
     const item = { kind: 'node' as const, id, span, lines: textLines.length, width };
     known.set(id, item);
     parent.items.push(item);
   };
 
-  readLines({ lines, index: 0 }, ctx, (l) => {
-    const text = l.text.replace(/;$/, '');
-    if (g.styling(l, ctx)) {
+  readLines({ lines, index: 0 }, ctx, (line) => {
+    const text = line.text.replace(/;$/, '');
+    if (graph.styling(line, ctx)) {
       return true;
     }
     const columns = text.match(/^columns\s+(\d+|auto)$/);
@@ -134,11 +134,11 @@ export const block: Converter = (lines, ctx) => {
       return true;
     }
     if (DIRECTION_RE.test(text)) {
-      ctx.warnOnce('block-direction', l.line, 'direction has no effect on a block diagram and was skipped');
+      ctx.warnOnce('block-direction', line.line, 'direction has no effect on a block diagram and was skipped');
       return true;
     }
     if (LINK_RE.test(text.replace(/"[^"]*"/g, '""'))) {
-      late.push(l);
+      late.push(line);
       return true;
     }
     for (const token of tokens(text)) {
@@ -146,19 +146,19 @@ export const block: Converter = (lines, ctx) => {
         if (stack.length > 1) {
           stack.pop();
         } else {
-          ctx.warn(l.line, 'unmatched "end" was skipped');
+          ctx.warn(line.line, 'unmatched "end" was skipped');
         }
         continue;
       }
-      const blk = token.match(BLOCK_RE);
-      if (blk) {
+      const blockMatch = token.match(BLOCK_RE);
+      if (blockMatch) {
         const parent = stack.at(-1)!;
-        const raw = blk[1] ?? `block${++anon}`;
-        const grp = g.group(raw, parent.id);
-        grp.label = '';
-        grp.props.push(`padding: ${PAD}`);
-        const child: Block = { id: grp.id, items: [] };
-        parent.items.push({ kind: 'block', block: child, span: Number(blk[2] ?? 1) });
+        const raw = blockMatch[1] ?? `block${++anon}`;
+        const group = graph.group(raw, parent.id);
+        group.label = '';
+        group.props.push(`padding: ${PAD}`);
+        const child: Block = { id: group.id, items: [] };
+        parent.items.push({ kind: 'block', block: child, span: Number(blockMatch[2] ?? 1) });
         stack.push(child);
         continue;
       }
@@ -167,7 +167,7 @@ export const block: Converter = (lines, ctx) => {
         stack.at(-1)!.items.push({ kind: 'space', span: Number(space[1] ?? 1) });
         continue;
       }
-      addNode(token, l);
+      addNode(token, line);
     }
     return true;
   });
@@ -176,58 +176,58 @@ export const block: Converter = (lines, ctx) => {
   }
 
   // edges last, so every block is known; edges to a block end on its first node
-  for (const l of late) {
+  for (const line of late) {
     const read = new FlowStatementReader(
-      l.text.replace(/;$/, ''),
-      (raw) => g.id(raw),
-      (m) => ctx.warn(l.line, m),
+      line.text.replace(/;$/, ''),
+      (raw) => graph.id(raw),
+      (message) => ctx.warn(line.line, message),
     ).read();
     if (!read) {
       continue;
     }
-    for (const n of read.nodes) {
-      if (!known.has(n.id) && !g.groups.has(n.id)) {
-        ctx.warn(l.line, `"${n.id}" is not in a block; it was added at the end`);
-        const node = g.node(n.id);
-        node.label = n.label ?? n.id;
-        push(root, n.id, node.label, 1);
+    for (const mentioned of read.nodes) {
+      if (!known.has(mentioned.id) && !graph.groups.has(mentioned.id)) {
+        ctx.warn(line.line, `"${mentioned.id}" is not in a block; it was added at the end`);
+        const node = graph.node(mentioned.id);
+        node.label = mentioned.label ?? mentioned.id;
+        push(root, mentioned.id, node.label, 1);
       }
     }
-    for (const e of read.edges) {
-      const from = endpoint(g, e.from, l, ctx);
-      const to = endpoint(g, e.to, l, ctx);
+    for (const edge of read.edges) {
+      const from = endpoint(graph, edge.from, line, ctx);
+      const to = endpoint(graph, edge.to, line, ctx);
       if (from && to) {
-        g.edge(from, to, e.arrow, e.label, e.props);
+        graph.edge(from, to, edge.arrow, edge.label, edge.props);
       }
     }
   }
 
   if (arrows) {
     ctx.warnOnce('block-arrow', 1, 'block arrows are drawn as an arrow sign next to their label');
-    g.classDefs.push('.arrow [shape: text, font-size: 18]');
+    graph.classDefs.push('.arrow [shape: text, font-size: 18]');
   }
   const cell = cellWidth(root);
   const columns = cols(root);
-  place(root, 0, 0, columns * cell + (columns - 1) * GAP, g.layout);
-  return g.emit();
+  place(root, 0, 0, columns * cell + (columns - 1) * GAP, graph.layout);
+  return graph.emit();
 };
 
 /** an edge end: a node, or the first node inside a block */
-function endpoint(g: Graph, id: string, l: Line, ctx: Ctx): string | undefined {
-  if (g.nodes.has(id)) {
+function endpoint(graph: Graph, id: string, line: Line, ctx: Ctx): string | undefined {
+  if (graph.nodes.has(id)) {
     return id;
   }
-  if (g.groups.has(id)) {
-    ctx.warnOnce('block-edge', l.line, 'edges to a nested block end on its first node');
-    const first = (gid: string): string | undefined =>
-      [...g.nodes.values()].find((n) => n.group === gid)?.id ??
-      [...g.groups.values()]
-        .filter((c) => c.parent === gid)
-        .map((c) => first(c.id))
+  if (graph.groups.has(id)) {
+    ctx.warnOnce('block-edge', line.line, 'edges to a nested block end on its first node');
+    const first = (groupId: string): string | undefined =>
+      [...graph.nodes.values()].find((node) => node.group === groupId)?.id ??
+      [...graph.groups.values()]
+        .filter((child) => child.parent === groupId)
+        .map((child) => first(child.id))
         .find(Boolean);
     const target = first(id);
     if (!target) {
-      ctx.warn(l.line, `block "${id}" is empty, so its edge was skipped`);
+      ctx.warn(line.line, `block "${id}" is empty, so its edge was skipped`);
     }
     return target;
   }
@@ -237,46 +237,46 @@ function endpoint(g: Graph, id: string, l: Line, ctx: Ctx): string | undefined {
 /** a line split at spaces outside brackets and quotes */
 function tokens(text: string): string[] {
   const out: string[] = [];
-  let cur = '';
+  let current = '';
   let depth = 0;
   let quote = false;
-  for (const c of text) {
-    if (c === '"') {
+  for (const char of text) {
+    if (char === '"') {
       quote = !quote;
-    } else if (!quote && '[({<'.includes(c)) {
+    } else if (!quote && '[({<'.includes(char)) {
       depth++;
-    } else if (!quote && '])}>'.includes(c)) {
+    } else if (!quote && '])}>'.includes(char)) {
       depth = Math.max(0, depth - 1);
     }
-    if (/\s/.test(c) && !quote && depth === 0) {
-      if (cur) {
-        out.push(cur);
+    if (/\s/.test(char) && !quote && depth === 0) {
+      if (current) {
+        out.push(current);
       }
-      cur = '';
+      current = '';
     } else {
-      cur += c;
+      current += char;
     }
   }
-  if (cur) {
-    out.push(cur);
+  if (current) {
+    out.push(current);
   }
   return out;
 }
 
 /** the column count: `columns n`, or every item in one row */
-const cols = (b: Block): number =>
-  b.columns ??
+const cols = (block: Block): number =>
+  block.columns ??
   Math.max(
     1,
-    b.items.reduce((sum, i) => sum + i.span, 0),
+    block.items.reduce((sum, item) => sum + item.span, 0),
   );
 
 /** the narrowest cell that fits every item of the block */
-function cellWidth(b: Block): number {
-  const c = cols(b);
+function cellWidth(block: Block): number {
+  const columns = cols(block);
   let cell = MIN_CELL;
-  for (const item of b.items) {
-    const span = Math.min(item.span, c);
+  for (const item of block.items) {
+    const span = Math.min(item.span, columns);
     let need = 0;
     if (item.kind === 'node') {
       need = item.width;
@@ -290,27 +290,27 @@ function cellWidth(b: Block): number {
 }
 
 /** pins every item of the block inside the box at x, y, `width` wide; returns the height used */
-function place(b: Block, x: number, y: number, width: number, out: string[]): number {
-  const c = cols(b);
-  const cell = (width - (c - 1) * GAP) / c;
+function place(block: Block, x: number, y: number, width: number, out: string[]): number {
+  const columns = cols(block);
+  const cell = (width - (columns - 1) * GAP) / columns;
   let col = 0;
   let top = y;
   let rowH = 0;
-  for (const item of b.items) {
-    const span = Math.min(item.span, c);
-    if (col + span > c) {
+  for (const item of block.items) {
+    const span = Math.min(item.span, columns);
+    if (col + span > columns) {
       top += rowH + GAP;
       col = 0;
       rowH = 0;
     }
     const left = x + col * (cell + GAP);
-    const w = span * cell + (span - 1) * GAP;
+    const itemWidth = span * cell + (span - 1) * GAP;
     if (item.kind === 'node') {
-      const h = 36 + item.lines * LINE_H;
-      out.push(`${item.id} at ${r(left)} ${r(top)} size ${r(w)} ${h}`);
-      rowH = Math.max(rowH, h);
+      const height = 36 + item.lines * LINE_H;
+      out.push(`${item.id} at ${round(left)} ${round(top)} size ${round(itemWidth)} ${height}`);
+      rowH = Math.max(rowH, height);
     } else if (item.kind === 'block') {
-      const inner = place(item.block, left + PAD, top + PAD + HEADER, w - 2 * PAD, out);
+      const inner = place(item.block, left + PAD, top + PAD + HEADER, itemWidth - 2 * PAD, out);
       rowH = Math.max(rowH, inner + 2 * PAD + HEADER);
     } else {
       rowH = Math.max(rowH, 56);
@@ -320,4 +320,4 @@ function place(b: Block, x: number, y: number, width: number, out: string[]): nu
   return top + rowH - y;
 }
 
-const r = (n: number): number => Math.round(n);
+const round = (value: number): number => Math.round(value);

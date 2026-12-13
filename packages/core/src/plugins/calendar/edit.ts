@@ -1,4 +1,4 @@
-/** Calendar parts: one per entry line, with its date, text (or value) and colour. */
+/** Calendar parts: one per entry line, with its date, text (or value) and color. */
 import type { PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isoDay } from '../../plugin.ts';
 import { formatNumber, moveActions, padOf } from '../shared.ts';
@@ -9,16 +9,16 @@ const fieldOf = (cal: Calendar) => (cal.type === 'heatmap' ? 'value' : 'text');
 
 export function calendarParts(cal: Calendar): PanelPart[] {
   const key = fieldOf(cal);
-  return cal.entries.map((e, k) => {
-    const text = cal.type === 'heatmap' ? formatNumber(e.value) : e.text;
+  return cal.entries.map((entry, index) => {
+    const text = cal.type === 'heatmap' ? formatNumber(entry.value) : entry.text;
     return {
-      id: e.id,
-      label: text ? `${e.date}: ${text}` : e.date,
-      kind: e.from === e.to ? 'day' : 'range',
-      tone: e.tone,
+      id: entry.id,
+      label: text ? `${entry.date}: ${text}` : entry.date,
+      kind: entry.from === entry.to ? 'day' : 'range',
+      tone: entry.tone,
       fields: { date: 'text', [key]: cal.type === 'heatmap' ? 'number' : 'text' },
-      values: { date: e.date, [key]: text },
-      actions: [...moveActions(k, cal.entries.length), 'remove'],
+      values: { date: entry.date, [key]: text },
+      actions: [...moveActions(index, cal.entries.length), 'remove'],
     };
   });
 }
@@ -39,66 +39,66 @@ export function editCalendar(body: string[], edit: PartEdit, cal: Calendar): Par
   if (edit.op === 'add') {
     let last: Entry | undefined;
     let at = cal.entries.length ? 0 : body.length;
-    for (const e of cal.entries) {
-      last = !last || e.to > last.to ? e : last;
-      at = Math.max(at, e.line + 1);
+    for (const entry of cal.entries) {
+      last = !last || entry.to > last.to ? entry : last;
+      at = Math.max(at, entry.line + 1);
     }
     const day = isoDay(last ? last.to + DAY : Math.floor(Date.now() / DAY) * DAY);
     const text = cal.type === 'heatmap' ? '1' : 'New event';
     next.splice(at, 0, lineOf(last ? padOf(body[last.line]) : '', day, text));
-    return { body: next, id: cal.entries.some((e) => e.date === day) ? undefined : day };
+    return { body: next, id: cal.entries.some((entry) => entry.date === day) ? undefined : day };
   }
-  const k = cal.entries.findIndex((e) => e.id === edit.id);
-  if (k < 0) {
+  const index = cal.entries.findIndex((entry) => entry.id === edit.id);
+  if (index < 0) {
     return null;
   }
-  const e = cal.entries[k];
-  const i = e.line;
+  const entry = cal.entries[index];
+  const lineAt = entry.line;
   if (edit.op === 'remove') {
-    next.splice(i, 1);
+    next.splice(lineAt, 1);
     return { body: next };
   }
   if (edit.op === 'up' || edit.op === 'down') {
-    const o = cal.entries[edit.op === 'up' ? k - 1 : k + 1];
-    if (!o) {
+    const neighbor = cal.entries[edit.op === 'up' ? index - 1 : index + 1];
+    if (!neighbor) {
       return null;
     }
-    [next[i], next[o.line]] = [next[o.line], next[i]];
-    return { body: next, id: e.id };
+    [next[lineAt], next[neighbor.line]] = [next[neighbor.line], next[lineAt]];
+    return { body: next, id: entry.id };
   }
   if (edit.op !== 'set') {
     return null;
   }
-  const old = readEntry(body[i], cal.type);
+  const old = readEntry(body[lineAt], cal.type);
   if (!old.ok) {
     return null;
   }
-  const v = edit.value?.trim() || null;
+  const value = edit.value?.trim() || null;
   let { date, text, tone } = old;
   if (edit.key === 'date') {
-    if (!v) {
+    if (!value) {
       return null;
     }
-    date = v.replace(/\s*\.\.\s*/, '..');
+    date = value.replace(/\s*\.\.\s*/, '..');
   } else if (edit.key === fieldOf(cal)) {
     // an event may lose its text (a marked day); a value may not
-    if (!v && cal.type === 'heatmap') {
+    if (!value && cal.type === 'heatmap') {
       return null;
     }
-    text = v ?? '';
+    text = value ?? '';
   } else if (edit.key === 'color') {
-    tone = v ?? undefined;
+    tone = value ?? undefined;
   } else {
     return null;
   }
-  const out = lineOf(padOf(body[i]), date, text, tone);
+  const out = lineOf(padOf(body[lineAt]), date, text, tone);
   // read the line back: only an edit that parses to what was asked goes in
   const back = readEntry(out, cal.type);
-  if (!back.ok || back.date !== date || back.text !== text || back.tone !== tone || out === body[i]) {
+  if (!back.ok || back.date !== date || back.text !== text || back.tone !== tone || out === body[lineAt]) {
     return null;
   }
-  next[i] = out;
+  next[lineAt] = out;
   // the id follows the date; a repeat keeps its number among the same dates
-  const same = cal.entries.filter((x, j) => j !== k && x.date === date && x.line < i).length;
+  const same = cal.entries.filter((other) => other.date === date && other.line < lineAt).length;
   return { body: next, id: same ? `${date}#${same + 1}` : date };
 }

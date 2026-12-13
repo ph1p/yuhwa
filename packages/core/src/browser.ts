@@ -8,37 +8,44 @@
  *   <yuhwa-diagram theme="midnight">a -> b -> c</yuhwa-diagram>
  *   <yuhwa-diagram src="docs/arch.yu"></yuhwa-diagram>
  *   <yuhwa-diagram src="big.yu" zoom="480px"></yuhwa-diagram>   // pan and zoom
- *   <yuhwa-diagram render="canvas">a -> b</yuhwa-diagram>   // or png; default svg
+ *   <yuhwa-diagram output="canvas">a -> b</yuhwa-diagram>   // or img, png; default svg
  *   el.source = 'a -> b'   // re-renders
  */
-import { render as renderCore, getScheme, joinPath, isYuhwaPath, type Options, type Result } from './index.ts';
+import { render as renderCore, hasDarkSide, type Options, type Result, type ViewOptions } from './index.ts';
 import { canvasMeasure } from './core/measure.ts';
-import { themeFilePath } from './core/path.ts';
+import { fetchImports as loadImports } from './files.ts';
 import { zoomable, zoomHeight, type ZoomOptions } from './zoom.ts';
 import { svgToCanvas, swapForRaster, loadFonts, svgFamilies, type RasterOptions } from './raster.ts';
 import { unquote } from './core/lex.ts';
+import { svgDataUri } from './svg-uri.ts';
 import { MD_LANGUAGES } from './markdown.ts';
 
 // everything from the core API; `render` below adds browser defaults (canvas text
-// measuring, auto dark theme). The IIFE build exposes this module as `Yuhwa`.
+// measuring, auto dark theme). The IIFE build exposes a part of it (`script.ts`).
 export * from './index.ts';
 export { zoomable, zoomHeight, type ZoomOptions, type Zoomer } from './zoom.ts';
 
 const SELECTOR = [
-  ...MD_LANGUAGES.flatMap((l) => [`pre > code.language-${l}`, `pre > code.lang-${l}`]),
+  ...MD_LANGUAGES.flatMap((lang) => [`pre > code.language-${lang}`, `pre > code.lang-${lang}`]),
   'pre.yuhwa',
   'div.yuhwa:not([data-rendered])',
 ].join(', ');
 
-function prefersDark(): boolean {
+function prefersDark() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-export function render(source: string, opts: Options = {}): Result {
+/**
+ * `render` with the browser's text measuring. The reader's color scheme picks
+ * the side of a theme with a dark side, unless `darkTheme` is `false`: then
+ * the SVG follows it by itself.
+ */
+export function render(source: string, opts: Options & Pick<ViewOptions, 'darkTheme'> = {}): Result {
+  const { darkTheme, ...rest } = opts;
   return renderCore(source, {
-    measureFor: (t) => canvasMeasure(t.font),
-    scheme: prefersDark() ? 'dark' : 'light',
-    ...opts,
+    measureFor: (text) => canvasMeasure(text.font),
+    scheme: darkTheme === false ? undefined : prefersDark() ? 'dark' : 'light',
+    ...rest,
   });
 }
 
@@ -47,18 +54,31 @@ export async function renderCanvas(
   source: string,
   opts: Options & RasterOptions = {},
 ): Promise<Result & { canvas: HTMLCanvasElement }> {
-  let r = render(source, opts);
+  let result = render(source, opts);
   // web fonts load on first use: measure again once they are in
-  if (await loadFonts(r.svg)) {
-    r = render(source, opts);
+  if (await loadFonts(result.svg)) {
+    result = render(source, opts);
   }
-  return { ...r, canvas: await svgToCanvas(r.svg, opts) };
+  return { ...result, canvas: await svgToCanvas(result.svg, opts) };
 }
 
-// `import "x"` and `import { a, b } from "x"`
-const IMPORT_RE = /^\s*import\s+(?:\{[^}]*\}\s*from\s+)?"([^"]+)"/gm;
-/** `theme: ./brand.yu`: a theme file is read like an import */
-const THEME_FILE_RE = /^\s*(?:export\s+)?theme\s*:\s*"?(\.{0,2}\/[^"\s[]+)"?/gim;
+/** kit files by path: every diagram on a page that names one kit fetches it once */
+const KITS = new Map<string, Promise<{ text: string; files: Record<string, string> }>>();
+
+function sharedKit(
+  attr: string,
+  path: string,
+  load: (attr: string, path: string) => Promise<{ text: string; files: Record<string, string> }>,
+) {
+  let kit = KITS.get(path);
+  if (!kit) {
+    kit = load(attr, path);
+    // a failed fetch is tried again by the next diagram
+    kit.catch(() => KITS.delete(path));
+    KITS.set(path, kit);
+  }
+  return kit;
+}
 
 /**
  * Fetches every file that `source` imports, and what those import, so
@@ -66,36 +86,18 @@ const THEME_FILE_RE = /^\s*(?:export\s+)?theme\s*:\s*"?(\.{0,2}\/[^"\s[]+)"?/gim
  * path such as `/docs/arch.yu`); a file that fails to load is left out and
  * shows up as a diagnostic on its import line.
  */
-export async function fetchImports(
+export function fetchImports(
   source: string,
   file: string,
   load: (path: string) => Promise<string> = fetchText,
 ): Promise<Record<string, string>> {
-  const files: Record<string, string> = {};
-  const queue: [string, string][] = [[source, file]];
-  while (queue.length) {
-    const [text, from] = queue.shift()!;
-    const named = [...text.matchAll(THEME_FILE_RE)].map((m) => themeFilePath(m[1]) ?? m[1]);
-    const paths = [...[...text.matchAll(IMPORT_RE)].map((m) => m[1]), ...named]
-      .map((rel) => joinPath(from, rel))
-      .filter((p) => isYuhwaPath(p) && !(p in files));
-    await Promise.all(
-      paths.map(async (p) => {
-        files[p] = '';
-        try {
-          files[p] = await load(p);
-          queue.push([files[p], p]);
-        } catch {
-          delete files[p];
-        }
-      }),
-    );
-  }
-  return files;
+  return loadImports(source, file, load);
 }
 
 const fetchText = (url: string) =>
-  fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${url}: HTTP ${r.status}`))));
+  fetch(url).then((response) =>
+    response.ok ? response.text() : Promise.reject(new Error(`${url}: HTTP ${response.status}`)),
+  );
 
 function fit(el: HTMLElement | SVGSVGElement | null | undefined) {
   if (!el) {
@@ -117,7 +119,7 @@ let listening = false;
  * font still loading is measured with its fallback. One `loadingdone`
  * listener serves every diagram; a node that left the page drops out.
  */
-function redrawOnFonts(node: Element, families: Set<string>, redraw: () => void): void {
+function redrawOnFonts(node: Element, families: Set<string>, redraw: () => void) {
   const fonts = typeof document === 'undefined' ? undefined : document.fonts;
   if (!fonts) {
     return;
@@ -127,12 +129,12 @@ function redrawOnFonts(node: Element, families: Set<string>, redraw: () => void)
     return;
   }
   listening = true;
-  fonts.addEventListener('loadingdone', (e) => {
-    const loaded = new Set((e as FontFaceSetLoadEvent).fontfaces.map((f) => unquote(f.family).toLowerCase()));
+  fonts.addEventListener('loadingdone', (event) => {
+    const loaded = new Set((event as FontFaceSetLoadEvent).fontfaces.map((face) => unquote(face.family).toLowerCase()));
     for (const [el, { families, redraw }] of waiting) {
       if (!el.isConnected) {
         waiting.delete(el);
-      } else if ([...families].some((f) => loaded.has(f))) {
+      } else if ([...families].some((family) => loaded.has(family))) {
         redraw();
       }
     }
@@ -140,41 +142,47 @@ function redrawOnFonts(node: Element, families: Set<string>, redraw: () => void)
 }
 
 /**
- * Puts the SVG into `host`. `render="png"` or `"canvas"` then draws it and
- * swaps the drawing in for the SVG, unless `current()` says a newer draw came.
+ * Puts the SVG into `host`. `output="img"` shows it as an `<img>`; `"png"` or
+ * `"canvas"` draws it and swaps the drawing in for the SVG, unless `current()`
+ * says a newer draw came.
  * Without `families` it skips looking for web fonts: the draw before named the same.
  */
 function show(
   host: HTMLElement,
   svg: string,
-  mode: string | undefined,
+  output: string | undefined,
   label: string,
   current: () => boolean,
   families?: Set<string>,
 ) {
-  // the PNG of the draw before
   host.querySelectorAll<HTMLImageElement>('img[src^="blob:"]').forEach((img) => URL.revokeObjectURL(img.src));
+  // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
+  const fonts = families ? loadFonts(svg, families) : Promise.resolve(false);
+  if (output === 'img') {
+    const img = new Image();
+    img.src = svgDataUri(svg);
+    img.alt = label;
+    host.replaceChildren(img);
+    return fit(img);
+  }
   host.innerHTML = svg;
   const node = host.querySelector('svg');
   fit(node);
-  // start loading the web fonts the diagram names; `redrawOnFonts` redraws once they are in
-  const fonts = families ? loadFonts(svg, families) : Promise.resolve(false);
-  if (!node || (mode !== 'png' && mode !== 'canvas')) {
+  if (!node || (output !== 'png' && output !== 'canvas')) {
     return;
   }
   // fonts still loading: the redraw draws then
   void fonts
-    .then((changed) => (changed ? undefined : swapForRaster(node, svg, mode, label, current)))
-    // the SVG stays
-    .then(fit, (e: Error) => console.warn(`yuhwa: ${mode} drawing failed: ${e.message}`));
+    .then((changed) => (changed ? undefined : swapForRaster(node, svg, output, label, current)))
+    .then(fit, (error: Error) => console.warn(`yuhwa: ${output} drawing failed: ${error.message}`));
 }
 
 /** per element, the number of its latest draw: an older draw's PNG swap is dropped */
 const draws = new WeakMap<Element, number>();
 
 interface Paint {
-  /** `svg` (default), `png` or `canvas` */
-  mode?: string;
+  /** `svg` (default), `img`, `png` or `canvas` */
+  output?: string;
   /** accessible name of a PNG or canvas drawing; default the `title:` setting */
   label?: string;
   /** pan and zoom with these options */
@@ -187,23 +195,27 @@ interface Paint {
   live?: () => boolean;
 }
 
-/** Shows `r` in `el` in place of the draw before: the SVG or its drawing, the zoom viewer and the font redraw. */
-function paintInto(el: HTMLElement, r: Result, p: Paint): void {
+/** Shows `result` in `el` in place of the draw before: the SVG or its drawing, the zoom viewer and the font redraw. */
+function paintInto(el: HTMLElement, result: Result, paint: Paint) {
   (el as any).yuhwaZoom?.destroy();
   const draw = (draws.get(el) ?? 0) + 1;
   draws.set(el, draw);
-  const families = p.fonts === false ? undefined : (p.fonts ?? svgFamilies(r.svg));
-  const current = () => draws.get(el) === draw && (p.live?.() ?? true);
-  show(el, r.svg, p.mode, p.label ?? r.diagram.settings.title ?? 'diagram', current, families);
-  if (p.zoom) {
-    zoomable(el, p.zoom);
+  const families = paint.fonts === false ? undefined : (paint.fonts ?? svgFamilies(result.svg));
+  const current = () => draws.get(el) === draw && (paint.live?.() ?? true);
+  show(el, result.svg, paint.output, paint.label ?? result.diagram.settings.title ?? 'diagram', current, families);
+  if (paint.zoom) {
+    zoomable(el, paint.zoom);
   }
   if (families) {
-    redrawOnFonts(el, families, p.redraw);
+    redrawOnFonts(el, families, paint.redraw);
   }
 }
 
-export function run(root: ParentNode = document, opts: Options = {}): void {
+/**
+ * Renders every yuhwa block in `root`: `opts` for all of them, and per block
+ * `data-theme`, `data-output` and `data-zoom` (optionally a height) over them.
+ */
+export function run(root: ParentNode = document, opts: MountOptions = {}): void {
   root.querySelectorAll<HTMLElement>(SELECTOR).forEach((el) => {
     const host = el.tagName === 'CODE' ? (el.parentElement as HTMLElement) : el;
     const source = el.textContent ?? '';
@@ -212,33 +224,52 @@ export function run(root: ParentNode = document, opts: Options = {}): void {
     out.dataset.rendered = 'true';
     out.dataset.source = source;
     const paint = () => {
-      const r = render(source, { theme: host.dataset.theme, ...opts });
-      paintInto(out, r, {
-        mode: host.dataset.render,
-        // `data-zoom` (optionally a height) on the block: pan and zoom
-        zoom: host.dataset.zoom === undefined ? undefined : { height: zoomHeight(host.dataset.zoom) },
-        redraw: paint,
-      });
-      return r;
+      const { renderOpts, output, zoom } = splitOptions(opts, (name) => host.dataset[name]);
+      const result = render(source, renderOpts);
+      paintInto(out, result, { output, zoom, redraw: paint });
+      return result;
     };
     host.replaceWith(out);
     try {
-      const r = paint();
-      for (const d of r.diagnostics) {
-        console.warn(`yuhwa:${d.line}: ${d.message}`);
+      const result = paint();
+      for (const diagnostic of result.diagnostics) {
+        console.warn(`yuhwa:${diagnostic.line}: ${diagnostic.message}`);
       }
-    } catch (e) {
-      out.textContent = `yuhwa error: ${(e as Error).message}`;
+    } catch (error) {
+      out.textContent = `yuhwa error: ${(error as Error).message}`;
       out.style.color = 'crimson';
     }
   });
 }
 
-export interface MountOptions extends Options {
-  /** `svg` (default), `png` or `canvas`, as the `render` attribute of `<yuhwa-diagram>` */
-  render?: 'svg' | 'png' | 'canvas';
-  /** pan and zoom; a number or CSS length sets the height */
-  zoom?: boolean | number | string;
+/**
+ * Splits mount options into the render options and the paint options, with a
+ * block's own `theme`, `output` and `zoom` (its attributes or `data-*`) over them.
+ */
+function splitOptions(
+  opts: MountOptions,
+  own: (name: 'theme' | 'output' | 'zoom') => string | null | undefined = () => undefined,
+) {
+  const { output, zoom, ...renderOpts } = opts;
+  return {
+    renderOpts: { ...renderOpts, theme: own('theme') ?? renderOpts.theme },
+    output: own('output') ?? output,
+    zoom: zoomOptions(own('zoom') ?? zoom),
+  };
+}
+
+/** the viewer for a `zoom` option: on, a height, or the viewer's own options */
+function zoomOptions(zoom: MountOptions['zoom']): ZoomOptions | undefined {
+  if (zoom === undefined || zoom === false) {
+    return undefined;
+  }
+  return typeof zoom === 'object' ? zoom : { height: zoomHeight(zoom) };
+}
+
+/** what `mount`, `run` and `<yuhwa-diagram>` take: the diagram options and the view options */
+export interface MountOptions extends Options, Omit<ViewOptions, 'zoom'> {
+  /** pan and zoom; a number (pixels) or CSS length sets the height, an object sets the viewer's options */
+  zoom?: ViewOptions['zoom'] | ZoomOptions;
 }
 
 export interface Mounted {
@@ -246,13 +277,13 @@ export interface Mounted {
   readonly result: Result;
   /** re-renders with new source, and options merged over the ones given before */
   update(source: string, opts?: MountOptions): Result;
-  /** empties the element and stops following fonts and the colour scheme */
+  /** empties the element and stops following fonts and the color scheme */
   destroy(): void;
 }
 
 /**
  * Renders `source` into `el` and keeps it there: `update` re-renders in place,
- * for live previews and editors. With no theme set, or `auto`, the diagram
+ * for live previews and editors. With no theme set, or a pair, the diagram
  * follows the reader's light or dark mode as it changes. Never throws on bad
  * source: the diagnostics are on `result`.
  */
@@ -263,7 +294,7 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
   let alive = true;
   const scheme = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)');
   let following = false;
-  // the light/dark listener, on while the theme is unset or a pair (`auto`)
+  // the light/dark listener, on while the theme is unset or a pair
   const follow = (on: boolean) => {
     if (scheme && on !== following) {
       following = on;
@@ -277,22 +308,23 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
     if (!alive) {
       return result;
     }
-    const { render: mode, zoom, ...renderOpts } = options;
+    const { renderOpts, output, zoom } = splitOptions(options);
     result = render(src, renderOpts);
     const families = svgFamilies(result.svg);
     const key = [...families].sort().join('|');
     const scan = key !== fonts;
     fonts = key;
     paintInto(el, result, {
-      mode,
-      zoom:
-        zoom === undefined || zoom === false ? undefined : { height: zoomHeight(zoom === true ? '' : String(zoom)) },
+      output,
+      zoom,
       redraw: paint,
       fonts: scan && families,
       live: () => alive,
     });
-    const theme = renderOpts.theme ?? result.diagram.settings.theme;
-    follow(theme === undefined || getScheme(theme, result.diagram.themes) !== undefined);
+    // with `darkTheme: false` the SVG follows the scheme by itself
+    follow(
+      renderOpts.darkTheme !== false && hasDarkSide(renderOpts.theme, result.diagram.themes, result.diagram.settings),
+    );
     return result;
   };
   paint();
@@ -318,27 +350,45 @@ export function mount(el: HTMLElement, source: string, opts: MountOptions = {}):
   };
 }
 
+/**
+ * what `<yuhwa-diagram>` takes from JavaScript through its `options` property;
+ * the element's attributes win, and `src` and `kit` fetch the files
+ */
+export type ElementOptions = Omit<MountOptions, 'resolve' | 'file' | 'kit'>;
+
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
 /**
- * <yuhwa-diagram [theme] [src] [zoom[=height]] [wheel]>source</yuhwa-diagram>;
+ * <yuhwa-diagram [theme] [src] [kit] [output] [zoom[=height]] [wheel]>source</yuhwa-diagram>;
  * fires `yuhwa:render` with the diagnostics. `zoom` makes it a pan and zoom
- * viewer, `wheel` lets the plain mouse wheel zoom it.
+ * viewer, `wheel` lets the plain mouse wheel zoom it. The `options`
+ * property takes the options of `mount` from JavaScript; attributes win.
  */
 export class YuhwaDiagram extends Base {
-  static observedAttributes: string[] = ['theme', 'src', 'zoom', 'wheel', 'render'];
+  static observedAttributes: string[] = ['theme', 'src', 'kit', 'output', 'zoom', 'wheel'];
   #source: string | null = null;
   #fetched: string | null = null;
   #request = 0;
   #file: string | undefined;
   #files: Record<string, string> = {};
+  #kit: string | undefined;
+  #options: ElementOptions = {};
+
+  /** the options of `mount`: theme, variables, settings, classes, themes, output, zoom ... */
+  get options(): ElementOptions {
+    return this.#options;
+  }
+  set options(value: ElementOptions) {
+    this.#options = value;
+    this.#draw();
+  }
 
   get source(): string {
     return this.#source ?? '';
   }
-  set source(v: string) {
+  set source(value: string) {
     this.#request++;
-    this.#source = v;
+    this.#source = value;
     this.#draw();
   }
 
@@ -360,33 +410,50 @@ export class YuhwaDiagram extends Base {
 
   #update() {
     const src = this.getAttribute('src');
-    if (src === this.#fetched) {
+    const kit = this.getAttribute('kit');
+    const fetching = `${src}\n${kit}`;
+    if (fetching === this.#fetched) {
       return this.#draw();
     }
     const request = ++this.#request;
-    this.#fetched = src;
-    if (!src) {
+    this.#fetched = fetching;
+    if (!src && !kit) {
+      this.#files = {};
+      this.#kit = undefined;
       return this.#draw();
     }
-    const url = new URL(src, location.href);
     // same origin: work with the path so `import "../x"` stays on this site
-    const file = url.origin === location.origin ? url.pathname : url.href;
-    fetchText(url.href)
-      .then(async (t) => {
+    const pathOf = (attr: string) => {
+      const url = new URL(attr, location.href);
+      return url.origin === location.origin ? url.pathname : url.href;
+    };
+    const file = src ? pathOf(src) : this.#file;
+    const kitFile = kit ? pathOf(kit) : undefined;
+    // the kit file and what it imports, like the source and its imports
+    const withImports = async (attr: string, path: string) => {
+      const text = await fetchText(new URL(attr, location.href).href);
+      return { text, files: { [path]: text, ...(await fetchImports(text, path)) } };
+    };
+    Promise.all([
+      src && file ? withImports(src, file) : undefined,
+      kit && kitFile ? sharedKit(kit, kitFile, withImports) : undefined,
+    ])
+      .then(([own, shared]) => {
         if (request !== this.#request) {
           return;
         }
-        const files = await fetchImports(t, file);
-        if (request !== this.#request) {
-          return;
-        }
-        this.#files = files;
+        this.#files = { ...shared?.files, ...own?.files };
         this.#file = file;
-        this.source = t;
+        this.#kit = kitFile;
+        if (own) {
+          this.source = own.text;
+        } else {
+          this.#draw();
+        }
       })
-      .catch((e: Error) => {
+      .catch((error: Error) => {
         if (request === this.#request) {
-          this.#fail(e.message);
+          this.#fail(error.message);
         }
       });
   }
@@ -397,40 +464,43 @@ export class YuhwaDiagram extends Base {
     }
     try {
       const files = this.#files;
-      const r = render(this.#source, {
-        theme: this.getAttribute('theme') ?? undefined,
+      const { renderOpts, output, zoom } = splitOptions(this.#options, (name) => this.getAttribute(name));
+      const result = render(this.#source, {
+        ...renderOpts,
         file: this.#file,
-        resolve: (p) => files[p],
+        kit: this.#kit,
+        resolve: (path) => files[path],
       });
-      const zoom = this.getAttribute('zoom');
-      paintInto(this, r, {
-        mode: this.getAttribute('render') ?? undefined,
+      paintInto(this, result, {
+        output,
         label: this.getAttribute('aria-label') ?? undefined,
-        zoom: zoom === null ? undefined : { height: zoomHeight(zoom), wheel: this.hasAttribute('wheel') },
+        zoom: zoom && this.hasAttribute('wheel') ? { ...zoom, wheel: true } : zoom,
         redraw: () => this.#draw(),
       });
       // the viewer's buttons cannot live inside role=img
-      this.setAttribute('role', zoom === null ? 'img' : 'group');
+      this.setAttribute('role', zoom ? 'group' : 'img');
       // label from `title:` unless the page set its own
       if (!this.hasAttribute('aria-label') || this.dataset.autoLabel) {
-        const t = r.diagram.settings.title;
-        if (t) {
-          (this.setAttribute('aria-label', t), (this.dataset.autoLabel = '1'));
+        const title = result.diagram.settings.title;
+        if (title) {
+          (this.setAttribute('aria-label', title), (this.dataset.autoLabel = '1'));
         } else if (this.dataset.autoLabel) {
           (this.removeAttribute('aria-label'), delete this.dataset.autoLabel);
         }
       }
-      for (const d of r.diagnostics) {
-        console.warn(`yuhwa:${d.line}: ${d.message}`);
+      for (const diagnostic of result.diagnostics) {
+        console.warn(`yuhwa:${diagnostic.line}: ${diagnostic.message}`);
       }
-      this.dispatchEvent(new CustomEvent('yuhwa:render', { detail: { diagnostics: r.diagnostics, format: r.format } }));
-    } catch (e) {
-      this.#fail((e as Error).message);
+      this.dispatchEvent(
+        new CustomEvent('yuhwa:render', { detail: { diagnostics: result.diagnostics, format: result.format } }),
+      );
+    } catch (error) {
+      this.#fail((error as Error).message);
     }
   }
 
-  #fail(msg: string) {
-    this.textContent = `yuhwa error: ${msg}`;
+  #fail(message: string) {
+    this.textContent = `yuhwa error: ${message}`;
     this.style.color = 'crimson';
   }
 }

@@ -50,7 +50,7 @@ test('git activity: counts dates per day and skips other lines', () => {
   const result = fromGitActivity('2026-01-02\n\nnot a date\n2026-01-02\n2026-01-01\n', { to: '2026-01-31' });
   assert.equal(
     result.source,
-    'calendar commits "commits" [type: heatmap, unit: commits, from: 2026-01-01, to: 2026-01-31] {\n  2026-01-01: 1\n  2026-01-02: 2\n}\n',
+    'calendar commits "commits" {\n  type: heatmap\n  unit: commits\n  from: 2026-01-01\n  to: 2026-01-31\n\n  2026-01-01: 1\n  2026-01-02: 2\n}\n',
   );
   assert.deepEqual(render(result.source).diagnostics, []);
   assert.match(fromGitActivity('').warnings[0].message, /no commits/);

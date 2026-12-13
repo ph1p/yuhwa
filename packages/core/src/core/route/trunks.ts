@@ -22,19 +22,19 @@ export function groupTrunks(items: Item[]): Trunk[] {
       const node = end === 0 ? it.a : it.b;
       const side = it.sides[end];
       const head = end === 0 ? it.tailKind : it.headKind;
-      const k = [end, node.id, side, head, look].join('\u0000');
-      const trunk = groups.get(k);
+      const key = [end, node.id, side, head, look].join('\u0000');
+      const trunk = groups.get(key);
       if (trunk) {
         trunk.members.push(it);
       } else {
-        groups.set(k, { members: [it], lead: it, end, node, side, reach: 0 });
+        groups.set(key, { members: [it], lead: it, end, node, side, reach: 0 });
       }
     }
   }
-  const trunks = [...groups.values()].filter((t) => t.members.length > 1);
-  for (const t of trunks) {
-    for (const m of t.members) {
-      m.merged[t.end] = t;
+  const trunks = [...groups.values()].filter((trunk) => trunk.members.length > 1);
+  for (const trunk of trunks) {
+    for (const member of trunk.members) {
+      member.merged[trunk.end] = trunk;
     }
   }
   return trunks;
@@ -53,16 +53,21 @@ export function sizeTrunks(trunks: Trunk[]): Trunk[] {
   return trunks.filter((trunk) => {
     const { end, node } = trunk;
     const port = portPoint(node.shape, node, trunk.side, 0);
-    const n = SIDE_NORMAL[trunk.side];
-    const along = (q: Point) => (q.x - port.x) * n.x + (q.y - port.y) * n.y;
+    const normal = SIDE_NORMAL[trunk.side];
+    const along = (point: Point) => (point.x - port.x) * normal.x + (point.y - port.y) * normal.y;
     const room = Math.min(
-      ...trunk.members.map((m) => {
-        const via = end === 0 ? m.via[0] : m.via[m.via.length - 1];
+      ...trunk.members.map((member) => {
+        const via = end === 0 ? member.via[0] : member.via[member.via.length - 1];
         if (via) {
           return along(via);
         }
-        const o = end === 0 ? m.b : m.a;
-        const corners = [o, { x: o.x + o.w, y: o.y }, { x: o.x, y: o.y + o.h }, { x: o.x + o.w, y: o.y + o.h }];
+        const farNode = end === 0 ? member.b : member.a;
+        const corners = [
+          farNode,
+          { x: farNode.x + farNode.w, y: farNode.y },
+          { x: farNode.x, y: farNode.y + farNode.h },
+          { x: farNode.x + farNode.w, y: farNode.y + farNode.h },
+        ];
         return Math.min(...corners.map(along));
       }),
     );
@@ -70,8 +75,8 @@ export function sizeTrunks(trunks: Trunk[]): Trunk[] {
     if (trunk.reach >= TRUNK_MIN) {
       return true;
     }
-    for (const m of trunk.members) {
-      m.merged[end] = undefined;
+    for (const member of trunk.members) {
+      member.merged[end] = undefined;
     }
     return false;
   });
@@ -83,8 +88,8 @@ export function placeJunctions(trunks: Trunk[]): void {
     const { end, lead } = trunk;
     const port = portPoint(trunk.node.shape, trunk.node, trunk.side, lead.t[end]);
     trunk.junction = add(port, SIDE_NORMAL[trunk.side], trunk.reach);
-    for (const m of trunk.members) {
-      m.t[end] = lead.t[end];
+    for (const member of trunk.members) {
+      member.t[end] = lead.t[end];
     }
   }
 }

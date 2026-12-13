@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render } from '../src/index.ts';
-import { GUIDE } from '../src/core/guide.ts';
+import { guide } from '../src/core/guide.ts';
+
+const GUIDE = guide();
 import { registry } from '../src/core/plugin.ts';
 import { KNOWN_SETTINGS } from '../src/core/parse.ts';
 import { NODE_PROPS, EDGE_PROPS, GROUP_PROPS, PANEL_PROPS } from '../src/core/lint.ts';
 import { THEME_KEYS, THEME_NAMES } from '../src/core/theme.ts';
+import { editingOf } from '../src/core/edit/editing.ts';
 
 test('every yuhwa snippet in the AI guide parses cleanly', () => {
   const blocks = [...GUIDE.matchAll(/```yuhwa\n([\s\S]*?)```/g)].map((m) => m[1]);
@@ -29,9 +32,15 @@ test('the AI guide names every setting, prop, theme key and panel', () => {
 test('every built-in panel describes its body and its layout parts', () => {
   for (const p of registry.panels.values()) {
     assert.ok(p.guide, `${p.name}: no guide`);
-    assert.ok(GUIDE.includes(p.guide), p.name);
-    if (p.handles) {
+    // the first letter is capitalised after the title and description
+    assert.ok(GUIDE.includes(p.guide.slice(1)), p.name);
+    if (editingOf(p).handles) {
       assert.ok(p.layoutParts && GUIDE.includes(p.layoutParts), `${p.name}: no layoutParts`);
     }
   }
+});
+
+test('the AI guide names the card header props as they are written now', () => {
+  const header = GUIDE.match(/`font-size`\/`font-weight`\/`([\w-]+)` style the header/);
+  assert.ok(header && NODE_PROPS.includes(header[1]), `unknown header prop "${header?.[1]}"`);
 });

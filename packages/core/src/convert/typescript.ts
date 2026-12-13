@@ -9,7 +9,7 @@
  * anywhere, the browser included.
  */
 import type { ConvertResult } from './mermaid.ts';
-import { edgeLabel, q, toId } from './mermaid/util.ts';
+import { edgeLabel, quote, settingValue, toId } from './mermaid/util.ts';
 import { parseInline } from '../core/inline.ts';
 import { scan, type Decl, type SourceFile } from './typescript/scan.ts';
 
@@ -32,7 +32,7 @@ const IDENT_RE = /[A-Za-z_$][\w$]*/g;
 /**
  * Text a card body line shows as is: when yuhwa would read inline markup in
  * it, breaks that markup up
- * (`**`, `*x*`, `~~`, backticks, `[[`, `{…}` spans, `||`, a leading
+ * (`**`, `*x*`, `~~`, backticks, `{…}` spans, `||`, a leading
  * `|` and a ` //` comment).
  */
 export function bodyText(text: string): string {
@@ -58,10 +58,10 @@ export function bodyText(text: string): string {
 
 // ---------------------------------------------------------------- output
 
-function cardLines(decl: Decl, indent: string): string[] {
-  const head = [decl.id, q(bodyText(decl.label))];
+function cardLines(decl: Decl, indent: string) {
+  const head = [decl.id, quote(bodyText(decl.label))];
   if (decl.sub) {
-    head.push(`[sub: ${q(decl.sub)}]`);
+    head.push(`[sub: ${quote(decl.sub)}]`);
   }
   const rule = decl.attrs.length && decl.methods.length ? ['---'] : [];
   const body = [...decl.attrs, ...rule, ...decl.methods];
@@ -91,7 +91,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
   // ids: the first declaration of a name keeps it, later ones get _2, _3
   const used = new Set<string>();
   const byName = new Map<string, Decl>();
-  const uniqueId = (name: string): string => {
+  const uniqueId = (name: string) => {
     const base = toId(name);
     let id = base;
     for (let suffix = 2; used.has(id); suffix++) {
@@ -109,7 +109,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
 
   // extends/implements targets the input does not declare get a bare card
   const undeclared = new Map<string, string>();
-  const targetId = (name: string): string => {
+  const targetId = (name: string) => {
     const decl = byName.get(name);
     if (decl) {
       return decl.id;
@@ -135,7 +135,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
       addEdge(`${decl.id} -- ${targetId(base)}: [head: open]`);
     }
     for (const iface of decl.implements) {
-      addEdge(`${decl.id} .. ${targetId(iface)}: [head: open]`);
+      addEdge(`${decl.id} ..> ${targetId(iface)}: [head: open]`);
     }
   }
   if (opts.associations !== false) {
@@ -173,7 +173,7 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
         groupId += '_file';
       }
       used.add(groupId);
-      lines.push(`group ${groupId} ${q(file)} {`);
+      lines.push(`group ${groupId} ${quote(file)} {`);
       for (const decl of decls.filter((candidate) => candidate.file === file)) {
         lines.push(...cardLines(decl, '  '));
       }
@@ -185,10 +185,13 @@ export function fromTypeScript(files: SourceFile[], opts: TypeScriptOptions = {}
     }
   }
   for (const [name, id] of undeclared) {
-    lines.push(id === name ? id : `${id} ${q(name)}`);
+    lines.push(id === name ? id : `${id} ${quote(name)}`);
   }
 
-  const head = [opts.title ? `title: ${opts.title}` : '', `direction: ${opts.direction ?? 'down'}`].filter(Boolean);
+  const head = [
+    opts.title ? `title: ${settingValue(opts.title)}` : '',
+    `direction: ${opts.direction ?? 'down'}`,
+  ].filter(Boolean);
   const body = edges.length ? [...lines, '', ...edges] : lines;
   return { source: [...head, '', ...body].join('\n') + '\n', warnings };
 }

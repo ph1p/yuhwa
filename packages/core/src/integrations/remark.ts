@@ -4,7 +4,7 @@
  * Nextra, Fumadocs, Rspress, Astro and Starlight.
  *
  *   import remarkYuhwa from 'yuhwa/remark';
- *   remarkPlugins: [[remarkYuhwa, { darkTheme: 'midnight' }]]
+ *   remarkPlugins: [[remarkYuhwa, { theme: 'sepia, ocean' }]]
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
  * A fence with `no-render` (```yuhwa no-render) stays a code block.
@@ -43,8 +43,8 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
             file: path,
             line: child.position?.start.line,
           });
-          for (const f of figure.files) {
-            files.add(f);
+          for (const diagramFile of figure.files) {
+            files.add(diagramFile);
           }
           rendered = true;
           node.children![i] = { ...mdastElement('yuhwa', figure.hast), position: child.position };
@@ -58,7 +58,7 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
     if (path) {
       trackPage(path, files);
     }
-    if (rendered && opts.zoom === 'inline') {
+    if (rendered && opts.inlineScript) {
       tree.children?.push(mdastElement('yuhwaZoom', zoomTag()));
     }
   };

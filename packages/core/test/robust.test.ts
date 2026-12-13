@@ -36,7 +36,7 @@ test('names of Object.prototype keys are plain names', () => {
       `${k}()`,
       `theme ${k} { accent: red }\ntheme: ${k}\na`,
       `direction: ${k}\na -> b`,
-      `timeline [color: ${k}] {\n  2020: x\n}`,
+      `timeline {\n  color: ${k}\n  2020: x\n}`,
     ]) {
       const r = quick(src);
       assert.doesNotMatch(r.svg, /native code|undefined|NaN/, src);
@@ -54,7 +54,7 @@ test('long blank runs and unclosed brackets stay linear', () => {
     'mermaid link text': `graph TD\nA-- ${'x '.repeat(15000)}`,
     'unclosed spans': `a "${'**x'.repeat(10000)}${'[['.repeat(10000)}${'{x|'.repeat(10000)}"`,
     timeline: `timeline {\n  2020: x [a]${sp}y\n}`,
-    treeview: `treeview {\n  a [x]${sp}y\n  b${' ['.repeat(10000)}\n}`,
+    files: `files {\n  a [x]${sp}y\n  b${' ['.repeat(10000)}\n}`,
     sequence: `sequence {\n  a ->${sp}b: x\n}`,
     'nested groups': `${'g {\n'.repeat(2000)}a${'\n}'.repeat(2000)}`,
   };
