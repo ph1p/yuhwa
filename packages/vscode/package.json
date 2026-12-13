@@ -1,7 +1,7 @@
 {
   "name": "yuhwa-vscode",
   "displayName": "yuhwa",
-  "version": "2.0.0-beta.4",
+  "version": "2.0.0",
   "private": true,
   "description": "Edit yuhwa diagrams visually or as source, with highlighting, diagnostics, completion and formatting.",
   "categories": [
