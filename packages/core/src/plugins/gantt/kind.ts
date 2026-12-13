@@ -105,7 +105,8 @@ export const ganttKind: PanelKind<Gantt> = {
     rows: 'zebra stripes behind the rows',
     grid: 'the vertical tick lines',
     summary: 'the bar over each section: auto shows it for sections with two or more tasks',
-    weekends: 'shade Saturdays and Sundays',
+    weekends:
+      'show shades Saturdays and Sundays behind the bars; hide (the default) leaves them plain. The days stay on the axis either way',
     arrows: 'the dependency lines; hide keeps only `a -> b` links',
   },
   example: GANTT_EXAMPLE,

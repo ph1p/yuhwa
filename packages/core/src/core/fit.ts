@@ -357,9 +357,15 @@ const shared = (first: Box, second: Box): number =>
 const quoted = (text: string): string => `"${text.length > 32 ? text.slice(0, 31).trimEnd() + '…' : text}"`;
 
 /** the 1-based source line the owning statement sits on */
-function lineOf(owner: Owner | undefined, diagram: Diagram): number {
+function lineOf(owner: Owner | undefined, diagram: Diagram, content = ''): number {
   if (!owner) {
     return 1;
+  }
+  const panel = owner.kind === 'panel' ? diagram.panels.find((candidate) => candidate.id === owner.id) : undefined;
+  // a panel's text points at the body line that holds it, when there is one
+  const bodyLine = panel?.bodyAt !== undefined && content ? panel.body.findIndex((line) => line.includes(content)) : -1;
+  if (panel?.bodyAt !== undefined && bodyLine >= 0) {
+    return panel.bodyAt + bodyLine + 1;
   }
   const zeroBased =
     owner.kind === 'node'
@@ -374,6 +380,15 @@ function lineOf(owner: Owner | undefined, diagram: Diagram): number {
 
 const describe = (owner: Owner | undefined): string => (owner ? `${owner.kind} ${owner.id}` : 'the diagram');
 
+/** what to change when an owner's text runs past its box */
+const OVERFLOW_FIX: Record<Owner['kind'], string> = {
+  node: 'shorten the label, wrap it with \\n or widen the node with [width: …]',
+  group: 'shorten the label or widen the group with [width: …]',
+  edge: 'shorten the label, or give the edge room with [length: 2] after its colon',
+  panel:
+    'shorten the text or widen the panel with [width: …]; `yuhwa guide <kind>` lists the options that hide or move its notes',
+};
+
 /**
  * Text in a rendered diagram that runs past its box or the canvas, or covers
  * other text, as warnings (`overflow`, `overlap`). Widths are estimated, so a
@@ -382,9 +397,9 @@ const describe = (owner: Owner | undefined): string => (owner ? `${owner.kind} $
 export function checkFit(svg: string, diagram: Diagram): Diagnostic[] {
   const { rects, texts, canvas } = read(svg);
   const found: Diagnostic[] = [];
-  const add = (owner: Owner | undefined, code: 'overflow' | 'overlap', message: string) => {
+  const add = (owner: Owner | undefined, code: 'overflow' | 'overlap', message: string, content: string) => {
     if (found.length < MAX_FINDINGS) {
-      found.push({ line: lineOf(owner, diagram), message, severity: 'warning', code });
+      found.push({ line: lineOf(owner, diagram, content), message, severity: 'warning', code });
     }
   };
   const boxes = rects.filter((rect) => !canvas || rect.w < canvas.w || rect.h < canvas.h);
@@ -402,7 +417,8 @@ export function checkFit(svg: string, diagram: Diagram): Diagnostic[] {
       add(
         text.owner,
         'overflow',
-        `${describe(text.owner)}: text ${quoted(text.content)} runs ${Math.ceil(past)}px past ${where}`,
+        `${describe(text.owner)}: text ${quoted(text.content)} runs ${Math.ceil(past)}px past ${where}: ${text.owner ? OVERFLOW_FIX[text.owner.kind] : 'shorten it'}`,
+        text.content,
       );
     }
   }
@@ -420,6 +436,7 @@ export function checkFit(svg: string, diagram: Diagram): Diagnostic[] {
           one.owner,
           'overlap',
           `${describe(one.owner)}: text ${quoted(one.content)} covers ${quoted(other.content)}`,
+          one.content,
         );
       }
     }

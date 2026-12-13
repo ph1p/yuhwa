@@ -5,6 +5,7 @@ import { dedent } from './inline.ts';
 import type { Component } from './types.ts';
 import { blockBraces, lex, stripComment, unquote } from './lex.ts';
 import type { Ctx, Parser } from './state.ts';
+import { foreignHint } from './foreign.ts';
 
 /** caps that keep a hostile source from hanging `render()` */
 const MAX_LINE = 100_000;
@@ -233,7 +234,15 @@ export function componentLine(
       expand(parser, def, done ? call[2] : substitute(parser, call[2], lineIndex), lineIndex);
       return true;
     }
-    if (!lex(raw).tokens.some((token) => token.kind === 'arrow')) {
+    const tokens = lex(raw).tokens;
+    // `C((Hub))`, or `A(Round)` with no def in sight: Mermaid shapes, reported by foreignHint
+    const mermaid =
+      /^[([]/.test(call[2]) ||
+      (/^\p{Lu}/u.test(call[1]) && !Object.keys(parser.defs).length && !Object.keys(scope).length);
+    if (mermaid && foreignHint(tokens, raw)) {
+      return false;
+    }
+    if (!tokens.some((token) => token.kind === 'arrow')) {
       parser.warn(lineIndex, `Unknown component "${call[1]}"${didYouMean(call[1], Object.keys(parser.defs))}`, 'error');
       return true;
     }

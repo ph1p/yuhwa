@@ -104,7 +104,7 @@ export const sankeyKind: PanelKind<Sankey> = {
     'link-color': 'one color for every link, instead of `links`',
     align: 'which column nodes go to: sinks to the right (justify), as early or as late as possible, or centred',
     values: 'show each node total after its name',
-    unit: 'appended to every value, e.g. " TWh" or "%"; a currency sign ($, €, £) goes in front',
+    unit: 'appended to every value as written: quote it to keep a leading space (" TWh"), "%" or k sit flush; a currency sign ($, €, £) goes in front',
     'node-width': 'width of the node bars in px',
     gap: 'space between nodes in one column in px',
   },

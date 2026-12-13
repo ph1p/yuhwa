@@ -420,7 +420,7 @@ export const sequenceKind: PanelKind<Seq> = {
   description: 'Messages between participants over time.',
   aliases: { sequenceDiagram: '' },
   guide:
-    '`participant|actor id "Label" [color]` (`participant a "A", b, c` lists several and fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`.',
+    '`participant|actor id "Label" [color]` (`participant a "A", b, c` lists several and fixes the order), `a -> b: msg` (`-->` reply, `..>` dotted, `=>` thick, `a -> a` self call), `note a, b: text`, `--- section ---`. A message takes edge props at its end: `a -> b: retry [red, style: dotted]`; any other `[...]` stays text. There are no `alt`, `loop`, `opt` or `activate` blocks: mark a phase with `--- section ---`.',
   layoutParts:
     'a participant id (`p-<id>` when the id looks like a row) moves its lifeline and the ones after it; `m<n>` (message), `note<n>`, `d<n>` (divider) add room above that row',
   syntax: 'sequence id "Title" { numbered: true; a -> b: message }',

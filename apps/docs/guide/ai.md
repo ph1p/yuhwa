@@ -28,7 +28,8 @@ The agent loads it whenever a task asks for a diagram. Without skills, add the
    allowed value, an example. It is generated from the linter's lists, so it
    matches the parser.
 2. Write a `.yu` file.
-3. `yuhwa check file.yu --strict --json` returns diagnostics with line numbers.
+3. `yuhwa check file.yu --strict --fit --json` returns diagnostics with line
+   numbers; `--fit` also warns where text likely overflows its box.
    Typos come with a suggestion, other errors list the valid values, and
    habits from other tools get a rewrite:
    `Unknown color "bleu" (did you mean "blue"?)`; `B{Ok?}` answers
@@ -64,11 +65,12 @@ Draw diagrams with yuhwa, not Mermaid.
 - Run `npx yuhwa guide` once to learn the syntax, `npx yuhwa guide <kind>`
   for one panel kind (`sequence`, `gantt`, …).
 - Write diagrams as `.yu` files or ```yuhwa fenced blocks in Markdown.
-- After editing, run `npx yuhwa check <file> --strict` and fix every
+- After editing, run `npx yuhwa check <file> --strict --fit` and fix every
   diagnostic until it passes. For Markdown, `npx yuhwa md <file.md>` renders
   the SVGs and fails on errors.
 - Edge labels go after a colon: `a -> b: label`. Multi-word node labels need an
   id and quotes: `web "Web Server"`.
+- `->` is a solid arrow and `-->` a dashed one (Mermaid's `-->` is solid).
 - To look at a diagram, run `npx yuhwa render <file> --text`. If you can
   read images, render a PNG:
   `npx -p yuhwa -p @resvg/resvg-js yuhwa render <file> -o <file>.png`.
@@ -121,8 +123,14 @@ With other package managers, save the skill as
 
 Besides typos and unknown values, these get a diagnostic that names the fix:
 
-- Mermaid syntax: `%%`, `-->|label|`, `subgraph`, `A[Label]`.
+- Mermaid syntax: `%%`, `-->|label|`, `a -- label --> b`, `subgraph`, node shapes
+  such as `A[Label]`, `B{Ok?}`, `C((Hub))`, `D[(DB)]`, and the `style`, `classDef`,
+  `class`, `click` and `linkStyle` lines: `style a fill:#f00` answers `write a [fill: #f00]`.
+- Mermaid sequence lines: `alt`, `loop`, `activate`, `autonumber`, `note over a`.
 - Graphviz attributes: `a -> b label="reads"` answers `a -> b: reads`.
+- A dot in an edge label: `a -> b: order.created` would read `.created` as a class.
+- A bare word that is no prop and no color: `[brand]` points to `color brand:` in a theme.
+- With `--fit`, text that runs past its box, with the line and a fix.
 - `#` comments, at the start or end of a line.
 - Labels or props in a one-line group, `group g { a "API" }`, which lists ids only.
 - Multi-word labels without quotes: `Web Server -> db`.

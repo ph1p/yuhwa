@@ -120,7 +120,63 @@ test('foreign syntax gets a pointed hint', () => {
   assert.match(parse('%% note\n').diagnostics[0].message, /start with \/\//);
   assert.match(parse('a -->|yes| b\n').diagnostics[0].message, /colon/);
   assert.match(parse('subgraph x\n').diagnostics[0].message, /group/);
-  assert.match(parse('A[Web Server] -> b\n').diagnostics[0].message, /Mermaid label. Write: A "Web Server"/);
+  assert.match(parse('A[Web Server] -> b\n').diagnostics[0].message, /Mermaid node shapes: write A "Web Server"/);
+});
+
+test('eval findings: shapes in pipe labels, dotted labels, bare colors, dashed targets', () => {
+  const first = (source: string) => parse(source).diagnostics[0]?.message;
+  assert.equal(
+    first('B -->|no| D((Fix bugs))\n'),
+    'Edge labels go after a colon: write B -> D "Fix bugs" [circle]: no',
+  );
+  assert.match(first('A[Start] --> B{Ok?}\n')!, /solid --> is -> here/);
+  const dotted = parse('orders -> kafka: order.created\n');
+  assert.deepEqual(
+    dotted.diagnostics.map((diagnostic) => diagnostic.message),
+    ['".created" reads as a class: quote a label with a dot, orders -> kafka: "order.created"'],
+  );
+  assert.equal(dotted.edges[0].label, 'order.created');
+  assert.match(first('.p [brand]\na .p\n')!, /a theme block adds one with color brand: #hex/);
+  assert.match(first('a [bleu]\n')!, /did you mean "blue"/);
+  assert.equal(first('x -> y [dashed]\n'), '[dashed] styles node "y". For the edge write: ... -> y: [dashed]');
+  assert.equal(parse('y [dashed]\nx -> y [dashed]\n').diagnostics.length, 0);
+  assert.equal(
+    parse('theme t { fill: rgba(60, 50, 30, 0.10) }\n').diagnostics.filter((d) => /Mermaid/.test(d.message)).length,
+    0,
+  );
+});
+
+test('Mermaid habits get the yuhwa to write', () => {
+  const hint = (source: string) =>
+    parse(source + '\n')
+      .diagnostics.map((d) => d.message)
+      .join('\n');
+  const cases: [string, string][] = [
+    ['A[Label] --> B', 'write A "Label"'],
+    ['C((Hub))', 'write C "Hub" [circle]'],
+    ['E([Pill])', 'write E "Pill" [pill]'],
+    ['A(Round)', 'write A "Round"'],
+    ['G[/In/]', 'write G "In" [parallelogram]'],
+    ['H{{Hex}}', 'write H "Hex" [hexagon]'],
+    ['A -->|yes| B', 'write A -> B: yes'],
+    ['a -- yes --> b', 'write a -> b: yes'],
+    ['a -. maybe .-> b', 'write a ..> b: maybe'],
+    ['a == sure ==> b', 'write a => b: sure'],
+    ['A --- B', 'write a -- b'],
+    ['style a fill:#f00,stroke-width:4px', 'write a [fill: #f00, stroke-width: 4]'],
+    ['classDef svc fill:#9f6,color:#fff;', 'write .svc [fill: #9f6, text-color: #fff]'],
+    ['class a,b svc', 'write a .svc, b .svc'],
+    ['click a "https://x.dev"', 'write a [link: https://x.dev]'],
+    ['linkStyle 0 stroke:red', 'edge props go after the colon'],
+  ];
+  for (const [source, fix] of cases) {
+    assert.ok(hint(source).includes(fix), `${source}: ${hint(source)}`);
+  }
+  // yuhwa forms stay quiet
+  for (const source of ['a[bold] -> b', 'style -> class', 'a -- b', 'def box(t) {\n  $t\n}\nbox(Hi)']) {
+    assert.deepEqual(hint(source), '', source);
+  }
+  assert.match(hint('svc(api)'), /Unknown component "svc"/);
 });
 
 test('settings: unknown keys and values warn with suggestions', () => {

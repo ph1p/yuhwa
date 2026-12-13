@@ -297,6 +297,17 @@ function checkProps(
           line,
           `"${key}" is not a prop. A label follows the id in quotes: id "${value}"; an edge label follows a colon: a -> b: ${value}`,
         );
+      } else if (value === 'true' && /^[a-z][a-z0-9-]*$/.test(key)) {
+        // `[brand]`: a bare word is a flag prop or a color
+        const colors = colorNames(ownColors);
+        const bare = [...allowed.filter((prop) => BOOLS.includes(prop)), ...(allowed.includes('shape') ? SHAPES : [])];
+        warn(
+          line,
+          `Unknown ${what} prop or color "${key}"${
+            didYouMean(key, [...bare, ...colors]) ||
+            `: a bare word is a flag such as [bold], a shape or a color (${colors.join(', ')}); a theme block adds one with color ${key}: #hex`
+          }`,
+        );
       } else {
         warn(
           line,

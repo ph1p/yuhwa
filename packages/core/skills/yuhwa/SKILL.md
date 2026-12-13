@@ -11,11 +11,13 @@ No other setup: every command below runs the CLI through `npx`.
    `npx yuhwa guide <kind>` prints one panel kind in full (`sequence`, `gantt`, …).
 2. Write the diagram to a `.yu` file, or a ```yuhwa block in Markdown.
    Nodes: `id "Label" [props]`. Edge labels go after a colon: `a -> b: label`.
-   Shapes are props: `[diamond]`, `[cylinder]`, `[pill]`. A `yuhwa.kit.yu` or
+   Shapes are props: `[diamond]`, `[cylinder]`, `[pill]`. `->` is solid,
+   `-->` dashed (unlike Mermaid). A `yuhwa.kit.yu` or
    `yuhwa.config.*` in the project may already define themes, classes and
    settings: reuse them.
-3. Run `npx yuhwa check <file> --strict`. Each diagnostic names its line and
-   the fix. Apply it and run again until the check passes.
+3. Run `npx yuhwa check <file> --strict --fit`. Each diagnostic names its line
+   and the fix. Apply it and run again until the check passes; `--fit` also
+   warns where text likely overflows its box.
 4. Preview: `npx yuhwa render diagram.yu --text` draws the layout with
    box-drawing characters. Check that every node, edge and label is where you
    meant it. Panels without a text form print a placeholder.

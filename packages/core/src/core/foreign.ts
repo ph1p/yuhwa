@@ -3,7 +3,8 @@
  * misread get a message that says what to write instead.
  */
 import { isColor } from './theme.ts';
-import { type Tok, quote, unquote } from './lex.ts';
+import { type Tok, lex, parseProps, quote, unquote } from './lex.ts';
+import { NODE_PROPS } from './lint.ts';
 import { PANELS, STATEMENTS } from './registry.ts';
 
 /**
@@ -21,10 +22,112 @@ export function foreignHint(tokens: Tok[], raw: string): string | undefined {
   return /^\s*%%/.test(raw)
     ? 'Comments start with //'
     : /(--|==|-\.|->|=>)\|[^|]*\|/.test(raw)
-      ? 'Edge labels go after a colon: a -> b: label'
+      ? pipeLabel(raw)
       : tokens.some((token) => token.kind === 'word' && token.value === '#')
         ? HASH_COMMENT
-        : (graphvizAttr(tokens) ?? mermaidShapes(tokens, raw));
+        : (mermaidStatement(tokens, raw) ??
+          inlineEdgeLabel(tokens, raw) ??
+          graphvizAttr(tokens) ??
+          mermaidShapes(tokens, raw));
+}
+
+/** Mermaid arrows → the yuhwa arrow that draws the same line: Mermaid's `-->` is solid */
+const MERMAID_ARROWS: Record<string, string> = {
+  '-->': '->',
+  '->': '->',
+  '---': '--',
+  '==>': '=>',
+  '===': '==',
+  '-.->': '..>',
+  '.->': '..>',
+  '-.-': '..',
+};
+
+const edgeFix = (from: string, arrow: string, to: string, label: string) =>
+  `${from.trim()} ${MERMAID_ARROWS[arrow] ?? '->'} ${to.trim()}: ${label.trim()}`;
+
+/** one end of a Mermaid edge (`B`, `C[Ship it]`) as yuhwa, or undefined */
+function endFix(end: string): string | undefined {
+  if (/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(end)) {
+    return end;
+  }
+  const { fixes } = shapeFixes(lex(end).tokens, end);
+  return fixes.length === 1 && end.startsWith(fixes[0].split(' ')[0]) ? fixes[0] : undefined;
+}
+
+/** `a -->|yes| b`, `B -->|no| D[Fix bugs]`: the rewrite with the label after a colon */
+function pipeLabel(raw: string): string {
+  const match = raw.match(/^\s*(.+?)\s*(-->|---|==>|===|-\.->|-\.-|->)\|([^|]*)\|\s*(.+?)\s*;?\s*$/u);
+  const [from, to] = match ? [endFix(match[1]), endFix(match[4])] : [];
+  return match && from && to
+    ? `Edge labels go after a colon: write ${edgeFix(from, match[2], to, match[3])}`
+    : 'Edge labels go after a colon: a -> b: label';
+}
+
+/** the closing halves of a Mermaid labelled arrow, by its opening half (`a -- yes --> b`) */
+const LABELLED_ARROWS: Record<string, Record<string, string>> = {
+  '--': { '-->': '-->', '---': '---' },
+  '==': { '==>': '==>', '===': '===' },
+  '-.': { '.->': '-.->', '.-': '-.-' },
+};
+
+/** `a -- yes --> b`, `a -. maybe .-> b`, `a == sure ==> b`: a Mermaid label inside the arrow */
+function inlineEdgeLabel(tokens: Tok[], raw: string): string | undefined {
+  if (ownSyntax(tokens[0]?.value)) {
+    return undefined;
+  }
+  const match = raw.match(
+    /^\s*([\p{L}_][\p{L}\p{N}_-]*)\s+(--|==|-\.)\s+([^-=.>\s][^>]*?)\s+(-->|---|==>|===|\.->|\.-)\s+([\p{L}_][\p{L}\p{N}_-]*)\s*;?\s*$/u,
+  );
+  const arrow = match && LABELLED_ARROWS[match[2]][match[4]];
+  return match && arrow
+    ? `"${match[2]} ${match[3]} ${match[4]}" is a Mermaid edge label: write ${edgeFix(match[1], arrow, match[5], match[3])}${/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(match[3]) ? ` (a chain through node ${match[3]}: one edge per line)` : ''}`
+    : undefined;
+}
+
+/** Mermaid's `style`, `classDef`, `class`, `click` and `linkStyle` lines: the yuhwa to write, or undefined */
+function mermaidStatement(tokens: Tok[], raw: string): string | undefined {
+  const head = tokens[0]?.value;
+  if (tokens[0]?.kind !== 'ident' || !tokens[1] || tokens[1].kind === 'arrow' || [':', ','].includes(tokens[1].value)) {
+    return undefined;
+  }
+  const line = raw.replace(/;\s*$/, '').trim();
+  let match: RegExpMatchArray | null;
+  if (head === 'style' && (match = line.match(/^style\s+([\p{L}\p{N}_-]+)\s+(\S*:.*)$/u))) {
+    return `"style" is Mermaid syntax: write ${match[1]} [${cssProps(match[2])}]`;
+  }
+  if (head === 'classDef' && (match = line.match(/^classDef\s+([\p{L}\p{N}_,-]+)\s+(\S*:.*)$/u))) {
+    const props = cssProps(match[2]);
+    return `"classDef" is Mermaid syntax: write ${match[1]
+      .split(',')
+      .map((name) => `.${name} [${props}]`)
+      .join(' and ')}`;
+  }
+  if (head === 'class' && (match = line.match(/^class\s+([\p{L}\p{N}_,\s-]+?)\s+([\p{L}\p{N}_-]+)$/u))) {
+    const ids = match[1].split(/\s*,\s*/);
+    return `"class" is Mermaid syntax: a class goes after the node id, write ${ids.map((id) => `${id} .${match![2]}`).join(', ')}`;
+  }
+  if (head === 'click' && (match = line.match(/^click\s+([\p{L}\p{N}_-]+)\s+(?:href\s+)?"([^"]*)"/u))) {
+    return `"click" is Mermaid syntax: write ${match[1]} [link: ${match[2]}]`;
+  }
+  if (head === 'linkStyle' && /^linkStyle\s+(\d|default)/.test(line)) {
+    return '"linkStyle" is Mermaid syntax: edge props go after the colon of the edge line, a -> b: [stroke: red, stroke-width: 2]';
+  }
+  return undefined;
+}
+
+/** CSS-ish `fill:#f9f,stroke:#333,stroke-width:4px` → `fill: #f9f, stroke: #333, stroke-width: 4` */
+function cssProps(css: string): string {
+  return css
+    .split(/[,;]/)
+    .map((pair) => pair.split(':').map((part) => part.trim()))
+    .filter(([key, value]) => key && value)
+    .map(([key, value]) =>
+      key === 'stroke-dasharray'
+        ? 'dashed'
+        : `${key === 'color' ? 'text-color' : key}: ${value.replace(/(\d)px$/, '$1')}`,
+    )
+    .join(', ');
 }
 
 const ownSyntax = (head: string | undefined) =>
@@ -67,8 +170,17 @@ function mermaidShapes(tokens: Tok[], raw: string): string | undefined {
   if (ownSyntax(tokens[0]?.value)) {
     return undefined;
   }
+  const { fixes, shaped } = shapeFixes(tokens, raw);
+  // Mermaid's `-->` is solid, so the edge on this line means `->`
+  const arrow = tokens.some((token) => token.kind === 'arrow' && token.value === '-->')
+    ? "; and Mermaid's solid --> is -> here (--> draws dashed)"
+    : '';
+  return shaped ? `Mermaid node shapes: write ${fixes.join(', ')}${arrow}` : undefined;
+}
+
+/** each id with a Mermaid shape glued to it, as yuhwa; shaped: one of them can only be Mermaid */
+function shapeFixes(tokens: Tok[], raw: string): { fixes: string[]; shaped: boolean } {
   const fixes: string[] = [];
-  // plain `A[Web Server]` alone stays a warning from nodeProps
   let shaped = false;
   for (let index = 0; index < tokens.length - 1; index++) {
     const [ident, next] = [tokens[index], tokens[index + 1]];
@@ -77,16 +189,36 @@ function mermaidShapes(tokens: Tok[], raw: string): string | undefined {
     }
     let label: string | undefined;
     let shape = '';
-    if (next.kind === 'props' && !/[:=,]/.test(next.value) && /[A-Z\s?!]/.test(next.value) && !isColor(next.value)) {
-      const cylinder = next.value.match(/^\((.*)\)$/s);
-      label = cylinder ? cylinder[1] : next.value;
-      shape = cylinder ? ' [cylinder]' : '';
+    if (
+      next.kind === 'props' &&
+      !/[:=,]/.test(next.value) &&
+      /[A-Z\s?!/\\[(]/.test(next.value) &&
+      !isColor(next.value)
+    ) {
+      const inner = next.value.match(/^\((.*)\)$|^[/\\](.*)[/\\]$|^\[(.*)$/s);
+      label = inner ? (inner[1] ?? inner[2] ?? inner[3]) : next.value;
+      shape =
+        inner?.[1] !== undefined
+          ? ' [cylinder]'
+          : inner?.[2] !== undefined
+            ? ' [parallelogram]'
+            : inner
+              ? ' [box]'
+              : '';
+      // `A[Label]`, `A[Web Server]`: no node prop, so Mermaid's label, not yuhwa props
+      shaped ||= Object.keys(parseProps(next.value)).some((key) => !NODE_PROPS.includes(key));
     } else if (next.kind === 'punct' && next.value === '{' && raw.includes('}', next.end)) {
       label = raw.slice(next.end, raw.indexOf('}', next.end));
-      shape = ' [diamond]';
+      shape = label.startsWith('{') ? ' [hexagon]' : ' [diamond]';
+      label = label.replace(/^\{/, '');
+    } else if (next.kind === 'word' && /^>.*\]$/.test(next.value)) {
+      // `A>Flag]`: Mermaid's asymmetric shape
+      label = next.value.slice(1, -1);
     } else if (next.kind === 'word' && next.value.startsWith('(')) {
-      const match = next.value.match(/^(\(\(|\(\[|\()(.*?)(\)\)|\]\)|\))$/);
-      if (match) {
+      // from the source, so a label with spaces (`C((Fix bugs))`) stays whole
+      const match = raw.slice(next.start).match(/^(\(\(|\(\[|\()(.*?)(\)\)|\]\)|\))(?![^\s;])/);
+      // not `rgba(60, 50, 30, 0.1)`
+      if (match && !isColor(ident.value + match[0])) {
         label = match[2];
         shape = match[1] === '((' ? ' [circle]' : match[1] === '([' ? ' [pill]' : '';
       }
@@ -96,7 +228,7 @@ function mermaidShapes(tokens: Tok[], raw: string): string | undefined {
       fixes.push(`${ident.value} ${quote(label.trim())}${shape}`);
     }
   }
-  return shaped ? `Mermaid node shapes: write ${fixes.join(', ')}` : undefined;
+  return { fixes, shaped };
 }
 
 /** `gantt g {`: looks like a panel of a kind nobody registered */

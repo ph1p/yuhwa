@@ -20,7 +20,7 @@ test('fit: a label wider than its fixed node width overflows its box, on the nod
   assert.equal(found[0].code, 'overflow');
   assert.equal(found[0].severity, 'warning');
   assert.equal(found[0].line, 2);
-  assert.match(found[0].message, /^node b: text "A very very long label that is…" runs \d+px past its box$/);
+  assert.match(found[0].message, /^node b: text "A very very long label that is…" runs \d+px past its box: shorten /);
 });
 
 test('fit: two texts drawn on top of each other overlap', () => {
@@ -54,7 +54,7 @@ test('fit: text inside a rounded path box is measured against that box', () => {
     '<text x="55" y="34" text-anchor="middle" font-size="14">a label far too wide for it</text>';
   const found = svgFit(box);
   assert.equal(found.length, 1);
-  assert.match(found[0].message, /^the diagram: text "a label far too wide for it" runs \d+px past its box$/);
+  assert.match(found[0].message, /^the diagram: text "a label far too wide for it" runs \d+px past its box: shorten /);
 });
 
 test('fit: a label may cross a tall plain backdrop, such as a quadrant', () => {

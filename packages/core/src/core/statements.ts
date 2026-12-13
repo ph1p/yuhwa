@@ -85,6 +85,14 @@ export function parseEdgeStatement(
             `[width: ${props.width}] sizes node "${id}". For the edge line write: ... -> ${id}: [stroke-width: ${props.width}]`,
           );
         }
+        // `a -> b [dashed]` at the end of the line: a dashed node b, most likely meant for the edge
+        const lineStyle = Object.keys(props).filter((key) => ['dashed', 'dotted'].includes(key));
+        if (target && fresh && index === tokens.length - 1 && lineStyle.length === Object.keys(props).length) {
+          warn(
+            lineIndex,
+            `[${lineStyle.join(', ')}] styles node "${id}". For the edge write: ... -> ${id}: [${lineStyle.join(', ')}]`,
+          );
+        }
         addNodeProps(node, props, lineIndex);
         if (own) {
           node.ref = {
@@ -124,7 +132,10 @@ export function parseEdgeStatement(
         lineIndex,
         arrow === '==' && tokens[index]?.value.startsWith('>')
           ? 'The thick arrow is now "=>": write a => b'
-          : `Edge "${arrow}" needs a target node`,
+          : arrow === '--' && tokens[index]?.value.startsWith('-')
+            ? // `a --- b`: Mermaid's line without a head
+              'A line without a head is "--": write a -- b'
+            : `Edge "${arrow}" needs a target node`,
         'error',
       );
       return;
@@ -155,6 +166,28 @@ export function parseEdgeStatement(
           : raw.slice(tokens[labelStart].start, tokens[index - 1].end).trim();
       ref.insertAt = tokens[index - 1].end;
       labelRef.range = [tokens[labelStart].start, tokens[index - 1].end];
+    }
+    // `a -> b: order.created`: a dot inside the label, not a class
+    if (
+      index > labelStart &&
+      tokens[index]?.kind === 'class' &&
+      tokens[index].start === tokens[index - 1].end &&
+      !diagram.classes[tokens[index].value]
+    ) {
+      let end = index;
+      while (tokens[end + 1] && tokens[end + 1].start === tokens[end].end) {
+        end++;
+      }
+      const text = raw.slice(tokens[labelStart].start, tokens[end].end);
+      warn(
+        lineIndex,
+        `".${tokens[index].value}" reads as a class: quote a label with a dot, ${raw.slice(0, tokens[labelStart].start).trim()} ${quote(text)}`,
+      );
+      // drawn as the writer meant it
+      label = text;
+      ref.insertAt = tokens[end].end;
+      labelRef.range = [tokens[labelStart].start, tokens[end].end];
+      index = end + 1;
     }
     while (tokens[index]?.kind === 'class') {
       useClass(tokens[index].value, lineIndex);

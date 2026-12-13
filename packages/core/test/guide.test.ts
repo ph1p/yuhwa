@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, render } from '../src/index.ts';
-import { guide } from '../src/core/guide.ts';
+import { guide, guideFor } from '../src/core/guide.ts';
 
 const GUIDE = guide();
 import { registry } from '../src/core/plugin.ts';
@@ -35,7 +35,7 @@ test('every built-in panel describes its body and its layout parts', () => {
     // the first letter is capitalised after the title and description
     assert.ok(GUIDE.includes(p.guide.slice(1)), p.name);
     if (editingOf(p).handles) {
-      assert.ok(p.layoutParts && GUIDE.includes(p.layoutParts), `${p.name}: no layoutParts`);
+      assert.ok(p.layoutParts && guideFor(p.name)?.includes(p.layoutParts), `${p.name}: no layoutParts`);
     }
   }
 });
@@ -43,4 +43,11 @@ test('every built-in panel describes its body and its layout parts', () => {
 test('the AI guide names the card header props as they are written now', () => {
   const header = GUIDE.match(/`font-size`\/`font-weight`\/`([\w-]+)` style the header/);
   assert.ok(header && NODE_PROPS.includes(header[1]), `unknown header prop "${header?.[1]}"`);
+});
+
+test('the AI guide helps pick every built-in panel kind', () => {
+  const pick = GUIDE.match(/## Pick the construct\n([\s\S]*?)\n## /)?.[1] ?? '';
+  for (const name of registry.panels.keys()) {
+    assert.ok(pick.includes('`' + name + '`'), name);
+  }
 });

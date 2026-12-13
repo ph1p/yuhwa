@@ -33,7 +33,7 @@ function checkPage(file: string, args: Args) {
     printDiagnostics(file, diagnostics);
     process.stderr.write(
       blocks.length
-        ? `${file}: ${ok ? 'ok' : 'errors'} (markdown, ${blocks.length} block(s), ${diagnostics.length} diagnostic(s))\n`
+        ? `${file}: ${verdict(ok, diagnostics)} (markdown, ${blocks.length} block(s), ${diagnostics.length} diagnostic(s))\n`
         : `${file}: ok (markdown, no yuhwa blocks found)\n`,
     );
   }
@@ -60,6 +60,10 @@ function perFile(args: Args, command: string, one: (file: string) => object) {
   }
 }
 
+/** the summary word: `--strict` fails on warnings alone, and says so */
+const verdict = (ok: boolean, diagnostics: { severity: string }[]): string =>
+  ok ? 'ok' : diagnostics.some((diagnostic) => diagnostic.severity === 'error') ? 'errors' : 'warnings fail --strict';
+
 export function cmdCheck(args: Args): void {
   perFile(args, 'check', (file) => {
     if (isMarkdown(file)) {
@@ -73,7 +77,7 @@ export function cmdCheck(args: Args): void {
     if (!args.json) {
       printDiagnostics(file, result.diagnostics);
       process.stderr.write(
-        `${file}: ${ok ? 'ok' : 'errors'} (${result.format}, ${result.diagnostics.length} diagnostic(s))\n`,
+        `${file}: ${verdict(ok, result.diagnostics)} (${result.format}, ${result.diagnostics.length} diagnostic(s))\n`,
       );
     }
     return {

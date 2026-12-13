@@ -66,26 +66,28 @@ function buildGuide(): string {
     })
     .join('\n');
 
-  const partLines = panels
-    .filter((panel) => panel.layoutParts)
-    .map((panel) => `- \`${panel.name}\`: ${panel.layoutParts}.`)
-    .join('\n');
-
   return `# yuhwa — diagram language reference (for AI tools)
 
 yuhwa is a text diagram language that renders to a self-contained SVG. One
 statement per line. \`//\` at line start or after a space starts a comment, so
 URLs in labels stay text. There is no \`#\` comment.
 
-Workflow:
+Workflow (without an install, run each command as \`npx yuhwa ...\`):
 
-1. Write the source.
-2. \`yuhwa check file.yu --strict\` (\`--json\` for a machine-readable report;
-   in code, the \`diagnostics\` of \`render\`). Fix every error and warning: each
-   message names the fix ("did you mean ...", "write ..."). Done at 0 diagnostics.
-3. \`yuhwa render file.yu --text\` draws the layout with box-drawing characters.
-   Check that every node, edge and label landed where you meant.
-4. \`yuhwa render file.yu -o file.svg\`.
+1. Pick the construct (below). For a panel, run \`yuhwa guide <kind>\` first:
+   it prints a whole example and every option of that kind.
+2. Write the source. Start from the closest example here and change it.
+3. \`yuhwa check file.yu --strict --fit --json\` (in code, the \`diagnostics\`
+   of \`render\`; \`-e "a -> b"\` checks a snippet without a file). Fix every
+   error and warning: each message names the fix ("did you mean ...",
+   "write ..."). \`--fit\` warns where text likely overflows its box. Repeat
+   until there are 0 diagnostics.
+4. \`yuhwa render file.yu --text\` draws the layout with box-drawing characters.
+   Check that every node, edge and label landed where you meant. It shows
+   structure only: colors, units, numbering and how panels sit side by side
+   are in the SVG.
+5. \`yuhwa render file.yu -o file.svg\`. In Markdown, \`yuhwa check notes.md\` checks
+   every \`yuhwa\` fenced block.
 
 ## Example
 
@@ -117,7 +119,12 @@ orders --> queue "Events" [shape: hexagon]: publish [flow: true]
 - Project plan or schedule: \`gantt\`. Milestones or history: \`timeline\`.
 - Branches and releases: \`git\`. Files and folders: \`files\`.
 - Topic breakdown: \`mindmap\`. Task board: \`kanban\`. User activities, stories and release slices: \`storymap\`.
-- Numbers: \`chart\`. Two-axis prioritisation: \`quadrant\`.
+- Numbers: \`chart\`. Two-axis prioritisation: \`quadrant\`. Dated events: \`calendar\`.
+- Hierarchy: \`tree\`; people with roles: \`orgchart\`. Sizes in a hierarchy: \`treemap\`.
+- Flow quantities (budget, traffic): \`sankey\`. Overlapping sets: \`venn\`.
+- Root causes: \`ishikawa\`. Customer experience by step: \`journey\`.
+- Strategy: \`wardley\`, \`cynefin\`, \`canvas\` (business model, lean, SWOT).
+- Bits of a packet or format: \`packet\`. Signal waveforms: \`timing\`. Grammar: \`railroad\`.
 
 Graph and panels mix in one file (see Panels).
 
@@ -164,7 +171,8 @@ failed -> idle: reset [dashed]
 - Edge: \`a -> b\`, chains \`a -> b -> c\`, fan-out \`a, b -> c, d\`. Nodes may be
   declared inline: \`web "Web" -> db "DB" [shape: cylinder]\`. The edge's label,
   classes and props go after a colon: \`a -> b: label .cls [props]\`. Quote a
-  label containing \`:\` or \`[\`.
+  label containing \`:\`, \`[\` or a dot before a letter (\`"order.created"\`):
+  \`.created\` would read as a class.
 - Arrows: \`->\` solid, \`-->\` dashed, \`..>\` dotted, \`=>\` thick. A leading \`<\`
   adds a start head (\`<->\`, \`<-->\`, \`<=>\`); \`a <- b\` is \`b -> a\`. Without
   \`>\` there is no head: \`--\` / \`-\` solid, \`..\` dotted, \`==\` thick.
@@ -233,7 +241,8 @@ failed -> idle: reset [dashed]
 
 \`sub\` is a second, smaller line; \`icon\` an emoji before the label; \`link\`
 makes a node clickable; \`flow: true\` animates an edge; \`constraint: false\`
-keeps an edge out of the layout; \`shape: plain\` is an annotation without a box.
+keeps an edge out of the layout (use it on a back edge that pulls a node out
+of its group's column); \`shape: plain\` is an annotation without a box.
 
 \`merge: in|out|both\` joins edges sharing a node and side into one trunk with
 a single arrow head. It works as a setting, on a node or group (the edges
@@ -322,7 +331,7 @@ gantt plan "Launch" {
   api "API": 5d from 2026-03-02
   ui "UI" [active]: 4d after api
   --- Ship ---
-  beta "Beta" [milestone]: 0d after ui
+  beta "Beta" [milestone]: after ui
 }
 files repo "Repo" {
   src/
@@ -379,9 +388,7 @@ lines up nodes or groups on one edge or their centres; neither pins anything.
 
 The editor also writes \`panel at X Y\` (pins a panel) and \`panel part by D\`
 (\`panel part by DX DY\` for free parts, nudges one part). Keep them when editing;
-never write them from scratch:
-
-${partLines}
+never write them from scratch. \`yuhwa guide <kind>\` lists the parts a kind has.
 
 ## JSON and Mermaid input
 
@@ -406,8 +413,10 @@ panel. \`yuhwa convert file.mmd\` prints the yuhwa source.
 - \`Web Server -> db\`: give multi-word labels an id: \`web "Web Server" -> db\`.
 - \`a -> b [dashed]\` styles node b. Edge props go after a colon: \`a -> b: [dashed]\`.
 - \`a -> b "calls"\` renames b. Edge labels: \`a -> b: calls\`.
-- Mermaid habits (\`%%\`, \`-->|label|\`, \`subgraph ... end\`, \`A[Label]\`) are
-  \`//\`, \`a -> b: label\`, \`group id "Label" { }\`, \`a "Label"\` here.
+- Mermaid's \`-->\` is a solid arrow: here it is \`->\`, and \`-->\` is dashed.
+- Mermaid habits (\`%%\`, \`-->|label|\`, \`-- label -->\`, \`subgraph ... end\`,
+  \`A[Label]\`, \`style\`, \`classDef\`) are \`//\`, \`a -> b: label\`,
+  \`group id "Label" { }\`, \`a "Label"\`, \`a [fill: red]\`, \`.name [props]\` here.
   Shapes are props: \`B{Ok?}\` is \`b "Ok?" [diamond]\`, \`C((Hub))\` is
   \`c "Hub" [circle]\`, \`D[(DB)]\` is \`d "DB" [cylinder]\`.
 - There is no \`label\` prop: the label is the quoted text after the id.

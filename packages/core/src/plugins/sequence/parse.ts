@@ -151,6 +151,22 @@ export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg:
         i,
         `sequence: props go at the end of a message: "${match[1]}${match[3] ? `: ${match[3]}` : ''} [${match[2]}]"`,
       );
+    } else if ((match = line.match(/^note\s+(?:over|left of|right of)\s+([^:]+):\s*(.*)$/))) {
+      warn(i, `sequence: write note ${match[1].trim()}: ${match[2]} (a note sits over the participants it names)`);
+    } else if (
+      (match = line.match(
+        /^(alt|else|opt|loop|par|and|critical|break|rect|end|activate|deactivate|autonumber|box)\b\s*(.*)$/,
+      ))
+    ) {
+      // Mermaid's blocks and activations
+      warn(
+        i,
+        match[1] === 'autonumber'
+          ? 'sequence: "autonumber" is Mermaid syntax: write the line numbered: true'
+          : match[1] === 'end' || match[1].endsWith('activate')
+            ? `sequence: there are no blocks or activations, so "${match[1]}" has nothing to do: drop the line`
+            : `sequence: there are no "${match[1]}" blocks: mark the phase with "--- ${match[2] || match[1]} ---"`,
+      );
     } else {
       warn(
         i,
