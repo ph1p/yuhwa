@@ -242,10 +242,15 @@ export class Drags {
   /** a group moves its nodes, nested groups included, and the bends of edges inside it */
   group(id: string): Move {
     const { diagram } = this;
+    return this.nodes(
+      [...diagram.nodes.values()].filter((node) => groupPath(diagram, node.group).includes(id)).map((node) => node.id),
+    );
+  }
+
+  /** move several nodes by the same offset, with the bends of the edges between them */
+  nodes(members: string[]): Move {
+    const { diagram } = this;
     this.pinAll();
-    const members = [...diagram.nodes.values()]
-      .filter((node) => groupPath(diagram, node.group).includes(id))
-      .map((node) => node.id);
     const starts = members.map((member) => ({ ...diagram.layout.nodes[member] }));
     const viaStarts = Object.entries(diagram.layout.edges)
       .filter(([key]) => {

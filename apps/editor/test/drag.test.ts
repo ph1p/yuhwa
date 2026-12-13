@@ -188,3 +188,17 @@ test('the first waypoint keeps the sides the edge is drawn with', () => {
   const again = layout(diagram).edges[0];
   assert.deepEqual(again.sides, e.sides);
 });
+
+test('a multi-selection moves its nodes and the bends between them by one offset', () => {
+  const { diagram, L, g } = setup('a -> b\nb -> c\nlayout {\n  a -> b via 50 50\n}');
+  const before = Object.fromEntries(
+    ['a', 'b', 'c'].map((id) => [id, { x: L.nodes.get(id)!.x, y: L.nodes.get(id)!.y }]),
+  );
+  g.nodes(['a', 'b'])({ x: 0, y: 0 }, { x: 40, y: 20 }, free);
+  for (const id of ['a', 'b']) {
+    assert.equal(diagram.layout.nodes[id].x, Math.round(before[id].x) + 40);
+    assert.equal(diagram.layout.nodes[id].y, Math.round(before[id].y) + 20);
+  }
+  assert.equal(diagram.layout.nodes.c.x, Math.round(before.c.x));
+  assert.deepEqual(diagram.layout.edges['a->b'].via, [{ x: 90, y: 70 }]);
+});

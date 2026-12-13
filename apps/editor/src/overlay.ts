@@ -17,7 +17,8 @@ let accentColor = '';
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => (accentColor = ''));
 
 export function drawOverlay(svg: SVGSVGElement): void {
-  if (!S.selection && !S.selectedNodes.size && !S.spacing) {
+  const marquee = S.drag?.marquee;
+  if (!S.selection && !S.selectedNodes.size && !S.spacing && !marquee) {
     return;
   }
   const layer = el('g', { class: 'overlay' });
@@ -60,6 +61,22 @@ export function drawOverlay(svg: SVGSVGElement): void {
         }),
       );
     }
+  }
+  if (marquee) {
+    layer.append(
+      el('rect', {
+        class: 'marquee',
+        x: marquee.x,
+        y: marquee.y,
+        width: marquee.w,
+        height: marquee.h,
+        fill: accent,
+        'fill-opacity': 0.08,
+        stroke: accent,
+        'stroke-width': perPixel,
+        'pointer-events': 'none',
+      }),
+    );
   }
   if (S.spacing) {
     const pad = Number(S.diagram.settings.padding ?? 24);

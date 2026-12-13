@@ -143,8 +143,10 @@ the current file. The status bar names what was read and counts warnings.
   to the 12-unit grid; boxes and panels also snap to nearby edges and centres
   with alignment guides. Hold <kbd>Alt</kbd> to move freely. Arrow keys nudge
   a node or panel by one unit, or one grid step with <kbd>Shift</kbd>.
-- **Shift-click nodes** to select several, then **Group** in the inspector
-  puts them in a source group.
+- **Shift-click nodes** (or <kbd>⌘</kbd>/<kbd>Ctrl</kbd>-click) to select
+  several, or <kbd>Shift</kbd>-drag on empty canvas to select every node the
+  box touches. Drag any of them, or use the arrow keys, to move them together.
+  **Group** in the inspector puts them in a source group.
 - **Drag the corner handle** of a selected box to resize it. A panel's handle
   writes its `width` and `height`, the smallest frame size; double-click it to
   drop both.

@@ -26,6 +26,8 @@ type Drag = {
   start: Point;
   viewport: DragViewport;
   feedback?: BoxDragFeedback;
+  /** the rubber band of a shift-drag on empty canvas */
+  marquee?: Box;
 };
 
 /** the editor's shared state: one object, so every module reads and writes the same values */

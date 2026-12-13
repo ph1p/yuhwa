@@ -67,9 +67,19 @@ document.addEventListener('keydown', (event) => {
     ArrowUp: { x: 0, y: -1 },
     ArrowDown: { x: 0, y: 1 },
   };
+  const step = event.shiftKey ? GRID : 1;
+  if (arrows[event.key] && S.selectedNodes.size) {
+    event.preventDefault();
+    drags().nodes([...S.selectedNodes])(
+      { x: 0, y: 0 },
+      { x: arrows[event.key].x * step, y: arrows[event.key].y * step },
+      { altKey: true },
+    );
+    commitLayout();
+    return;
+  }
   if (arrows[event.key] && (S.selection?.kind === 'node' || S.selection?.kind === 'panel')) {
     event.preventDefault();
-    const step = event.shiftKey ? GRID : 1;
     const { entry: override } = drags().pinned(S.selection.id, S.selection.kind === 'node');
     override.x! += arrows[event.key].x * step;
     override.y! += arrows[event.key].y * step;

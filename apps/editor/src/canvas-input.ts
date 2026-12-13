@@ -4,7 +4,7 @@ import { drags, snapInput } from './canvas-options.ts';
 import { stage, svgEl, toSvg } from './dom.ts';
 import { commit, commitLayout } from './edits.ts';
 import type { Move } from './drag.ts';
-import { panelIndex } from './selection.ts';
+import { collapseNodeSelection, panelIndex } from './selection.ts';
 import { spaceHeld } from './shortcuts.ts';
 import { app, laidPanel, panelDecl, S } from './state.ts';
 import { currentScale, setZoom, startDragViewport } from './zoom.ts';
@@ -139,12 +139,13 @@ stage.addEventListener('pointerdown', (event) => {
   }
   const clicked = event.target as Element;
   const hit = clicked.closest('[data-handle],[data-node],[data-edge-label],[data-edge],[data-group],[data-panel]');
-  // empty canvas: drag pans, a click clears the selection
+  const toggle = event.shiftKey || event.metaKey || event.ctrlKey;
+  // empty canvas: drag pans, a click clears the selection, shift + drag selects with a rubber band
   if (!hit) {
-    return startPan(event, true);
+    return event.shiftKey ? startMarquee(event) : startPan(event, true);
   }
   const nodeId = hit.getAttribute('data-node');
-  if (event.shiftKey && nodeId !== null) {
+  if (toggle && nodeId !== null) {
     if (S.selection?.kind === 'node') {
       S.selectedNodes.add(S.selection.id);
     }
@@ -156,7 +157,11 @@ stage.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     return;
   }
-  S.selectedNodes.clear();
+  // a node of a multi-selection: the whole selection moves together
+  const together = nodeId !== null && S.selectedNodes.size > 1 && S.selectedNodes.has(nodeId);
+  if (!together) {
+    S.selectedNodes.clear();
+  }
   const start = toSvg(event);
   const viewport = startDragViewport(svgEl()!);
   const snapDistance = snapInput.checked ? Math.min(GRID / 2, 5 / viewport.scale) : 0;
@@ -189,6 +194,8 @@ stage.addEventListener('pointerdown', (event) => {
         move = drag.port(S.selection.id, index === 0 ? 0 : 1);
       }
     }
+  } else if (together) {
+    move = drag.nodes([...S.selectedNodes]);
   } else if (hit.hasAttribute('data-node')) {
     const id = hit.getAttribute('data-node')!;
     S.selection = { kind: 'node', id };
@@ -224,6 +231,43 @@ stage.addEventListener('pointerdown', (event) => {
   app.rebuild(false);
   event.preventDefault();
 });
+
+/** select the nodes a rubber band from the pointer touches, adding to the selection */
+function startMarquee(event: PointerEvent) {
+  const start = toSvg(event);
+  const before = new Set(S.selectedNodes);
+  if (S.selection?.kind === 'node') {
+    before.add(S.selection.id);
+  }
+  const move: Move = (point) => {
+    const band = {
+      x: Math.min(start.x, point.x),
+      y: Math.min(start.y, point.y),
+      w: Math.abs(point.x - start.x),
+      h: Math.abs(point.y - start.y),
+    };
+    S.drag!.marquee = band;
+    S.selection = null;
+    S.selectedNodes.clear();
+    for (const id of before) {
+      S.selectedNodes.add(id);
+    }
+    for (const node of S.L.nodes.values()) {
+      const touches =
+        node.x < band.x + band.w && node.x + node.w > band.x && node.y < band.y + band.h && node.y + node.h > band.y;
+      if (touches) {
+        S.selectedNodes.add(node.id);
+      }
+    }
+  };
+  const finish = () => {
+    collapseNodeSelection();
+    app.rebuild(false);
+  };
+  S.drag = { move, finish, moved: false, start, viewport: startDragViewport(svgEl()!) };
+  stage.setPointerCapture(event.pointerId);
+  event.preventDefault();
+}
 
 stage.addEventListener('pointermove', (event) => {
   if (pan) {
