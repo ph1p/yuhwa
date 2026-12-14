@@ -173,7 +173,9 @@ function draw(diagram: Diagram, layout: Layout, opts: RenderOptions) {
   const defs: string[] = [];
   if (shadow) {
     defs.push(
-      `<filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="${theme.shadow}"/></filter>`,
+      // the shadow alone, drawn under an unfiltered copy of the shape: Safari rasterizes
+      // filtered content at 1x, so a filtered shape turns blurry when zoomed
+      `<filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="1.5" result="blur"/><feFlood flood-color="${theme.shadow}"/><feComposite in2="blur" operator="in"/></filter>`,
     );
   }
   if (sketch) {
@@ -297,8 +299,15 @@ function renderPanel(
   const titleFont = textFont(panel.decl.props, panel.ctx.fs, 650, theme);
   const out: string[] = [`<g${attr('data-panel', panel.decl.id)}${attr('class', `panel panel-${panel.decl.kind}`)}>`];
   if (style.framed) {
+    const frameBox = `x="${num(box.x)}" y="${num(box.y)}" width="${num(box.w)}" height="${num(box.h)}" rx="${num(style.radius)}"`;
     out.push(
-      `<rect x="${num(box.x)}" y="${num(box.y)}" width="${num(box.w)}" height="${num(box.h)}" rx="${num(style.radius)}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="${num(style.width)}"${attr('stroke-dasharray', style.dash)}${style.shadow && shadow ? ` filter="url(#${shadow})"` : ''}/>`,
+      (style.shadow && shadow
+        ? shadowCopy(
+            `<rect ${frameBox} fill="${style.fill}" stroke="${style.stroke}" stroke-width="${num(style.width)}"/>`,
+            shadow,
+          )
+        : '') +
+        `<rect ${frameBox} fill="${style.fill}" stroke="${style.stroke}" stroke-width="${num(style.width)}"${attr('stroke-dasharray', style.dash)}/>`,
     );
   }
   if (panel.decl.label) {
@@ -545,6 +554,11 @@ function renderEdgeLabel(edge: LaidEdge, layout: Layout) {
   return `<g${attr('data-edge-label', edge.key)}${transform}>${parts.join('')}</g>`;
 }
 
+/** A copy of `shape` that the shadow filter turns into just its shadow (from its alpha). */
+function shadowCopy(shape: string, filterId: string) {
+  return `<g filter="url(#${filterId})" pointer-events="none" aria-hidden="true">${shape}</g>`;
+}
+
 function renderNode(diagram: Diagram, node: LaidNode, layout: Layout, shadowId: string | null) {
   const style = node.style;
   const props = effectiveProps(diagram, node.decl);
@@ -553,10 +567,18 @@ function renderNode(diagram: Diagram, node: LaidNode, layout: Layout, shadowId: 
   const tip = props.tooltip ? `<title>${esc(props.tooltip)}</title>` : '';
   parts.push(`<g${attr('data-node', node.id)}${style.opacity < 1 ? attr('opacity', style.opacity) : ''}>${tip}`);
   if (node.shape !== 'plain') {
+    const outline = shapePath(node.shape, node, style.radius);
+    if (style.shadow && shadowId) {
+      parts.push(
+        shadowCopy(
+          `<path d="${outline}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="${num(style.strokeWidth)}"/>`,
+          shadowId,
+        ),
+      );
+    }
     parts.push(
-      `<path d="${shapePath(node.shape, node, style.radius)}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="${num(style.strokeWidth)}"` +
+      `<path d="${outline}" fill="${style.fill}" stroke="${style.stroke}" stroke-width="${num(style.strokeWidth)}"` +
         attr('stroke-dasharray', style.dash) +
-        (style.shadow && shadowId ? ` filter="url(#${shadowId})"` : '') +
         '/>',
     );
     const detail = shapeDetail(node.shape, node);
