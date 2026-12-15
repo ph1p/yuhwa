@@ -103,6 +103,10 @@ function importFile(parser: Parser, rel: string, lineIndex: number, names?: [str
     return;
   }
   const { sub, seen } = loaded;
+  // a panel has no override syntax: editors edit it where it is written
+  for (const panel of sub.panels) {
+    panel.home ??= { file: path, id: panel.id };
+  }
   const narrowed = narrow(sub, names, (msg) => parser.warn(lineIndex, `${rel}: ${msg}`, 'error'));
   if (narrowed === sub) {
     for (const file of seen) {

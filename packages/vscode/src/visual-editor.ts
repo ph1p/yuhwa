@@ -269,7 +269,30 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
             if (disposed || !initialized) {
               return;
             }
-            if (message.type === 'edit' && typeof message.before === 'string' && typeof message.source === 'string') {
+            if (
+              message.type === 'edit' &&
+              typeof message.file === 'string' &&
+              typeof message.before === 'string' &&
+              typeof message.source === 'string'
+            ) {
+              // an imported file: a panel the diagram imports was edited where it is written
+              const uri = imports.get(message.file);
+              const target = uri && (await vscode.workspace.openTextDocument(uri));
+              const applied =
+                !!target &&
+                normalize(message.before) === normalize(target.getText()) &&
+                (await applySource(target, normalize(message.source)));
+              if (!applied) {
+                // the webview keeps the rejected text: send the files as they are
+                shownImports = undefined;
+                scheduleRefresh(0);
+                post({ type: 'status', text: `Could not update ${message.file}` });
+              }
+            } else if (
+              message.type === 'edit' &&
+              typeof message.before === 'string' &&
+              typeof message.source === 'string'
+            ) {
               const source = normalize(message.source);
               const current = normalize(document.getText());
               shownSource = source;

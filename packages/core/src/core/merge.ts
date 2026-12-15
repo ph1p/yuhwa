@@ -231,7 +231,8 @@ export const importFromAt = (tokens: Tok[]): number =>
 /**
  * Merge an imported diagram into `diagram`. Things `diagram` already has keep their
  * values; imported declarations carry no source refs, so editors write
- * overrides into the importing file instead of the imported one.
+ * overrides into the importing file instead of the imported one. Panels
+ * have no overrides: `PanelDecl.home` names the file that holds them.
  */
 export function mergeDiagram(diagram: Diagram, sub: Diagram, edgeCount: Map<string, number>): void {
   // settings belong to their file; only shared ones (`export theme: …`) come along

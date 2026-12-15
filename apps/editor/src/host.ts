@@ -49,8 +49,8 @@ export interface Host {
   readonly saves: boolean;
   /** the files to start with; undefined when there are none yet */
   start(): Promise<Project | undefined>;
-  /** the open file's text changed from `before` */
-  changed(before: string): void;
+  /** a file's text (the open file's when `file` is unset) changed from `before` */
+  changed(before: string, file?: string): void;
   save(): Promise<void> | void;
   /** shows `name`; false when the host opens it elsewhere */
   open(name: string): boolean;
@@ -202,10 +202,10 @@ function vscodeHost(context: HostContext, vscode: ReturnType<typeof acquireVsCod
       vscode.postMessage({ type: 'ready' });
       return project;
     },
-    changed(before) {
-      const source = context.files()[context.current()];
+    changed(before, file) {
+      const source = context.files()[file ?? context.current()];
       if (before !== source) {
-        vscode.postMessage({ type: 'edit', before, source });
+        vscode.postMessage({ type: 'edit', before, source, ...(file && { file }) });
       }
     },
     save() {

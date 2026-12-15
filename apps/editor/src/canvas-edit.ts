@@ -1,8 +1,9 @@
 /** Resetting and relabelling on the canvas: right-click and double-click. */
-import { panelHandles, setProp, type Target } from 'yuhwa';
+import { panelHandles } from 'yuhwa';
+import { setPanelProps } from './panel-home.ts';
 import { addNodeAt } from './actions.ts';
 import { stage, toSvg } from './dom.ts';
-import { commit, commitLayout } from './edits.ts';
+import { commitLayout } from './edits.ts';
 import { editLabelInline } from './inspector/fields.ts';
 import { laidPanel, S } from './state.ts';
 
@@ -69,8 +70,7 @@ stage.addEventListener('dblclick', (event) => {
     }
     commitLayout();
   } else if (S.selection?.kind === 'panel' && handle?.getAttribute('data-handle') === 'resize') {
-    const target: Target = { kind: 'panel', id: S.selection.id };
-    commit(setProp(setProp(S.source, target, 'width', null), target, 'height', null));
+    setPanelProps(S.selection, { width: null, height: null });
   } else if (S.selection?.kind === 'edge' && handle) {
     resetEdgeHandle(S.selection.id, handle);
   } else if (!handle) {

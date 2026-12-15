@@ -381,3 +381,19 @@ test('lint is quiet for valid source', () => {
     [],
   );
 });
+
+test('an imported panel names the file it is written in, under its id there', () => {
+  const files: Record<string, string> = {
+    'boards/board.yu': 'kanban work "Work" {\n  Todo\n    - write\n}\n',
+    'wrap.yu': 'import "./boards/board.yu"\n',
+  };
+  const resolve = (path: string) => files[path];
+  const whole = parse('import "./wrap.yu"\n', { file: 'main.yu', resolve });
+  assert.deepEqual(whole.panels[0].home, { file: 'boards/board.yu', id: 'work' });
+  assert.equal(whole.panels[0].ref, undefined);
+  const picked = parse('import work as tasks from "./boards/board.yu"\n', { file: 'main.yu', resolve });
+  assert.equal(picked.panels[0].id, 'tasks');
+  assert.deepEqual(picked.panels[0].home, { file: 'boards/board.yu', id: 'work' });
+  // its own panels have none
+  assert.equal(parse(files['boards/board.yu']).panels[0].home, undefined);
+});

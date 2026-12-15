@@ -249,6 +249,11 @@ export interface PanelDecl {
   /** where the header's `[...]` props sit, for editors */
   ref?: SourceRef;
   labelRef?: LabelRef;
+  /**
+   * an imported panel: the file it is written in and its id there (an import
+   * alias renames it), so editors can edit it in that file
+   */
+  home?: { file: string; id: string };
 }
 
 /** a part of a panel an editor offers a color for */

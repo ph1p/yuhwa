@@ -1,25 +1,19 @@
 /** Parse, lay out and draw the diagram, then bring the toolbar, diagnostics and inspector up to date. */
-import { loadFonts, parse, renderSvg, GRID } from 'yuhwa';
+import { loadFonts, renderSvg, GRID } from 'yuhwa';
 import { autoAlign, layoutCanvas, snapInput } from './canvas-options.ts';
 import { stage, svgEl } from './dom.ts';
 import { lsp, showDiagnostics } from './language.ts';
 import { drawOverlay } from './overlay.ts';
 import { renderInspector } from './inspector.ts';
 import { collapseNodeSelection, inspectorKey, selLines } from './selection.ts';
-import { importPath, isKitFile, kitFile, project } from './session.ts';
+import { isKitFile, parseFile } from './session.ts';
 import { S, selKey } from './state.ts';
 import { syncToolbar } from './toolbar.ts';
 import { exists, expandDragViewport, sizeDragSvg, sizeSvg } from './zoom.ts';
 
 export function rebuild(reparse = true): void {
   if (reparse) {
-    const kit = kitFile();
-    S.diagram = parse(S.source, {
-      ...project.shared,
-      file: S.current,
-      resolve: (path) => (path === S.current ? S.source : S.files[path]),
-      kit: kit && importPath(kit),
-    });
+    S.diagram = parseFile(S.current, S.source);
   }
   S.L = layoutCanvas();
   const drag = S.drag;

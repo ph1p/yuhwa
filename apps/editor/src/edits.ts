@@ -8,15 +8,22 @@ import { app, S } from './state.ts';
 
 const MAX_UNDO = 200;
 
+/**
+ * A step to go back to: the open file's text, or each file's text by name when
+ * one edit reached past the open file (an imported panel is edited in the
+ * file it is written in).
+ */
+export type UndoStep = string | Record<string, string>;
+
 /** the open file's undo and redo stacks */
-export const undoHistory: { undo: string[]; redo: string[] } = { undo: [], redo: [] };
+export const undoHistory: { undo: UndoStep[]; redo: UndoStep[] } = { undo: [], redo: [] };
 
 export function resetUndoHistory(): void {
   undoHistory.undo = [];
   undoHistory.redo = [];
 }
 
-export function pushUndo(prev: string): void {
+export function pushUndo(prev: UndoStep): void {
   if (undoHistory.undo[undoHistory.undo.length - 1] !== prev) {
     undoHistory.undo.push(prev);
   }
@@ -46,6 +53,60 @@ export function commit(next: string): void {
   app.rebuild(true);
 }
 
+/** a tab's text: the open file's lives in the source box */
+const textOf = (file: string): string | undefined => (file === S.current ? S.source : S.files[file]);
+
+function writeText(file: string, text: string): void {
+  if (file === S.current) {
+    setSource(text, false);
+  } else {
+    persist(file, text);
+  }
+}
+
+/**
+ * Change several tabs' files (the open one too) as one undo step, and redraw:
+ * an imported panel is edited in the file it is written in.
+ */
+export function commitFiles(changes: Record<string, string>): void {
+  typing.end();
+  const before: Record<string, string> = {};
+  for (const [file, next] of Object.entries(changes)) {
+    const text = textOf(file);
+    if (text !== undefined && text !== next) {
+      before[file] = text;
+    }
+  }
+  const files = Object.keys(before);
+  if (!files.length) {
+    return;
+  }
+  pushUndo(files.length === 1 && files[0] === S.current ? before[S.current] : before);
+  for (const file of files) {
+    writeText(file, changes[file]);
+  }
+  app.rebuild(true);
+}
+
+/** Go back (or forward) to `step`; returns the step that undoes it again, none when its files are gone. */
+function restore(step: UndoStep): UndoStep | undefined {
+  if (typeof step === 'string') {
+    const current = S.source;
+    setSource(step, false);
+    return current;
+  }
+  const back: Record<string, string> = {};
+  // a file renamed or deleted since has nothing to go back to
+  for (const [file, text] of Object.entries(step)) {
+    const current = textOf(file);
+    if (current !== undefined) {
+      back[file] = current;
+      writeText(file, text);
+    }
+  }
+  return Object.keys(back).length ? back : undefined;
+}
+
 /** Write the (mutated) diagram.layout back into the source. */
 export function commitLayout(): void {
   commit(writeLayout(S.source, S.diagram.layout, S.diagram));
@@ -56,8 +117,10 @@ export function doUndo(): void {
   if (prev === undefined) {
     return;
   }
-  undoHistory.redo.push(S.source);
-  setSource(prev, false);
+  const back = restore(prev);
+  if (back !== undefined) {
+    undoHistory.redo.push(back);
+  }
   app.rebuild(true);
 }
 
@@ -66,8 +129,10 @@ export function doRedo(): void {
   if (next === undefined) {
     return;
   }
-  undoHistory.undo.push(S.source);
-  setSource(next, false);
+  const back = restore(next);
+  if (back !== undefined) {
+    undoHistory.undo.push(back);
+  }
   app.rebuild(true);
 }
 

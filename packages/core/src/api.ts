@@ -421,6 +421,8 @@ export {
   formatLayout,
   writeLayout,
   writePanelDrag,
+  writePanelDrop,
+  dropPartOffset,
   setProp,
   setLabel,
   setSetting,

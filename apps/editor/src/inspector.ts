@@ -40,6 +40,7 @@ import {
   toneField,
 } from './inspector/fields.ts';
 import { partsList } from './inspector/parts.ts';
+import { panelHome, setPanelProps } from './panel-home.ts';
 
 const LINE_STYLES = ['', ...ENUMS.style];
 const CURVES = ['', ...SETTING_VALUES.curve];
@@ -185,7 +186,11 @@ export function renderInspector(): void {
     scope(`Only this ${selection.kind}. Empty fields fall back to its classes, then the diagram settings.`),
   );
   const target = { kind: selection.kind, id: selection.id };
-  const set = (key: string) => (value: string) => app.commit(setProp(S.source, target, key, value || null));
+  // a panel is edited where it is written, which may be the file it is imported from
+  const set = (key: string) => (value: string) =>
+    selection.kind === 'panel'
+      ? setPanelProps(selection, { [key]: value || null })
+      : app.commit(setProp(S.source, target, key, value || null));
   const flag = (key: string, props: Record<string, string>) =>
     toggle(key, bool(props[key], false), (on) => set(key)(on ? 'true' : ''));
   // the text props every element shares: color, font, size, weight, italic
@@ -226,7 +231,8 @@ export function renderInspector(): void {
     const editing = editingFor(panel.kind);
     kind.textContent = panel.kind;
     const opts = panelKind?.options ?? {};
-    const editable = !!panel.ref && !panel.ref.generated;
+    const home = panelHome(selection);
+    const editable = !!home.decl?.ref && !home.decl.ref.generated;
     section('Text', labelField, ...(editable ? textStyle(panel.props, 'theme') : []));
     if (editable) {
       section(
@@ -278,12 +284,12 @@ export function renderInspector(): void {
       );
     }
     const parts = (!panel.failed && editing?.parts?.(panel.data as never)) || [];
-    const canStyle = editable && !!editing?.editPart && panel.bodyAt !== undefined;
+    const canStyle = editable && !!editing?.editPart && home.decl?.bodyAt !== undefined;
     if (parts.length) {
       section(
         'Parts',
         canStyle
-          ? partsList(selection.id, parts, editing?.adds)
+          ? partsList(home, parts, editing?.adds)
           : hint('Write the panel body on its own lines to color its parts here.'),
       );
     }

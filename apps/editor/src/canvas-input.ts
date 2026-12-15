@@ -1,11 +1,12 @@
 /** Pointer input on the canvas: pan, pinch zoom, wheel zoom and dragging elements. */
-import { GRID, panelHandles, setProp, writePanelDrag, type PanelHandle, type Target } from 'yuhwa';
+import { GRID, panelHandles, type PanelHandle } from 'yuhwa';
 import { drags, snapInput } from './canvas-options.ts';
 import { stage, svgEl, toSvg } from './dom.ts';
-import { commit, commitLayout } from './edits.ts';
+import { commitLayout } from './edits.ts';
 import type { Move } from './drag.ts';
 import { collapseNodeSelection, panelIndex } from './selection.ts';
 import { spaceHeld } from './shortcuts.ts';
+import { commitPanelDrag, setPanelProps } from './panel-home.ts';
 import { app, laidPanel, panelDecl, S } from './state.ts';
 import { currentScale, setZoom, startDragViewport } from './zoom.ts';
 
@@ -173,17 +174,17 @@ stage.addEventListener('pointerdown', (event) => {
     const kind = hit.getAttribute('data-handle')!;
     const index = Number(hit.getAttribute('data-i'));
     if (S.selection?.kind === 'panel' && kind === 'part') {
-      const id = S.selection.id;
-      const handle = panelHandles(laidPanel(S.selection))[index];
-      finish = () => commit(writePanelDrag(S.source, S.diagram, id, handle));
-      move = drag.part(id, handle);
+      const selection = S.selection;
+      const handle = panelHandles(laidPanel(selection))[index];
+      finish = () => commitPanelDrag(selection, handle);
+      move = drag.part(selection.id, handle);
     } else if (S.selection?.kind === 'panel' && kind === 'resize') {
-      const target: Target = { kind: 'panel', id: S.selection.id };
-      const decl = panelDecl(S.selection)!;
-      move = drag.panelSize(decl, laidPanel(S.selection)!.box);
+      const selection = S.selection;
+      const decl = panelDecl(selection)!;
+      move = drag.panelSize(decl, laidPanel(selection)!.box);
       finish = () => {
         const { width, height } = decl.props;
-        commit(setProp(setProp(S.source, target, 'width', width), target, 'height', height));
+        setPanelProps(selection, { width, height });
       };
     } else if (S.selection?.kind === 'node' && kind === 'resize') {
       move = drag.resize(S.selection.id);
@@ -210,11 +211,12 @@ stage.addEventListener('pointerdown', (event) => {
     move = drag.bend(key, start);
   } else if (hit.hasAttribute('data-panel')) {
     const id = hit.getAttribute('data-panel')!;
-    S.selection = { kind: 'panel', id, k: panelIndex(hit, id) };
-    const grabbed = grabAt(laidPanel(S.selection), start);
+    const selection = { kind: 'panel' as const, id, k: panelIndex(hit, id) };
+    S.selection = selection;
+    const grabbed = grabAt(laidPanel(selection), start);
     if (grabbed) {
       // a card or a day: the drop rewrites the panel body
-      finish = () => commit(writePanelDrag(S.source, S.diagram, id, grabbed));
+      finish = () => commitPanelDrag(selection, grabbed);
       move = drag.part(id, grabbed);
     } else if (!alone()) {
       // a panel on its own is drawn the same wherever it sits: nothing to move

@@ -14,7 +14,8 @@ import {
 import { FONT_SUGGESTIONS, available, shownFont } from '../fonts.ts';
 import { type Spacing } from '../spacing.ts';
 import { inspector, svgEl } from '../dom.ts';
-import { app, panelDecl, S } from '../state.ts';
+import { app, S } from '../state.ts';
+import { panelHome, setPanelLabel } from '../panel-home.ts';
 import { drawOverlay } from '../overlay.ts';
 
 /** a labelled row in the sidebar: name on the left, control on the right */
@@ -365,7 +366,7 @@ export function labelOf(target: Target): string | null {
       : target.kind === 'group'
         ? S.diagram.groups.get(target.id)
         : target.kind === 'panel'
-          ? panelDecl(target)
+          ? panelHome(target).decl
           : S.diagram.edges.find((edge) => edge.key === target.id);
   if (!decl) {
     return null;
@@ -375,7 +376,12 @@ export function labelOf(target: Target): string | null {
 }
 
 export function commitLabel(target: Target, text: string): void {
-  if (text !== labelOf(target)) {
+  if (text === labelOf(target)) {
+    return;
+  }
+  if (target.kind === 'panel') {
+    setPanelLabel(target, text);
+  } else {
     app.commit(setLabel(S.source, target, text, S.diagram));
   }
 }

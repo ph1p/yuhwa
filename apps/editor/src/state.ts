@@ -1,6 +1,7 @@
 /** The editor's shared state and the selection helpers that read it. */
 import { type Box, type Diagram, type Layout, type Point, type Target } from 'yuhwa';
 import { type BoxDragFeedback, type Move } from './drag.ts';
+import { type UndoStep } from './edits.ts';
 import { type HostMessage } from './host.ts';
 import { type Spacing } from './spacing.ts';
 
@@ -56,7 +57,7 @@ export const S: {
   current: MAIN,
   drag: null,
 };
-export const histories: Map<string, { undo: string[]; redo: string[] }> = new Map();
+export const histories: Map<string, { undo: UndoStep[]; redo: UndoStep[] }> = new Map();
 export const selKey = (selection: Sel): string =>
   selection ? `${selection.kind}:${selection.id}${selection.k ? `#${selection.k}` : ''}` : '';
 

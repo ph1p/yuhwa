@@ -1,4 +1,4 @@
-import type { Diagram, PanelDecl, PanelHandle, PartEdit } from '../types.ts';
+import type { Diagram, PanelDecl, PanelHandle, PartEdit, Point } from '../types.ts';
 import type { PanelEditing } from '../plugin.ts';
 import { parse } from '../parse.ts';
 import { PANELS } from '../registry.ts';
@@ -76,34 +76,48 @@ function bracketsReadBack(out: string, panelId: string, edit: PartEdit, id: stri
 
 /** Finish a panel drag. Prefer the declaration; a purely visual handle uses layout. */
 export function writePanelDrag(source: string, diagram: Diagram, id: string, handle: PanelHandle): string {
-  const decl = diagram.panels.find((panel) => panel.id === id);
   const override = diagram.layout.panels?.[id];
   const offset = override?.parts?.[handle.part];
+  const written = offset && writePanelDrop(source, diagram, id, handle, offset);
+  if (written !== undefined) {
+    return written;
+  }
   // a refused drop: a handle with `areas` moves data only, so its offset is forgotten
-  const keep = () => {
-    if (handle.editPosition && handle.areas && override?.parts) {
-      delete override.parts[handle.part];
-      if (!Object.keys(override.parts).length) {
-        delete override.parts;
-      }
+  if (handle.editPosition && handle.areas && override?.parts) {
+    delete override.parts[handle.part];
+    if (!Object.keys(override.parts).length) {
+      delete override.parts;
     }
-    return writeLayout(source, diagram.layout, diagram);
-  };
-  if (offset && handle.editProps && decl?.ref && !decl.ref.generated) {
+  }
+  return writeLayout(source, diagram.layout, diagram);
+}
+
+/**
+ * Write a part's drop by `offset` into the panel's props or body, and forget
+ * the part's saved offset in the same file. Undefined when the drop cannot be
+ * written there: it stays an offset in `layout { }`.
+ */
+export function writePanelDrop(
+  source: string,
+  diagram: Diagram,
+  id: string,
+  handle: PanelHandle,
+  offset: Point,
+): string | undefined {
+  const decl = diagram.panels.find((panel) => panel.id === id);
+  if (handle.editProps && decl?.ref && !decl.ref.generated) {
     const props = handle.editProps(offset);
     if (!props) {
-      return writeLayout(source, diagram.layout, diagram);
+      return undefined;
     }
     let out = source;
     for (const [key, value] of Object.entries(props)) {
       out = setProp(out, { kind: 'panel', id }, key, value);
     }
-    const lines = splitLines(out);
-    dropPartEntry(lines, parse(out).layoutBlock, id, handle.part);
-    return joinLines(lines, out);
+    return dropPartOffset(out, parse(out), id, handle.part);
   }
-  if (!offset || !handle.editPosition || !decl?.lines || decl.ref?.generated) {
-    return keep();
+  if (!handle.editPosition || !decl?.lines || decl.ref?.generated) {
+    return undefined;
   }
   const [start, end] = decl.lines;
   const lines = splitLines(source);
@@ -112,18 +126,18 @@ export function writePanelDrag(source: string, diagram: Diagram, id: string, han
   // the body starts after the panel's prop lines
   const first = decl.bodyAt !== undefined ? decl.bodyAt - start - 1 : code.findIndex((line) => line.trim());
   if (first < 0) {
-    return keep();
+    return undefined;
   }
   const editable = code.slice(first, first + decl.body.length);
   const edited = handle.editPosition(editable, offset);
   if (!edited) {
-    return keep();
+    return undefined;
   }
   const original = body.slice(first, first + editable.length);
   const written = keepComments(edited, editable, original, '');
   // a comment whose line went away has nowhere to go: refuse the drop rather than lose it
   if (written.filter(hasComment).length !== original.filter(hasComment).length) {
-    return keep();
+    return undefined;
   }
   lines.splice(start + 1 + first, editable.length, ...written);
   // a layout block after the panel moved with the lines it gained or lost
@@ -133,7 +147,13 @@ export function writePanelDrag(source: string, diagram: Diagram, id: string, han
   return joinLines(lines, source);
 }
 
-/** removes the layout block's `panel part by …` line, and the block when nothing is left */
+/** Remove a panel part's saved offset (`<panel> <part> by …`) from the source's `layout { }` block. */
+export function dropPartOffset(source: string, diagram: Diagram, id: string, part: string): string {
+  const lines = splitLines(source);
+  dropPartEntry(lines, diagram.layoutBlock, id, part);
+  return joinLines(lines, source);
+}
+
 function dropPartEntry(lines: string[], block: [number, number] | undefined, panel: string, part: string) {
   if (!block) {
     return;

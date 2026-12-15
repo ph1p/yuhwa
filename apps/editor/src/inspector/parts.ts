@@ -1,7 +1,7 @@
 /** The inspector's list of a panel's parts (cards, days, rows): open one to edit it in place. */
 import { bool, editPart, optionKind, type PanelPart, type PartEdit } from 'yuhwa';
 import { status } from '../dom.ts';
-import { app, S } from '../state.ts';
+import { type PanelHome } from '../panel-home.ts';
 import { colorField, dateField, numberField, palette, select, swatch, textField, toggle } from './fields.ts';
 
 /** the panel part whose palette is open, kept across re-renders */
@@ -69,20 +69,21 @@ function partEditor(
 }
 
 /** one row per part: click to open its palette, fields and moves */
-export function partsList(panelId: string, parts: PanelPart[], adds?: string): HTMLElement {
+export function partsList(home: PanelHome, parts: PanelPart[], adds?: string): HTMLElement {
+  const panelId = home.id;
   const list = document.createElement('div');
   list.className = 'parts';
   /** apply one edit; `keep` leaves the edited part (wherever it is now) open */
   const apply = (edit: PartEdit, keep = true) => {
-    const result = editPart(S.source, panelId, edit, S.diagram);
-    if (result.source === S.source) {
+    const result = editPart(home.source, panelId, edit, home.diagram);
+    if (result.source === home.source) {
       return status('this part cannot be changed here');
     }
     openPart = keep && result.id ? `${panelId}:${result.id}` : null;
-    app.commit(result.source);
+    home.commit(result.source);
   };
   /** whether an edit would change the source (a dry run) */
-  const can = (edit: PartEdit) => editPart(S.source, panelId, edit, S.diagram).source !== S.source;
+  const can = (edit: PartEdit) => editPart(home.source, panelId, edit, home.diagram).source !== home.source;
   let kind = '';
   for (const part of parts) {
     if (part.kind !== kind) {
