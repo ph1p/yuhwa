@@ -6,10 +6,12 @@
  *   export default defineUserConfig({ plugins: [yuhwaPlugin()] });
  *
  * `yuhwaPlugin({ zoom: true })` also loads the pan and zoom script. The
- * canvas script always loads, for `output=canvas` fences.
+ * canvas script always loads, for `output=canvas` fences. List it after a
+ * highlighter plugin (`shikiPlugin`, `prismjsPlugin`) you add yourself, so
+ * yuhwa sees the fences first.
  */
 import yuhwaMarkdownIt from './markdown-it.ts';
-import { clientImports, type YuhwaDocsOptions } from './figure.ts';
+import { clientImports, forVue, type YuhwaDocsOptions } from './figure.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
 
@@ -28,8 +30,9 @@ export interface VuePressPlugin {
 export function yuhwaPlugin(opts: YuhwaDocsOptions = {}): VuePressPlugin {
   return {
     name: 'yuhwa',
-    // an inline <script> would land in a Vue template: load the client script instead
-    extendsMarkdown: (md) => yuhwaMarkdownIt(md, { ...opts, inlineScript: false }),
+    // the page is a Vue template: no inline <script> (the client script loads
+    // instead), no inline SVG
+    extendsMarkdown: (md) => yuhwaMarkdownIt(md, { ...forVue(opts), inlineScript: false }),
     clientConfigFile: (app: App): Promise<string> =>
       app.writeTemp(
         'yuhwa/client.js',

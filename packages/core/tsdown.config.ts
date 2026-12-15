@@ -22,6 +22,7 @@ export default defineConfig([
       vuepress: 'src/integrations/vuepress.ts',
       slidev: 'src/integrations/slidev.ts',
       vite: 'src/integrations/vite.ts',
+      grammar: 'src/integrations/grammar.ts',
       zoom: 'src/integrations/zoom.ts',
       canvas: 'src/integrations/canvas.ts',
       lsp: 'src/lsp/index.ts',

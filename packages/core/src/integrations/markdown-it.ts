@@ -6,10 +6,21 @@
  *   md.use(yuhwa, { theme: 'sepia, ocean' });
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
- * A fence with `no-render` (```yuhwa no-render) stays a code block.
+ * A fence with `no-render` (```yuhwa no-render) stays a code block, handed
+ * to the site's highlighter as `sourceLang` (default `text`).
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
-import { fenceInfo, toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import {
+  fenceInfo,
+  fenceLine,
+  forVue,
+  sourceFence,
+  sourceHtml,
+  toHtml,
+  wantsRender,
+  zoomTag,
+  type YuhwaDocsOptions,
+} from './figure.ts';
 import { MD_LANGUAGES } from '../markdown.ts';
 import { renderBlock } from './node.ts';
 
@@ -32,6 +43,9 @@ function fileOf(env: any): string | undefined {
   return env?.path ?? env?.filePath ?? env?.page?.inputPath ?? undefined;
 }
 
+/** Eleventy passes its data object as `env` */
+const isEleventy = (env: any): boolean => env?.eleventy !== undefined || env?.page?.inputPath !== undefined;
+
 /**
  * Hands the diagram files a block read to the host, so its dev server
  * re-renders the page when one changes: VitePress watches `env.includes`,
@@ -51,18 +65,26 @@ function watchFiles(env: any, files: string[] = []): void {
 export default function yuhwaMarkdownIt(md: MarkdownIt, opts: YuhwaDocsOptions = {}): void {
   const fence = md.renderer.rules.fence!;
   const languages = opts.languages ?? MD_LANGUAGES;
+  let vueDocs: YuhwaDocsOptions | undefined;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token: Token = tokens[idx];
-    const { lang, meta } = fenceInfo(token.info);
+    const { lang, meta, suffix } = fenceInfo(token.info);
     if (!wantsRender(lang, meta, languages)) {
-      // drop the flags, and name the block `yuhwa` for the highlighter
-      if (lang && languages.includes(lang)) {
-        token.info = 'yuhwa';
+      const source = sourceFence(lang, meta, opts);
+      if (source) {
+        // Eleventy's Prism plugin puts a language it has no grammar for (`text`
+        // included) into the page unescaped: the block is escaped here instead
+        if (!opts.sourceLang && isEleventy(env)) {
+          return sourceHtml(token.content, source.lang);
+        }
+        token.info = fenceLine(source.lang + suffix, source.meta);
       }
       return fence(tokens, idx, options, env, self);
     }
     const file = fileOf(env);
-    const { html, files } = renderBlock(token.content, meta, opts, { file, line: (token.map?.[0] ?? 0) + 1 });
+    // VitePress compiles the page as a Vue template
+    const docs = Array.isArray(env?.includes) ? (vueDocs ??= forVue(opts)) : opts;
+    const { html, files } = renderBlock(token.content, meta, docs, { file, line: (token.map?.[0] ?? 0) + 1 });
     watchFiles(env, files);
     // the zoom script goes in once per page, after the first figure
     if (!opts.inlineScript || !env || env.yuhwaZoom) {

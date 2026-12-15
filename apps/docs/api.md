@@ -34,6 +34,7 @@ dependencies.
 | `yuhwa/slidev`        | Slidev codeblock transformer                                                                                                                            |
 | `yuhwa/ironmark`      | ironmark plugin: renders fences in `.md` and `.mdx` at build time or run time                                                                           |
 | `yuhwa/vite`          | Vite plugin: `import svg from './x.yu'`                                                                                                                 |
+| `yuhwa/grammar`       | the TextMate grammar, for a Shiki highlighter, see [Highlighting `no-render` blocks](./guide/integrations#highlighting-no-render-blocks)                |
 | `yuhwa/plugin`        | helpers and types for writing a plugin, see [Writing a plugin](./guide/plugins#writing-a-plugin)                                                        |
 | `yuhwa/lsp`           | the language service; `/server`, `/browser` (Web Worker) and `/client`, see [Language server](./guide/lsp#in-the-browser)                               |
 | `yuhwa/style.css`     | light/dark switching for the docs plugins                                                                                                               |

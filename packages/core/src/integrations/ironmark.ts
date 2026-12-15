@@ -18,7 +18,7 @@
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  * `inlineScript` adds the zoom script to `.md` output only; in `.mdx`, import `yuhwa/zoom`.
  */
-import { toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { escapeBraces, toHtml, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
 import { renderBlock } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
@@ -64,9 +64,7 @@ export function renderFences(md: string, opts: YuhwaDocsOptions = {}, file?: str
     // MDX keeps written JSX verbatim, so use the JSX attribute names there, and
     // braces (in titles or error text) would start a JS expression
     if (jsx) {
-      html = html
-        .replace(/ (class|srcset)="/g, (_, attribute: string) => ` ${JSX_ATTR[attribute]}="`)
-        .replace(/[{}]/g, (brace) => (brace === '{' ? '&#123;' : '&#125;'));
+      html = escapeBraces(html.replace(/ (class|srcset)="/g, (_, attribute: string) => ` ${JSX_ATTR[attribute]}="`));
     }
     if (script) {
       html += toHtml(zoomTag());

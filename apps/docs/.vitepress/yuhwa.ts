@@ -94,6 +94,4 @@ export function yuhwaFigure(
 }
 
 /** the VS Code extension's TextMate grammar, so the docs highlight like the editor */
-export const yuhwaGrammar: { name: string; scopeName: string } = JSON.parse(
-  readFileSync(new URL('../../../packages/vscode/syntaxes/yuhwa.tmLanguage.json', import.meta.url), 'utf8'),
-);
+export { yuhwaGrammar } from 'yuhwa/grammar';

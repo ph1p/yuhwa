@@ -175,7 +175,9 @@ export function renderBlock(
     if (text === undefined) {
       return fail(`file="${name}" not found (${path})`);
     }
-    if (body.trim()) {
+    // a host may fill the block with the file's text itself (Rspress)
+    const own = body.trim();
+    if (own && own !== text.trim()) {
       console.warn(blockMessage(`file="${name}" is set, so the block's own text is ignored`, at));
     }
     source = text;

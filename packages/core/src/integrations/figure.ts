@@ -39,6 +39,12 @@ export interface YuhwaDocsOptions extends Omit<Options, 'file'>, ViewOptions {
   /** fence languages handled (default `['yuhwa', 'yu']`) */
   languages?: string[];
   /**
+   * The language a `no-render` block goes to the site's highlighter as
+   * (default `text`: plain, known to every highlighter, so none fails or
+   * warns). Set `yuhwa` once the highlighter has `yuhwa/grammar`.
+   */
+  sourceLang?: string;
+  /**
    * Folder that `file="..."` blocks and imports must stay inside. A `file`
    * path that starts with `/` resolves against it. Unset: any `.yu` file.
    */
@@ -251,6 +257,17 @@ const escape = (text: string) =>
   text.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
 const VOID = new Set(['img', 'source']);
 
+/** braces as entities, so a template language (MDX, Vue, Nunjucks) keeps them as text */
+export const escapeBraces = (text: string): string =>
+  text.replace(/[{}]/g, (char) => (char === '{' ? '&#123;' : '&#125;'));
+
+/** a code block as escaped HTML */
+export function sourceHtml(code: string, lang: string): string {
+  const cls = escape(`language-${lang}`);
+  const text = escapeBraces(escape(code));
+  return `<pre class="${cls}"><code class="${cls}">${text}</code></pre>\n`;
+}
+
 /** minimal hast → HTML; with `raw`, text inside a `div` is the inline SVG and stays unescaped */
 export function toHtml(node: HastElement | HastText, raw = false, parent = ''): string {
   if (node.type === 'text') {
@@ -270,10 +287,53 @@ export function toHtml(node: HastElement | HastText, raw = false, parent = ''): 
   return `<${node.tagName}${attrs}>${inner}</${node.tagName}>`;
 }
 
-/** a fence's info string split into its language and the meta after it */
-export function fenceInfo(info: string): { lang: string; meta: string } {
-  const [lang, ...flags] = info.trim().split(/\s+/);
-  return { lang, meta: flags.join(' ') };
+/**
+ * A fence's info string split into its language and the meta after it.
+ * VitePress' `:line-numbers` / `:no-line-numbers` suffix on the language
+ * goes to `suffix`.
+ */
+export function fenceInfo(info: string): { lang: string; meta: string; suffix: string } {
+  const [word, ...flags] = info.trim().split(/\s+/);
+  const suffix = /:(?:no-)?line-numbers(?:=\d*)?$/.exec(word)?.[0] ?? '';
+  return { lang: suffix ? word.slice(0, -suffix.length) : word, meta: flags.join(' '), suffix };
+}
+
+const NO_RENDER = /(^|\s)no-render(?=\s|$)/;
+
+/**
+ * A fence `wantsRender` declined, as the site's highlighter gets it: a yuhwa
+ * fence takes the language `sourceLang` (default `text`, which every
+ * highlighter knows) and loses `no-render`. `undefined` for any other fence.
+ */
+export function sourceFence(
+  lang: string | null | undefined,
+  meta: string | null | undefined,
+  opts: Pick<YuhwaDocsOptions, 'languages' | 'sourceLang'> = {},
+): { lang: string; meta: string | null } | undefined {
+  if (!lang || !(opts.languages ?? MD_LANGUAGES).includes(lang)) {
+    return undefined;
+  }
+  return { lang: opts.sourceLang ?? 'text', meta: (meta ?? '').replace(NO_RENDER, '').trim() || null };
+}
+
+/** a fence's info string from its language and meta */
+export const fenceLine = (lang: string, meta: string | null): string => (meta ? `${lang} ${meta}` : lang);
+
+let warnedVue = false;
+/**
+ * Vue-based sites (VitePress, VuePress, Slidev) compile the page as a Vue
+ * template: an inline SVG loses its `<style>` and `{{ }}` in its text turns
+ * into an expression. `output: 'svg'` falls back to `img` there, with a warning.
+ */
+export function forVue(opts: YuhwaDocsOptions): YuhwaDocsOptions {
+  if (opts.output !== 'svg') {
+    return opts;
+  }
+  if (!warnedVue) {
+    warnedVue = true;
+    console.warn("yuhwa: output 'svg' does not work on Vue-based sites (VitePress, VuePress, Slidev); using 'img'");
+  }
+  return { ...opts, output: 'img' };
 }
 
 /** `yuhwa no-render` (or any flag list) on a fence: leave it as a code block */
@@ -282,5 +342,5 @@ export function wantsRender(
   meta: string | null | undefined,
   languages: string[] = MD_LANGUAGES,
 ): boolean {
-  return !!lang && languages.includes(lang) && !/(^|\s)no-render(\s|$)/.test(meta ?? '');
+  return !!lang && languages.includes(lang) && !NO_RENDER.test(meta ?? '');
 }

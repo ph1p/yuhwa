@@ -53,7 +53,8 @@ Each ` ```yuhwa ` block becomes:
 - **Imports.** `import "./shared.yu"` resolves against the Markdown file.
 - **Errors fail the build** with file, line and message. `strict: false`
   shows them under the diagram instead.
-- **Opt out per block.** ` ```yuhwa no-render ` stays a highlighted code block.
+- **Opt out per block.** ` ```yuhwa no-render ` stays a code block. See
+  [Highlighting `no-render` blocks](#highlighting-no-render-blocks).
 
 ### Options
 
@@ -75,6 +76,7 @@ Every integration takes the [`render`](../api#render) options plus these. The
 | `png`                 |                   | `{ scale, fonts, systemFonts }` for `output: 'png'`; scale 2 and system fonts by default                                                                              |
 | `strict`              | `true`            | `false` shows errors under the diagram instead of failing the build                                                                                                   |
 | `languages`           | `['yuhwa', 'yu']` | fence languages to render                                                                                                                                             |
+| `sourceLang`          | `'text'`          | the language a `no-render` block goes to the site's highlighter as; `'yuhwa'` once it has [`yuhwa/grammar`](#highlighting-no-render-blocks)                           |
 | `root`                |                   | folder that `file=` paths and their imports must stay inside; `file="/x.yu"` starts there                                                                             |
 | `zoom`                | `false`           | `true` makes every figure a pan and zoom viewer; a number (pixels) or CSS length also sets its height                                                                 |
 | `inlineScript`        | `false`           | with `zoom`, adds the viewer script to each page, for plain HTML output                                                                                               |
@@ -166,6 +168,50 @@ a -> b
 ````
 
 A fence cannot pick `svg`, because MDX and Vue-based sites cannot take it.
+VitePress, VuePress and Slidev compile each page as a Vue template, which
+reads `{{ }}` in the SVG and drops its `<style>`. There, `output: 'svg'` falls
+back to `'img'` with a warning.
+
+### Highlighting `no-render` blocks
+
+A `no-render` block goes to the site's highlighter as `text` by default.
+Every highlighter knows `text`, so none fails the build or warns about an
+unknown language. The block keeps its other flags, such as `{1,3}` or
+`title="..."`.
+
+For colored yuhwa source, give the highlighter the grammar and set
+`sourceLang: 'yuhwa'`. `yuhwa/grammar` is the TextMate grammar of the VS Code
+extension, known as `yuhwa` and `yu`:
+
+```ts
+import yuhwaGrammar from 'yuhwa/grammar';
+```
+
+| site      | where the grammar goes                                                  |
+| --------- | ----------------------------------------------------------------------- |
+| VitePress | `markdown: { languages: [yuhwaGrammar] }`                               |
+| VuePress  | `shikiPlugin({ langs: [yuhwaGrammar] })`                                |
+| Slidev    | `setup/shiki.ts`: `defineShikiSetup(() => ({ langs: [yuhwaGrammar] }))` |
+| Astro     | `markdown: { shikiConfig: { langs: [yuhwaGrammar] } }`                  |
+| Starlight | `starlight({ expressiveCode: { shiki: { langs: [yuhwaGrammar] } } })`   |
+| Fumadocs  | `mdxOptions: { rehypeCodeOptions: { langs: [yuhwaGrammar] } }`          |
+| Rspress   | `markdown: { shiki: { langs: [yuhwaGrammar] } }`                        |
+
+```ts
+// .vitepress/config.ts
+import yuhwa from 'yuhwa/markdown-it';
+import yuhwaGrammar from 'yuhwa/grammar';
+
+export default defineConfig({
+  markdown: {
+    languages: [yuhwaGrammar],
+    config: (md) => md.use(yuhwa, { sourceLang: 'yuhwa' }),
+  },
+});
+```
+
+Docusaurus and Nextra show a block in an unknown language as plain text, so
+they need no grammar. Vocs keeps its own handling, see [Vocs](#vocs).
 
 ### Diagrams from files
 
@@ -197,8 +243,8 @@ In dev, a page re-renders when a `file=` target or imported `.yu` file changes:
 - **VitePress and VuePress**: the plugin hands the files to the dev server.
 - **Slidev**: only the slides that read the files update.
 - **Astro**: pages and `.mdx` files re-render. A content collection caches
-  `.md` entries by text, so set `deferRender: true` on its loader:
-  `glob({ pattern: '**/*.md', base: './src/content/docs', deferRender: true })`.
+  `.md` entries by text, so set `deferRender: true` on its loader, see
+  [Astro and Starlight](#astro-and-starlight).
 - **ironmark and Vite apps**: Vite watches the files.
 - **Eleventy**: add `config.addWatchTarget('**/*.yu')`; Eleventy then rebuilds.
 - **Other remark hosts** (Docusaurus, Nextra, Fumadocs, Rspress, Vocs) cannot
@@ -312,7 +358,9 @@ export default defineUserConfig({
 });
 ```
 
-The plugin also loads `style.css`.
+The plugin also loads `style.css`. List it after a highlighter plugin you
+add yourself (`shikiPlugin`, `prismjsPlugin`), so yuhwa sees the fences
+first.
 
 ## Slidev
 
@@ -403,7 +451,8 @@ Imports and `file="..."` resolve against the slide's file:
 ````
 
 In `slidev dev`, editing a `file=` target or imported `.yu` file updates only
-the slides that read it. `no-render` keeps a fence as code. For
+the slides that read it. `no-render` keeps a fence as code, highlighted as
+`text`. For
 `output=canvas`, import `yuhwa/canvas` in `styles/index.ts`.
 
 ## Astro and Starlight
@@ -421,8 +470,30 @@ export default defineConfig({
 
 The integration renders blocks in `.md` and `.mdx` files and loads
 `style.css`. Leave out `starlight(...)` for a plain Astro site. It works with
-Sätteri (the Astro 7 default) and `unified()` from `@astrojs/markdown-remark`.
-With Sätteri, `output: 'svg'` works in `.md` and `.mdx`.
+Sätteri (the Astro 7 default) and `unified()` from `@astrojs/markdown-remark`,
+and with `markdown.remarkPlugins` in Astro 6. With Sätteri, `output: 'svg'`
+works in `.md` and `.mdx`.
+
+A content collection caches each `.md` entry by its text. When a `file=`
+target, an imported `.yu` file or the yuhwa options change, the next build
+keeps the old diagram. `deferRender: true` on the loader fixes this. For
+Starlight, replace `docsLoader()` in `src/content.config.ts`:
+
+```ts
+// src/content.config.ts
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { docsSchema } from '@astrojs/starlight/schema';
+
+export const collections = {
+  docs: defineCollection({
+    loader: glob({ pattern: '**/[^_]*.{md,mdx}', base: './src/content/docs', deferRender: true }),
+    schema: docsSchema(),
+  }),
+};
+```
+
+`starlight-llms-txt` turns the diagrams into data-URI images in `llms.txt`.
 
 ## Docusaurus
 
@@ -511,12 +582,17 @@ export default defineConfig({
 Import `yuhwa/style.css` in your root layout. Any other MDX setup works
 the same way: add `remarkYuhwa` to `remarkPlugins`.
 
+A collection's own `mdxOptions` (in `defineDocs`) replaces the global one, so
+add `remarkYuhwa` there too. With `compiler: 'satteri'`, use
+`satteriOptions: { mdastPlugins: [satteriYuhwa()] }` from `yuhwa/satteri`
+instead.
+
 ## Rspress
 
 ```ts
 // rspress.config.ts
 import path from 'node:path';
-import { defineConfig } from 'rspress/config';
+import { defineConfig } from '@rspress/core';
 import remarkYuhwa from 'yuhwa/remark';
 
 export default defineConfig({
@@ -525,8 +601,14 @@ export default defineConfig({
 });
 ```
 
-Rspress 1 compiles MDX with a Rust compiler that skips remark plugins. There,
-also set `markdown.mdxRs: false`.
+Rspress 1 imports `defineConfig` from `rspress/config` and compiles MDX with
+a Rust compiler that skips remark plugins. There, also set
+`markdown.mdxRs: false`.
+
+Rspress puts a `file=` target into the block itself. Paths starting with `./`
+or `../` resolve against the page. For `file="/x.yu"`, set the `root` option.
+Do not add yuhwa to the `remarkPlugins` of `@rspress/plugin-llms`: its
+Markdown output cannot hold the diagram, and the build fails.
 
 ## Eleventy
 
@@ -544,6 +626,12 @@ export default function (config) {
 `darkMode: 'media'` follows the OS setting and needs no stylesheet. The same
 `md.use(yuhwa)` works in any markdown-it setup, such as Marp. For Slidev, use
 [`yuhwa/slidev`](#slidev).
+
+Eleventy runs Liquid or Nunjucks over `.md` files first. `{#color | x}` opens
+a Nunjucks comment, and `{{ }}` is a variable. Wrap the fence in
+`{% raw %}` … `{% endraw %}`, or set `templateEngineOverride: md` in the
+page's front matter. yuhwa escapes a `no-render` block itself, since
+Eleventy's Prism plugin leaves a block in an unknown language unescaped.
 
 ## ironmark
 
@@ -572,6 +660,10 @@ const html = ironmark.parse(renderFences(markdown, {}, 'docs/page.md')).html();
 
 The third argument is the file path, for imports and error messages. In `.mdx`
 the figure uses `className` instead of `class`.
+
+`renderFences` finds fences at the top level and in shallow lists. It misses
+fences inside block quotes and deeply nested lists. ironmark's `preset: 'safe'`
+and `tagFilter` remove the figure's HTML, so leave them off for diagram pages.
 
 ## Vite apps
 

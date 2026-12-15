@@ -32,7 +32,9 @@ interface DevPlugin {
 interface SetupParams {
   command?: string;
   // Astro 7: the processor is mutable, integrations add plugins to its options
-  config?: { markdown?: { processor?: { name: string; options: { mdastPlugins?: unknown[] } } } };
+  config?: {
+    markdown?: { processor?: { name: string; options: { mdastPlugins?: unknown[]; remarkPlugins?: unknown[] } } };
+  };
   updateConfig: (config: { markdown?: { remarkPlugins: unknown[] }; vite?: { plugins: DevPlugin[] } }) => unknown;
   injectScript: (stage: 'page-ssr' | 'page', content: string) => void;
 }
@@ -72,10 +74,17 @@ export default function yuhwa(opts: YuhwaDocsOptions = {}): AstroIntegration {
     hooks: {
       'astro:config:setup': ({ command, config, updateConfig, injectScript }: SetupParams) => {
         const processor = config?.markdown?.processor;
-        if (processor?.name === 'satteri') {
-          (processor.options.mdastPlugins ??= []).push(satteriYuhwa(docs));
-        } else {
+        if (!processor) {
+          // Astro 6 and older: no processor, plugins go to markdown.remarkPlugins
           updateConfig({ markdown: { remarkPlugins: [[remarkYuhwa, docs]] } });
+        } else if (processor.name === 'satteri') {
+          (processor.options.mdastPlugins ??= []).push(satteriYuhwa(docs));
+        } else if (processor.name === 'unified') {
+          (processor.options.remarkPlugins ??= []).push([remarkYuhwa, docs]);
+        } else {
+          console.warn(
+            `yuhwa: the Markdown processor '${processor.name}' is not supported; yuhwa blocks are not rendered`,
+          );
         }
         if (command === 'dev') {
           updateConfig({ vite: { plugins: [watchDiagrams()] } });

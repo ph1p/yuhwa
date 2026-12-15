@@ -13,11 +13,12 @@
  *
  * It runs before Slidev's own code blocks (Shiki, Mermaid, Monaco), so a
  * yuhwa fence becomes a figure instead of highlighted code. A fence with
- * `no-render` stays a code block. Imports and `file="..."` resolve against
+ * `no-render` stays a code block, highlighted as `sourceLang` (default
+ * `text`; Slidev's Shiki has no `yuhwa` and would fail the slide). Imports and `file="..."` resolve against
  * the slide's markdown file. In `slidev dev`, editing a `.yu` file a slide
  * reads (`file="..."` or an import) renders that slide again.
  */
-import { fenceInfo, wantsRender, type YuhwaDocsOptions } from './figure.ts';
+import { fenceInfo, fenceLine, forVue, sourceFence, wantsRender, type YuhwaDocsOptions } from './figure.ts';
 import { MD_LANGUAGES } from '../markdown.ts';
 import { renderBlock } from './node.ts';
 
@@ -43,12 +44,20 @@ export type SlidevCodeblockTransformer = (ctx: SlidevCodeblockContext) => string
  */
 export function yuhwaCodeblock(opts: YuhwaDocsOptions = {}): SlidevCodeblockTransformer {
   const languages = opts.languages ?? MD_LANGUAGES;
-  return ({ info, code, slide, options }) => {
-    const { lang, meta } = fenceInfo(info);
+  // a slide is a Vue template
+  const docs = forVue(opts);
+  return (ctx) => {
+    const { info, code, slide, options } = ctx;
+    const { lang, meta, suffix } = fenceInfo(info);
     if (!wantsRender(lang, meta, languages)) {
+      const source = sourceFence(lang, meta, opts);
+      // the transformers share `ctx`: Slidev's own code block reads the new info
+      if (source) {
+        ctx.info = fenceLine(source.lang + suffix, source.meta);
+      }
       return undefined;
     }
-    const { html, files } = renderBlock(code, meta, opts, { file: slide?.source?.filepath });
+    const { html, files } = renderBlock(code, meta, docs, { file: slide?.source?.filepath });
     // as Slidev does for snippet imports: editing a file the block read
     // renders the slides that use it again
     const watched = options?.data?.watchFiles;

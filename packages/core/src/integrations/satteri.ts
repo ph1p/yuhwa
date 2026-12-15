@@ -8,7 +8,7 @@
  *   markdown: { processor: satteri({ mdastPlugins: [satteriYuhwa()] }) }
  */
 import { fileURLToPath } from 'node:url';
-import { mdastElement, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { mdastElement, sourceFence, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
 import { renderBlock, trackPage } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
@@ -26,6 +26,7 @@ interface Root {
 }
 interface Context {
   replaceNode: (node: Code, replacement: unknown) => void;
+  setProperty: (node: Code, key: 'lang' | 'meta', value: string | null) => void;
   appendChild: (node: Root, child: unknown) => void;
 }
 interface FactoryContext {
@@ -48,6 +49,12 @@ export default function satteriYuhwa(opts: YuhwaDocsOptions = {}): (ctx: Factory
       options: { position: true },
       code(node, ctx) {
         if (!wantsRender(node.lang, node.meta, opts.languages)) {
+          // a no-render block goes to the highlighter as `sourceLang`
+          const source = sourceFence(node.lang, node.meta, opts);
+          if (source) {
+            ctx.setProperty(node, 'lang', source.lang);
+            ctx.setProperty(node, 'meta', source.meta);
+          }
           return;
         }
         const figure = renderBlock(node.value, node.meta, opts, { file: path, line: node.position?.start.line });

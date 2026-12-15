@@ -7,10 +7,11 @@
  *   remarkPlugins: [[remarkYuhwa, { theme: 'sepia, ocean' }]]
  *
  * Add `yuhwa/style.css` to the site for the light/dark switch.
- * A fence with `no-render` (```yuhwa no-render) stays a code block.
+ * A fence with `no-render` (```yuhwa no-render) stays a code block, handed
+ * to the site's highlighter as `sourceLang` (default `text`).
  * ```yuhwa file="diagrams/arch.yu" renders that file instead of the block.
  */
-import { mdastElement, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
+import { mdastElement, sourceFence, wantsRender, zoomTag, type YuhwaDocsOptions } from './figure.ts';
 import { renderBlock, trackPage } from './node.ts';
 
 export type { YuhwaDocsOptions } from './figure.ts';
@@ -38,7 +39,9 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
     const files = new Set<string>();
     const walk = (node: Node) => {
       node.children?.forEach((child, i) => {
-        if (child.type === 'code' && wantsRender(child.lang, child.meta, opts.languages)) {
+        if (child.type !== 'code') {
+          walk(child);
+        } else if (wantsRender(child.lang, child.meta, opts.languages)) {
           const figure = renderBlock(child.value ?? '', child.meta, opts, {
             file: path,
             line: child.position?.start.line,
@@ -49,7 +52,11 @@ export default function remarkYuhwa(opts: YuhwaDocsOptions = {}): (tree: any, fi
           rendered = true;
           node.children![i] = { ...mdastElement('yuhwa', figure.hast), position: child.position };
         } else {
-          walk(child);
+          const source = sourceFence(child.lang, child.meta, opts);
+          if (source) {
+            child.lang = source.lang;
+            child.meta = source.meta;
+          }
         }
       });
     };

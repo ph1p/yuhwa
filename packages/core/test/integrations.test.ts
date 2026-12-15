@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,7 +24,7 @@ test('markdown-it: renders fences, keeps no-render as code', () => {
   assert.match(html, /<figure class="yuhwa" data-yuhwa>/);
   assert.match(html, /<img src="data:image\/svg\+xml,[^"]+" alt="diagram" class="yuhwa-svg yuhwa-light"/);
   assert.match(html, /yuhwa-dark/);
-  assert.match(html, /<code class="language-yuhwa">broken -&gt;/);
+  assert.match(html, /<code class="language-text">broken -&gt;/);
 });
 
 test('markdown-it: preserves async fallback renderers without making diagrams async', async () => {
@@ -42,11 +42,13 @@ test('markdown-it: preserves async fallback renderers without making diagrams as
   assert.equal(await pending, '<pre>fallback</pre>');
 });
 
-test('markdown-it and remark: ```yu renders too; no-render names it yuhwa', () => {
+test('markdown-it and remark: ```yu renders too; no-render goes out as sourceLang', () => {
   const md = '```yu\na -> b\n```\n\n```yu no-render\nbroken ->\n```\n';
   const html = new MarkdownIt().use(yuhwaMarkdownIt).render(md);
   assert.match(html, /<figure class="yuhwa" data-yuhwa>/);
-  assert.match(html, /<code class="language-yuhwa">broken -&gt;/);
+  assert.match(html, /<code class="language-text">broken -&gt;/);
+  const own = new MarkdownIt().use(yuhwaMarkdownIt, { sourceLang: 'yuhwa' }).render(md);
+  assert.match(own, /<code class="language-yuhwa">broken -&gt;/);
   const out = String(
     unified()
       .use(remarkParse)
@@ -90,7 +92,7 @@ test('remark: html pipeline', async () => {
     await unified().use(remarkParse).use(remarkYuhwa).use(remarkRehype).use(rehypeStringify).process(doc),
   );
   assert.match(out, /<figure class="yuhwa" data-yuhwa=""><img src="data:image\/svg\+xml,/);
-  assert.match(out, /<code class="language-yuhwa">broken -/);
+  assert.match(out, /<code class="language-text">broken -/);
 });
 
 test('remark: MDX compiles without raw HTML', async () => {
@@ -724,4 +726,116 @@ test('slidev: file= and imports resolve against the slide file and join its watc
   });
   assert.deepEqual([...watchFiles[join(dir, 'diagrams/arch.yu')]], [3]);
   assert.deepEqual([...watchFiles[join(dir, 'diagrams/shared.yu')]].sort(), [3, 5]);
+});
+
+test('sourceFence: a no-render block keeps its other flags, under sourceLang', async () => {
+  const { sourceFence, fenceInfo } = await import('../src/integrations/figure.ts');
+  assert.deepEqual(sourceFence('yuhwa', 'no-render {1,3} title="x"'), { lang: 'text', meta: '{1,3} title="x"' });
+  assert.deepEqual(sourceFence('yu', 'no-render', { sourceLang: 'yuhwa' }), { lang: 'yuhwa', meta: null });
+  assert.equal(sourceFence('js', 'no-render'), undefined, 'not a yuhwa block');
+  // VitePress puts :line-numbers on the language word
+  assert.deepEqual(fenceInfo('yuhwa:line-numbers=3 no-render'), {
+    lang: 'yuhwa',
+    meta: 'no-render',
+    suffix: ':line-numbers=3',
+  });
+  const html = new MarkdownIt().use(yuhwaMarkdownIt).render('```yuhwa:no-line-numbers no-render {2}\na\n```\n');
+  assert.match(html, /class="language-text:no-line-numbers"/);
+});
+
+test('remark and Sätteri: no-render blocks reach the highlighter as text', async () => {
+  const tree = unified().use(remarkParse).parse('```yuhwa no-render {1}\nbroken ->\n```\n\n```js\nx\n```\n');
+  remarkYuhwa()(tree);
+  const [code, js] = (tree as unknown as { children: { lang: string; meta: string | null }[] }).children;
+  assert.deepEqual([code.lang, code.meta], ['text', '{1}']);
+  assert.deepEqual([js.lang, js.meta], ['js', null]);
+
+  const { default: satteriYuhwa } = await import('../src/integrations/satteri.ts');
+  const set: unknown[][] = [];
+  const ctx = {
+    replaceNode: () => {},
+    appendChild: () => {},
+    setProperty: (...args: unknown[]) => set.push(args.slice(1)),
+  };
+  const plugin = satteriYuhwa({ sourceLang: 'yuhwa' })({});
+  plugin.code({ type: 'code', lang: 'yu', meta: 'no-render', value: 'x' }, ctx);
+  plugin.code({ type: 'code', lang: 'js', meta: 'no-render', value: 'x' }, ctx);
+  assert.deepEqual(set, [
+    ['lang', 'yuhwa'],
+    ['meta', null],
+  ]);
+});
+
+test('slidev: a no-render block goes on to Slidev as text, svg output falls back to img', async (t) => {
+  const { yuhwaCodeblock } = await import('../src/integrations/slidev.ts');
+  const ctx = { info: 'yuhwa no-render {1}', code: 'broken ->' };
+  assert.equal(yuhwaCodeblock()(ctx), undefined);
+  assert.equal(ctx.info, 'text {1}');
+  t.mock.method(console, 'warn', () => {});
+  const html = yuhwaCodeblock({ output: 'svg' })({ info: 'yuhwa', code: 'a -> b' })!;
+  assert.match(html, /<img src="data:image\/svg/);
+});
+
+test('Vue sites: VitePress and VuePress get img for output svg, others keep svg', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const md = new MarkdownIt().use(yuhwaMarkdownIt, { output: 'svg' });
+  assert.match(md.render('```yuhwa\na\n```', { includes: [] }), /<img src="data:image\/svg/);
+  assert.match(md.render('```yuhwa\na\n```', {}), /<svg /);
+  const { yuhwaPlugin } = await import('../src/integrations/vuepress.ts');
+  const vp = new MarkdownIt();
+  yuhwaPlugin({ output: 'svg' }).extendsMarkdown(vp as never);
+  assert.match(vp.render('```yuhwa\na\n```', { filePath: '/x.md' }), /<img src="data:image\/svg/);
+});
+
+test('eleventy: a no-render block is escaped by yuhwa, braces too', () => {
+  const md = new MarkdownIt().use(yuhwaMarkdownIt);
+  const html = md.render('```yuhwa no-render\na [color: {x}] <b>\n```\n', { page: { inputPath: './a.md' } });
+  assert.equal(
+    html,
+    '<pre class="language-text"><code class="language-text">a [color: &#123;x&#125;] &lt;b&gt;\n</code></pre>\n',
+  );
+});
+
+test('astro: the unified processor gets the remark plugin, Astro 6 the legacy option', async (t) => {
+  const { default: astro } = await import('../src/integrations/astro.ts');
+  const unifiedProcessor = { name: 'unified', options: { remarkPlugins: [] as unknown[] } };
+  let updated: unknown;
+  astro().hooks['astro:config:setup']({
+    config: { markdown: { processor: unifiedProcessor } },
+    updateConfig: (c) => (updated = c.markdown),
+    injectScript: () => {},
+  });
+  assert.equal(updated, undefined);
+  assert.equal(unifiedProcessor.options.remarkPlugins.length, 1);
+  astro().hooks['astro:config:setup']({
+    config: { markdown: {} },
+    updateConfig: (c) => (updated = c.markdown),
+    injectScript: () => {},
+  });
+  assert.equal((updated as unknown as { remarkPlugins: unknown[] }).remarkPlugins.length, 1);
+  const warn = t.mock.method(console, 'warn', () => {});
+  astro().hooks['astro:config:setup']({
+    config: { markdown: { processor: { name: 'other', options: {} } } },
+    updateConfig: () => {},
+    injectScript: () => {},
+  });
+  assert.match(String(warn.mock.calls[0].arguments[0]), /'other' is not supported/);
+});
+
+test('file=: no warning when the host already put the file in the block (Rspress)', (t) => {
+  const { dir, page } = site();
+  const warn = t.mock.method(console, 'warn', () => {});
+  const body = readFileSync(join(dir, 'diagrams/arch.yu'), 'utf8');
+  new MarkdownIt()
+    .use(yuhwaMarkdownIt)
+    .render('```yuhwa file="../diagrams/arch.yu"\n' + body + '```\n', { path: page });
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test('grammar: the TextMate grammar, known as yuhwa and yu', async () => {
+  const { default: grammar } = await import('../src/integrations/grammar.ts');
+  assert.equal(grammar.name, 'yuhwa');
+  assert.equal(grammar.scopeName, 'source.yuhwa');
+  assert.deepEqual(grammar.aliases, ['yu']);
+  assert.ok(grammar.patterns.length > 0);
 });
