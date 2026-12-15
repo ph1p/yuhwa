@@ -1,6 +1,6 @@
 /** The open files: tabs, switching, adding, renaming and deleting, and loading a whole project. */
 import { $, status, tabsEl, ta } from './dom.ts';
-import { typing, undoHistory, resetUndoHistory } from './edits.ts';
+import { renameInHistory, typing, undoHistory, resetUndoHistory } from './edits.ts';
 import { fillInsert } from './insert.ts';
 import { rewriteImports } from './rename.ts';
 import { host, importPath, persist } from './session.ts';
@@ -88,6 +88,7 @@ function renameFile(old: string) {
   for (const file of Object.keys(S.files)) {
     S.files[file] = rewriteImports(S.files[file], file, old, next, file === next ? old : file);
   }
+  renameInHistory(old, next);
   const oldHistory = histories.get(old);
   if (oldHistory) {
     histories.delete(old);

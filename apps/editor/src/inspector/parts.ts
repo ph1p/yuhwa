@@ -1,7 +1,7 @@
 /** The inspector's list of a panel's parts (cards, days, rows): open one to edit it in place. */
 import { bool, editPart, optionKind, type PanelPart, type PartEdit } from 'yuhwa';
 import { status } from '../dom.ts';
-import { type PanelHome } from '../panel-home.ts';
+import { type EditHome } from '../edit-home.ts';
 import { colorField, dateField, numberField, palette, select, swatch, textField, toggle } from './fields.ts';
 
 /** the panel part whose palette is open, kept across re-renders */
@@ -69,8 +69,8 @@ function partEditor(
 }
 
 /** one row per part: click to open its palette, fields and moves */
-export function partsList(home: PanelHome, parts: PanelPart[], adds?: string): HTMLElement {
-  const panelId = home.id;
+export function partsList(home: EditHome, parts: PanelPart[], adds?: string): HTMLElement {
+  const panelId = home.target.id;
   const list = document.createElement('div');
   list.className = 'parts';
   /** apply one edit; `keep` leaves the edited part (wherever it is now) open */

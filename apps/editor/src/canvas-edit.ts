@@ -1,6 +1,6 @@
 /** Resetting and relabelling on the canvas: right-click and double-click. */
 import { panelHandles } from 'yuhwa';
-import { setPanelProps } from './panel-home.ts';
+import { writeProps } from './edit-home.ts';
 import { addNodeAt } from './actions.ts';
 import { stage, toSvg } from './dom.ts';
 import { commitLayout } from './edits.ts';
@@ -70,7 +70,7 @@ stage.addEventListener('dblclick', (event) => {
     }
     commitLayout();
   } else if (S.selection?.kind === 'panel' && handle?.getAttribute('data-handle') === 'resize') {
-    setPanelProps(S.selection, { width: null, height: null });
+    writeProps(S.selection, { width: null, height: null });
   } else if (S.selection?.kind === 'edge' && handle) {
     resetEdgeHandle(S.selection.id, handle);
   } else if (!handle) {

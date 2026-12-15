@@ -6,7 +6,7 @@ import { commitLayout } from './edits.ts';
 import type { Move } from './drag.ts';
 import { collapseNodeSelection, panelIndex } from './selection.ts';
 import { spaceHeld } from './shortcuts.ts';
-import { commitPanelDrag, setPanelProps } from './panel-home.ts';
+import { commitPanelDrag, writeProps } from './edit-home.ts';
 import { app, laidPanel, panelDecl, S } from './state.ts';
 import { currentScale, setZoom, startDragViewport } from './zoom.ts';
 
@@ -184,7 +184,7 @@ stage.addEventListener('pointerdown', (event) => {
       move = drag.panelSize(decl, laidPanel(selection)!.box);
       finish = () => {
         const { width, height } = decl.props;
-        setPanelProps(selection, { width, height });
+        writeProps(selection, { width, height });
       };
     } else if (S.selection?.kind === 'node' && kind === 'resize') {
       move = drag.resize(S.selection.id);

@@ -269,12 +269,7 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
             if (disposed || !initialized) {
               return;
             }
-            if (
-              message.type === 'edit' &&
-              typeof message.file === 'string' &&
-              typeof message.before === 'string' &&
-              typeof message.source === 'string'
-            ) {
+            if (isEdit(message) && typeof message.file === 'string') {
               // an imported file: a panel the diagram imports was edited where it is written
               const uri = imports.get(message.file);
               const target = uri && (await vscode.workspace.openTextDocument(uri));
@@ -288,11 +283,7 @@ class VisualEditor implements vscode.CustomTextEditorProvider {
                 scheduleRefresh(0);
                 post({ type: 'status', text: `Could not update ${message.file}` });
               }
-            } else if (
-              message.type === 'edit' &&
-              typeof message.before === 'string' &&
-              typeof message.source === 'string'
-            ) {
+            } else if (isEdit(message)) {
               const source = normalize(message.source);
               const current = normalize(document.getText());
               shownSource = source;
@@ -378,4 +369,14 @@ export function registerVisualEditor(context: vscode.ExtensionContext, sharedOf:
       await vscode.commands.executeCommand('vscode.openWith', file, viewType);
     }),
   );
+}
+
+/** a visual edit from the webview: a file's text went from `before` to `source` */
+function isEdit(message: {
+  type?: unknown;
+  before?: unknown;
+  source?: unknown;
+  file?: unknown;
+}): message is { type: 'edit'; before: string; source: string; file?: unknown } {
+  return message.type === 'edit' && typeof message.before === 'string' && typeof message.source === 'string';
 }

@@ -4,16 +4,15 @@ import { closeIndent, enterEdit, shiftLines, type KeyEdit } from 'yuhwa/lsp';
 import { ta } from './dom.ts';
 import { SourceTyping } from './editing.ts';
 import { persist } from './session.ts';
-import { app, S } from './state.ts';
+import { app, histories, S } from './state.ts';
 
 const MAX_UNDO = 200;
 
 /**
- * A step to go back to: the open file's text, or each file's text by name when
- * one edit reached past the open file (an imported panel is edited in the
- * file it is written in).
+ * A step to go back to: each changed file's text by name. Mostly just the
+ * open file's; an imported panel is edited in the file it is written in.
  */
-export type UndoStep = string | Record<string, string>;
+export type UndoStep = Record<string, string>;
 
 /** the open file's undo and redo stacks */
 export const undoHistory: { undo: UndoStep[]; redo: UndoStep[] } = { undo: [], redo: [] };
@@ -23,8 +22,25 @@ export function resetUndoHistory(): void {
   undoHistory.redo = [];
 }
 
+const sameStep = (first: UndoStep | undefined, second: UndoStep) =>
+  !!first &&
+  Object.keys(first).length === Object.keys(second).length &&
+  Object.entries(second).every(([file, text]) => first[file] === text);
+
+/** a renamed tab: undo steps name files, so every stack follows the new name */
+export function renameInHistory(old: string, next: string): void {
+  for (const history of [undoHistory, ...histories.values()]) {
+    for (const step of [...history.undo, ...history.redo]) {
+      if (old in step) {
+        step[next] = step[old];
+        delete step[old];
+      }
+    }
+  }
+}
+
 export function pushUndo(prev: UndoStep): void {
-  if (undoHistory.undo[undoHistory.undo.length - 1] !== prev) {
+  if (!sameStep(undoHistory.undo[undoHistory.undo.length - 1], prev)) {
     undoHistory.undo.push(prev);
   }
   if (undoHistory.undo.length > MAX_UNDO) {
@@ -39,7 +55,7 @@ export function setSource(next: string, recordUndo = true): void {
   }
   typing.end();
   if (recordUndo) {
-    pushUndo(S.source);
+    pushUndo({ [S.current]: S.source });
   }
   S.source = next;
   const scroll = ta.scrollTop;
@@ -81,7 +97,7 @@ export function commitFiles(changes: Record<string, string>): void {
   if (!files.length) {
     return;
   }
-  pushUndo(files.length === 1 && files[0] === S.current ? before[S.current] : before);
+  pushUndo(before);
   for (const file of files) {
     writeText(file, changes[file]);
   }
@@ -90,11 +106,6 @@ export function commitFiles(changes: Record<string, string>): void {
 
 /** Go back (or forward) to `step`; returns the step that undoes it again, none when its files are gone. */
 function restore(step: UndoStep): UndoStep | undefined {
-  if (typeof step === 'string') {
-    const current = S.source;
-    setSource(step, false);
-    return current;
-  }
   const back: Record<string, string> = {};
   // a file renamed or deleted since has nothing to go back to
   for (const [file, text] of Object.entries(step)) {
@@ -140,7 +151,7 @@ export function doRedo(): void {
 export const typing: SourceTyping = new SourceTyping(
   (next, startGroup) => {
     if (startGroup) {
-      pushUndo(S.source);
+      pushUndo({ [S.current]: S.source });
     }
     S.source = next;
     persist();

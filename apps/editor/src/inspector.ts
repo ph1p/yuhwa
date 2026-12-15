@@ -1,7 +1,6 @@
 /** The sidebar: the diagram's settings, or the selected element's props. */
 import {
   editingFor,
-  setProp,
   setSetting,
   addEdge,
   PANEL_PROP_HELP,
@@ -40,7 +39,7 @@ import {
   toneField,
 } from './inspector/fields.ts';
 import { partsList } from './inspector/parts.ts';
-import { panelHome, setPanelProps } from './panel-home.ts';
+import { editHome, writeProps } from './edit-home.ts';
 
 const LINE_STYLES = ['', ...ENUMS.style];
 const CURVES = ['', ...SETTING_VALUES.curve];
@@ -185,12 +184,8 @@ export function renderInspector(): void {
     title,
     scope(`Only this ${selection.kind}. Empty fields fall back to its classes, then the diagram settings.`),
   );
-  const target = { kind: selection.kind, id: selection.id };
-  // a panel is edited where it is written, which may be the file it is imported from
-  const set = (key: string) => (value: string) =>
-    selection.kind === 'panel'
-      ? setPanelProps(selection, { [key]: value || null })
-      : app.commit(setProp(S.source, target, key, value || null));
+  // edited where it is written: an imported panel's file, else the open one
+  const set = (key: string) => (value: string) => writeProps(selection, { [key]: value || null });
   const flag = (key: string, props: Record<string, string>) =>
     toggle(key, bool(props[key], false), (on) => set(key)(on ? 'true' : ''));
   // the text props every element shares: color, font, size, weight, italic
@@ -221,17 +216,17 @@ export function renderInspector(): void {
       ),
     ];
   };
-  const label = labelOf(target);
+  const label = labelOf(selection);
   const labelField =
     label !== null &&
-    textField(selection.kind === 'panel' ? 'title' : 'label', label, (text) => commitLabel(target, text));
+    textField(selection.kind === 'panel' ? 'title' : 'label', label, (text) => commitLabel(selection, text));
   if (selection.kind === 'panel') {
     const panel = panelDecl(selection)!;
     const panelKind = registry.panels.get(panel.kind);
     const editing = editingFor(panel.kind);
     kind.textContent = panel.kind;
     const opts = panelKind?.options ?? {};
-    const home = panelHome(selection);
+    const home = editHome(selection);
     const editable = !!home.decl?.ref && !home.decl.ref.generated;
     section('Text', labelField, ...(editable ? textStyle(panel.props, 'theme') : []));
     if (editable) {
@@ -284,7 +279,8 @@ export function renderInspector(): void {
       );
     }
     const parts = (!panel.failed && editing?.parts?.(panel.data as never)) || [];
-    const canStyle = editable && !!editing?.editPart && home.decl?.bodyAt !== undefined;
+    const canStyle =
+      editable && !!editing?.editPart && !!home.decl && 'bodyAt' in home.decl && home.decl.bodyAt !== undefined;
     if (parts.length) {
       section(
         'Parts',

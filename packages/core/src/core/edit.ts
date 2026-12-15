@@ -5,7 +5,7 @@
  */
 export type { Target } from './edit/text.ts';
 export { formatLayout, writeLayout } from './edit/layout.ts';
-export { setLabel, setProp, setSetting } from './edit/props.ts';
+export { setLabel, setProp, setProps, setSetting } from './edit/props.ts';
 export { dropPartOffset, editPart, setPartTone, writePanelDrag, writePanelDrop } from './edit/panel.ts';
 export { addEdge, addNode, groupNodes } from './edit/add.ts';
 export { removeElement } from './edit/remove.ts';

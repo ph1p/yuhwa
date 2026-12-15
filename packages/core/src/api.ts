@@ -424,6 +424,7 @@ export {
   writePanelDrop,
   dropPartOffset,
   setProp,
+  setProps,
   setLabel,
   setSetting,
   setPartTone,

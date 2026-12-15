@@ -5,7 +5,7 @@ import { PANELS } from '../registry.ts';
 import { editingFor, editingOf } from './editing.ts';
 import { lex } from '../lex.ts';
 import { writeLayout } from './layout.ts';
-import { setProp } from './props.ts';
+import { setProps } from './props.ts';
 import { innerIndent, joinLines, splitLines } from './text.ts';
 
 /**
@@ -110,10 +110,7 @@ export function writePanelDrop(
     if (!props) {
       return undefined;
     }
-    let out = source;
-    for (const [key, value] of Object.entries(props)) {
-      out = setProp(out, { kind: 'panel', id }, key, value);
-    }
+    const out = setProps(source, { kind: 'panel', id }, props);
     return dropPartOffset(out, parse(out), id, handle.part);
   }
   if (!handle.editPosition || !decl?.lines || decl.ref?.generated) {

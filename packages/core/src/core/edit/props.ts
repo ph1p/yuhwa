@@ -107,6 +107,15 @@ const REPLACES: Record<string, string[]> = { style: ['dashed', 'dotted'] };
  * or panel header.
  * Implicit nodes (only mentioned in edges) get a declaration line appended.
  */
+/** Set (or with null, remove) several props of one element, in order. */
+export function setProps(source: string, target: Target, props: Record<string, string | null>): string {
+  let out = source;
+  for (const [key, value] of Object.entries(props)) {
+    out = setProp(out, target, key, value);
+  }
+  return out;
+}
+
 export function setProp(
   source: string,
   target: Target,
