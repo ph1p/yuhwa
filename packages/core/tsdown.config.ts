@@ -15,6 +15,7 @@ export default defineConfig([
       plugins: 'src/plugins.ts',
       'markdown-it': 'src/integrations/markdown-it.ts',
       remark: 'src/integrations/remark.ts',
+      vocs: 'src/integrations/vocs.ts',
       satteri: 'src/integrations/satteri.ts',
       ironmark: 'src/integrations/ironmark.ts',
       astro: 'src/integrations/astro.ts',

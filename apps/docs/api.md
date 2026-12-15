@@ -26,7 +26,8 @@ dependencies.
 | `yuhwa/files`         | `fetchImports` with a loader of your own, `nearestKit` and the import path helpers, without the renderer: for an editor host or a server                |
 | `yuhwa/yuhwa.iife.js` | the browser build for a `<script>` tag; global `Yuhwa`                                                                                                  |
 | `yuhwa/markdown-it`   | markdown-it plugin (VitePress, Eleventy)                                                                                                                |
-| `yuhwa/remark`        | remark plugin (Docusaurus, Vocs, Nextra, Fumadocs, Rspress, MDX)                                                                                        |
+| `yuhwa/remark`        | remark plugin (Docusaurus, Nextra, Fumadocs, Rspress, MDX)                                                                                              |
+| `yuhwa/vocs`          | remark plugin for Vocs, and `codeLangs` for its `codeHighlight.langs`                                                                                   |
 | `yuhwa/astro`         | Astro and Starlight integration                                                                                                                         |
 | `yuhwa/satteri`       | Sätteri plugin (the Astro 7 Markdown processor), for a hand-built pipeline                                                                              |
 | `yuhwa/vuepress`      | VuePress 2 plugin                                                                                                                                       |

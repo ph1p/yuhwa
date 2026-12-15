@@ -6,6 +6,7 @@ import { GRID } from './order.ts';
 import { GROUP_PAD, titleBlock } from './metrics.ts';
 import { PANEL_PAD, groupFont } from './bounds.ts';
 import { renderCard } from './card.ts';
+import { sketchMarkup } from './sketch.ts';
 import {
   type InkColors,
   esc,
@@ -49,62 +50,6 @@ function withLink(markup: string, link: string | undefined) {
   }
   const external = /^https?:/i.test(link.trim());
   return `<a href="${esc(link)}"${external ? ' target="_blank" rel="noopener"' : ''}>${markup}</a>`;
-}
-/** `look: sketch`: what stays crisp above a wobbled layer (text, images, embedded HTML) */
-const CRISP_RE = /<(text|foreignObject)\b[\s\S]*?<\/\1>|<(image|use)\b(?:[^>]*\/>|[^>]*>[\s\S]*?<\/\2>)/g;
-/**
- * The crisp copy of a layer in one scan: the shapes `look: sketch` wobbles and
- * what the wobbled copy below already defines (defs, clip paths, styles, …) go,
- * wrappers lose their ids and data attributes, and a wrapper left empty goes too.
- */
-const CRISP_SCAN = new RegExp(
-  [
-    String.raw`<(rect|path|line|polyline|polygon|circle|ellipse)\b(?:[^>]*\/>|[^>]*>[\s\S]*?<\/\1>)`,
-    String.raw`<(defs|clipPath|mask|marker|pattern|linearGradient|radialGradient|filter|style|title|desc)\b[\s\S]*?<\/\2>`,
-    String.raw`<(g|a|svg)\b[^>]*>`,
-    String.raw`<\/(g|a|svg)>`,
-  ].join('|'),
-  'g',
-);
-
-function crispCopy(body: string) {
-  let out = '';
-  let last = 0;
-  // groups: 1 a shape, 2 a definition (both dropped), 3 a wrapper opening, 4 a wrapper closing
-  // open wrappers: their name and where their opening tag starts and ends in `out`
-  const open: [name: string, start: number, end: number][] = [];
-  for (const match of body.matchAll(CRISP_SCAN)) {
-    out += body.slice(last, match.index);
-    last = match.index + match[0].length;
-    if (match[3]) {
-      const tag = match[0].replace(/ (?:id|data-[\w-]+)="[^"]*"/g, '');
-      if (!tag.endsWith('/>')) {
-        open.push([match[3], out.length, out.length + tag.length]);
-      }
-      out += tag;
-    } else if (match[4]) {
-      const top = open.pop();
-      if (top && top[0] === match[4] && top[2] === out.length) {
-        out = out.slice(0, top[1]);
-      } else {
-        out += match[0];
-      }
-    }
-  }
-  return out + body.slice(last);
-}
-
-/**
- * A layer drawn `look: sketch`: its shapes under one wobble filter, then its
- * text, images and links again on top, unfiltered. One filter per layer
- * instead of one per shape; the copy on top keeps the wrappers (transforms,
- * opacity, links) without ids or data attributes, and lets the pointer through
- * to the shapes below. Filter attribute, not CSS: static renderers draw it too.
- */
-function sketchLayer(className: string, body: string, filter: string) {
-  const shapes = `<g class="${className}" filter="url(#${filter})">${body.replace(CRISP_RE, '')}</g>`;
-  const crisp = crispCopy(body);
-  return crisp ? `${shapes}<g class="${className}-crisp" pointer-events="none">${crisp}</g>` : shapes;
 }
 const num = (value: number) => (Math.round(value * 100) / 100).toString();
 const attr = (name: string, value: string | number | null | undefined) =>
@@ -178,13 +123,6 @@ function draw(diagram: Diagram, layout: Layout, opts: RenderOptions) {
       `<filter id="${id}-sh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="1.5" result="blur"/><feFlood flood-color="${theme.shadow}"/><feComposite in2="blur" operator="in"/></filter>`,
     );
   }
-  if (sketch) {
-    // one noise field over the whole canvas, so lines that meet stay joined;
-    // in user space, as a straight line's bounding box has no height to filter in
-    defs.push(
-      `<filter id="${id}-sk" filterUnits="userSpaceOnUse" x="${num(bounds.x)}" y="${num(bounds.y)}" width="${num(bounds.w)}" height="${num(bounds.h)}"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>`,
-    );
-  }
   if (theme.grid) {
     defs.push(
       `<pattern id="${id}-grid" width="${GRID * 2}" height="${GRID * 2}" patternUnits="userSpaceOnUse"><path d="M${GRID * 2} 0H0V${GRID * 2}" fill="none" stroke="${theme.grid}" stroke-width="1"/></pattern>`,
@@ -250,7 +188,7 @@ function draw(diagram: Diagram, layout: Layout, opts: RenderOptions) {
 
   // shapes and lines wobble; text, the background, images and edge labels stay as they are
   const layer = (className: string, body: string) =>
-    out.push(sketch ? sketchLayer(className, body, `${id}-sk`) : `<g class="${className}">${body}</g>`);
+    out.push(`<g class="${className}">${sketch ? sketchMarkup(body) : body}</g>`);
   layer(
     'groups',
     [...layout.groups]

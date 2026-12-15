@@ -187,7 +187,8 @@ A block can render a `.yu` or `.yuhwa` file instead of its own text:
 remarkYuhwa({ root: 'docs' });
 ```
 
-`yuhwa md` does not read `file=` blocks.
+`yuhwa md` draws `file=` blocks too and keeps them as fences. See
+[Markdown and GitHub](./markdown#options).
 
 ### Live reload
 
@@ -453,9 +454,10 @@ In an ES module config, replace `require.resolve(...)` with
 ```ts
 // vocs.config.ts
 import { defineConfig } from 'vocs';
-import remarkYuhwa from 'yuhwa/remark';
+import { codeLangs, remarkYuhwa } from 'yuhwa/vocs';
 
 export default defineConfig({
+  codeHighlight: { langs: codeLangs() },
   markdown: { remarkPlugins: [remarkYuhwa] },
 });
 ```
@@ -464,6 +466,19 @@ export default defineConfig({
 /* docs/styles.css (Vocs loads it automatically) */
 @import 'yuhwa/style.css';
 ```
+
+`yuhwa/vocs` takes the same options as `yuhwa/remark`.
+
+Vocs renders each page twice: once as the page, once as Markdown for
+`llms.txt` and the page's `.md` copy. On the page, Vocs turns a block in a
+language without a grammar into `plaintext` before any remark plugin runs.
+`yuhwa/vocs` renders only those blocks, so the Markdown copies keep the
+diagram source as a ` ```yuhwa ` fence.
+
+`codeLangs()` lists the code languages on your pages, without the diagram
+languages. Without it, Vocs finds ` ```yuhwa ` on a page and fails to
+load a grammar for it. Pass `{ pagesDir }` when the pages are not in
+`docs/pages`.
 
 ## Nextra
 

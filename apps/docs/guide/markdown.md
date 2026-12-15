@@ -59,6 +59,18 @@ Name a block with `<!--yuhwa my-name` (or `<!--yu my-name`) for a stable file na
 A block can `import "./shared.yu"` (relative to the Markdown file) to share
 classes and nodes. See [Imports](./panels#imports).
 
+A fence with `file=` draws a diagram file instead of its own text. It stays a
+fence, and the image goes below it:
+
+````md
+```yuhwa arch file="diagrams/arch.yu"
+
+```
+````
+
+The path is relative to the Markdown file and must end in `.yu` or `.yuhwa`.
+The same fence works in the [docs plugins](./integrations#diagrams-from-files).
+
 ## Keep it in sync
 
 `yuhwa md` is idempotent, so it fits a pre-commit hook or CI:

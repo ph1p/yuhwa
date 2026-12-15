@@ -12,14 +12,18 @@
  * Fenced ```yuhwa (or ```yu) blocks are converted to that form on the first
  * run. `<!--yu name` opens a comment block too.
  * The image line right after a block is inserted or kept up to date.
+ * A ```yuhwa file="arch.yu" fence draws that file and stays a fence.
  */
 import { renderSides, type DiagramOptions, type ViewOptions } from './api.ts';
+import { isYuhwaPath, joinPath } from './core/path.ts';
 
 export interface MdBlock {
   index: number;
   name: string;
   source: string;
   kind: 'comment' | 'fence';
+  /** the diagram file a ```yuhwa file="..." fence draws, as written */
+  file?: string;
   /** line range [start, end] (inclusive) of the block itself */
   start: number;
   end: number;
@@ -79,6 +83,14 @@ export interface PageBlock {
   /** 1-based line of the closing fence or `-->` */
   end: number;
   source: string;
+  /** the rest of the fence line after the language (```yuhwa checkout zoom) */
+  meta?: string;
+}
+
+/** `file="path"` (or `file='path'`, `file=path`) in a fence's meta */
+export function fenceFile(meta: string | null | undefined): string | undefined {
+  const match = /(?:^|\s)file=(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(meta ?? '');
+  return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
 /** fence flags that are not a block name */
@@ -128,6 +140,7 @@ export function pageBlocks(md: string, languages: string[] = MD_LANGUAGES): Page
         index: blocks.length,
         lang,
         ...(name ? { name } : {}),
+        ...(lang !== 'comment' && meta ? { meta } : {}),
         line: i + 1,
         end: j + 1,
         source: lines
@@ -158,7 +171,7 @@ const unlinked = (ref: string) =>
 export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'): MdBlock[] {
   const lines = md.split('\n');
   const used = new Set<string>();
-  return pageBlocks(md).map(({ index, name, source, lang, line, end }) => {
+  return pageBlocks(md).map(({ index, name, source, lang, line, end, meta }) => {
     let blockName = name ?? `${baseName}-${index + 1}`;
     while (used.has(blockName)) {
       blockName += '-' + (index + 1);
@@ -169,6 +182,7 @@ export function findBlocks(md: string, baseName = 'diagram', outDir = 'diagrams'
       name: blockName,
       source,
       kind: lang === 'comment' ? 'comment' : 'fence',
+      ...(fenceFile(meta) !== undefined ? { file: fenceFile(meta) } : {}),
       start: line - 1,
       end: end - 1,
     };
@@ -204,8 +218,13 @@ export function processMarkdown(rawMd: string, opts: MdOptions = {}): MdResult {
   const diagnostics: MdResult['diagnostics'] = [];
   // edit bottom-up so line numbers stay valid
   for (const block of [...blocks].reverse()) {
+    const drawn = blockSource(block, diagramOpts);
+    if ('error' in drawn) {
+      diagnostics.push({ block: block.name, line: 1, message: drawn.error, severity: 'error' });
+      continue;
+    }
     // each image draws one side: a block without a theme draws paper and midnight
-    const { light, dark } = renderSides(block.source, { ...diagramOpts, darkTheme });
+    const { light, dark } = renderSides(drawn.source, { ...diagramOpts, file: drawn.file, darkTheme });
     for (const diagnostic of light.diagnostics) {
       diagnostics.push({
         block: block.name,
@@ -217,7 +236,7 @@ export function processMarkdown(rawMd: string, opts: MdOptions = {}): MdResult {
     const lightPath = inDir(outDir, `${block.name}.svg`);
     files.push({ path: lightPath, svg: light.svg + '\n' });
     // the viewer gets the text only, so a block with imports keeps a plain image
-    const href = light.diagram.imports?.length ? undefined : view?.(block.source);
+    const href = light.diagram.imports?.length ? undefined : view?.(drawn.source);
     let ref = imageRef(block.name, lightPath, undefined, href);
     if (dark) {
       const darkPath = inDir(outDir, `${block.name}.dark.svg`);
@@ -225,7 +244,8 @@ export function processMarkdown(rawMd: string, opts: MdOptions = {}): MdResult {
       ref = imageRef(block.name, lightPath, darkPath, href);
     }
     const replacement: string[] = [];
-    if (block.kind === 'fence' && !keepFences) {
+    // a file= fence stays: the comment form has no file, and the text belongs in the .yu file
+    if (block.kind === 'fence' && !keepFences && block.file === undefined) {
       replacement.push(`<!--yuhwa ${block.name}`, ...block.source.split('\n'), '-->');
     } else {
       replacement.push(...lines.slice(block.start, block.end + 1));
@@ -237,6 +257,38 @@ export function processMarkdown(rawMd: string, opts: MdOptions = {}): MdResult {
   files.reverse();
   const markdown = lines.join('\n');
   return { markdown: crlf ? markdown.replace(/\n/g, '\r\n') : markdown, files, blocks, diagnostics };
+}
+
+/**
+ * The text a block draws and the path its imports resolve against: its own
+ * text, or for a file= fence that file, read through `resolve` from the
+ * Markdown file's folder.
+ */
+function blockSource(
+  block: MdBlock,
+  opts: Pick<MdOptions, 'file' | 'resolve'>,
+): { source: string; file?: string } | { error: string } {
+  if (block.file === undefined) {
+    return { source: block.source, file: opts.file };
+  }
+  const path = joinPath(opts.file, block.file);
+  if (!isYuhwaPath(path)) {
+    return { error: `file="${block.file}" must be a .yu or .yuhwa file` };
+  }
+  let text: string | undefined;
+  try {
+    text = opts.resolve?.(path);
+  } catch {
+    text = undefined;
+  }
+  if (text === undefined) {
+    return {
+      error: opts.resolve
+        ? `file="${block.file}" not found (${path})`
+        : `file="${block.file}" needs a resolve option to read it`,
+    };
+  }
+  return { source: text, file: path };
 }
 
 /** Replace the source of block `index` in a markdown document. */

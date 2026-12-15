@@ -193,8 +193,8 @@ API -> DB
 API -> Events: publish
 ```
 
-The wobble is an SVG filter: it shows in browsers and PNG export. Viewers that
-ignore SVG filters show the clean drawing.
+The wobble is drawn into the shapes themselves, so it shows in every viewer and
+stays sharp at any zoom. The same diagram always wobbles the same way.
 
 ## Your own theme
 

@@ -112,11 +112,7 @@ export function errorFigure(message: string, opts: YuhwaDocsOptions = {}): Figur
   return { hast, html: toHtml(hast, false), result: render('') };
 }
 
-/** `file="path"` (or `file='path'`, `file=path`) in a fence's meta */
-export function fenceFile(meta: string | null | undefined): string | undefined {
-  const match = /(?:^|\s)file=(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(meta ?? '');
-  return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
-}
+export { fenceFile } from '../markdown.ts';
 
 /** `zoom`, `zoom=<height>` and `no-zoom` in a fence's meta, over the options */
 export function fenceZoom(meta: string | null | undefined, opts: YuhwaDocsOptions = {}): YuhwaDocsOptions['zoom'] {

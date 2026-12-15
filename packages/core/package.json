@@ -111,6 +111,11 @@
       "types": "./dist/remark.d.ts",
       "default": "./dist/remark.js"
     },
+    "./vocs": {
+      "yuhwa-source": "./src/integrations/vocs.ts",
+      "types": "./dist/vocs.d.ts",
+      "default": "./dist/vocs.js"
+    },
     "./satteri": {
       "yuhwa-source": "./src/integrations/satteri.ts",
       "types": "./dist/satteri.d.ts",
@@ -177,7 +182,7 @@
     "@mdx-js/mdx": "^3.1.1",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
-    "markdown-it": "^15.0.3",
+    "markdown-it": "^15.1.0",
     "rehype-stringify": "^10.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",

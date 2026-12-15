@@ -71,6 +71,36 @@ test('unnamed blocks get numbered names', () => {
   );
 });
 
+test('a file= fence draws that file and stays a fence', () => {
+  const files: Record<string, string> = {
+    'docs/diagrams/arch.yu': 'import "./db.yu"\napi -> db',
+    'docs/diagrams/db.yu': 'db "Main DB"',
+  };
+  const opts = { file: 'docs/page.md', resolve: (path: string) => files[path], baseName: 'page' };
+  const md = '# Doc\n\n```yuhwa arch file="diagrams/arch.yu"\n```\n';
+  const r = plain(md, opts);
+  assert.deepEqual(r.diagnostics, []);
+  assert.equal(r.files[0].path, 'diagrams/arch.svg');
+  assert.match(r.files[0].svg, /Main DB/);
+  assert.equal(r.markdown, '# Doc\n\n```yuhwa arch file="diagrams/arch.yu"\n```\n![arch](diagrams/arch.svg)\n');
+  assert.equal(plain(r.markdown, opts).markdown, r.markdown);
+});
+
+test('a file= fence that cannot be read is left alone with an error', () => {
+  const md = '```yuhwa file="missing.yu"\n```\n\n```yuhwa file="notes.txt"\n```\n';
+  const r = plain(md, { file: 'page.md', resolve: () => undefined });
+  assert.equal(r.markdown, md);
+  assert.deepEqual(r.files, []);
+  assert.deepEqual(
+    r.diagnostics.map((d) => [d.severity, d.message]),
+    [
+      ['error', 'file="notes.txt" must be a .yu or .yuhwa file'],
+      ['error', 'file="missing.yu" not found (missing.yu)'],
+    ],
+  );
+  assert.match(plain('```yuhwa file="a.yu"\n```\n').diagnostics[0].message, /needs a resolve option/);
+});
+
 test('keepFences leaves fences in place', () => {
   const r = plain(MD, { keepFences: true });
   assert.match(r.markdown, /```yuhwa checkout/);

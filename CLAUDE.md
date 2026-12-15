@@ -98,7 +98,7 @@ The built-in plugins live in `plugins/`. `setup.ts` registers them and is import
 
 - `browser.ts`: the script-tag build and the `<yuhwa-diagram>` element.
 - `markdown.ts`: `yuhwa md`, which rewrites fenced blocks into image links.
-- `integrations/`: markdown-it, remark, Astro, VuePress, Vite and ironmark plugins.
+- `integrations/`: markdown-it, remark (and `vocs.ts` on top of it), Astro, VuePress, Vite and ironmark plugins.
 - `cli/`: the `yuhwa` CLI and the HTTP render service.
 - `lsp/`: the language server, exported as `yuhwa/lsp` and run by the `yuhwa-lsp` bin. vscode-languageserver is bundled into `dist`, so the package keeps no runtime dependencies.
   - `service.ts` is a pure language service with no I/O or transport. The same code runs in the Node server (`server.ts`, started by `node.ts`), in a Web Worker (`browser.ts`, used by the editor's `lsp.worker.ts`) and in the page.

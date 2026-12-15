@@ -12,6 +12,7 @@ import rehypeStringify from 'rehype-stringify';
 import { compile } from '@mdx-js/mdx';
 import yuhwaMarkdownIt from '../src/integrations/markdown-it.ts';
 import remarkYuhwa from '../src/integrations/remark.ts';
+import remarkYuhwaVocs, { codeLangs } from '../src/integrations/vocs.ts';
 import yuhwaVite from '../src/integrations/vite.ts';
 import { use, unuse } from '../src/index.ts';
 import { renderFigure } from '../src/integrations/figure.ts';
@@ -202,6 +203,61 @@ test('file=: remark and ironmark resolve against the markdown file', async () =>
   assert.match(text(out), /Shared DB/);
   const { renderFences } = await import('../src/integrations/ironmark.ts');
   assert.match(text(renderFences('```yuhwa file="../diagrams/arch.yu"\n```\n', {}, page)), /Shared DB/);
+});
+
+/** what Vocs does before the user's remark plugins: a fence in a language without a grammar becomes plaintext */
+const vocsCodeTitle = () => (tree: unknown) => {
+  const walk = (node: { type?: string; lang?: string | null; meta?: string | null; children?: unknown[] }) => {
+    if (node.type === 'code' && node.lang && !['js', 'plaintext'].includes(node.lang)) {
+      node.meta = node.lang;
+      node.lang = 'plaintext';
+    }
+    node.children?.forEach((child) => walk(child as typeof node));
+  };
+  walk(tree as Parameters<typeof walk>[0]);
+};
+
+test('vocs: renders the renamed fences and reads their fence line back', async () => {
+  const { page } = site();
+  const value =
+    '```yuhwa file="../diagrams/arch.yu" zoom\n```\n\n```yu\na -> b\n```\n\n```yuhwa no-render\nbroken ->\n```\n\n```js\nx\n```\n';
+  const out = String(
+    await unified()
+      .use(remarkParse)
+      .use(vocsCodeTitle)
+      .use(remarkYuhwaVocs)
+      .use(remarkRehype)
+      .use(rehypeStringify)
+      .process({ path: page, value }),
+  );
+  assert.equal(out.match(/<figure class="yuhwa"/g)?.length, 2);
+  assert.match(text(out), /Shared DB/);
+  assert.match(out, /data-zoom/);
+  assert.match(out, /<code class="language-plaintext">broken ->/);
+  assert.match(out, /<code class="language-js">x/);
+});
+
+test('vocs: the Markdown copies keep their fences', () => {
+  const processor = unified().use(remarkParse).use(remarkYuhwaVocs);
+  const tree = processor.runSync(processor.parse('```yuhwa\na -> b\n```\n'), { value: '```yuhwa\na -> b\n```\n' });
+  assert.deepEqual(
+    (tree as unknown as { children: { type: string; lang?: string }[] }).children.map(({ type, lang }) => ({
+      type,
+      lang,
+    })),
+    [{ type: 'code', lang: 'yuhwa' }],
+  );
+});
+
+test('vocs: codeLangs lists the page languages without yuhwa', () => {
+  const { dir } = site();
+  mkdirSync(join(dir, 'pages/guide'));
+  writeFileSync(join(dir, 'pages/guide/a.mdx'), '```yuhwa\na\n```\n\n```Python\nx\n```\n```yu\nb\n```\n');
+  const langs = codeLangs({ pagesDir: join(dir, 'pages') });
+  assert.ok(langs.includes('python'));
+  assert.ok(langs.includes('plaintext'));
+  assert.ok(!langs.includes('yuhwa') && !langs.includes('yu'));
+  assert.ok(codeLangs({ pagesDir: join(dir, 'missing') }).includes('ts'));
 });
 
 test('watch: every integration reports the diagram files a page read', async () => {
