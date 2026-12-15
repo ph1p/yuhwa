@@ -164,6 +164,8 @@ export function cmdEdit(args: Args): void {
   const portGiven = args.port !== undefined;
   const listen = (port: number) => {
     const failed = (error: NodeJS.ErrnoException) => {
+      // a failed port's 'listening' listener would fire with the next port's: one tab per retried port
+      server.off('listening', listening);
       if (error.code === 'EADDRINUSE' && !portGiven && port < firstPort + 20) {
         return listen(port + 1);
       }
@@ -172,8 +174,7 @@ export function cmdEdit(args: Args): void {
       );
       process.exitCode = 1;
     };
-    server.once('error', failed);
-    server.listen(port, '127.0.0.1', () => {
+    const listening = () => {
       server.off('error', failed);
       const url = `http://127.0.0.1:${port}/?server=1`;
       const which =
@@ -189,7 +190,10 @@ export function cmdEdit(args: Args): void {
       if (!args['no-open']) {
         openBrowser(url);
       }
-    });
+    };
+    server.once('error', failed);
+    server.once('listening', listening);
+    server.listen(port, '127.0.0.1');
   };
   listen(firstPort);
 }
