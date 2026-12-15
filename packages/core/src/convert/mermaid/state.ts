@@ -182,11 +182,11 @@ class StateDiagram {
     return target.id;
   }
 
-  private readSkipped(text: string) {
+  readSkipped(text: string) {
     return IGNORED_RE.test(text);
   }
 
-  private readTitle(text: string) {
+  readTitle(text: string) {
     const title = titleOf(text, false);
     if (title !== undefined) {
       this.title = title;
@@ -194,7 +194,7 @@ class StateDiagram {
     return title !== undefined;
   }
 
-  private readDirection(text: string, line: Line) {
+  readDirection(text: string, line: Line) {
     const match = text.match(DIRECTION_RE);
     if (!match) {
       return false;
@@ -207,7 +207,7 @@ class StateDiagram {
     return true;
   }
 
-  private readCompositeClose(text: string, line: Line) {
+  readCompositeClose(text: string, line: Line) {
     if (text !== '}') {
       return false;
     }
@@ -219,7 +219,7 @@ class StateDiagram {
     return true;
   }
 
-  private readConcurrency(text: string, line: Line) {
+  readConcurrency(text: string, line: Line) {
     if (text !== '--') {
       return false;
     }
@@ -227,7 +227,7 @@ class StateDiagram {
     return true;
   }
 
-  private readCompositeOpen(text: string) {
+  readCompositeOpen(text: string) {
     const match = text.match(COMPOSITE_RE);
     if (!match) {
       return false;
@@ -248,7 +248,7 @@ class StateDiagram {
   }
 
   /** `state x <<fork>>`, `<<join>>` or `<<choice>>` */
-  private readPseudoState(text: string) {
+  readPseudoState(text: string) {
     const match = text.match(PSEUDO_KIND_RE);
     if (match) {
       this.node(match[1], match[2] === 'choice' ? 'choice' : 'fork').label = '';
@@ -256,7 +256,7 @@ class StateDiagram {
     return !!match;
   }
 
-  private readStateAlias(text: string) {
+  readStateAlias(text: string) {
     const match = text.match(STATE_ALIAS_RE);
     if (match) {
       this.node(match[2]).label = oneLine(match[1]);
@@ -264,7 +264,7 @@ class StateDiagram {
     return !!match;
   }
 
-  private readStateDeclaration(text: string) {
+  readStateDeclaration(text: string) {
     const match = text.match(STATE_DECL_RE);
     if (!match) {
       return false;
@@ -276,13 +276,13 @@ class StateDiagram {
     return true;
   }
 
-  private readClassDef(text: string, line: Line) {
+  readClassDef(text: string, line: Line) {
     const lines = classDefLines(text, (message) => this.ctx.warn(line.line, message));
     this.classDefs.push(...(lines ?? []));
     return !!lines;
   }
 
-  private readClass(text: string) {
+  readClass(text: string) {
     const match = text.match(CLASS_RE);
     if (!match) {
       return false;
@@ -293,7 +293,7 @@ class StateDiagram {
     return true;
   }
 
-  private readStyle(text: string, line: Line) {
+  readStyle(text: string, line: Line) {
     const style = styleOf(text, (message) => this.ctx.warn(line.line, message));
     if (style) {
       this.node(style.target).style = style.props;
@@ -302,7 +302,7 @@ class StateDiagram {
   }
 
   /** A note becomes a note-shaped node with a dotted line to its state. */
-  private readNote(text: string) {
+  readNote(text: string) {
     const match = text.match(NOTE_RE);
     if (!match) {
       return false;
@@ -325,7 +325,7 @@ class StateDiagram {
     return body.join('\n');
   }
 
-  private readTransition(text: string, line: Line) {
+  readTransition(text: string, line: Line) {
     const match = text.match(TRANSITION_RE);
     if (!match) {
       return false;
@@ -336,7 +336,7 @@ class StateDiagram {
     return true;
   }
 
-  private readDescription(text: string) {
+  readDescription(text: string) {
     const match = text.match(DESCRIPTION_RE);
     if (match) {
       this.node(match[1]).descs.push(oneLine(match[2]));
@@ -344,7 +344,7 @@ class StateDiagram {
     return !!match;
   }
 
-  private readClick(text: string, line: Line) {
+  readClick(text: string, line: Line) {
     if (!CLICK_RE.test(text)) {
       return false;
     }
@@ -353,7 +353,7 @@ class StateDiagram {
   }
 
   // a bare name declares a state
-  private readBareName(text: string) {
+  readBareName(text: string) {
     if (!BARE_NAME_RE.test(text)) {
       return false;
     }

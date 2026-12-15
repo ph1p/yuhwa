@@ -12,7 +12,7 @@
     "docs:preview": "pnpm --filter @yuhwa/docs preview",
     "test": "pnpm --filter yuhwa --filter ./packages/vscode --filter @yuhwa/editor test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "check": "pnpm lint && pnpm fmt:check && pnpm typecheck && pnpm test && pnpm build",
