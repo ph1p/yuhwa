@@ -1,5 +1,5 @@
 /** Canvas toggles (snap, auto-align), zoom buttons and the layout the canvas draws with. */
-import { canvasMeasure, layout, type Layout } from 'yuhwa';
+import { canvasMeasure, DEFAULT_PAIR, layout, type ColorScheme, type Layout } from 'yuhwa';
 import { $, svgEl } from './dom.ts';
 import { Drags, snapToGrid, type Snap } from './drag.ts';
 import { app, S } from './state.ts';
@@ -12,8 +12,18 @@ export const snap: Snap = (value, event) => snapToGrid(value, event, snapInput.c
 /** the drag maths for the diagram as it is drawn now */
 export const drags = (): Drags => new Drags(S.diagram, S.L, snap);
 
-export function layoutCanvas(): Layout {
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+/** the side of a theme pair the canvas draws: the one matching the editor's own colors */
+export const canvasScheme = (): ColorScheme => (darkScheme.matches ? 'dark' : 'light');
+
+/**
+ * The layout the canvas draws. A diagram with no `theme:` gets paper or midnight,
+ * as `render` gives a reader with a color scheme; exports pass `light` and get paper.
+ */
+export function layoutCanvas(scheme: ColorScheme = canvasScheme()): Layout {
   return layout(S.diagram, {
+    theme: S.diagram.settings.theme === undefined ? DEFAULT_PAIR : undefined,
+    scheme,
     measureFor: (theme) => canvasMeasure(theme.font),
     alignToGrid: autoAlign.checked,
     roundPositions: true,

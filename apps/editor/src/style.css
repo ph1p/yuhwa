@@ -1,3 +1,46 @@
+/* the fonts ship with the editor (variable, latin and latin-ext), so it looks the same offline and in the VS Code webview.
+   Both are SIL OFL 1.1: public/fonts/OFL.txt carries the notices and ships next to them */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('./fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('./fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   color-scheme: light;
   --bg: #f4f3ef;
@@ -10,18 +53,24 @@
   --line: #e3e0d8;
   --line-strong: #cfcbc1;
   --text: #26251f;
-  --muted: #7d7970;
+  --muted: #6b675e;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.14);
+  /* accent text on --accent-soft */
+  --accent-ink: #1d4ed8;
+  /* solid accent behind --on-accent text */
+  --accent-fill: #2563eb;
+  --accent-fill-hover: #1d4ed8;
   --on-accent: #fff;
+  --ok: #16a34a;
   --err: #dc2626;
   --warn: #b45309;
   --shadow: 0 1px 2px rgba(30, 25, 10, 0.05);
   --float: 0 1px 2px rgba(30, 25, 10, 0.06), 0 6px 20px rgba(30, 25, 10, 0.08);
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5' fill='none' stroke='%237d7970' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5' fill='none' stroke='%236b675e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* source syntax colors */
   --syn-keyword: #7c3aed;
   --syn-string: #15803d;
@@ -48,6 +97,11 @@
     --accent: #3b82f6;
     --accent-hover: #60a5fa;
     --accent-soft: rgba(96, 165, 250, 0.18);
+    --accent-ink: #60a5fa;
+    /* white on #3b82f6 is only 3.7:1, so solid fills stay the deeper blue */
+    --accent-fill: #2563eb;
+    --accent-fill-hover: #1d4ed8;
+    --ok: #4ade80;
     --err: #f87171;
     --warn: #fbbf24;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -81,6 +135,8 @@ body {
 body {
   display: grid;
   grid-template-rows: auto 1fr;
+  /* one column, the viewport's width: a toolbar that scrolls sideways may not widen the page */
+  grid-template-columns: minmax(0, 1fr);
   padding: 0;
 }
 svg {
@@ -220,7 +276,7 @@ header {
   height: 6px;
   margin-right: 6px;
   border-radius: 50%;
-  background: #22c55e;
+  background: var(--ok);
   vertical-align: 1px;
 }
 
@@ -272,16 +328,16 @@ button.icon,
   font-size: 15px;
 }
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: var(--on-accent);
 }
 button.primary svg {
   color: currentColor;
 }
 button.primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--accent-fill-hover);
+  border-color: var(--accent-fill-hover);
 }
 :is(button, .button, select):focus-visible {
   outline: 2px solid var(--accent);
@@ -421,7 +477,7 @@ button.primary:hover {
   cursor: pointer;
 }
 .date button[aria-pressed='true'] {
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -754,15 +810,37 @@ dialog .check {
 #diagnostics:empty {
   display: none;
 }
-#diagnostics div {
-  padding: 6px 16px 6px 30px;
-  cursor: pointer;
+#diagnostics > div {
+  display: flex;
+  align-items: flex-start;
+  padding-right: 16px;
   position: relative;
 }
-#diagnostics div:hover {
+#diagnostics > div:hover {
   background: var(--hover);
 }
-#diagnostics div::before {
+#diagnostics .reveal {
+  flex: 1;
+  display: block;
+  height: auto;
+  padding: 6px 0 6px 30px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#diagnostics .reveal:active {
+  transform: none;
+}
+#diagnostics .reveal:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#diagnostics > div::before {
   content: '';
   position: absolute;
   left: 16px;
@@ -779,10 +857,13 @@ dialog .check {
   color: var(--warn);
 }
 #diagnostics .fix {
-  margin-left: 8px;
+  flex: none;
+  height: auto;
+  margin: 6px 0 0 8px;
   padding: 0 6px;
+  box-shadow: none;
   font: inherit;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-soft);
   border: 0;
   border-radius: 4px;
@@ -942,7 +1023,7 @@ dialog .check {
   margin: 12px 0 0;
   max-width: 340px;
   text-align: center;
-  color: var(--muted, #8a8f98);
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -1024,7 +1105,7 @@ dialog .check {
   font: 600 10px var(--sans);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-soft);
   border-radius: 5px;
 }
@@ -1034,7 +1115,7 @@ dialog .check {
   padding: 8px 14px;
   font-size: 11.5px;
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--text);
   background: var(--accent-soft);
   border-bottom: 1px solid var(--line);
 }
@@ -1090,14 +1171,14 @@ dialog .check {
 #inspector .rows > button {
   align-self: flex-start;
 }
-/* rows are quiet until used: a soft fill, the border shows on hover and focus */
+/* rows are quiet until used: a soft fill and a faint edge, a firmer border on hover and focus */
 #inspector .field {
   position: relative;
   display: flex;
   height: auto;
   min-height: 30px;
   background: var(--well);
-  border-color: transparent;
+  border-color: var(--line);
   border-radius: 7px;
   box-shadow: none;
   overflow: visible;
@@ -1203,13 +1284,13 @@ dialog .check {
   left: 2px;
   width: 12px;
   height: 12px;
-  background: #fff;
+  background: var(--on-accent);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   transition: transform 0.15s;
 }
 #inspector .field.toggle input:checked {
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 #inspector .field.toggle input:checked::after {
   transform: translateX(12px);
@@ -1314,7 +1395,7 @@ dialog .check {
   font: 500 12px var(--mono);
   color: var(--text);
   background: transparent;
-  border: 1px solid var(--line, rgba(127, 127, 127, 0.25));
+  border: 1px solid var(--line);
   border-radius: 6px;
   outline: 0;
 }
@@ -1473,6 +1554,21 @@ kbd {
   }
 }
 @media (max-width: 520px) {
+  /* two rows, not four: the actions stay on top, the diagram tools scroll sideways below */
+  header .toolbar {
+    display: flex;
+    order: 1;
+    flex: 1 0 calc(100% + 16px);
+    min-width: 0;
+    flex-wrap: nowrap;
+    margin: 0 -8px;
+    padding: 2px 8px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  header .toolbar > * {
+    flex: none;
+  }
   .workspace-bar {
     grid-template-areas: 'source inspector' 'canvas canvas';
     grid-template-columns: 1fr 1fr;
@@ -1510,5 +1606,17 @@ kbd {
   color: var(--muted);
 }
 #inspector .title .delete:hover {
-  color: #d64545;
+  color: var(--err);
+}
+
+/* no movement for people who asked the system for less */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

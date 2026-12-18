@@ -137,6 +137,7 @@ function webviewHtml(html: string, webview: vscode.Webview, directory: vscode.Ur
     `script-src ${webview.cspSource}`,
     `style-src ${webview.cspSource} 'unsafe-inline'`,
     `img-src ${webview.cspSource} data: blob:`,
+    `font-src ${webview.cspSource}`,
     'worker-src blob:',
   ].join('; ');
   return html

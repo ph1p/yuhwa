@@ -37,18 +37,19 @@ export function showDiagnostics(): void {
     const entry = document.createElement('div');
     entry.className = diagnostic.severity === 1 ? 'error' : 'warning';
     const message = typeof diagnostic.message === 'string' ? diagnostic.message : diagnostic.message.value;
-    entry.textContent = `${diagnostic.range.start.line + 1}: ${message}`;
-    entry.onclick = () => lsp.reveal(diagnostic.range);
+    // a button, so the list is reachable and usable from the keyboard
+    const reveal = document.createElement('button');
+    reveal.className = 'reveal';
+    reveal.textContent = `${diagnostic.range.start.line + 1}: ${message}`;
+    reveal.onclick = () => lsp.reveal(diagnostic.range);
+    entry.append(reveal);
     // the server offers a quick fix for every "did you mean" hint
     const hint = message.match(/did you mean "([^"\n]+)"/);
     if (hint) {
       const fix = document.createElement('button');
       fix.className = 'fix';
       fix.textContent = `use ${hint[1]}`;
-      fix.onclick = (event) => {
-        event.stopPropagation();
-        void lsp.fix(diagnostic);
-      };
+      fix.onclick = () => void lsp.fix(diagnostic);
       entry.append(fix);
     }
     diagBox.append(entry);

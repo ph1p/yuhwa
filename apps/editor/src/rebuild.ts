@@ -78,3 +78,6 @@ export function rebuild(reparse = true): void {
 }
 let inspected = '';
 let inspectedSource = '';
+
+// the canvas draws the side of a theme pair that matches the editor's colors
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => rebuild(false));

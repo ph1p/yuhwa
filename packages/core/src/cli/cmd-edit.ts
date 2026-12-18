@@ -12,6 +12,15 @@ import { openBrowser } from './open.ts';
 import { saveEditorFiles } from './save.ts';
 import { readBody } from './server.ts';
 
+/** content types of the built editor's files; anything else is the page */
+const ASSET_TYPES: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
 function editorDir() {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const folder of [join(here, 'editor'), join(here, '..', 'dist', 'editor')]) {
@@ -154,10 +163,7 @@ export function cmdEdit(args: Args): void {
       res.end('not found');
       return;
     }
-    res.setHeader(
-      'content-type',
-      name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8',
-    );
+    res.setHeader('content-type', ASSET_TYPES[extname(name)] ?? 'text/html; charset=utf-8');
     res.end(readFileSync(assetPath));
   });
   // a taken default port moves on to the next free one; a port asked for with --port does not

@@ -6,7 +6,8 @@ import { host } from './session.ts';
 import { S } from './state.ts';
 
 function exportSvg(): string {
-  return renderSvg(S.diagram, layoutCanvas(), { idPrefix: 'yuhwa' });
+  // the light side: an export looks the same whatever the editor's color scheme
+  return renderSvg(S.diagram, layoutCanvas('light'), { idPrefix: 'yuhwa' });
 }
 
 async function copy(text: string, what: string) {
@@ -55,10 +56,29 @@ document.addEventListener('pointerdown', (event) => {
     exportMenu.open = false;
   }
 });
+// it is a role="menu", so the arrows, Home and End move between its items
+const menuItems = [...exportMenu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+const MENU_KEYS: Record<string, (current: number) => number> = {
+  ArrowDown: (current) => (current + 1) % menuItems.length,
+  ArrowUp: (current) => (current - 1 + menuItems.length) % menuItems.length,
+  Home: () => 0,
+  End: () => menuItems.length - 1,
+};
 exportMenu.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') {
+  if (event.key === 'Escape') {
+    exportMenu.open = false;
+    exportMenu.querySelector('summary')!.focus();
     return;
   }
-  exportMenu.open = false;
-  exportMenu.querySelector('summary')!.focus();
+  const step = MENU_KEYS[event.key];
+  if (!step) {
+    return;
+  }
+  event.preventDefault();
+  exportMenu.open = true;
+  // from the summary, ArrowUp and End land on the last item, ArrowDown and Home on the first
+  const current = menuItems.indexOf(document.activeElement as HTMLButtonElement);
+  const fromSummary = event.key === 'ArrowUp' || event.key === 'End' ? menuItems.length - 1 : 0;
+  const next = current < 0 ? fromSummary : step(current);
+  menuItems[next]!.focus();
 });
