@@ -4,6 +4,10 @@
   --vp-c-brand-3: #1d4ed8;
   --vp-c-brand-soft: rgba(37, 99, 235, 0.12);
   --vp-home-hero-name-color: var(--vp-c-brand-1);
+  /* white button text: VitePress hovers to brand-2 (#3b82f6, 3.7:1); keep every state at 4.5:1 or more */
+  --vp-button-brand-bg: #2563eb;
+  --vp-button-brand-hover-bg: #1d4ed8;
+  --vp-button-brand-active-bg: #1e40af;
 }
 .dark {
   --vp-c-brand-1: #60a5fa;
@@ -141,7 +145,7 @@
 .hero-version {
   display: inline-block;
   margin-bottom: 8px;
-  color: var(--vp-c-text-3);
+  color: var(--vp-c-text-2);
   font-family: var(--vp-font-family-mono);
   font-size: 14px;
   text-decoration: none;
@@ -170,6 +174,7 @@
   margin: 16px 0;
 }
 .home-gallery-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--vp-c-divider);
@@ -178,8 +183,22 @@
   background: var(--vp-c-bg-soft);
   transition: border-color 0.15s;
 }
-.home-gallery-card:hover {
+.home-gallery-card:hover,
+.home-gallery-card:focus-within {
   border-color: var(--vp-c-brand-1);
+}
+.home-gallery-card:hover .yuhwa-open {
+  opacity: 1;
+  transform: none;
+}
+/* the whole card opens the diagram page; the Edit link stays on top */
+.home-gallery-card .yuhwa-open {
+  z-index: 1;
+}
+.vp-doc .home-gallery-card > p a::before {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 .home-gallery-card .yuhwa-example {
   flex: 1;
@@ -200,4 +219,16 @@
 }
 .vp-doc .home-gallery-card > p a::after {
   content: ' →';
+}
+
+/* no movement for people who asked the system for less */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
