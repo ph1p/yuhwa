@@ -15,7 +15,7 @@
           {
             "patterns": [
               {
-                "group": ["../core/*"],
+                "group": ["**/core/**"],
                 "message": "Built-in plugins import from '../plugin.ts' (yuhwa/plugin), like third-party ones."
               }
             ]

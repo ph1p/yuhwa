@@ -21,6 +21,18 @@ export interface LexedLine {
 const TONE_SET = new Set([...TONES, 'violet']);
 const isShape = (kind: string) => SHAPE_KINDS.has(kind);
 
+/**
+ * Pattern source for free text up to whatever follows it: words of `char` with
+ * blanks between, shortest first, never starting or ending in a blank. Use it
+ * instead of `.+?` next to `\s*`: there both match blanks, and a line that does
+ * not match is retried for every split of a long run of them. `first` narrows
+ * the first character.
+ */
+export const words = (char: string = String.raw`\S`, first: string = char): string =>
+  String.raw`${first}${char}*?(?:\s+${char}+?)*?`;
+/** `words` of anything but blanks and the `excluded` characters, written as inside `[^ ]` */
+export const wordsWithout = (excluded: string): string => words(String.raw`[^\s${excluded}]`);
+
 const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 /**
  * The arrows, longest first. Heads: `<` at the start, `>` at the end. Without
@@ -275,7 +287,7 @@ export function setTrailingProp(
   } else {
     props[key] = value;
   }
-  const head = rest.replace(/\s+$/, '');
+  const head = rest.trimEnd();
   const serialized = serializeProps(props);
   return serialized ? `${head} [${serialized}]` : head;
 }

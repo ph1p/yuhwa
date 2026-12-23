@@ -4,7 +4,7 @@
  * that only renders does not bundle them; `core/edit/editing.ts` pairs them
  * back up for editors.
  */
-import type { PanelEditing, PanelKind } from '../core/plugin/types.ts';
+import type { PanelEditing, PanelKind } from '../plugin.ts';
 import { calendarEditing, calendarKind } from './calendar.ts';
 import { canvasEditing, canvasKind } from './canvas.ts';
 import { chartEditing, chartKind } from './chart.ts';

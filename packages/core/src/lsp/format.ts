@@ -162,7 +162,7 @@ export function format(text: string): string {
   const defCut = new Map<number, number>();
 
   for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i].replace(/\s+$/, '');
+    const raw = lines[i].trimEnd();
     const open = verbatim.get(i);
     if (open !== undefined) {
       const base = (indentOf[open] ?? 0) + INDENT.length;

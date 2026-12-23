@@ -1,8 +1,8 @@
 /** Journey body: section lines and the scored tasks under them. */
 import type { Props } from '../../plugin.ts';
-import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
+import { onlyColor, splitTrailingProps, unquote, words, wordsWithout } from '../../plugin.ts';
 import { LEGENDS, type LegendPlace } from '../chart/common.ts';
-import { colorOf, isComment, pick, splitList } from '../shared.ts';
+import { colorOf, isComment, pick, sectionParts, splitList } from '../shared.ts';
 
 export interface JSection {
   id: string;
@@ -42,11 +42,10 @@ export const MAX_SCORE = 5;
 /** a score kept inside 1 to 5 */
 export const clampScore = (score: number): number => Math.min(MAX_SCORE, Math.max(MIN_SCORE, score));
 
-export const SECTION_RE: RegExp = /^-{3,}\s*(.*?)\s*-{3,}$/;
-const LABEL = String.raw`"(?:[^"\\]|\\.)*"|[^:"]+?`;
+const LABEL = String.raw`"(?:[^"\\]|\\.)*"|${wordsWithout(':"')}`;
 /** a task line: label, an optional `[props]` group, then `: score` and `by actors` */
 export const TASK_RE: RegExp = new RegExp(
-  String.raw`^(${LABEL})\s*(?:\[([^\]]*)\])?\s*:\s*(.*?)(?:\s+by\s+(.*?))?\s*$`,
+  String.raw`^(${LABEL})(?:\s*\[([^\]]*)\])?\s*:\s*((?:${words()})??)(?:\s+by\s+((?:${words()})??))?\s*$`,
 );
 
 export function parseJourney(body: string[], props: Props, warn: (line: number, msg: string) => void): Journey {
@@ -59,9 +58,9 @@ export function parseJourney(body: string[], props: Props, warn: (line: number, 
     if (!line || isComment(line)) {
       return;
     }
-    const section = line.match(SECTION_RE);
-    if (section) {
-      const [name, tail] = splitTrailingProps((section[1] ?? '').trim(), onlyColor);
+    const section = sectionParts(line)?.name;
+    if (section !== undefined) {
+      const [name, tail] = splitTrailingProps(section, onlyColor);
       if (!name) {
         return warn(lineIndex, 'journey: a section needs a name, as in `--- Go to work ---`');
       }

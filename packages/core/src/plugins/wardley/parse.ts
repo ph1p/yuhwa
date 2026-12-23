@@ -1,6 +1,6 @@
 /** Wardley map bodies: the OWM / Mermaid wardley-beta statements read into a map. */
 import type { Props } from '../../plugin.ts';
-import { splitTrailingProps, unquote } from '../../plugin.ts';
+import { splitTrailingProps, unquote, words, wordsWithout } from '../../plugin.ts';
 import { partId } from '../shared.ts';
 
 export const DECORATORS = ['build', 'buy', 'outsource', 'market', 'inertia'] as const;
@@ -102,7 +102,9 @@ export const STAGES: Wardley['stages'] = [
 const NUM = String.raw`-?\d*\.?\d+`;
 /** ` at visibility evolution`: two groups */
 const AT = String.raw`\s+at\s+(${NUM})(?:\s*,\s*|\s+)(${NUM})`;
-const NAME = String.raw`("[^"]*"|[^"[\]]+?)`;
+const NAME = String.raw`("[^"]*"|${wordsWithout(String.raw`"[\]`)})`;
+/** a quoted name, or free text that may hold brackets: one group */
+const TEXT = String.raw`("[^"]*"|${words()})`;
 export const NODE_RE: RegExp = new RegExp(
   String.raw`^(anchor|component|market|submap|ecosystem)\s+${NAME}${AT}\s*(.*)$`,
   'id',
@@ -117,7 +119,7 @@ export const PIPELINE_RE: RegExp = new RegExp(
   'id',
 );
 export const EVOLVE_RE: RegExp = new RegExp(String.raw`^evolve\s+${NAME}\s+to\s+(${NUM})\s*$`, 'id');
-export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+("[^"]*"|.+?)${AT}\s*$`, 'id');
+export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+${TEXT}${AT}\s*$`, 'id');
 const ANNOTATIONS_RE = new RegExp(String.raw`^annotations${AT}\s*$`, 'i');
 const PAIR = String.raw`${NUM}\s+${NUM}`;
 /** a label offset: `x y` */
@@ -128,10 +130,12 @@ export const ANNOTATION_RE: RegExp = new RegExp(
   String.raw`^annotation\s+(\d+)\s+at\s+(${PAIR}(?:\s*,\s*${PAIR})*)\s*:\s*(.*)$`,
   'di',
 );
-export const FORCE_RE: RegExp = new RegExp(String.raw`^(accelerator|deaccelerator)\s+("[^"]*"|.+?)${AT}\s*$`, 'id');
+export const FORCE_RE: RegExp = new RegExp(String.raw`^(accelerator|deaccelerator)\s+${TEXT}${AT}\s*$`, 'id');
 const EVOLUTION_RE = /^evolution\s+(.+)$/i;
-export const LINK_RE: RegExp =
-  /^("[^"]*"|.+?)\s*(->|\+<>|\+<|\+'([^']*)'>|\+>)\s*("[^"]*"|.+?)(\s*\[\s*dashed\s*\])?\s*(?::\s*(.*))?$/d;
+export const LINK_RE: RegExp = new RegExp(
+  String.raw`^${TEXT}\s*(->|\+<>|\+<|\+'([^']*)'>|\+>)\s*${TEXT}(\s*\[\s*dashed\s*\])?\s*(?::\s*(.*))?$`,
+  'd',
+);
 
 /** the props a component's trailing `[ ]` takes: decorators, a color and the label offset */
 export const nodeProps = (props: Props): boolean =>

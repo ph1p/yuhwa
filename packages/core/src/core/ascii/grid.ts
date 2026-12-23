@@ -99,7 +99,7 @@ export class Grid {
     this.rows = rows;
   }
   toString(): string {
-    const lines = this.rows.map((row) => row.join('').replace(/\s+$/, ''));
+    const lines = this.rows.map((row) => row.join('').trimEnd());
     while (lines.length && !lines[0]) {
       lines.shift();
     }

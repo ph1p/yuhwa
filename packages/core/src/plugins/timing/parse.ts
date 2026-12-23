@@ -1,6 +1,6 @@
 /** Timing body: signal lanes with WaveDrom waves, `---` separators and markers. */
 import type { Props } from '../../plugin.ts';
-import { onlyColor, parseProps, splitTrailingProps } from '../../plugin.ts';
+import { onlyColor, parseProps, splitTrailingProps, wordsWithout } from '../../plugin.ts';
 import { isComment, partId, pick, splitList, unquote } from '../shared.ts';
 
 /** what a stretch of a lane shows: a level, a bus segment, unknown or high impedance */
@@ -73,7 +73,7 @@ export const TICKS = ['show', 'hide'] as const;
 /** every character a wave may hold */
 export const WAVE_CHARS = 'pnPN01lhxz=23456789.|';
 
-const LANE_RE = /^("[^"]*"|[^:[\]"]+?)\s*(?:\[([^\]]*)\])?\s*:\s*(.*)$/;
+const LANE_RE = new RegExp(String.raw`^("[^"]*"|${wordsWithout(String.raw`:[\]"`)})(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$`);
 const MARKER_RE = /^marker\s+(-?\d+(?:\.\d+)?)\s*(?::\s*(.*))?$/i;
 const SEP_RE = /^-{3,}$/;
 

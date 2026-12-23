@@ -30,12 +30,12 @@ export interface Venn {
 
 export const MAX_SETS = 4;
 const NAME = String.raw`(?:"(?:[^"\\]|\\.)*"|[^:"[\],])+?`;
+/** a name keeps the blanks around it: a `\s*` beside the comma would backtrack exponentially */
+const NAMES = String.raw`${NAME}(?:,${NAME})*`;
 /** the `, ` between two names of a region, outside quotes; the group keeps it when splitting */
 export const SPLIT_RE: RegExp = /(\s*,\s*)(?=(?:(?:[^"\\]|\\.)*"(?:[^"\\]|\\.)*")*(?:[^"\\]|\\.)*$)/;
-export const LINE_RE: RegExp = new RegExp(String.raw`^(${NAME}(?:\s*,\s*${NAME})*)(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
-export const HEAD_RE: RegExp = new RegExp(
-  String.raw`^(\s*${NAME}(?:\s*,\s*${NAME})*)(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`,
-);
+export const LINE_RE: RegExp = new RegExp(String.raw`^(${NAMES})(?:\s*\[([^\]]*)\])?\s*(?::(.*))?$`);
+export const HEAD_RE: RegExp = new RegExp(String.raw`^(${NAMES})(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`);
 
 const keyOf = (sets: number[]) => sets.join('&');
 

@@ -44,7 +44,7 @@ export function parseBody(lines: string[]): Row[] {
   const rows: Row[] = [];
   const claimed = new Map<Row, (typeof registry.rows)[number]>();
   for (const raw of lines) {
-    const line = raw.replace(/\s+$/, '');
+    const line = raw.trimEnd();
     const trimmed = line.trim();
     if (!trimmed) {
       rows.push({ kind: 'gap' });

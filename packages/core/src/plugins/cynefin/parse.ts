@@ -1,6 +1,6 @@
 /** Cynefin body: domain lines, the items under them, and arrows. */
 import type { Props } from '../../plugin.ts';
-import { onlyColor, splitTrailingProps, unquote } from '../../plugin.ts';
+import { onlyColor, splitTrailingProps, unquote, words } from '../../plugin.ts';
 import { colorOf, isItemLine, itemName, partId } from '../shared.ts';
 
 export type DomainKey = 'complex' | 'complicated' | 'clear' | 'chaotic' | 'confused';
@@ -75,7 +75,9 @@ export const DOMAIN_RE: RegExp = new RegExp(
   `^(${[...Object.keys(DOMAIN_WORDS), ...Object.keys(DOMAIN_HINTS)].join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
   'i',
 );
-export const ARROW_RE: RegExp = /^("[^"]*"|.+?)\s*(-->|->)\s*("[^"]*"|.+?)\s*(?::\s*(.*))?$/;
+/** a quoted name, or free text that may hold brackets: one group */
+const TEXT = String.raw`("[^"]*"|${words()})`;
+export const ARROW_RE: RegExp = new RegExp(String.raw`^${TEXT}\s*(-->|->)\s*${TEXT}\s*(?::\s*(.*))?$`);
 
 export function parseCynefin(body: string[], props: Props, warn: (line: number, message: string) => void): Cynefin {
   const domains = Object.fromEntries(DOMAINS.map((key) => [key, { key, items: [] }])) as unknown as Record<

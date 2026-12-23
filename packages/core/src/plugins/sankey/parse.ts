@@ -1,4 +1,4 @@
-import { onlyColor, splitTrailingProps } from '../../plugin.ts';
+import { onlyColor, splitTrailingProps, words, wordsWithout } from '../../plugin.ts';
 import { partId, unquote, isComment } from '../shared.ts';
 
 export interface SNode {
@@ -27,9 +27,11 @@ export const ALIGNS = ['justify', 'left', 'right', 'center'] as const;
 export const LINK_MODES: string[] = ['source', 'target', 'gradient'];
 const NUM = String.raw`-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?`;
 /** `Source -> Target: value`; the `d` flag gives editors each part's place */
-export const FLOW_RE: RegExp = new RegExp(String.raw`^(.+?)\s*-+>\s*(.+?)\s*:\s*(${NUM})\s*$`, 'id');
+export const FLOW_RE: RegExp = new RegExp(String.raw`^(${words()})\s*-+>\s*(${words()})\s*:\s*(${NUM})\s*$`, 'id');
 const NUM_RE = new RegExp(`^${NUM}$`, 'i');
-export const NODE_HEAD_RE: RegExp = /^(\s*(?:"(?:[^"\\]|\\.)*"|[^"[\]]+?))(?:\s*\[([^\]]*)\])?(\s*)$/;
+export const NODE_HEAD_RE: RegExp = new RegExp(
+  String.raw`^(\s*(?:"(?:[^"\\]|\\.)*"|${wordsWithout(String.raw`"[\]`)}))(?:\s*\[([^\]]*)\])?(\s*)$`,
+);
 /** larger values would overflow sums and scaling to Infinity */
 export const MAX_VALUE = 1e300;
 

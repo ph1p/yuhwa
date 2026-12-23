@@ -7,6 +7,7 @@
  * open-headed arrow. Notes become note nodes on a dotted line, JSON tables
  * become cards.
  */
+import { words } from '../../core/lex.ts';
 import { type GEdge, type GGroup, type GNode, Graph, joinOpen, metaOf } from './graph.ts';
 import {
   type Converter,
@@ -15,15 +16,16 @@ import {
   DIRECTION_RE,
   DIRECTIONS,
   cleanLabel,
+  labelInside,
   quote,
   readLines,
   titleOf,
 } from './util.ts';
 
 const ID = String.raw`[A-Za-z0-9_]+`;
-const LABEL = String.raw`\(\s*("[^"]*"|[^)]*)\s*\)|\[\s*("[^"]*"|[^\]]*)\s*\]`;
+const LABEL = String.raw`\(${labelInside(String.raw`\)`)}\)|\[${labelInside(String.raw`\]`)}\]`;
 /** an id with an optional label, metadata, stereotype and classes */
-const ENTITY = String.raw`(${ID}|"[^"]*")(?:${LABEL})?(?:@\{([^}]*)\})?\s*(?:<<([^>]+)>>)?\s*(?::::([\w-]+(?:,[\w-]+)*))?`;
+const ENTITY = String.raw`(${ID}|"[^"]*")(?:${LABEL})?(?:@\{([^}]*)\})?(?:\s*<<([^>]+)>>)?(?:\s*:::([\w-]+(?:,[\w-]+)*))?`;
 
 const ENTITY_RE = new RegExp(`^${ENTITY}$`);
 const ACTOR_RE = new RegExp(`^actor\\s+${ENTITY}$`);
@@ -32,7 +34,7 @@ const META_RE = new RegExp(`^(${ID})@\\{(.*)\\}$`, 's');
 const NOTE_RE = new RegExp(`^note\\s+for\\s+(${ID})\\s+("[^]*")$`);
 const JSON_RE = new RegExp(`^json\\s+(${ID})@(\\{.*\\})\\s*(?::::([\\w-]+(?:,[\\w-]+)*))?$`, 's');
 /** `A <op> B` with an optional edge id before the operator */
-const REL_RE = new RegExp(`^(${ENTITY})\\s+(?:(${ID})@)?(\\S.*?)\\s+(${ENTITY})$`);
+const REL_RE = new RegExp(`^(${ENTITY})\\s+(?:(${ID})@)?(${words()})\\s+(${ENTITY})$`);
 
 const CLASSES: Record<string, string> = {
   'uc-actor': '[shape: actor, stroke: #475569]',

@@ -25,7 +25,7 @@ const SIDES: Record<string, { side: string; place: string }> = {
 };
 
 // `group id(icon)[Title] in parent`, `service id(icon)[Title] in parent`, `junction id in parent`
-const ITEM_RE = /^(group|service|junction)\s+([\w-]+)\s*(?:\(([^)]*)\))?\s*(?:\[([^\]]*)\])?\s*(?:in\s+([\w-]+))?$/;
+const ITEM_RE = /^(group|service|junction)\s+([\w-]+)(?:\s*\(([^)]*)\))?(?:\s*\[([^\]]*)\])?(?:\s*in\s+([\w-]+))?\s*$/;
 // `a{group}:R <--> L:b{group}`
 const EDGE_RE = /^([\w-]+)(\{group\})?\s*:\s*([LRTB])\s*(<?)--(>?)\s*([LRTB])\s*:\s*([\w-]+)(\{group\})?$/;
 const ALIGN_RE = /^align\s+(row|column)\s+(.+)$/;

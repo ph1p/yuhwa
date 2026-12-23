@@ -1,6 +1,7 @@
 /** Sequence panel bodies read into participants and steps. */
 import type { Props } from '../../plugin.ts';
 import { isColor, parseProps, splitTrailingProps } from '../../plugin.ts';
+import { sectionParts } from '../shared.ts';
 
 export interface Part {
   id: string;
@@ -73,7 +74,6 @@ const ITEM = String.raw`${ID}(?:\s+"[^"]*")?(?:\s*\[[^\]]*\])?`;
 export const PART_RE: RegExp = new RegExp(String.raw`^(participant|actor)\s+(${ITEM}(?:\s*,\s*${ITEM})*)$`, 'u');
 export const ITEM_RE: RegExp = new RegExp(String.raw`(${ID})(?:\s+"([^"]*)")?(?:\s*\[([^\]]*)\])?`, 'gu');
 export const NOTE_RE: RegExp = new RegExp(String.raw`^note\s+(${ID}(?:\s*,\s*${ID})*)\s*:\s*(.*)$`, 'u');
-export const DIV_RE: RegExp = /^-{3,}\s*(.*?)\s*(?:-{3,})?$/;
 
 /**
  * Trailing props on a message or note: `[red]`, `[#f80]`, `[color: red,
@@ -144,8 +144,10 @@ export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg:
         props: rest,
         at: i,
       });
-    } else if ((match = line.match(DIV_RE))) {
-      steps.push({ kind: 'divider', text: match[1], at: i });
+    } else if (line.startsWith('---')) {
+      // the closing dashes are optional here
+      const text = sectionParts(line)?.name ?? line.replace(/^-+\s*/, '');
+      steps.push({ kind: 'divider', text, at: i });
     } else if ((match = line.match(MSG_PROPS_RE))) {
       warn(
         i,

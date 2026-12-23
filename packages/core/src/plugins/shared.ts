@@ -64,6 +64,26 @@ export const BULLET: RegExp = /^[-*+]\s+/;
 /** the `- ` or `* ` before an item in a region body (cynefin, canvas) */
 export const ITEM_BULLET: RegExp = /^[-*]\s+/;
 
+/**
+ * A `--- Name ---` section line in three parts that join back to it, or
+ * undefined for any other line. Each end is matched on its own: one regex for
+ * the whole line would retry every split of a long run of dashes.
+ */
+export function sectionParts(line: string): { open: string; name: string; close: string } | undefined {
+  // a line of dashes only keeps its last three for `close`
+  const open = line.match(/^\s*-{3,}?(?:(?=-{3}\s*$)|(?!-)\s*)/)?.[0];
+  if (open === undefined) {
+    return undefined;
+  }
+  const rest = line.slice(open.length);
+  const closeStart = rest.search(/(?<!-)-{3,}\s*$/);
+  if (closeStart < 0) {
+    return undefined;
+  }
+  const name = rest.slice(0, closeStart).trimEnd();
+  return { open, name, close: rest.slice(name.length) };
+}
+
 /** a bullet or a quoted line: always an item, even when it reads like a region name */
 export const isItemLine = (core: string): boolean => ITEM_BULLET.test(core) || /^"[^"]*"$/.test(core);
 

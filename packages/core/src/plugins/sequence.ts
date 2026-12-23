@@ -397,7 +397,7 @@ function seqText(seq: Seq, opts: { ascii: boolean }): string[] {
     rows.push(labelRow, arrowRow);
   }
   rows.push(lifelines());
-  return rows.map((row) => row.join('').replace(/\s+$/, ''));
+  return rows.map((row) => row.join('').trimEnd());
 }
 
 const SEQUENCE_EXAMPLE = `sequence login "Sign in" {

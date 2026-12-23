@@ -1,14 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromJSON, render } from '../src/index.ts';
+import { quick } from './timing.ts';
 
-/** render() must neither throw nor stall on hostile input */
-const quick = (src: string, ms = 2000) => {
-  const t = performance.now();
-  const r = render(src);
-  assert.ok(performance.now() - t < ms, `took ${Math.round(performance.now() - t)}ms`);
-  return r;
-};
+// render() must neither throw nor stall on hostile input
 const errors = (src: string) =>
   quick(src)
     .diagnostics.filter((d) => d.severity === 'error')
@@ -59,10 +54,7 @@ test('long blank runs and unclosed brackets stay linear', () => {
     'nested groups': `${'g {\n'.repeat(2000)}a${'\n}'.repeat(2000)}`,
   };
   for (const [name, src] of Object.entries(cases)) {
-    const t = performance.now();
-    render(src);
-    const ms = performance.now() - t;
-    assert.ok(ms < 1500, `${name} took ${Math.round(ms)}ms`);
+    quick(src, 1500, name);
   }
 });
 

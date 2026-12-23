@@ -10,11 +10,15 @@ import {
   quote,
   quoteIf,
 } from '../util.ts';
+import { wordsWithout } from '../../../core/lex.ts';
 import { indentTree } from '../../../plugins/shared.ts';
 import { readStatements, type TitleState } from './common.ts';
 
 // `"Name"`, `"Name": 12`, either with `:::class` at the end
-const ITEM_RE = /^("[^"]*"|'[^']*'|[^:]+?)\s*(?::\s*(-?\d*\.?\d+(?:e[+-]?\d+)?))?\s*(?::::([\w-]+))?\s*;?$/i;
+const ITEM_RE = new RegExp(
+  String.raw`^("[^"]*"|'[^']*'|${wordsWithout(':')})(?:\s*:\s*(-?\d*\.?\d+(?:e[+-]?\d+)?))?(?:\s*:::([\w-]+))?\s*;?$`,
+  'i',
+);
 
 /** a node name that would confuse the line syntax, or is empty, goes in quotes */
 const SPECIAL = /[[\]:]|^"|^(\/\/|#)|^$/;

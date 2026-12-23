@@ -170,6 +170,9 @@ owns replaces it, with a `console.warn`.
 (types a plugin object without annotations) and helpers for text, colors,
 props and geometry. The built-in plugins import nothing else.
 
+In a line pattern, write free text next to `\s*` as `words()` instead of `.+?`:
+both match blanks, so a long run of them would stall the parser.
+
 ```ts
 import { use, render } from 'yuhwa';
 import type { YuhwaPlugin, RowKind } from 'yuhwa/plugin';

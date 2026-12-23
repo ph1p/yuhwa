@@ -1,7 +1,7 @@
 /** The gantt body: dates, lengths, sections and tasks, read into a schedule. */
 import type { Props } from '../../plugin.ts';
 import { parseDate, parseProps, splitTrailingProps, unescape, utcDate } from '../../plugin.ts';
-import { isComment } from '../shared.ts';
+import { isComment, sectionParts } from '../shared.ts';
 
 export const DAY = 86_400_000;
 /** the largest |ms| a JS Date can hold */
@@ -61,7 +61,7 @@ export interface Gantt {
 
 const TASK_RE = /^([\w.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/;
 export const HEAD_RE: RegExp = /^(\s*[\w.-]+(?:\s+"(?:[^"\\]|\\.)*")?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
-const SECTION_RE = /^(?:-{3,}\s*(.*?)\s*-{3,}|section\s+(.+))$/;
+const SECTION_RE = /^section\s+(.+)$/;
 /** `a -> b`, `a -> b -> c`, `a b -> c`: arrows only */
 const LINK_RE = /^[\w.-]+(?:\s+[\w.-]+)*(?:\s*->\s*[\w.-]+(?:\s+[\w.-]+)*)+$/;
 
@@ -156,9 +156,8 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     if (!line || isComment(line)) {
       return;
     }
-    const sectionMatch = line.match(SECTION_RE);
-    if (sectionMatch) {
-      const name = (sectionMatch[1] ?? sectionMatch[2]).trim();
+    const name = sectionParts(line)?.name ?? line.match(SECTION_RE)?.[1].trim();
+    if (name !== undefined) {
       const propsMatch = name.match(/^(.*?)\s*\[([^\]]*)\]$/);
       sections.push(propsMatch ? propsMatch[1] : name);
       sectionTones.push(propsMatch ? parseProps(propsMatch[2]).color : undefined);

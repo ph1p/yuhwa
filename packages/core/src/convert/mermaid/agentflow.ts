@@ -7,8 +7,9 @@
  * documentation keys (`description`, `instruction`, `params`, …) become the
  * node's tooltip; connectors show their endpoint under the label.
  */
+import { words } from '../../core/lex.ts';
 import { type GGroup, type GNode, Graph, joinOpen, metaOf } from './graph.ts';
-import { type Converter, type Line, DIRECTIONS, cleanLabel, quote, readLines, titleOf } from './util.ts';
+import { type Converter, type Line, DIRECTIONS, cleanLabel, labelInside, quote, readLines, titleOf } from './util.ts';
 
 /** agentflow shape names and Mermaid shape names → yuhwa shapes */
 const SHAPES: Record<string, string> = {
@@ -54,12 +55,14 @@ const APPROX = new Set(['tool', 'subroutine', 'subproc', 'fr-rect', 'lin-doc', '
 const DOC_KEYS = ['description', 'instruction', 'model', 'params', 'returns', 'value', 'example', 'connectorRef'];
 
 const ID = String.raw`[\w-]+`;
-const NODE = String.raw`(${ID})(?:\[\s*("[^"]*"|[^\]]*)\s*\])?(?:@\{([^}]*)\})?(?::::([\w-]+(?:,[\w-]+)*))?`;
+const NODE = String.raw`(${ID})(?:\[${labelInside(String.raw`\]`)}\])?(?:@\{([^}]*)\})?(?::::([\w-]+(?:,[\w-]+)*))?`;
 const NODE_RE = new RegExp(`^${NODE}$`);
 const FLOW_RE = new RegExp(String.raw`^flow\s+${NODE}$`);
 const CONNECTOR_RE = new RegExp(String.raw`^connector\s+${NODE}$`);
 /** the edge operators: labelled `-- text -->`, `-->`, `-.-`, `--x` */
-const LINK_RE = /\s*(--\s+(?:"[^"]*"|[^-][^>]*?)\s+-->|-->|-\.-|--x)\s*/g;
+const LINK_RE = new RegExp(
+  String.raw`(--\s+(?:"[^"]*"|${words(String.raw`[^\s>]`, String.raw`[^\s-]`)})\s+-->|-->|-\.-|--x)`,
+);
 
 /** class lines in the order they are written */
 const CLASSES: Record<string, string> = {
@@ -192,7 +195,7 @@ export const agentflow: Converter = (lines, ctx) => {
       return graph.styling(line, ctx);
     }
     // `a --> b -- label --> c`: the ends sit between the operators
-    const parts = text.split(LINK_RE);
+    const parts = text.split(LINK_RE).map((part) => part.trim());
     if (parts.length >= 3) {
       const ends: GNode[] = [];
       for (let i = 0; i < parts.length; i += 2) {
@@ -210,8 +213,8 @@ export const agentflow: Converter = (lines, ctx) => {
         } else if (op === '--x') {
           graph.edge(from.id, to.id, '->', undefined, ['head: bar', 'color: #dc2626']);
         } else {
-          const label = op.match(/^--\s+(.*?)\s+-->$/)?.[1];
-          graph.edge(from.id, to.id, '->', label === undefined ? undefined : cleanLabel(label));
+          const label = op === '-->' ? undefined : cleanLabel(op.slice('--'.length, -'-->'.length));
+          graph.edge(from.id, to.id, '->', label);
         }
       }
       return true;

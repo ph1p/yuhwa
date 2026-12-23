@@ -4,7 +4,7 @@ import { isoDay, parseProps, plainText, quote, serializeProps, setLineProp, spli
 import { lengthLabel } from './axis.ts';
 import { formatSchedule, type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
 import { ganttHandles, measureGantt, renderGantt } from './render.ts';
-import { padOf } from '../shared.ts';
+import { padOf, sectionParts } from '../shared.ts';
 
 const GANTT_EXAMPLE = `gantt plan "Q1 plan" {
   today: 2025-01-20
@@ -221,12 +221,13 @@ function withSchedule(line: string, start: string, length: string): string | nul
 
 /** a section header with its name or color set, written in the form it has */
 function withSection(line: string, key: string, value: string | null): string | null {
-  const match = line.match(/^(\s*-{3,}\s*)(.*?)(\s*-{3,}\s*)$/) ?? line.match(/^(\s*section\s+)(.+?)()$/);
-  if (!match) {
+  const keyword = line.match(/^(\s*section\s+)(.+)$/);
+  const section = sectionParts(line) ?? (keyword && { open: keyword[1], name: keyword[2], close: '' });
+  if (!section) {
     return null;
   }
-  const propsMatch = match[2].match(/^(.*?)\s*\[([^\]]*)\]$/);
-  let name = propsMatch ? propsMatch[1] : match[2];
+  const propsMatch = section.name.match(/^(.*?)\s*\[([^\]]*)\]$/);
+  let name = propsMatch ? propsMatch[1] : section.name;
   const props = parseProps(propsMatch?.[2]);
   if (key === 'text') {
     name = value ?? '';
@@ -242,7 +243,7 @@ function withSection(line: string, key: string, value: string | null): string | 
   const serialized = serializeProps(props);
   const inner = [name, serialized && `[${serialized}]`].filter(Boolean).join(' ');
   // `section` needs a name; the dashed form can stand alone
-  return inner || match[3] ? match[1] + inner + match[3] : null;
+  return inner || section.close ? section.open + inner + section.close : null;
 }
 
 /** an id no task has yet: `task1`, `task2`, … */

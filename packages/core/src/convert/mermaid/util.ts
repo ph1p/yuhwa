@@ -1,6 +1,6 @@
 /** Helpers shared by the Mermaid converters. */
 import { table } from '../../core/guard.ts';
-import { quote as lexQuote } from '../../core/lex.ts';
+import { quote as lexQuote, words, wordsWithout } from '../../core/lex.ts';
 import { STATEMENT_KEYWORDS } from '../../core/settings.ts';
 
 /** one source line after the header, with its 1-based line number */
@@ -201,6 +201,11 @@ export function styleOf(text: string, warn: (message: string) => void): { target
 }
 
 export const CLASS_DEF_RE: RegExp = /^classDef\s+([\w,-]+)\s+(.*)$/;
+/** `class a, b name`: the ids, then the class */
+export const CLASS_ASSIGN_RE: RegExp = new RegExp(String.raw`^class\s+(${words(String.raw`[\w,-]`)})\s+([\w-]+)$`);
+
+/** what a label's brackets hold, quoted, free or empty: one group; `close` is the escaped closing bracket */
+export const labelInside = (close: string): string => String.raw`\s*("[^"]*"|${wordsWithout(close)}|)\s*`;
 
 /** `classDef a,b fill:#f00` → one yuhwa class line per name; undefined when not a classDef */
 export function classDefLines(text: string, warn: (message: string) => void): string[] | undefined {

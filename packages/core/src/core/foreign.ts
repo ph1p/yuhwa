@@ -3,7 +3,7 @@
  * misread get a message that says what to write instead.
  */
 import { isColor } from './theme.ts';
-import { type Tok, lex, parseProps, quote, unquote } from './lex.ts';
+import { type Tok, lex, parseProps, quote, unquote, words } from './lex.ts';
 import { NODE_PROPS } from './lint.ts';
 import { PANELS, STATEMENTS } from './registry.ts';
 
@@ -55,9 +55,14 @@ function endFix(end: string): string | undefined {
   return fixes.length === 1 && end.startsWith(fixes[0].split(' ')[0]) ? fixes[0] : undefined;
 }
 
+const PIPE_LABEL_RE = new RegExp(
+  String.raw`^\s*(${words()})\s*(-->|---|==>|===|-\.->|-\.-|->)\|([^|]*)\|\s*(${words()})(?:\s*;)?\s*$`,
+  'u',
+);
+
 /** `a -->|yes| b`, `B -->|no| D[Fix bugs]`: the rewrite with the label after a colon */
 function pipeLabel(raw: string): string {
-  const match = raw.match(/^\s*(.+?)\s*(-->|---|==>|===|-\.->|-\.-|->)\|([^|]*)\|\s*(.+?)\s*;?\s*$/u);
+  const match = raw.match(PIPE_LABEL_RE);
   const [from, to] = match ? [endFix(match[1]), endFix(match[4])] : [];
   return match && from && to
     ? `Edge labels go after a colon: write ${edgeFix(from, match[2], to, match[3])}`
@@ -71,19 +76,30 @@ const LABELLED_ARROWS: Record<string, Record<string, string>> = {
   '-.': { '.->': '-.->', '.-': '-.-' },
 };
 
+const NODE_ID = String.raw`[\p{L}_][\p{L}\p{N}_-]*`;
+/** the label must not start like the rest of an arrow */
+const INLINE_LABEL = words(String.raw`[^\s>]`, String.raw`[^-=.>\s]`);
+const INLINE_LABEL_RE = new RegExp(
+  String.raw`^\s*(${NODE_ID})\s+(--|==|-\.)\s+(${INLINE_LABEL})\s+(-->|---|==>|===|\.->|\.-)\s+(${NODE_ID})(?:\s*;)?\s*$`,
+  'u',
+);
+
 /** `a -- yes --> b`, `a -. maybe .-> b`, `a == sure ==> b`: a Mermaid label inside the arrow */
 function inlineEdgeLabel(tokens: Tok[], raw: string): string | undefined {
   if (ownSyntax(tokens[0]?.value)) {
     return undefined;
   }
-  const match = raw.match(
-    /^\s*([\p{L}_][\p{L}\p{N}_-]*)\s+(--|==|-\.)\s+([^-=.>\s][^>]*?)\s+(-->|---|==>|===|\.->|\.-)\s+([\p{L}_][\p{L}\p{N}_-]*)\s*;?\s*$/u,
-  );
+  const match = raw.match(INLINE_LABEL_RE);
   const arrow = match && LABELLED_ARROWS[match[2]][match[4]];
   return match && arrow
     ? `"${match[2]} ${match[3]} ${match[4]}" is a Mermaid edge label: write ${edgeFix(match[1], arrow, match[5], match[3])}${/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(match[3]) ? ` (a chain through node ${match[3]}: one edge per line)` : ''}`
     : undefined;
 }
+
+const CLASS_LINE_RE = new RegExp(
+  String.raw`^class\s+(${words(String.raw`[\p{L}\p{N}_,-]`)})\s+([\p{L}\p{N}_-]+)$`,
+  'u',
+);
 
 /** Mermaid's `style`, `classDef`, `class`, `click` and `linkStyle` lines: the yuhwa to write, or undefined */
 function mermaidStatement(tokens: Tok[], raw: string): string | undefined {
@@ -103,7 +119,7 @@ function mermaidStatement(tokens: Tok[], raw: string): string | undefined {
       .map((name) => `.${name} [${props}]`)
       .join(' and ')}`;
   }
-  if (head === 'class' && (match = line.match(/^class\s+([\p{L}\p{N}_,\s-]+?)\s+([\p{L}\p{N}_-]+)$/u))) {
+  if (head === 'class' && (match = line.match(CLASS_LINE_RE))) {
     const ids = match[1].split(/\s*,\s*/);
     return `"class" is Mermaid syntax: a class goes after the node id, write ${ids.map((id) => `${id} .${match![2]}`).join(', ')}`;
   }

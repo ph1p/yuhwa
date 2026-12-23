@@ -6,7 +6,9 @@
  * edges to a composite go to its inner start (or first child), since yuhwa
  * edges connect nodes, not groups.
  */
+import { wordsWithout } from '../../core/lex.ts';
 import {
+  CLASS_ASSIGN_RE,
   type Converter,
   type Cursor,
   type Ctx,
@@ -65,8 +67,10 @@ const COMPOSITE_RE = /^state\s+(?:"([^"]*)"\s+as\s+)?([^\s{]+)\s*\{$/;
 const PSEUDO_KIND_RE = /^state\s+(\S+)\s+<<(fork|join|choice)>>$/;
 const STATE_ALIAS_RE = /^state\s+"([^"]*)"\s+as\s+(\S+)$/;
 const STATE_DECL_RE = /^state\s+([^\s:]+)\s*(?::\s*(.*))?$/;
-const CLASS_RE = /^class\s+([\w,\s-]+?)\s+([\w-]+)$/;
-const NOTE_RE = /^note\s+(?:right of|left of|over)\s+([^:]+?)\s*(?::\s*(.*))?$/i;
+const NOTE_RE = new RegExp(
+  String.raw`^note\s+(?:right of|left of|over)\s+(${wordsWithout(':')})\s*(?::\s*(.*))?$`,
+  'i',
+);
 const TRANSITION_RE = /^(\S+)\s*-->\s*(\S+?)\s*(?::\s*(.*))?$/;
 const DESCRIPTION_RE = /^([^\s:]+)\s*:\s*(.*)$/;
 const CLICK_RE = /^(click|link|callback)\b/;
@@ -283,7 +287,7 @@ class StateDiagram {
   }
 
   readClass(text: string) {
-    const match = text.match(CLASS_RE);
+    const match = text.match(CLASS_ASSIGN_RE);
     if (!match) {
       return false;
     }

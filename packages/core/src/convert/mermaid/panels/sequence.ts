@@ -1,11 +1,14 @@
 /** Mermaid sequenceDiagram to a yuhwa sequence panel. */
 import { type Converter, type Ctx, type Line, oneLine, panel, panelId, quote, toId } from '../util.ts';
+import { words, wordsWithout } from '../../../core/lex.ts';
 import { readStatements, type TitleState } from './common.ts';
 
-const MSG_RE = /^(.+?)\s*(<<-->>|<<->>|-->>|->>|--x|-x|--\)|-\)|-->|->)\s*([+-]?)\s*(.+?)\s*:\s*(.*)$/;
+const MSG_RE = new RegExp(
+  String.raw`^(${words()})\s*(<<-->>|<<->>|-->>|->>|--x|-x|--\)|-\)|-->|->)(?:\s*([+-]))?\s*(${words()})\s*:\s*(.*)$`,
+);
 const BLOCK_RE = /^(loop|alt|else|opt|par|and|critical|option|break)\b\s*(.*)$/;
-const PARTICIPANT_RE = /^(participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/;
-const NOTE_RE = /^note\s+(?:right of|left of|over)\s+([^:]+?)\s*:\s*(.*)$/i;
+const PARTICIPANT_RE = new RegExp(String.raw`^(participant|actor)\s+(${words()})(?:\s+as\s+(.+))?$`);
+const NOTE_RE = new RegExp(String.raw`^note\s+(?:right of|left of|over)\s+(${wordsWithout(':')})\s*:\s*(.*)$`, 'i');
 const SEQUENCE_SKIPPED_RE = /^(activate|deactivate|create|destroy|box|link|links|properties|details)\b/;
 
 /**
@@ -36,7 +39,7 @@ function participantIds(body: string[]) {
 }
 
 /** warns about the parts of a message arrow yuhwa does not draw, returns the yuhwa arrow */
-function sequenceArrow(arrow: string, activation: string, ctx: Ctx, line: number): string {
+function sequenceArrow(arrow: string, activation: string | undefined, ctx: Ctx, line: number): string {
   if (activation) {
     ctx.warnOnce('act', line, 'activation markers (+/-) are skipped');
   }

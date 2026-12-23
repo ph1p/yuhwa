@@ -32,17 +32,28 @@ export function frontMatterTitle(lines: string[]): string | undefined {
   return title;
 }
 
-/** the non-blank lines from `start` on, without comments, with their indent width */
+/**
+ * The non-blank lines from `start` on, without comments, with their indent
+ * width. Runs of blanks outside double quotes become one space, as Mermaid
+ * draws them, so the converters never see a long run. A string may span lines.
+ */
 export function bodyLines(lines: string[], start: number): Line[] {
   const body: Line[] = [];
+  let inQuotes = false;
   for (let i = start; i < lines.length; i++) {
-    const code = stripComment(lines[i]).replace(/\s+$/, '');
-    const text = code.trim();
-    if (!text) {
+    const code = stripComment(lines[i]).trimEnd();
+    const trimmed = code.trim();
+    if (!trimmed) {
       continue;
     }
+    const parts = trimmed.split('"').map((part, index) => {
+      if (index > 0) {
+        inQuotes = !inQuotes;
+      }
+      return inQuotes ? part : part.replace(/\s+/g, ' ');
+    });
     const lead = code.match(/^\s*/)![0];
-    body.push({ text, line: i + 1, indent: lead.replace(/\t/g, '    ').length });
+    body.push({ text: parts.join('"'), line: i + 1, indent: lead.replace(/\t/g, '    ').length });
   }
   return body;
 }

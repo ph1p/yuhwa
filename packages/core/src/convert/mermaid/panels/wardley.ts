@@ -6,23 +6,29 @@
  * `pipeline X { … }` becomes `pipeline X` with indented components, because a
  * `}` line closes a yuhwa panel.
  */
+import { words, wordsWithout } from '../../../core/lex.ts';
 import { type Converter, panel, panelId } from '../util.ts';
 import { readStatements, type TitleState } from './common.ts';
 
 const NUM = String.raw`-?\d*\.?\d+`;
 const PLACE = String.raw`\[\s*(${NUM})\s*,\s*(${NUM})\s*\]`;
-const NODE_RE = new RegExp(String.raw`^(anchor|component|market|submap|ecosystem)\s+(.+?)\s*${PLACE}\s*(.*)$`, 'i');
-const CHILD_RE = new RegExp(String.raw`^component\s+(.+?)\s*\[\s*(${NUM})\s*\]\s*(.*)$`, 'i');
-const PIPE_SPAN_RE = new RegExp(String.raw`^pipeline\s+(.+?)\s*${PLACE}\s*$`, 'i');
-const EVOLVE_RE = new RegExp(String.raw`^evolve\s+(.+?)\s+(${NUM})\b.*$`, 'i');
-const AT_RE = new RegExp(String.raw`^(note|accelerator|deaccelerator)\s+(.+?)\s*${PLACE}\s*$`, 'i');
+const NODE_RE = new RegExp(
+  String.raw`^(anchor|component|market|submap|ecosystem)\s+(${words()})\s*${PLACE}\s*(.*)$`,
+  'i',
+);
+const CHILD_RE = new RegExp(String.raw`^component\s+(${words()})\s*\[\s*(${NUM})\s*\]\s*(.*)$`, 'i');
+const PIPE_SPAN_RE = new RegExp(String.raw`^pipeline\s+(${words()})\s*${PLACE}\s*$`, 'i');
+const EVOLVE_RE = new RegExp(String.raw`^evolve\s+(${words()})\s+(${NUM})\b.*$`, 'i');
+const AT_RE = new RegExp(String.raw`^(note|accelerator|deaccelerator)\s+(${words()})\s*${PLACE}\s*$`, 'i');
 const ANNOTATIONS_RE = new RegExp(String.raw`^annotations\s*${PLACE}\s*$`, 'i');
 const LABEL_RE = new RegExp(String.raw`label\s*${PLACE}`, 'i');
 const PLACE_ALL_RE = new RegExp(PLACE, 'g');
 const ANNOTATION_RE = /^annotation\s+(\d+)\s*,\s*(\[.*\])\s*(.*)$/i;
-const LINK_RE = /^("[^"]*"|[^"]+?)\s*(-\.->|-->|->|\+<>|\+<|\+'[^']*'>|\+>)\s*("[^"]*"|[^;]+?)\s*(?:;\s*(.*))?$/;
-const PIPE_OPEN_RE = /^pipeline\s+(.+?)\s*\{\s*$/i;
-const TREND_RE = /^.+?\s*-\.-\s*\(/;
+const LINK_RE = new RegExp(
+  String.raw`^("[^"]*"|${wordsWithout('"')})\s*(-\.->|-->|->|\+<>|\+<|\+'[^']*'>|\+>)\s*("[^"]*"|${wordsWithout(';')})\s*(?:;\s*(.*))?$`,
+);
+const PIPE_OPEN_RE = new RegExp(String.raw`^pipeline\s+(${words()})\s*\{\s*$`, 'i');
+const TREND_RE = /^.+?-\.-\s*\(/;
 
 /** OWM decorators `(build)` and `label [x, y]` after a place, as yuhwa props */
 function propsOf(rest: string): string {

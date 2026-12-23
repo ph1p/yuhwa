@@ -1,5 +1,6 @@
 /** Mermaid flowchart to yuhwa: nodes, edges, subgraphs, classes and styles. */
 import {
+  CLASS_ASSIGN_RE,
   DIRECTIONS,
   DIRECTION_RE,
   classDefLines,
@@ -17,7 +18,6 @@ import { type FlowEdge, type FlowNode, FlowStatementReader, splitStatements } fr
 
 const SUBGRAPH_RE = /^subgraph\s+(.*)$/;
 const SUBGRAPH_ID_TITLE_RE = /^([\w-]+)\s*\[(.*)\]$/;
-const CLASS_ASSIGN_RE = /^class\s+([\w,\s-]+?)\s+([\w-]+)$/;
 const UNSUPPORTED_STATEMENT_RE = /^(linkStyle|click|accTitle|accDescr|callback|interpolate)\b/;
 
 /** an edge line; later edges with the same head and tail join its targets */
