@@ -10,16 +10,17 @@
  *   POST /check          body: source → { ok, format, nodes, edges, groups, panels, diagnostics }
  *   GET  /llms.txt       language reference for AI tools
  *
- * Output is deterministic, so GET responses are cacheable forever.
+ * Output is deterministic, so GET responses are cacheable forever. Renders run
+ * in worker threads under a time limit (render-pool.ts).
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { inflateSync, inflateRawSync, deflateSync } from 'node:zlib';
-import { render } from '../index.ts';
 import { guide } from '../core/guide.ts';
 import { DOCS_URL } from '../files.ts';
 import { viewerPage } from './view.ts';
-import { stats, passes } from './report.ts';
+import { type PoolOptions, type Rendered, type RenderRequest, failure, RenderPool } from './render-pool.ts';
+import { passes } from './report.ts';
 
 const MAX_BODY = 1 << 20;
 
@@ -50,7 +51,7 @@ export function decodeSource(encoded: string, compressed: boolean): string {
       return inflate(bytes, limit).toString('utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
-        throw Object.assign(new Error('source too large'), { status: 413 });
+        throw failure(413, 'source too large');
       }
       lastError = error;
     }
@@ -79,9 +80,7 @@ export function readBody(req: IncomingMessage, max: number = MAX_BODY): Promise<
     });
     // drain the rest before answering: a reply mid-upload makes Node reset the socket
     req.on('end', () =>
-      size > max
-        ? fail(Object.assign(new Error('body too large'), { status: 413 }))
-        : ok(Buffer.concat(chunks).toString('utf8')),
+      size > max ? fail(failure(413, 'body too large')) : ok(Buffer.concat(chunks).toString('utf8')),
     );
     req.on('error', fail);
   });
@@ -127,19 +126,30 @@ const HOME = (origin: string) => `<!doctype html><meta charset="utf-8"><title>yu
 <p>Input may be yuhwa, a Mermaid flowchart or JSON.</p>
 <p><img src="/svg?src=${encodeURIComponent('user "You" [shape: circle, color: purple] -> svc "yuhwa" [blue] -> svg "SVG" [green]: render')}" alt="example"></p>`;
 
-export function handler(req: IncomingMessage, res: ServerResponse): void {
+type Render = (request: RenderRequest) => Promise<Rendered>;
+
+export async function handler(render: Render, req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.setHeader('access-control-allow-origin', '*');
   res.setHeader('access-control-allow-headers', 'content-type');
   if (req.method === 'OPTIONS') {
     return void res.writeHead(204).end();
   }
 
-  const url = new URL(req.url ?? '/', 'http://localhost');
+  const sendJson = (status: number, body: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body, null, 2));
+  };
+  const fail = (status: number, message: string) => sendJson(status, { error: message });
+
+  const url = URL.parse(req.url ?? '/', 'http://localhost');
+  // `GET //` has no host to read
+  if (!url) {
+    return fail(400, 'cannot read the URL');
+  }
   const path = url.pathname;
   const theme = url.searchParams.get('theme') ?? undefined;
 
-  const sendSvg = (source: string, cache: boolean) => {
-    const result = render(source, { theme });
+  const sendSvg = async (source: string, cache: boolean) => {
+    const result = await render({ source, theme });
     const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
     res.setHeader('content-type', 'image/svg+xml; charset=utf-8');
     // opened directly, an SVG is a document on this origin: it may style itself, never run script
@@ -162,8 +172,8 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     }
     res.end(result.svg);
   };
-  const sendView = (source: string) => {
-    const result = render(source, { theme });
+  const sendView = async (source: string) => {
+    const result = await render({ source, theme });
     const nonce = randomBytes(16).toString('base64');
     res.setHeader('content-type', 'text/html; charset=utf-8');
     // the page's one script carries the nonce; the SVG inside it can run nothing
@@ -175,17 +185,12 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
     res.setHeader('x-yuhwa-format', result.format);
     res.end(
       viewerPage(result.svg, {
-        title: result.diagram.settings.title ?? 'yuhwa diagram',
+        title: result.title ?? 'yuhwa diagram',
         nonce,
-        background: result.layout.theme.background,
+        background: result.background,
       }),
     );
   };
-  const sendJson = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body, null, 2));
-  };
-  const fail = (status: number, message: string) => sendJson(status, { error: message });
-
   try {
     if (req.method === 'GET') {
       if (path === '/') {
@@ -201,62 +206,61 @@ export function handler(req: IncomingMessage, res: ServerResponse): void {
       }
       if (path === '/svg' || path === '/svg.svg') {
         const src = url.searchParams.get('src');
-        return src === null ? fail(400, 'missing ?src=') : sendSvg(src, true);
+        return src === null ? fail(400, 'missing ?src=') : await sendSvg(src, true);
       }
       let match = path.match(/^\/svg\/([\w-]+(?:\.svg)?)$/);
       if (match) {
-        return sendSvg(decodeSource(match[1], false), true);
+        return await sendSvg(decodeSource(match[1], false), true);
       }
       match = path.match(/^\/yuhwa\/svg\/([\w-]+)$/);
       if (match) {
-        return sendSvg(decodeSource(match[1], true), true);
+        return await sendSvg(decodeSource(match[1], true), true);
       }
       if (path === '/view') {
         const src = url.searchParams.get('src');
-        return src === null ? fail(400, 'missing ?src=') : sendView(src);
+        return src === null ? fail(400, 'missing ?src=') : await sendView(src);
       }
       match = path.match(/^\/view\/([\w-]+)$/);
       if (match) {
-        return sendView(decodeSource(match[1], false));
+        return await sendView(decodeSource(match[1], false));
       }
       match = path.match(/^\/yuhwa\/view\/([\w-]+)$/);
       if (match) {
-        return sendView(decodeSource(match[1], true));
+        return await sendView(decodeSource(match[1], true));
       }
     }
     if (req.method === 'POST' && ['/svg', '/yuhwa/svg', '/check', '/'].includes(path)) {
-      readBody(req)
-        .then((body) => {
-          const source = unwrap(body, req.headers['content-type']);
-          if (path !== '/check') {
-            return sendSvg(source, false);
-          }
-          const result = render(source, { theme });
-          sendJson(200, {
-            ok: passes(result.diagnostics),
-            format: result.format,
-            ...stats(result.diagram),
-            diagnostics: result.diagnostics,
-          });
-        })
-        // a throw while rendering must answer the request, not kill the process
-        .catch((error) => {
-          if (!res.headersSent) {
-            fail(error.status ?? 400, error.message);
-          } else {
-            res.end();
-          }
-        });
-      return;
+      const source = unwrap(await readBody(req), req.headers['content-type']);
+      if (path !== '/check') {
+        return await sendSvg(source, false);
+      }
+      const result = await render({ source, theme });
+      return sendJson(200, {
+        ok: passes(result.diagnostics),
+        format: result.format,
+        ...result.stats,
+        diagnostics: result.diagnostics,
+      });
     }
     fail(404, `not found: ${req.method} ${path} (see GET /)`);
   } catch (error) {
-    fail((error as { status?: number }).status ?? 400, (error as Error).message);
+    // whatever went wrong must answer the request, not end the process
+    if (res.headersSent) {
+      res.end();
+    } else {
+      fail((error as { status?: number }).status ?? 400, (error as Error).message);
+    }
   }
 }
 
-export function serve(port: number, host: string): Server {
-  const server = createServer(handler);
+export function serve(port: number, host: string, options: PoolOptions = {}): Server {
+  const pool = new RenderPool(options);
+  const server = createServer((req, res) => {
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    void handler((request) => pool.render(request, gone.signal), req, res);
+  });
+  server.on('close', () => pool.close());
   server.on('error', (error: NodeJS.ErrnoException) => {
     process.stderr.write(
       `yuhwa: ${error.code === 'EADDRINUSE' ? `port ${port} is in use, try --port ${port + 1}` : error.message}\n`,

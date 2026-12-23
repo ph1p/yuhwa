@@ -257,6 +257,7 @@ anywhere. \`yuhwa url\` prints the links.`,
     options: [
       { name: 'port', value: 'n', text: 'the port (default 4749)' },
       { name: 'host', value: 'host', text: 'the address to listen on (default 127.0.0.1)' },
+      { name: 'timeout', value: 'n', text: 'seconds one render may take (default 10, 0 for no limit)' },
     ],
     examples: ['yuhwa serve --port 8080 --host 0.0.0.0'],
   },

@@ -263,4 +263,7 @@ on every route.
 - GET responses are cacheable forever: the output is deterministic.
 - Errors go in the `x-yuhwa-errors` header and are drawn into the SVG.
 - The service binds to `127.0.0.1`; `--host 0.0.0.0` exposes it.
+- A render that takes longer than 10 seconds is stopped and answers 504, while
+  other requests go on. `--timeout 30` changes the limit, `--timeout 0` removes it.
+- When too many renders are waiting, the service answers 503.
 - A Kroki integration with a custom server URL can use the type `yuhwa`.

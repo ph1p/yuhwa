@@ -1,11 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { request } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { encodeSource, decodeSource, serve } from '../src/cli/server.ts';
-import { use, unuse } from '../src/index.ts';
+import type { PoolOptions } from '../src/cli/render-pool.ts';
 
-async function withServer(run: (base: string) => Promise<void>): Promise<void> {
-  const server = serve(0, '127.0.0.1');
+async function withServer(run: (base: string) => Promise<void>, options?: PoolOptions): Promise<void> {
+  const server = serve(0, '127.0.0.1', options);
   await new Promise((r) => server.once('listening', r));
   const { port } = server.address() as { port: number };
   try {
@@ -129,38 +133,115 @@ test('the home page escapes the Host header', async () => {
       html = b;
     },
   };
-  handler({ method: 'GET', url: '/', headers: { host: 'x"><script>alert(1)</script>' } } as never, res as never);
+  const noRender = () => Promise.reject(new Error('the home page renders nothing'));
+  await handler(
+    noRender,
+    { method: 'GET', url: '/', headers: { host: 'x"><script>alert(1)</script>' } } as never,
+    res as never,
+  );
   assert.doesNotMatch(html, /<script>alert/);
   assert.match(html, /&#60;script&#62;/);
 });
 
+/** a server whose renders run `postRender`, which is code: plugins load inside the render worker */
+async function withPlugin(
+  postRender: string,
+  options: PoolOptions,
+  run: (post: (body: string) => Promise<number>, base: string) => Promise<void>,
+): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), 'yuhwa-serve-'));
+  const plugin = join(folder, 'plugin.mjs');
+  writeFileSync(plugin, `export default { name: 't-serve', postRender: ${postRender} };\n`);
+  try {
+    await withServer(
+      (base) =>
+        run(async (body) => {
+          const res = await fetch(`${base}/svg`, { method: 'POST', body });
+          await res.text();
+          return res.status;
+        }, base),
+      { cwd: folder, plugins: [plugin], ...options },
+    );
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+/** stops the diagram with a node called `stuck`, and no other */
+const STUCK = `(svg) => { while (svg.includes('stuck')); return svg; }`;
+
 test('the render service answers a POST whose render throws, and keeps running', async () => {
-  use({
-    name: 't-crash',
-    postRender: () => {
-      throw new Error('boom');
-    },
-  });
-  const server = serve(0, '127.0.0.1');
-  await new Promise((ok) => server.once('listening', ok));
-  const { port } = server.address() as { port: number };
-  const post = (body: string) =>
-    new Promise<number>((ok, fail) => {
-      const req = request({ port, host: '127.0.0.1', method: 'POST', path: '/svg' }, (res) => {
-        res.resume();
-        res.on('end', () => ok(res.statusCode ?? 0));
-      });
-      req.on('error', fail);
-      req.end(body);
-    });
   const stderr = process.stderr.write;
   process.stderr.write = () => true;
   try {
-    assert.equal(await post('a -> b'), 200);
-    assert.equal(await post('a -> b'), 200);
+    await withPlugin(`() => { throw new Error('boom'); }`, {}, async (post) => {
+      assert.equal(await post('a -> b'), 200);
+      assert.equal(await post('a -> b'), 200);
+    });
   } finally {
     process.stderr.write = stderr;
-    server.close();
-    unuse('t-crash');
   }
 });
+
+test('a render that never ends is stopped, and others are answered meanwhile', () =>
+  withPlugin(STUCK, { timeout: 1000, size: 2 }, async (post, base) => {
+    let stopped = false;
+    const stuck = post('stuck').then((status) => {
+      stopped = true;
+      return status;
+    });
+    assert.equal(await post('a -> b'), 200);
+    assert.equal((await fetch(`${base}/`)).status, 200);
+    assert.equal(stopped, false);
+    assert.equal(await stuck, 504);
+    // its worker is replaced
+    assert.deepEqual(await Promise.all([post('a'), post('b'), post('c')]), [200, 200, 200]);
+  }));
+
+test('a render that ends its worker answers 500, and the next one works', () =>
+  withPlugin(`(svg) => { if (svg.includes('stuck')) process.exit(); return svg; }`, { size: 1 }, async (post) => {
+    assert.equal(await post('stuck'), 500);
+    assert.equal(await post('a'), 200);
+  }));
+
+test('renders beyond the queue answer 503', () =>
+  withPlugin(STUCK, { timeout: 1000, size: 1, maxWaiting: 1 }, async (post) => {
+    const statuses = await Promise.all([post('stuck'), post('stuck'), post('stuck'), post('stuck')]);
+    assert.ok(statuses.includes(503), String(statuses));
+    assert.ok(statuses.includes(504), String(statuses));
+  }));
+
+test('a queued render is dropped when its client leaves', () =>
+  withPlugin(STUCK, { timeout: 1000, size: 1, maxWaiting: 1 }, async (post, base) => {
+    assert.equal(await post('a'), 200);
+    const running = post('stuck');
+    await setTimeout(100);
+    // fills the queue, then leaves
+    const signal = AbortSignal.timeout(200);
+    await assert.rejects(fetch(`${base}/svg`, { method: 'POST', body: 'stuck', signal }));
+    await setTimeout(100);
+    assert.equal(await post('a'), 200);
+    assert.equal(await running, 504);
+  }));
+
+test('a plugin that fails to load answers 500 instead of waiting', () =>
+  withServer(
+    async (base) => {
+      assert.equal((await fetch(`${base}/svg`, { method: 'POST', body: 'a' })).status, 500);
+    },
+    { plugins: ['./no-such-plugin.mjs'] },
+  ));
+
+test('a request path that is no URL answers 400', () =>
+  withServer(async (base) => {
+    // fetch would normalize it
+    const answer = await new Promise<string>((ok, fail) => {
+      const socket = connect(Number(new URL(base).port), '127.0.0.1', () =>
+        socket.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'),
+      );
+      socket.once('data', (data) => ok(String(data)));
+      socket.once('error', fail);
+    });
+    assert.match(answer, /^HTTP\/1.1 400/);
+    assert.equal((await fetch(`${base}/`)).status, 200);
+  }));

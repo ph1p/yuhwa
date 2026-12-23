@@ -369,7 +369,7 @@ unless you set `--port`.
 ## serve and url
 
 ```sh
-yuhwa serve [--port 4749] [--host 127.0.0.1]
+yuhwa serve [--port 4749] [--host 127.0.0.1] [--timeout 10]
 yuhwa url diagram.yu [--base http://localhost:4749] [--view]
 ```
 

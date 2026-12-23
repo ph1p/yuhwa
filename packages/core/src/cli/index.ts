@@ -21,6 +21,7 @@ import {
   usageLine,
 } from './help.ts';
 import { inline, looksInline, setStdin, takeInline, takeShared } from './io.ts';
+import { RENDER_TIMEOUT } from './render-pool.ts';
 import { serve } from './server.ts';
 
 /** the commands that take diagram source on the command line */
@@ -97,7 +98,11 @@ function main(argv = process.argv.slice(2)) {
     } else if (commandName === 'url') {
       cmdUrl(args);
     } else if (commandName === 'serve') {
-      serve(wholeNumber(args, 'port', 4749, 'serve'), str(args.host) ?? '127.0.0.1');
+      serve(wholeNumber(args, 'port', 4749, 'serve'), str(args.host) ?? '127.0.0.1', {
+        // a timer takes at most 2^31 - 1 milliseconds
+        timeout: Math.min(wholeNumber(args, 'timeout', RENDER_TIMEOUT / 1000, 'serve') * 1000, 2 ** 31 - 1),
+        plugins: list(args.plugin),
+      });
     } else if (commandName === 'guide') {
       cmdGuide(args);
     } else if (commandName === 'themes') {

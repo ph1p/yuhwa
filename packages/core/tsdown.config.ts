@@ -30,6 +30,8 @@ export default defineConfig([
       'lsp-browser': 'src/lsp/browser.ts',
       'lsp-client': 'src/lsp/client.ts',
       cli: 'src/cli/index.ts',
+      // a thread of `yuhwa serve`, loaded by file name (cli/render-pool.ts)
+      'render-worker': 'src/cli/render-worker.ts',
       'lsp-node': 'src/lsp/node.ts',
     },
     format: 'esm',
