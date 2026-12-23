@@ -2,7 +2,7 @@
 import { type Line, cleanLabel } from './util.ts';
 
 /** a flowchart header; statements may follow it after a `;` (`graph TD; A-->B`) */
-export const HEADER_RE: RegExp = /^\s*(graph|flowchart)\b\s*(TD|TB|BT|RL|LR)?\s*(?:;.*)?$/i;
+export const HEADER_RE: RegExp = /^\s*(graph|flowchart)\b(?:\s*(TD|TB|BT|RL|LR))?\s*(?:;.*)?$/i;
 /** number of lines taken by a leading `---` ... `---` front matter block (0 when none) */
 export function frontMatterLines(lines: string[]): number {
   const first = lines.findIndex((line) => line.trim());

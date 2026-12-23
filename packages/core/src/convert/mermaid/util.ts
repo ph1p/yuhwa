@@ -63,9 +63,11 @@ export function cleanLabel(label: string, keepMarkdown = false): string {
   return text.trim();
 }
 
+/** line breaks, with the blanks around them, as one blank */
+export const joinLines = (text: string): string => text.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+
 /** label text on one line, for panel bodies */
-export const oneLine = (label: string, keepMarkdown = false): string =>
-  cleanLabel(label, keepMarkdown).replace(/\s*\n\s*/g, ' ');
+export const oneLine = (label: string, keepMarkdown = false): string => joinLines(cleanLabel(label, keepMarkdown));
 
 /** a yuhwa id from any Mermaid name */
 export function toId(raw: string, reserved: Set<string> = RESERVED): string {

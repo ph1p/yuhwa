@@ -7,6 +7,7 @@ import {
   PALETTE,
   cleanLabel,
   common,
+  joinLines,
   oneLine,
   panel,
   panelId,
@@ -50,7 +51,7 @@ export const timeline: Converter = (lines, ctx) => {
       body.push(`// ${oneLine(section[1])}`);
       return true;
     }
-    const parts = statement.text.split(/\s*:\s*/).map((part) => oneLine(part));
+    const parts = statement.text.split(':').map((part) => oneLine(part));
     if (statement.text.startsWith(':')) {
       addDetails(statement, parts);
     } else {
@@ -114,7 +115,7 @@ export const mindmap: Converter = (lines, ctx) => {
       ctx.warn(statement.line, 'a mindmap has one root; this node starts a second tree');
     }
     const node = mindNode(statement.text, ctx, statement.line);
-    const text = node.text.replace(/\s*\n\s*/g, ' ');
+    const text = joinLines(node.text);
     body.push('  '.repeat(depth) + text + (node.shape ? ` [shape: ${node.shape}]` : ''));
   }
   return panel('mindmap', panelId(ctx.title, 'map'), ctx.title, ['sides: both'], body);

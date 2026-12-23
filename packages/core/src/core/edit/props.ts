@@ -27,12 +27,12 @@ function editInline(lines: string[], ref: SourceRef, kind: Target['kind'], key: 
     ? before + block + after
     : before + (block ? (ref.prefix ?? '') + ' ' + block : '') + after;
   if (!body && ref.props) {
-    let head = before.replace(/\s+$/, '');
+    let head = before.trimEnd();
     // an edge whose colon only introduced props: drop the colon too
     if (kind === 'edge' && head.endsWith(':') && !after.trim()) {
-      head = head.slice(0, -1).replace(/\s+$/, '');
+      head = head.slice(0, -1).trimEnd();
     }
-    lines[ref.line] = (head + after).replace(/\s+$/, '');
+    lines[ref.line] = (head + after).trimEnd();
   }
 }
 
@@ -75,16 +75,16 @@ export function setLabel(source: string, target: Target, text: string, diagram: 
     if (!labelRef.range) {
       return source;
     }
-    let head = line.slice(0, labelRef.range[0]).replace(/\s+$/, '');
+    let head = line.slice(0, labelRef.range[0]).trimEnd();
     const after = line.slice(labelRef.range[1]);
     if (labelRef.id) {
       head += ' ' + labelRef.id;
     }
     // the colon only introduced the label: drop it too
     if (edge && head.endsWith(':') && !after.trim()) {
-      head = head.slice(0, -1).replace(/\s+$/, '');
+      head = head.slice(0, -1).trimEnd();
     }
-    lines[labelRef.line] = (head + after).replace(/\s+$/, '');
+    lines[labelRef.line] = (head + after).trimEnd();
     return joinLines(lines, source);
   }
   const wasQuoted = !!labelRef.range && /^["']/.test(line.slice(labelRef.range[0]));

@@ -38,7 +38,7 @@ function insertBlock(text: string, top = false) {
   // panels and nodes go before the layout block the editor writes at the end
   const layoutAt = S.source.search(/^layout\s*\{/m);
   const at = top ? 0 : layoutAt >= 0 ? layoutAt : S.source.length;
-  const before = S.source.slice(0, at).replace(/\s*$/, '');
+  const before = S.source.slice(0, at).trimEnd();
   const after = S.source.slice(at);
   const separator = before ? (top ? '' : '\n\n') : '';
   const next = top ? `${text}\n${S.source}` : `${before}${separator}${text}\n${after ? '\n' + after : ''}`;

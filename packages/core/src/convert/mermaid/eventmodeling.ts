@@ -9,7 +9,7 @@
 import { type Converter, quote, settingValue, toId } from './util.ts';
 
 const FRAME_RE = /^(tf|timeframe|rf|resetframe)\s+(\S+)\s+(\S+)\s+([^\s{[]+)\s*(.*)$/i;
-const DATA_RE = /^data\s+([\p{L}\p{N}_.-]+)\s*(?:`(\w+)`)?\s*\{(.*)$/u;
+const DATA_RE = /^data\s+([\p{L}\p{N}_.-]+)(?:\s*`(\w+)`)?\s*\{(.*)$/u;
 const LINK_RE = /^->>\s*(\S+)\s*/;
 const INLINE_RE = /^(?:`(\w+)`)?\s*\{(.*)\}\s*/;
 const REF_RE = /^\[\[([^\]]+)\]\]\s*/;

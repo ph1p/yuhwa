@@ -56,7 +56,7 @@ export interface Calendar {
 
 const DAY_RE = /^\d{4}-\d{1,2}-\d{1,2}$/;
 /** `date` or `date..date`, an optional `[color]`, then `: text` */
-const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?\s*(?:\[([^\]]*)\])?(?:\s*:\s*(.*))?$/;
+const LINE_RE = /^([^\s[:]+?)(?:\s*\.\.\s*([^\s[:]+))?(?:\s*\[([^\]]*)\])?(?:\s*:\s*(.*))?$/;
 const NUMBER_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
 
 /** UTC ms of a full `YYYY-MM-DD`, NaN otherwise */

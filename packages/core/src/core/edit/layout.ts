@@ -75,7 +75,7 @@ export function writeLayout(source: string, overrides: LayoutOverrides, diagram:
   if (!block) {
     return source;
   }
-  const trimmed = source.replace(/\s*$/, '');
+  const trimmed = source.trimEnd();
   const newline = eol(source);
   return trimmed + newline + newline + block.split('\n').join(newline) + newline;
 }

@@ -40,6 +40,7 @@ import {
   parseProps,
   setLineProp,
   splitTrailingProps,
+  words,
 } from '../plugin.ts';
 import { isComment, maxOf, moveActions, padOf, paper, withIndices } from './shared.ts';
 
@@ -50,8 +51,10 @@ interface Event {
   details: string[];
 }
 
-const EVENT_RE = /^(.+?)(?:\s*\[([^\]]+)\])?:\s+(.*)$/;
-const HEAD_RE = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(:\s+.*)$/;
+/** what stands before the colon; blanks right before it belong to it */
+const WHEN = String.raw`${words()}(?:\s+(?=:))?`;
+const EVENT_RE = new RegExp(String.raw`^(${WHEN})(?:\s*\[([^\]]+)\])?:\s+(.*)$`);
+const HEAD_RE = new RegExp(String.raw`^(\s*${WHEN})(?:\s*\[([^\]]*)\])?(:\s+.*)$`);
 
 /** a detail line: indented under its event */
 const isDetail = (raw: string) => /^\s/.test(raw);

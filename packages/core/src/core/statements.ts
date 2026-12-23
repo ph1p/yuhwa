@@ -248,7 +248,11 @@ export function parseLayoutLine(
   diagram: Diagram,
   warn: (line: number, msg: string, severity?: 'error' | 'warning') => void,
 ): void {
-  const words = code.replace(/\s*->\s*/g, '->').split(/\s+/);
+  const words = code
+    .split('->')
+    .map((part) => part.trim())
+    .join('->')
+    .split(/\s+/);
   const head = words[0];
   const readNumbers = (from: number, count: number) => {
     const out: number[] = [];

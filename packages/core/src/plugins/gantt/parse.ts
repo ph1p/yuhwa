@@ -1,6 +1,6 @@
 /** The gantt body: dates, lengths, sections and tasks, read into a schedule. */
 import type { Props } from '../../plugin.ts';
-import { parseDate, parseProps, splitTrailingProps, unescape, utcDate } from '../../plugin.ts';
+import { parseDate, parseProps, splitTrailingProps, unescape, utcDate, words } from '../../plugin.ts';
 import { isComment, sectionParts } from '../shared.ts';
 
 export const DAY = 86_400_000;
@@ -61,6 +61,8 @@ export interface Gantt {
 
 const TASK_RE = /^([\w.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/;
 export const HEAD_RE: RegExp = /^(\s*[\w.-]+(?:\s+"(?:[^"\\]|\\.)*")?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
+/** a section's name and its `[props]` */
+export const SECTION_NAME_RE: RegExp = new RegExp(String.raw`^(|${words()})\s*\[([^\]]*)\]$`);
 const SECTION_RE = /^section\s+(.+)$/;
 /** `a -> b`, `a -> b -> c`, `a b -> c`: arrows only */
 const LINK_RE = /^[\w.-]+(?:\s+[\w.-]+)*(?:\s*->\s*[\w.-]+(?:\s+[\w.-]+)*)+$/;
@@ -158,7 +160,7 @@ export function parseGantt(body: string[], props: Props, warn: (i: number, msg: 
     }
     const name = sectionParts(line)?.name ?? line.match(SECTION_RE)?.[1].trim();
     if (name !== undefined) {
-      const propsMatch = name.match(/^(.*?)\s*\[([^\]]*)\]$/);
+      const propsMatch = name.match(SECTION_NAME_RE);
       sections.push(propsMatch ? propsMatch[1] : name);
       sectionTones.push(propsMatch ? parseProps(propsMatch[2]).color : undefined);
       sectionLines.push(lineIndex);

@@ -358,7 +358,7 @@ function rewriteNote(line: string, set: { over?: string[]; text?: string }) {
   const over = set.over ? set.over.join(', ') : match[1];
   const text = set.text ?? match[2];
   const out = head.slice(0, overSpan[0]) + over + head.slice(overSpan[1], textSpan[0]) + text;
-  return pad + (tail ? out.replace(/\s+$/, '') + (text ? sep : ' ') + tail : out.replace(/\s+$/, ''));
+  return pad + out.trimEnd() + (tail ? (text ? sep : ' ') + tail : '');
 }
 
 function editRow(body: string[], edit: PartEdit, seq: Seq, k: number, id: string): PartChange | null {

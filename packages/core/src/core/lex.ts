@@ -42,7 +42,10 @@ const IDENT_RE = /^[\p{L}_][\p{L}\p{N}_]*(?:-[\p{L}\p{N}_]+)*/u;
 const ARROW_RE = /^(?:<-->|<\.\.>|<->|<=>|<--|<\.\.|<-|<=|-->|\.\.>|->|=>|--|==)/;
 const CLASS_RE = /^\.[\p{L}_][\p{L}\p{N}_-]*/u;
 /** `Label text .cls .cls [props]` after `id:` → label, classes, props */
-export const KEYED_TAIL_RE: RegExp = /^(.*?)((?:\s+\.[\p{L}_][\p{L}\p{N}_-]*)*)\s*(\[[^\]]*\])?$/su;
+export const KEYED_TAIL_RE: RegExp = new RegExp(
+  String.raw`^(|${words()})((?:\s+\.[\p{L}_][\p{L}\p{N}_-]*)*)\s*(\[[^\]]*\])?$`,
+  'su',
+);
 const NUMBER_RE = /^-?\d+(?:\.\d+)?/;
 
 export function unescape(text: string): string {

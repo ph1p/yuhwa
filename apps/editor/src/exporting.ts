@@ -28,7 +28,7 @@ function downloadBlob(blob: Blob, extension: string) {
 }
 
 $('#copy-svg').onclick = () => copy(exportSvg(), 'SVG');
-$('#copy-md').onclick = () => copy('```yuhwa\n' + S.source.replace(/\s*$/, '') + '\n```\n', 'Markdown');
+$('#copy-md').onclick = () => copy('```yuhwa\n' + S.source.trimEnd() + '\n```\n', 'Markdown');
 $('#download').onclick = () => downloadBlob(new Blob([exportSvg()], { type: 'image/svg+xml' }), '.svg');
 // twice the natural size, so the PNG stays sharp on high-density screens
 $('#download-png').onclick = async () => {

@@ -42,6 +42,12 @@ const LINES: Record<string, string> = {
   'gantt section': 'gantt {\n  ---~A~-\n}',
   'sankey flow': 'sankey {\n  A~->~B~:~x\n}',
   'venn sets': 'venn {\n  A~,~B~[ !\n}',
+  'chart item': 'chart bar {\n  A~b~!\n}',
+  'chart series': 'chart line {\n  A~b~1 2 !\n}',
+  'timeline event': 'timeline {\n  A~b~!\n}',
+  'treemap line': 'treemap {\n  A~b~!\n}',
+  'quadrant point': 'quadrant {\n  A~at~0.5~!\n}',
+  'git commit': 'git {\n  commit~A~b~[ !\n}',
 };
 
 for (const [name, source] of Object.entries(LINES)) {
@@ -98,7 +104,8 @@ test('Mermaid lines collapse blank runs outside quotes only', () => {
 });
 
 test('a very long blank run in a Mermaid line stays fast', () => {
-  const blanks = ' '.repeat(100_000);
+  // just below the longest line that is read
+  const blanks = ' '.repeat(19_000);
   for (const header of ['sequenceDiagram', 'treemap-beta', 'journey', 'gantt', 'pie', 'erDiagram']) {
     quick(`${header}\na${blanks}b`, LIMIT_MS, header);
   }

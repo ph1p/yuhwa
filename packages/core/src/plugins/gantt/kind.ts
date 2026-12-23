@@ -2,7 +2,17 @@
 import type { PanelEditing, PanelKind, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { isoDay, parseProps, plainText, quote, serializeProps, setLineProp, splitTrailingProps } from '../../plugin.ts';
 import { lengthLabel } from './axis.ts';
-import { formatSchedule, type Gantt, HEAD_RE, parseDate, parseGantt, parseSpan, type Task, todayOf } from './parse.ts';
+import {
+  formatSchedule,
+  type Gantt,
+  HEAD_RE,
+  parseDate,
+  parseGantt,
+  parseSpan,
+  SECTION_NAME_RE,
+  type Task,
+  todayOf,
+} from './parse.ts';
 import { ganttHandles, measureGantt, renderGantt } from './render.ts';
 import { padOf, sectionParts } from '../shared.ts';
 
@@ -226,7 +236,7 @@ function withSection(line: string, key: string, value: string | null): string | 
   if (!section) {
     return null;
   }
-  const propsMatch = section.name.match(/^(.*?)\s*\[([^\]]*)\]$/);
+  const propsMatch = section.name.match(SECTION_NAME_RE);
   let name = propsMatch ? propsMatch[1] : section.name;
   const props = parseProps(propsMatch?.[2]);
   if (key === 'text') {

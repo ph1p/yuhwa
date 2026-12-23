@@ -30,7 +30,7 @@ const FIELDS: Record<string, string> = {
 const RELATIONS = new Set(['contains', 'copies', 'derives', 'satisfies', 'verifies', 'refines', 'traces']);
 
 const NAME = String.raw`("[^"]*"|[^\s{:]+)`;
-const HEAD_RE = new RegExp(String.raw`^(\w+)\s+${NAME}\s*(?::::([\w-]+(?:,[\w-]+)*))?\s*\{$`);
+const HEAD_RE = new RegExp(String.raw`^(\w+)\s+${NAME}(?:\s*:::([\w-]+(?:,[\w-]+)*))?\s*\{$`);
 const FIELD_RE = /^(\w+)\s*:\s*(.*)$/;
 const FWD_RE = new RegExp(String.raw`^${NAME}\s*-\s*(\w+)\s*->\s*${NAME}$`);
 const BACK_RE = new RegExp(String.raw`^${NAME}\s*<-\s*(\w+)\s*-\s*${NAME}$`);

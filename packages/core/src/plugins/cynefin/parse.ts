@@ -72,7 +72,7 @@ export interface Cynefin {
 }
 
 export const DOMAIN_RE: RegExp = new RegExp(
-  `^(${[...Object.keys(DOMAIN_WORDS), ...Object.keys(DOMAIN_HINTS)].join('|')})\\b\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
+  `^(${[...Object.keys(DOMAIN_WORDS), ...Object.keys(DOMAIN_HINTS)].join('|')})\\b(?:\\s*\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`,
   'i',
 );
 /** a quoted name, or free text that may hold brackets: one group */

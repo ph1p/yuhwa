@@ -1,6 +1,6 @@
 /** Quadrant body: axis lines, quadrant labels and points. */
 import type { Props } from '../../plugin.ts';
-import { onlyColor, parseProps, splitTrailingProps, unquote } from '../../plugin.ts';
+import { onlyColor, parseProps, splitTrailingProps, unquote, words } from '../../plugin.ts';
 import { partId, withIndices } from '../shared.ts';
 
 export interface Point {
@@ -28,9 +28,13 @@ export interface Quadrant {
 
 export const AXIS_RE: RegExp = /^([xy])-axis\s*:?\s*(.*)$/i;
 export const Q_RE: RegExp = /^q([1-4])(?:\s*\[([^\]]*)\])?\s*:\s*(.*)$/i;
-export const POINT_RE: RegExp =
-  /^(.+?)(?:\s*\[([^\]]*)\])?\s+at\s+(-?\d*\.?\d+)\s*%?(?:\s*,\s*|\s+)(-?\d*\.?\d+)\s*%?$/;
-export const HEAD_RE: RegExp = /^(\s*(?:q[1-4]|.+?))(?:\s*\[([^\]]*)\])?(\s*:.*|\s+at\s+-?[\d.].*)$/i;
+export const POINT_RE: RegExp = new RegExp(
+  String.raw`^(\s*${words()})(?:\s*\[([^\]]*)\])?\s+at\s+(-?(?:\d*\.)?\d+)(?:\s*%)?(?:\s*,\s*|\s+)(-?(?:\d*\.)?\d+)\s*%?$`,
+);
+export const HEAD_RE: RegExp = new RegExp(
+  String.raw`^(\s*(?:q[1-4]|${words()}))(?:\s*\[([^\]]*)\])?(\s*:.*|\s+at\s+-?[\d.].*)$`,
+  'i',
+);
 export const Q_TONES: string[] = ['teal', 'blue', 'slate', 'amber'];
 
 export function parseQuadrant(body: string[], props: Props, warn: (i: number, msg: string) => void): Quadrant {
@@ -52,7 +56,7 @@ export function parseQuadrant(body: string[], props: Props, warn: (i: number, ms
     }
     const axisMatch = line.match(AXIS_RE);
     if (axisMatch) {
-      const [low, high = '', ...extra] = axisMatch[2].split(/\s*(?:,|-+>)\s*/);
+      const [low, high = '', ...extra] = axisMatch[2].split(/,|-+>/).map((end) => end.trim());
       const axis = axisMatch[1].toLowerCase() as 'x' | 'y';
       if (extra.length) {
         warn(i, `quadrant: ${axis}-axis takes two labels, low and high ("${extra.join(', ')}" is ignored)`);

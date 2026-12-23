@@ -1,5 +1,5 @@
 /** Mermaid `venn-beta` to a yuhwa venn panel. */
-import { type Converter, cleanLabel, panel, panelId, quoteIf } from '../util.ts';
+import { type Converter, cleanLabel, panel, panelId, quoteIf, splitList } from '../util.ts';
 import { readStatements, type TitleState } from './common.ts';
 
 const ID = String.raw`[\p{L}\p{N}_.-]+`;
@@ -55,7 +55,7 @@ export const venn: Converter = (lines, ctx) => {
     }
     const union = statement.text.match(UNION_RE);
     if (union) {
-      const ids = union[1].split(/\s*,\s*/);
+      const ids = splitList(union[1]);
       ids.forEach(setOf);
       let region = regionOf(ids);
       if (!region) {
@@ -79,7 +79,7 @@ export const venn: Converter = (lines, ctx) => {
     }
     const style = statement.text.match(STYLE_RE);
     if (style) {
-      const ids = style[1].split(/\s*,\s*/);
+      const ids = splitList(style[1]);
       // `style a,b …` styles the overlap of a and b
       const target = ids.length > 1 ? regionOf(ids) : setOf(ids[0]);
       for (const decl of style[2].replace(/;$/, '').split(',')) {

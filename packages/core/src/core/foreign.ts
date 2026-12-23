@@ -120,7 +120,7 @@ function mermaidStatement(tokens: Tok[], raw: string): string | undefined {
       .join(' and ')}`;
   }
   if (head === 'class' && (match = line.match(CLASS_LINE_RE))) {
-    const ids = match[1].split(/\s*,\s*/);
+    const ids = match[1].split(',').map((id) => id.trim());
     return `"class" is Mermaid syntax: a class goes after the node id, write ${ids.map((id) => `${id} .${match![2]}`).join(', ')}`;
   }
   if (head === 'click' && (match = line.match(/^click\s+([\p{L}\p{N}_-]+)\s+(?:href\s+)?"([^"]*)"/u))) {

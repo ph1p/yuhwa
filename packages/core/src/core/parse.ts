@@ -8,6 +8,7 @@
 import { table } from './guard.ts';
 import type { Component, Diagram } from './types.ts';
 import { lex } from './lex.ts';
+import { tooLong } from './limits.ts';
 import { importFromAt } from './merge.ts';
 import { PANELS, STATEMENTS } from './registry.ts';
 import { blockLine, closeBlock, closeUnclosed, layoutStmt, panelStmt, themeColorStmt, themeStmt } from './blocks.ts';
@@ -88,6 +89,10 @@ function step(
   done = false,
   scope: Record<string, Component> = parser.defs,
 ) {
+  const long = tooLong(original);
+  if (long) {
+    return void parser.warn(lineIndex, long, 'error');
+  }
   // `//` is the only comment; a `#` line is most likely a comment from another language
   if (/^\s*#(\s|$)/.test(original)) {
     return void parser.warn(lineIndex, HASH_COMMENT, 'error');
@@ -104,6 +109,10 @@ function step(
     done || top?.kind === 'layout' || (!verbatim && /^\s*(import|export)\b/.test(original))
       ? original
       : substitute(parser, original, lineIndex, undefined, verbatim);
+  const longNow = tooLong(raw);
+  if (longNow) {
+    return void parser.warn(lineIndex, longNow, 'error');
+  }
   const wasGenerated = parser.gen;
   parser.gen ||= raw !== original;
   statement(parser, raw, lineIndex);

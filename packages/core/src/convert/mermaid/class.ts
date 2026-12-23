@@ -435,7 +435,7 @@ const RIGHT: Record<string, string> = { '||': '1', 'o|': '0..1', '|{': '1..n', '
 const ER_REL = /^("[^"]*"|[^\s|}o{]+?)\s*(\|\||\|o|\}\||\}o)(--|\.\.)(\|\||o\||\|\{|o\{)\s*("[^"]*"|\S+?)\s*:\s*(.*)$/;
 const ER_ATTR = /^(\S+)\s+(\S+)((?:\s+(?:PK|FK|UK)(?:\s*,\s*(?:PK|FK|UK))*)?)(?:\s+"([^"]*)")?$/;
 /** `NAME["Label"] {` opening an attribute block, or `NAME {}` */
-const ER_BLOCK = /^("[^"]*"|[^\s[{]+)\s*(?:\["?([^"\]]*)"?\])?\s*\{\s*(\})?$/;
+const ER_BLOCK = /^("[^"]*"|[^\s[{]+)(?:\s*\["?([^"\]]*)"?\])?\s*\{\s*(\})?$/;
 /** `NAME["Label"]` alias without a block */
 const ER_ALIAS = /^("[^"]*"|[^\s[]+)\s*\["?([^"\]]*)"?\]$/;
 const ER_STYLE = /^(classDef|class|style)\b/;

@@ -1,5 +1,5 @@
 /** Git graph parsing: the commands, the graph they build and the part names. */
-import { parseProps, quote, unquote } from '../../plugin.ts';
+import { parseProps, quote, unquote, words } from '../../plugin.ts';
 
 export type CommitType = 'normal' | 'highlight' | 'reverse';
 export const TYPES: CommitType[] = ['normal', 'highlight', 'reverse'];
@@ -45,14 +45,16 @@ export interface Graph {
 
 export const NAME: string = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_./-]*`;
 export const PROPS: string = String.raw`(?:\s*\[([^\]]*)\])?`;
-export const COMMIT_RE: RegExp = new RegExp(String.raw`^commit(?:\s+(.*?))?${PROPS}$`, 'u');
+/** a message after the blanks that lead to it; empty when only props follow */
+const MESSAGE = String.raw`(?:\s+(?=\S)(|${words()}))?`;
+export const COMMIT_RE: RegExp = new RegExp(String.raw`^commit${MESSAGE}${PROPS}$`, 'u');
 export const BRANCH_RE: RegExp = new RegExp(
   String.raw`^(?:branch|checkout\s+-b|switch\s+-c)\s+(${NAME})(?:\s+from\s+(\S+))?${PROPS}$`,
   'u',
 );
 export const CHECKOUT_RE: RegExp = new RegExp(String.raw`^(?:checkout|switch)\s+(${NAME})$`, 'u');
-export const MERGE_RE: RegExp = new RegExp(String.raw`^merge\s+(${NAME})(?:\s+(.*?))?${PROPS}$`, 'u');
-export const PICK_RE: RegExp = new RegExp(String.raw`^cherry-pick\s+(\S+?)(?:\s+(.*?))?${PROPS}$`, 'u');
+export const MERGE_RE: RegExp = new RegExp(String.raw`^merge\s+(${NAME})${MESSAGE}${PROPS}$`, 'u');
+export const PICK_RE: RegExp = new RegExp(String.raw`^cherry-pick\s+(\S+?)${MESSAGE}${PROPS}$`, 'u');
 export const TAG_RE: RegExp = /^tag\s+(\S+)$/;
 
 /** a message as written after `commit` or `merge x`: plain unless quotes, brackets, a comment or edge spaces would misread it */

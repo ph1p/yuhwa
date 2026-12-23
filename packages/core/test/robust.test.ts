@@ -18,7 +18,7 @@ test('a component that calls itself fans out to a capped expansion, reported onc
 
 test('variables that double on every line stop at the line limit', () => {
   const src = ['$v0: xx', ...Array.from({ length: 32 }, (_, i) => `$v${i + 1}: $v${i}$v${i}`), 'a "$v32"'].join('\n');
-  assert.ok(errors(src).some((m) => /longer than/.test(m)));
+  assert.ok(errors(src).some((m) => /add more than/.test(m)));
 });
 
 test('names of Object.prototype keys are plain names', () => {

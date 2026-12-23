@@ -59,9 +59,9 @@ export function cssHex(value: string): string | undefined {
         : digits.slice(0, 6))
     );
   }
-  const func = color.match(/^(rgba?|hsla?)\(\s*([^)]*)\)$/);
+  const func = color.match(/^(rgba?|hsla?)\(([^)]*)\)$/);
   if (func) {
-    const args = func[2].split(/\s*[,/]\s*|\s+/).filter(Boolean);
+    const args = func[2].split(/[\s,/]+/).filter(Boolean);
     if (args.length < 3 || args.slice(0, 3).some((arg) => !Number.isFinite(parseFloat(arg)))) {
       return undefined;
     }

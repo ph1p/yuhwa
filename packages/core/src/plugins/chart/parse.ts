@@ -1,4 +1,4 @@
-import { onlyColor, parseProps, splitTrailingProps, unquote } from '../../plugin.ts';
+import { onlyColor, parseProps, splitTrailingProps, unquote, words } from '../../plugin.ts';
 import { isComment, maxOf, splitList } from '../shared.ts';
 import { CHART_TYPES, TYPES } from './registry.ts';
 import type { ChartData, Item, PlainChart, PlainType, Series, SeriesChart, SeriesType, Warn } from './types.ts';
@@ -7,12 +7,12 @@ const NUM = String.raw`-?\d+(?:\.\d+)?`;
 /** a whole value as the item and series lines read it */
 export const NUM_RE: RegExp = new RegExp(`^${NUM}$`);
 export const SERIES_RE: RegExp = new RegExp(
-  String.raw`^(.+?)(?:\s*\[([^\]]+)\])?\s*:\s*(${NUM}(?:\s*,\s*${NUM})*)\s*$`,
+  String.raw`^(${words()})(?:\s*\[([^\]]+)\])?\s*:\s*(${NUM}(?:\s*,\s*${NUM})*)\s*$`,
 );
 export const AXES_RE: RegExp = /^axes\s*:\s*(.*)$/i;
 
-export const ITEM_RE: RegExp = new RegExp(String.raw`^(.+?)(?:\s*\[([^\]]+)\])?\s*:\s*(=|${NUM})\s*%?$`);
-export const HEAD_RE: RegExp = /^(\s*.+?)(?:\s*\[([^\]]*)\])?(\s*:.*)$/;
+export const ITEM_RE: RegExp = new RegExp(String.raw`^(${words()})(?:\s*\[([^\]]+)\])?\s*:\s*(=|${NUM})\s*%?$`);
+export const HEAD_RE: RegExp = new RegExp(String.raw`^(\s*${words()})(?:\s*\[([^\]]*)\])?(\s*:.*)$`);
 /** larger values would overflow sums and scaling to Infinity */
 export const MAX_VALUE = 1e300;
 

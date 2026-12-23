@@ -131,6 +131,8 @@ export const ANNOTATION_RE: RegExp = new RegExp(
   'di',
 );
 export const FORCE_RE: RegExp = new RegExp(String.raw`^(accelerator|deaccelerator)\s+${TEXT}${AT}\s*$`, 'id');
+/** `Custom@0.4`: a stage and where it ends */
+const STAGE_RE = new RegExp(String.raw`^(|${words()})\s*@\s*(${NUM})$`);
 const EVOLUTION_RE = /^evolution\s+(.+)$/i;
 export const LINK_RE: RegExp = new RegExp(
   String.raw`^${TEXT}\s*(->|\+<>|\+<|\+'([^']*)'>|\+>)\s*${TEXT}(\s*\[\s*dashed\s*\])?\s*(?::\s*(.*))?$`,
@@ -158,13 +160,13 @@ export function readStages(
   i: number,
   warn: (i: number, msg: string) => void,
 ): Wardley['stages'] | undefined {
-  const parts = text.split(/\s*->\s*/).map((part) => part.trim());
+  const parts = text.split('->').map((part) => part.trim());
   if (parts.length < 2) {
     warn(i, 'wardley: evolution needs at least two stages, e.g. "evolution Genesis -> Custom -> Product -> Commodity"');
     return undefined;
   }
   const out = parts.map((part) => {
-    const match = part.match(/^(.*?)\s*@\s*(-?\d*\.?\d+)$/);
+    const match = part.match(STAGE_RE);
     return { label: unquote(match ? match[1] : part), end: match ? Number(match[2]) : NaN };
   });
   // stages without a width share what is left evenly

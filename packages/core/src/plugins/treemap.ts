@@ -36,6 +36,8 @@ import {
   onlyColor,
   parseProps,
   splitTrailingProps,
+  words,
+  wordsWithout,
 } from '../plugin.ts';
 import { ellipsize, maxOf, partId, unquote, isComment, formatNumber, pick, indentOf, indentTree } from './shared.ts';
 import { editTreemap, treemapParts } from './treemap-edit.ts';
@@ -64,8 +66,13 @@ interface Rect {
   h: number;
 }
 
-export const LINE_RE: RegExp = /^(.+?)(?:\s*\[([^\]]*)\])?(?:\s*:\s*(-?\d*\.?\d+(?:e[+-]?\d+)?))?$/i;
-export const HEAD_RE: RegExp = /^(\s*(?:"[^"]*"|[^[:]+?))(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$/;
+export const LINE_RE: RegExp = new RegExp(
+  String.raw`^(${words()})(?:\s*\[([^\]]*)\])?(?:\s*:\s*(-?\d*\.?\d+(?:e[+-]?\d+)?))?$`,
+  'i',
+);
+export const HEAD_RE: RegExp = new RegExp(
+  String.raw`^(\s*(?:"[^"]*"|${wordsWithout('[:')}))(?:\s*\[([^\]]*)\])?(\s*(?::.*)?)$`,
+);
 const FORMATS = ['plain', 'thousands', 'compact', 'percent'] as const;
 /** deeper trees cannot be read and would only blow the stack */
 const MAX_DEPTH = 32;

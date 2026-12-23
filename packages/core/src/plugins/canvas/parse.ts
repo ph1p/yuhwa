@@ -223,7 +223,7 @@ function headRe(words: string[]): RegExp {
   const alternatives = [...words]
     .sort((left, right) => right.length - left.length)
     .map((word) => escapeRegex(word).replace(/ /g, '[\\s_-]+'));
-  return new RegExp(`^(${alternatives.join('|')})(?![\\w-])\\s*(?:\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`, 'i');
+  return new RegExp(`^(${alternatives.join('|')})(?![\\w-])(?:\\s*\\[([^\\]]*)\\])?\\s*(?::\\s*(.*))?$`, 'i');
 }
 
 const norm = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, ' ');

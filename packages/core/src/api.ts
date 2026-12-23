@@ -1,5 +1,6 @@
 import type { Diagram, Diagnostic, Layout } from './core/types.ts';
 import { parse, type ParseOptions } from './core/parse.ts';
+import { readableLines } from './core/limits.ts';
 import { themeFilePath } from './core/path.ts';
 import { layout, type LayoutOptions } from './core/layout.ts';
 import { AFTER_LAYOUT } from './core/extend.ts';
@@ -150,7 +151,9 @@ export function toSource(input: string | DiagramJSON): {
       })),
     };
   }
-  const other = isOtherMermaid(input);
+  // before anything looks at the lines; `parse` reports those of yuhwa source itself
+  const { readable, findings } = readableLines(input);
+  const other = isOtherMermaid(readable);
   if (other) {
     return {
       source: '',
@@ -165,16 +168,16 @@ export function toSource(input: string | DiagramJSON): {
       ],
     };
   }
-  const imported = isGitLog(input)
-    ? { format: 'git' as const, result: fromGitLog(input) }
-    : isSql(input)
-      ? { format: 'sql' as const, result: fromSql(input) }
+  const imported = isGitLog(readable)
+    ? { format: 'git' as const, result: fromGitLog(readable) }
+    : isSql(readable)
+      ? { format: 'sql' as const, result: fromSql(readable) }
       : undefined;
   if (imported) {
     return {
       source: imported.result.source,
       format: imported.format,
-      diagnostics: imported.result.warnings.map((warning) => ({
+      diagnostics: [...findings, ...imported.result.warnings].map((warning) => ({
         ...warning,
         message: `${imported.format}: ${warning.message}`,
         severity: 'warning' as const,
@@ -182,12 +185,12 @@ export function toSource(input: string | DiagramJSON): {
       })),
     };
   }
-  if (isMermaid(input)) {
-    const result = fromMermaid(input);
+  if (isMermaid(readable)) {
+    const result = fromMermaid(readable);
     return {
       source: result.source,
       format: 'mermaid',
-      diagnostics: result.warnings.map((warning) => ({
+      diagnostics: [...findings, ...result.warnings].map((warning) => ({
         ...warning,
         message: `mermaid: ${warning.message}`,
         severity: 'warning' as const,

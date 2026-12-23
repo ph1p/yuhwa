@@ -160,14 +160,14 @@ export function isOtherMermaid(source: string): string | undefined {
 
 /** Converts Mermaid source to yuhwa: flowcharts here, every other type through `CONVERTERS`. */
 export function fromMermaid(source: string): ConvertResult {
+  const warnings: ConvertResult['warnings'] = [];
+  const raw = source.split('\n');
   const header = mermaidHeader(source);
   const convert = header && CONVERTERS[header.type];
   if (!header || !convert) {
     return fromFlowchart(source);
   }
 
-  const raw = source.split('\n');
-  const warnings: ConvertResult['warnings'] = [];
   const warnedKeys = new Set<string>();
   const out = convert(bodyLines(raw, header.index + 1), {
     header: stripComment(header.rest).trim(),

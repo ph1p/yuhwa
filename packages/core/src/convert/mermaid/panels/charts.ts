@@ -24,8 +24,8 @@ export const pie: Converter = (lines, ctx) => {
   return panel('chart', panelId(state.title, 'pie'), state.title, ['type: pie'], body);
 };
 
-const X_AXIS_RE = /^x-axis\b\s*(?:"[^"]*"|[^\s[]+)?\s*(.*)$/;
-const SERIES_RE = /^(bar|line)\b\s*(?:"([^"]*)")?\s*(\[.*\])\s*$/;
+const X_AXIS_RE = /^x-axis\b(?:\s*(?:"[^"]*"|[^\s[]+))?\s*(.*)$/;
+const SERIES_RE = /^(bar|line)\b(?:\s*"([^"]*)")?\s*(\[.*\])\s*$/;
 
 interface Series {
   type: 'bar' | 'line';
@@ -129,7 +129,7 @@ export const quadrant: Converter = (lines, ctx) => {
     const text = statement.text;
     let match: RegExpMatchArray | null;
     if ((match = text.match(QUADRANT_AXIS_RE))) {
-      const [low, high] = match[2].split(/\s*-->\s*/).map((end) => oneLine(end));
+      const [low, high] = match[2].split('-->').map((end) => oneLine(end));
       body.push(`${match[1]}-axis: ${low}${high ? `, ${high}` : ''}`);
     } else if ((match = text.match(QUADRANT_LABEL_RE))) {
       body.push(`q${match[1]}: ${oneLine(match[2])}`);

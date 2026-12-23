@@ -3,7 +3,10 @@ import { type Converter, oneLine, panel, panelId, splitList } from '../util.ts';
 import { axisLabel, chartLabel, readStatements, type TitleState } from './common.ts';
 
 /** `id["Label"]` or `id`, then the rest of the line */
-const ENTRY_RE = /^\s*([\p{L}\p{N}_-]+)\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*/u;
+const ENTRY = String.raw`^\s*([\p{L}\p{N}_-]+)(?:\s*\[(\s*"[^"]*"\s*|[^\]]*)\])?\s*`;
+const ENTRY_RE = new RegExp(ENTRY, 'u');
+/** an entry with its `{values}` */
+const CURVE_RE = new RegExp(String.raw`${ENTRY}\{([^}]*)\}\s*,?\s*`, 'u');
 const NUM_RE = /^-?\d+(?:\.\d+)?$/;
 
 interface Axis {
@@ -20,7 +23,7 @@ function readAxes(text: string): Axis[] | undefined {
     if (!match) {
       return undefined;
     }
-    out.push({ id: match[1], label: match[2] ? oneLine(match[2]) : match[1] });
+    out.push({ id: match[1], label: oneLine(match[2]?.trim() || match[1]) });
     rest = rest.slice(match[0].length).replace(/^,\s*/, '');
   }
   return out;
@@ -38,11 +41,11 @@ function readCurves(text: string, line: number): Curve[] | undefined {
   const out: Curve[] = [];
   let rest = text;
   while (rest.trim()) {
-    const match = rest.match(/^\s*([\p{L}\p{N}_-]+)\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*\{([^}]*)\}\s*,?\s*/u);
+    const match = rest.match(CURVE_RE);
     if (!match) {
       return undefined;
     }
-    out.push({ label: match[2] ? oneLine(match[2]) : match[1], values: splitList(match[3]), line });
+    out.push({ label: oneLine(match[2]?.trim() || match[1]), values: splitList(match[3]), line });
     rest = rest.slice(match[0].length);
   }
   return out;

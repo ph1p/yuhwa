@@ -1185,5 +1185,7 @@ Inputs are capped so a mistyped number or generated file cannot stall a render:
 | numbers up to 100000 (`width`, `gap`, ...)   | a warning; the prop is clamped to 100000            |
 | `layout` numbers within ±100000              | a warning; the `layout` line is ignored             |
 | 20000 bends for long edges across many ranks | a warning; the longest edges are drawn straight     |
+| 20000 characters in one line                 | an error; the line is skipped                       |
 
-Split a larger diagram into files or panels.
+Inlined `data:` images do not count towards the line length. Split a larger
+diagram into files or panels.

@@ -550,7 +550,7 @@ function checkSpans(
   if (!label) {
     return;
   }
-  for (const [, color, text] of label.matchAll(/\{(#?[\w-]+):\s*([^{}|\n]+)\}/g)) {
+  for (const [, color, text] of label.matchAll(/\{(#?[\w-]+):([^{}|\n]+)\}/g)) {
     if (isColorName(color) || isNamedColor(color, ownColors)) {
       warn(line, `Spans put the style before a bar: write {${color} | ${text.trim()}}`);
     }

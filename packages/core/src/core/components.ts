@@ -8,7 +8,7 @@ import type { Ctx, Parser } from './state.ts';
 import { foreignHint } from './foreign.ts';
 
 /** caps that keep a hostile source from hanging `render()` */
-const MAX_LINE = 100_000;
+const MAX_ADDED = 100_000;
 const MAX_EXPANSION = 50_000;
 const MAX_DEPTH = 16;
 const VAR_RE = /\$\$|\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
@@ -69,7 +69,7 @@ export function substitute(
   if (varDef) {
     return line.slice(0, line.length - varDef[2].length) + substitute(parser, varDef[2], lineIndex, local, quiet);
   }
-  let size = line.length;
+  let added = 0;
   const out = line.replace(VAR_RE, (all, braced: string | undefined, bare: string | undefined) => {
     const name = braced ?? bare;
     if (!name) {
@@ -80,7 +80,7 @@ export function substitute(
       parser.used.add('$' + name);
     }
     if (value !== undefined) {
-      return (size += value.length) > MAX_LINE ? all : value;
+      return (added += value.length) > MAX_ADDED ? all : value;
     }
     if (!quiet) {
       parser.warn(
@@ -90,8 +90,8 @@ export function substitute(
     }
     return all;
   });
-  if (size > MAX_LINE) {
-    parser.warn(lineIndex, `Variables make this line longer than ${MAX_LINE} characters`, 'error');
+  if (added > MAX_ADDED) {
+    parser.warn(lineIndex, `Variables add more than ${MAX_ADDED} characters to this line`, 'error');
   }
   return out;
 }
