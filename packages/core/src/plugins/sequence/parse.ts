@@ -1,6 +1,6 @@
 /** Sequence panel bodies read into participants and steps. */
 import type { Props } from '../../plugin.ts';
-import { isColor, parseProps, splitTrailingProps } from '../../plugin.ts';
+import { isColor, parseProps, quote, splitTrailingProps, unescape } from '../../plugin.ts';
 import { sectionParts } from '../shared.ts';
 
 export interface Part {
@@ -86,6 +86,14 @@ const isTail = (props: Props) => {
 };
 export const splitTail = (text: string): [string, Props] => splitTrailingProps(text, isTail);
 
+const QUOTED_TEXT = /^"(.*)"$/;
+const readText = (text: string) => text.trim().replace(QUOTED_TEXT, (_, value: string) => unescape(value));
+
+/** Write literal row text without turning it into props or a comment. */
+export function literalText(text: string): string {
+  return QUOTED_TEXT.test(text) || /(?:^|\s)\/\//.test(text) || splitTail(text)[0] !== text ? quote(text) : text;
+}
+
 export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg: string) => void): Seq {
   const parts: Part[] = [];
   const steps: Step[] = [];
@@ -127,7 +135,7 @@ export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg:
       const over = match[1].split(',').map((id) => id.trim());
       over.forEach(part);
       const [text, noteProps] = splitTail(match[2]);
-      steps.push({ kind: 'note', over, text, tone: noteProps.color, at: i });
+      steps.push({ kind: 'note', over, text: readText(text), tone: noteProps.color, at: i });
     } else if ((match = line.match(MSG_RE))) {
       part(match[1]);
       part(match[3]);
@@ -137,7 +145,7 @@ export function parseSeq(body: string[], _props: unknown, warn: (i: number, msg:
         kind: 'msg',
         from: match[1],
         to: match[3],
-        text: text.trim().replace(/^"(.*)"$/, '$1'),
+        text: readText(text),
         line: LINES[match[2] as keyof typeof LINES],
         n: ++msgCount,
         tone,

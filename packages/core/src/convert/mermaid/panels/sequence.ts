@@ -1,6 +1,7 @@
 /** Mermaid sequenceDiagram to a yuhwa sequence panel. */
 import { type Converter, type Ctx, type Line, oneLine, panel, panelId, quote, toId } from '../util.ts';
 import { words, wordsWithout } from '../../../core/lex.ts';
+import { literalText } from '../../../plugins/sequence/parse.ts';
 import { readStatements, type TitleState } from './common.ts';
 
 const MSG_RE = new RegExp(
@@ -79,7 +80,7 @@ export const sequence: Converter = (lines, ctx) => {
       return false;
     }
     const who = match[1].split(',').map((name) => participant(name));
-    body.push(`note ${who.join(', ')}: ${oneLine(match[2])}`);
+    body.push(`note ${who.join(', ')}: ${literalText(oneLine(match[2]))}`);
     return true;
   };
 
@@ -113,7 +114,7 @@ export const sequence: Converter = (lines, ctx) => {
     }
     const [, from, arrow, activation, to, text] = match;
     const yuhwaArrow = sequenceArrow(arrow, activation, ctx, statement.line);
-    body.push(`${participant(from)} ${yuhwaArrow} ${participant(to)}: ${oneLine(text)}`);
+    body.push(`${participant(from)} ${yuhwaArrow} ${participant(to)}: ${literalText(oneLine(text))}`);
     return true;
   };
 

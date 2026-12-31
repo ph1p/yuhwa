@@ -10,10 +10,11 @@
  */
 import type { PanelOption, PanelPart, PartChange, PartEdit } from '../../plugin.ts';
 import { moveActions, padOf } from '../shared.ts';
-import { serializeProps, setTrailingProp } from '../../plugin.ts';
+import { quote, serializeProps, setTrailingProp } from '../../plugin.ts';
 import {
   ITEM_RE,
   LINES,
+  literalText,
   MSG_RE,
   NOTE_RE,
   PART_RE,
@@ -57,8 +58,8 @@ function cut(line: string) {
   return { pad, head, sep: rest.slice(0, rest.length - tail.length) || ' ', tail };
 }
 
-/** a message text as written: quoted when it would read as props or lose its quotes */
-const msgText = (text: string) => (/\]\s*$|^".*"$/.test(text) ? `"${text}"` : text);
+/** quote trailing brackets in an edited message, even if they do not read as props */
+const msgText = (text: string) => (text.endsWith(']') ? quote(text) : literalText(text));
 
 /** the body after an edit, reparsed: the part id of the row now on line `at` */
 function rowId(body: string[], at: number) {
@@ -356,7 +357,7 @@ function rewriteNote(line: string, set: { over?: string[]; text?: string }) {
   }
   const [, overSpan, textSpan] = match.indices as [number, number][];
   const over = set.over ? set.over.join(', ') : match[1];
-  const text = set.text ?? match[2];
+  const text = set.text === undefined ? match[2] : literalText(set.text);
   const out = head.slice(0, overSpan[0]) + over + head.slice(overSpan[1], textSpan[0]) + text;
   return pad + out.trimEnd() + (tail ? (text ? sep : ' ') + tail : '');
 }
