@@ -51,6 +51,10 @@ dotted` (or `dashed`, `dotted`), `thick` and `head: arrow | open | none`:
 `**bold**`, `*italic*`, `` `code` `` and style spans like `{red, bold | text}`
 ([text](../guide/syntax.md#text)).
 
+Use double quotes to keep a trailing `[red]` or a literal `//` in message or
+note text, as in `note api: "cache // staging [red]"`. The outer quotes
+delimit the text. Inside them, write `\"` for a quote and `\\` for a backslash.
+
 Header props: `lifeline: <color>`, `lifeline-style: dashed | dotted | solid`
 (default `dashed`), and `edge-color` and `edge-width` for every message.
 

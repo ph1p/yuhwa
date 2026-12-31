@@ -167,6 +167,25 @@ test('mermaid sequence converts to a sequence panel', () => {
   assert.match(warned, /loop/);
 });
 
+test('mermaid sequence preserves literal message and note text when rendering', () => {
+  const input = String.raw`sequenceDiagram
+  Client->>API: Select tags [blue]
+  Note over API: Save "report.csv" to C:\temp [red]
+  API-->>Client: Response // served from cache
+  Client->>API: Thanks`;
+  const { source, warnings } = fromMermaid(input);
+  assert.deepEqual(warnings, []);
+  assert.match(source, /^  Client -> API: Thanks$/m);
+
+  for (const diagram of [input, source]) {
+    const { svg, diagnostics } = render(diagram);
+    assert.deepEqual(diagnostics, []);
+    assert.match(svg, /Select tags \[blue\]/);
+    assert.match(svg, /Save &quot;report\.csv&quot; to C:\\temp \[red\]/);
+    assert.match(svg, /Response \/\/ served from cache/);
+  }
+});
+
 test('mermaid timeline, journey, pie and xychart convert to panels', () => {
   const tl = convert(`---
 title: Social media

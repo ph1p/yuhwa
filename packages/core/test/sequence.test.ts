@@ -187,6 +187,8 @@ test('sequence: edits messages', () => {
   assert.match(set('m3', 'text', 'rows'), /db --> api: rows \[red\]/);
   assert.match(set('m1', 'text', 'see [1]'), /user -> api: "see \[1\]"/);
   assert.equal(data(set('m1', 'text', 'see [red]')).steps[0].text, 'see [red]');
+  const text = String.raw`Save "report.csv" to C:\temp [red]`;
+  assert.equal(data(set('m1', 'text', text)).steps[0].text, text);
   assert.match(set('m2', 'arrow', '=>'), /api => db: find/);
   assert.equal(set('m2', 'arrow', '<-'), SEQ);
   assert.match(set('m3', 'from', 'user'), /user --> api: row \[red\]/);
@@ -209,6 +211,9 @@ test('sequence: edits messages', () => {
 test('sequence: edits notes and dividers', () => {
   assert.match(set('note1', 'text', 'hash'), /note api: hash\n/);
   assert.equal(set('note1', 'text', 'slow [red]'), SEQ, 'a trailing color would be read as props');
+  for (const text of ['"Report received"', 'Response // served from cache']) {
+    assert.equal(data(set('note1', 'text', text)).steps[3].text, text);
+  }
   assert.match(set('note1', 'over', 'db'), /note db: checks/);
   assert.match(set('note1', 'to', 'db'), /note api, db: checks/);
   const wide = set('note1', 'to', 'db');
